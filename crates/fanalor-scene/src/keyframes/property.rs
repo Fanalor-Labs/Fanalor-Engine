@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use super::blend::Mixing;
-use super::value::{Value, ValueKind};
+use super::value::ValueKind;
 
 /// One animatable field.
 ///

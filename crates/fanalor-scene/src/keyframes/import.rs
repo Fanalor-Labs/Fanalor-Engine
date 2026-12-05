@@ -1,0 +1,202 @@
+//! A model's animations as clips: `hero.glb#Animation0`,
+//! `hero.glb#Animation/Walk` — read out of the glTF file and played as any
+//! `.anim.ron` is, by an [`AnimationPlayer`](super::AnimationPlayer) on the
+//! model's instance root.
+//!
+//! Each channel becomes a track over the node's entity, named by its path
+//! from the model's root (`Import/Body/Arm`: the import record the model's
+//! prefab puts above the file's top nodes, then the nodes' names) — so
+//! every instance of the model plays the one clip onto its own entities,
+//! as every 2D clip does. How the keys are made from glTF's three
+//! interpolations is [`convert`]'s.
+//!
+//! The file is read once for all its animations, and again when it, a
+//! buffer it read, or its import settings change; what it holds that is
+//! left out is said once a read — a reload says only what it had not
+//! said.
+
+mod convert;
+#[cfg(test)]
+mod tests;
+
+use std::collections::{HashMap, HashSet};
+use std::path::Path;
+
+use fanalor_assets::fanalor_gltf::Limits;
+use fanalor_assets::{AnimationLabel, AssetPath, ModelImport};
+
+use super::clip::AnimationClip;
+use crate::ron_store::Importer;
+
+use convert::{clip_of, node_paths};
+pub use convert::{CUBIC_TOLERANCE, MAX_KEYS, MAX_PIECES};
+
+/// Reads clips out of glTF models, keeping each file's until it changes.
+#[derive(Debug, Default)]
+pub struct ModelClips {
+    /// Each model read: its animations' names and clips, or why not.
+    files: HashMap<AssetPath, Imported>,
+    /// The files beside each model it named — its buffers, read or
+    /// missing — kept across a re-read, so the one that was missing
+    /// reloads it on arrival.
+    dependencies: HashMap<AssetPath, Vec<AssetPath>>,
+    /// Dependencies named since the last
+    /// [`take_new_dependencies`](Importer::take_new_dependencies).
+    new_dependencies: Vec<AssetPath>,
+    /// Each model's warnings already said.
+    warned: HashMap<AssetPath, HashSet<String>>,
+}
+
+/// One model's animations, as read.
+#[derive(Debug, Clone)]
+struct Imported {
+    names: Vec<Option<String>>,
+    clips: Result<Vec<AnimationClip>, String>,
+}
+
+impl ModelClips {
+    /// The path of each of `model`'s animations, as a player names it (by
+    /// name where it can be, [`AnimationLabel::of`]) — for a menu. Empty
+    /// for a model none of whose animations has been read yet.
+    pub fn animations_of(&self, model: &AssetPath) -> Vec<AssetPath> {
+        self.files.get(model).map_or_else(Vec::new, |imported| {
+            (0..imported.names.len())
+                .map(|i| AnimationLabel::of(model, i, &imported.names))
+                .collect()
+        })
+    }
+
+    /// Reads `model` under `root` and makes its clips.
+    fn import(&mut self, root: &Path, model: &AssetPath) -> Imported {
+        let read = fanalor_assets::read_animations(root, model, &Limits::DEFAULT);
+        let list = self.dependencies.entry(model.clone()).or_default();
+        list.clear();
+        for file in read.dependencies {
+            if !list.contains(&file) {
+                list.push(file.clone());
+            }
+            if !self.new_dependencies.contains(&file) {
+                self.new_dependencies.push(file);
+            }
+        }
+        let file = match read.result {
+            Ok(file) => file,
+            Err(reason) => {
+                return Imported {
+                    names: Vec::new(),
+                    clips: Err(format!("model {} is refused: {reason}", model.as_str())),
+                }
+            }
+        };
+        let settings = ModelImport::read(root, model).unwrap_or_else(|e| {
+            log::warn!(
+                "{}: {e}; its animations play with the default settings",
+                ModelImport::path_for(model).as_str()
+            );
+            ModelImport::default()
+        });
+        let paths = node_paths(&file.outline);
+        let mut unknown = 0;
+        let mut capped = false;
+        let mut budget = MAX_KEYS;
+        let clips = file
+            .animations
+            .iter()
+            .enumerate()
+            .map(|(index, animation)| {
+                let setting = AnimationLabel::setting_name(index, animation.name.as_deref());
+                let looping = settings.looping.contains(&setting);
+                let made = clip_of(animation, &paths, looping, &mut budget);
+                unknown += made.unknown;
+                capped |= made.capped;
+                made.clip
+            })
+            .collect();
+        let mut warnings = file.warnings;
+        if unknown > 0 {
+            warnings.push(format!(
+                "animation channels on nodes a clip cannot name — outside the model's scene, \
+                 or named as a sibling is or with a `/` — are left out ({unknown}×)"
+            ));
+        }
+        if capped {
+            warnings.push(format!(
+                "cubic curves past {MAX_KEYS} keys are kept to their own keys, unsmoothed"
+            ));
+        }
+        let said = self.warned.entry(model.clone()).or_default();
+        for line in warnings {
+            if said.insert(line.clone()) {
+                log::warn!("model {}: {line}", model.as_str());
+            }
+        }
+        Imported {
+            names: file.outline.animations,
+            clips: Ok(clips),
+        }
+    }
+}
+
+impl Importer<AnimationClip> for ModelClips {
+    fn claims(path: &AssetPath) -> bool {
+        AnimationLabel::is_animation(path)
+    }
+
+    fn source(path: &AssetPath) -> Option<AssetPath> {
+        AnimationLabel::split(path).map(|(file, _)| file)
+    }
+
+    fn read(&mut self, root: &Path, path: &AssetPath) -> Result<AnimationClip, String> {
+        let (model, label) = AnimationLabel::split(path)
+            .ok_or_else(|| format!("{} names no model's animation", path.as_str()))?;
+        if !self.files.contains_key(&model) {
+            let imported = self.import(root, &model);
+            self.files.insert(model.clone(), imported);
+        }
+        let imported = &self.files[&model];
+        let clips = imported.clips.as_ref().map_err(Clone::clone)?;
+        let index = label.find(&imported.names).ok_or_else(|| {
+            let names: Vec<String> = imported
+                .names
+                .iter()
+                .enumerate()
+                .map(|(i, n)| AnimationLabel::setting_name(i, n.as_deref()))
+                .collect();
+            format!(
+                "model {} has no animation {label}; it has {}",
+                model.as_str(),
+                if names.is_empty() {
+                    "none".to_owned()
+                } else {
+                    names.join(", ")
+                }
+            )
+        })?;
+        Ok(clips[index].clone())
+    }
+
+    fn changed(&mut self, file: &AssetPath) -> Vec<AssetPath> {
+        let settings_of = ModelImport::model_of(file);
+        let sources: Vec<AssetPath> = self
+            .files
+            .keys()
+            .filter(|model| {
+                *model == file
+                    || settings_of.as_ref() == Some(*model)
+                    || self
+                        .dependencies
+                        .get(*model)
+                        .is_some_and(|files| files.contains(file))
+            })
+            .cloned()
+            .collect();
+        for model in &sources {
+            self.files.remove(model);
+        }
+        sources
+    }
+
+    fn take_new_dependencies(&mut self) -> Vec<AssetPath> {
+        std::mem::take(&mut self.new_dependencies)
+    }
+}
