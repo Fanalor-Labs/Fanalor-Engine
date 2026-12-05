@@ -58,12 +58,12 @@ pub struct CharacterBody2D {
     pub carry_rotation: bool,
     /// What the last move touched. Never saved.
     #[serde(skip)]
-    pub contact: CharacterContact,
+    pub contact: CharacterContact2D,
 }
 
 /// What a character's last move touched.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct CharacterContact {
+pub struct CharacterContact2D {
     /// Whether the last move ended on a floor.
     pub on_floor: bool,
     /// Whether the last move touched a wall.
@@ -100,7 +100,7 @@ impl Default for CharacterBody2D {
             push_force: 0.0,
             constant_speed_on_slopes: false,
             carry_rotation: false,
-            contact: CharacterContact::default(),
+            contact: CharacterContact2D::default(),
         }
     }
 }

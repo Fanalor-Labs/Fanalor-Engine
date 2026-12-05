@@ -9,12 +9,12 @@
 
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{CharacterContact, Transform2D};
+use fanalor_scene::{CharacterContact2D, Transform2D};
 
 /// How far the floor `contact` names has carried a character at `at` since
 /// it was stood on — moved, and turned about its own centre — and how far
 /// it has turned. Nothing for a floor that is gone, or none.
-pub(super) fn carry(world: &World, contact: &CharacterContact, at: Vec2) -> (Vec2, f32) {
+pub(super) fn carry(world: &World, contact: &CharacterContact2D, at: Vec2) -> (Vec2, f32) {
     let (Some(floor), Some((was, was_turned))) = (contact.floor, contact.floor_pose) else {
         return (Vec2::ZERO, 0.0);
     };

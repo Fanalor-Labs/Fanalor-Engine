@@ -5,7 +5,7 @@
 use fanalor_core::{move_and_slide, Tick};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{CharacterBody2D, CharacterContact, Transform2D};
+use fanalor_scene::{CharacterBody2D, CharacterContact2D, Transform2D};
 
 use crate::components::{Walker, WalkerMotion};
 use crate::ladder::Climbing;
@@ -94,7 +94,7 @@ pub fn place(world: &mut World, walker: Entity, at: Vec2) {
         transform.translation = at;
     }
     if let Some(body) = world.get_mut::<CharacterBody2D>(walker) {
-        body.contact = CharacterContact::default();
+        body.contact = CharacterContact2D::default();
     }
     set_velocity(world, walker, Vec2::ZERO);
 }

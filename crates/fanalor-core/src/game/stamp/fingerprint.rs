@@ -38,7 +38,7 @@ pub(super) fn fingerprint() -> u64 {
     component::<fanalor_scene::Collider2D>(&mut hasher);
     component::<fanalor_scene::Sensor>(&mut hasher);
     component::<fanalor_scene::CharacterBody2D>(&mut hasher);
-    component::<fanalor_scene::CharacterContact>(&mut hasher);
+    component::<fanalor_scene::CharacterContact2D>(&mut hasher);
     component::<fanalor_scene::Camera2D>(&mut hasher);
     component::<fanalor_scene::CameraFollow2D>(&mut hasher);
     component::<fanalor_scene::CameraShake>(&mut hasher);

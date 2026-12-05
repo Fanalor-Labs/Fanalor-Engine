@@ -54,6 +54,7 @@ pub mod point_light3d;
 pub mod polygon2d;
 pub mod post;
 pub mod prefab;
+pub mod query_filter;
 pub mod renamed;
 pub mod replicated;
 pub mod ron_store;
@@ -90,7 +91,7 @@ pub use body3d::{BodyMass3D, RigidBody3D};
 pub use camera::{Camera2D, CameraTarget, Viewport};
 pub use camera3d::{Camera3D, CameraClear, Projection3D};
 pub use camera_rig::{CameraFollow2D, CameraShake, FollowBounds, FollowZoom};
-pub use character::{CharacterBody2D, CharacterContact};
+pub use character::{CharacterBody2D, CharacterContact2D};
 pub use collider::{Collider2D, ConvexPolygon, PolygonError, WorldShape};
 pub use collider3d::{Collider3D, ColliderShape3D};
 pub use curve::{Curve, CurveKey};
@@ -126,8 +127,11 @@ pub use point_light3d::PointLight3D;
 pub use polygon2d::Polygon2D;
 pub use post::PostProcess;
 pub use prefab::{Instance, Placement, Prefab, PrefabInstance, PrefabPart, Prefabs};
+pub use query_filter::QueryFilter;
 #[allow(deprecated)] // The 0.4 names, re-exported where 0.4 had them.
-pub use renamed::{Camera, Collider, RigidBody, Sprite, Transform, WorldTransforms};
+pub use renamed::{
+    Camera, CharacterContact, Collider, RigidBody, Sprite, Transform, WorldTransforms,
+};
 pub use replicated::Replicated;
 pub use scene_id::{SceneId, UnknownComponents};
 pub use shadow_caster::{CasterShape, ShadowCaster2D};
