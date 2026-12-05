@@ -4,7 +4,7 @@ use super::{Camera, Light, Node};
 
 /// What a glTF file's JSON says about how it is put together — its node
 /// tree, which primitives each mesh draws with which material, its
-/// cameras and lights — read without its buffers.
+/// cameras and lights, its animations' names — read without its buffers.
 ///
 /// What a scene spawns from: a model instance's entities and the
 /// sub-asset paths their mesh instances name. Cheap next to a whole
@@ -24,6 +24,9 @@ pub struct Outline {
     pub cameras: Vec<Camera>,
     /// The `KHR_lights_punctual` lights, in the file's order.
     pub lights: Vec<Light>,
+    /// Each animation's name, in the file's order: what a clip names one
+    /// by (its keys are read by [`animations`](crate::animations)).
+    pub animations: Vec<Option<String>>,
 }
 
 /// One mesh's primitives, as a scene names them.

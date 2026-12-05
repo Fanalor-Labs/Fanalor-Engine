@@ -21,6 +21,7 @@ pub struct GltfBuilder {
     textures: Vec<String>,
     images: Vec<String>,
     nodes: Vec<String>,
+    animations: Vec<String>,
     required: Vec<String>,
     used: Vec<String>,
     top_level: Vec<String>,
@@ -94,6 +95,24 @@ impl GltfBuilder {
             r#"{{"bufferView":{view},"componentType":5126,"count":{},"type":"VEC4"}}"#,
             values.len()
         ))
+    }
+
+    /// `SCALAR` floats: an animation's times, with the `min`/`max` its
+    /// input must carry.
+    pub fn add_scalars(&mut self, values: &[f32]) -> usize {
+        let min = values.iter().copied().fold(f32::INFINITY, f32::min);
+        let max = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+        let view = self.add_view(&floats(values.iter()));
+        self.add_accessor_json(format!(
+            r#"{{"bufferView":{view},"componentType":5126,"count":{},"type":"SCALAR","min":[{min:?}],"max":[{max:?}]}}"#,
+            values.len()
+        ))
+    }
+
+    /// An animation written as given: `{"name":…,"samplers":[…],"channels":[…]}`.
+    pub fn add_animation_json(&mut self, json: impl Into<String>) -> usize {
+        self.animations.push(json.into());
+        self.animations.len() - 1
     }
 
     /// Unsigned 16-bit indices.

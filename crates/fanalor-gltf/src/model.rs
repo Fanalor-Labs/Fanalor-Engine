@@ -2,11 +2,13 @@
 //! so the asset layer can turn it into meshes, materials and textures
 //! without this crate knowing either.
 
+mod animation;
 mod material;
 mod mesh;
 mod node;
 mod outline;
 
+pub use animation::{Animation, AnimationFile, Channel, ChannelTarget, Interpolation};
 pub use material::{AlphaMode, Material, TextureRef, UvTransform};
 pub use mesh::{Mesh, Primitive};
 pub use node::{Camera, Light, LightKind, Node, Projection};

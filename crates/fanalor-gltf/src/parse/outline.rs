@@ -27,7 +27,12 @@ use crate::warnings::Warnings;
 /// `bytes` may be a whole file or, for a `.glb`, its JSON chunk alone
 /// ([`glb_json_range`]): the outline reads nothing else.
 pub fn outline(bytes: &[u8], limits: &Limits) -> Result<Outline, GltfError> {
-    let (document, _blob) = read_document(bytes, limits)?;
+    let (document, _blob, _) = read_document(bytes, limits)?;
+    of(&document, limits)
+}
+
+/// The outline of a document already read and checked.
+pub(super) fn of(document: &gltf::Document, limits: &Limits) -> Result<Outline, GltfError> {
     let meshes = document
         .meshes()
         .map(|mesh| MeshOutline {
@@ -51,14 +56,18 @@ pub fn outline(bytes: &[u8], limits: &Limits) -> Result<Outline, GltfError> {
         .materials()
         .map(|m| m.name().map(str::to_owned))
         .collect();
-    let (nodes, roots) = scene::read_nodes(&document, limits, &mut Warnings::default())?;
+    let (nodes, roots) = scene::read_nodes(document, limits, &mut Warnings::default())?;
     Ok(Outline {
         meshes,
         materials,
         nodes,
         roots,
-        cameras: scene::read_cameras(&document),
-        lights: scene::read_lights(&document),
+        cameras: scene::read_cameras(document),
+        lights: scene::read_lights(document),
+        animations: document
+            .animations()
+            .map(|a| a.name().map(str::to_owned))
+            .collect(),
     })
 }
 
