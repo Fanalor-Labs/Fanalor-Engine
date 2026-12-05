@@ -1,5 +1,6 @@
 //! A model's import settings, on an instance's root: the scale, the
-//! colliders to make, the materials used instead of the file's — edited
+//! colliders to make, the materials used instead of the file's, which of
+//! its animations loop — edited
 //! as a draft, saved beside the model, and every instance re-synced.
 //!
 //! **The draft follows the disk**: it remembers when the settings file and
@@ -12,7 +13,7 @@ use std::path::Path;
 use std::time::SystemTime;
 
 use fanalor_assets::fanalor_gltf::Limits;
-use fanalor_assets::{AssetPath, ModelColliders, ModelImport};
+use fanalor_assets::{AnimationLabel, AssetPath, ModelColliders, ModelImport};
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_core::UiFrame;
 
@@ -28,6 +29,8 @@ struct Draft {
     settings: ModelImport,
     saved: ModelImport,
     materials: Vec<String>,
+    /// The file's animations, as the settings name them.
+    animations: Vec<String>,
     /// Why the settings file or the model would not read, if either did
     /// not; what a save lost; that the file changed under an edit.
     problem: Option<String>,
@@ -58,17 +61,27 @@ impl Draft {
             problems.push(format!("{}: {e}", ModelImport::path_for(model).as_str()));
             ModelImport::default()
         });
-        let materials = match fanalor_assets::read_outline(root, model, &Limits::DEFAULT) {
-            Ok(outline) => outline.materials.into_iter().flatten().collect(),
-            Err(e) => {
-                problems.push(format!("{}: {e}", model.as_str()));
-                Vec::new()
-            }
-        };
+        let (materials, animations) =
+            match fanalor_assets::read_outline(root, model, &Limits::DEFAULT) {
+                Ok(outline) => (
+                    outline.materials.into_iter().flatten().collect(),
+                    outline
+                        .animations
+                        .iter()
+                        .enumerate()
+                        .map(|(i, name)| AnimationLabel::setting_name(i, name.as_deref()))
+                        .collect(),
+                ),
+                Err(e) => {
+                    problems.push(format!("{}: {e}", model.as_str()));
+                    (Vec::new(), Vec::new())
+                }
+            };
         Self {
             settings: saved.clone(),
             saved,
             materials,
+            animations,
             problem: (!problems.is_empty()).then(|| problems.join("; ")),
             stamp,
         }
@@ -158,6 +171,8 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, mo
         });
     }
 
+    animations_ui(ui, &mut draft);
+
     let changed = draft.settings != draft.saved;
     ui.horizontal(|ui| {
         if ui
@@ -191,6 +206,24 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, mo
         }
     });
     ui.ctx().data_mut(|d| d.insert_temp(id, draft));
+}
+
+/// A loop switch for each of the model's animations (Unity's "Loop
+/// Time"): a clip read out of a model loops when its settings say so.
+fn animations_ui(ui: &mut Ui, draft: &mut Draft) {
+    for name in draft.animations.clone() {
+        let mut looping = draft.settings.looping.contains(&name);
+        let response = ui
+            .checkbox(&mut looping, format!("Animation {name} loops"))
+            .on_hover_text("its clip starts over at its end instead of holding the last pose");
+        if response.changed() {
+            if looping {
+                draft.settings.looping.insert(name);
+            } else {
+                draft.settings.looping.remove(&name);
+            }
+        }
+    }
 }
 
 /// What a save's re-sync lost, in words for the section — `None` for

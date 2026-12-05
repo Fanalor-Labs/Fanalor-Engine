@@ -9,7 +9,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 
 use super::super::parts::{insert_camera, insert_light};
-use super::super::record_path::{child_id, display_name, primitive_segment};
+use super::super::record_path::{child_id, display_name, primitive_name, primitive_segment};
 use crate::format::SceneError;
 use crate::{Collider3D, ColliderShape3D, MeshInstance3D, Name, Parent, SceneId, Transform3D};
 
@@ -110,7 +110,7 @@ impl Build<'_> {
             }
             let extra = self.spawn(
                 child_id(id, &primitive_segment(primitive.index)),
-                format!("{name} {}", primitive.index),
+                primitive_name(name, primitive.index),
                 Transform3D::default(),
             )?;
             self.world.insert(extra, Parent::new(id));

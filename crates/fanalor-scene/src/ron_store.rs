@@ -6,19 +6,34 @@
 //! an atomic save — written once for any type that is a whole file, rather
 //! than once per type. Prefabs keep their own store: a scene file is
 //! versioned and spawned, not merely read.
+//!
+//! A type may also be read out of files of another format by its
+//! [`Importer`] — a clip out of a glTF model, `hero.glb#Animation/Walk`.
+//! Such a path is held, handed out and hot reloaded like a RON file's,
+//! but never written: the file is its exporter's.
 
 use std::collections::HashMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use fanalor_assets::{AssetPath, Assets, Handle};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+mod error;
+mod imported;
+mod importer;
+
+pub use error::{to_text, RonAssetError};
+pub use importer::{Importer, NoImport};
+
 /// An asset that is a whole RON file.
 pub trait RonAsset: Serialize + DeserializeOwned + Default + 'static {
     /// What a log line calls one: "animation", "state machine".
     const KIND: &'static str;
+
+    /// What reads one out of a file that is not its own RON — clips out
+    /// of a glTF model — or [`NoImport`].
+    type Importer: Importer<Self>;
 
     /// The value as its users can trust it, from what the file said —
     /// sorted, with what cannot be used dropped and warned about, naming
@@ -28,42 +43,13 @@ pub trait RonAsset: Serialize + DeserializeOwned + Default + 'static {
     }
 }
 
-/// Why a file could not be read or written.
-#[derive(Debug)]
-pub enum RonAssetError {
-    /// The file could not be read or written.
-    Io(std::io::Error),
-    /// The text is not valid RON for the type.
-    Parse(ron::error::SpannedError),
-    /// The value could not be turned into RON.
-    Serialize(ron::Error),
-}
-
-impl fmt::Display for RonAssetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io(e) => write!(f, "i/o failed: {e}"),
-            Self::Parse(e) => write!(f, "not valid RON: {e}"),
-            Self::Serialize(e) => write!(f, "could not be written: {e}"),
-        }
-    }
-}
-
-impl std::error::Error for RonAssetError {}
-
-/// `value` as [`RonStore::write`] puts it in its file: what a save of it
-/// would make, for a caller comparing a file with that.
-pub fn to_text<T: Serialize>(value: &T) -> Result<String, RonAssetError> {
-    ron::ser::to_string_pretty(value, fanalor_assets::pretty_ron())
-        .map_err(RonAssetError::Serialize)
-}
-
 /// Reads `T`s from an asset root and hands out shared handles to them.
 #[derive(Debug)]
 pub struct RonStore<T: RonAsset> {
     root: PathBuf,
     store: Assets<T>,
     by_path: HashMap<AssetPath, Handle<T>>,
+    importer: T::Importer,
 }
 
 impl<T: RonAsset> RonStore<T> {
@@ -73,6 +59,7 @@ impl<T: RonAsset> RonStore<T> {
             root: root.into(),
             store: Assets::new(),
             by_path: HashMap::new(),
+            importer: T::Importer::default(),
         }
     }
 
@@ -101,9 +88,16 @@ impl<T: RonAsset> RonStore<T> {
     /// Re-reads `path` under its handle. Answers whether it was one this
     /// store had loaded and the new text read; a file that will not —
     /// truncated mid-save — keeps the value it had.
+    ///
+    /// A file the importer read — a model, a buffer one read, a model's
+    /// settings — re-reads every asset loaded out of it, each under its
+    /// handle; answers whether one was.
     pub fn reload(&mut self, path: &AssetPath) -> bool {
+        if T::Importer::claims(path) {
+            return T::Importer::source(path).is_some_and(|file| self.reload_imported(&file));
+        }
         let Some(&handle) = self.by_path.get(path) else {
-            return false;
+            return self.reload_imported(path);
         };
         let value = match self.read(path) {
             Ok(value) => value,
@@ -153,7 +147,14 @@ impl<T: RonAsset> RonStore<T> {
 
     /// Writes `value` to `path`'s file as [`save`](Self::save) does,
     /// leaving what is loaded as it is; the watcher's reload reads it back.
+    ///
+    /// An imported path is refused ([`RonAssetError::Imported`]): writing
+    /// RON beside a model under its animation's name would make a file
+    /// nobody reads.
     pub fn write(&self, path: &AssetPath, value: &T) -> Result<(), RonAssetError> {
+        if T::Importer::claims(path) {
+            return Err(RonAssetError::Imported(path.clone()));
+        }
         let text = to_text(value)?;
         let file = self.root.join(path.as_str());
         if let Some(parent) = file.parent() {
@@ -167,6 +168,9 @@ impl<T: RonAsset> RonStore<T> {
     /// What `path`'s file says, as written — not checked, so what loading
     /// would drop is still there, for a save that must keep it.
     pub fn read_as_written(&self, path: &AssetPath) -> Result<T, RonAssetError> {
+        if T::Importer::claims(path) {
+            return Err(RonAssetError::Imported(path.clone()));
+        }
         let text = fanalor_assets::fs::read_to_string(&self.root.join(path.as_str()))
             .map_err(RonAssetError::Io)?;
         ron::from_str(&text).map_err(RonAssetError::Parse)
@@ -193,8 +197,16 @@ impl<T: RonAsset> RonStore<T> {
             .expect("a RonStore never removes, so every handle it issued resolves")
     }
 
-    /// What `path` loads as: the file, checked.
-    fn read(&self, path: &AssetPath) -> Result<T, RonAssetError> {
+    /// What `path` loads as: the file — or what the importer reads out of
+    /// another — checked.
+    fn read(&mut self, path: &AssetPath) -> Result<T, RonAssetError> {
+        if T::Importer::claims(path) {
+            let value = self
+                .importer
+                .read(&self.root, path)
+                .map_err(RonAssetError::Import)?;
+            return Ok(value.checked(path.as_str()));
+        }
         Ok(self.read_as_written(path)?.checked(path.as_str()))
     }
 }

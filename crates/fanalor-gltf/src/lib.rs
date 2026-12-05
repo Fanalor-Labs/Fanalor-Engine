@@ -28,7 +28,10 @@ mod warnings;
 pub use error::GltfError;
 pub use limits::Limits;
 pub use model::{
-    AlphaMode, Camera, Image, ImageSource, Light, LightKind, Material, Mesh, MeshOutline, Model,
-    Node, Outline, Primitive, PrimitiveOutline, Projection, TextureRef, UvTransform,
+    AlphaMode, Animation, AnimationFile, Camera, Channel, ChannelTarget, Image, ImageSource,
+    Interpolation, Light, LightKind, Material, Mesh, MeshOutline, Model, Node, Outline, Primitive,
+    PrimitiveOutline, Projection, TextureRef, UvTransform,
 };
-pub use parse::{glb_json_range, outline, parse, Fetch, GLB_HEAD_BYTES, READ_EXTENSIONS};
+pub use parse::{
+    animations, glb_json_range, outline, parse, Fetch, GLB_HEAD_BYTES, READ_EXTENSIONS,
+};

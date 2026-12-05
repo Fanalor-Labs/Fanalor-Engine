@@ -14,6 +14,11 @@
 //!
 //! A clip's edits have an undo history of their own ([`history`]), and keys
 //! a clipboard of their own ([`clipboard`]).
+//!
+//! A clip read out of a model (`hero.glb#Animation/Walk`) is shown,
+//! previewed and copied from, never edited: its file is its exporter's,
+//! and an edit could not be saved (Unity shows an imported clip read-only
+//! too). Each edit below refuses one, saying so.
 
 pub(crate) mod clipboard;
 mod history;
@@ -28,6 +33,7 @@ use fanalor_scene::hierarchy::parent_of;
 use fanalor_scene::keyframes::{target, Property, Value};
 use fanalor_scene::{AnimationClip, AnimationClips, AnimationPlayer};
 
+use crate::euler_hint::EulerHints;
 use crate::undo::shortcut::UndoAction;
 use clipboard::CopiedKey;
 use history::ClipHistory;
@@ -64,6 +70,23 @@ pub(crate) struct Timeline {
     covered: Vec<(Entity, Property, Value)>,
     /// The frame being recorded, between the editing panels.
     recording: Option<Recording>,
+    /// The Euler angles each rotation key of the open clip was typed as,
+    /// by (track, key): a key typed as 180° stays 180°.
+    pub key_hints: EulerHints<(usize, usize)>,
+}
+
+/// Whether the clip at `path` is read out of a model, saying, if it is,
+/// that it cannot be `what` (an edit of it is refused).
+fn read_only(clips: &AnimationClips, path: &AssetPath, what: &str) -> bool {
+    let imported = clips.is_imported(path);
+    if imported {
+        log::info!(
+            "{} is read out of its model and cannot be {what} here: edit it where the model \
+             is made, and export again",
+            path.as_str()
+        );
+    }
+    imported
 }
 
 /// The entity whose player the timeline shows for `selected`: the selected
@@ -91,6 +114,7 @@ impl Timeline {
         }
         self.open = Some(clip.clone());
         self.selected = None;
+        self.key_hints.clear();
         self.new_target.clear();
         self.new_property = None;
     }
@@ -118,6 +142,9 @@ impl Timeline {
         let Some(path) = self.open.clone() else {
             return false;
         };
+        if read_only(clips, &path, "undone") {
+            return false;
+        }
         let Some(history) = self.histories.get_mut(&path) else {
             return false;
         };

@@ -65,6 +65,11 @@ pub struct Limits {
     pub cameras: usize,
     /// `KHR_lights_punctual` lights.
     pub lights: usize,
+    /// Animations.
+    pub animations: usize,
+    /// Animation keys across every channel, as read: each channel's times
+    /// and values, charged again for each channel reading an accessor.
+    pub animation_keys: usize,
 }
 
 impl Limits {
@@ -90,6 +95,8 @@ impl Limits {
         materials: 4_096,
         cameras: 1_024,
         lights: 4_096,
+        animations: 4_096,
+        animation_keys: 16 << 20,
     };
 }
 
