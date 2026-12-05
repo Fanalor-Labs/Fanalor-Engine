@@ -43,7 +43,10 @@ pub mod world_transforms_3d;
 pub use child_index::ChildIndex;
 pub use dimension::{can_take_transform, Dimension};
 pub(crate) use drawn::drawn_local;
-pub use drawn::{drawn_matrix_2d, drawn_matrix_3d};
+pub use drawn::{
+    drawn_matrix_2d, drawn_matrix_3d, drawn_parent_matrix_2d, drawn_parent_matrix_3d,
+    set_drawn_world_transform_3d,
+};
 pub use link::{can_parent, clear_parent, set_parent, HierarchyError};
 pub use walk::{
     ancestors, children_of, depth, descendants, despawn_recursive, is_ancestor, parent_of, roots,

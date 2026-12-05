@@ -5,7 +5,8 @@ use fanalor_render::glam::{Quat, Vec3};
 
 use super::{ArmCast, CameraFollow3D, FollowMode3D, LookActions};
 use crate::format::entity_with_id;
-use crate::hierarchy::{drawn_matrix_3d, set_world_transform_3d, world_transform_3d};
+use crate::hierarchy::{drawn_matrix_3d, set_drawn_world_transform_3d};
+use crate::Transform3D;
 
 /// One frame of every 3D follower, `delta` seconds long. `look(negative,
 /// positive)` is how strongly the input holds the second action over the
@@ -56,7 +57,7 @@ fn follow_one(
     let (yaw, pitch) = rig
         .state
         .angles
-        .unwrap_or_else(|| facing(world_transform_3d(world, entity).rotation));
+        .unwrap_or_else(|| facing(drawn_pose(world, entity).rotation));
     let (turn_yaw, turn_pitch) = rig
         .look
         .as_ref()
@@ -120,13 +121,20 @@ fn follow_one(
         }
     };
 
-    let mut placed = world_transform_3d(world, entity);
+    // Against its parent as drawn, not as ticked: under an interpolated
+    // body the camera is drawn where it was put, not a tick's blend away.
+    let mut placed = drawn_pose(world, entity);
     placed.translation = position;
     placed.rotation = rotation;
-    set_world_transform_3d(world, entity, &placed);
+    set_drawn_world_transform_3d(world, entity, &placed);
     if let Some(stored) = world.get_mut::<CameraFollow3D>(entity) {
         stored.state = rig.state;
     }
+}
+
+/// Where `entity` is drawn in world space, as a transform.
+fn drawn_pose(world: &World, entity: Entity) -> Transform3D {
+    Transform3D::from_matrix(drawn_matrix_3d(world, entity))
 }
 
 /// The yaw and pitch of a camera turned by `rotation`: where its −z looks.

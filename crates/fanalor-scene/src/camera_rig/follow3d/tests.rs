@@ -250,3 +250,32 @@ fn a_parented_camera_is_put_in_the_world_through_its_parent() {
     let facing = Quat::from_rotation_y(1.0) * Vec3::NEG_Z;
     assert!((at.rotation * Vec3::NEG_Z).distance(facing) < 1e-4);
 }
+
+#[test]
+fn a_camera_under_its_interpolated_target_is_drawn_where_it_was_put() {
+    use crate::hierarchy::drawn_matrix_3d;
+    use crate::physics_interpolation::TickPoses;
+    let mut world = World::new();
+    // The target ticked from x 0 to x 1 and is drawn halfway.
+    let player = placed(&mut world, Vec3::new(1.0, 0.0, 0.0));
+    let mut poses = TickPoses::at(Transform3D::from_translation(Vec3::new(1.0, 0.0, 0.0)));
+    poses.set_previous(Transform3D::default());
+    poses.set_drawn(Transform3D::from_translation(Vec3::new(0.5, 0.0, 0.0)));
+    world.insert(player, poses);
+    let camera = rig(
+        &mut world,
+        player,
+        CameraFollow3D {
+            mode: FollowMode3D::FirstPerson,
+            smoothing: 0.0,
+            ..CameraFollow3D::default()
+        },
+    );
+    set_parent(&mut world, camera, player).expect("a camera under its target");
+    for _ in 0..3 {
+        update_3d(&mut world, DT, &still, &NoArmCast);
+        let drawn = Vec3::from(drawn_matrix_3d(&world, camera).translation);
+        let eyes = Vec3::new(0.5, 0.0, 0.0) + follow(&world, camera).offset;
+        assert!(drawn.distance(eyes) < 1e-5, "drawn at {drawn}, not {eyes}");
+    }
+}
