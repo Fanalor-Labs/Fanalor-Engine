@@ -2,7 +2,8 @@
 
 use serde::{Deserialize, Serialize};
 
-/// How far a revolute joint may turn.
+/// How far a revolute joint (or a 3D hinge) may turn, or a 3D ball joint
+/// twist.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct AngleLimit {
     /// Radians, at most `upper`.
@@ -21,12 +22,12 @@ impl Default for AngleLimit {
     }
 }
 
-/// A motor that turns: a revolute joint's, or a wheel's — what drives a
-/// car. A prismatic joint's slides: a [`LinearMotor`].
+/// A motor that turns: a revolute joint's, a 3D hinge's, or a wheel's —
+/// what drives a car. A prismatic joint's slides: a [`LinearMotor`].
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Motor {
     /// The speed it drives `a` at against `b`, radians per second,
-    /// counter-clockwise.
+    /// counter-clockwise — about a 3D hinge's axis, seen from its tip.
     pub speed: f32,
     /// The most torque it may use getting there.
     pub max_torque: f32,
@@ -42,7 +43,7 @@ impl Default for Motor {
     }
 }
 
-/// A distance joint's spring.
+/// A distance joint's spring: 2D's, about its length; 3D's, its limits.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct Spring {
     /// How fast it springs back, in hertz.
@@ -61,7 +62,7 @@ impl Default for Spring {
     }
 }
 
-/// How far a prismatic or wheel joint may slide along its axis.
+/// How far a prismatic or wheel joint, 2D or 3D, may slide along its axis.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 pub struct TranslationLimit {
     /// World units along the axis from where the anchors meet, at most
@@ -101,8 +102,8 @@ impl Default for LinearMotor {
     }
 }
 
-/// A spring pulling a joint's angle (revolute) or its slide along the axis
-/// (prismatic, wheel) towards `rest`.
+/// A spring pulling a joint's angle (revolute, 3D hinge) or its slide along
+/// the axis (prismatic, wheel) towards `rest`.
 ///
 /// A distance joint's spring is a [`Spring`]: it rests at the joint's
 /// length.

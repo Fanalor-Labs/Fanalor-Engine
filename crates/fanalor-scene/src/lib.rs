@@ -34,6 +34,7 @@ pub mod hierarchy;
 pub mod interpolate;
 pub mod interpolated_pose;
 pub mod joint;
+pub mod joint3d;
 pub mod keyframes;
 pub mod lag_compensated;
 pub mod light;
@@ -115,6 +116,7 @@ pub use joint::{
     AngleLimit, Joint2D, JointImpulses, JointKind, LinearMotor, Motor, RestSpring, Spring,
     TranslationLimit,
 };
+pub use joint3d::{Joint3D, JointImpulses3D, JointKind3D};
 pub use keyframes::{AnimationClip, AnimationClips, AnimationPlayer};
 pub use lag_compensated::LagCompensated;
 pub use light::{LightCone, LightShadows, PointLight2D};
