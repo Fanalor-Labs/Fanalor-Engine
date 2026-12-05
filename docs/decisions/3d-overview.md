@@ -678,6 +678,11 @@ read the drawn pose.
 
 ## Mouse look
 
+**Built** (stage 151): all of it — see *Mouse look is a rate beside the
+stick, and a held cursor is a request the focus can take back* under
+Decisions. The binding is `MouseMotion { axis, direction, scale }`, its
+value a rate in a stick's unit; `Locked` falls back to `Confined` on X11.
+
 A 3D game needs it and `Input` cannot yet give it: `Input::mouse_delta` is
 made from cursor positions, so it stops at the screen edge, `Binding` has no
 mouse-motion variant, and nothing grabs or hides the cursor. So

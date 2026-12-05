@@ -37,7 +37,9 @@ impl ActionState {
 
     /// How far the action is in, `0` to `1`: `1` for a key, a stick's travel
     /// past the dead zone rescaled to start at `0` — so a walk speed scaled
-    /// by it does not jump from nothing to a quarter.
+    /// by it does not jump from nothing to a quarter. A mouse motion bound
+    /// to it is a rate in the same unit, which can pass `1`
+    /// ([`Binding::MouseMotion`]).
     pub fn strength(&self) -> f32 {
         self.strength
     }
@@ -71,17 +73,25 @@ impl ActionStates {
         for name in map.names() {
             let was_held = previous.get(name).is_some_and(ActionState::is_held);
             let bindings = map.bindings(name);
-            let raw = bindings
-                .iter()
-                .map(|b| source.value(*b))
-                .fold(0.0, f32::max);
+            // The mouse's motion apart: a rate past no dead zone, uncapped.
+            let (mut raw, mut motion) = (0.0_f32, 0.0_f32);
+            for binding in bindings {
+                let value = source.value(*binding);
+                if binding.is_motion() {
+                    motion = motion.max(value);
+                } else {
+                    raw = raw.max(value);
+                }
+            }
             let deadzone = map.deadzone(name);
-            let held = raw > deadzone;
-            let strength = if held {
+            let past = raw > deadzone;
+            let strength = if past {
                 ((raw - deadzone) / (1.0 - deadzone)).clamp(0.0, 1.0)
             } else {
                 0.0
-            };
+            }
+            .max(motion);
+            let held = past || motion > 0.0;
             let tapped = bindings.iter().any(|b| source.went_down(*b));
             let state = ActionState {
                 held,

@@ -4,7 +4,7 @@
 use std::sync::Arc;
 
 use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
+use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowId;
 
@@ -76,6 +76,11 @@ impl ApplicationHandler for App {
                 // Another monitor, other modes.
                 self.refresh_game_window();
             }
+            WindowEvent::Focused(focused) => {
+                // A held cursor is let go of at once, and held again on
+                // the way back.
+                self.on_window_focus(focused);
+            }
             WindowEvent::RedrawRequested => {
                 self.refresh_game_window_shown();
                 self.update();
@@ -86,13 +91,14 @@ impl ApplicationHandler for App {
                     self.redraw_without_ui();
                 }
 
+                // Between this frame and the next, as the scene changes
+                // were: fullscreen, size, vsync and the cursor change on a
+                // window that is not being drawn into. Before the input
+                // ends, which says whether the frame had a gesture.
+                self.apply_game_window();
+
                 // Must come after everything that reads input this frame.
                 self.input.end_frame();
-
-                // Between this frame and the next, as the scene changes
-                // were: fullscreen, size and vsync change on a window that
-                // is not being drawn into.
-                self.apply_game_window();
 
                 // A close the UI agreed to, or asked for itself.
                 if self.window_requests.should_exit() {
@@ -107,5 +113,9 @@ impl ApplicationHandler for App {
             }
             _ => {}
         }
+    }
+
+    fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {
+        self.on_device_event(&event);
     }
 }

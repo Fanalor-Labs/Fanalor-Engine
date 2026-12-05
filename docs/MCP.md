@@ -96,7 +96,7 @@ sees each change appear:
 | `editor_save` | The scene to its file, or to `path` (Save As) |
 | `editor_open` / `editor_new` | Another scene, or an empty one; refused over unsaved changes unless `discard_changes` |
 | `editor_play` | `play`, `pause`, `step` (with `frames`), `stop` (the authored scene back) |
-| `editor_input` | Hold an input action for some frames while playing |
+| `editor_input` | Hold an input action for some frames while playing, through its first binding that can be held (a key, button or stick — not the mouse's motion) |
 | `editor_profile` | Where the frames go: frame time and fps, each scope's calls and milliseconds as a tree, GPU milliseconds per render pass, counters; records as long as it needs |
 | `editor_view_camera_3d` | Show the 3D view and place its camera: `position`, `target`, `projection` (`perspective` / `orthographic`), each kept when left out; answers where it stands |
 | `editor_screenshot` | The viewport as last drawn — scene, lights, grade, or the 3D view after `editor_view_camera_3d` — as an image |

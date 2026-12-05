@@ -11,6 +11,9 @@
 //! would be untestable. Splitting them also leaves room for a second input
 //! source later.
 //!
+//! The mouse's raw motion is kept apart from the cursor's movement
+//! (`input/motion.rs`), and a look action reads it as a rate.
+//!
 //! Named actions sit on top: an [`ActionMap`] says which controls drive
 //! "jump", and [`Input::action`] answers for the action rather than the key.
 //! The raw reads stay — an editor shortcut is a key, not an action.
@@ -18,11 +21,14 @@
 pub mod action;
 pub mod binding;
 pub mod drive;
+mod events;
 mod label;
 pub mod map;
+mod motion;
 pub mod pads;
 pub mod player;
 mod query;
+mod raw;
 pub mod rebinding;
 pub mod touch;
 pub mod typing;
@@ -32,8 +38,9 @@ use std::collections::HashSet;
 
 pub use action::ActionState;
 pub use binding::{Binding, Direction, PadAxis, PadButton, TouchDir, TouchZone};
-pub use drive::{drive_action, HeldActions};
+pub use drive::{drivable_binding, drive_action, HeldActions};
 pub use map::{Action, ActionMap, MapError};
+pub use motion::MouseAxis;
 pub use player::PLAYER_CONTROLS;
 pub use rebinding::BindingKind;
 pub use touch::{Touch, TouchPhase};
@@ -41,8 +48,7 @@ pub use touch::{Touch, TouchPhase};
 use action::ActionStates;
 
 use fanalor_render::glam::Vec2;
-use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
-use winit::keyboard::{KeyCode, PhysicalKey};
+use winit::keyboard::KeyCode;
 
 pub use winit::event::MouseButton;
 
@@ -66,6 +72,11 @@ pub struct Input {
     last_cursor: Option<Vec2>,
     mouse_delta: Vec2,
     scroll_delta: f32,
+    /// The mouse's raw motion this frame, apart from the cursor's; see
+    /// `input/motion.rs`.
+    mouse_motion: Vec2,
+    /// The frame's length in seconds, which turns the motion into a rate.
+    frame_seconds: f32,
 
     /// Every gamepad, merged: one player, any pad.
     pads: pads::Pads,
@@ -227,67 +238,6 @@ impl Input {
         &mut self.typing
     }
 
-    // --- winit decoding -----------------------------------------------------
-
-    /// Folds one winit event into the state. Unhandled events are ignored.
-    pub fn process_window_event(&mut self, event: &WindowEvent) {
-        match event {
-            WindowEvent::KeyboardInput { event, .. } => {
-                if let PhysicalKey::Code(code) = event.physical_key {
-                    let pressed = event.state == ElementState::Pressed;
-                    self.on_key(code, pressed, event.repeat);
-                    self.typing.on_key(code, pressed, event.text.as_deref());
-                }
-            }
-            WindowEvent::ModifiersChanged(modifiers) => {
-                let state = modifiers.state();
-                self.typing.on_modifiers(
-                    state.shift_key(),
-                    state.control_key(),
-                    state.alt_key(),
-                    state.super_key(),
-                );
-            }
-            WindowEvent::Ime(ime) => match ime {
-                Ime::Preedit(text, cursor) => self.typing.on_preedit(text, *cursor),
-                Ime::Commit(text) => self.typing.on_commit(text),
-                Ime::Disabled => self.typing.on_ime_disabled(),
-                Ime::Enabled => {}
-            },
-            WindowEvent::MouseInput { state, button, .. } => {
-                self.on_mouse_button(*button, *state == ElementState::Pressed);
-            }
-            WindowEvent::CursorMoved { position, .. } => {
-                self.on_cursor_moved(Vec2::new(position.x as f32, position.y as f32));
-            }
-            WindowEvent::MouseWheel { delta, .. } => {
-                let lines = match delta {
-                    MouseScrollDelta::LineDelta(_, y) => *y,
-                    // Pixel deltas come from trackpads and are far larger per
-                    // event; scale them into roughly line-sized units.
-                    MouseScrollDelta::PixelDelta(pos) => pos.y as f32 / 120.0,
-                };
-                self.on_scroll(lines);
-            }
-            WindowEvent::Touch(touch) => {
-                let phase = match touch.phase {
-                    winit::event::TouchPhase::Started => TouchPhase::Started,
-                    winit::event::TouchPhase::Moved => TouchPhase::Moved,
-                    winit::event::TouchPhase::Ended => TouchPhase::Ended,
-                    winit::event::TouchPhase::Cancelled => TouchPhase::Cancelled,
-                };
-                let at = Vec2::new(touch.location.x as f32, touch.location.y as f32);
-                self.on_touch(touch.id, phase, at);
-            }
-            WindowEvent::Resized(size) => {
-                self.set_screen(Vec2::new(size.width as f32, size.height as f32));
-            }
-            WindowEvent::Focused(false) => self.on_focus_lost(),
-            WindowEvent::Focused(true) => self.on_focus_gained(),
-            _ => {}
-        }
-    }
-
     /// Clears the per-frame sets. Held state survives.
     pub fn end_frame(&mut self) {
         self.keys_pressed.clear();
@@ -296,62 +246,10 @@ impl Input {
         self.buttons_released.clear();
         self.mouse_delta = Vec2::ZERO;
         self.scroll_delta = 0.0;
+        self.mouse_motion = Vec2::ZERO;
         self.pads.end_frame();
         self.typing.end_frame();
         self.touches.end_frame();
-    }
-
-    // --- queries ------------------------------------------------------------
-
-    /// Whether `code` is held.
-    pub fn is_key_down(&self, code: KeyCode) -> bool {
-        self.keys_held.contains(&code)
-    }
-
-    /// Whether `code` went down this frame; key repeat does not count.
-    pub fn was_key_pressed(&self, code: KeyCode) -> bool {
-        self.keys_pressed.contains(&code)
-    }
-
-    /// Whether `code` went up this frame.
-    pub fn was_key_released(&self, code: KeyCode) -> bool {
-        self.keys_released.contains(&code)
-    }
-
-    /// Whether `button` is held.
-    pub fn is_mouse_button_down(&self, button: MouseButton) -> bool {
-        self.buttons_held.contains(&button)
-    }
-
-    /// Whether `button` went down this frame.
-    pub fn was_mouse_button_pressed(&self, button: MouseButton) -> bool {
-        self.buttons_pressed.contains(&button)
-    }
-
-    /// Whether `button` went up this frame.
-    pub fn was_mouse_button_released(&self, button: MouseButton) -> bool {
-        self.buttons_released.contains(&button)
-    }
-
-    /// Cursor position in physical pixels, origin at the window's top-left.
-    pub fn cursor_position(&self) -> Vec2 {
-        self.cursor
-    }
-
-    /// Cursor movement accumulated since the last [`Input::end_frame`].
-    pub fn mouse_delta(&self) -> Vec2 {
-        self.mouse_delta
-    }
-
-    /// Scroll accumulated since the last [`Input::end_frame`], in lines.
-    pub fn scroll_delta(&self) -> f32 {
-        self.scroll_delta
-    }
-
-    /// `+1` while `positive` is held, `-1` while `negative` is held, `0` when
-    /// neither or both are. Saves every caller writing the same branch.
-    pub fn axis(&self, negative: KeyCode, positive: KeyCode) -> f32 {
-        f32::from(self.is_key_down(positive)) - f32::from(self.is_key_down(negative))
     }
 }
 

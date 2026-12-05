@@ -26,8 +26,11 @@ impl UiFrame<'_> {
     /// Registers nothing: a game loaded at run time has its components named
     /// in [`UiFrame::registry`] before any scene holding them is read, which
     /// is earlier than the play that runs it.
+    ///
+    /// What the game before asked of the cursor goes with it: the next Play
+    /// holds nothing until its own game asks.
     pub fn set_game(&mut self, game: Option<Box<dyn crate::Game>>) {
-        *self.game = game.map(crate::game::Running::new);
+        replace_game(self.game, self.game_window, game);
     }
 
     /// Whether a game is running its turns.
@@ -50,4 +53,14 @@ impl UiFrame<'_> {
     pub fn reset_physics(&mut self) {
         self.simulation.request_reset();
     }
+}
+
+/// [`UiFrame::set_game`]'s work, on the two things it touches.
+pub(in crate::app) fn replace_game(
+    running: &mut Option<crate::game::Running>,
+    window: &mut crate::window::GameWindow,
+    game: Option<Box<dyn crate::Game>>,
+) {
+    *running = game.map(crate::game::Running::new);
+    window.forget_cursor();
 }

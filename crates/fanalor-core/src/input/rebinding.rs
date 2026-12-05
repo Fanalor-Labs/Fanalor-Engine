@@ -22,6 +22,9 @@ pub enum BindingKind {
     Gamepad,
     /// A part of a touch screen.
     Touch,
+    /// A direction of the mouse's motion: a look action's mouse axis,
+    /// kept apart from its key so assigning one leaves the other.
+    MouseMotion,
 }
 
 impl Binding {
@@ -31,6 +34,7 @@ impl Binding {
             Self::Key(_) | Self::Mouse(_) => BindingKind::KeyboardMouse,
             Self::Pad(_) | Self::PadAxis(..) => BindingKind::Gamepad,
             Self::Touch(..) => BindingKind::Touch,
+            Self::MouseMotion { .. } => BindingKind::MouseMotion,
         }
     }
 }
@@ -57,8 +61,9 @@ impl ActionMap {
                 // The same control further down the list is now a repeat.
                 let mut seen = false;
                 bindings.retain(|b| {
-                    let repeat = *b == binding && seen;
-                    seen |= *b == binding;
+                    let same = b.same_control(&binding);
+                    let repeat = same && seen;
+                    seen |= same;
                     !repeat
                 });
             }
@@ -66,8 +71,9 @@ impl ActionMap {
         }
     }
 
-    /// The actions among `among`, other than `action`, that `binding` also
-    /// drives — in `among`'s order.
+    /// The actions among `among`, other than `action`, that `binding`'s
+    /// control also drives — in `among`'s order. A mouse axis is one
+    /// control whatever its scale.
     pub fn conflicts<'a>(
         &self,
         action: &str,
@@ -76,7 +82,13 @@ impl ActionMap {
     ) -> Vec<&'a str> {
         among
             .into_iter()
-            .filter(|other| *other != action && self.bindings(other).contains(&binding))
+            .filter(|other| {
+                *other != action
+                    && self
+                        .bindings(other)
+                        .iter()
+                        .any(|b| b.same_control(&binding))
+            })
             .collect()
     }
 }
@@ -142,5 +154,29 @@ mod tests {
         assert!(map
             .conflicts("jump", Binding::Key(KeyCode::KeyW), listed)
             .is_empty());
+    }
+
+    #[test]
+    fn a_mouse_axis_is_one_control_whatever_its_scale() {
+        use crate::input::{Direction, MouseAxis};
+        let look = |scale| Binding::MouseMotion {
+            axis: MouseAxis::X,
+            direction: Direction::Positive,
+            scale,
+        };
+        let mut map = ActionMap::new();
+        map.bind("look_right", look(0.0025));
+        assert_eq!(
+            map.conflicts("aim_right", look(0.004), ["look_right"]),
+            vec!["look_right"],
+            "the same axis, another sensitivity, is a clash"
+        );
+        map.rebind("aim_right", 0, look(0.004));
+        assert!(map.bindings("look_right").is_empty(), "taken off");
+        // A new sensitivity replaces the old rather than adding a second.
+        map.bind("aim_right", look(0.001));
+        assert_eq!(map.bindings("aim_right"), &[look(0.001)]);
+        assert!(map.unbind("aim_right", look(0.5)));
+        assert!(map.bindings("aim_right").is_empty());
     }
 }

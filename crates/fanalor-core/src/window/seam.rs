@@ -3,6 +3,7 @@
 //! test, as the window's would be — and so the platform's own calls stay in
 //! the one place that implements it (`app/window_seam.rs`).
 
+use super::cursor::CursorGrab;
 use super::display::{Fullscreen, Monitor};
 
 /// What a window can change on this platform.
@@ -14,6 +15,9 @@ pub struct Abilities {
     /// Whether vsync can be turned off: not on the web, where the browser
     /// paces frames.
     pub vsync: bool,
+    /// Whether the cursor is locked only during a key, click or touch: on
+    /// the web, where pointer lock wants the page's gesture.
+    pub lock_needs_gesture: bool,
 }
 
 impl Default for Abilities {
@@ -21,6 +25,7 @@ impl Default for Abilities {
         Self {
             resize: true,
             vsync: true,
+            lock_needs_gesture: false,
         }
     }
 }
@@ -70,4 +75,19 @@ pub(crate) trait WindowSeam {
     /// Turns vsync on or off. Only called when [`Abilities::vsync`] says it
     /// can.
     fn set_vsync(&mut self, on: bool);
+
+    /// Holds the cursor as `grab` asks, or lets it go. Answers what the
+    /// platform took in its place: a lock where there is none is a
+    /// confinement, a confinement where there is none is nothing.
+    fn set_cursor_grab(&mut self, grab: CursorGrab) -> CursorGrab;
+
+    /// Shows or hides the cursor over the window.
+    fn set_cursor_visible(&mut self, visible: bool);
+
+    /// The grab the platform says it has, where it can say: a page's pointer
+    /// lock, which the browser grants later and lets go of on its own.
+    /// `None` where the window has what it was last told.
+    fn cursor_grab_shown(&self) -> Option<CursorGrab> {
+        None
+    }
 }

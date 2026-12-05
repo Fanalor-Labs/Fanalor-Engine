@@ -111,6 +111,8 @@ jobs:
         run: node crates/fanalor-player/web/test/rebind.mjs
       - name: Fullscreen from a tick, after a click
         run: node crates/fanalor-player/web/test/fullscreen.mjs
+      - name: Pointer lock from a tick, after a click, and its release read back
+        run: node crates/fanalor-player/web/test/pointerlock.mjs
       # fanalor-net's browser WebSocket reaching a native server (no GPU).
       - name: A page connected to a native server
         run: node crates/fanalor-player/web/test/net.mjs

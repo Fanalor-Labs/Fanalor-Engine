@@ -2,12 +2,23 @@
 
 use super::{ActionMap, Binding, Direction, Input};
 
+/// The first of `action`'s bindings in `actions` that can be held down: any
+/// but the mouse's motion, which is a movement, not a state.
+pub fn drivable_binding(actions: &ActionMap, action: &str) -> Option<Binding> {
+    actions
+        .bindings(action)
+        .iter()
+        .copied()
+        .find(|binding| !binding.is_motion())
+}
+
 /// Holds `action` down — or lets it go — through the first of its bindings
-/// in `actions`: a key, a mouse button, a pad button, a stick pushed fully
-/// its way. A game reads it exactly as it reads a player, dead zones and
-/// all. Answers whether the map has the action with a binding to drive.
+/// in `actions` that can be held ([`drivable_binding`]): a key, a mouse
+/// button, a pad button, a stick pushed fully its way. A game reads it
+/// exactly as it reads a player, dead zones and all. Answers whether the
+/// map has the action with a binding to drive.
 pub fn drive_action(input: &mut Input, actions: &ActionMap, action: &str, down: bool) -> bool {
-    let Some(&binding) = actions.bindings(action).first() else {
+    let Some(binding) = drivable_binding(actions, action) else {
         return false;
     };
     match binding {
@@ -42,6 +53,8 @@ pub fn drive_action(input: &mut Input, actions: &ActionMap, action: &str, down: 
                 input.on_touch(DRIVEN, super::TouchPhase::Ended, start);
             }
         }
+        // Skipped by `drivable_binding`: a movement has no held state.
+        Binding::MouseMotion { .. } => return false,
     }
     true
 }
@@ -116,5 +129,27 @@ mod tests {
         }
         assert!(input.is_key_down(KeyCode::Space), "still held on the third");
         assert!(!drive_action(&mut input, &actions, "fly", true));
+    }
+
+    #[test]
+    fn an_action_is_driven_through_a_binding_that_can_be_held() {
+        let mut actions = map();
+        let look = Binding::MouseMotion {
+            axis: crate::input::MouseAxis::X,
+            direction: Direction::Positive,
+            scale: 0.002,
+        };
+        actions.bind("look_right", look);
+        let mut input = Input::new();
+        assert!(
+            !drive_action(&mut input, &actions, "look_right", true),
+            "a motion only"
+        );
+        actions.bind("look_right", Binding::Key(KeyCode::ArrowRight));
+        assert!(drive_action(&mut input, &actions, "look_right", true));
+        assert!(
+            input.is_key_down(KeyCode::ArrowRight),
+            "the key after the motion"
+        );
     }
 }

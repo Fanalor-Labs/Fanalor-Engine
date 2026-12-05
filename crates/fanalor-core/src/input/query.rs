@@ -44,7 +44,7 @@ impl Input {
             Binding::Key(code) => self.is_key_down(code),
             Binding::Mouse(button) => self.is_mouse_button_down(button),
             Binding::Pad(button) => self.pads.is_down(button),
-            Binding::PadAxis(..) | Binding::Touch(..) => {
+            Binding::PadAxis(..) | Binding::Touch(..) | Binding::MouseMotion { .. } => {
                 self.binding_value(binding) >= super::pads::AXIS_PRESS
             }
         }
@@ -57,7 +57,7 @@ impl Input {
             Binding::Key(code) => self.was_key_pressed(code),
             Binding::Mouse(button) => self.was_mouse_button_pressed(button),
             Binding::Pad(button) => self.pads.was_pressed(button),
-            Binding::PadAxis(..) => false,
+            Binding::PadAxis(..) | Binding::MouseMotion { .. } => false,
             // A finger going down in the zone presses a held button; a stick
             // has no press of its own.
             Binding::Touch(zone, super::binding::TouchDir::Hold) => self
@@ -69,7 +69,8 @@ impl Input {
     }
 
     /// How far `binding` is in, `0` to `1`: a key is `0` or `1`, a trigger
-    /// its travel, a stick direction how far it is pushed that way.
+    /// its travel, a stick direction how far it is pushed that way. A mouse
+    /// motion is a rate in the same unit, uncapped (`input/motion.rs`).
     pub fn binding_value(&self, binding: Binding) -> f32 {
         match binding {
             Binding::Key(_) | Binding::Mouse(_) => {
@@ -86,6 +87,11 @@ impl Input {
                     .map(|t| direction.amount(t.position - t.start, radius))
                     .fold(0.0, f32::max)
             }
+            Binding::MouseMotion {
+                axis,
+                direction,
+                scale,
+            } => self.motion_value(axis, direction, scale),
         }
     }
 
@@ -93,7 +99,9 @@ impl Input {
     ///
     /// Keys, then mouse buttons, then pad buttons, then a stick pushed past
     /// half way — the lowest of each when several went at once, so the
-    /// answer does not depend on hash order.
+    /// answer does not depend on hash order. Never the mouse's motion: a
+    /// nudge of the mouse while waiting for a key must not bind it. A look
+    /// action's mouse axis is set with [`ActionMap::assign`].
     pub fn pressed_binding(&self) -> Option<Binding> {
         self.keys_pressed
             .iter()

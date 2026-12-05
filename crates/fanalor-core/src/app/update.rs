@@ -61,6 +61,8 @@ impl App {
         } else if let Some(screen) = self.headless_screen {
             self.input.set_screen(screen);
         }
+        // What turns the frame's mouse motion into a look action's rate.
+        self.input.set_frame_seconds(delta);
         self.input.update_actions(&self.actions);
         // After the actions, which navigate the focus, and before the tick,
         // which reads this frame's clicks.

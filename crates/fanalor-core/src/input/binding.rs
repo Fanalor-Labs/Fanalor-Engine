@@ -3,9 +3,14 @@
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
 
-/// A key, a mouse button, a gamepad button or one direction of a stick, as
-/// an input map file names it: `Key(Space)`, `Mouse(Left)`, `Pad(South)`,
-/// `PadAxis(LeftStickX, Negative)`.
+use super::motion::MouseAxis;
+
+mod identity;
+
+/// A key, a mouse button, a gamepad button, one direction of a stick or of
+/// the mouse's motion, as an input map file names it: `Key(Space)`,
+/// `Mouse(Left)`, `Pad(South)`, `PadAxis(LeftStickX, Negative)`,
+/// `MouseMotion(axis: X, direction: Positive, scale: 0.002)`.
 ///
 /// Keys are *physical* — `KeyW` is the key where W is on a US layout, which
 /// is A on an AZERTY one. That is what Unity, Godot and Unreal bind by
@@ -14,7 +19,11 @@ use winit::keyboard::KeyCode;
 /// Gamepad controls are named by position, not by label: `South` is A on an
 /// Xbox pad and Cross on a PlayStation one. Any connected pad drives them —
 /// one player.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
+///
+/// Two bindings are equal when they name the same control the same way —
+/// a mouse motion's scale compared bit for bit, so a binding is a key in a
+/// set and a changed sensitivity is a changed binding.
+#[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub enum Binding {
     /// A physical key.
     Key(KeyCode),
@@ -29,6 +38,36 @@ pub enum Binding {
     /// while a thumb pressed in the bottom-left corner is slid right;
     /// `Touch(BottomRight, Hold)` is an on-screen jump button.
     Touch(TouchZone, TouchDir),
+    /// One direction of the mouse's raw motion — not the cursor's, so it
+    /// does not stop at the screen's edge and keeps going while the cursor
+    /// is locked: what a look action binds beside the right stick.
+    ///
+    /// Its value is a rate in a stick's unit: the frame's motion that way,
+    /// in the device's counts, per second, times `scale`. With `scale:
+    /// 0.002` a sweep of 500 counts a second is a stick pushed fully, so a
+    /// turn written once — `yaw += input.action_axis("look_left",
+    /// "look_right") * speed * tick.delta` — runs at the same speed from the
+    /// mouse and the stick at any frame rate. Unlike a stick it is not
+    /// capped at `1` (a flick turns as far as it went) and it has no dead
+    /// zone (a slow aim is not swallowed). Y is positive **up**, as a stick's
+    /// is: `MouseMotion(axis: Y, direction: Positive, ..)` is the mouse
+    /// pushed away, and the other direction is an inverted look.
+    MouseMotion {
+        /// Across or along.
+        axis: MouseAxis,
+        /// Which way along it.
+        direction: Direction,
+        /// The sensitivity: stick travel per count per second. Finite and
+        /// above zero; a map file with another is refused.
+        scale: f32,
+    },
+}
+
+impl Binding {
+    /// Whether this is the mouse's motion: a rate, read past no dead zone.
+    pub fn is_motion(&self) -> bool {
+        matches!(self, Self::MouseMotion { .. })
+    }
 }
 
 /// The part of the screen a touch binding listens to: where a finger has
@@ -191,6 +230,20 @@ pub enum Direction {
 }
 
 impl Direction {
+    /// How much of `value` lies in this direction, uncapped: `0` and up. Not
+    /// finite is nothing.
+    pub fn part(self, value: f32) -> f32 {
+        let signed = match self {
+            Self::Positive => value,
+            Self::Negative => -value,
+        };
+        if signed.is_finite() {
+            signed.max(0.0)
+        } else {
+            0.0
+        }
+    }
+
     /// How much of `value` lies in this direction: `0` to `1`.
     pub fn amount(self, value: f32) -> f32 {
         let signed = match self {

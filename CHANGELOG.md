@@ -185,6 +185,19 @@ stages land, for the 0.5 entry.
   and `from_world` stay the stored one. `camera::placement`, and so a
   camera's view, place a camera where it is drawn.
 
+- **Mouse look** (stage 151): `Binding` gains `MouseMotion { axis,
+  direction, scale }` and `BindingKind` `MouseMotion` (an exhaustive
+  match names them); `Binding`'s `PartialEq`/`Eq`/`Hash` are written by
+  hand (the scale compared by its bits). `window::Abilities` gains
+  `lock_needs_gesture` (a struct literal names it). An input map with a
+  motion scale that is not a number above zero is refused when read and
+  when saved (`MapError::BadMotionScale`). `rebind`, `conflicts`, `bind`
+  and `unbind` treat a mouse axis at another scale as the same control
+  (`bind` replaces it). `Input::saw_gesture` no longer counts Escape.
+  `drive_action` and `UiFrame::hold_action`
+  drive an action's first binding that can be held, skipping the mouse's
+  motion. Input map files are otherwise unchanged (still version 1).
+
 ### Added
 - **Fixed-step pose interpolation, both dimensions** (stage 150):
   `physics_interpolation: true` in `default.render.ron` draws every
@@ -200,6 +213,23 @@ stages land, for the 0.5 entry.
   last step is drawn where it was written. `App::set_physics_interpolation`,
   `PhysicsClock::fraction` / `PhysicsWorld2D::fraction`; the inspector's
   "interpolated pose" checkbox. Off by default: 0.4's draw, bit for bit.
+- **Mouse look** (stage 151): `Input::mouse_motion` is the mouse's raw
+  `DeviceEvent::MouseMotion` over the frame, apart from the cursor's
+  `mouse_delta`. `Binding::MouseMotion { axis, direction, scale }` binds
+  it to a look action beside the right stick, read as a rate in a stick's
+  unit — one turn line runs alike from either at any frame rate — past no
+  dead zone and uncapped; rebound with `assign` and kept by
+  `save_controls`. `tick.window.set_cursor_grab(CursorGrab::Locked |
+  Confined | None)` and `set_cursor_visible` are carried out between
+  frames (X11's lock confines; macOS and the web have no confinement),
+  let go of on focus loss and held again on focus; `cursor_grab()` and
+  `cursor_grab_wanted()` read them back. On the web the lock is the
+  canvas's pointer lock, asked for at the end of a frame with a gesture,
+  and the browser letting go (Escape) is read back. In the editor's play
+  mode the game view holds the cursor after a click and Escape gives it
+  back while the game runs (`UiFrame::capture_game_cursor`,
+  `game_wants_cursor`; Stop forgets the game's wish). `fanalor-core`'s `mouse_look` example and
+  `mouse_look.build.ron`; `pointerlock.mjs` in the web tests.
 - **3D compounds, sleeping, layers, sensors and events** (stage 149): a
   `Collider3D` on a body's descendant is part of that body — mass and
   inertia summed — and one with no body above it is static where the

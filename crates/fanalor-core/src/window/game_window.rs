@@ -7,6 +7,7 @@
 //! `DisplayServer.window_set_mode` and Unity's `Screen.SetResolution` are
 //! deferred to the end of the frame the same way.
 
+use super::cursor::{CursorGrab, GameCursor};
 use super::display::{Fullscreen, Monitor, VideoMode};
 use super::seam::{Abilities, Shown, WindowSeam};
 
@@ -18,14 +19,16 @@ struct Pending {
     vsync: Option<bool>,
 }
 
-/// A game's window: how it fills the screen, its size, vsync and the
-/// monitors' modes — read now, changed from the next frame on.
+/// A game's window: how it fills the screen, its size, vsync, the
+/// monitors' modes and the cursor — read now, changed from the next frame
+/// on.
 ///
 /// `tick.window`. What is read is the window as the loop last saw it; what
-/// is set waits for the end of the frame. In the editor the requests are
-/// dropped — the editor's window is not the game's to resize, as Unity's
-/// `Screen.SetResolution` does nothing in its editor — and headless they
-/// are granted at once, as a window that took them would.
+/// is set waits for the end of the frame. In the editor the window requests
+/// are dropped — the editor's window is not the game's to resize, as Unity's
+/// `Screen.SetResolution` does nothing in its editor — and the cursor is the
+/// game's only while the person has clicked it into the game view; headless
+/// they are granted at once, as a window that took them would.
 #[derive(Debug, Clone, Default)]
 pub struct GameWindow {
     shown: Shown,
@@ -35,6 +38,8 @@ pub struct GameWindow {
     /// The windowed size last asked for, kept while fullscreen and applied
     /// when the window is windowed again.
     windowed_size: Option<(u32, u32)>,
+    /// The cursor: grabbed or not, shown or not; see `window/cursor.rs`.
+    cursor: GameCursor,
 }
 
 impl GameWindow {
@@ -110,14 +115,94 @@ impl GameWindow {
         self.pending.vsync = Some(on);
     }
 
+    /// Asks for the cursor held to the window — [`CursorGrab::Locked`] for
+    /// mouse look — or let go, from the next frame on. Kept while the window
+    /// does not have the focus, which lets go of it, and asked for again
+    /// when it does. In a browser the lock is asked for at the end of a
+    /// frame with a key, click or touch (pointer lock needs the page's
+    /// gesture) and the browser lets go of it on Escape —
+    /// [`cursor_grab`](Self::cursor_grab) then reads `None` while this
+    /// stays asked, and the next click locks again. In the editor it holds
+    /// only once the game view is clicked, and Escape lets go.
+    pub fn set_cursor_grab(&mut self, grab: CursorGrab) {
+        self.cursor.set_grab(grab);
+    }
+
+    /// Asks for the cursor shown or hidden over the window, from the next
+    /// frame on. Shown again while the window does not have the focus.
+    pub fn set_cursor_visible(&mut self, visible: bool) {
+        self.cursor.set_visible(visible);
+    }
+
+    /// How the cursor is held now: what was asked, or what the platform took
+    /// in its place, and `None` while the window does not have the focus or
+    /// after a browser let go of the lock.
+    pub fn cursor_grab(&self) -> CursorGrab {
+        self.cursor.grab()
+    }
+
+    /// The grab the game asks for, this frame's request included, whether
+    /// or not the window has it now: a "click to play" prompt shows while
+    /// `cursor_grab() == CursorGrab::None && cursor_grab_wanted() !=
+    /// CursorGrab::None` — not while the two differ, since X11 holds a
+    /// wanted `Locked` as `Confined`.
+    pub fn cursor_grab_wanted(&self) -> CursorGrab {
+        self.cursor.wanted_grab()
+    }
+
+    /// Whether the cursor is shown now.
+    pub fn cursor_visible(&self) -> bool {
+        self.cursor.visible()
+    }
+
+    /// Whether the game asks for the cursor shown, this frame's request
+    /// included.
+    pub fn cursor_visible_wanted(&self) -> bool {
+        self.cursor.wanted_visible()
+    }
+
     /// Whether a change waits for the end of the frame.
     pub fn is_pending(&self) -> bool {
-        self.pending != Pending::default()
+        self.pending != Pending::default() || self.cursor.is_pending()
+    }
+
+    /// Whether the game wants the cursor — held, or hidden — this frame's
+    /// request included: what the editor's game view hands over on a click.
+    pub(crate) fn wants_cursor(&self) -> bool {
+        self.cursor.wanted_grab() != CursorGrab::None || !self.cursor.wanted_visible()
+    }
+
+    /// Another game runs, or none: the one before asked for the cursor, not
+    /// this one. Let go of at the end of the frame, as any change is.
+    pub(crate) fn forget_cursor(&mut self) {
+        self.cursor.forget();
+    }
+
+    /// The editor's game view holds the cursor this frame.
+    pub(crate) fn capture_cursor(&mut self) {
+        self.cursor.capture();
+    }
+
+    /// Whether the editor's game view held the cursor last frame: whether
+    /// the mouse's raw motion is the game's.
+    pub(crate) fn cursor_captured(&self) -> bool {
+        self.cursor.captured()
+    }
+
+    /// The window gained or lost the focus; the cursor follows at once.
+    pub(crate) fn on_focus(&mut self, focused: bool, editor: bool, seam: &mut dyn WindowSeam) {
+        self.cursor.on_focus(focused, editor, seam);
+    }
+
+    /// Carries out the cursor's requests, in the editor too, where the
+    /// window's are dropped. `gesture`: the frame saw a key, click or touch.
+    pub(crate) fn apply_cursor(&mut self, editor: bool, gesture: bool, seam: &mut dyn WindowSeam) {
+        self.cursor.apply(editor, gesture, seam);
     }
 
     /// Drops what was asked: the editor's way of keeping its window.
     pub(crate) fn drop_requests(&mut self) {
-        if self.is_pending() {
+        if self.pending != Pending::default() {
             log::info!("the editor keeps its own window; the game's window requests are dropped");
         }
         self.pending = Pending::default();
@@ -129,6 +214,7 @@ impl GameWindow {
     /// the size of the page; Escape leaving it).
     pub(crate) fn refresh_shown(&mut self, seam: &dyn WindowSeam) {
         self.shown = seam.shown();
+        self.cursor.refresh_shown(seam);
     }
 
     /// Reads the window afresh: after it was made, moved or resized.

@@ -31,7 +31,9 @@ mod tests {
     use std::cell::Cell;
     use std::rc::Rc;
 
-    use crate::input::{ActionMap, Binding};
+    use fanalor_render::glam::Vec2;
+
+    use crate::input::{ActionMap, Binding, Direction, MouseAxis};
     use crate::{App, Headless, KeyCode};
 
     const FRAME: f32 = 1.0 / 60.0;
@@ -123,5 +125,80 @@ mod tests {
         session.step(1, FRAME);
         let saves = crate::Saves::in_dir(&dir);
         assert_eq!(ActionMap::load_player(&saves).expect("reads"), None);
+    }
+
+    /// Looking up by the mouse at the game's sensitivity, and an inverted,
+    /// more sensitive look after the player changes it.
+    fn look_map() -> ActionMap {
+        let mut map = ActionMap::new();
+        map.bind("look_up", look(Direction::Positive, 0.001));
+        map.bind("look_down", look(Direction::Negative, 0.001));
+        map
+    }
+
+    fn look(direction: Direction, scale: f32) -> Binding {
+        Binding::MouseMotion {
+            axis: MouseAxis::Y,
+            direction,
+            scale,
+        }
+    }
+
+    /// A game that inverts its look and doubles its sensitivity on F2 and
+    /// saves, and reads how far it looks up each frame.
+    fn look_game(dir: &std::path::Path, up: Rc<Cell<f32>>) -> Headless {
+        let app = App::default()
+            .with_actions(look_map())
+            .with_save_dir(dir)
+            .with_update(move |tick| {
+                if tick.input.was_key_pressed(KeyCode::F2) {
+                    tick.actions
+                        .assign("look_up", look(Direction::Negative, 0.002));
+                    tick.actions
+                        .assign("look_down", look(Direction::Positive, 0.002));
+                    if let Err(e) = tick.save_controls() {
+                        panic!("the controls did not save: {e}");
+                    }
+                }
+                up.set(tick.input.action_axis("look_down", "look_up"));
+            });
+        Headless::new(app)
+    }
+
+    #[test]
+    fn a_mouse_axis_rebound_and_saved_drives_look_in_the_next_run() {
+        let scratch = fanalor_testkit::scratch_root();
+        let dir = scratch.join("user");
+        let up = Rc::new(Cell::new(0.0));
+        // The mouse pushed away: platform y runs down. 6 counts in 1/60 s is
+        // 360 counts a second.
+        let push = |session: &mut Headless| {
+            session.input_mut().on_mouse_motion(Vec2::new(0.0, -6.0));
+            session.step(1, FRAME);
+        };
+        let mut first = look_game(&dir, up.clone());
+        push(&mut first);
+        assert!(
+            (up.get() - 0.36).abs() < 1e-4,
+            "the game's look: {}",
+            up.get()
+        );
+        tap(&mut first, KeyCode::F2);
+
+        let mut second = look_game(&dir, up.clone());
+        push(&mut second);
+        assert!(
+            (up.get() + 0.72).abs() < 1e-4,
+            "inverted and twice as sensitive in the next run: {}",
+            up.get()
+        );
+        let saves = crate::Saves::in_dir(&dir);
+        let saved = ActionMap::load_player(&saves)
+            .expect("reads")
+            .expect("saved");
+        assert_eq!(
+            saved.bindings("look_up"),
+            &[look(Direction::Negative, 0.002)]
+        );
     }
 }

@@ -1,5 +1,5 @@
-//! A binding as a player reads it: `J`, `Up`, `Mouse Left`, `Pad South` —
-//! what a rebinding list and a "press J to jump" prompt show.
+//! A binding as a player reads it: `J`, `Up`, `Mouse Left`, `Pad South`,
+//! `Mouse X+` — what a rebinding list and a "press J to jump" prompt show.
 
 use std::fmt;
 
@@ -20,15 +20,20 @@ impl fmt::Display for Binding {
             }
             Self::Mouse(button) => write!(f, "Mouse {button:?}"),
             Self::Pad(button) => write!(f, "Pad {button:?}"),
-            Self::PadAxis(axis, direction) => {
-                let sign = match direction {
-                    Direction::Positive => '+',
-                    Direction::Negative => '-',
-                };
-                write!(f, "Pad {axis:?}{sign}")
-            }
+            Self::PadAxis(axis, direction) => write!(f, "Pad {axis:?}{}", sign(*direction)),
             Self::Touch(zone, dir) => write!(f, "Touch {zone:?} {dir:?}"),
+            Self::MouseMotion {
+                axis, direction, ..
+            } => write!(f, "Mouse {axis:?}{}", sign(*direction)),
         }
+    }
+}
+
+/// `+` or `-`, after an axis.
+fn sign(direction: Direction) -> char {
+    match direction {
+        Direction::Positive => '+',
+        Direction::Negative => '-',
     }
 }
 
@@ -53,5 +58,11 @@ mod tests {
             label(Binding::PadAxis(PadAxis::LeftStickX, Direction::Negative)),
             "Pad LeftStickX-"
         );
+        let look = Binding::MouseMotion {
+            axis: crate::input::MouseAxis::Y,
+            direction: Direction::Positive,
+            scale: 0.002,
+        };
+        assert_eq!(label(look), "Mouse Y+");
     }
 }
