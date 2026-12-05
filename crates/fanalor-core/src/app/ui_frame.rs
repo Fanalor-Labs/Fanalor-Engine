@@ -22,6 +22,7 @@ mod assets;
 mod previews;
 mod resolve;
 mod simulation;
+mod view3d;
 mod window;
 
 pub(super) use resolve::{resolve_world_atlases, resolve_world_clips, resolve_world_textures};
@@ -256,57 +257,6 @@ impl<'a> UiFrame<'a> {
     /// `None` otherwise. For a readout over the view.
     pub fn exposure_3d(&self) -> Option<crate::ExposureReadout> {
         self.exposure_3d
-    }
-
-    /// Asks the next frame to draw the viewport as the editor's 3D view:
-    /// the 3D world through `view`'s camera — no entity's — lit by its
-    /// preview where the scene has no light or environment of its own,
-    /// with its grid, opaque, no 2D over it. Honoured the next frame, as
-    /// [`request_viewport_size`](Self::request_viewport_size) is; asked
-    /// every frame the 3D view is shown, and forgotten when it is not —
-    /// the 2D view is drawn then. The game view
-    /// ([`show_game_frame`](Self::show_game_frame)) wins over it.
-    pub fn show_view_3d(&mut self, view: super::draw::EditorView3D) {
-        *self.editor_view = Some(view);
-    }
-
-    /// The answers to the picks the 3D view asked for
-    /// ([`EditorView3D::picks`](super::draw::EditorView3D::picks)) that
-    /// have come back from the GPU since the last call, oldest first,
-    /// taken — each a frame or more after it was asked. Each tag says
-    /// which ask it answers; every ask is answered once.
-    pub fn take_picked_3d(&mut self) -> Vec<super::draw::Picked3D> {
-        self.picker.take()
-    }
-
-    /// The camera picture the 3D view asked for
-    /// ([`EditorView3D::inset`](super::draw::EditorView3D::inset)), as last
-    /// drawn: its id for egui, its size in pixels and the camera it shows.
-    /// `None` until the frame after it is first asked for, and while the
-    /// camera asked for has no `Camera3D`.
-    pub fn view_3d_inset(&self) -> Option<(TextureId, (u32, u32), fanalor_ecs::Entity)> {
-        self.inset.shown()
-    }
-
-    /// The camera picture as last drawn, read back to the CPU — what
-    /// [`view_3d_inset`](Self::view_3d_inset) shows; `None` when it shows
-    /// nothing.
-    pub fn capture_view_3d_inset(&self) -> Option<crate::Screenshot> {
-        let target = self.inset.target()?;
-        let (width, height) = (target.width(), target.height());
-        let rgba =
-            fanalor_render::read_rgba8(self.device, self.queue, target.texture(), width, height);
-        Some(crate::Screenshot {
-            width,
-            height,
-            rgba,
-        })
-    }
-
-    /// The 3D meshes as the 3D view draws them — their bounds, their
-    /// triangles — or `None` before the first 3D frame.
-    pub fn meshes(&self) -> Option<&'a fanalor_assets::Meshes> {
-        self.meshes
     }
 
     /// Asks for a different scene resolution, honoured on the *next* frame.
