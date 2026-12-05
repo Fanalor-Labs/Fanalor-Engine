@@ -15,8 +15,8 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::{CollisionEvent2D, Contact2D, JointBroken};
-use fanalor_physics3d::CollisionEvent3D;
-use fanalor_render::glam::Vec2;
+use fanalor_physics3d::{CollisionEvent3D, PhysicsWorld3D};
+use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{ComponentRegistry, Prefabs};
 
 use crate::app::tick_audio::TickAudio;
@@ -49,6 +49,14 @@ pub struct Tick<'a> {
     /// physics step pulls bodies by ([`App::gravity`]), for a game moving a
     /// character itself to fall by the same. Godot's `get_gravity()`.
     pub gravity: Vec2,
+    /// The 3D world's gravity, in metres per second squared
+    /// ([`App::gravity_3d`]): what a `CharacterBody3D` adds to its velocity
+    /// before `move_and_slide`.
+    pub gravity_3d: Vec3,
+    /// The 3D world as the last step left it: what `query3d`'s rays, casts
+    /// and overlaps and `move_and_slide` look through, beside
+    /// [`world`](Self::world).
+    pub physics_3d: &'a PhysicsWorld3D,
     /// What the last physics step found overlapping.
     ///
     /// State, not a stream: the same resting contact is here on every step it
@@ -195,6 +203,8 @@ impl App {
                 window: &mut self.game_window,
                 delta,
                 gravity: self.gravity,
+                gravity_3d: self.gravity_3d,
+                physics_3d: &self.physics_world_3d,
                 contacts: self.physics_world.contacts(),
                 events,
                 events_3d,

@@ -23,6 +23,9 @@ pub(super) fn fingerprint() -> u64 {
     let mut hasher = std::hash::DefaultHasher::new();
     mix::<dyn crate::Game>(&mut hasher);
     mix::<crate::Tick<'static>>(&mut hasher);
+    // A field added to the tick — 152's `physics_3d` and `gravity_3d` —
+    // moves where the game reads every one after it.
+    layout::<crate::Tick<'static>>(&mut hasher);
     mix::<fanalor_ecs::World>(&mut hasher);
     mix::<fanalor_ecs::Entity>(&mut hasher);
     mix::<fanalor_scene::ComponentRegistry>(&mut hasher);
@@ -42,6 +45,15 @@ pub(super) fn fingerprint() -> u64 {
     component::<fanalor_scene::Camera2D>(&mut hasher);
     component::<fanalor_scene::CameraFollow2D>(&mut hasher);
     component::<fanalor_scene::CameraShake>(&mut hasher);
+    // A 3D character and its camera, as their 2D twins above, and what a
+    // game's tick hands `move_and_slide` and the 3D queries and reads back.
+    component::<fanalor_scene::CharacterBody3D>(&mut hasher);
+    component::<fanalor_scene::CharacterContact3D>(&mut hasher);
+    component::<fanalor_scene::CameraFollow3D>(&mut hasher);
+    component::<fanalor_scene::QueryFilter>(&mut hasher);
+    component::<fanalor_physics3d::Slide3D>(&mut hasher);
+    component::<fanalor_physics3d::RayHit3D>(&mut hasher);
+    component::<fanalor_physics3d::ShapeHit3D>(&mut hasher);
     component::<fanalor_scene::Name>(&mut hasher);
     component::<fanalor_scene::Text>(&mut hasher);
     component::<fanalor_scene::AudioSource>(&mut hasher);
