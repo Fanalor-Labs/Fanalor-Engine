@@ -81,6 +81,16 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   until the player interacts with the page.
 - **The keyboard** goes to the canvas from the start; clicking elsewhere on
   the page takes it away, as on any web page.
+- **Mouse look locks the pointer after a click.** A game's
+  `tick.window.set_cursor_grab(CursorGrab::Locked)` is the canvas's
+  pointer lock, which browsers grant only during a key, click or touch:
+  it is asked for at the end of a frame that saw one, as fullscreen is.
+  The browser lets go on Escape or when the page loses the focus; the
+  game reads `cursor_grab()` as `None` while still asking, and the next
+  click locks again. There is no `Confined` (the cursor stays free), and
+  the motion is the browser's `movementX/Y` in CSS pixels times the
+  page's scale — accelerated as the desktop's pointer is
+  (`docs/decisions/151-mouse-look-is-a-rate-beside-the-stick-and-a.md`).
 - **Saves** go to the browser's `localStorage` for that site, one entry per
   slot. Clearing the site's data clears them.
 - **The log** goes to the browser's console (F12), and a game that cannot
@@ -219,6 +229,7 @@ node crates/fanalor-player/web/test/sky3d.mjs         # an HDR sky drawn and lig
 node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure metered, on both
 node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
+node crates/fanalor-player/web/test/pointerlock.mjs   # pointer lock after a click, its release read back
 ```
 
 Each builds through `cargo xtask dist --web` into `target/`, serves it and
