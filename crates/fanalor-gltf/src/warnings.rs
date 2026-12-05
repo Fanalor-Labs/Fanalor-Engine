@@ -14,8 +14,8 @@ pub(crate) enum Ignored {
     TextureTexCoord,
     /// Morph targets.
     MorphTargets,
-    /// `JOINTS_0` / `WEIGHTS_0`, skins.
-    Skins,
+    /// `JOINTS_1` / `WEIGHTS_1` and later: influences past four.
+    ExtraInfluences,
     /// Points and lines.
     NotTriangles,
     /// A primitive with no vertices.
@@ -42,8 +42,9 @@ impl Ignored {
                 "textures reading a UV set other than 0 read TEXCOORD_0 instead"
             }
             Self::MorphTargets => "morph targets are ignored: the base shape is drawn",
-            Self::Skins => {
-                "skins and their JOINTS_0/WEIGHTS_0 are not read yet: the bind pose is drawn"
+            Self::ExtraInfluences => {
+                "JOINTS_1/WEIGHTS_1 and later sets are ignored: a vertex is held by four \
+                 joints at most"
             }
             Self::NotTriangles => "points and lines are not drawn: those primitives are left out",
             Self::EmptyPrimitive => "primitives with no vertices are left out",

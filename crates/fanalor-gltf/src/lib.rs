@@ -30,8 +30,8 @@ pub use limits::Limits;
 pub use model::{
     AlphaMode, Animation, AnimationFile, Camera, Channel, ChannelTarget, Image, ImageSource,
     Interpolation, Light, LightKind, Material, Mesh, MeshOutline, Model, Node, Outline, Primitive,
-    PrimitiveOutline, Projection, TextureRef, UvTransform,
+    PrimitiveOutline, Projection, Skin, TextureRef, UvTransform,
 };
 pub use parse::{
-    animations, glb_json_range, outline, parse, Fetch, GLB_HEAD_BYTES, READ_EXTENSIONS,
+    animations, glb_json_range, outline, parse, skins, Fetch, GLB_HEAD_BYTES, READ_EXTENSIONS,
 };

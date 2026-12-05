@@ -16,7 +16,8 @@ pub struct Mesh {
 /// and triangles indexing them.
 ///
 /// Every array is filled: normals computed flat when the file has none,
-/// UVs zero, tangents generated (MikkTSpace) when the file has none.
+/// UVs zero, tangents generated (MikkTSpace) when the file has none — but
+/// `joints` and `weights`, filled only for a skinned primitive.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Primitive {
     /// Which of its mesh's primitives in the file this is: the label's
@@ -37,4 +38,10 @@ pub struct Primitive {
     /// The material's index in [`Model::materials`](crate::Model::materials);
     /// `None` for glTF's default material.
     pub material: Option<usize>,
+    /// `JOINTS_0`: for each vertex, four joints — indices into the joints
+    /// of the skin its node names. Empty for a rigid primitive.
+    pub joints: Vec<[u16; 4]>,
+    /// `WEIGHTS_0`, beside `joints`: each joint's weight, as the file has
+    /// them (normalised integers read as `0..=1`; not renormalised here).
+    pub weights: Vec<[f32; 4]>,
 }

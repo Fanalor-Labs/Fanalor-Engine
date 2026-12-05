@@ -7,14 +7,15 @@ mod material;
 mod mesh;
 mod outline;
 mod scene;
+mod skin;
 
 use gltf::{Document, Gltf};
 
 use crate::budget::Budget;
 use crate::error::GltfError;
 use crate::limits::Limits;
-use crate::model::{AnimationFile, Model};
-use crate::warnings::{Ignored, Warnings};
+use crate::model::{AnimationFile, Model, Skin};
+use crate::warnings::Warnings;
 
 pub use outline::{glb_json_range, outline, GLB_HEAD_BYTES};
 
@@ -59,9 +60,7 @@ pub fn parse(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Mod
     let (nodes, roots) = scene::read_nodes(&document, limits, &mut warnings)?;
     let cameras = scene::read_cameras(&document);
     let lights = scene::read_lights(&document);
-    for _ in document.skins() {
-        warnings.note(Ignored::Skins);
-    }
+    let skins = skin::read_all(&document, &buffers, limits)?;
     Ok(Model {
         meshes,
         materials,
@@ -70,6 +69,7 @@ pub fn parse(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Mod
         roots,
         cameras,
         lights,
+        skins,
         warnings: warnings.into_lines(),
     })
 }
@@ -144,6 +144,22 @@ fn read_document(bytes: &[u8], limits: &Limits) -> Result<Opened, GltfError> {
         blob,
         stripped,
     })
+}
+
+/// Reads a `.gltf` or `.glb` file's skins alone — not its meshes,
+/// materials, images or animations — for a caller that placed the model
+/// from its [`outline`] and needs the inverse bind matrices only the
+/// buffers hold. Buffers are fetched as [`parse`] fetches them, and a skin
+/// `parse` refuses is refused here for the same reason. A file with no
+/// skins fetches nothing.
+pub fn skins(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Vec<Skin>, GltfError> {
+    let Opened { document, blob, .. } = read_document(bytes, limits)?;
+    if document.skins().len() == 0 {
+        return Ok(Vec::new());
+    }
+    let mut budget = Budget::new(limits);
+    let buffers = buffers::read(&document, blob, limits, &mut budget, fetch)?;
+    skin::read_all(&document, &buffers, limits)
 }
 
 /// A file [`read_document`] opened.

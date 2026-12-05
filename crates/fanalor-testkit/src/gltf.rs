@@ -7,7 +7,10 @@
 //! no valid document would (an accessor past its buffer, a required
 //! extension nobody reads).
 
+mod skinned;
 mod write;
+
+pub use skinned::{Walker, WALK_SECONDS};
 
 /// A glTF document under construction. Every `add_*` returns the index
 /// the new object has, as JSON would name it.
@@ -22,6 +25,7 @@ pub struct GltfBuilder {
     images: Vec<String>,
     nodes: Vec<String>,
     animations: Vec<String>,
+    skins: Vec<String>,
     required: Vec<String>,
     used: Vec<String>,
     top_level: Vec<String>,
@@ -107,6 +111,35 @@ impl GltfBuilder {
             r#"{{"bufferView":{view},"componentType":5126,"count":{},"type":"SCALAR","min":[{min:?}],"max":[{max:?}]}}"#,
             values.len()
         ))
+    }
+
+    /// `VEC4` unsigned shorts: a skinned primitive's `JOINTS_0`.
+    pub fn add_joints(&mut self, joints: &[[u16; 4]]) -> usize {
+        let bytes: Vec<u8> = joints
+            .iter()
+            .flatten()
+            .flat_map(|j| j.to_le_bytes())
+            .collect();
+        let view = self.add_view(&bytes);
+        self.add_accessor_json(format!(
+            r#"{{"bufferView":{view},"componentType":5123,"count":{},"type":"VEC4"}}"#,
+            joints.len()
+        ))
+    }
+
+    /// `MAT4` floats, column-major: a skin's inverse bind matrices.
+    pub fn add_mat4(&mut self, matrices: &[[f32; 16]]) -> usize {
+        let view = self.add_view(&floats(matrices.iter().flatten()));
+        self.add_accessor_json(format!(
+            r#"{{"bufferView":{view},"componentType":5126,"count":{},"type":"MAT4"}}"#,
+            matrices.len()
+        ))
+    }
+
+    /// A skin written as given: `{"joints":[…],"inverseBindMatrices":…}`.
+    pub fn add_skin_json(&mut self, json: impl Into<String>) -> usize {
+        self.skins.push(json.into());
+        self.skins.len() - 1
     }
 
     /// An animation written as given: `{"name":…,"samplers":[…],"channels":[…]}`.
