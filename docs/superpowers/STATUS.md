@@ -17,16 +17,20 @@ Stage 150 (fixed-step pose interpolation, both dimensions) — reviewed and
 merged with PR #175; its decision is
 `docs/decisions/150-a-body-is-drawn-between-its-last-two-ticks.md`.
 
-Stage 151 (mouse look: raw motion, cursor grab, pointer lock) — reviewed,
-on `feature/3d-151`; its decision is
+Stage 151 (mouse look: raw motion, cursor grab, pointer lock) — reviewed
+and merged with PR #176; its decision is
 `docs/decisions/151-mouse-look-is-a-rate-beside-the-stick-and-a.md`.
+
+Stage 154 (3D animation: authoring and imported clips) — built beside
+152, reviewed and merged ahead of it; its decision is
+`docs/decisions/154-a-models-animations-are-clips-read-out-of.md`.
 
 ## Next: stage 152
 
 3D physics III: queries, CCD, characters, the camera rig — the spec's
 "### 152", with the notes 150's and 151's reviews left there (the rig
 after the blend, `CharacterBody3D` in the interpolation and the owner
-walk, look read per frame). Branch `feature/3d-152` off `main`. Then the
+walk, look read per frame). On `feature/3d-152`. Then 153, 155 and the
 rest of the spec in order.
 
 Per stage, as "## Execution" says: implementer → cold reviewer → fixes
