@@ -63,13 +63,14 @@ pub use fanalor_physics2d::{
 pub use fanalor_physics2d::{
     CollisionEvent, Contact, JointBroken, RayHit, Rewound, ShapeHit, Slide,
 };
-// 3D the same way: what `Tick::events_3d` hands a game, what its 3D
-// queries and `move_and_slide` answer, and the camera's arm cast. The 3D
-// `move_and_slide` and `character` share 2D's names, so they are reached
-// through `physics3d`; the suffixed types and `query3d` are here too.
+// 3D the same way: what `Tick::events_3d` and `Tick::broken_joints_3d`
+// hand a game, what its 3D queries and `move_and_slide` answer, and the
+// camera's arm cast. The 3D `move_and_slide` and `character` share 2D's
+// names, so they are reached through `physics3d`; the suffixed types and
+// `query3d` are here too.
 pub use fanalor_physics3d as physics3d;
 pub use fanalor_physics3d::{
-    query3d, CollisionEvent3D, Contact3D, RayHit3D, ShapeHit3D, Slide3D, SpringArm,
+    query3d, CollisionEvent3D, Contact3D, JointBroken3D, RayHit3D, ShapeHit3D, Slide3D, SpringArm,
 };
 pub use fanalor_replication as replication;
 

@@ -2,7 +2,7 @@
 //! handed yet.
 
 use fanalor_physics2d::{CollisionEvent2D, JointBroken2D, PhysicsWorld2D};
-use fanalor_physics3d::{CollisionEvent3D, PhysicsWorld3D};
+use fanalor_physics3d::{CollisionEvent3D, JointBroken3D, PhysicsWorld3D};
 
 /// Every step's events since the per-frame tick's last turn.
 ///
@@ -17,6 +17,8 @@ pub(super) struct PendingPhysics {
     pub(super) broken: Vec<JointBroken2D>,
     /// What began and ended touching in the 3D world.
     pub(super) collisions_3d: Vec<CollisionEvent3D>,
+    /// The 3D joints that broke.
+    pub(super) broken_3d: Vec<JointBroken3D>,
 }
 
 impl PendingPhysics {
@@ -25,6 +27,7 @@ impl PendingPhysics {
         self.collisions.extend_from_slice(physics.events());
         self.broken.extend_from_slice(physics.broken_joints());
         self.collisions_3d.extend_from_slice(physics_3d.events());
+        self.broken_3d.extend_from_slice(physics_3d.broken_joints());
     }
 
     /// Forgets everything: handed out, or naming a world that is gone.
@@ -32,5 +35,6 @@ impl PendingPhysics {
         self.collisions.clear();
         self.broken.clear();
         self.collisions_3d.clear();
+        self.broken_3d.clear();
     }
 }

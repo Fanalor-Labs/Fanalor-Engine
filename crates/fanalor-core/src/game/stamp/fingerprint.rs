@@ -114,6 +114,7 @@ pub(super) fn fingerprint() -> u64 {
     mix::<fanalor_physics2d::CollisionEvent2D>(&mut hasher);
     mix::<fanalor_physics2d::JointBroken2D>(&mut hasher);
     mix::<fanalor_physics3d::CollisionEvent3D>(&mut hasher);
+    mix::<fanalor_physics3d::JointBroken3D>(&mut hasher);
     mix::<fanalor_render::glam::Vec2>(&mut hasher);
     mix::<String>(&mut hasher);
     // A field added to the tick — 152's `physics_3d` and `gravity_3d` —

@@ -39,6 +39,11 @@ impl App {
         self.physics_world.broken_joints()
     }
 
+    /// The 3D joints the last physics step broke.
+    pub fn broken_joints_3d(&self) -> &[fanalor_physics3d::JointBroken3D] {
+        self.physics_world_3d.broken_joints()
+    }
+
     /// The simulation, to tune or to reset after loading a scene.
     pub fn physics_mut(&mut self) -> &mut PhysicsWorld2D {
         &mut self.physics_world

@@ -229,6 +229,7 @@ impl App {
             queue: &queue,
             lines: &mut self.lines,
             contacts: self.physics_world.contacts(),
+            physics_3d: &self.physics_world_3d,
             simulation: &mut self.simulation,
             viewport,
             viewport_size: (target.width(), target.height()),

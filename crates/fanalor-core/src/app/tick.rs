@@ -15,7 +15,7 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::{CollisionEvent2D, Contact2D, JointBroken2D};
-use fanalor_physics3d::{CollisionEvent3D, PhysicsWorld3D};
+use fanalor_physics3d::{CollisionEvent3D, JointBroken3D, PhysicsWorld3D};
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{ComponentRegistry, Prefabs};
 
@@ -82,6 +82,10 @@ pub struct Tick<'a> {
     /// handed out as [`Tick::events`] are: each once, to each hook. The
     /// `Joint2D` is already gone from the entity.
     pub broken_joints: &'a [JointBroken2D],
+    /// The 3D joints that broke under their `break_force` or
+    /// `break_torque`, handed out as [`Tick::events`] are. The `Joint3D` is
+    /// already gone from the entity.
+    pub broken_joints_3d: &'a [JointBroken3D],
     /// The sound, for the one-shot a tick is usually reacting with.
     ///
     /// A field like the rest, but not a bare `&mut Audio`: playing takes a
@@ -173,12 +177,14 @@ impl App {
                 &'h [CollisionEvent2D],
                 &'h [JointBroken2D],
                 &'h [CollisionEvent3D],
+                &'h [JointBroken3D],
             );
-            let (events, broken_joints, events_3d): Handed<'_> = match turn {
+            let (events, broken_joints, events_3d, broken_joints_3d): Handed<'_> = match turn {
                 Turn::Frame => (
                     &self.pending_physics.collisions,
                     &self.pending_physics.broken,
                     &self.pending_physics.collisions_3d,
+                    &self.pending_physics.broken_3d,
                 ),
                 // The step before this one's: the step this tick precedes has
                 // not run, so there is nothing newer to hand it.
@@ -186,6 +192,7 @@ impl App {
                     self.physics_world.events(),
                     self.physics_world.broken_joints(),
                     self.physics_world_3d.events(),
+                    self.physics_world_3d.broken_joints(),
                 ),
             };
             let mut tick = Tick {
@@ -209,6 +216,7 @@ impl App {
                 events,
                 events_3d,
                 broken_joints,
+                broken_joints_3d,
                 audio: TickAudio::new(&mut self.audio, self.clips.as_ref()),
                 prefabs: super::spawning::prefab_store(
                     &mut self.prefabs,
