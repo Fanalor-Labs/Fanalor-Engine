@@ -115,7 +115,6 @@ impl PartialEq for SurfaceShader {
 /// (group 1), and a skinned mesh's joint palette (group 2).
 fn check_bindings(module: &naga::Module, textures: usize) -> Result<(), String> {
     let mut allowed: Vec<(u32, u32)> = (0..7).map(|b| (0, b)).collect();
-    allowed.push((2, 0));
     allowed.extend((0..2 + SURFACE_TEXTURES).map(|b| (1, b)));
     allowed.push((1, CUSTOM_BLOCK_BINDING));
     allowed.extend((0..textures as u32).map(|i| (1, CUSTOM_TEXTURE_BINDING + i)));
@@ -126,7 +125,10 @@ fn check_bindings(module: &naga::Module, textures: usize) -> Result<(), String> 
         };
         let at = (binding.group, binding.binding);
         let name = global.name.as_deref().unwrap_or("?");
-        if !allowed.contains(&at) || seen.contains(&at) {
+        // The palette is the engine's own (skin3d.wgsl): a material's global
+        // there is refused by its name, not reported as the palette.
+        let palette = at == (2, 0) && name == "joint_palette";
+        if !(allowed.contains(&at) || palette) || seen.contains(&at) {
             return Err(format!(
                 "`{name}` is bound at @group({}) @binding({}): a surface material's bindings \
                  are the engine's — name a texture in the file's `textures`, a number in its \

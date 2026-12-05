@@ -62,7 +62,7 @@ impl JointPalette3D {
             });
         }
         Ok(Self {
-            rows: matrices.iter().map(|m| rows(m)).collect(),
+            rows: matrices.iter().map(rows).collect(),
         })
     }
 
