@@ -1,5 +1,6 @@
 //! What two bindings are compared and hashed by: a mouse motion's scale
-//! is an `f32`, which has neither, so it is compared by its bits.
+//! is an `f32`, which has neither, so it is compared by its bits — and the
+//! control alone, scale aside, which rebinding compares by.
 
 use winit::event::MouseButton;
 use winit::keyboard::KeyCode;
@@ -32,6 +33,24 @@ impl Binding {
                 direction,
                 scale,
             } => Identity::MouseMotion(axis, direction, scale.to_bits()),
+        }
+    }
+}
+
+impl Binding {
+    /// Whether `other` is the same control — a key, a stick's direction, a
+    /// mouse axis's direction — whatever its scale: what rebinding takes off
+    /// another action and calls a clash. Equality also compares the scale,
+    /// so a changed sensitivity is a changed binding to save.
+    pub(crate) fn same_control(&self, other: &Binding) -> bool {
+        self.control() == other.control()
+    }
+
+    /// The identity with a mouse axis's scale left out.
+    fn control(self) -> Identity {
+        match self.identity() {
+            Identity::MouseMotion(axis, direction, _) => Identity::MouseMotion(axis, direction, 0),
+            other => other,
         }
     }
 }

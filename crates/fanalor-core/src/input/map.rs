@@ -85,18 +85,28 @@ impl ActionMap {
                 path: path.to_path_buf(),
             });
         }
-        let bad_scale = |b: &Binding| matches!(b, Binding::MouseMotion { scale, .. } if !(scale.is_finite() && *scale > 0.0));
-        if let Some((name, _)) = map
-            .actions
-            .iter()
-            .find(|(_, action)| action.bindings.iter().any(bad_scale))
-        {
-            return Err(MapError::BadMotionScale {
-                path: path.to_path_buf(),
-                action: name.clone(),
-            });
-        }
+        map.check_scales(path)?;
         Ok(map)
+    }
+
+    /// Refuses a mouse motion binding whose scale is not finite and above
+    /// zero: what [`from_ron`](Self::from_ron) refuses, refused before it
+    /// is written too. `path` only names the file in the error.
+    pub(crate) fn check_scales(&self, path: &Path) -> Result<(), MapError> {
+        for (name, action) in &self.actions {
+            for binding in &action.bindings {
+                if let Binding::MouseMotion { scale, .. } = *binding {
+                    if !(scale.is_finite() && scale > 0.0) {
+                        return Err(MapError::BadMotionScale {
+                            path: path.to_path_buf(),
+                            action: name.clone(),
+                            scale,
+                        });
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     /// Reads a map from `path`.
@@ -120,7 +130,11 @@ impl ActionMap {
     /// one. A player's rebound controls go through
     /// [`save_player`](Self::save_player) instead, which finds their folder
     /// on every platform, the web included.
+    ///
+    /// A map [`from_ron`](Self::from_ron) would refuse — a motion scale
+    /// not above zero — is refused here, and nothing is written.
     pub fn save(&self, path: &Path) -> Result<(), MapError> {
+        self.check_scales(path)?;
         let text = self.to_ron()?;
         crate::storage::write(path, &text).map_err(|source| MapError::Io {
             path: path.to_path_buf(),
@@ -160,36 +174,39 @@ impl ActionMap {
     }
 
     /// Adds `binding` to `action`, creating the action. Binding a control an
-    /// action already has does nothing.
+    /// action already has replaces it — a mouse axis with a new scale —
+    /// rather than adding it twice.
     pub fn bind(&mut self, action: &str, binding: Binding) {
         let bindings = &mut self.actions.entry(action.to_owned()).or_default().bindings;
-        if !bindings.contains(&binding) {
-            bindings.push(binding);
+        match bindings.iter_mut().find(|b| b.same_control(&binding)) {
+            Some(there) => *there = binding,
+            None => bindings.push(binding),
         }
     }
 
-    /// Removes `binding` from `action`. Returns whether it was there.
+    /// Removes `binding`'s control from `action`, whatever its scale.
+    /// Returns whether it was there.
     pub fn unbind(&mut self, action: &str, binding: Binding) -> bool {
         let Some(action) = self.actions.get_mut(action) else {
             return false;
         };
         let before = action.bindings.len();
-        action.bindings.retain(|b| *b != binding);
+        action.bindings.retain(|b| !b.same_control(&binding));
         action.bindings.len() != before
     }
 
     /// "Press a key for jump": `action`'s binding at `slot` becomes
     /// `binding`, appended if the slot is past the end — and `binding` is
     /// taken off every other action, so one key never drives two of them by
-    /// accident.
+    /// accident. A mouse axis is one control whatever its scale.
     pub fn rebind(&mut self, action: &str, slot: usize, binding: Binding) {
         for (name, other) in &mut self.actions {
             if name != action {
-                other.bindings.retain(|b| *b != binding);
+                other.bindings.retain(|b| !b.same_control(&binding));
             }
         }
         let bindings = &mut self.actions.entry(action.to_owned()).or_default().bindings;
-        bindings.retain(|b| *b != binding);
+        bindings.retain(|b| !b.same_control(&binding));
         if slot < bindings.len() {
             bindings[slot] = binding;
         } else {

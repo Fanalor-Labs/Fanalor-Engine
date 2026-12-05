@@ -139,12 +139,15 @@ fn a_mouse_axis_reads_from_a_file_and_a_bad_scale_is_refused() {
     assert_eq!(again.expect("reads back"), map, "the scale to the bit");
     for scale in ["0.0", "-0.5", "inf", "NaN"] {
         let text = text.replace("0.002", scale);
+        let refused = ActionMap::from_ron(&text, Path::new("x"));
         assert!(
             matches!(
-                ActionMap::from_ron(&text, Path::new("x")),
+                refused,
                 Err(MapError::BadMotionScale { ref action, .. }) if action == "look_up"
             ),
             "scale {scale}"
         );
+        let said = refused.expect_err("refused").to_string();
+        assert!(said.contains(&format!("scale {scale}")), "{said}");
     }
 }

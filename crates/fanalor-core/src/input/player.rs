@@ -57,7 +57,9 @@ impl ActionMap {
 
     /// Keeps what this map changed from `defaults` as the player's controls,
     /// in `saves`' folder — a file natively, `localStorage` on the web. With
-    /// nothing changed the file is removed, so a reset is a reset.
+    /// nothing changed the file is removed, so a reset is a reset. A
+    /// motion scale not above zero is refused and nothing is written: the
+    /// file kept is one [`load_player`](Self::load_player) reads.
     pub fn save_player(&self, defaults: &ActionMap, saves: &Saves) -> Result<(), MapError> {
         let overrides = self.overrides(defaults);
         if overrides.actions.is_empty() {
@@ -66,6 +68,10 @@ impl ActionMap {
                 .map_err(MapError::Storage)?;
             return Ok(());
         }
+        let path = saves
+            .path_of_file(PLAYER_CONTROLS)
+            .map_err(MapError::Storage)?;
+        overrides.check_scales(&path)?;
         saves
             .write_text(PLAYER_CONTROLS, &overrides.to_ron()?)
             .map_err(MapError::Storage)
@@ -143,6 +149,42 @@ mod tests {
         // Back to the defaults: nothing left to keep.
         defaults().save_player(&defaults(), &saves).expect("saves");
         assert_eq!(ActionMap::load_player(&saves).expect("reads"), None);
+    }
+
+    #[test]
+    fn a_bad_scale_is_never_saved() {
+        use crate::input::{Direction, MouseAxis};
+        let look = |scale| Binding::MouseMotion {
+            axis: MouseAxis::X,
+            direction: Direction::Positive,
+            scale,
+        };
+        let mut defaults = defaults();
+        defaults.bind("look_right", look(0.0025));
+        let scratch = fanalor_testkit::scratch_root();
+        let saves = Saves::in_dir(scratch.join("user"));
+        let mut mine = defaults.clone();
+        mine.rebind("jump", 0, Binding::Key(KeyCode::KeyJ));
+        mine.save_player(&defaults, &saves).expect("saves");
+
+        // A sensitivity of zero: refused, and the file the next start reads
+        // is still the last good one.
+        mine.assign("look_right", look(0.0));
+        assert!(matches!(
+            mine.save_player(&defaults, &saves),
+            Err(MapError::BadMotionScale { .. })
+        ));
+        let saved = ActionMap::load_player(&saves)
+            .expect("the next start reads it")
+            .expect("there is one");
+        assert_eq!(saved.bindings("jump"), &[Binding::Key(KeyCode::KeyJ)]);
+        assert!(!saved.contains("look_right"));
+        let file = scratch.join("project.input.ron");
+        assert!(matches!(
+            mine.save(&file),
+            Err(MapError::BadMotionScale { .. })
+        ));
+        assert!(!file.exists(), "nothing written");
     }
 
     #[test]

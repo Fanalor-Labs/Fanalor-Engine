@@ -39,12 +39,16 @@ pub enum MapError {
     /// The player's own file could not be reached: no folder, a name
     /// refused, a read or write that failed.
     Storage(crate::saves::SaveError),
-    /// A mouse motion binding's scale is not finite and above zero.
+    /// A mouse motion binding's scale is not finite and above zero: refused
+    /// when read, and before it is written, so no file is kept that the
+    /// next start would refuse.
     BadMotionScale {
         /// The file involved.
         path: PathBuf,
         /// The action it is bound to.
         action: String,
+        /// The scale.
+        scale: f32,
     },
 }
 
@@ -65,10 +69,14 @@ impl fmt::Display for MapError {
                 write!(f, "{} names an action with an empty name", path.display())
             }
             Self::Storage(source) => write!(f, "the player's controls: {source}"),
-            Self::BadMotionScale { path, action } => write!(
+            Self::BadMotionScale {
+                path,
+                action,
+                scale,
+            } => write!(
                 f,
-                "{} binds `{action}` to the mouse's motion with a scale that is not a \
-                 number above zero",
+                "{} binds `{action}` to the mouse's motion with scale {scale:?}, which is not \
+                 a number above zero",
                 path.display()
             ),
         }
