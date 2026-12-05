@@ -84,6 +84,32 @@ fn a_walk_up_a_slope_keeps_its_horizontal_speed_within_2_percent() {
     assert!(slower.x < 2.95, "{slower}");
 }
 
+#[test]
+fn walking_down_a_slope_snaps_to_it_and_without_snap_leaves_it() {
+    for (snap, stays) in [(CharacterBody3D::default().snap, true), (0.0, false)] {
+        let mut scene = Scene::new();
+        ramp(&mut scene, 30.0);
+        let player = on_ramp(&mut scene);
+        scene
+            .world
+            .get_mut::<CharacterBody3D>(player)
+            .expect("a character")
+            .snap = snap;
+        run(&mut scene, player, Vec3::ZERO, None, 30);
+        assert!(body(&scene, player).is_on_floor());
+        // Down the slope, towards −x, at 4 m/s across: faster than a
+        // step's fall keeps up with.
+        let walk = Some(Vec3::new(-4.0, 0.0, 0.0));
+        let mut velocity = Vec3::ZERO;
+        let mut always = true;
+        for _ in 0..30 {
+            velocity = run(&mut scene, player, velocity, walk, 1);
+            always &= body(&scene, player).is_on_floor();
+        }
+        assert_eq!(always, stays, "snap {snap}: on the slope every step");
+    }
+}
+
 /// How much steeper than its authored angle a slope can measure: a ramp
 /// turned 45° in `f32` and measured by a cast comes out a few millionths
 /// either side, so a slope at the limit is tested a little past it too.

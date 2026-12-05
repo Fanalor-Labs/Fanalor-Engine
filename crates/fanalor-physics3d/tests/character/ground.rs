@@ -115,6 +115,70 @@ fn a_character_climbs_a_30_cm_step_and_not_a_60_cm_one() {
 }
 
 #[test]
+fn a_step_exactly_step_height_tall_is_climbed_and_one_2_cm_taller_is_not() {
+    let step_height = CharacterBody3D::default().step_height;
+    for (height, climbs) in [(step_height, true), (step_height + 0.02, false)] {
+        let mut scene = Scene::new();
+        scene.floor(50.0);
+        block(
+            &mut scene,
+            Vec3::new(6.0, height * 0.5, 0.0),
+            Vec3::new(5.0, height * 0.5, 5.0),
+            Quat::IDENTITY,
+        );
+        let player = character(&mut scene, Vec3::ZERO);
+        run(&mut scene, player, Vec3::ZERO, None, 10);
+        run(
+            &mut scene,
+            player,
+            Vec3::ZERO,
+            Some(Vec3::new(2.0, 0.0, 0.0)),
+            90,
+        );
+        let at = feet(&scene, player);
+        let skin = body(&scene, player).skin;
+        let top = if climbs { height } else { 0.0 };
+        assert!((at.y - (top + skin)).abs() < 1e-3, "{height} m: {at}");
+        assert_eq!(at.x > 2.0, climbs, "{height} m: {at}");
+    }
+}
+
+#[test]
+fn walking_off_a_drop_under_snap_stays_on_the_floor_and_off_a_metre_falls() {
+    let snap = CharacterBody3D::default().snap;
+    // A metre: more than the capsule rolls down over the edge before it
+    // is off it.
+    for (drop, stays) in [(snap * 0.8, true), (1.0, false)] {
+        let mut scene = Scene::new();
+        scene.floor(50.0);
+        // A ledge `drop` tall the character starts on, its edge at x = 1.
+        block(
+            &mut scene,
+            Vec3::new(-4.0, drop * 0.5, 0.0),
+            Vec3::new(5.0, drop * 0.5, 5.0),
+            Quat::IDENTITY,
+        );
+        let player = character(&mut scene, Vec3::new(0.0, drop, 0.0));
+        run(&mut scene, player, Vec3::ZERO, None, 10);
+        assert!(body(&scene, player).is_on_floor());
+        let walk = Some(Vec3::new(3.0, 0.0, 0.0));
+        let mut velocity = Vec3::ZERO;
+        let mut always = true;
+        for _ in 0..40 {
+            velocity = run(&mut scene, player, velocity, walk, 1);
+            always &= body(&scene, player).is_on_floor();
+        }
+        let at = feet(&scene, player);
+        assert!(at.x > 2.0, "{drop} m: {at}");
+        assert_eq!(always, stays, "{drop} m: on the floor every step");
+        if stays {
+            let skin = body(&scene, player).skin;
+            assert!((at.y - skin).abs() < 1e-3, "{drop} m: {at}");
+        }
+    }
+}
+
+#[test]
 fn a_jump_ends_on_a_ceiling() {
     let mut scene = Scene::new();
     scene.floor(50.0);
