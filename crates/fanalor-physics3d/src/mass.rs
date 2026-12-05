@@ -133,6 +133,7 @@ mod tests {
             sensor: false,
             layers: CollisionLayers::default(),
             material: None,
+            reach: 0.0,
         }
     }
 

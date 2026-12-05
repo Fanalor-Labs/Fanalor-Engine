@@ -62,6 +62,10 @@ pub struct Placed {
     pub layers: CollisionLayers,
     /// Its surface: its own [`PhysicsMaterial`], else its body's.
     pub material: Option<PhysicsMaterial>,
+    /// How much further than the contact margin its pairs look, in metres:
+    /// a fast body's move this step ([`crate::continuous`]), zero for the
+    /// rest.
+    pub reach: f32,
 }
 
 /// A collider's geometry, and what it was built from.
@@ -113,6 +117,23 @@ impl ShapeCache {
         self.built.is_empty()
     }
 
+    /// The geometry kept for `entity`'s `collider` under `scale`, if it is
+    /// kept and was built from the same component and scale — what a query
+    /// reads between steps. A mesh's revision is not checked: a query has
+    /// no store to check it against, and the next step rebuilds it.
+    pub fn lookup(
+        &self,
+        entity: Entity,
+        collider: &Collider3D,
+        scale: Vec3,
+    ) -> Option<SharedShape> {
+        let built = self.built.get(&entity)?;
+        if built.scale != scale || built.collider != *collider {
+            return None;
+        }
+        built.shape.as_ref().ok().cloned()
+    }
+
     /// Every collider in `world` that can collide, placed, bounds grown by
     /// `margin`. A collider is left out — and said why, once — when its
     /// shape cannot be built, its transform or its body's cannot be
@@ -125,7 +146,7 @@ impl ShapeCache {
             seen.insert(entity);
             let owner = owner::of(world, entity);
             let body = owner.and_then(|owner| world.get::<RigidBody3D>(owner));
-            let (transform, frame) = match self.poses(world, entity, owner) {
+            let (transform, frame) = match poses(world, entity, owner) {
                 Ok(poses) => poses,
                 Err(why) => {
                     self.warn(entity, &why);
@@ -167,6 +188,7 @@ impl ShapeCache {
                 sensor: world.get::<Sensor>(entity).is_some(),
                 layers,
                 material,
+                reach: 0.0,
             });
         }
         // A despawned collider, or one whose component was removed, takes
@@ -174,30 +196,6 @@ impl ShapeCache {
         self.built.retain(|entity, _| seen.contains(entity));
         self.warned.retain(|entity| seen.contains(entity));
         placed
-    }
-
-    /// The collider's world transform, and its owner's frame: the body's
-    /// pose when it has one (a body is a root, its transform read as world
-    /// space), else the collider's own.
-    fn poses(
-        &self,
-        world: &World,
-        entity: Entity,
-        owner: Option<Entity>,
-    ) -> Result<(Transform3D, Pose), String> {
-        let transform = usable::composed_pose(world, entity).map_err(|why| why.to_string())?;
-        // The body's own collider too: a body the step refuses (a parented
-        // one, from a broken file) takes every collider it has with it,
-        // never leaving the one on its entity behind as a static obstacle.
-        let frame = match owner {
-            Some(owner) => {
-                let body = usable::world_pose(world, owner)
-                    .map_err(|why| format!("the body it belongs to is not simulated: {why}"))?;
-                Pose::from_parts(body.translation, body.rotation)
-            }
-            None => Pose::from_parts(transform.translation, transform.rotation),
-        };
-        Ok((transform, frame))
     }
 
     /// The geometry of `collider` under `scale`, built if it was not, or
@@ -254,4 +252,27 @@ impl ShapeCache {
             log::warn!("{entity:?}'s Collider3D does not collide: {why}");
         }
     }
+}
+
+/// The collider's world transform, and its owner's frame: the body's
+/// pose when it has one (a body is a root, its transform read as world
+/// space), else the collider's own.
+pub(crate) fn poses(
+    world: &World,
+    entity: Entity,
+    owner: Option<Entity>,
+) -> Result<(Transform3D, Pose), String> {
+    let transform = usable::composed_pose(world, entity).map_err(|why| why.to_string())?;
+    // The body's own collider too: a body the step refuses (a parented
+    // one, from a broken file) takes every collider it has with it,
+    // never leaving the one on its entity behind as a static obstacle.
+    let frame = match owner {
+        Some(owner) => {
+            let body = usable::world_pose(world, owner)
+                .map_err(|why| format!("the body it belongs to is not simulated: {why}"))?;
+            Pose::from_parts(body.translation, body.rotation)
+        }
+        None => Pose::from_parts(transform.translation, transform.rotation),
+    };
+    Ok((transform, frame))
 }
