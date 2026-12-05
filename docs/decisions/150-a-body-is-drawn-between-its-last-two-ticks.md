@@ -12,8 +12,10 @@ then jumps a tick — a judder a following camera makes plain.
   an off project draws as 0.4 did. Read when the window opens — a 2D
   game opens the file now, for this one field; the rest is still read by
   the first 3D frame — and again when the file changes.
-  `App::set_physics_interpolation` turns it on from code (tests, a
-  headless run, an options screen), until the file is read again.
+  `App::set_physics_interpolation` turns it on or off from code (tests,
+  a headless run, an options screen): a file that names the field wins,
+  warned about when it replaces the code's choice; one that does not
+  name it, or will not parse, leaves the code's choice, else off.
 - **What is interpolated**: every entity with a transform and a
   `RigidBody2D`, a `CharacterBody2D` or a `RigidBody3D`, and any entity,
   2D or 3D, marked `InterpolatedPose` — a registered unit component
@@ -63,7 +65,10 @@ then jumps a tick — a judder a following camera makes plain.
   where it lands.
 - **What draws through it**: the sprite batch (sprites, text, tiles,
   shapes, all of it), 2D lights and their occluders — a collider-shaped
-  caster casts from where its body is drawn — skinned sprites and GPU
+  caster casts from where its body is drawn, by the pose its
+  `WorldTransforms2D` was composed from (`is_drawn`), so it agrees with
+  the polygons; the editor's outline of the selected caster
+  (`outlines_of`) stays on the stored pose — skinned sprites and GPU
   emitters, the 2D camera's place and its own turn (`camera::placement`,
   so a camera riding a body is as smooth as the body), the 3D camera's
   view, the 3D draw list (and so its shadows and the editor's ID pass,
@@ -130,14 +135,17 @@ slides through it; a despawned body is dropped and a new one is drawn
 where it is; a child of a body is spaced as evenly and sits at its
 offset from the drawn body; a snapping `CameraFollow2D` follows as
 evenly; off, or paused, draws the tick pose bit for bit, and a body
-dragged while paused is drawn where it was put; the setting read from
-`default.render.ron` and on change. `fanalor-scene`'s
+dragged while paused is drawn where it was put; a despawned body's slot,
+reused with a new generation, starts unblended; the setting read from
+`default.render.ron` and on change, a choice made in code standing unless
+the file names the field (`setting_tests.rs`). `fanalor-scene`'s
 `physics_interpolation/tests.rs`: a spawn unblended, a blend between the
 ends with the component kept, an outside write winning, the 2D short way
 and the 3D slerp, children in both dimensions, the reset reaching a
 marked child, which entities are remembered, the drawn pass equal to the
 stored one with nothing blended, a camera and a collider shadow placed
-where the body is drawn. `PhysicsClock::fraction`, the render settings'
+where the body is drawn, and a collider shadow placed by the stored pose
+for occluders over stored transforms and for the editor's outline. `PhysicsClock::fraction`, the render settings'
 field and the inspector's checkbox have their own. Every existing
 screenshot test runs with the setting off and is unchanged.
 
@@ -145,7 +153,14 @@ screenshot test runs with the setting off and is unchanged.
 
 - The `--3d` template turning it on (stage 159) and `CameraFollow3D`
   reading the drawn pose (152), with `CharacterBody3D` interpolated as
-  `CharacterBody2D` is (152).
+  `CharacterBody2D` is (152): it joins `Ticked for Transform3D`
+  (`physics_interpolation/ticked.rs`), the inspector's body exclusion
+  (`inspector/interpolated_pose.rs`) and the stamp's fingerprint.
+- Camera rigs run before the frame's steps (`update_camera_rigs`), so a
+  rig aims at the pose the last frame drew — a frame behind the drawn
+  target. A follower is never interpolated itself, so its rig could run
+  after `blend_poses` and aim at this frame's: for 152, with
+  `CameraFollow3D`, as one change for both rigs.
 - Trails (`Trail2D`) and CPU particle emission sample the true pose:
   they advance before the frame's steps, when its blend is not known.
 - The editor's gizmos, selection outlines and collider overlays stay on
