@@ -9,67 +9,19 @@ use fanalor_scene::BodyType;
 
 use crate::body::SolverBodies;
 use crate::broad;
-use crate::cache::ImpulseCache;
-use crate::colliders::{Placed, ShapeCache};
-use crate::constraint::{prepare, ContactConstraint};
+use crate::constraint::prepare;
 use crate::continuous::{self, Predicted};
 use crate::integrate::{integrate_positions, integrate_velocities};
-use crate::narrow::{Contact3D, Narrow, PARALLEL_PAIRS};
+use crate::narrow::{Contact3D, PARALLEL_PAIRS};
 use crate::params::SolverParams;
-use crate::sleep::{Settle, Sleep};
+use crate::sleep::Settle;
 use crate::solve::{apply_restitution, solve, store, warm_start};
-use crate::usable::Warnings;
 
-/// Most workers a world's own pool has. The parallel phases are about a
-/// third of a big step; past three workers (four threads with the caller)
-/// the gate gained nothing measurable, and a pool per world sized to every
-/// core competes with every other pool the engine keeps (stage 148
-/// review). An engine that has a pool hands it in instead.
-pub const OWN_WORKERS: usize = 3;
+mod report;
+mod state;
 
-/// What a step keeps between calls: geometry, parry's per-pair state and
-/// the impulses.
-#[derive(Debug, Default)]
-pub struct StepState {
-    /// Every collider's parry geometry.
-    pub shapes: ShapeCache,
-    /// Every overlapping pair's manifolds.
-    pub narrow: Narrow,
-    /// Every contact point's last impulses.
-    pub impulses: ImpulseCache,
-    /// The constraints' storage, reused: only the step that fills it reads it.
-    pub constraints: Vec<ContactConstraint>,
-    /// The world's own threads, used when no pool is handed in: made the
-    /// first time a step has [`broad::PARALLEL_COLLIDERS`] colliders or
-    /// [`PARALLEL_PAIRS`] pairs (a small scene never starts one), and at
-    /// most [`OWN_WORKERS`] of them.
-    pub jobs: Option<JobPool>,
-    /// What was said about bodies the step cannot simulate as they are.
-    pub warnings: Warnings,
-    /// Which bodies are asleep, and how each was left.
-    pub sleep: Sleep,
-}
-
-impl StepState {
-    /// Forgets everything: a new scene.
-    pub fn clear(&mut self) {
-        self.shapes.clear();
-        self.narrow.clear();
-        self.impulses.clear();
-        self.constraints.clear();
-        self.warnings.reset();
-        self.sleep.clear();
-    }
-
-    /// Starts the world's own threads the first time a step is `big`
-    /// enough to want them and none were handed in; they then stay.
-    fn start_jobs(&mut self, big: bool, shared: bool) {
-        if big && !shared && self.jobs.is_none() {
-            let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-            self.jobs = Some(JobPool::new(cores.saturating_sub(1).min(OWN_WORKERS)));
-        }
-    }
-}
+use report::{reported, sides};
+pub use state::{StepState, OWN_WORKERS};
 
 /// What a step found.
 #[derive(Debug, Clone, Default)]
@@ -272,42 +224,4 @@ pub fn step(
         });
     }
     Stepped { contacts, touching }
-}
-
-/// `contacts` less the ones at `far` (indices, ascending): what a step
-/// reports.
-fn reported<'c>(
-    contacts: &'c [Contact3D],
-    far: &'c [usize],
-) -> impl Iterator<Item = &'c Contact3D> + 'c {
-    let mut skip = far.iter().copied().peekable();
-    contacts
-        .iter()
-        .enumerate()
-        .filter_map(move |(index, contact)| skip.next_if_eq(&index).is_none().then_some(contact))
-}
-
-/// The pairs of sides touching: a solid contact's two bodies, and a
-/// sensor overlap's — the sensor itself, the other's body unless it is a
-/// sensor too.
-fn sides<'c>(
-    contacts: impl Iterator<Item = &'c Contact3D>,
-    sensors: &[(usize, usize)],
-    placed: &[Placed],
-) -> Vec<(Entity, Entity, bool)> {
-    let side = |collider: &Placed| {
-        if collider.sensor {
-            collider.entity
-        } else {
-            collider.owner
-        }
-    };
-    contacts
-        .map(|contact| (contact.body_a, contact.body_b, false))
-        .chain(
-            sensors
-                .iter()
-                .map(|&(a, b)| (side(&placed[a]), side(&placed[b]), true)),
-        )
-        .collect()
 }
