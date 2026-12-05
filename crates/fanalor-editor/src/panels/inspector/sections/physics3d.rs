@@ -1,6 +1,6 @@
 //! The sections of how an entity takes part in the 3D simulation: its body,
 //! its collider — and which body's compound that is, if any — what it
-//! collides with, and the character it may be.
+//! collides with, the character it may be and the joint it may carry.
 
 use fanalor_core::egui::{RichText, Ui};
 use fanalor_core::UiFrame;
@@ -9,7 +9,7 @@ use fanalor_physics3d::colliders::owner;
 use fanalor_scene::{Collider2D, Collider3D, CollisionLayers, Name, RigidBody3D, Sensor};
 
 use super::super::collision::{self, Offer};
-use super::super::{character3d, collider3d, mixed, rigid_body3d};
+use super::super::{character3d, collider3d, joint3d, mixed, rigid_body3d};
 use super::gate;
 use crate::multi_edit::MultiEdit;
 
@@ -69,6 +69,16 @@ pub(super) fn show(
     if multi.editable(&character) {
         mixed::marker(ui, multi, &character);
         claim = claim.or(character3d::show(ui, frame.world, entity));
+    }
+    if frame.world.get::<fanalor_scene::Joint3D>(entity).is_some()
+        && multi.editable(&[fanalor_scene::Joint3D::NAME])
+    {
+        let ends = joint3d::ends(frame.world, entity);
+        if let Some(joint) = frame.world.get_mut::<fanalor_scene::Joint3D>(entity) {
+            ui.separator();
+            mixed::marker(ui, multi, &[fanalor_scene::Joint3D::NAME]);
+            claim = claim.or(joint3d::show(ui, joint, &ends));
+        }
     }
     claim
 }
