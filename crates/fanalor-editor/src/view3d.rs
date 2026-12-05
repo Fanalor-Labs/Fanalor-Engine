@@ -12,7 +12,9 @@
 //! selects on the CPU ([`marquee`]), a prefab dropped from the browser
 //! lands on what is under the pointer ([`drop`]), and the selection is
 //! outlined, and the gizmo (stage 147, [`crate::gizmo::update3d`]) moves,
-//! turns and scales it.
+//! turns and scales it. A selected joint draws its anchors, axis and
+//! limits ([`joints`]); in play, a drag on a body pulls it
+//! ([`crate::grab3d`]).
 
 pub mod axis_view;
 pub mod axis_widget;
@@ -24,6 +26,7 @@ pub mod drop;
 pub mod grid;
 pub mod icons;
 pub mod inset;
+pub mod joints;
 pub mod lines3d;
 pub mod marquee;
 pub mod navigate;
@@ -114,8 +117,15 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         let tool = editor.gizmo.active_tool().unwrap_or(editor.tool);
         editor.history.claim(tool.label());
     }
+    // While playing, a drag the gizmo did not take that starts on a
+    // dynamic body pulls it, through a mouse joint, as in 2D.
+    let playing = editor.play.state() == crate::play::PlayState::Playing;
+    let grabbing = editor
+        .grab3d
+        .update(scene, frame, screen.as_ref(), outcome.consumed, playing);
+    let taken = outcome.consumed || grabbing;
     let mut picks = Vec::new();
-    if outcome.consumed {
+    if taken {
         editor.tools3d.marquee.cancel();
     } else {
         let taken = editor
@@ -129,7 +139,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         }
     }
     let modifiers = ui.input(|i| i.modifiers);
-    if scene.clicked() && !modifiers.alt && !outcome.consumed {
+    if scene.clicked() && !modifiers.alt && !taken {
         if let Some(pointer) = scene.interact_pointer_pos() {
             let click = Click::from_modifiers(modifiers);
             match icons::icon_at(&marks, pointer) {
@@ -160,6 +170,12 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     for entity in selection.iter().filter(|&e| frame.world.is_alive(e)) {
         let segments = overlays::segments(frame.world, entity, aspect);
         lines3d::draw(&painter, &view, scene.rect, &segments);
+        lines3d::draw(
+            &painter,
+            &view,
+            scene.rect,
+            &joints::segments(frame.world, entity),
+        );
     }
     let wires = editor
         .collider_wires
@@ -203,4 +219,3 @@ fn answered(editor: &mut Editor, frame: &mut UiFrame<'_>, picked: &fanalor_core:
         None => {}
     }
 }
-
