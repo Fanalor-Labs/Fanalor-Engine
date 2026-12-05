@@ -265,3 +265,28 @@ fn a_camera_and_a_collider_shadow_are_placed_where_their_body_is_drawn() {
     let centre = shadows[0].points.iter().sum::<Vec2>() / shadows[0].points.len() as f32;
     assert!((centre - Vec2::new(1.0, 0.0)).length() < 1e-4, "{centre}");
 }
+
+#[test]
+fn a_collider_shadow_follows_the_pose_its_caller_asks_for() {
+    // The frame's lights cast from the drawn pose; the editor's outline of
+    // the selected caster, and occluders over stored transforms, from the
+    // true one — as polygon casters and the physics overlay are.
+    let mut world = World::new();
+    let ball = body_2d(&mut world, at(0.0));
+    world.insert(ball, crate::Collider2D::Circle { radius: 0.5 });
+    world.insert(ball, crate::ShadowCaster2D::default());
+    tick_to(&mut world, ball, at(2.0));
+    blend(&mut world, 0.5);
+    let centre = |shadows: Vec<fanalor_render::Occluder>| {
+        let points = &shadows[0].points;
+        points.iter().sum::<Vec2>() / points.len() as f32
+    };
+    let use_drawn = WorldTransforms2D::drawn(&world);
+    let stored = WorldTransforms2D::from_world(&world);
+    let drawn_at = centre(crate::shadow_caster::occluders(&world, &use_drawn, None));
+    let true_at = centre(crate::shadow_caster::occluders(&world, &stored, None));
+    let selected = centre(crate::shadow_caster::outlines_of(&world, ball, None));
+    assert!((drawn_at.x - 1.0).abs() < 1e-4, "{drawn_at}");
+    assert!((true_at.x - 2.0).abs() < 1e-4, "stored: {true_at}");
+    assert!((selected.x - 2.0).abs() < 1e-4, "the editor's: {selected}");
+}

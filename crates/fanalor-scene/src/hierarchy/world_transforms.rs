@@ -24,6 +24,9 @@ use crate::transform::Transform2D;
 #[derive(Debug, Default, Clone)]
 pub struct WorldTransforms2D {
     composed: Composed<Mat3>,
+    /// Whether this was composed as the frame draws it (see
+    /// [`drawn`](Self::drawn)) rather than as stored.
+    drawn: bool,
 }
 
 impl WorldTransforms2D {
@@ -37,6 +40,7 @@ impl WorldTransforms2D {
     pub fn from_world(world: &World) -> Self {
         let mut this = Self::default();
         this.composed.compose::<Transform2D>(world, false);
+        this.drawn = false;
         this
     }
 
@@ -51,6 +55,7 @@ impl WorldTransforms2D {
     pub fn drawn(world: &World) -> Self {
         let mut this = Self::default();
         this.composed.compose::<Transform2D>(world, true);
+        this.drawn = true;
         this
     }
 
@@ -60,6 +65,7 @@ impl WorldTransforms2D {
     /// world afresh.
     pub fn recompose_drawn_seen_from(&mut self, world: &World, camera: Vec2) {
         self.composed.compose::<Transform2D>(world, true);
+        self.drawn = true;
         crate::parallax::apply(self, world, camera);
     }
 
@@ -82,6 +88,13 @@ impl WorldTransforms2D {
         let mut transforms = Self::from_world(world);
         crate::parallax::apply(&mut transforms, world, camera);
         transforms
+    }
+
+    /// Whether these are the poses a frame draws — between ticks, for an
+    /// interpolated entity — rather than the stored ones: what anything
+    /// placed beside them (a collider's shadow) is placed by too.
+    pub fn is_drawn(&self) -> bool {
+        self.drawn
     }
 
     /// Every entity composed.

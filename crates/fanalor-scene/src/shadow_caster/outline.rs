@@ -9,7 +9,7 @@ use fanalor_render::Occluder;
 
 use super::silhouette::{sprite_outlines, SpriteShapes};
 use super::{CasterShape, ShadowCaster2D};
-use crate::hierarchy::{drawn_local, drawn_matrix_2d, WorldTransforms2D};
+use crate::hierarchy::{drawn_local, world_matrix_2d, WorldTransforms2D};
 use crate::tilemap::TileCollider;
 use crate::{Collider2D, Tilemap, Transform2D};
 
@@ -20,7 +20,10 @@ pub const CIRCLE_SIDES: usize = 32;
 
 /// Every caster's outline in the world, for the frame's lights; polygons
 /// carried by `transforms`, the world's composed matrices, and sprite
-/// silhouettes read through `sprites` (none without it).
+/// silhouettes read through `sprites` (none without it). A collider casts
+/// from the pose `transforms` were composed from: drawn between ticks
+/// ([`WorldTransforms2D::drawn`]) or stored
+/// ([`WorldTransforms2D::from_world`]), so it agrees with the polygons.
 pub fn occluders(
     world: &World,
     transforms: &WorldTransforms2D,
@@ -44,13 +47,19 @@ pub fn occluders(
     for (entity, caster) in casters {
         let matrix = || transforms.matrix(entity);
         let boxes = tile_boxes.get(&entity).map_or(&[][..], Vec::as_slice);
-        outlines(world, entity, caster, matrix, boxes, sprites, &mut out);
+        let pose = Pose {
+            drawn: transforms.is_drawn(),
+            matrix,
+        };
+        outlines(world, entity, caster, pose, boxes, sprites, &mut out);
     }
     out
 }
 
 /// `entity`'s outlines, for drawing the one selected; nothing when it casts
-/// no shadow. A sprite silhouette needs `sprites`.
+/// no shadow. A sprite silhouette needs `sprites`. Placed by the stored
+/// pose, as the editor's other overlays and shape handles are, never the
+/// pose drawn between ticks.
 pub fn outlines_of(
     world: &World,
     entity: Entity,
@@ -69,8 +78,11 @@ pub fn outlines_of(
         Vec::new()
     };
     let mut out = Vec::new();
-    let matrix = || drawn_matrix_2d(world, entity);
-    outlines(world, entity, caster, matrix, &boxes, sprites, &mut out);
+    let pose = Pose {
+        drawn: false,
+        matrix: || world_matrix_2d(world, entity),
+    };
+    outlines(world, entity, caster, pose, &boxes, sprites, &mut out);
     out
 }
 
@@ -80,14 +92,22 @@ fn is_solid_layer(world: &World, entity: Entity) -> bool {
         .is_some_and(|map| map.collision)
 }
 
+/// Which pose a caster's outlines are placed by: its composed `matrix`,
+/// and whether that, and its collider with it, is the pose drawn between
+/// ticks or the stored one.
+struct Pose<M> {
+    drawn: bool,
+    matrix: M,
+}
+
 /// `caster`'s outlines into `out`: its polygon or its sprite's silhouette
-/// carried by `matrix`, or its collider and the layer's generated
-/// `tile_boxes`.
+/// carried by the `pose`'s matrix, or its collider and the layer's
+/// generated `tile_boxes` placed by the same pose.
 fn outlines(
     world: &World,
     entity: Entity,
     caster: &ShadowCaster2D,
-    matrix: impl FnOnce() -> Mat3,
+    pose: Pose<impl FnOnce() -> Mat3>,
     tile_boxes: &[Entity],
     sprites: Option<SpriteShapes<'_>>,
     out: &mut Vec<Occluder>,
@@ -98,6 +118,7 @@ fn outlines(
         self_shadow: caster.self_shadow,
         layers: caster.layers,
     };
+    let Pose { drawn, matrix } = pose;
     match &caster.shape {
         CasterShape::Polygon { points, closed } => {
             let matrix = matrix();
@@ -117,7 +138,13 @@ fn outlines(
             out.extend(
                 std::iter::once(entity)
                     .chain(tile_boxes.iter().copied())
-                    .filter_map(|shape| drawn_collider_outline(world, shape, CIRCLE_SIDES))
+                    .filter_map(|shape| {
+                        if drawn {
+                            drawn_collider_outline(world, shape, CIRCLE_SIDES)
+                        } else {
+                            collider_outline(world, shape, CIRCLE_SIDES)
+                        }
+                    })
                     .map(|points| outline(points, true)),
             );
         }
