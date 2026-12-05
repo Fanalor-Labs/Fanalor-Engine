@@ -240,6 +240,9 @@ pub struct App {
     /// between their last two ticks: `default.render.ron`'s
     /// `physics_interpolation`, off by default.
     physics_interpolation: bool,
+    /// What `set_physics_interpolation` chose, if it was called: what
+    /// stands while the file does not name the field.
+    physics_interpolation_from_code: Option<bool>,
     /// Overlay segments, emptied and rebuilt by the UI every frame.
     lines: LineBatch,
     /// Tilemap chunks kept from one frame's sprite batch to the next.

@@ -6,7 +6,7 @@ use std::path::Path;
 
 use fanalor_scene::physics_interpolation;
 
-use super::draw::render_settings::{read_render_settings, DEFAULT_RENDER_SETTINGS};
+use super::draw::render_settings::{read_physics_interpolation, DEFAULT_RENDER_SETTINGS};
 use super::App;
 
 impl App {
@@ -14,9 +14,11 @@ impl App {
     /// and `InterpolatedPose` entities, 2D and 3D, drawn between their last
     /// two ticks. A project sets it with `physics_interpolation` in
     /// `default.render.ron`, read when the window opens and again when the
-    /// file changes — either replaces what this set.
+    /// file changes: a file that names the field wins, with a warning when
+    /// it differs from what this set; one that does not leaves this.
     pub fn set_physics_interpolation(&mut self, on: bool) {
         self.physics_interpolation = on;
+        self.physics_interpolation_from_code = Some(on);
     }
 
     /// Whether fixed-step pose interpolation is on.
@@ -24,10 +26,21 @@ impl App {
         self.physics_interpolation
     }
 
-    /// Reads `physics_interpolation` from the render settings under `root`
-    /// (off without them).
+    /// Reads `physics_interpolation` from the render settings under `root`:
+    /// the file's when it names the field — said when that replaces a
+    /// choice made in code — else the code's, else off.
     pub(super) fn load_physics_interpolation(&mut self, root: &Path) {
-        self.physics_interpolation = read_render_settings(root).physics_interpolation;
+        let named = read_physics_interpolation(root);
+        let code = self.physics_interpolation_from_code;
+        if let (Some(file), Some(code)) = (named, code) {
+            if file != code {
+                log::warn!(
+                    "{DEFAULT_RENDER_SETTINGS} sets physics_interpolation: {file}, replacing \
+                     the {code} set from code"
+                );
+            }
+        }
+        self.physics_interpolation = named.or(code).unwrap_or(false);
     }
 
     /// Reads it again if `path` is the render settings file; whether it

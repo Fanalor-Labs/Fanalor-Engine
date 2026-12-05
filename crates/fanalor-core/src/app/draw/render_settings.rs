@@ -80,8 +80,16 @@ struct RenderFile {
     radiance_size: Option<u32>,
     #[serde(default)]
     light_units: fanalor_scene::LightUnits,
-    #[serde(default)]
-    physics_interpolation: bool,
+    /// `None` when the file does not name it: a choice made in code then
+    /// stands (`App::set_physics_interpolation`). Written as a plain
+    /// `true`/`false`, not `Some(..)`.
+    #[serde(default, deserialize_with = "named")]
+    physics_interpolation: Option<bool>,
+}
+
+/// A field the file names, read as its plain value.
+fn named<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
+    <bool as serde::Deserialize>::deserialize(d).map(Some)
 }
 
 fn default_msaa() -> u32 {
@@ -98,6 +106,12 @@ fn default_shadow_resolution() -> u32 {
 /// a radiance size that is no power of two from 32 to 2048.
 /// What Project Settings checks an edit with before saving it.
 pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
+    parse_file(text).map(|(settings, _)| settings)
+}
+
+/// [`parse_render_settings`], and whether the file names
+/// `physics_interpolation` at all.
+fn parse_file(text: &str) -> Result<(RenderSettings, Option<bool>), String> {
     let file: RenderFile =
         ron::from_str(text).map_err(|e| format!("not a render settings file: {e}"))?;
     if file.version != VERSION {
@@ -129,13 +143,14 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
             ));
         }
     }
-    Ok(RenderSettings {
+    let settings = RenderSettings {
         msaa: file.msaa,
         shadow_resolution: shadows,
         radiance_size: file.radiance_size,
         light_units: file.light_units,
-        physics_interpolation: file.physics_interpolation,
-    })
+        physics_interpolation: file.physics_interpolation.unwrap_or_default(),
+    };
+    Ok((settings, file.physics_interpolation))
 }
 
 /// The settings under the asset root `root`: the defaults when there is no
@@ -143,21 +158,34 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
 /// the engine draws by, and what the editor and the MCP tools read a
 /// project's light units from.
 pub fn read_render_settings(root: &Path) -> RenderSettings {
+    read_file(root).0
+}
+
+/// `physics_interpolation` as the file under `root` names it; `None` when
+/// there is no file, it will not read or parse (logged), or it does not
+/// name the field.
+pub(in crate::app) fn read_physics_interpolation(root: &Path) -> Option<bool> {
+    read_file(root).1
+}
+
+/// [`read_render_settings`], and whether the file names
+/// `physics_interpolation`.
+fn read_file(root: &Path) -> (RenderSettings, Option<bool>) {
     let path = root.join(DEFAULT_RENDER_SETTINGS);
     if !fanalor_assets::fs::exists(&path) {
-        return RenderSettings::default();
+        return (RenderSettings::default(), None);
     }
     let parsed = fanalor_assets::fs::read_to_string(&path)
         .map_err(|e| format!("could not read it: {e}"))
-        .and_then(|text| parse_render_settings(&text));
+        .and_then(|text| parse_file(&text));
     match parsed {
-        Ok(settings) => {
+        Ok((settings, named)) => {
             log::info!("render settings from {DEFAULT_RENDER_SETTINGS}: {settings:?}");
-            settings
+            (settings, named)
         }
         Err(e) => {
             log::warn!("{}: {e}; the defaults stand", path.display());
-            RenderSettings::default()
+            (RenderSettings::default(), None)
         }
     }
 }
