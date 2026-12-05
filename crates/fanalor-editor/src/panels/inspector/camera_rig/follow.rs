@@ -97,6 +97,23 @@ pub(super) fn follow(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&
 /// The picker for what it follows: any entity with an id but itself.
 fn target(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str> {
     let current = world.get::<CameraFollow2D>(entity).and_then(|r| r.target);
+    let picked = pick_target(ui, world, entity, current, CameraFollow2D::NAME)?;
+    let rig = world.get_mut::<CameraFollow2D>(entity)?;
+    rig.target = picked;
+    rig.snap();
+    Some("Set follow target")
+}
+
+/// A combo of every entity with an id but `entity`, `current` selected;
+/// the one picked, when it changed. `component` names the follower's
+/// component, for a multi-selection's edit.
+pub(super) fn pick_target(
+    ui: &mut Ui,
+    world: &World,
+    entity: Entity,
+    current: Option<SceneId>,
+    component: &'static str,
+) -> Option<Option<SceneId>> {
     let shown = match current {
         None => "nothing".to_owned(),
         Some(id) => entity_with_id(world, id).map_or_else(
@@ -113,7 +130,7 @@ fn target(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str
     let mut picked = current;
     ui.horizontal(|ui| {
         ui.label("target");
-        egui::ComboBox::from_id_salt("follow_target")
+        egui::ComboBox::from_id_salt(("follow_target", component))
             .selected_text(shown)
             .show_ui(ui, |ui| {
                 let mut clicked = ui.selectable_value(&mut picked, None, "nothing").clicked();
@@ -121,17 +138,11 @@ fn target(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str
                     clicked |= ui.selectable_value(&mut picked, Some(*id), name).clicked();
                 }
                 if clicked {
-                    mixed::touch(ui, CameraFollow2D::NAME, vec![Step::Field("target")]);
+                    mixed::touch(ui, component, vec![Step::Field("target")]);
                 }
             });
     });
-    if picked == current {
-        return None;
-    }
-    let rig = world.get_mut::<CameraFollow2D>(entity)?;
-    rig.target = picked;
-    rig.snap();
-    Some("Set follow target")
+    (picked != current).then_some(picked)
 }
 
 /// The rest of the group it frames with its target: each listed with a
