@@ -178,8 +178,28 @@ stages land, for the 0.5 entry.
   `local`, `sensor`, `layers` and `material`, `Contact3D` gains `body_a`,
   `body_b`, `friction` and `restitution`, and `ShapeError::MeshFile` is
   `NotLoaded`. `UiFrame::mesh_bounds` is `UiFrame::meshes()`.
+- **Pose interpolation** (stage 150): `RenderSettings` gains
+  `physics_interpolation` (a struct literal names it; files load
+  unchanged, off). `WorldTransforms2D::recompose_seen_from` is
+  `recompose_drawn_seen_from` and composes the drawn pose; `seen_from`
+  and `from_world` stay the stored one. `camera::placement`, and so a
+  camera's view, place a camera where it is drawn.
 
 ### Added
+- **Fixed-step pose interpolation, both dimensions** (stage 150):
+  `physics_interpolation: true` in `default.render.ron` draws every
+  body, character and `InterpolatedPose`-marked entity, 2D and 3D,
+  between its last two fixed ticks by the frame's leftover fraction, so
+  a 60 Hz simulation moves smoothly on a 144 Hz display. The transform
+  keeps the tick's pose — game code, physics, picking and the network
+  read it; what draws reads `WorldTransforms2D::drawn`,
+  `WorldTransforms3D::drawn` or `hierarchy::drawn_matrix_2d`/`_3d`.
+  Children, a camera riding a body and `CameraFollow2D`'s targets follow
+  the drawn pose. `reset_interpolation(world, entity)` keeps a teleport
+  from sliding; a spawn starts unblended; anything written since the
+  last step is drawn where it was written. `App::set_physics_interpolation`,
+  `PhysicsClock::fraction` / `PhysicsWorld2D::fraction`; the inspector's
+  "interpolated pose" checkbox. Off by default: 0.4's draw, bit for bit.
 - **3D compounds, sleeping, layers, sensors and events** (stage 149): a
   `Collider3D` on a body's descendant is part of that body — mass and
   inertia summed — and one with no body above it is static where the

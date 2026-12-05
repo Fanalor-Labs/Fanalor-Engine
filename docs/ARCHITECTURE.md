@@ -350,6 +350,7 @@ its line here, in order.
 - [The 3D gizmo is the 2D one's screen-space handles, laid out in points and dragged in world space (stage 147)](decisions/147-the-3d-gizmo-is-the-2d-ones-screen-space-handles.md)
 - [3D bodies step through parry's manifolds and our TGS Soft (stage 148)](decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md)
 - [A collider joins the nearest body above it; settled islands sleep, and events name bodies, not colliders (stage 149)](decisions/149-a-collider-joins-the-nearest-body-above-it.md)
+- [A body is drawn between its last two ticks, and its transform keeps the tick (stage 150)](decisions/150-a-body-is-drawn-between-its-last-two-ticks.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)
