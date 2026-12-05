@@ -314,7 +314,7 @@ almost nothing. `can_sleep: false` on a `RigidBody3D` keeps it awake.
 `CharacterBody3D` is `CharacterBody2D` in three dimensions, with the same
 fields: put it on an entity with a convex `Collider3D` — a capsule,
 usually — and no `RigidBody3D`, and move it with
-`fanalor_physics3d::move_and_slide` from `fixed_update`, falling by
+`fanalor_core::physics3d::move_and_slide` from `fixed_update`, falling by
 `tick.gravity_3d`. It walks up a ledge as high as `step_height` (0.35 m),
 stands on slopes up to `floor_max_angle` (45°) and slides off steeper
 ones, keeps to a floor it walks down (`snap`), pushes crates with
@@ -322,7 +322,7 @@ ones, keeps to a floor it walks down (`snap`), pushes crates with
 is moved. Up is +Y.
 
 ```rust
-use fanalor_physics3d::move_and_slide;
+use fanalor_core::physics3d::move_and_slide;
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{CameraFollow3D, CharacterBody3D};
 
@@ -358,11 +358,11 @@ a child.
 
 ### Queries in 3D
 
-`fanalor_physics3d::query3d` asks the 3D world a question without
+`fanalor_core::query3d` asks the 3D world a question without
 stepping it, with the same `QueryFilter` as 2D:
 
 ```rust
-use fanalor_physics3d::{query3d, QueryFilter};
+use fanalor_core::{query3d, QueryFilter};
 use fanalor_scene::{ColliderShape3D, Transform3D};
 
 // The first thing 50 m ahead, not the player's own colliders.

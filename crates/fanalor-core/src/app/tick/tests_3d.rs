@@ -92,7 +92,9 @@ fn the_last_body_despawned_still_ends_what_it_touched() {
 
 #[test]
 fn a_fixed_tick_moves_a_3d_character_onto_a_floor_and_asks_the_world() {
-    use fanalor_physics3d::{move_and_slide, query3d, QueryFilter};
+    // Through the crate's re-exports, as a game names them.
+    use crate::physics3d::move_and_slide;
+    use crate::{query3d, QueryFilter};
     use fanalor_scene::{CharacterBody3D, ColliderShape3D};
 
     // `App::new`'s gravity; `Default` has none.
