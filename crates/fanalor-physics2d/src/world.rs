@@ -178,6 +178,15 @@ impl PhysicsWorld2D {
         self.clock.steps(delta)
     }
 
+    /// How far into the next fixed step the banked time reaches, from `0`
+    /// to `1`: what a frame drawn between two steps blends their poses by
+    /// (`fanalor_scene::interpolation`). See [`PhysicsClock::fraction`].
+    ///
+    /// [`PhysicsClock::fraction`]: crate::PhysicsClock::fraction
+    pub fn fraction(&self) -> f32 {
+        self.clock.fraction()
+    }
+
     /// Runs however many fixed steps a frame of `delta` seconds owes.
     ///
     /// The clock caps that count and drops the excess, so a stalled frame makes

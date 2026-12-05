@@ -71,6 +71,15 @@ impl PhysicsClock {
         self.step
     }
 
+    /// The banked time as a share of a step, from `0` to `1`: how far a
+    /// frame is between the last step and the next. What the frame's poses
+    /// are blended by (Gaffer on Games' `alpha`, Godot's
+    /// `get_physics_interpolation_fraction`, Bevy's `overstep_fraction`).
+    /// Clamped, so a rounding past a whole step never extrapolates.
+    pub fn fraction(&self) -> f32 {
+        (self.accumulator / self.step).clamp(0.0, 1.0)
+    }
+
     /// Forgets the time banked so far.
     ///
     /// For a world that is no longer the same world — a scene load, or an
@@ -88,6 +97,25 @@ mod tests {
     use super::*;
 
     const STEP: f32 = 1.0 / 60.0;
+
+    #[test]
+    fn the_fraction_is_the_banked_share_of_a_step() {
+        let mut clock = PhysicsClock::default();
+        assert_eq!(clock.fraction(), 0.0);
+        clock.steps(STEP * 0.25);
+        assert!((clock.fraction() - 0.25).abs() < 1e-5);
+        clock.steps(STEP * 1.5);
+        assert!(
+            (clock.fraction() - 0.75).abs() < 1e-5,
+            "{}",
+            clock.fraction()
+        );
+        clock.steps(STEP * 1000.0);
+        assert_eq!(clock.fraction(), 0.0, "a dropped debt banks nothing");
+        clock.steps(STEP * 0.5);
+        clock.reset();
+        assert_eq!(clock.fraction(), 0.0);
+    }
 
     #[test]
     fn a_delta_below_one_step_runs_nothing() {
