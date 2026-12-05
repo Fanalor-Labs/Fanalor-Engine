@@ -61,8 +61,14 @@ impl AnimationLabel {
             if !crate::watch::is_model(file) {
                 continue;
             }
-            let label = Self::parse(label)?;
-            let file = AssetPath::new(file).ok()?;
+            // A `#` inside a folder's name (`a.glb#x/hero.glb#…`) ends a
+            // model's name too, but no label follows it: try the next.
+            let Some(label) = Self::parse(label) else {
+                continue;
+            };
+            let Ok(file) = AssetPath::new(file) else {
+                continue;
+            };
             return Some((file, label));
         }
         None
@@ -174,6 +180,11 @@ mod tests {
         assert_eq!(
             AnimationLabel::split(&path("models/a#b.gltf#Animation3")),
             Some((path("models/a#b.gltf"), AnimationLabel::Index(3)))
+        );
+        assert_eq!(
+            AnimationLabel::split(&path("models/a.glb#x/hero.glb#Animation0")),
+            Some((path("models/a.glb#x/hero.glb"), AnimationLabel::Index(0))),
+            "a folder named like a model's sub-asset is passed over"
         );
     }
 }
