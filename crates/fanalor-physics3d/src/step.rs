@@ -12,6 +12,7 @@ use crate::broad;
 use crate::cache::ImpulseCache;
 use crate::colliders::{Placed, ShapeCache};
 use crate::constraint::{prepare, ContactConstraint};
+use crate::continuous;
 use crate::integrate::{integrate_positions, integrate_velocities};
 use crate::narrow::{Contact3D, Narrow, PARALLEL_PAIRS};
 use crate::params::SolverParams;
@@ -119,18 +120,40 @@ pub fn step(
     let shared = jobs.is_some();
 
     let collide = fanalor_profile::scope("collide 3d");
-    let placed = state.shapes.place(world, meshes, margin);
+    let mut placed = state.shapes.place(world, meshes, margin);
     if params.sleep.enabled {
         state.sleep.wake_disturbed(world, &placed);
     } else {
         state.sleep.clear();
     }
+    // After waking: a sleeper something disturbed may be fast.
+    let fast = if params.continuous {
+        continuous::predict(world, &mut placed, &state.sleep, gravity, dt)
+    } else {
+        Vec::new()
+    };
     state.start_jobs(placed.len() >= broad::PARALLEL_COLLIDERS, shared);
     let pairs = broad::sweep(&placed, jobs.or(state.jobs.as_ref()));
     state.start_jobs(pairs.pairs.len() >= PARALLEL_PAIRS, shared);
     let pool = jobs.or(state.jobs.as_ref());
     let collided = state.narrow.collide(&placed, &pairs.pairs, margin, pool);
     let contacts = collided.contacts;
+    // A fast body's points further than the margin are about to happen,
+    // not touching: solved, never reported.
+    let reported: Vec<Contact3D> = if fast.is_empty() {
+        Vec::new()
+    } else {
+        contacts
+            .iter()
+            .filter(|contact| contact.separation() <= margin)
+            .copied()
+            .collect()
+    };
+    let reported: &[Contact3D] = if fast.is_empty() {
+        &contacts
+    } else {
+        &reported
+    };
     fanalor_profile::count("contacts 3d", contacts.len() as f64);
     // Sleep's bookkeeping only while something sleeps: an awake pile pays
     // nothing for it here.
@@ -162,7 +185,7 @@ pub fn step(
             .collect();
         &only_awake
     };
-    let touching = sides(&contacts, &collided.sensors, &placed);
+    let touching = sides(reported, &collided.sensors, &placed);
     drop(collide);
 
     let _solve = fanalor_profile::scope("solve 3d");
@@ -218,6 +241,14 @@ pub fn step(
         .collect();
     bodies.scatter(world);
     state.constraints = constraints;
+    if !fast.is_empty() {
+        let _sweep = fanalor_profile::scope("sweep 3d");
+        let touching_pairs: FastSet<(Entity, Entity)> = reported
+            .iter()
+            .map(|contact| (contact.a, contact.b))
+            .collect();
+        continuous::sweep_after(world, &placed, &fast, &touching_pairs);
+    }
     let solved_links: Vec<(Entity, Entity)> = solved.iter().map(|c| (c.body_a, c.body_b)).collect();
     state.sleep.settle(
         world,
@@ -229,6 +260,11 @@ pub fn step(
         },
         &params.sleep,
     );
+    let contacts = if fast.is_empty() {
+        contacts
+    } else {
+        reported.to_vec()
+    };
     Stepped { contacts, touching }
 }
 

@@ -11,8 +11,8 @@ use crate::softness::Softness;
 /// The same names as 2D's `SolverParams`, so a value learned tuning one
 /// dimension means the same in the other, and its defaults (Box2D v3's)
 /// but one: [`SolverParams::contact_damping_ratio`].
-/// 2D's switches for joints and continuous collision are not here yet:
-/// each arrives with the 3D code that reads it (152, 153).
+/// 2D's switch for joints is not here yet: it arrives with the 3D code
+/// that reads it (153).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SolverParams {
     /// Sub-steps per fixed step. TGS spends its budget here rather than on
@@ -56,6 +56,11 @@ pub struct SolverParams {
     /// When a body counts as at rest, and how long an island must rest
     /// before it sleeps.
     pub sleep: SleepParams,
+    /// Whether a body moving more than half its thinnest extent in a step
+    /// is stopped at what it would pass through ([`crate::continuous`]).
+    /// A switch, as 2D's, because turning it off is how its effect is
+    /// shown: a fast ball goes through a thin wall.
+    pub continuous: bool,
 }
 
 impl Default for SolverParams {
@@ -70,6 +75,7 @@ impl Default for SolverParams {
             warm_starting: true,
             speculative_distance: 0.02,
             sleep: SleepParams::default(),
+            continuous: true,
         }
     }
 }

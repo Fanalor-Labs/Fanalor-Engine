@@ -35,6 +35,7 @@ pub mod broad;
 pub mod cache;
 pub mod colliders;
 pub mod constraint;
+pub mod continuous;
 pub mod events;
 pub mod integrate;
 pub mod mass;

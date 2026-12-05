@@ -134,7 +134,8 @@ impl Narrow {
 
     /// The contacts and sensor overlaps of `pairs` (indices into `placed`,
     /// sorted by entity index as [`crate::broad::sweep`] gives them),
-    /// points up to `margin` apart included. A pair left out of `pairs` is
+    /// points up to `margin` apart included — and further for a fast
+    /// collider, by its [`Placed::reach`]. A pair left out of `pairs` is
     /// forgotten. With `jobs`, a step of [`PARALLEL_PAIRS`] or more is
     /// spread over them.
     pub fn collide(
@@ -214,6 +215,9 @@ fn collide_pair(
     scratch: &mut Vec<ContactPoint3D>,
 ) {
     let (a, b) = (&placed[state.slots.0], &placed[state.slots.1]);
+    // A fast body looks as far as it may move this step
+    // ([`crate::continuous`]): its points still apart are speculative.
+    let margin = margin + a.reach + b.reach;
     let inputs = Inputs::of(a, b, margin);
     if state.inputs.as_ref() == Some(&inputs) {
         return;
