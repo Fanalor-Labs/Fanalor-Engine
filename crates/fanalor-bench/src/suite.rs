@@ -23,6 +23,7 @@ mod physics3d;
 mod prefab;
 mod scene;
 mod shadows3d;
+mod skinning3d;
 mod text;
 mod tilemap;
 mod ui;
@@ -93,6 +94,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(draw3d::benches());
     benches.extend(lights3d::benches());
     benches.extend(shadows3d::benches());
+    benches.extend(skinning3d::benches());
     benches.extend(physics::benches());
     benches.extend(physics3d::benches());
     benches.extend(ui::benches());
