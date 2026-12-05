@@ -57,12 +57,24 @@ impl App {
         clip_store(&mut self.animation_clips, &self.asset_root)
     }
 
-    /// Re-reads `path` if it is a clip the store has loaded. Answers whether
-    /// it was one.
+    /// Re-reads `path` if it is a clip the store has loaded, or the clips
+    /// made out of it if it is a model, a buffer one read or a model's
+    /// import settings. Answers whether it was a clip file and nothing
+    /// else: a model's file goes on to its own reloads after its clips.
     pub(super) fn reload_animation_clip(&mut self, path: &AssetPath) -> bool {
+        let Some(clips) = self.animation_clips.as_mut() else {
+            return false;
+        };
+        let clip_file = clips.by_path_handle(path).is_some();
+        clips.reload(path) && clip_file
+    }
+
+    /// The files the clips read out of models named since last asked —
+    /// their buffers — for the watcher to pass on.
+    pub(super) fn take_clip_dependencies(&mut self) -> Vec<AssetPath> {
         self.animation_clips
             .as_mut()
-            .is_some_and(|clips| clips.reload(path))
+            .map_or_else(Vec::new, AnimationClips::take_new_dependencies)
     }
 }
 
@@ -80,8 +92,8 @@ pub(super) fn machine_store<'a>(
     })
 }
 
-/// The clip store, made on first use: a clip is a file and nothing else, so
-/// a headless run plays one. The root is the one the prefabs use.
+/// The clip store, made on first use: a clip is a file — a `.anim.ron`, or
+/// a model's animation — and nothing else, so a headless run plays one. The root is the one the prefabs use.
 pub(super) fn clip_store<'a>(
     clips: &'a mut Option<AnimationClips>,
     asset_root: &Option<PathBuf>,

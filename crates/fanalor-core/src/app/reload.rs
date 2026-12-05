@@ -11,12 +11,17 @@ impl App {
     /// `try_recv` when nothing changed, which is almost every frame.
     pub(super) fn reload_changed_assets(&mut self) {
         let _reload = fanalor_profile::scope("asset reload");
+        if self.watcher.is_none() {
+            return;
+        }
+        // A model's buffers may have any name: the watcher is told each
+        // one the models — and the clips read out of them — named, so its
+        // extension filter passes it on.
+        let mut named = self.world3d.take_model_dependencies();
+        named.extend(self.take_clip_dependencies());
         let Some(watcher) = self.watcher.as_mut() else {
             return;
         };
-        // A model's buffers may have any name: the watcher is told each
-        // one the models named, so its extension filter passes it on.
-        let named = self.world3d.take_model_dependencies();
         if !named.is_empty() {
             watcher.also_watch(named);
         }
@@ -48,7 +53,8 @@ impl App {
                 continue;
             }
             // A clip is read by its players next frame, a machine by its
-            // animators.
+            // animators. A model's clips are read again with it, and the
+            // model goes on to its prefab and parts below.
             if self.reload_animation_clip(&path) || self.reload_state_machine(&path) {
                 continue;
             }
