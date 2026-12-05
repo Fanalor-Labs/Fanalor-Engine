@@ -143,7 +143,9 @@ impl GameWindow {
 
     /// The grab the game asks for, this frame's request included, whether
     /// or not the window has it now: a "click to play" prompt shows while
-    /// this is held and [`cursor_grab`](Self::cursor_grab) is not.
+    /// `cursor_grab() == CursorGrab::None && cursor_grab_wanted() !=
+    /// CursorGrab::None` — not while the two differ, since X11 holds a
+    /// wanted `Locked` as `Confined`.
     pub fn cursor_grab_wanted(&self) -> CursorGrab {
         self.cursor.wanted_grab()
     }

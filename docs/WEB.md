@@ -84,10 +84,13 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
 - **Mouse look locks the pointer after a click.** A game's
   `tick.window.set_cursor_grab(CursorGrab::Locked)` is the canvas's
   pointer lock, which browsers grant only during a key, click or touch:
-  it is asked for at the end of a frame that saw one, as fullscreen is.
-  The browser lets go on Escape or when the page loses the focus; the
-  game reads `cursor_grab()` as `None` while still asking, and the next
-  click locks again. There is no `Confined` (the cursor stays free), and
+  it is asked for at the end of a frame that saw one — not Escape, which
+  the HTML spec does not count. The browser lets go on Escape or when the
+  page loses the focus; the game reads `cursor_grab()` as `None` while
+  still asking, nothing is asked until the next gesture (never in the
+  frame the page let go), and the next click locks again. A touch's drag
+  reaches the page as raw motion too; it is not counted while a finger is
+  down, so a touch stick does not turn a mouse look. There is no `Confined` (the cursor stays free), and
   the motion is the browser's `movementX/Y` in CSS pixels times the
   page's scale — accelerated as the desktop's pointer is
   (`docs/decisions/151-mouse-look-is-a-rate-beside-the-stick-and-a.md`).

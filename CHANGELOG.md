@@ -184,8 +184,11 @@ stages land, for the 0.5 entry.
   match names them); `Binding`'s `PartialEq`/`Eq`/`Hash` are written by
   hand (the scale compared by its bits). `window::Abilities` gains
   `lock_needs_gesture` (a struct literal names it). An input map with a
-  motion scale that is not a number above zero is refused
-  (`MapError::BadMotionScale`). `drive_action` and `UiFrame::hold_action`
+  motion scale that is not a number above zero is refused when read and
+  when saved (`MapError::BadMotionScale`). `rebind`, `conflicts`, `bind`
+  and `unbind` treat a mouse axis at another scale as the same control
+  (`bind` replaces it). `Input::saw_gesture` no longer counts Escape.
+  `drive_action` and `UiFrame::hold_action`
   drive an action's first binding that can be held, skipping the mouse's
   motion. Input map files are otherwise unchanged (still version 1).
 
@@ -205,7 +208,7 @@ stages land, for the 0.5 entry.
   and the browser letting go (Escape) is read back. In the editor's play
   mode the game view holds the cursor after a click and Escape gives it
   back while the game runs (`UiFrame::capture_game_cursor`,
-  `game_wants_cursor`). `fanalor-core`'s `mouse_look` example and
+  `game_wants_cursor`; Stop forgets the game's wish). `fanalor-core`'s `mouse_look` example and
   `mouse_look.build.ron`; `pointerlock.mjs` in the web tests.
 - **3D compounds, sleeping, layers, sensors and events** (stage 149): a
   `Collider3D` on a body's descendant is part of that body — mass and

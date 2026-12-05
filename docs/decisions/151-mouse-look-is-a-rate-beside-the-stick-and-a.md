@@ -15,7 +15,10 @@ out between frames".
   the mouse arrives as both on a desktop with a free cursor — counted once
   in each, and a binding reads only the device's — and as raw motion
   alone while the cursor is locked. Ignored while the window is unfocused,
-  as pads are. The units are the device's: counts natively, CSS pixels
+  as pads are, and while a finger is on the screen (to the end of the
+  frame it lifts in): a browser sends a touch's drag as raw motion too
+  (winit's web runner, for every pointer type), and a touch stick must not
+  also turn a look bound to the mouse. The units are the device's: counts natively, CSS pixels
   times the page's scale on the web (winit's `movementX/Y`).
 - **`Binding::MouseMotion { axis, direction, scale }`**, `MouseAxis::{X,
   Y}`, Y positive **up** as a stick's: `look_up` binds `PadAxis(RightStickY,
@@ -33,8 +36,13 @@ out between frames".
   seconds the distance is the stick's unit, so a game writes its turn
   once — `yaw += input.action_axis("look_left", "look_right") * speed *
   tick.delta` — and it runs at the same speed from either, at any frame
-  rate, and summed over a frame's fixed ticks as in the per-frame one
-  (pinned at 60 Hz against 144 Hz to 1e-4). A motion binding skips the
+  rate, in the per-frame tick (pinned at 60 Hz against 144 Hz to 1e-4).
+  **Read look per frame, not in the fixed tick**: the motion is the
+  frame's, so a fixed tick turns by motion ÷ frame time × fixed step —
+  the whole frame's push in each of its fixed ticks, none in a frame with
+  none — lumpy where the frame and the fixed rates differ. 152's
+  `CharacterBody3D` yaw and `CameraFollow3D` read it per frame. A motion
+  binding skips the
   action's dead zone (a slow aim is not swallowed) and is not capped at 1
   (a flick turns as far as it went); `strength()` can pass 1 only
   through one.
@@ -54,7 +62,13 @@ out between frames".
   axis apart from its key in a rebinding row; `ActionMap::assign` sets a
   new direction or scale, and stage 88's `save_controls` keeps it — the
   overrides compare whole actions, so the scale round-trips to the bit
-  through `controls.input.ron`. `pressed_binding` never reports motion: a
+  through `controls.input.ron`. A mouse axis is one *control* whatever
+  its scale: `rebind` takes it off another action, `conflicts` reports
+  the clash, and `bind` and `unbind` replace or remove it
+  (`Binding::same_control`); equality still compares the scale, so a new
+  sensitivity is a change to save. A scale not finite and above zero is
+  refused by `save` and `save_player` as by `from_ron`, nothing written,
+  so no file is kept that the next start would refuse. `pressed_binding` never reports motion: a
   nudge of the mouse while a "press a key" prompt waits must not bind
   look. `drive_action` (the bridge, a headless hold) drives the first
   binding that can be held. A map file whose motion scale is not finite
@@ -77,16 +91,26 @@ out between frames".
 - **Focus takes it back**: on `Focused(false)` the cursor is let go of
   and shown at once — not at the frame's end, since an unfocused window
   may not be redrawn soon — and the game's wish is kept; on
-  `Focused(true)` it is held again straight away natively.
+  `Focused(true)` it is held again straight away natively. In the editor
+  the game view's hold goes with the focus (the loop forgets it, and the
+  game view sees the frame's `WindowFocused(false)` even when the focus
+  is back by then): only a click hands the cursor over again.
 - **The web**: winit calls the canvas's `requestPointerLock` at once and
   swallows its answer, and the browser grants it only with the page's
   gesture, so a lock (`Abilities::lock_needs_gesture`) is asked for at
-  the end of a frame that saw a key, click or touch go down — as
-  fullscreen is. winit reports no `pointerlockchange`, so the loop reads
+  the end of a frame that saw a key other than Escape, a click or a touch
+  go down (`Input::saw_gesture`). Escape is left out as the HTML spec
+  leaves it out of the events that activate a page — and it is the key
+  the browser lets go of the lock on, so it must not ask again. winit reports no `pointerlockchange`, so the loop reads
   `document.pointerLockElement` every frame (`cursor_grab_shown`); the
   browser letting go on Escape or blur reads as `cursor_grab() == None`
-  with the wish kept (logged), and the next gesture locks again. A
-  request still on its way is told from a release by the last lock read.
+  with the wish kept (logged), and the next gesture locks again — never
+  at the end of the frame the page let go, whatever that frame saw (a
+  click that blurred the page took the lock with it). The page's lock as
+  last read tells a release (`Locked` then `None`: logged, and that frame
+  held off) from a request still on its way (`None` then `None`); either
+  way `cursor_grab()` reads what the page has, and a request not yet
+  granted is asked for again on the next gesture.
 - **The editor**: the game's window requests are still dropped, but its
   cursor wish is held. In play mode the game view
   (`panels/viewport/play_cursor.rs`) hands the cursor over on a click when
@@ -94,7 +118,9 @@ out between frames".
   it (`UiFrame::capture_game_cursor`); Escape, Pause, Stop, another view
   or the editor losing the focus stop the asking, and the cursor is let
   go of at that frame's end while the game keeps running — Unity's Game
-  view. A playing game cannot keep the editor's cursor: nothing holds it
+  view. A game's cursor wish goes with it: `UiFrame::set_game` (Stop, and
+  the next Play) forgets it, so a new session holds nothing until its own
+  game asks. A playing game cannot keep the editor's cursor: nothing holds it
   without a click, and nothing keeps it past a frame the editor did not
   ask. A hidden cursor is egui's `CursorIcon::None` (egui-winit sets the
   window's visibility from the icon, so the loop does not), and raw
@@ -111,20 +137,26 @@ out between frames".
 
 Pinned by `input/motion.rs` (10 counts in 1/100 s at 0.001 is a full
 stick, ±1e-6, half over twice the time; 60 Hz and 144 Hz turn alike to
-1e-4; a flick reads 5, a slow aim 0.1 past a 0.25 dead zone; Y up; one
-push fed as cursor and motion counted once in each, the binding reading
-only the motion; ignored unfocused), `input/map/tests.rs` (a mouse axis
-read from a file and round-tripped to the bit; scales 0, −0.5, inf and
-NaN refused), `input/drive.rs`, `input/label.rs` (`Mouse Y+`),
-`app/cursor.rs` (a grab carried out between frames, let go of at once on
-focus loss and asked for again on focus; X11's lock confined and not
-asked again; a page locks only after a gesture and its release read back;
+1e-4 in the per-frame tick; a flick reads 5, a slow aim 0.1 past a 0.25
+dead zone; Y up; one push fed as cursor and motion counted once in each,
+the binding reading only the motion; ignored unfocused and under a
+finger), `input/map/tests.rs` (a mouse axis read from a file and
+round-tripped to the bit; scales 0, −0.5, inf and NaN refused, the
+message naming each), `input/player.rs` (a zero scale refused by
+`save_player` and `save`, the last good file still read),
+`input/rebinding.rs` (one axis at two scales clashes, is taken off by
+`rebind`, replaced by `bind`, removed by `unbind`), `input/drive.rs`, `input/label.rs` (`Mouse Y+`),
+`app/cursor/tests.rs` (a grab carried out between frames, let go of at
+once on focus loss and asked for again on focus; X11's lock confined and
+not asked again; a page locks only after a gesture and its release read
+back; Escape no gesture and nothing asked in the frame the page let go;
 the editor holds the cursor only while the game view asks, and raw
-motion is the game's only then), `app/tick_controls.rs` (a look inverted
+motion is the game's only then; an editor focus round trip with no frame
+between holds nothing; Stop forgets the game's wish), `app/tick_controls.rs` (a look inverted
 and made twice as sensitive, saved, drives look in the next session at
 −0.72 for the push that read 0.36), the editor's
 `panels/viewport/play_cursor.rs` (a click hands over, Escape takes back,
-paused, unfocused or not asked holds nothing) and
+paused, unfocused, focus lost and back, or not asked holds nothing) and
 `crates/fanalor-player/web/test/pointerlock.mjs`: the example built for
 the web, no lock before a click, the canvas the page's pointer-lock
 element after one and the game reading `Locked`, the page letting go
@@ -146,3 +178,5 @@ second click locking again — on WebGPU and WebGL2, in CI.
 - The options screen has no sensitivity slider or invert-look toggle
   (the API — `assign` with a new scale or direction — is there).
 - Mouse look in a sample game: `games/courtyard` (161) is the first.
+- A look read in the fixed tick is lumpy (above); nothing smooths it —
+  read look per frame.

@@ -14,11 +14,13 @@
 //! one: a stick held halfway turns at half speed for as long as it is held,
 //! and a game multiplies it by the frame's seconds. Motion divided by the
 //! same seconds is that unit, so the one line that turns by the stick turns
-//! by the mouse, at any frame rate, in the per-frame tick or summed over the
-//! fixed ticks of a frame alike. Unreal reaches the same place from the
-//! other side — a "scale by delta time" modifier on the stick, the mouse
-//! left as a distance; Godot, Unity and Bevy leave the two code paths to the
-//! game.
+//! by the mouse, at any frame rate, in the per-frame tick. Not in the fixed
+//! tick: the motion is the frame's, so each fixed tick of a frame turns by
+//! the whole frame's push times the fixed step, and a frame with no fixed
+//! tick turns by none — read look per frame. Unreal reaches the same place
+//! from the other side — a "scale by delta time" modifier on the stick, the
+//! mouse left as a distance; Godot, Unity and Bevy leave the two code paths
+//! to the game.
 
 use fanalor_render::glam::Vec2;
 
