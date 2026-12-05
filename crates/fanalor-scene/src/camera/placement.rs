@@ -9,7 +9,7 @@ use fanalor_render::glam::Vec2;
 
 use super::{Camera2D, CameraTarget};
 use crate::camera_rig::CameraShake;
-use crate::hierarchy::world_matrix_2d;
+use crate::hierarchy::{drawn_local, drawn_matrix_2d};
 use crate::transform::Transform2D;
 
 /// Turns closer to upright than this are upright: a parent's `0.3` under a
@@ -41,9 +41,12 @@ pub fn normalised_turn(turn: f32) -> f32 {
 /// [`Transform2D::rotation`], and its parents' too only when its [`Camera2D`]
 /// says [`Camera2D::inherit_rotation`] (an entity without a camera turns with
 /// its parents): a camera on a rolling ball stays upright unless asked.
-/// Normalised by [`normalised_turn`].
+/// Normalised by [`normalised_turn`]. Both as the frame draws them:
+/// between ticks, on or under an interpolated entity
+/// ([`crate::physics_interpolation`]), so a camera riding a body moves as
+/// smoothly as the body is drawn.
 pub fn placement(world: &World, entity: Entity) -> (Vec2, f32) {
-    let matrix = world_matrix_2d(world, entity);
+    let matrix = drawn_matrix_2d(world, entity);
     let position = matrix.transform_point2(Vec2::ZERO);
     let inherit = world
         .get::<Camera2D>(entity)
@@ -51,9 +54,7 @@ pub fn placement(world: &World, entity: Entity) -> (Vec2, f32) {
     let rotation = if inherit {
         Transform2D::from_matrix(matrix).rotation
     } else {
-        world
-            .get::<Transform2D>(entity)
-            .map_or(0.0, |transform| transform.rotation)
+        drawn_local::<Transform2D>(world, entity).map_or(0.0, |transform| transform.rotation)
     };
     (position, normalised_turn(rotation))
 }

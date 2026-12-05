@@ -8,18 +8,19 @@ use std::path::Path;
 ///
 /// ```ron
 /// (version: 1, msaa: 4, shadow_resolution: 2048, radiance_size: Some(256),
-///  light_units: Physical)
+///  light_units: Physical, physics_interpolation: true)
 /// ```
 ///
 /// A convention beside `default.input.ron` and `default.layers.ron`, edited
-/// in the editor's Project Settings. Missing means the defaults. Read only
-/// once a frame draws a 3D camera: a 2D game never opens it.
+/// in the editor's Project Settings. Missing means the defaults. Read at
+/// startup for `physics_interpolation`, which 2D games have too, and by
+/// the first frame that draws a 3D camera for the rest.
 pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
 /// The format version this build reads. `shadow_resolution` (stage 140),
-/// `radiance_size` (stage 141) and `light_units` (stage 142) came with
-/// defaults, so a file written
-/// before them reads as it did: no new version.
+/// `radiance_size` (stage 141), `light_units` (stage 142) and
+/// `physics_interpolation` (stage 150) came with defaults, so a file
+/// written before them reads as it did: no new version.
 const VERSION: u32 = 1;
 
 /// The shadow map sides a project may ask for: powers of two from 256 to
@@ -48,6 +49,11 @@ pub struct RenderSettings {
     /// is read: `Simple`, the default, or `Physical`. Never what a light
     /// stores.
     pub light_units: fanalor_scene::LightUnits,
+    /// Whether bodies, characters and `InterpolatedPose` entities, 2D and
+    /// 3D, are drawn between their last two fixed ticks
+    /// (`fanalor_scene::physics_interpolation`): off, the default, draws
+    /// each at its last tick's pose, as 0.4 did.
+    pub physics_interpolation: bool,
 }
 
 impl Default for RenderSettings {
@@ -57,6 +63,7 @@ impl Default for RenderSettings {
             shadow_resolution: 2048,
             radiance_size: None,
             light_units: fanalor_scene::LightUnits::Simple,
+            physics_interpolation: false,
         }
     }
 }
@@ -73,6 +80,16 @@ struct RenderFile {
     radiance_size: Option<u32>,
     #[serde(default)]
     light_units: fanalor_scene::LightUnits,
+    /// `None` when the file does not name it: a choice made in code then
+    /// stands (`App::set_physics_interpolation`). Written as a plain
+    /// `true`/`false`, not `Some(..)`.
+    #[serde(default, deserialize_with = "named")]
+    physics_interpolation: Option<bool>,
+}
+
+/// A field the file names, read as its plain value.
+fn named<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<bool>, D::Error> {
+    <bool as serde::Deserialize>::deserialize(d).map(Some)
 }
 
 fn default_msaa() -> u32 {
@@ -89,6 +106,12 @@ fn default_shadow_resolution() -> u32 {
 /// a radiance size that is no power of two from 32 to 2048.
 /// What Project Settings checks an edit with before saving it.
 pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
+    parse_file(text).map(|(settings, _)| settings)
+}
+
+/// [`parse_render_settings`], and whether the file names
+/// `physics_interpolation` at all.
+fn parse_file(text: &str) -> Result<(RenderSettings, Option<bool>), String> {
     let file: RenderFile =
         ron::from_str(text).map_err(|e| format!("not a render settings file: {e}"))?;
     if file.version != VERSION {
@@ -120,12 +143,14 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
             ));
         }
     }
-    Ok(RenderSettings {
+    let settings = RenderSettings {
         msaa: file.msaa,
         shadow_resolution: shadows,
         radiance_size: file.radiance_size,
         light_units: file.light_units,
-    })
+        physics_interpolation: file.physics_interpolation.unwrap_or_default(),
+    };
+    Ok((settings, file.physics_interpolation))
 }
 
 /// The settings under the asset root `root`: the defaults when there is no
@@ -133,118 +158,37 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
 /// the engine draws by, and what the editor and the MCP tools read a
 /// project's light units from.
 pub fn read_render_settings(root: &Path) -> RenderSettings {
+    read_file(root).0
+}
+
+/// `physics_interpolation` as the file under `root` names it; `None` when
+/// there is no file, it will not read or parse (logged), or it does not
+/// name the field.
+pub(in crate::app) fn read_physics_interpolation(root: &Path) -> Option<bool> {
+    read_file(root).1
+}
+
+/// [`read_render_settings`], and whether the file names
+/// `physics_interpolation`.
+fn read_file(root: &Path) -> (RenderSettings, Option<bool>) {
     let path = root.join(DEFAULT_RENDER_SETTINGS);
     if !fanalor_assets::fs::exists(&path) {
-        return RenderSettings::default();
+        return (RenderSettings::default(), None);
     }
     let parsed = fanalor_assets::fs::read_to_string(&path)
         .map_err(|e| format!("could not read it: {e}"))
-        .and_then(|text| parse_render_settings(&text));
+        .and_then(|text| parse_file(&text));
     match parsed {
-        Ok(settings) => {
+        Ok((settings, named)) => {
             log::info!("render settings from {DEFAULT_RENDER_SETTINGS}: {settings:?}");
-            settings
+            (settings, named)
         }
         Err(e) => {
             log::warn!("{}: {e}; the defaults stand", path.display());
-            RenderSettings::default()
+            (RenderSettings::default(), None)
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_file_sets_msaa_and_a_missing_field_or_file_is_the_default() {
-        assert_eq!(
-            parse_render_settings("(version: 1, msaa: 1)"),
-            Ok(RenderSettings {
-                msaa: 1,
-                ..RenderSettings::default()
-            })
-        );
-        assert_eq!(
-            parse_render_settings("(version: 1, shadow_resolution: 1024)"),
-            Ok(RenderSettings {
-                shadow_resolution: 1024,
-                ..RenderSettings::default()
-            })
-        );
-        assert_eq!(
-            parse_render_settings("(version: 1, radiance_size: Some(64))"),
-            Ok(RenderSettings {
-                radiance_size: Some(64),
-                ..RenderSettings::default()
-            })
-        );
-        assert_eq!(
-            parse_render_settings("(version: 1, light_units: Physical)"),
-            Ok(RenderSettings {
-                light_units: fanalor_scene::LightUnits::Physical,
-                ..RenderSettings::default()
-            })
-        );
-        assert_eq!(
-            parse_render_settings("(version: 1)"),
-            Ok(RenderSettings::default())
-        );
-        assert_eq!(RenderSettings::default().msaa, 4);
-        let root = fanalor_testkit::scratch_root();
-        assert_eq!(read_render_settings(&root), RenderSettings::default());
-        std::fs::write(root.join(DEFAULT_RENDER_SETTINGS), "(version: 1, msaa: 1)")
-            .expect("writes");
-        assert_eq!(read_render_settings(&root).msaa, 1);
-    }
-
-    #[test]
-    fn a_broken_file_is_refused_with_why() {
-        for (text, why) in [
-            ("(version: 2, msaa: 4)", "version"),
-            ("(version: 1, msaa: 8)", "msaa 8"),
-            ("(version: 1, msaa: 0)", "msaa 0"),
-            ("(version: 1, mssa: 4)", "not a render settings file"),
-            (
-                "(version: 1, shadow_resolution: 1000)",
-                "shadow_resolution 1000",
-            ),
-            (
-                "(version: 1, shadow_resolution: 128)",
-                "shadow_resolution 128",
-            ),
-            (
-                "(version: 1, shadow_resolution: 16384)",
-                "shadow_resolution 16384",
-            ),
-            (
-                "(version: 1, radiance_size: Some(100))",
-                "radiance_size 100",
-            ),
-            ("(version: 1, radiance_size: Some(16))", "radiance_size 16"),
-            (
-                "(version: 1, light_units: Lux)",
-                "not a render settings file",
-            ),
-            (
-                "(version: 1, radiance_size: Some(4096))",
-                "radiance_size 4096",
-            ),
-        ] {
-            let e = parse_render_settings(text).expect_err(text);
-            assert!(e.contains(why), "{text}: {e}");
-        }
-        let root = fanalor_testkit::scratch_root();
-        std::fs::write(root.join(DEFAULT_RENDER_SETTINGS), "(version: 1, msaa: 3)")
-            .expect("writes");
-        assert_eq!(read_render_settings(&root), RenderSettings::default());
-    }
-
-    #[test]
-    fn the_shipped_file_reads() {
-        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-        let text =
-            std::fs::read_to_string(path.join(DEFAULT_RENDER_SETTINGS)).expect("it is shipped");
-        assert_eq!(parse_render_settings(&text), Ok(RenderSettings::default()));
-    }
-}
+mod tests;

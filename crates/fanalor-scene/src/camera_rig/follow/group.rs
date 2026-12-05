@@ -6,7 +6,7 @@ use std::hash::{Hash, Hasher};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
-use super::super::world_position;
+use super::super::drawn_position;
 use super::CameraFollow2D;
 use crate::format::entity_with_id;
 use crate::scene_id::SceneId;
@@ -53,7 +53,7 @@ pub(super) fn gather(world: &World, follower: Entity, group: &[SceneId]) -> Gath
             itself = true;
             continue;
         }
-        let at = world_position(world, target);
+        let at = drawn_position(world, target);
         if !at.is_finite() {
             missing.push(id);
             continue;

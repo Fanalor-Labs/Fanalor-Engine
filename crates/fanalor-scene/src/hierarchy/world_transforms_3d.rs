@@ -28,7 +28,19 @@ impl WorldTransforms3D {
     /// one in a cycle, makes its child a root, warned about.
     pub fn from_world(world: &World) -> Self {
         let mut this = Self::default();
-        this.composed.compose::<Transform3D>(world);
+        this.composed.compose::<Transform3D>(world, false);
+        this
+    }
+
+    /// [`from_world`](Self::from_world) as a frame draws it: each body and
+    /// [`InterpolatedPose`] at its pose blended between its last two ticks
+    /// ([`crate::physics_interpolation`]), everything under one composed
+    /// from that; the same matrices when nothing is interpolated.
+    ///
+    /// [`InterpolatedPose`]: crate::physics_interpolation::InterpolatedPose
+    pub fn drawn(world: &World) -> Self {
+        let mut this = Self::default();
+        this.composed.compose::<Transform3D>(world, true);
         this
     }
 

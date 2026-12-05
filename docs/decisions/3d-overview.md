@@ -42,7 +42,10 @@ second part (compounds and static colliders under the hierarchy, as
 sensors and events; colliders from a model's import settings; the
 editor's inspector, wireframes and play-mode restore), see *A collider
 joins the nearest body above it; settled islands sleep, and events name
-bodies, not colliders* under Decisions. Everything else below is still a plan. Each stage that lands writes
+bodies, not colliders* under Decisions; stage 150 — "Fixed-step pose
+interpolation, both dimensions" but its camera rig in 3D and the `--3d`
+template, see *A body is drawn between its last two ticks, and its
+transform keeps the tick* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -650,6 +653,14 @@ import-generated collider. So, for 3D (and now built):
   touching, so the last body despawned still ends what it touched.
 
 ## Fixed-step pose interpolation, both dimensions
+
+**Built** (stage 150), but for `CameraFollow3D` reading the drawn pose
+(152) and the `--3d` template turning the setting on (159) — see *A body
+is drawn between its last two ticks, and its transform keeps the tick*
+under Decisions. Two things the build settled: the blend holds only while
+the transform is still the one the last step left (anything that writes
+it since is drawn where it wrote), and `InterpolatedPose` is one mark for
+both dimensions, as `Sensor` is.
 
 Bodies move in core's fixed tick and are drawn at their last tick's pose,
 so at a display rate that is not a multiple of the tick a followed body

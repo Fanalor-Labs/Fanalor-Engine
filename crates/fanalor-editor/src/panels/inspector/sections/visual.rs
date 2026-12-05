@@ -13,8 +13,8 @@ use fanalor_scene::{
 
 use super::super::mixed::{self, Fields};
 use super::super::{
-    animation, particles, shapes2d, sprite, sprite_material, text, tilemap, transform, transform3d,
-    ui_button, ui_controls, ui_rect, ui_slice, ui_stack,
+    animation, interpolated_pose, particles, shapes2d, sprite, sprite_material, text, tilemap,
+    transform, transform3d, ui_button, ui_controls, ui_rect, ui_slice, ui_stack,
 };
 use super::gate;
 use crate::editor::Editor;
@@ -54,6 +54,9 @@ pub(in crate::panels::inspector) fn show(
             &mut editor.euler_hints,
             fields,
         ));
+    }
+    if multi.editable(&[fanalor_scene::InterpolatedPose::NAME]) {
+        claim = claim.or(interpolated_pose::show(ui, frame.world, entity));
     }
     claim = claim.or(super::visual3d::show(editor, ui, frame, entity, multi));
     let parent_rect = ui_parent_rect(ui, frame, entity);
