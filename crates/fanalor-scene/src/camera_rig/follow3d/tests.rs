@@ -161,6 +161,27 @@ fn pitch_and_yaw_stay_inside_their_limits() {
 }
 
 #[test]
+fn limits_written_high_to_low_hold_as_if_low_to_high() {
+    let mut follow = CameraFollow3D {
+        pitch_limits: Vec2::new(0.8, -0.5),
+        yaw_limits: Some(Vec2::new(1.0, -1.0)),
+        ..CameraFollow3D::default()
+    };
+    follow.turn(5.0, 5.0);
+    assert_eq!((follow.yaw(), follow.pitch()), (1.0, 0.8));
+    follow.turn(-10.0, -10.0);
+    assert_eq!((follow.yaw(), follow.pitch()), (-1.0, -0.5));
+    // Pitch limits past straight up are held short of it, both of them.
+    follow.pitch_limits = Vec2::new(3.0, 2.0);
+    follow.turn(0.0, -1.0);
+    assert!(
+        (follow.pitch() - STEEPEST).abs() < 1e-6,
+        "{}",
+        follow.pitch()
+    );
+}
+
+#[test]
 fn a_first_person_camera_is_at_the_eyes_with_no_arm() {
     let mut world = World::new();
     let player = placed(&mut world, Vec3::new(1.0, 0.0, -3.0));

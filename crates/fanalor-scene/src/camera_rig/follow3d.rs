@@ -42,10 +42,12 @@ pub struct CameraFollow3D {
     /// metres: a character's shoulders, or its eyes.
     pub offset: Vec3,
     /// The lowest and highest pitch, in radians: below zero looks down.
-    /// Kept inside ±89°, where the yaw still means something.
+    /// Kept inside ±89°, where the yaw still means something; written
+    /// high to low, the same range.
     pub pitch_limits: Vec2,
-    /// The least and most yaw, in radians from looking down −z; `None` —
-    /// the default, and not written — turns all the way round.
+    /// The least and most yaw, in radians from looking down −z, either
+    /// way round; `None` — the default, and not written — turns all the
+    /// way round.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub yaw_limits: Option<Vec2>,
     /// How fast the pivot closes on the target, and the arm lets out after
@@ -208,26 +210,34 @@ impl CameraFollow3D {
     }
 
     /// `yaw` and `pitch` inside the limits; a value that is not a number
-    /// is zero.
+    /// is zero. A pair of limits written high to low holds as written low
+    /// to high — the same arc, not none — and yaw limits that are not
+    /// numbers turn all the way round, as `None` does.
     fn limited(&self, yaw: f32, pitch: f32) -> (f32, f32) {
         let yaw = if yaw.is_finite() { yaw } else { 0.0 };
         let pitch = if pitch.is_finite() { pitch } else { 0.0 };
         let yaw = match self.yaw_limits {
-            Some(limits) if limits.x <= limits.y => yaw.clamp(limits.x, limits.y),
+            Some(limits) if limits.is_finite() => {
+                yaw.clamp(limits.min_element(), limits.max_element())
+            }
             // Unbounded, kept in one turn either way of zero.
             _ => {
                 (yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
                     - std::f32::consts::PI
             }
         };
-        let low = self.pitch_limits.x.max(-STEEPEST);
-        let high = self.pitch_limits.y.min(STEEPEST);
-        let pitch = if low <= high {
-            pitch.clamp(low, high)
-        } else {
-            0.0
+        // Each inside ±89°; one that is not a number is that end of it.
+        let (x, y) = (self.pitch_limits.x, self.pitch_limits.y);
+        let held = |limit: f32, otherwise: f32| {
+            if limit.is_nan() {
+                otherwise
+            } else {
+                limit.clamp(-STEEPEST, STEEPEST)
+            }
         };
-        (yaw, pitch)
+        let low = held(x.min(y), -STEEPEST);
+        let high = held(x.max(y), STEEPEST);
+        (yaw, pitch.clamp(low, high))
     }
 }
 
