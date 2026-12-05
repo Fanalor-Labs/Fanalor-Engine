@@ -144,7 +144,7 @@ pub fn move_and_slide(
         shape: geometry,
         offset: collider.offset,
         up,
-        floor_cos: body.floor_max_angle.clamp(0.0, std::f32::consts::PI).cos(),
+        floor_cos: fanalor_scene::floor_angle::floor_cos(body.floor_max_angle),
     };
     let (mut slide, pushes) = mover.slide(&body, &mut at, velocity, delta);
     if body.contact.on_floor

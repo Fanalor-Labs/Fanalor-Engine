@@ -83,3 +83,46 @@ fn a_walk_up_a_slope_keeps_its_horizontal_speed_within_2_percent() {
     let slower = scene.position(player) - start;
     assert!(slower.x < 2.95, "{slower}");
 }
+
+/// How much steeper than its authored angle a slope can measure: a ramp
+/// turned 45° in `f32` and measured by a cast comes out a few millionths
+/// either side, so a slope at the limit is tested a little past it too.
+const MEASURED_STEEPER: f32 = 1e-4;
+
+#[test]
+fn a_slope_at_exactly_the_floor_angle_is_a_floor_and_a_degree_more_a_wall() {
+    for degrees in [30.0f32, 45.0, 55.0] {
+        for limit in [
+            degrees.to_radians(),
+            degrees.to_radians() - MEASURED_STEEPER,
+        ] {
+            let mut scene = Scene::new();
+            ramp(&mut scene, degrees);
+            let player = on_ramp(&mut scene);
+            scene
+                .world
+                .get_mut::<CharacterBody3D>(player)
+                .expect("a character")
+                .floor_max_angle = limit;
+            run(&mut scene, player, Vec3::ZERO, None, 30);
+            assert!(body(&scene, player).is_on_floor(), "{degrees}° at {limit}");
+            let rest = scene.position(player);
+            run(&mut scene, player, Vec3::ZERO, None, 120);
+            let moved = scene.position(player) - rest;
+            assert!(moved.length() < 1e-3, "{degrees}° at {limit}: {moved}");
+        }
+
+        let mut scene = Scene::new();
+        ramp(&mut scene, degrees + 1.0);
+        let player = on_ramp(&mut scene);
+        scene
+            .world
+            .get_mut::<CharacterBody3D>(player)
+            .expect("a character")
+            .floor_max_angle = degrees.to_radians();
+        let start = scene.position(player);
+        run(&mut scene, player, Vec3::ZERO, None, 60);
+        assert!(!body(&scene, player).is_on_floor(), "{degrees}° + 1°");
+        assert!((scene.position(player) - start).y < -0.5, "{degrees}° + 1°");
+    }
+}

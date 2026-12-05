@@ -24,7 +24,7 @@ pub(super) struct Mover<'w> {
     /// The collider's offset in the entity's space.
     pub(super) offset: Vec3,
     pub(super) up: Vec3,
-    /// The cosine of the steepest floor.
+    /// The cosine of the steepest floor, slack included ([`floor_cos`](fanalor_scene::floor_angle::floor_cos)).
     pub(super) floor_cos: f32,
 }
 

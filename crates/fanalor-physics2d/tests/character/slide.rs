@@ -257,3 +257,42 @@ fn a_low_ledge_is_stepped_onto_and_a_high_one_stops_it() {
         }
     }
 }
+
+#[test]
+fn a_slope_at_exactly_the_floor_angle_is_a_floor_and_a_degree_more_a_wall() {
+    // A slope turned in `f32` and measured by a cast comes out a few
+    // millionths of a radian either side of its angle, so one at the limit
+    // is tried a little past it too.
+    const MEASURED_STEEPER: f32 = 1e-4;
+    for degrees in [30.0f32, 45.0, 55.0] {
+        let limit = degrees.to_radians();
+        for (slope, max, floor) in [
+            (degrees, limit, true),
+            (degrees, limit - MEASURED_STEEPER, true),
+            (degrees + 1.0, limit, false),
+        ] {
+            let mut world = World::new();
+            block(
+                &mut world,
+                Vec2::ZERO,
+                Vec2::new(10.0, 0.5),
+                slope.to_radians(),
+            );
+            let me = character(&mut world, Vec2::new(0.0, 1.5));
+            world
+                .get_mut::<CharacterBody2D>(me)
+                .expect("c")
+                .floor_max_angle = max;
+            run(&mut world, me, Vec2::ZERO, None, 60);
+            let landed = at(&world, me);
+            run(&mut world, me, Vec2::ZERO, None, 60);
+            let drift = (at(&world, me) - landed).length();
+            assert_eq!(
+                body(&world, me).is_on_floor(),
+                floor,
+                "{slope}° under {max}"
+            );
+            assert_eq!(drift < 1e-3, floor, "{slope}° under {max}: drifted {drift}");
+        }
+    }
+}

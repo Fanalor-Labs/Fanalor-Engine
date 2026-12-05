@@ -18,7 +18,10 @@ pub struct CharacterBody2D {
     /// Which way is up: what a floor faces, and a ceiling faces away from.
     /// Normalised on use; one of no length is `+y`.
     pub up: Vec2,
-    /// The steepest a floor may be, in radians from `up`. Steeper is a wall.
+    /// The steepest a floor may be, in radians from `up`. Steeper is a wall;
+    /// a slope at the limit is a floor, given
+    /// [`FLOOR_ANGLE_SLACK`](crate::floor_angle::FLOOR_ANGLE_SLACK) for
+    /// rounding.
     pub floor_max_angle: f32,
     /// The gap kept from what it touches, in world units, so the next move
     /// starts clear of it rather than a rounding inside.

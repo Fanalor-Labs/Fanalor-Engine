@@ -98,7 +98,7 @@ pub fn move_and_slide(
         shape,
         filter: QueryFilter::new().looking_at(mask).excluding(entity),
         up: body.up_direction(),
-        floor_cos: body.floor_max_angle.clamp(0.0, std::f32::consts::PI).cos(),
+        floor_cos: fanalor_scene::floor_angle::floor_cos(body.floor_max_angle),
     };
     let delta = if delta.is_finite() {
         delta.max(0.0)

@@ -26,6 +26,7 @@ pub mod draw3d;
 pub mod edit;
 pub mod environment3d;
 pub mod filter;
+pub mod floor_angle;
 pub mod format;
 pub mod global_light;
 pub mod gradient;
