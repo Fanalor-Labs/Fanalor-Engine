@@ -244,8 +244,10 @@ its settings, and every player of its clips takes the new curves where
 it is.
 
 What a clip cannot hold is said once per file: a channel on morph target
-weights, a node named as its sibling is (a path would find the first) or
-with a `/`, a target the engine does not know, keys whose times go back.
+weights, a node named as its sibling or its parent's second mesh part
+(`Cube 1`) is (a path would find the first) or with a `/`, a node the file
+does not have, a target the engine does not know, keys whose times go
+back or repeat, values that are not numbers.
 
 ## Changing a model
 

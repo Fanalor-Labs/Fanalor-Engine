@@ -56,8 +56,12 @@ bent for 3D — the clip format, `Value`, `Mixing` and the player are stage
   stated rate"; a tolerance is stated instead, because a rate keys a slow
   curve far more often than it needs and a fast one too seldom, and the
   test's promise (10⁻⁴ between keys) is what a person needs to know. A
-  model's clips hold at most `MAX_KEYS` (4 Mi) keys between them; past it
-  the remaining cubic segments keep their own keys only, and that is said.
+  segment still off the tolerance at 1024 pieces (a curve bending very
+  sharply near zero) is keyed at that and said once. `MAX_KEYS` (4 Mi)
+  bounds what the cutting adds: once a model's clips hold that many keys,
+  the file's own counted in the order read, the remaining cubic segments
+  keep their own keys only, and that is said; the file's own keys are not
+  cut — `Limits::animation_keys` (16 Mi) bounds them when it is read.
 - **What others do with cubic**: **Godot** bakes at import — every
   `CUBICSPLINE` track is sampled at the scene's *bake FPS* (30 by default)
   into linear keys, a fixed rate that can miss a fast curve and keys a
@@ -87,11 +91,17 @@ bent for 3D — the clip format, `Value`, `Mixing` and the player are stage
   meshes or images, through the asset funnel and its limits (4096
   animations, 16 Mi keys a file). An animation's times must be `SCALAR`
   floats and its values `VEC3`/`VEC4` (floats, or normalised integers), or the file is refused; a
-  channel whose times go back, whose counts do not pair, on morph target
-  weights, or with a target or interpolation `gltf-json` cannot name, is
-  left out and said **once per file**, a reload saying only what it had
-  not (`ModelClips::warned`). Unknown channels are stripped from the JSON
-  before validation, so one `pointer` channel does not refuse the meshes.
+  channel whose times go back or repeat (glTF's strictly increase), whose
+  values are not finite, whose counts do not pair, on morph target
+  weights, on a node or with a sampler the file has not, or with a target
+  or interpolation `gltf-json` cannot name, is left out and said **once
+  per file**, a reload saying only what it had not (`ModelClips::warned`),
+  as is an import settings file that will not read. The last three are
+  stripped from the JSON before the document is made: an unknown name
+  would fail validation and refuse the meshes too, and a stray node index
+  is never validated by `gltf-json` and would panic `gltf`'s
+  `Target::node` (api-notes). A model is read for its clips under the
+  caps it is given (`ModelClips::set_limits`, as `Models::with_limits`).
 - **The editor**:
   - The Timeline shows a `Transform3D` and a 3D light as it shows 2D
     ones; **record mode keys a 3D gizmo drag** — the move and turn the
@@ -137,8 +147,9 @@ re-export taken mid-play, an unknown channel said once).
   so a file with a pointer channel that has none is refused whole.
 - Morph target weights (no morph targets are drawn); skins and joints —
   stage 155 drives them with these clips.
-- A node named as its sibling is, or with a `/`, cannot be animated: a
-  path would find the first (the model prefab's own rule).
+- A node named as its sibling is, as its parent's extra mesh part
+  (`Cube 1`), or with a `/`, cannot be animated: a path would find the
+  first (the model prefab's own rule).
 - A turn of more than half a turn between two keys takes the short way —
   glTF's rule as much as ours; key it more often.
 - Saving a copy of a model's clip as a `.anim.ron` to edit (copying its
