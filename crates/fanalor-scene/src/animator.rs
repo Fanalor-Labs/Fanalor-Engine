@@ -46,6 +46,8 @@ pub type StateMachines = RonStore<StateMachine>;
 impl RonAsset for StateMachine {
     const KIND: &'static str = "state machine";
 
+    type Importer = crate::ron_store::NoImport;
+
     fn checked(self, source: &str) -> Self {
         StateMachine::checked(self, source)
     }

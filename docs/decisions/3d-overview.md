@@ -519,8 +519,11 @@ file is parsed from bytes, refused whole or stored as parts under
 sub-asset paths*. **Built (stage 144)** for the scene half — the node
 tree as a prefab, instances following re-imports, import settings, the
 browser's thumbnail and Instantiate — see *A model is a prefab its file
-generates, its records named by node paths*. Skins and animations are
-154–155's.
+generates, its records named by node paths*. **Built (stage 154)** for
+animations — clips read out of the file by path, cubic curves cut into
+linear keys within 10⁻⁴ — see *A model's animations are clips read out of
+its file, a cubic curve cut into linear keys within a tolerance*. Skins
+are 155's.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -784,6 +787,13 @@ retrofitted:
   mixes the short way
   (`slerp`, the 2D angle rule in its 3D form) in crossfades, blend trees
   and layers; additive layers compose rotations by multiplication.
+- **Authoring and imported clips** (**built, stage 154**): the Timeline
+  keys a 3D gizmo drag and edits a rotation key as Euler degrees stored as
+  a quaternion; `Light3DColor`/`Energy`/`Range` and `MeshColor` are
+  properties; a glTF model's animations are clips by sub-asset path over
+  its entities by name path, read-only, looping from its import settings
+  — see *A model's animations are clips read out of its file, a cubic
+  curve cut into linear keys within a tolerance*.
 - **Interpolation** (**built, stage 134**): `Interpolate for Transform3D`
   (lerp, slerp, lerp) — the trait stage 115 made for exactly this.
   Prediction's error metric is `Placement::distance`, over either

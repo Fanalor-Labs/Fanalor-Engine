@@ -13,7 +13,12 @@ pub(super) fn show(
     timeline: &mut Timeline,
     clips: &mut AnimationClips,
     path: &AssetPath,
+    imported: bool,
 ) {
+    if imported {
+        // Nothing edits a model's clip: no record, no history, no paste.
+        timeline.record = false;
+    }
     ui.horizontal(|ui| {
         let colour = if timeline.record {
             ui.visuals().error_fg_color
@@ -21,10 +26,14 @@ pub(super) fn show(
             ui.visuals().text_color()
         };
         let record = ui
-            .toggle_value(&mut timeline.record, RichText::new("Record").color(colour))
+            .add_enabled_ui(!imported, |ui| {
+                ui.toggle_value(&mut timeline.record, RichText::new("Record").color(colour))
+            })
+            .inner
             .on_hover_text(
                 "moving or editing an entity under this player keys it at the playhead, instead of changing the scene",
-            );
+            )
+            .on_disabled_hover_text("a model's clip is not edited here");
         if record.changed() && timeline.record {
             // Recording keys what the preview shows.
             timeline.preview = true;
@@ -35,6 +44,7 @@ pub(super) fn show(
         ui.separator();
         let handle = clips.load(path);
         let (can_undo, can_redo) = timeline.can_undo_redo(path, clips.get(handle));
+        let (can_undo, can_redo) = (can_undo && !imported, can_redo && !imported);
         if ui
             .add_enabled(can_undo, egui::Button::new("Undo"))
             .on_hover_text("the clip's own history: Ctrl+Z over the timeline, or anywhere while recording")
@@ -54,7 +64,10 @@ pub(super) fn show(
             timeline.copy_keys(clips);
         }
         let paste = ui
-            .add_enabled(!timeline.copied.is_empty(), egui::Button::new("Paste"))
+            .add_enabled(
+                !timeline.copied.is_empty() && !imported,
+                egui::Button::new("Paste"),
+            )
             .on_hover_text(
                 "at the playhead: one key into the selected track if it takes it, else each into its own (Ctrl+V)",
             );

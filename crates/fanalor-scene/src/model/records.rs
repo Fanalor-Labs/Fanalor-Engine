@@ -3,13 +3,13 @@
 use std::collections::HashSet;
 
 use fanalor_assets::fanalor_gltf::Outline;
-use fanalor_assets::{AssetPath, ModelImport};
+use fanalor_assets::{AnimationLabel, AssetPath, ModelImport};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec3;
 
 use super::record_path::{child_id, import_id, root_id, sibling_segments};
 use crate::format::{ComponentRegistry, SceneError, SceneFile};
-use crate::{Parent, SceneId, Transform3D};
+use crate::{AnimationPlayer, Parent, SceneId, Transform3D};
 
 mod node;
 
@@ -23,7 +23,9 @@ pub const IMPORT_NAME: &str = "Import";
 /// - **The root** is the model itself, named after the file (`crate` for
 ///   `models/crate.glb`), at the identity — its transform is an instance's
 ///   placement, which a sync never touches, so nothing the file says is
-///   put there.
+///   put there. A model with animations gives it an `AnimationPlayer` of
+///   the first, not playing (Godot's imported `AnimationPlayer`): ticking
+///   `playing`, or a game's `play`, plays it, and the timeline shows it.
 /// - **The import record** (`Import`, [`super::record_path::import_id`])
 ///   is the root's one child and every top node's parent, scaled by the
 ///   import scale — Godot's import root. The scale lives on no node of the
@@ -60,7 +62,12 @@ pub fn scene_file(
         no_range: 0,
         cameras_fixed: 0,
     };
-    build.spawn(root_id(), model_name(model), Transform3D::default())?;
+    let root = build.spawn(root_id(), model_name(model), Transform3D::default())?;
+    if !outline.animations.is_empty() {
+        let mut player = AnimationPlayer::new(AnimationLabel::of(model, 0, &outline.animations));
+        player.playing = false;
+        build.world.insert(root, player);
+    }
     let scaled = build.spawn(
         import_id(),
         IMPORT_NAME.to_owned(),

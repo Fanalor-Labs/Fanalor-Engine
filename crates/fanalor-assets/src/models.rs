@@ -8,6 +8,8 @@
 //! web build's pack) and the three stores; `fanalor-gltf` parses bytes it
 //! is handed and knows none of them.
 
+mod animation_label;
+mod animations;
 mod asset;
 mod beside;
 mod import;
@@ -23,6 +25,8 @@ use std::path::{Path, PathBuf};
 
 use fanalor_gltf::Limits;
 
+pub use animation_label::AnimationLabel;
+pub use animations::{read_animations, AnimationsRead};
 pub use asset::{ModelAsset, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks};
 pub use import::{ModelColliders, ModelImport, MAX_IMPORT_BYTES};
 pub use label::ModelLabel;

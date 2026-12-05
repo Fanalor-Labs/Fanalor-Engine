@@ -197,6 +197,15 @@ stages land, for the 0.5 entry.
   `drive_action` and `UiFrame::hold_action`
   drive an action's first binding that can be held, skipping the mouse's
   motion. Input map files are otherwise unchanged (still version 1).
+- **3D animation** (stage 154): `Property` gains `Light3DColor`,
+  `Light3DEnergy`, `Light3DRange` and `MeshColor` (an exhaustive match
+  names them; clip files are unchanged). `RonAsset` gains `type Importer`
+  (`NoImport` for a type read only from its own files), and
+  `RonAssetError` gains `Imported` and `Import`. In `fanalor-gltf`,
+  `Outline` gains `animations` and `Limits` `animations` and
+  `animation_keys` (a struct literal names them), and `Ignored::Animations`
+  is gone: a file's animations are read. `ModelImport` gains `looping`
+  (files load unchanged).
 
 - **3D characters and queries** (stage 152): `CharacterContact` is
   `CharacterContact2D` (the old name compiles, deprecated). The 2D
@@ -228,6 +237,25 @@ stages land, for the 0.5 entry.
   game. `Tick::physics_3d` and `Tick::gravity_3d`. The inspector edits
   both and offers "Make character" on a 3D collider and "Add follow" on
   a `Camera3D`.
+- **3D animation: authoring and imported clips** (stage 154): a glTF
+  model's animations play as clips — `hero.glb#Animation0` by index or
+  `hero.glb#Animation/Walk` by name, named by any `AnimationPlayer` or
+  animator state, loaded by `AnimationClips` beside `.anim.ron` files —
+  each node's translation, rotation and scale a track over its entity by
+  path from the model's root, so every instance plays one clip and layer
+  masks work as in 2D. `STEP` and `LINEAR` map key for key; `CUBICSPLINE`
+  is cut into linear keys until within 10⁻⁴ of the spline. A model with
+  animations gets a stopped player naming its first; looping is
+  `looping: ["Walk"]` in its import settings (a box per animation in the
+  inspector); its clips are read-only and reload with the model, a
+  buffer it reads or its settings. A channel the engine cannot read
+  (morph weights, an unknown target, times going back) is left out and
+  said once per file. New clip properties `Light3DColor`,
+  `Light3DEnergy`, `Light3DRange` (any 3D light) and `MeshColor`. The
+  Timeline's record mode keys a 3D gizmo drag, and a rotation key is
+  edited as Euler degrees kept as typed, stored as a quaternion; a
+  model's clip is shown read-only. *Add animation player* on a 3D
+  entity, and a menu of a model instance's animations.
 - **Fixed-step pose interpolation, both dimensions** (stage 150):
   `physics_interpolation: true` in `default.render.ron` draws every
   body, character and `InterpolatedPose`-marked entity, 2D and 3D,

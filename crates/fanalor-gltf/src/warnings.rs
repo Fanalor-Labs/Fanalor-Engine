@@ -16,8 +16,6 @@ pub(crate) enum Ignored {
     MorphTargets,
     /// `JOINTS_0` / `WEIGHTS_0`, skins.
     Skins,
-    /// Animations.
-    Animations,
     /// Points and lines.
     NotTriangles,
     /// A primitive with no vertices.
@@ -47,7 +45,6 @@ impl Ignored {
             Self::Skins => {
                 "skins and their JOINTS_0/WEIGHTS_0 are not read yet: the bind pose is drawn"
             }
-            Self::Animations => "animations are not read yet",
             Self::NotTriangles => "points and lines are not drawn: those primitives are left out",
             Self::EmptyPrimitive => "primitives with no vertices are left out",
             Self::MixedUvTransforms => {

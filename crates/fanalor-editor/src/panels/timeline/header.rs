@@ -16,6 +16,7 @@ pub(super) fn show(
     frame: &mut UiFrame<'_>,
     path: &AssetPath,
     handle: Handle<AnimationClip>,
+    imported: bool,
 ) {
     let dirty = timeline.dirty.contains(path);
     ui.horizontal(|ui| {
@@ -29,20 +30,28 @@ pub(super) fn show(
             .on_hover_text("• edited since the file was saved");
 
         let clip = frame.animation_clips.get_mut(handle);
-        if ui.checkbox(&mut clip.looping, "loop").changed() {
-            timeline.dirty.insert(path.clone());
-        }
-        ui.label("length")
-            .on_hover_text("seconds; 0 ends on the last key");
-        if ui
-            .add(
-                DragValue::new(&mut clip.length)
-                    .speed(0.01)
-                    .range(0.0..=3600.0),
-            )
-            .changed()
-        {
-            timeline.dirty.insert(path.clone());
+        if imported {
+            ui.label(RichText::new("read-only").weak()).on_hover_text(
+                "read out of the model: edited where the model is made; whether it loops is in \
+                 the model's import settings",
+            );
+            ui.label(if clip.looping { "loops" } else { "once" });
+        } else {
+            if ui.checkbox(&mut clip.looping, "loop").changed() {
+                timeline.dirty.insert(path.clone());
+            }
+            ui.label("length")
+                .on_hover_text("seconds; 0 ends on the last key");
+            if ui
+                .add(
+                    DragValue::new(&mut clip.length)
+                        .speed(0.01)
+                        .range(0.0..=3600.0),
+                )
+                .changed()
+            {
+                timeline.dirty.insert(path.clone());
+            }
         }
         let end = clip.duration();
         ui.label("at");
@@ -57,6 +66,9 @@ pub(super) fn show(
                 "shows the clip at the playhead in the viewport; the scene keeps its own values",
             );
 
+        if imported {
+            return;
+        }
         if ui.add_enabled(dirty, egui::Button::new("Save")).clicked() {
             match frame.animation_clips.save(path) {
                 Ok(()) => {

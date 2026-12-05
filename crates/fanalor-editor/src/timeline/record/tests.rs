@@ -213,3 +213,5 @@ fn a_cut_with_no_key_selected_takes_the_column_at_the_playhead() {
         (2.0, Value::Vec2(Vec2::new(4.0, 0.0)))
     );
 }
+
+mod drag3d;

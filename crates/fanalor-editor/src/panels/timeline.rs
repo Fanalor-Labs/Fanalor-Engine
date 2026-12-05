@@ -7,6 +7,10 @@
 //! history but in its own, and held in the store — played at once by every
 //! player of it — until Save writes them or Revert reads the file back.
 //! Unity's Animation window, cut to keys and eases.
+//!
+//! A clip read out of a model is shown read-only: its keys can be looked
+//! at, previewed and copied — into a `.anim.ron` — but nothing that would
+//! change it is offered, and a field moved changes a copy dropped at once.
 
 mod add_track;
 mod header;
@@ -42,15 +46,22 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     let timeline = &mut editor.timeline;
     timeline.open(&path);
     let handle = frame.animation_clips.load(&path);
+    let imported = frame.animation_clips.is_imported(&path);
 
     let shown = egui::Panel::bottom("timeline")
         .resizable(true)
         .default_size(190.0)
         .show(ui, |ui| {
-            header::show(ui, timeline, frame, &path, handle);
-            tools::show(ui, timeline, frame.animation_clips, &path);
+            header::show(ui, timeline, frame, &path, handle, imported);
+            tools::show(ui, timeline, frame.animation_clips, &path, imported);
             ui.separator();
-            let clip = frame.animation_clips.get_mut(handle);
+            let mut copy;
+            let clip = if imported {
+                copy = frame.animation_clips.get(handle).clone();
+                &mut copy
+            } else {
+                frame.animation_clips.get_mut(handle)
+            };
             let mut changed = false;
             egui::ScrollArea::vertical()
                 .auto_shrink([false, true])
@@ -60,7 +71,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     changed |= key::show(ui, timeline, clip);
                     changed |= add_track::show(ui, timeline, frame.world, root, clip);
                 });
-            if changed {
+            if changed && !imported {
                 timeline.dirty.insert(path.clone());
             }
             // One entry per gesture: once nothing is held or typed.

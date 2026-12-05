@@ -353,6 +353,7 @@ its line here, in order.
 - [A body is drawn between its last two ticks, and its transform keeps the tick (stage 150)](decisions/150-a-body-is-drawn-between-its-last-two-ticks.md)
 - [Mouse look is a rate beside the stick, and a held cursor is a request the focus can take back (stage 151)](decisions/151-mouse-look-is-a-rate-beside-the-stick-and-a.md)
 - [A 3D character is cast and slid as 2D's, and camera rigs aim at this frame's drawn pose (stage 152)](decisions/152-characters-and-rigs-in-3d.md)
+- [A model's animations are clips read out of its file, a cubic curve cut into linear keys within a tolerance (stage 154)](decisions/154-a-models-animations-are-clips-read-out-of.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

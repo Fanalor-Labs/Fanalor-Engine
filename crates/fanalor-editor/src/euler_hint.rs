@@ -1,5 +1,5 @@
 //! The Euler angles the inspector shows for a 3D rotation, as they were
-//! typed.
+//! typed — an entity's, or a rotation key's in the timeline.
 //!
 //! A `Transform3D` stores a quaternion, and one rotation has many Euler
 //! spellings: a yaw of 180° reads back from the quaternion as a pitch and a
@@ -11,8 +11,13 @@
 //! file's quaternion is exact and needs none of it. When the rotation
 //! changes under the hint — a gizmo, an undo, a script — the hint is stale
 //! and the angles are read from the quaternion again.
+//!
+//! The timeline's rotation keys are quaternions too, edited as Euler
+//! angles: the same hints, kept by key rather than by entity
+//! ([`EulerHints`]'s key type).
 
 use std::collections::HashMap;
+use std::hash::Hash;
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
@@ -30,18 +35,27 @@ struct Hint {
 /// each was typed as, rather than only the last.
 const KEPT: usize = 8;
 
-/// Every inspected 3D entity's shown angles.
-#[derive(Debug, Default)]
-pub(crate) struct EulerHints {
-    by_entity: HashMap<Entity, Vec<Hint>>,
+/// The shown angles of every rotation inspected, by what holds it: an
+/// entity by default, or a key.
+#[derive(Debug)]
+pub(crate) struct EulerHints<K = Entity> {
+    by_key: HashMap<K, Vec<Hint>>,
 }
 
-impl EulerHints {
+impl<K> Default for EulerHints<K> {
+    fn default() -> Self {
+        Self {
+            by_key: HashMap::new(),
+        }
+    }
+}
+
+impl<K: Eq + Hash> EulerHints<K> {
     /// The angles to show for `entity`, whose rotation is now `rotation`:
     /// the ones typed or shown for that very rotation, if it is one of the
     /// last few it had, and the quaternion's own otherwise.
-    pub(crate) fn degrees(&mut self, entity: Entity, rotation: Quat) -> Vec3 {
-        let kept = self.by_entity.entry(entity).or_default();
+    pub(crate) fn degrees(&mut self, entity: K, rotation: Quat) -> Vec3 {
+        let kept = self.by_key.entry(entity).or_default();
         if let Some(hint) = kept.iter().find(|hint| hint.rotation == rotation) {
             return hint.degrees;
         }
@@ -54,10 +68,10 @@ impl EulerHints {
 
     /// `degrees` typed for `entity`: the rotation to write, remembered with
     /// the angles that made it.
-    pub(crate) fn typed(&mut self, entity: Entity, degrees: Vec3) -> Quat {
+    pub(crate) fn typed(&mut self, entity: K, degrees: Vec3) -> Quat {
         let rotation = Transform3D::from_euler_degrees(degrees).rotation;
         remember(
-            self.by_entity.entry(entity).or_default(),
+            self.by_key.entry(entity).or_default(),
             Hint { rotation, degrees },
         );
         rotation
@@ -72,23 +86,31 @@ impl EulerHints {
     /// it are still there for an undo to come back to.
     pub(crate) fn shown(
         &mut self,
-        entity: Entity,
+        entity: K,
         replacing: Option<Quat>,
         rotation: Quat,
         degrees: Vec3,
     ) {
-        let kept = self.by_entity.entry(entity).or_default();
+        let kept = self.by_key.entry(entity).or_default();
         if let Some(old) = replacing {
             kept.retain(|hint| hint.rotation != old);
         }
         remember(kept, Hint { rotation, degrees });
     }
 
+    /// Forgets every hint: what a timeline opening another clip does, its
+    /// keys' indices naming nothing there.
+    pub(crate) fn clear(&mut self) {
+        self.by_key.clear();
+    }
+}
+
+impl EulerHints<Entity> {
     /// Forgets the entities that are gone: an index the allocator hands out
     /// again comes with a new generation, so a hint never names the wrong
     /// entity, but it would be kept for ever.
     pub(crate) fn forget_dead(&mut self, world: &World) {
-        self.by_entity.retain(|&entity, _| world.is_alive(entity));
+        self.by_key.retain(|&entity, _| world.is_alive(entity));
     }
 }
 
@@ -200,7 +222,7 @@ mod tests {
         for yaw in 0..20 {
             hints.typed(e, Vec3::new(0.0, yaw as f32 * 5.0 + 360.0, 0.0));
         }
-        assert_eq!(hints.by_entity[&e].len(), KEPT);
+        assert_eq!(hints.by_key[&e].len(), KEPT);
     }
 
     #[test]
@@ -244,12 +266,27 @@ mod tests {
     }
 
     #[test]
+    fn a_rotation_key_keeps_its_typed_angles_until_another_clip_opens() {
+        let mut hints: EulerHints<(usize, usize)> = EulerHints::default();
+        let typed = Vec3::new(0.0, 180.0, 0.0);
+        let stored = hints.typed((2, 1), typed);
+        assert_eq!(hints.degrees((2, 1), stored), typed, "as typed");
+        assert_ne!(hints.degrees((0, 0), stored), typed, "another key's own");
+        hints.clear();
+        assert_ne!(
+            hints.degrees((2, 1), stored),
+            typed,
+            "a new clip, read anew"
+        );
+    }
+
+    #[test]
     fn the_dead_are_forgotten() {
         let (mut world, e) = entity();
         let mut hints = EulerHints::default();
         hints.typed(e, Vec3::ONE);
         world.despawn(e);
         hints.forget_dead(&world);
-        assert!(hints.by_entity.is_empty());
+        assert!(hints.by_key.is_empty());
     }
 }

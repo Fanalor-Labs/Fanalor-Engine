@@ -11,6 +11,7 @@ pub(crate) struct Budget {
     pub(crate) indices: Charge,
     pub(crate) buffer_bytes: Charge,
     pub(crate) image_bytes: Charge,
+    pub(crate) animation_keys: Charge,
 }
 
 impl Budget {
@@ -20,6 +21,11 @@ impl Budget {
             indices: Charge::new("the indices together", "indices", limits.indices),
             buffer_bytes: Charge::new("the buffers read", "bytes", limits.buffer_bytes),
             image_bytes: Charge::new("the embedded images", "bytes", limits.image_bytes),
+            animation_keys: Charge::new(
+                "the animation keys together",
+                "elements",
+                limits.animation_keys,
+            ),
         }
     }
 }

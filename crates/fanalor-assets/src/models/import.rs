@@ -1,7 +1,7 @@
 //! A model's import settings: `crate.glb.import.ron` beside `crate.glb`,
 //! Godot's `.import` file — how a scene's instances of the model are made.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde::{Deserialize, Serialize};
@@ -36,6 +36,12 @@ pub struct ModelImport {
     /// is not written.
     #[serde(default, skip_serializing_if = "ModelColliders::is_none")]
     pub colliders: ModelColliders,
+    /// The model's animations that loop when played, by name — an
+    /// unnamed one by its label, `Animation0` — as Unity's per-clip "Loop
+    /// Time": glTF says nothing about looping. Every other one plays once
+    /// and holds its last frame. Empty, the default, is not written.
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    pub looping: BTreeSet<String>,
 }
 
 /// What colliders a model's meshes get.
@@ -85,6 +91,7 @@ impl Default for ModelImport {
             scale: 1.0,
             materials: BTreeMap::new(),
             colliders: ModelColliders::None,
+            looping: BTreeSet::new(),
         }
     }
 }
@@ -182,7 +189,9 @@ mod tests {
         settings
             .materials
             .insert("Wood".to_owned(), path("materials/oak.material.ron"));
+        settings.looping.insert("Walk".to_owned());
         let text = settings.to_ron().expect("writes");
+        assert!(text.contains("looping"), "{text}");
         assert_eq!(ModelImport::parse(&text), Ok(settings));
     }
 

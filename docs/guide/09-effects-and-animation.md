@@ -213,6 +213,43 @@ pasted onto another's, and otherwise each key back into its own track.
 **Set rest** on a bone and **Fit to sprite** on a collider use the scene's
 own values, not the pose. **Save** writes the clip.
 
+## 3D properties
+
+Everything above works on a 3D entity too: give it an **AnimationPlayer**
+(the inspector offers one on anything with a `Transform3D`) and its clip
+keys these:
+
+| Property | Keys | Of |
+| --- | --- | --- |
+| `Translation3D`, `Scale3D` | `Vec3((x, y, z))` | its `Transform3D` |
+| `Rotation3D` | `Quat((x, y, z, w))` | its `Transform3D` |
+| `Light3DColor` | `Color((r, g, b, a))`, alpha unused | whichever 3D light it has |
+| `Light3DEnergy`, `Light3DRange` | `Float(…)`, never below 0 | the light (range: a point or spot light's) |
+| `MeshColor` | `Color((r, g, b, a))` | its `MeshInstance3D`'s tint |
+
+A torch that flickers is a stepped energy track on its light, and a hit
+flash a colour track on the mesh:
+
+```ron
+(looping: true, length: 0.4, tracks: [
+    (target: "Flame", property: Light3DEnergy, keys: [
+        (time: 0.0, value: Float(1.0), ease: Step),
+        (time: 0.1, value: Float(0.4), ease: Step),
+        (time: 0.2, value: Float(1.3), ease: Step),
+        (time: 0.3, value: Float(0.7), ease: Step),
+    ]),
+])
+```
+
+Record a 3D move by dragging the 3D gizmo with **Record** on, as in 2D:
+the move, turn or scale is keyed at the playhead. A rotation key is shown
+and typed as Euler degrees (the inspector's Y, then X, then Z) and stored
+as a quaternion; what you type is what stays shown — 180° stays 180°
+rather than turning into its equivalent. Between two keys a rotation
+turns the short way round, and so do crossfades, blend trees and layers
+when they mix two turns. A model's own animations are clips too —
+chapter 14, "Playing a model's animations".
+
 ## Bones
 
 A skeleton is entities: a root marked **`Skeleton2D`**, and under it in the
