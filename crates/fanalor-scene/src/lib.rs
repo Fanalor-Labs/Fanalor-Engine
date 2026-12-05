@@ -30,6 +30,7 @@ pub mod global_light;
 pub mod gradient;
 pub mod hierarchy;
 pub mod interpolate;
+pub mod interpolated_pose;
 pub mod joint;
 pub mod keyframes;
 pub mod lag_compensated;
@@ -47,6 +48,7 @@ pub mod one_way;
 pub mod parallax;
 pub mod particles;
 pub mod persistent;
+pub mod physics_interpolation;
 pub mod pick;
 pub mod point_light3d;
 pub mod polygon2d;
@@ -101,6 +103,7 @@ pub use global_light::GlobalLight2D;
 pub use gradient::{Gradient, GradientKey};
 pub use hierarchy::{Parent, WorldTransforms2D, WorldTransforms3D};
 pub use interpolate::Interpolate;
+pub use interpolated_pose::InterpolatedPose;
 pub use joint::{
     AngleLimit, Joint2D, JointImpulses, JointKind, LinearMotor, Motor, RestSpring, Spring,
     TranslationLimit,
@@ -118,6 +121,7 @@ pub use one_way::OneWay;
 pub use parallax::Parallax;
 pub use particles::ParticleEmitter;
 pub use persistent::Persistent;
+pub use physics_interpolation::reset_interpolation;
 pub use point_light3d::PointLight3D;
 pub use polygon2d::Polygon2D;
 pub use post::PostProcess;

@@ -22,11 +22,12 @@ use fanalor_render::glam::{Affine3A, Mat3};
 
 use super::parent::Parent;
 use super::walk::ancestors;
+use crate::physics_interpolation::TickPoses;
 use crate::transform::Transform2D;
 use crate::transform3d::Transform3D;
 
 /// A transform component that composes down a hierarchy.
-pub(crate) trait Local: Copy + 'static {
+pub(crate) trait Local: Copy + PartialEq + 'static {
     /// What it composes as.
     type Matrix: Copy + Mul<Output = Self::Matrix>;
     /// The frame that adds nothing.
@@ -197,7 +198,13 @@ impl<M: Copy> Composed<M> {
     ///
     /// A [`Parent`] naming a despawned entity, or one in a cycle, makes its
     /// child a root: drawn where its own transform says, and warned about.
-    pub(crate) fn compose<T: Local<Matrix = M>>(&mut self, world: &World)
+    ///
+    /// `drawn` composes what a frame draws: an entity's pose blended
+    /// between its last two ticks where it has one
+    /// ([`TickPoses::drawn_over`]), its transform elsewhere. With no
+    /// interpolated entity in the world that is one lookup, and every
+    /// matrix is the one `drawn: false` gives, bit for bit.
+    pub(crate) fn compose<T: Local<Matrix = M>>(&mut self, world: &World, drawn: bool)
     where
         M: Mul<Output = M>,
     {
@@ -208,6 +215,18 @@ impl<M: Copy> Composed<M> {
         let parents = world.components::<Parent>();
         let Some(transforms) = world.components::<T>() else {
             return;
+        };
+        let poses = if drawn {
+            world.components::<TickPoses<T>>()
+        } else {
+            None
+        };
+        let local = |link: Entity, transform: &T| {
+            poses
+                .and_then(|poses| poses.get(link))
+                .and_then(|poses| poses.drawn_over(transform))
+                .unwrap_or(*transform)
+                .local()
         };
         for (entity, transform) in transforms.iter() {
             if self.get(entity).is_some() {
@@ -242,10 +261,12 @@ impl<M: Copy> Composed<M> {
                 // than asking the world for it again.
                 above = above
                     * if link == entity {
-                        transform.local()
+                        local(link, transform)
                     } else {
                         // A grouping node without a transform adds no frame.
-                        transforms.get(link).map_or(T::IDENTITY, T::local)
+                        transforms
+                            .get(link)
+                            .map_or(T::IDENTITY, |transform| local(link, transform))
                     };
                 self.insert(link, above);
             }

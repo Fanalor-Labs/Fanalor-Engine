@@ -145,10 +145,11 @@ pub fn active(world: &World) -> Option<Entity> {
 /// carries no [`Camera3D`]. A projection with a [`problem`](Projection3D::problem)
 /// is drawn with that field made drawable; saying so is the caller's, which
 /// knows its session (the frame warns once per camera and problem, the
-/// inspector shows it).
+/// inspector shows it). Placed where the frame draws its entity: between
+/// ticks, under an interpolated body ([`crate::physics_interpolation`]).
 pub fn view(world: &World, entity: Entity, aspect: f32) -> Option<View3D> {
     let camera = world.get::<Camera3D>(entity)?;
-    let placement = crate::hierarchy::world_matrix_3d(world, entity);
+    let placement = crate::hierarchy::drawn_matrix_3d(world, entity);
     Some(camera.projection.view(placement, aspect))
 }
 

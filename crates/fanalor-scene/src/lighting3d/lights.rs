@@ -32,10 +32,11 @@ pub(super) struct Lights {
     pub shadow_problems: Vec<(Entity, &'static str)>,
 }
 
-/// The way `entity`'s −Z points in the world, or `None` where its
-/// transform has none.
+/// The way `entity`'s −Z points in the world as the frame draws it
+/// (between ticks, when interpolated), or `None` where its transform has
+/// none.
 fn down_minus_z(world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
-    let matrix = crate::hierarchy::world_matrix_3d(world, entity);
+    let matrix = crate::hierarchy::drawn_matrix_3d(world, entity);
     let direction = matrix.transform_vector3(Vec3::NEG_Z).normalize_or_zero();
     let position = Vec3::from(matrix.translation);
     (direction != Vec3::ZERO && direction.is_finite() && position.is_finite())
@@ -45,7 +46,7 @@ fn down_minus_z(world: &World, entity: Entity) -> Option<(Vec3, Vec3)> {
 /// Where `entity` is in the world, whatever its transform's scale or
 /// turn: all a point light needs. `None` when it is not a number.
 fn position_of(world: &World, entity: Entity) -> Option<Vec3> {
-    let position = Vec3::from(crate::hierarchy::world_matrix_3d(world, entity).translation);
+    let position = Vec3::from(crate::hierarchy::drawn_matrix_3d(world, entity).translation);
     position.is_finite().then_some(position)
 }
 

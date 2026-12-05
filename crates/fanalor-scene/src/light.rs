@@ -232,7 +232,8 @@ pub fn gather_through(
     if ambient.is_none() {
         return Lighting::default();
     }
-    let transforms = WorldTransforms2D::from_world(world);
+    // Where the frame draws its lights and casters: between ticks.
+    let transforms = WorldTransforms2D::drawn(world);
     let mut cookies = Cookies::new(textures);
     let lights = world
         .query::<PointLight2D>()

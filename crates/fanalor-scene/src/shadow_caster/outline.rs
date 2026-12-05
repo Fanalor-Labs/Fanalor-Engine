@@ -9,7 +9,7 @@ use fanalor_render::Occluder;
 
 use super::silhouette::{sprite_outlines, SpriteShapes};
 use super::{CasterShape, ShadowCaster2D};
-use crate::hierarchy::{world_matrix_2d, WorldTransforms2D};
+use crate::hierarchy::{drawn_local, drawn_matrix_2d, WorldTransforms2D};
 use crate::tilemap::TileCollider;
 use crate::{Collider2D, Tilemap, Transform2D};
 
@@ -69,7 +69,7 @@ pub fn outlines_of(
         Vec::new()
     };
     let mut out = Vec::new();
-    let matrix = || world_matrix_2d(world, entity);
+    let matrix = || drawn_matrix_2d(world, entity);
     outlines(world, entity, caster, matrix, &boxes, sprites, &mut out);
     out
 }
@@ -117,7 +117,7 @@ fn outlines(
             out.extend(
                 std::iter::once(entity)
                     .chain(tile_boxes.iter().copied())
-                    .filter_map(|shape| collider_outline(world, shape, CIRCLE_SIDES))
+                    .filter_map(|shape| drawn_collider_outline(world, shape, CIRCLE_SIDES))
                     .map(|points| outline(points, true)),
             );
         }
@@ -134,6 +134,18 @@ pub(super) fn collider_outline(world: &World, entity: Entity, sides: usize) -> O
         return None;
     }
     Some(collider.outline(transform, sides))
+}
+
+/// [`collider_outline`] where the frame draws its entity: a body's
+/// collider casts from the pose the body is drawn at between ticks
+/// ([`crate::physics_interpolation`]), not from a tick ahead of it.
+fn drawn_collider_outline(world: &World, entity: Entity, sides: usize) -> Option<Vec<Vec2>> {
+    let collider = world.get::<Collider2D>(entity)?;
+    let transform = drawn_local::<Transform2D>(world, entity)?;
+    if collider.is_degenerate(&transform) {
+        return None;
+    }
+    Some(collider.outline(&transform, sides))
 }
 
 #[cfg(test)]
