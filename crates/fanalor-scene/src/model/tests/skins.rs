@@ -21,7 +21,7 @@ fn named(world: &World, root: Entity, path: &str) -> Entity {
 fn each_instance_of_a_skinned_model_binds_its_own_joints() {
     let root = scratch_root();
     let mut builder = GltfBuilder::new();
-    builder.add_walker();
+    builder.add_walker(None);
     std::fs::create_dir_all(root.join("models")).expect("the folder");
     std::fs::write(root.join("models/walker.gltf"), builder.to_gltf()).expect("written");
     let path = fanalor_assets::AssetPath::new("models/walker.gltf").expect("valid");

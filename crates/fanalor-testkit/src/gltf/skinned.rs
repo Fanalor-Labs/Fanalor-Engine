@@ -3,8 +3,9 @@
 
 use super::{primitive, GltfBuilder};
 
-/// How long [`Walker`]'s walk lasts, seconds: the knee is bent a quarter
-/// turn at half of it and straight again at the end.
+/// How long [`Walker`]'s walk lasts, seconds: the knee bends a quarter
+/// turn by half of it and holds there to the end, so a walk played once
+/// rests bent.
 pub const WALK_SECONDS: f32 = 1.0;
 
 /// What [`GltfBuilder::add_walker`] made: the indices of its parts.
@@ -27,10 +28,11 @@ impl GltfBuilder {
     /// +Z, cut at every half metre, held by the hip below 0.5 m, by the knee
     /// from 1.5 m, and by both at the knee (1 m). Its skin binds the hip at
     /// the origin and the knee at `(0, 1, 0)`; the `"Walk"` animation
-    /// turns the knee about +Z by 0, a quarter turn and 0 at 0, ½ and 1 s
-    /// (linear), so halfway through the foot is at `(−1, 1, 0)`. Two root
-    /// nodes: the leg, and the hip with the knee under it.
-    pub fn add_walker(&mut self) -> Walker {
+    /// turns the knee about +Z by 0, a quarter turn and a quarter turn at
+    /// 0, ½ and 1 s (linear), so from halfway the foot is at `(−1, 1, 0)`.
+    /// Two root nodes: the leg, drawn through `material`, and the hip with
+    /// the knee under it.
+    pub fn add_walker(&mut self, material: Option<usize>) -> Walker {
         let shares = [(0.0, 0.0), (0.5, 0.0), (1.0, 0.5), (1.5, 1.0), (2.0, 1.0)];
         let mut positions = Vec::new();
         let mut joints = Vec::new();
@@ -62,7 +64,7 @@ impl GltfBuilder {
                     ("WEIGHTS_0", weights),
                 ],
                 Some(indices),
-                None,
+                material,
             )],
         );
         let hip = self.nodes.len() + 1;
@@ -77,7 +79,7 @@ impl GltfBuilder {
         let times = self.add_scalars(&[0.0, WALK_SECONDS * 0.5, WALK_SECONDS]);
         let half = std::f32::consts::FRAC_PI_4;
         let turned = [0.0, 0.0, half.sin(), half.cos()];
-        let values = self.add_vec4(&[[0.0, 0.0, 0.0, 1.0], turned, [0.0, 0.0, 0.0, 1.0]]);
+        let values = self.add_vec4(&[[0.0, 0.0, 0.0, 1.0], turned, turned]);
         self.add_animation_json(format!(
             r#"{{"name":"Walk","samplers":[{{"input":{times},"output":{values}}}],
               "channels":[{{"sampler":0,"target":{{"node":{knee},"path":"rotation"}}}}]}}"#

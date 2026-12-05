@@ -21,7 +21,7 @@ const IDENTITY: [f32; 16] = [
 #[test]
 fn the_walker_is_read_with_its_skin_and_influences() {
     let mut builder = GltfBuilder::new();
-    let walker = builder.add_walker();
+    let walker = builder.add_walker(None);
     let model = read(builder.to_gltf().as_bytes()).expect("read");
 
     assert_eq!(model.skins.len(), 1);
@@ -53,7 +53,7 @@ fn the_walker_is_read_with_its_skin_and_influences() {
 #[test]
 fn skins_alone_match_what_parse_reads() {
     let mut builder = GltfBuilder::new();
-    builder.add_walker();
+    builder.add_walker(None);
     let bytes = builder.to_glb();
     let model = read(&bytes).expect("read");
     let alone = skins(&bytes, &Limits::DEFAULT, &mut no_files).expect("skins");

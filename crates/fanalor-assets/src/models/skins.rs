@@ -35,7 +35,7 @@ mod tests {
     fn a_models_skins_are_read_with_the_buffer_beside_it() {
         let root = fanalor_testkit::scratch_root();
         let mut builder = GltfBuilder::new();
-        let walker = builder.add_walker();
+        let walker = builder.add_walker(None);
         std::fs::create_dir_all(root.join("models")).expect("folder");
         std::fs::write(
             root.join("models/walker.gltf"),
