@@ -91,7 +91,10 @@ pub use body::{BodyType, RigidBody2D};
 pub use body3d::{BodyMass3D, RigidBody3D};
 pub use camera::{Camera2D, CameraTarget, Viewport};
 pub use camera3d::{Camera3D, CameraClear, Projection3D};
-pub use camera_rig::{CameraFollow2D, CameraShake, FollowBounds, FollowZoom};
+pub use camera_rig::{
+    CameraFollow2D, CameraFollow3D, CameraShake, FollowBounds, FollowMode3D, FollowZoom,
+    LookActions,
+};
 pub use character::{CharacterBody2D, CharacterContact2D};
 pub use character3d::{CharacterBody3D, CharacterContact3D};
 pub use collider::{Collider2D, ConvexPolygon, PolygonError, WorldShape};

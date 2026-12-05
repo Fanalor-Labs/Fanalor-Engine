@@ -8,13 +8,20 @@
 //! [`Camera2D`](crate::Camera2D): a camera that does not move is the common
 //! authored case, and its file should not carry a rig.
 //!
-//! [`update`] runs once per frame, while the game runs: what is followed is
-//! what is drawn, as the animations are — a target between its ticks too.
+//! In 3D, [`CameraFollow3D`] orbits its target on a spring arm, or sits at
+//! its eyes, turned by look actions ([`follow3d`]).
+//!
+//! [`update`] and [`update_3d`] run once per frame, while the game runs,
+//! after the frame's poses are blended
+//! (docs/decisions/152-characters-and-rigs-in-3d.md): what is
+//! followed is what is drawn this frame — a target between its ticks too.
 
 pub mod follow;
+pub mod follow3d;
 pub mod shake;
 
 pub use follow::{CameraFollow2D, FollowBounds, FollowState, FollowZoom};
+pub use follow3d::{ArmCast, CameraFollow3D, Follow3DState, FollowMode3D, LookActions, NoArmCast};
 pub use shake::{CameraShake, ShakeState};
 
 use fanalor_ecs::World;
@@ -44,6 +51,23 @@ pub fn update(
     };
     follow::update(world, delta, screen_aspect, textures);
     shake::update(world, delta);
+}
+
+/// Moves every [`CameraFollow3D`] by `delta` seconds: turned by `look`
+/// (`look(negative, positive)`, the input's `action_axis`) and kept out of
+/// walls by `arm`, the 3D world's cast.
+pub fn update_3d(
+    world: &mut World,
+    delta: f32,
+    look: &dyn Fn(&str, &str) -> f32,
+    arm: &dyn ArmCast,
+) {
+    let delta = if delta.is_finite() {
+        delta.max(0.0)
+    } else {
+        0.0
+    };
+    follow3d::update(world, delta, look, arm);
 }
 
 /// Where `entity` is drawn in the world: between ticks, when it is
