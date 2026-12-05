@@ -1,4 +1,7 @@
+use fanalor_ecs::World;
+
 use super::*;
+use crate::{GlobalLight2D, PointLight2D, Sprite2D, Text, Tilemap, Transform2D, Transform3D};
 
 #[test]
 fn every_property_reads_back_what_it_wrote() {
