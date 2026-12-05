@@ -204,19 +204,21 @@ fn a_teleport_after_reset_does_not_slide() {
 fn a_despawned_body_is_forgotten_and_its_index_starts_unblended() {
     let (mut app, ball) = moving_ball(true);
     run(&mut app, 20, |app| drawn_x(app, ball));
+    assert!(drawn_x(&app, ball) > 0.0, "it was blended");
     app.world.despawn(ball);
-    app.advance(FRAME);
-    assert!(WorldTransforms2D::drawn(&app.world).get(ball).is_none());
 
-    // A new body, likely on the old index: drawn where it is, not where
-    // the old one was blended.
+    // A new body on the old index, before any frame has run: drawn where
+    // it is, not where the old one was blended.
     let fresh = app.world.spawn();
+    assert_eq!(fresh.index(), ball.index(), "the slot is reused");
+    assert_ne!(fresh.generation(), ball.generation());
     app.world
         .insert(fresh, Transform2D::from_translation(Vec2::new(-40.0, 0.0)));
     app.world.insert(fresh, RigidBody2D::new_dynamic(1.0));
     assert_eq!(drawn_x(&app, fresh), -40.0);
     app.advance(FRAME * 0.1);
-    assert_eq!(drawn_x(&app, fresh), -40.0, "spawned after the steps");
+    assert_eq!(drawn_x(&app, fresh), -40.0, "no step yet: still there");
+    assert!(WorldTransforms2D::drawn(&app.world).get(ball).is_none());
 }
 
 #[test]
