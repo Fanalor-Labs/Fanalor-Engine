@@ -30,21 +30,19 @@
 //! [`SolverParams::continuous`]: crate::SolverParams::continuous
 //! [`SolverParams::speculative_distance`]: crate::SolverParams::speculative_distance
 
-use fanalor_ecs::hash::{FastMap, FastSet};
+use fanalor_ecs::hash::FastMap;
 use fanalor_ecs::{Entity, World};
-use fanalor_render::glam::{Quat, Vec3};
-use fanalor_scene::{BodyType, RigidBody3D, Transform3D};
+use fanalor_render::glam::Vec3;
+use fanalor_scene::{BodyType, RigidBody3D};
 use parry3d::bounding_volume::{Aabb, BoundingVolume};
 use parry3d::math::Pose;
-use parry3d::query::{cast_shapes_nonlinear, NonlinearRigidMotion};
 
 use crate::colliders::Placed;
 use crate::sleep::Sleep;
 
-/// How far short of what it would meet a swept body is put back, in
-/// metres: the next step's contact finds it within the speculative
-/// distance, not touching.
-const HAIR: f32 = 1e-3;
+mod sweep;
+
+pub use sweep::sweep_after;
 
 /// A fast body this step: where it started, so its actual move can be
 /// swept once the solve has moved it.
@@ -161,171 +159,4 @@ fn predicted(
     let motion = velocity * dt;
     let spin = rigid.angular_velocity.length() * dt;
     (motion.is_finite() && spin.is_finite()).then_some((motion, spin))
-}
-
-/// Sweeps each fast body's actual move — from its start to where the
-/// solve left it in `world` — against the static colliders of `placed` its
-/// fast colliders were not touching at the start (`touching`: pairs of
-/// collider entities, the lower first), and puts one that meets something
-/// back a hair short of it, velocity kept. Answers how many were put back.
-///
-/// Only a fast collider is swept, the colliders [`predict`] gave a reach:
-/// one moving less than half its own thinnest extent is the contacts' to
-/// stop, on a fast body as on any.
-pub fn sweep_after(
-    world: &mut World,
-    placed: &[Placed],
-    fast: &Predicted,
-    touching: &FastSet<(Entity, Entity)>,
-) -> usize {
-    // Each fast body's move, then the earliest any of its colliders meets
-    // something along it.
-    let moves: Vec<Option<Move>> = fast.bodies.iter().map(|body| moved(world, body)).collect();
-    let mut first = vec![1.0f32; fast.bodies.len()];
-    for &(body, index) in &fast.colliders {
-        let Some(movement) = &moves[body] else {
-            continue;
-        };
-        first[body] = first[body].min(earliest(world, &placed[index], movement, placed, touching));
-    }
-    let mut put_back = 0;
-    for ((body, first), movement) in fast.bodies.iter().zip(first).zip(moves) {
-        let Some(Move { travel, spin, .. }) = movement else {
-            continue;
-        };
-        if first >= 1.0 {
-            continue;
-        }
-        let length = travel.length() + spin.length();
-        let back = if length > 0.0 { HAIR / length } else { 0.0 };
-        let t = (first - back).max(0.0);
-        let rotation = Quat::from_scaled_axis(spin * t) * body.start.rotation;
-        if let Some(transform) = world.get_mut::<Transform3D>(body.body) {
-            transform.translation = body.start.translation + travel * t;
-            transform.rotation = rotation.normalize();
-            put_back += 1;
-        }
-    }
-    put_back
-}
-
-/// A fast body's actual move this step.
-#[derive(Clone, Copy)]
-struct Move {
-    /// Its frame when the step began.
-    start: Pose,
-    /// Where the solve left it.
-    end: Pose,
-    /// How far it travelled.
-    travel: Vec3,
-    /// Its turn, as a scaled axis.
-    spin: Vec3,
-}
-
-/// Where the solve left `body`, from where it started; `None` gone or not
-/// finite.
-fn moved(world: &World, body: &Fast) -> Option<Move> {
-    let end = world.get::<Transform3D>(body.body)?;
-    let end = Pose::from_parts(end.translation, end.rotation);
-    let travel = end.translation - body.start.translation;
-    let turn = (end.rotation * body.start.rotation.inverse()).normalize();
-    let (axis, angle) = turn.to_axis_angle();
-    let spin = axis * shortest(angle);
-    (travel.is_finite() && spin.is_finite()).then_some(Move {
-        start: body.start,
-        end,
-        travel,
-        spin,
-    })
-}
-
-/// The earliest fraction of its body's move at which `collider` meets a
-/// static collider of `placed` it was not touching; `1` for none. A
-/// kinematic body's collider is not static — it moves this step, and its
-/// start pose is not where it will be — so it is left to the contacts, a
-/// fast body's reaching ones.
-fn earliest(
-    world: &World,
-    collider: &Placed,
-    movement: &Move,
-    placed: &[Placed],
-    touching: &FastSet<(Entity, Entity)>,
-) -> f32 {
-    let Move {
-        start,
-        end,
-        travel,
-        spin,
-    } = *movement;
-    let from = start * collider.local;
-    let to = end * collider.local;
-    let turned = spin.length() * collider.shape.compute_local_bounding_sphere().radius;
-    let reach = collider
-        .shape
-        .compute_aabb(&from)
-        .merged(&collider.shape.compute_aabb(&to))
-        .loosened(turned + HAIR);
-    // Turning about the body's origin, as it was placed at the start.
-    let motion = NonlinearRigidMotion::new(
-        from,
-        from.inverse_transform_point(start.translation),
-        travel,
-        spin,
-    );
-    let mut first: f32 = 1.0;
-    for other in placed {
-        if other.dynamic
-            || other.sensor
-            || other.owner == collider.owner
-            || !other.aabb.intersects(&reach)
-            || collider.layers.mask & other.layers.layers == 0
-            || other.layers.mask & collider.layers.layers == 0
-            || kinematic(world, other.owner)
-        {
-            continue;
-        }
-        let pair = if collider.entity.index() < other.entity.index() {
-            (collider.entity, other.entity)
-        } else {
-            (other.entity, collider.entity)
-        };
-        if touching.contains(&pair) {
-            continue;
-        }
-        let still = NonlinearRigidMotion::constant_position(other.pose);
-        let Ok(Some(hit)) = cast_shapes_nonlinear(
-            &motion,
-            &*collider.shape,
-            &still,
-            &*other.shape,
-            0.0,
-            first,
-            false,
-        ) else {
-            continue;
-        };
-        // At the very start is touching, the contacts' to handle.
-        if hit.time_of_impact > 0.0 && hit.time_of_impact < first {
-            first = hit.time_of_impact;
-        }
-    }
-    first
-}
-
-/// Whether `owner` is a kinematic body.
-fn kinematic(world: &World, owner: Entity) -> bool {
-    world
-        .get::<RigidBody3D>(owner)
-        .is_some_and(|body| body.body_type == BodyType::Kinematic)
-}
-
-/// `angle` as the same turn in (−π, π].
-fn shortest(angle: f32) -> f32 {
-    use std::f32::consts::{PI, TAU};
-    let turn = angle.rem_euclid(TAU);
-    if turn > PI {
-        turn - TAU
-    } else {
-        turn
-    }
 }
