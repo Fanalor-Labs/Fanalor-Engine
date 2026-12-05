@@ -137,7 +137,12 @@ pub(in crate::panels::inspector) fn show(
     }
     if multi.editable(&[fanalor_scene::AnimationPlayer::NAME]) {
         mixed::marker(ui, multi, &[fanalor_scene::AnimationPlayer::NAME]);
-        claim = claim.or(animation_player::show(ui, frame.world, entity));
+        claim = claim.or(animation_player::show(
+            ui,
+            frame.world,
+            frame.animation_clips,
+            entity,
+        ));
     }
     if multi.editable(&[
         fanalor_scene::Animator::NAME,

@@ -51,7 +51,7 @@ impl Timeline {
         let Some(path) = self.open.clone() else {
             return false;
         };
-        if self.copied.is_empty() {
+        if self.copied.is_empty() || super::read_only(clips, &path, "pasted into") {
             return false;
         }
         let handle = clips.load(&path);
@@ -68,6 +68,9 @@ impl Timeline {
         let Some(path) = self.open.clone() else {
             return 0;
         };
+        if super::read_only(clips, &path, "cut from") {
+            return 0;
+        }
         let cut = self.copy_keys(clips);
         if cut == 0 {
             return 0;
@@ -88,6 +91,9 @@ impl Timeline {
         let (Some(path), Some((t, k))) = (self.open.clone(), self.selected) else {
             return false;
         };
+        if super::read_only(clips, &path, "deleted from") {
+            return false;
+        }
         let handle = clips.load(&path);
         let Some(track) = clips.get_mut(handle).tracks.get_mut(t) else {
             return false;

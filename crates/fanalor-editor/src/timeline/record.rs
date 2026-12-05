@@ -54,6 +54,10 @@ impl Timeline {
         else {
             return false;
         };
+        if super::read_only(clips, &clip, "recorded into") {
+            self.record = false;
+            return false;
+        }
         self.pose(world, clips, Some(root));
         let mut before = Vec::new();
         for (path, entity) in target::paths(world, root) {

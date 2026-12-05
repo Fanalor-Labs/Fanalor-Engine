@@ -2,8 +2,9 @@
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_scene::keyframes::{Ease, Property, Track, Value};
-use fanalor_scene::{AnimationClip, Transform3D};
+use fanalor_scene::AnimationClip;
 
+use crate::euler_hint::EulerHints;
 use crate::timeline::Timeline;
 
 /// The row for the selected key, or a hint. Answers whether the clip
@@ -45,7 +46,13 @@ pub(super) fn show(ui: &mut Ui, timeline: &mut Timeline, clip: &mut AnimationCli
             changed = true;
             retimed = true;
         }
-        changed |= value_ui(ui, property, &mut key.value);
+        changed |= value_ui(
+            ui,
+            property,
+            &mut key.value,
+            &mut timeline.key_hints,
+            (t, k),
+        );
         egui::ComboBox::from_id_salt("key_ease")
             .selected_text(key.ease.label())
             .show_ui(ui, |ui| {
@@ -83,9 +90,16 @@ pub(super) fn resort(track: &mut Track, index: usize, time: f32) -> usize {
 
 /// A widget for one value, of its kind. Rotation is shown in degrees, as
 /// the transform's own row shows it — a 3D one as Euler angles in the
-/// inspector's YXZ order, read from the key each frame (no hint: the
-/// timeline's 3D authoring is stage 154's).
-pub(super) fn value_ui(ui: &mut Ui, property: Property, value: &mut Value) -> bool {
+/// inspector's YXZ order, kept as typed by `hints` under `at` while the
+/// key's quaternion is the one they made (the inspector's rule), and the
+/// quaternion stored.
+pub(super) fn value_ui(
+    ui: &mut Ui,
+    property: Property,
+    value: &mut Value,
+    hints: &mut EulerHints<(usize, usize)>,
+    at: (usize, usize),
+) -> bool {
     match value {
         Value::Float(v) if property == Property::Rotation2D => {
             let mut degrees = v.to_degrees();
@@ -120,7 +134,7 @@ pub(super) fn value_ui(ui: &mut Ui, property: Property, value: &mut Value) -> bo
             changed
         }
         Value::Quat(q) => {
-            let mut degrees = Transform3D::default().with_rotation(*q).euler_degrees();
+            let mut degrees = hints.degrees(at, *q);
             let mut changed = false;
             for (axis, field) in
                 ["x ", "y ", "z "]
@@ -132,7 +146,7 @@ pub(super) fn value_ui(ui: &mut Ui, property: Property, value: &mut Value) -> bo
                     .changed();
             }
             if changed {
-                *q = Transform3D::from_euler_degrees(degrees).rotation;
+                *q = hints.typed(at, degrees);
             }
             changed
         }
