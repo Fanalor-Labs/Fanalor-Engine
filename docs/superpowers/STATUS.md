@@ -13,18 +13,21 @@ are `docs/guide/13-3d.md` and `14-models.md`.
 Stage 149 (3D physics II: compounds, sleeping, events, the editor) —
 reviewed and merged with PR #174.
 
-## Built, pending cold review: stage 150
-
-Fixed-step pose interpolation, both dimensions — done on branch
-`feature/3d-150`, its decision
+Stage 150 (fixed-step pose interpolation, both dimensions) — reviewed and
+merged with PR #175; its decision is
 `docs/decisions/150-a-body-is-drawn-between-its-last-two-ticks.md`.
-Waiting for the cold reviewer, then fixes and the merge.
 
-## Next: stage 151
+Stage 151 (mouse look: raw motion, cursor grab, pointer lock) — reviewed,
+on `feature/3d-151`; its decision is
+`docs/decisions/151-mouse-look-is-a-rate-beside-the-stick-and-a.md`.
 
-Mouse look: raw motion, cursor grab, pointer lock — the spec's
-"### 151". Branch `feature/3d-151` off `main` once 150 is merged. Then
-the rest of the spec in order.
+## Next: stage 152
+
+3D physics III: queries, CCD, characters, the camera rig — the spec's
+"### 152", with the notes 150's and 151's reviews left there (the rig
+after the blend, `CharacterBody3D` in the interpolation and the owner
+walk, look read per frame). Branch `feature/3d-152` off `main`. Then the
+rest of the spec in order.
 
 Per stage, as "## Execution" says: implementer → cold reviewer → fixes
 → docs (the decision, CHANGELOG, the README and website roadmap row,
