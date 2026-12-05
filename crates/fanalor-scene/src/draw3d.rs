@@ -15,6 +15,10 @@
 //!
 //! **Shadows**: [`DrawList3D::cast_shadows`] lists what casts into each
 //! of the view's shadow cascades, in view or not.
+//!
+//! **Skins**: a mesh with a [`Skin3D`](crate::Skin3D) is culled by the
+//! bounds of its posed joints and drawn alone, with its joint palette
+//! ([`DrawList3D::skins`]).
 
 mod casters;
 #[cfg(test)]
@@ -24,6 +28,9 @@ mod group;
 mod lights;
 #[cfg(test)]
 mod material_tests;
+mod skins;
+#[cfg(test)]
+mod skins_tests;
 #[cfg(test)]
 mod tests;
 
@@ -33,7 +40,9 @@ use std::ops::Range;
 use fanalor_assets::{Handle, Material, Materials, Meshes};
 use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
-use fanalor_render::render3d::{Aabb3, Instance3D, Mesh3D, View3D, Winding, MAX_CASCADES};
+use fanalor_render::render3d::{
+    Aabb3, Instance3D, JointPalette3D, Mesh3D, View3D, Winding, MAX_CASCADES,
+};
 
 use crate::mesh_instance3d::MeshInstance3D;
 
@@ -56,6 +65,9 @@ pub struct Draw3D {
     /// ([`Winding::of`](fanalor_render::render3d::Winding::of)): mirrored
     /// ones clockwise, flattened ones with no face culled.
     pub winding: Winding,
+    /// Which of [`DrawList3D::skins`] bends it: a skinned mesh's draw has
+    /// one instance. `None` for a rigid mesh.
+    pub skin: Option<u32>,
 }
 
 /// What a 3D view draws this frame. Kept from frame to frame and rebuilt
@@ -76,6 +88,11 @@ pub struct DrawList3D {
     pub caster_draws: Vec<Draw3D>,
     /// Which of `caster_draws` each cascade draws, nearest first.
     pub cascade_draws: [Range<u32>; MAX_CASCADES],
+    /// The joint palettes the skinned draws bend by, the view's and the
+    /// casters' alike, each padded to the joints its mesh names.
+    pub skins: Vec<JointPalette3D>,
+    /// Skins warned about once.
+    warned_skins: skins::SkinWarnings,
     /// A cascade's casters sorted: order, mesh, candidate. Kept for its
     /// storage.
     caster_keys: Vec<(u64, u32, u32)>,
@@ -129,6 +146,7 @@ impl DrawList3D {
         self.culled = 0;
         if world.components::<MeshInstance3D>().is_none() {
             self.candidates.clear();
+            self.skins.clear();
             return;
         }
         cull::gather(
@@ -138,6 +156,7 @@ impl DrawList3D {
             &mut self.candidates,
             &mut self.warned,
             &mut self.warned_materials,
+            (&mut self.skins, &mut self.warned_skins),
         );
         cull::cull(&mut self.candidates, view, jobs);
         cull::report(&self.candidates, &mut self.warned);

@@ -3,7 +3,7 @@
 
 use std::collections::HashSet;
 
-use fanalor_assets::fanalor_gltf::{Node, Outline};
+use fanalor_assets::fanalor_gltf::{Node, Outline, Skin};
 use fanalor_assets::{AssetPath, MeshPath, ModelColliders, ModelImport, ModelLabel};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
@@ -11,13 +11,20 @@ use fanalor_render::glam::{Quat, Vec3};
 use super::super::parts::{insert_camera, insert_light};
 use super::super::record_path::{child_id, display_name, primitive_name, primitive_segment};
 use crate::format::SceneError;
-use crate::{Collider3D, ColliderShape3D, MeshInstance3D, Name, Parent, SceneId, Transform3D};
+use crate::{
+    Collider3D, ColliderShape3D, MeshInstance3D, Name, Parent, SceneId, Skin3D, Transform3D,
+};
 
 /// A scene file being built: what it reads, the entities made, their ids,
 /// and what is warned about once at the end.
 pub(super) struct Build<'a> {
     pub(super) model: &'a AssetPath,
     pub(super) outline: &'a Outline,
+    /// The file's skins; empty when they could not be read.
+    pub(super) skins: &'a [Skin],
+    /// Each node's path from the root, as a clip names it — filled only
+    /// when a node is skinned.
+    pub(super) joint_paths: Vec<Option<String>>,
     pub(super) import: &'a ModelImport,
     pub(super) world: World,
     pub(super) made: Vec<Entity>,
@@ -26,6 +33,10 @@ pub(super) struct Build<'a> {
     pub(super) no_range: usize,
     /// Cameras with a value the view cannot draw, replaced.
     pub(super) cameras_fixed: usize,
+    /// Joints no path reaches, written by their name alone.
+    pub(super) joints_unnamed: usize,
+    /// Skinned primitives whose skin was not read: drawn unbent.
+    pub(super) skins_unread: usize,
 }
 
 impl Build<'_> {
@@ -55,13 +66,14 @@ impl Build<'_> {
         Ok(entity)
     }
 
-    /// The node with `id` under the record `parent`, and its extra
-    /// primitives under it.
+    /// The node with `id` under the record `parent`, `depth` below the
+    /// root, and its extra primitives under it.
     pub(super) fn node(
         &mut self,
         node: &Node,
         id: SceneId,
         parent: SceneId,
+        depth: u32,
     ) -> Result<(), SceneError> {
         let name = display_name(node.name.as_deref());
         let transform = Transform3D {
@@ -106,6 +118,9 @@ impl Build<'_> {
                 if let Some(collider) = collider {
                     self.world.insert(entity, collider);
                 }
+                if let Some(skin) = self.skin(node, depth) {
+                    self.world.insert(entity, skin);
+                }
                 continue;
             }
             let extra = self.spawn(
@@ -115,11 +130,49 @@ impl Build<'_> {
             )?;
             self.world.insert(extra, Parent::new(id));
             self.world.insert(extra, instance);
+            if let Some(skin) = self.skin(node, depth + 1) {
+                self.world.insert(extra, skin);
+            }
             if let Some(collider) = collider {
                 self.world.insert(extra, collider);
             }
         }
         Ok(())
+    }
+
+    /// The skin of `node`'s primitives on an entity `depth` below the
+    /// root: `None` for a node with no skin, or one whose skin was not
+    /// read (counted). Joints in a skin come from the file's own order, so
+    /// a mesh's joint indices name them.
+    fn skin(&mut self, node: &Node, depth: u32) -> Option<Skin3D> {
+        let index = node.skin?;
+        let Some(skin) = self.skins.get(index) else {
+            self.skins_unread += 1;
+            return None;
+        };
+        let joints = skin
+            .joints
+            .iter()
+            .map(
+                |&joint| match self.joint_paths.get(joint).cloned().flatten() {
+                    Some(path) => path,
+                    None => {
+                        self.joints_unnamed += 1;
+                        let name = self
+                            .outline
+                            .nodes
+                            .get(joint)
+                            .and_then(|n| n.name.as_deref());
+                        display_name(name).to_owned()
+                    }
+                },
+            )
+            .collect();
+        Some(Skin3D {
+            root: depth,
+            joints,
+            inverse_binds: skin.inverse_binds.clone(),
+        })
     }
 
     /// The collider the import settings make for a primitive drawn from
@@ -164,6 +217,21 @@ impl Build<'_> {
                 self.model.as_str(),
                 self.no_range,
                 crate::PointLight3D::DEFAULT_RANGE
+            );
+        }
+        if self.joints_unnamed > 0 {
+            log::warn!(
+                "{}: {} joint(s) share a name with a sibling or hold a '/', so no path reaches \
+                 them; their vertices are held with the mesh (rename them in the file)",
+                self.model.as_str(),
+                self.joints_unnamed
+            );
+        }
+        if self.skins_unread > 0 {
+            log::warn!(
+                "{}: the skins of {} primitive(s) could not be read; they are drawn unbent",
+                self.model.as_str(),
+                self.skins_unread
             );
         }
         if self.cameras_fixed > 0 {

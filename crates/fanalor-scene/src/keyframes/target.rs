@@ -75,7 +75,7 @@ fn walk(world: &World, at: Entity, prefix: &str, found: &mut Vec<(String, Entity
 /// the links — what resolving many paths in a frame reads, rather than
 /// scanning the world for each name ([`children_of`] does).
 #[derive(Debug, Default)]
-pub(super) struct Children(HashMap<Entity, Vec<Entity>>);
+pub(crate) struct Children(HashMap<Entity, Vec<Entity>>);
 
 impl Children {
     /// The children of everything in `world` as it is now.

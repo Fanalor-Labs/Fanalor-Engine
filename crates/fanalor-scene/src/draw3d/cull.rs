@@ -8,9 +8,10 @@ use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
 use fanalor_render::glam::Affine3A;
 use fanalor_render::render3d::{
-    Aabb3, AlphaClass, Instance3D, InstanceRefused, Mesh3D, View3D, Winding,
+    Aabb3, AlphaClass, Instance3D, InstanceRefused, JointPalette3D, Mesh3D, View3D, Winding,
 };
 
+use super::skins::{Posing, SkinWarnings};
 use super::PARALLEL_FROM;
 use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
@@ -40,7 +41,10 @@ pub(super) struct Candidate {
     pub cast_shadows: bool,
     /// Whether that shadow falls on it.
     pub receive_shadows: bool,
-    /// The mesh's local box.
+    /// Which of the frame's joint palettes bends it; `None` for a rigid
+    /// mesh. A skinned candidate is drawn alone.
+    pub skin: Option<u32>,
+    /// The mesh's local box — posed, when skinned.
     pub bounds: Aabb3,
     /// Filled by [`cull`]: that box in the world, what its lights are
     /// chosen by.
@@ -61,7 +65,8 @@ pub(super) struct Candidate {
 /// (loaded before the frame: see the frame's material resolve); one that
 /// is not loaded, will not draw or is not a surface material draws as the
 /// default, the last two warned about once per entity in
-/// `warned_materials`.
+/// `warned_materials`. A skinned one is posed by `skins`' rules
+/// ([`Posing`]), its palette made with the world's transforms.
 pub(super) fn gather(
     world: &World,
     meshes: &mut Meshes,
@@ -69,10 +74,12 @@ pub(super) fn gather(
     out: &mut Vec<Candidate>,
     warned: &mut HashSet<Entity>,
     warned_materials: &mut HashSet<Entity>,
+    skins: (&mut Vec<JointPalette3D>, &mut SkinWarnings),
 ) {
     out.clear();
     // Where the frame draws them: between ticks, when interpolated.
     let transforms = WorldTransforms3D::drawn(world);
+    let mut posing = Posing::new(world, &transforms, skins.0, skins.1);
     for (entity, instance) in world.query::<MeshInstance3D>() {
         let (material, alpha, double_sided, shader) =
             surface_of(entity, instance, materials, warned_materials);
@@ -89,6 +96,8 @@ pub(super) fn gather(
             }
             continue;
         }
+        let (skin, bounds) =
+            posing.pose(entity, model, meshes.skin_bounds(resolved.handle), bounds);
         out.push(Candidate {
             entity,
             mesh: resolved.handle,
@@ -105,6 +114,7 @@ pub(super) fn gather(
             light_layers: instance.light_layers,
             cast_shadows: instance.cast_shadows && alpha != AlphaClass::Blend,
             receive_shadows: instance.receive_shadows,
+            skin,
             bounds,
             world_bounds: bounds,
             instance: None,
