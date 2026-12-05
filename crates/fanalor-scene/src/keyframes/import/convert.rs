@@ -25,7 +25,7 @@ use super::super::ease::Ease;
 use super::super::property::Property;
 use super::super::track::{Key, Track};
 use super::super::value::Value;
-use crate::model::record_path::display_name;
+use crate::model::record_path::{display_name, primitive_name};
 use crate::model::IMPORT_NAME;
 
 /// How far, in the value's own units (metres, a scale, a quaternion's
@@ -40,9 +40,12 @@ pub const CUBIC_TOLERANCE: f32 = 1e-4;
 /// The most pieces one cubic segment is cut into.
 pub const MAX_PIECES: usize = 1024;
 
-/// The most keys one model's clips may hold together, cubic pieces made
-/// included: past it, the rest of the cubic segments are keyed at their
-/// own keys only, and that is said.
+/// What bounds the keys cutting cubic curves adds to one model's clips:
+/// once they hold this many — the file's own keys counted, in the order
+/// read — the rest of its cubic segments are keyed at their own keys only,
+/// and that is said. The file's own keys are not cut: they are bounded by
+/// [`Limits::animation_keys`](fanalor_assets::fanalor_gltf::Limits::animation_keys)
+/// when it is read.
 pub const MAX_KEYS: usize = 4 << 20;
 
 /// A clip made, and what was left out making it.
@@ -54,6 +57,9 @@ pub(super) struct Made {
     pub unknown: usize,
     /// Whether [`MAX_KEYS`] cut a cubic curve's pieces short.
     pub capped: bool,
+    /// Whether a cubic segment cut into [`MAX_PIECES`] still strayed past
+    /// the tolerance.
+    pub rough: bool,
 }
 
 /// Each node's path from the model's root as a clip names it —
@@ -62,18 +68,21 @@ pub(super) struct Made {
 /// (a path would find the first), or with a `/` in its name.
 pub(super) fn node_paths(outline: &Outline) -> Vec<Option<String>> {
     let mut paths = vec![None; outline.nodes.len()];
-    let mut stack: Vec<(Vec<usize>, String)> =
-        vec![(outline.roots.clone(), IMPORT_NAME.to_owned())];
+    let mut stack: Vec<(Vec<usize>, String, Option<usize>)> =
+        vec![(outline.roots.clone(), IMPORT_NAME.to_owned(), None)];
     let mut seen = vec![false; outline.nodes.len()];
-    while let Some((children, parent)) = stack.pop() {
+    while let Some((children, parent, parent_node)) = stack.pop() {
         let children: Vec<usize> = children
             .into_iter()
             .filter(|&c| c < outline.nodes.len())
             .collect();
-        let mut counts: HashMap<&str, usize> = HashMap::new();
+        let mut counts: HashMap<String, usize> = mesh_parts(outline, parent_node)
+            .into_iter()
+            .map(|part| (part, 1))
+            .collect();
         for &child in &children {
             *counts
-                .entry(display_name(outline.nodes[child].name.as_deref()))
+                .entry(display_name(outline.nodes[child].name.as_deref()).to_owned())
                 .or_default() += 1;
         }
         for &child in &children {
@@ -85,11 +94,34 @@ pub(super) fn node_paths(outline: &Outline) -> Vec<Option<String>> {
                 continue;
             }
             let path = format!("{parent}/{name}");
-            stack.push((outline.nodes[child].children.clone(), path.clone()));
+            stack.push((
+                outline.nodes[child].children.clone(),
+                path.clone(),
+                Some(child),
+            ));
             paths[child] = Some(path);
         }
     }
     paths
+}
+
+/// The names of the entities a model's prefab puts under `node` for its
+/// mesh's primitives past the first — `Cube 1`, `Cube 2`
+/// (`model::records`' rule) — which a child node of that name would be
+/// confused with.
+fn mesh_parts(outline: &Outline, node: Option<usize>) -> Vec<String> {
+    let Some(node) = node.and_then(|n| outline.nodes.get(n)) else {
+        return Vec::new();
+    };
+    let Some(mesh) = node.mesh.and_then(|m| outline.meshes.get(m)) else {
+        return Vec::new();
+    };
+    let name = display_name(node.name.as_deref());
+    mesh.primitives
+        .iter()
+        .skip(1)
+        .map(|primitive| primitive_name(name, primitive.index))
+        .collect()
 }
 
 /// `animation` as a clip over the nodes `paths` names, looping or not,
@@ -107,6 +139,7 @@ pub(super) fn clip_of(
         },
         unknown: 0,
         capped: false,
+        rough: false,
     };
     for channel in &animation.channels {
         let Some(Some(target)) = paths.get(channel.node) else {
@@ -122,7 +155,7 @@ pub(super) fn clip_of(
         track.keys = match channel.interpolation {
             Interpolation::Step => keys(channel, Ease::Step, budget),
             Interpolation::Linear => keys(channel, Ease::Linear, budget),
-            Interpolation::CubicSpline => cubic(channel, budget, &mut made.capped),
+            Interpolation::CubicSpline => cubic(channel, budget, &mut made),
         };
         made.clip.tracks.push(track);
     }
@@ -153,7 +186,7 @@ fn keys(channel: &Channel, ease: Ease, budget: &mut usize) -> Vec<Key> {
 
 /// Linear keys along a cubic channel: each segment cut into pieces until
 /// the line between them stays near the curve (see the module's notes).
-fn cubic(channel: &Channel, budget: &mut usize, capped: &mut bool) -> Vec<Key> {
+fn cubic(channel: &Channel, budget: &mut usize, made: &mut Made) -> Vec<Key> {
     let mut out = Vec::with_capacity(channel.len());
     for k in 0..channel.len() {
         let t0 = channel.times[k];
@@ -162,7 +195,7 @@ fn cubic(channel: &Channel, budget: &mut usize, capped: &mut bool) -> Vec<Key> {
         let Some(&t1) = channel.times.get(k + 1) else {
             break;
         };
-        let pieces = pieces(channel, t0, t1, budget, capped);
+        let pieces = pieces(channel, t0, t1, budget, made);
         for i in 1..pieces {
             let t = t0 + (t1 - t0) * i as f32 / pieces as f32;
             out.push(Key::new(t, value_at(channel, t)));
@@ -173,8 +206,10 @@ fn cubic(channel: &Channel, budget: &mut usize, capped: &mut bool) -> Vec<Key> {
 }
 
 /// How many equal pieces the segment `t0..t1` needs for its chords to stay
-/// within half of [`CUBIC_TOLERANCE`] of the curve.
-fn pieces(channel: &Channel, t0: f32, t1: f32, budget: &usize, capped: &mut bool) -> usize {
+/// within half of [`CUBIC_TOLERANCE`] of the curve: at most [`MAX_PIECES`]
+/// (`made.rough` then, if that is still too few) and what `budget` allows
+/// (`made.capped`).
+fn pieces(channel: &Channel, t0: f32, t1: f32, budget: &usize, made: &mut Made) -> usize {
     let span = t1 - t0;
     if span <= 0.0 {
         return 1;
@@ -191,11 +226,15 @@ fn pieces(channel: &Channel, t0: f32, t1: f32, budget: &usize, capped: &mut bool
                 within(chord, curve, CUBIC_TOLERANCE / 2.0)
             })
         });
-        if close || n >= MAX_PIECES {
+        if close {
+            return n;
+        }
+        if n >= MAX_PIECES {
+            made.rough = true;
             return n;
         }
         if n * 2 > *budget {
-            *capped = true;
+            made.capped = true;
             return n;
         }
         n *= 2;

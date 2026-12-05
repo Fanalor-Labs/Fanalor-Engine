@@ -45,6 +45,9 @@ pub struct ModelClips {
     new_dependencies: Vec<AssetPath>,
     /// Each model's warnings already said.
     warned: HashMap<AssetPath, HashSet<String>>,
+    /// The caps a model is read under: [`Limits::DEFAULT`] unless
+    /// [`set_limits`](Self::set_limits) raised them, as `Models` is.
+    limits: Limits,
 }
 
 /// One model's animations, as read.
@@ -55,6 +58,18 @@ struct Imported {
 }
 
 impl ModelClips {
+    /// Holds every model read from now on to `limits` — the caps its
+    /// meshes are read under, so a model let in by raised caps has its
+    /// animations too.
+    pub fn set_limits(&mut self, limits: Limits) {
+        self.limits = limits;
+    }
+
+    /// The caps a model is read under.
+    pub fn limits(&self) -> &Limits {
+        &self.limits
+    }
+
     /// The path of each of `model`'s animations, as a player names it (by
     /// name where it can be, [`AnimationLabel::of`]) — for a menu. Empty
     /// for a model none of whose animations has been read yet.
@@ -90,7 +105,7 @@ impl ModelClips {
 
     /// Reads `model` under `root` and makes its clips.
     fn import(&mut self, root: &Path, model: &AssetPath) -> Imported {
-        let read = fanalor_assets::read_animations(root, model, &Limits::DEFAULT);
+        let read = fanalor_assets::read_animations(root, model, self.limits());
         let list = self.dependencies.entry(model.clone()).or_default();
         list.clear();
         for file in read.dependencies {
@@ -110,16 +125,19 @@ impl ModelClips {
                 }
             }
         };
+        let mut warnings = file.warnings;
         let settings = ModelImport::read(root, model).unwrap_or_else(|e| {
-            log::warn!(
+            // Said once, as the file's other warnings: not on every read.
+            warnings.push(format!(
                 "{}: {e}; its animations play with the default settings",
                 ModelImport::path_for(model).as_str()
-            );
+            ));
             ModelImport::default()
         });
         let paths = node_paths(&file.outline);
         let mut unknown = 0;
         let mut capped = false;
+        let mut rough = false;
         let mut budget = MAX_KEYS;
         let clips = file
             .animations
@@ -131,14 +149,21 @@ impl ModelClips {
                 let made = clip_of(animation, &paths, looping, &mut budget);
                 unknown += made.unknown;
                 capped |= made.capped;
+                rough |= made.rough;
                 made.clip
             })
             .collect();
-        let mut warnings = file.warnings;
         if unknown > 0 {
             warnings.push(format!(
                 "animation channels on nodes a clip cannot name — outside the model's scene, \
-                 or named as a sibling is or with a `/` — are left out ({unknown}×)"
+                 named as a sibling or a sibling's mesh part (`Cube 1`) is, or with a `/` — are \
+                 left out ({unknown}×)"
+            ));
+        }
+        if rough {
+            warnings.push(format!(
+                "cubic curves bending too sharply to follow within {CUBIC_TOLERANCE} in \
+                 {MAX_PIECES} pieces a segment are keyed as closely as that allows"
             ));
         }
         if capped {

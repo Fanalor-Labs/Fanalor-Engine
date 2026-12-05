@@ -259,4 +259,6 @@ fn channels_no_path_names_are_said_once_a_read() {
     assert_eq!(said(&clips), lines, "the reload said nothing new");
 }
 
+mod convert;
 mod play;
+mod reading;

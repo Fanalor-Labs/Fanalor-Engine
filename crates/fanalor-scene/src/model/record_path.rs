@@ -130,6 +130,12 @@ pub fn display_name(name: Option<&str>) -> &str {
     name.filter(|n| !n.is_empty()).unwrap_or(UNNAMED)
 }
 
+/// The name of the entity that draws a mesh's primitive past the first,
+/// a child of the node `name`: `Cube 1`.
+pub fn primitive_name(name: &str, index: usize) -> String {
+    format!("{name} {index}")
+}
+
 /// The segment of a mesh's primitive drawn by a child of its node.
 pub fn primitive_segment(index: usize) -> String {
     format!("#Primitive{index}")
