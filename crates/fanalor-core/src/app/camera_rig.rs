@@ -1,18 +1,22 @@
 //! Moving the scene's following and shaking cameras once per frame.
 
+use fanalor_physics3d::SpringArm;
 use fanalor_scene::camera_rig;
 
 use crate::app::App;
 
 impl App {
-    /// Runs every `CameraFollow2D` and `CameraShake` by the frame's delta.
+    /// Runs every `CameraFollow2D`, `CameraFollow3D` and `CameraShake` by
+    /// the frame's delta.
     ///
     /// Per frame and gated on the simulation, as the animations are: a
     /// camera follows what is drawn, and an editor that is authoring does
     /// not have its scene camera chase the entity being placed. After the
-    /// tick and the animations, so it follows where they left the target,
-    /// and before the audio, whose ears ride on the camera (on its transform: a
-    /// shake moves the view, not the ears).
+    /// steps and the blend of their poses, so it follows where the target
+    /// is drawn this frame, and before the audio, whose ears ride on the
+    /// camera (on its transform: a shake moves the view, not the ears). A
+    /// 3D follower reads its look actions here, once a frame, and casts its
+    /// arm into the 3D world as the last step left it.
     pub(super) fn update_camera_rigs(&mut self, delta: f32) {
         if !self.simulation.is_running() {
             return;
@@ -24,6 +28,10 @@ impl App {
             .as_ref()
             .map_or(1.0, |renderer| renderer.camera.aspect);
         camera_rig::update(&mut self.world, delta, aspect, self.textures.as_ref());
+        let input = &self.input;
+        let look = |negative: &str, positive: &str| input.action_axis(negative, positive);
+        let arm = SpringArm::new(&self.physics_world_3d);
+        camera_rig::update_3d(&mut self.world, delta, &look, &arm);
     }
 }
 

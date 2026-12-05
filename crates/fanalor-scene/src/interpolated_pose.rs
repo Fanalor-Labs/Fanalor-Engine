@@ -8,7 +8,7 @@ use serde::{Deserialize, Serialize};
 /// (`default.render.ron`; see [`crate::physics_interpolation`]).
 ///
 /// Bodies (`RigidBody2D`, `RigidBody3D`) and characters
-/// (`CharacterBody2D`) need no mark: they are interpolated whenever the
+/// (`CharacterBody2D`, `CharacterBody3D`) need no mark: they are interpolated whenever the
 /// setting is. The mark is for what the fixed tick moves by hand — a
 /// platform, a projectile without a body — or a child the tick moves
 /// relative to its parent. Godot's `physics_interpolation_mode` on a node,

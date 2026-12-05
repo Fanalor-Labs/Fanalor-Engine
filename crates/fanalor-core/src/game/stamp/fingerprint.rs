@@ -38,10 +38,24 @@ pub(super) fn fingerprint() -> u64 {
     component::<fanalor_scene::Collider2D>(&mut hasher);
     component::<fanalor_scene::Sensor>(&mut hasher);
     component::<fanalor_scene::CharacterBody2D>(&mut hasher);
-    component::<fanalor_scene::CharacterContact>(&mut hasher);
+    component::<fanalor_scene::CharacterContact2D>(&mut hasher);
     component::<fanalor_scene::Camera2D>(&mut hasher);
     component::<fanalor_scene::CameraFollow2D>(&mut hasher);
     component::<fanalor_scene::CameraShake>(&mut hasher);
+    // A 3D character and its camera, as their 2D twins above, the 3D
+    // body, collider and transform a game reads and writes beside them,
+    // and what a game's tick hands `move_and_slide` and the 3D queries and
+    // reads back.
+    component::<fanalor_scene::Transform3D>(&mut hasher);
+    component::<fanalor_scene::RigidBody3D>(&mut hasher);
+    component::<fanalor_scene::Collider3D>(&mut hasher);
+    component::<fanalor_scene::CharacterBody3D>(&mut hasher);
+    component::<fanalor_scene::CharacterContact3D>(&mut hasher);
+    component::<fanalor_scene::CameraFollow3D>(&mut hasher);
+    component::<fanalor_scene::QueryFilter>(&mut hasher);
+    component::<fanalor_physics3d::Slide3D>(&mut hasher);
+    component::<fanalor_physics3d::RayHit3D>(&mut hasher);
+    component::<fanalor_physics3d::ShapeHit3D>(&mut hasher);
     component::<fanalor_scene::Name>(&mut hasher);
     component::<fanalor_scene::Text>(&mut hasher);
     component::<fanalor_scene::AudioSource>(&mut hasher);
@@ -102,7 +116,11 @@ pub(super) fn fingerprint() -> u64 {
     mix::<fanalor_physics3d::CollisionEvent3D>(&mut hasher);
     mix::<fanalor_render::glam::Vec2>(&mut hasher);
     mix::<String>(&mut hasher);
+    // A field added to the tick — 152's `physics_3d` and `gravity_3d` —
+    // moves where the game reads every one after it; and the 3D world it
+    // hands a game is read through by `move_and_slide` and the queries.
     layout::<crate::Tick<'static>>(&mut hasher);
+    layout::<fanalor_physics3d::PhysicsWorld3D>(&mut hasher);
     layout::<fanalor_ecs::World>(&mut hasher);
     layout::<fanalor_scene::ComponentRegistry>(&mut hasher);
     hasher.finish()

@@ -13,7 +13,7 @@ use fanalor_ecs::{Entity, World};
 use super::parent::Parent;
 use super::walk::is_ancestor;
 use crate::scene_id::SceneId;
-use crate::{Collider2D, RigidBody2D, RigidBody3D};
+use crate::{CharacterBody3D, Collider2D, RigidBody2D, RigidBody3D};
 
 /// The walks, on the path 0.4 had them.
 pub use super::walk::{
@@ -37,7 +37,8 @@ pub enum HierarchyError {
     /// that loads as a root — the link would be lost at the first save, which
     /// is worse than never accepting it.
     ParentHasNoIdentity,
-    /// The child is a body, in either dimension, or a 2D collider.
+    /// The child is a body, in either dimension, a 3D character, or a 2D
+    /// collider.
     ///
     /// Physics reads and writes a body's transform as a world-space value: a
     /// body is a root. Parenting one would make gravity pull along the
@@ -73,7 +74,12 @@ impl fmt::Display for HierarchyError {
             Self::ParentHasNoIdentity => {
                 write!(f, "a parent must carry a scene identity to be saved")
             }
-            Self::PhysicsBody => write!(f, "a body, or a 2D collider, cannot be a child"),
+            Self::PhysicsBody => {
+                write!(
+                    f,
+                    "a body, a 3D character or a 2D collider cannot be a child"
+                )
+            }
             Self::MixedDimensions => {
                 write!(f, "2D and 3D entities cannot be parented to each other")
             }
@@ -144,13 +150,15 @@ pub fn clear_parent(world: &mut World, child: Entity) -> bool {
 }
 
 /// Whether the simulation reads this entity's transform as a world value,
-/// so it must be a root: a body of either dimension, or a 2D collider. A
+/// so it must be a root: a body of either dimension, a 3D character, or a
+/// 2D collider (a 2D character carries one). A
 /// `Collider3D` need not be — the 3D world composes its pose from the
 /// hierarchy, joining it to the body above it or keeping it static.
 pub(super) fn must_be_root(world: &World, entity: Entity) -> bool {
     world.get::<RigidBody2D>(entity).is_some()
         || world.get::<Collider2D>(entity).is_some()
         || world.get::<RigidBody3D>(entity).is_some()
+        || world.get::<CharacterBody3D>(entity).is_some()
 }
 
 #[cfg(test)]

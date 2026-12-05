@@ -18,7 +18,7 @@ pub(super) struct Mover<'w> {
     pub(super) shape: Collider2D,
     pub(super) filter: QueryFilter,
     pub(super) up: Vec2,
-    /// The cosine of the steepest floor.
+    /// The cosine of the steepest floor, slack included ([`floor_cos`](fanalor_scene::floor_angle::floor_cos)).
     pub(super) floor_cos: f32,
 }
 

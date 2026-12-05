@@ -96,17 +96,10 @@ impl App {
         {
             let _animation = fanalor_profile::scope("animation");
             self.advance_animations(delta);
-            self.update_camera_rigs(delta);
         }
         {
             let _particles = fanalor_profile::scope("particles");
             self.advance_particles(delta);
-        }
-        {
-            // After the tick too, and for the matching reason: a source the
-            // game just spawned or moved is heard from where it is now.
-            let _audio = fanalor_profile::scope("audio");
-            self.update_audio();
         }
         // Spent, whether or not a game installed a tick to read them. Left to
         // pile up they would grow for the length of the session, and a game
@@ -126,6 +119,20 @@ impl App {
         // ticks moved, between the last two of them. A spawn has no tick
         // behind it yet and is drawn where it is.
         self.blend_poses();
+        // After the blend: a rig aims at where its target is drawn this
+        // frame, not the last (docs/decisions/152-characters-and-rigs-in-3d.md).
+        // A follower is never interpolated, so nothing after moves it.
+        {
+            let _camera = fanalor_profile::scope("camera rigs");
+            self.update_camera_rigs(delta);
+        }
+        {
+            // After the tick and the steps, and for the matching reason: a
+            // source the game just spawned or moved is heard from where it
+            // is now, by ears on the camera where the rigs left it.
+            let _audio = fanalor_profile::scope("audio");
+            self.update_audio();
+        }
         // Last: a scene change despawns what the ticks and steps were holding,
         // so it waits until they have let go.
         self.apply_scene_requests();

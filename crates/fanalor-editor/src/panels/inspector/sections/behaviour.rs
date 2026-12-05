@@ -197,6 +197,7 @@ pub(in crate::panels::inspector) fn show(
     }
     let rig = [
         fanalor_scene::CameraFollow2D::NAME,
+        fanalor_scene::CameraFollow3D::NAME,
         fanalor_scene::CameraShake::NAME,
     ];
     if multi.editable(&rig) {

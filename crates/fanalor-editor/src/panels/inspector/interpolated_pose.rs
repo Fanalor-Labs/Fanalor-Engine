@@ -3,7 +3,8 @@
 use fanalor_core::egui::Ui;
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{
-    CharacterBody2D, InterpolatedPose, RigidBody2D, RigidBody3D, Transform2D, Transform3D,
+    CharacterBody2D, CharacterBody3D, InterpolatedPose, RigidBody2D, RigidBody3D, Transform2D,
+    Transform3D,
 };
 
 /// The interpolated-pose mark, under an entity's transform: a checkbox that
@@ -17,7 +18,8 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
         world.get::<Transform2D>(entity).is_some() || world.get::<Transform3D>(entity).is_some();
     let body = world.get::<RigidBody2D>(entity).is_some()
         || world.get::<CharacterBody2D>(entity).is_some()
-        || world.get::<RigidBody3D>(entity).is_some();
+        || world.get::<RigidBody3D>(entity).is_some()
+        || world.get::<CharacterBody3D>(entity).is_some();
     if !marked && (!placed || body) {
         return None;
     }
@@ -71,6 +73,10 @@ mod tests {
         world.insert(ball, Transform2D::default());
         world.insert(ball, RigidBody2D::new_dynamic(1.0));
         assert!(!shown(&mut world, ball).0, "a body is interpolated already");
+        let runner = world.spawn();
+        world.insert(runner, Transform3D::default());
+        world.insert(runner, CharacterBody3D::default());
+        assert!(!shown(&mut world, runner).0, "so is a 3D character");
         let bare = world.spawn();
         assert!(!shown(&mut world, bare).0, "nothing to draw between ticks");
         world.insert(ball, InterpolatedPose);

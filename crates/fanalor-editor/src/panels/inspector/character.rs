@@ -1,10 +1,28 @@
-//! The character body: how it slides, steps and snaps, and what it touches.
+//! The character body: how it slides, steps and snaps, and what it touches
+//! — in 2D here, in 3D in [`character3d`](super::character3d), over the
+//! rows the two share.
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{CharacterBody2D, Collider2D, RigidBody2D};
 
 use super::active;
+
+/// The fields both dimensions' characters have, borrowed for one frame of
+/// rows: the two components differ only in their vectors.
+pub(super) struct Rows<'a> {
+    pub floor_max_angle: &'a mut f32,
+    pub step_height: &'a mut f32,
+    pub snap: &'a mut f32,
+    pub skin: &'a mut f32,
+    pub max_slides: &'a mut u32,
+    pub push_force: &'a mut f32,
+    pub stop_on_slope: &'a mut bool,
+    pub constant_speed_on_slopes: &'a mut bool,
+    pub carry_rotation: &'a mut bool,
+    /// What it touched last move: floor, wall, ceiling.
+    pub touching: [bool; 3],
+}
 
 /// The character's rows, or the button that makes a collider one.
 ///
@@ -42,8 +60,33 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
                 .color(ui.visuals().warn_fg_color),
         );
     }
+    rows(
+        ui,
+        "character",
+        Rows {
+            floor_max_angle: &mut body.floor_max_angle,
+            step_height: &mut body.step_height,
+            snap: &mut body.snap,
+            skin: &mut body.skin,
+            max_slides: &mut body.max_slides,
+            push_force: &mut body.push_force,
+            stop_on_slope: &mut body.stop_on_slope,
+            constant_speed_on_slopes: &mut body.constant_speed_on_slopes,
+            carry_rotation: &mut body.carry_rotation,
+            touching: [
+                body.contact.on_floor,
+                body.contact.on_wall,
+                body.contact.on_ceiling,
+            ],
+        },
+    )
+}
+
+/// The rows of a character of either dimension, in a grid of `id`; what to
+/// call the edit one is in the middle of, if any.
+pub(super) fn rows(ui: &mut Ui, id: &str, body: Rows<'_>) -> Option<&'static str> {
     let mut claim = None;
-    egui::Grid::new("character").num_columns(2).show(ui, |ui| {
+    egui::Grid::new(id).num_columns(2).show(ui, |ui| {
         ui.label("max floor")
             .on_hover_text("the steepest slope it stands on; steeper is a wall");
         let mut degrees = body.floor_max_angle.to_degrees();
@@ -54,7 +97,7 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
                 .suffix("°"),
         );
         if response.changed() {
-            body.floor_max_angle = degrees.to_radians();
+            *body.floor_max_angle = degrees.to_radians();
         }
         claim = claim.or(active(&response, "Edit character"));
         ui.end_row();
@@ -62,22 +105,17 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
         for (label, value, hint, max) in [
             (
                 "step",
-                &mut body.step_height,
+                body.step_height,
                 "the highest ledge it walks onto",
                 10.0,
             ),
             (
                 "snap",
-                &mut body.snap,
+                body.snap,
                 "how far down it reaches to stay on a floor",
                 10.0,
             ),
-            (
-                "skin",
-                &mut body.skin,
-                "the gap kept from what it touches",
-                1.0,
-            ),
+            ("skin", body.skin, "the gap kept from what it touches", 1.0),
         ] {
             ui.label(label).on_hover_text(hint);
             let response = ui.add(DragValue::new(value).speed(0.005).range(0.0..=max));
@@ -87,7 +125,7 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
 
         ui.label("slides")
             .on_hover_text("the most surfaces one move slides along");
-        let response = ui.add(DragValue::new(&mut body.max_slides).range(1..=16));
+        let response = ui.add(DragValue::new(body.max_slides).range(1..=16));
         claim = claim.or(active(&response, "Edit character"));
         ui.end_row();
 
@@ -95,7 +133,7 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
             "the most force it shoves a dynamic body it walks into with; 0 pushes nothing",
         );
         let response = ui.add(
-            DragValue::new(&mut body.push_force)
+            DragValue::new(body.push_force)
                 .speed(0.5)
                 .range(0.0..=f32::MAX)
                 .suffix(" N"),
@@ -105,17 +143,17 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
 
         for (value, label, hint) in [
             (
-                &mut body.stop_on_slope,
+                body.stop_on_slope,
                 "stop on slope",
                 "standing on a slope holds still instead of sliding down it",
             ),
             (
-                &mut body.constant_speed_on_slopes,
+                body.constant_speed_on_slopes,
                 "constant speed on slopes",
                 "up or down a slope it covers the same ground across as on the flat",
             ),
             (
-                &mut body.carry_rotation,
+                body.carry_rotation,
                 "carry rotation",
                 "a turning floor turns it too, not only carries it round",
             ),
@@ -127,15 +165,11 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
             ui.end_row();
         }
     });
-    let contact = body.contact;
-    let touching: Vec<&str> = [
-        (contact.on_floor, "floor"),
-        (contact.on_wall, "wall"),
-        (contact.on_ceiling, "ceiling"),
-    ]
-    .into_iter()
-    .filter_map(|(on, name)| on.then_some(name))
-    .collect();
+    let [floor, wall, ceiling] = body.touching;
+    let touching: Vec<&str> = [(floor, "floor"), (wall, "wall"), (ceiling, "ceiling")]
+        .into_iter()
+        .filter_map(|(on, name)| on.then_some(name))
+        .collect();
     if !touching.is_empty() {
         ui.label(RichText::new(format!("on {}", touching.join(", "))).weak());
     }

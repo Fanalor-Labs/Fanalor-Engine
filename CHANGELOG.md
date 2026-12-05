@@ -207,7 +207,44 @@ stages land, for the 0.5 entry.
   is gone: a file's animations are read. `ModelImport` gains `looping`
   (files load unchanged).
 
+- **3D characters and queries** (stage 152): `CharacterContact` is
+  `CharacterContact2D` (the old name compiles, deprecated). The 2D
+  queries' `QueryFilter` is `fanalor_scene::QueryFilter`, shared with 3D
+  and re-exported where it was, unchanged for 2D (in 3D its `exclude`
+  also matches a collider's owner, so excluding a body excludes its
+  compound).
+  `SolverParams` (3D) gains `continuous` and `Placed` gains `reach` (a
+  struct literal names them); `ShapeCache::lookup` and
+  `shape::build_unstored` are new, and `colliders::poses` is a free
+  function. Camera rigs and the audio now run after the frame's steps
+  and the pose blend, not before them: a rig aims at this frame's drawn
+  pose, a frame sooner than it did, and a rig under an interpolated
+  parent is placed against the parent's drawn pose. A slope at exactly
+  `floor_max_angle` is a floor in both dimensions (0.01 rad of slack,
+  `fanalor_scene::floor_angle`); camera pitch and yaw limits written high
+  to low hold as written low to high. `continuous::predict` answers a
+  `Predicted` and `Collided` gains `reaching`. No scene or file format
+  changes.
+
 ### Added
+- **3D queries, fast bodies, characters and a third-person camera**
+  (stage 152): `fanalor_physics3d::query3d::{ray, shape_cast, overlap}`
+  answer `RayHit3D` / `ShapeHit3D` (collider, body, point, normal,
+  distance) through the shared `QueryFilter`. Fast 3D bodies are caught
+  before thin walls (on by default: a ball at 300 m/s stops at 5 cm).
+  `CharacterBody3D` and `move_and_slide(world, physics, entity,
+  velocity, delta)`: a convex collider cast and slid, with steps, snap,
+  slopes (stop on, slide off, constant speed), pushing crates
+  (`push_force`), carried and turned by a moving floor; a model's
+  colliders under it are its own. `CameraFollow3D`: third person on a
+  spring arm that comes in front of walls (`SpringArm`, the `ArmCast`
+  trait) or first person, turned by look actions read per frame within
+  pitch and yaw limits; `yaw()`, `flat_basis()` and `turn()` for the
+  game. `Tick::physics_3d` and `Tick::gravity_3d`; `fanalor_core`
+  re-exports `physics3d`, `query3d` and the 3D hit and slide types. The
+  inspector edits
+  both and offers "Make character" on a 3D collider and "Add follow" on
+  a `Camera3D`.
 - **3D animation: authoring and imported clips** (stage 154): a glTF
   model's animations play as clips — `hero.glb#Animation0` by index or
   `hero.glb#Animation/Walk` by name, named by any `AnimationPlayer` or

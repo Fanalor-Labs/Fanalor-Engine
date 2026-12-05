@@ -151,6 +151,28 @@ fn a_3d_collider_may_be_a_child_and_a_2d_one_or_a_body_may_not() {
 }
 
 #[test]
+fn a_3d_character_is_a_root_and_its_model_may_be_under_it() {
+    // Stage 152: move_and_slide writes the character's transform as a
+    // world value, as the step writes a body's; the model under it, its
+    // colliders included, is the character's.
+    let mut world = World::new();
+    let character = spawn(&mut world);
+    let holder = spawn(&mut world);
+    let model = spawn(&mut world);
+    for entity in [character, holder, model] {
+        world.remove::<Transform2D>(entity);
+        world.insert(entity, crate::Transform3D::default());
+    }
+    world.insert(character, crate::CharacterBody3D::default());
+    world.insert(model, crate::Collider3D::sphere(0.3));
+    assert_eq!(
+        can_parent(&world, character, holder),
+        Err(HierarchyError::PhysicsBody)
+    );
+    assert_eq!(set_parent(&mut world, model, character), Ok(()));
+}
+
+#[test]
 fn can_parent_answers_without_writing_anything() {
     // What the hierarchy panel asks on every frame of a drag. It must agree
     // with `set_parent` and must not change the scene to find out.

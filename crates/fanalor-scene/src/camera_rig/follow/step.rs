@@ -4,7 +4,7 @@ use fanalor_assets::Textures;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
-use super::super::{set_world_position, world_position};
+use super::super::{drawn_position, set_world_position};
 use super::{group, limits, zoom, CameraFollow2D, FollowBounds, FollowZoom};
 
 /// One frame of every follower; `screen` is the screen's aspect and
@@ -66,7 +66,7 @@ fn follow_one(world: &mut World, entity: Entity, delta: f32, aspect: f32) {
         return;
     };
     let at = present.centre();
-    let here = world_position(world, entity);
+    let here = drawn_position(world, entity);
     let rotation = crate::camera::placement(world, entity).1;
 
     let first = rig.last_target.is_none();

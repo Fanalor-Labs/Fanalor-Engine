@@ -19,7 +19,7 @@
 //! enough — see [`step`].
 //!
 //! Before it, the character is carried by the floor it stood on — however
-//! far that has moved and turned since (`CharacterContact::floor_pose`): a
+//! far that has moved and turned since (`CharacterContact2D::floor_pose`): a
 //! moving platform, whatever moves it — and, with `carry_rotation`, turned
 //! by as much.
 //!
@@ -37,7 +37,9 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{CharacterBody2D, CharacterContact, Collider2D, CollisionLayers, Transform2D};
+use fanalor_scene::{
+    CharacterBody2D, CharacterContact2D, Collider2D, CollisionLayers, Transform2D,
+};
 
 use crate::query::{QueryFilter, ShapeHit2D};
 
@@ -67,7 +69,7 @@ pub struct Slide2D {
     /// for the next tick.
     pub velocity: Vec2,
     /// What it touched, also stored on the component.
-    pub contact: CharacterContact,
+    pub contact: CharacterContact2D,
     /// Every surface met, in order.
     pub hits: Vec<ShapeHit2D>,
 }
@@ -96,7 +98,7 @@ pub fn move_and_slide(
         shape,
         filter: QueryFilter::new().looking_at(mask).excluding(entity),
         up: body.up_direction(),
-        floor_cos: body.floor_max_angle.clamp(0.0, std::f32::consts::PI).cos(),
+        floor_cos: fanalor_scene::floor_angle::floor_cos(body.floor_max_angle),
     };
     let delta = if delta.is_finite() {
         delta.max(0.0)
