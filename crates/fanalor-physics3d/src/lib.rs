@@ -22,8 +22,15 @@
 //! and sensors filter the pairs ([`broad`], [`narrow`]); what begins and
 //! ends touching is reported once each ([`events`]).
 //!
-//! **Not yet**, so its absence is not mistaken for a bug: queries,
-//! continuous collision and characters (152); joints (153); gyroscopic
+//! Beside the step: rays, shape casts and overlaps ([`query3d`]); fast
+//! bodies stopped short of thin walls ([`continuous`]); characters cast and
+//! slid ([`character`]); a camera arm's cast ([`SpringArm`]).
+//!
+//! **Not yet**, so its absence is not mistaken for a bug: joints (153);
+//! a fast body swept against another moving body (only against static
+//! colliders; two fast bodies rely on speculative contacts); a 3D one-way
+//! collider; a character pushing a kinematic body or another character;
+//! a character's capsule turning with it (face its model instead); gyroscopic
 //! torque (a long body spun about an unstable axis does not tumble as it
 //! should); rolling resistance; a model's mesh colliders where no renderer
 //! loads models (a headless server refuses them, said once).
@@ -57,6 +64,6 @@ pub use character::{move_and_slide, Slide3D};
 pub use events::{CollisionEvent3D, Touching3D};
 pub use narrow::{Contact3D, ContactPoint3D};
 pub use params::{SleepParams, SolverParams};
-pub use query3d::{QueryFilter, RayHit3D, ShapeHit3D};
+pub use query3d::{QueryFilter, RayHit3D, ShapeHit3D, SpringArm};
 pub use softness::Softness;
 pub use world::PhysicsWorld3D;

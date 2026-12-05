@@ -21,12 +21,17 @@
 //! which is what a game usually wants to damage or push. Excluding a body
 //! excludes its whole compound.
 //!
+//! [`SpringArm`] is the cast a `CameraFollow3D`'s arm makes, handed to
+//! `fanalor_scene::camera_rig::update_3d`.
+//!
 //! [`PhysicsWorld3D`]: crate::PhysicsWorld3D
 
+mod arm;
 mod candidates;
 mod cast;
 mod ray;
 
+pub use arm::SpringArm;
 pub use cast::{shape_cast, ShapeHit3D};
 pub use fanalor_scene::QueryFilter;
 pub(crate) use ray::ray_among;
