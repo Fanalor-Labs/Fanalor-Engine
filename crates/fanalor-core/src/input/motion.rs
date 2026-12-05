@@ -38,9 +38,12 @@ pub enum MouseAxis {
 impl Input {
     /// Adds raw motion, in the device's counts, x right and y down as the
     /// platform reports it. Ignored while the window is unfocused, as pads
-    /// are; not finite is ignored.
+    /// are; not finite is ignored; ignored while a finger is on the screen,
+    /// up to the end of the frame it lifts in — a browser sends a touch's
+    /// drag as raw motion too, and a touch stick must not also turn a look
+    /// bound to the mouse.
     pub fn on_mouse_motion(&mut self, delta: Vec2) {
-        if !self.unfocused && delta.is_finite() {
+        if !self.unfocused && delta.is_finite() && self.touches().is_empty() {
             self.mouse_motion += delta;
         }
     }
@@ -86,7 +89,7 @@ impl Input {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::input::{ActionMap, Binding, PadAxis};
+    use crate::input::{ActionMap, Binding, PadAxis, TouchPhase};
 
     const LOOK_X: f32 = 0.001;
 
@@ -220,6 +223,23 @@ mod tests {
         input.on_mouse_motion(Vec2::new(10.0, 0.0));
         input.update_actions(&map());
         assert_eq!(input.action("look_right").strength(), 0.0, "no frame time");
+    }
+
+    #[test]
+    fn a_finger_s_drag_is_not_the_mouse_s_motion() {
+        // A browser sends a touch's drag as raw motion too: a touch stick
+        // must not also turn a look bound to the mouse.
+        let mut input = Input::new();
+        input.on_touch(1, TouchPhase::Started, Vec2::new(200.0, 500.0));
+        input.on_touch(1, TouchPhase::Moved, Vec2::new(240.0, 500.0));
+        input.on_mouse_motion(Vec2::new(40.0, 0.0));
+        assert_eq!(input.mouse_motion(), Vec2::ZERO, "while the finger is down");
+        input.on_touch(1, TouchPhase::Ended, Vec2::new(240.0, 500.0));
+        input.on_mouse_motion(Vec2::new(5.0, 0.0));
+        assert_eq!(input.mouse_motion(), Vec2::ZERO, "nor as it lifts");
+        input.end_frame();
+        input.on_mouse_motion(Vec2::new(5.0, 0.0));
+        assert_eq!(input.mouse_motion(), Vec2::new(5.0, 0.0), "the mouse again");
     }
 
     #[test]
