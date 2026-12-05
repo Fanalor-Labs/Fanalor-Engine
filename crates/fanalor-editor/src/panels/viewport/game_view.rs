@@ -1,5 +1,6 @@
 //! The game view: the scene's camera looking at the scene, and nothing
-//! else — no navigation, no tools, no handles and no drop target.
+//! else — no navigation, no tools, no handles and no drop target — and,
+//! while playing, the game's cursor (`play_cursor.rs`).
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
@@ -24,6 +25,8 @@ pub(super) fn show(
     if let Some(exposure) = frame.exposure_3d() {
         exposure_readout(ui, scene, &exposure.label());
     }
+    let playing = editor.play.state() == crate::play::PlayState::Playing;
+    super::play_cursor::update(playing, ui, frame, scene);
 }
 
 /// Says the game view has nothing to show, over the frame it cannot draw.

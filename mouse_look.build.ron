@@ -1,0 +1,11 @@
+// Mouse look as a build: `cargo xtask dist --manifest mouse_look.build.ron`.
+// The fanalor-core example of that name — scenes/shapes3d.ron turned by
+// the mouse's raw motion or the right stick, a click locking the cursor —
+// and what crates/fanalor-player/web/test/pointerlock.mjs builds for the web.
+(
+    version: 1,
+    name: "Fanalor Mouse Look",
+    window: (width: 960, height: 540),
+    assets: "assets",
+    game: (package: "fanalor-core", example: "mouse_look"),
+)

@@ -99,8 +99,8 @@ impl Headless {
                 fanalor_profile::scope("update")
             });
             self.app.advance(delta);
-            self.app.input.end_frame();
             self.app.carry_out_window_requests(&mut self.window);
+            self.app.input.end_frame();
             self.frames += 1;
         }
     }

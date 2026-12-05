@@ -57,4 +57,13 @@ impl Input {
     pub fn axis(&self, negative: KeyCode, positive: KeyCode) -> f32 {
         f32::from(self.is_key_down(positive)) - f32::from(self.is_key_down(negative))
     }
+
+    /// Whether a key, a mouse button or a finger went down this frame: the
+    /// gesture a browser asks for before it locks the pointer or goes
+    /// fullscreen.
+    pub fn saw_gesture(&self) -> bool {
+        !self.keys_pressed.is_empty()
+            || !self.buttons_pressed.is_empty()
+            || self.touches().iter().any(|touch| touch.began)
+    }
 }

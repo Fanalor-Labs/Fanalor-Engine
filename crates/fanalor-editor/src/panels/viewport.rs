@@ -15,6 +15,7 @@ use crate::view;
 mod drop;
 mod game_view;
 mod keys;
+mod play_cursor;
 mod select;
 
 /// What the viewport image is multiplied by while the editor is not editing.

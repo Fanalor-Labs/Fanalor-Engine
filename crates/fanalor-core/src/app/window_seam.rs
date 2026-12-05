@@ -8,14 +8,18 @@
 //! `requestFullscreen` straight away, which the browser grants only while
 //! the page has transient activation from a key, click or touch; a tick
 //! reacting to one is carried out within that window of a few seconds —
-//! and the size and vsync are the page's and the browser's.
+//! and the size and vsync are the page's and the browser's. The cursor is
+//! held through winit's grab, which falls back from a lock to a confinement
+//! where there is no lock (X11); on the web the lock is the canvas's
+//! pointer lock, read back from the page every frame because the browser
+//! lets go of it on its own.
 
 use fanalor_render::Renderer;
 use winit::window::Window;
 
 use super::App;
 use crate::window::seam::{Abilities, Shown, WindowSeam};
-use crate::window::{Fullscreen, GameWindow, Monitor, VideoMode};
+use crate::window::{CursorGrab, Fullscreen, GameWindow, Monitor, VideoMode};
 
 /// The window and the renderer drawing into it, borrowed for one call.
 pub(super) struct WinitWindow<'a> {
@@ -29,6 +33,7 @@ impl WindowSeam for WinitWindow<'_> {
         Abilities {
             resize: native,
             vsync: native && self.renderer.is_some(),
+            lock_needs_gesture: !native,
         }
     }
 
@@ -96,6 +101,52 @@ impl WindowSeam for WinitWindow<'_> {
             renderer.set_vsync(on);
         }
     }
+
+    fn set_cursor_grab(&mut self, grab: CursorGrab) -> CursorGrab {
+        use winit::window::CursorGrabMode as Mode;
+        let took = |mode| match self.window.set_cursor_grab(mode) {
+            Ok(()) => true,
+            Err(winit::error::ExternalError::NotSupported(_)) => false,
+            Err(error) => {
+                log::warn!("the cursor could not be held {mode:?}: {error}");
+                false
+            }
+        };
+        match grab {
+            CursorGrab::None => {
+                took(Mode::None);
+                CursorGrab::None
+            }
+            CursorGrab::Locked if took(Mode::Locked) => CursorGrab::Locked,
+            CursorGrab::Locked | CursorGrab::Confined if took(Mode::Confined) => {
+                CursorGrab::Confined
+            }
+            CursorGrab::Locked | CursorGrab::Confined => CursorGrab::None,
+        }
+    }
+
+    fn set_cursor_visible(&mut self, visible: bool) {
+        self.window.set_cursor_visible(visible);
+    }
+
+    #[cfg(target_arch = "wasm32")]
+    fn cursor_grab_shown(&self) -> Option<CursorGrab> {
+        use winit::platform::web::WindowExtWebSys;
+        let canvas = self.window.canvas()?;
+        let locked = web_sys::window()
+            .and_then(|page| page.document())
+            .and_then(|document| document.pointer_lock_element())
+            .is_some_and(|element| {
+                let element: &wasm_bindgen::JsValue = element.as_ref();
+                let canvas: &wasm_bindgen::JsValue = canvas.as_ref();
+                element == canvas
+            });
+        Some(if locked {
+            CursorGrab::Locked
+        } else {
+            CursorGrab::None
+        })
+    }
 }
 
 impl WinitWindow<'_> {
@@ -162,7 +213,8 @@ impl App {
 
     /// Carries out the window requests the frame's ticks made, on the real
     /// window. Between frames: after the present, before the next is asked
-    /// for.
+    /// for — and before the frame's input ends, which says whether it saw a
+    /// gesture.
     pub(super) fn apply_game_window(&mut self) {
         let Some(window) = self.window.clone() else {
             return;
@@ -171,22 +223,27 @@ impl App {
             window: &window,
             renderer: self.renderer.as_mut(),
         };
-        carry_out(&mut self.game_window, self.ui.is_some(), &mut seam);
+        let gesture = self.input.saw_gesture();
+        carry_out(&mut self.game_window, self.ui.is_some(), gesture, &mut seam);
     }
 
     /// What the frame's ticks asked of the window, done through `seam` —
-    /// or, in the editor, whose window it is not, dropped.
+    /// or, in the editor, whose window it is not, dropped, but for the
+    /// cursor the game view was handed. Before the frame's input ends: a
+    /// page locks the pointer only in a frame with a gesture.
     pub(super) fn carry_out_window_requests(&mut self, seam: &mut dyn WindowSeam) {
-        carry_out(&mut self.game_window, self.ui.is_some(), seam);
+        let gesture = self.input.saw_gesture();
+        carry_out(&mut self.game_window, self.ui.is_some(), gesture, seam);
     }
 }
 
-fn carry_out(game_window: &mut GameWindow, editor: bool, seam: &mut dyn WindowSeam) {
+fn carry_out(game_window: &mut GameWindow, editor: bool, gesture: bool, seam: &mut dyn WindowSeam) {
     if editor {
         game_window.drop_requests();
     } else {
         game_window.apply(seam);
     }
+    game_window.apply_cursor(editor, gesture, seam);
 }
 
 #[cfg(test)]

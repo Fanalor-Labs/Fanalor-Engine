@@ -22,6 +22,9 @@ pub enum BindingKind {
     Gamepad,
     /// A part of a touch screen.
     Touch,
+    /// A direction of the mouse's motion: a look action's mouse axis,
+    /// kept apart from its key so assigning one leaves the other.
+    MouseMotion,
 }
 
 impl Binding {
@@ -31,6 +34,7 @@ impl Binding {
             Self::Key(_) | Self::Mouse(_) => BindingKind::KeyboardMouse,
             Self::Pad(_) | Self::PadAxis(..) => BindingKind::Gamepad,
             Self::Touch(..) => BindingKind::Touch,
+            Self::MouseMotion { .. } => BindingKind::MouseMotion,
         }
     }
 }

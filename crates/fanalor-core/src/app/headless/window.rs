@@ -1,10 +1,10 @@
 //! The window a headless session pretends to have: it grants every request
-//! as a desktop window would, so a game that asks for fullscreen and reads
-//! it back runs headless as it does shipped. No monitors, so exclusive is
-//! borderless.
+//! as a desktop window would, so a game that asks for fullscreen or a locked
+//! cursor and reads it back runs headless as it does shipped. No monitors,
+//! so exclusive is borderless.
 
 use crate::window::seam::{Abilities, Shown, WindowSeam};
-use crate::window::{Fullscreen, Monitor};
+use crate::window::{CursorGrab, Fullscreen, Monitor};
 
 /// A window that is only its state.
 #[derive(Debug, Clone, Copy)]
@@ -53,4 +53,10 @@ impl WindowSeam for PretendWindow {
     fn set_vsync(&mut self, on: bool) {
         self.shown.vsync = on;
     }
+
+    fn set_cursor_grab(&mut self, grab: CursorGrab) -> CursorGrab {
+        grab
+    }
+
+    fn set_cursor_visible(&mut self, _visible: bool) {}
 }

@@ -118,3 +118,33 @@ fn save_writes_a_file_load_reads_back() {
         "no temporary left"
     );
 }
+
+#[test]
+fn a_mouse_axis_reads_from_a_file_and_a_bad_scale_is_refused() {
+    use crate::input::binding::Direction;
+    use crate::input::MouseAxis;
+    let text = r#"(version: 1, actions: {
+        "look_up": (bindings: [MouseMotion(axis: Y, direction: Positive, scale: 0.002)]),
+    })"#;
+    let map = ActionMap::from_ron(text, Path::new("x")).expect("parses");
+    assert_eq!(
+        map.bindings("look_up"),
+        &[Binding::MouseMotion {
+            axis: MouseAxis::Y,
+            direction: Direction::Positive,
+            scale: 0.002,
+        }]
+    );
+    let again = ActionMap::from_ron(&map.to_ron().expect("writes"), Path::new("y"));
+    assert_eq!(again.expect("reads back"), map, "the scale to the bit");
+    for scale in ["0.0", "-0.5", "inf", "NaN"] {
+        let text = text.replace("0.002", scale);
+        assert!(
+            matches!(
+                ActionMap::from_ron(&text, Path::new("x")),
+                Err(MapError::BadMotionScale { ref action, .. }) if action == "look_up"
+            ),
+            "scale {scale}"
+        );
+    }
+}

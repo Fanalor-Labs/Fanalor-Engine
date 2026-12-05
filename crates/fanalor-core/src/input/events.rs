@@ -3,7 +3,7 @@
 //! without a window.
 
 use fanalor_render::glam::Vec2;
-use winit::event::{ElementState, Ime, MouseScrollDelta, WindowEvent};
+use winit::event::{DeviceEvent, ElementState, Ime, MouseScrollDelta, WindowEvent};
 use winit::keyboard::PhysicalKey;
 
 use super::{Input, TouchPhase};
@@ -65,6 +65,15 @@ impl Input {
             WindowEvent::Focused(false) => self.on_focus_lost(),
             WindowEvent::Focused(true) => self.on_focus_gained(),
             _ => {}
+        }
+    }
+
+    /// Folds one winit device event into the state: the mouse's raw motion.
+    /// The rest — raw keys and buttons, which the window's events already
+    /// report — is ignored.
+    pub fn process_device_event(&mut self, event: &DeviceEvent) {
+        if let DeviceEvent::MouseMotion { delta: (x, y) } = event {
+            self.on_mouse_motion(Vec2::new(*x as f32, *y as f32));
         }
     }
 }

@@ -5,6 +5,7 @@ mod audio;
 mod builder;
 mod bus_layout;
 mod camera_rig;
+mod cursor;
 pub(crate) mod draw;
 mod framing;
 mod gamepads;

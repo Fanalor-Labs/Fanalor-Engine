@@ -90,6 +90,13 @@ pub enum MapError {
     /// The player's own file could not be reached: no folder, a name
     /// refused, a read or write that failed.
     Storage(crate::saves::SaveError),
+    /// A mouse motion binding's scale is not finite and above zero.
+    BadMotionScale {
+        /// The file involved.
+        path: PathBuf,
+        /// The action it is bound to.
+        action: String,
+    },
 }
 
 impl fmt::Display for MapError {
@@ -109,6 +116,12 @@ impl fmt::Display for MapError {
                 write!(f, "{} names an action with an empty name", path.display())
             }
             Self::Storage(source) => write!(f, "the player's controls: {source}"),
+            Self::BadMotionScale { path, action } => write!(
+                f,
+                "{} binds `{action}` to the mouse's motion with a scale that is not a \
+                 number above zero",
+                path.display()
+            ),
         }
     }
 }
@@ -120,7 +133,9 @@ impl std::error::Error for MapError {
             Self::Parse { source, .. } => Some(source),
             Self::Serialize(source) => Some(source),
             Self::Storage(source) => Some(source),
-            Self::UnsupportedVersion { .. } | Self::EmptyActionName { .. } => None,
+            Self::UnsupportedVersion { .. }
+            | Self::EmptyActionName { .. }
+            | Self::BadMotionScale { .. } => None,
         }
     }
 }
@@ -149,6 +164,17 @@ impl ActionMap {
         if map.actions.keys().any(|name| name.trim().is_empty()) {
             return Err(MapError::EmptyActionName {
                 path: path.to_path_buf(),
+            });
+        }
+        let bad_scale = |b: &Binding| matches!(b, Binding::MouseMotion { scale, .. } if !(scale.is_finite() && *scale > 0.0));
+        if let Some((name, _)) = map
+            .actions
+            .iter()
+            .find(|(_, action)| action.bindings.iter().any(bad_scale))
+        {
+            return Err(MapError::BadMotionScale {
+                path: path.to_path_buf(),
+                action: name.clone(),
             });
         }
         Ok(map)

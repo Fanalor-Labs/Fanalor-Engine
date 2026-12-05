@@ -180,7 +180,9 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
                 return Err("input reaches a running game: play first".into());
             }
             if !frame.hold_action(action, (*frames).clamp(1, 6000)) {
-                return Err(format!("the input map has no binding for {action:?}"));
+                return Err(format!(
+                    "the input map has no binding that can be held for {action:?}"
+                ));
             }
             Ok(json!({ "holding": action, "frames": frames }))
         }

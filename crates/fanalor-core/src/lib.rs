@@ -31,13 +31,13 @@ pub use app::{
 };
 pub use game::Game;
 pub use input::{
-    ActionMap, ActionState, Binding, Direction, Input, MouseButton, PadAxis, PadButton,
+    ActionMap, ActionState, Binding, Direction, Input, MouseAxis, MouseButton, PadAxis, PadButton,
 };
 pub use saves::{SaveError, Saves};
 pub use start::when_assets_ready;
 pub use time::{Clock, Timestep};
 pub use ui::EguiLayer;
-pub use window::{Fullscreen, GameWindow, Monitor, VideoMode, WindowConfig};
+pub use window::{CursorGrab, Fullscreen, GameWindow, Monitor, VideoMode, WindowConfig};
 
 // Re-exported so downstream crates can name keys without adding their own
 // `winit` dependency — the same reason `fanalor-render` re-exports `wgpu`.

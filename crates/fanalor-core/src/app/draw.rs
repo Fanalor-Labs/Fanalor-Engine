@@ -238,6 +238,7 @@ impl App {
             actions: &self.actions,
             held_actions: &mut self.held_actions,
             window: &mut self.window_requests,
+            game_window: &mut self.game_window,
             registry: &mut self.registry,
             game: &mut self.game,
             net: &mut self.net,

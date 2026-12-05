@@ -11,6 +11,9 @@
 //! would be untestable. Splitting them also leaves room for a second input
 //! source later.
 //!
+//! The mouse's raw motion is kept apart from the cursor's movement
+//! (`input/motion.rs`), and a look action reads it as a rate.
+//!
 //! Named actions sit on top: an [`ActionMap`] says which controls drive
 //! "jump", and [`Input::action`] answers for the action rather than the key.
 //! The raw reads stay — an editor shortcut is a key, not an action.
@@ -21,6 +24,7 @@ pub mod drive;
 mod events;
 mod label;
 pub mod map;
+mod motion;
 pub mod pads;
 pub mod player;
 mod query;
@@ -34,8 +38,9 @@ use std::collections::HashSet;
 
 pub use action::ActionState;
 pub use binding::{Binding, Direction, PadAxis, PadButton, TouchDir, TouchZone};
-pub use drive::{drive_action, HeldActions};
+pub use drive::{drivable_binding, drive_action, HeldActions};
 pub use map::{Action, ActionMap, MapError};
+pub use motion::MouseAxis;
 pub use player::PLAYER_CONTROLS;
 pub use rebinding::BindingKind;
 pub use touch::{Touch, TouchPhase};
@@ -67,6 +72,11 @@ pub struct Input {
     last_cursor: Option<Vec2>,
     mouse_delta: Vec2,
     scroll_delta: f32,
+    /// The mouse's raw motion this frame, apart from the cursor's; see
+    /// `input/motion.rs`.
+    mouse_motion: Vec2,
+    /// The frame's length in seconds, which turns the motion into a rate.
+    frame_seconds: f32,
 
     /// Every gamepad, merged: one player, any pad.
     pads: pads::Pads,
@@ -236,6 +246,7 @@ impl Input {
         self.buttons_released.clear();
         self.mouse_delta = Vec2::ZERO;
         self.scroll_delta = 0.0;
+        self.mouse_motion = Vec2::ZERO;
         self.pads.end_frame();
         self.typing.end_frame();
         self.touches.end_frame();

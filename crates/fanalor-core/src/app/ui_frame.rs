@@ -19,6 +19,7 @@ use super::window_requests::WindowRequests;
 use crate::ui::TextureId;
 
 mod assets;
+mod cursor;
 mod previews;
 mod resolve;
 mod simulation;
@@ -134,6 +135,9 @@ pub struct UiFrame<'a> {
     pub(super) held_actions: &'a mut crate::input::HeldActions,
     /// The title and close the UI asks for; see `ui_frame/window.rs`.
     pub(super) window: &'a mut WindowRequests,
+    /// The game's window, for the cursor it asks for and the game view
+    /// hands it; see `ui_frame/cursor.rs`.
+    pub(super) game_window: &'a mut crate::window::GameWindow,
     /// The components ticks spawn prefabs and load scenes with. A game the
     /// editor loads registers its own here, as `with_game` does.
     pub registry: &'a mut fanalor_scene::ComponentRegistry,
@@ -172,10 +176,11 @@ impl<'a> UiFrame<'a> {
     }
 
     /// Holds the game's `action` for the next `frames` frames, through its
-    /// first binding, as a player would. `false` for an action the input map
-    /// does not bind.
+    /// first binding that can be held, as a player would. `false` for an
+    /// action the input map does not bind, or binds only to the mouse's
+    /// motion.
     pub fn hold_action(&mut self, action: &str, frames: u32) -> bool {
-        if self.actions.bindings(action).is_empty() {
+        if crate::input::drivable_binding(self.actions, action).is_none() {
             return false;
         }
         self.held_actions.hold(action, frames);
