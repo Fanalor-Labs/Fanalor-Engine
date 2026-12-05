@@ -49,6 +49,15 @@ pub(super) fn fingerprint() -> u64 {
     component::<fanalor_scene::PrefabInstance>(&mut hasher);
     component::<fanalor_scene::PrefabPart>(&mut hasher);
     component::<fanalor_scene::Tilemap>(&mut hasher);
+    // Pose interpolation: a game marks what its fixed tick moves, and its
+    // `reset_interpolation` writes the ticks the host remembers.
+    component::<fanalor_scene::InterpolatedPose>(&mut hasher);
+    component::<fanalor_scene::physics_interpolation::TickPoses<fanalor_scene::Transform2D>>(
+        &mut hasher,
+    );
+    component::<fanalor_scene::physics_interpolation::TickPoses<fanalor_scene::Transform3D>>(
+        &mut hasher,
+    );
     // Replication: a game marks its entities and hands the host its config.
     component::<fanalor_scene::Replicated>(&mut hasher);
     component::<fanalor_replication::NetOwner>(&mut hasher);

@@ -8,18 +8,19 @@ use std::path::Path;
 ///
 /// ```ron
 /// (version: 1, msaa: 4, shadow_resolution: 2048, radiance_size: Some(256),
-///  light_units: Physical)
+///  light_units: Physical, physics_interpolation: true)
 /// ```
 ///
 /// A convention beside `default.input.ron` and `default.layers.ron`, edited
-/// in the editor's Project Settings. Missing means the defaults. Read only
-/// once a frame draws a 3D camera: a 2D game never opens it.
+/// in the editor's Project Settings. Missing means the defaults. Read at
+/// startup for `physics_interpolation`, which 2D games have too, and by
+/// the first frame that draws a 3D camera for the rest.
 pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
 /// The format version this build reads. `shadow_resolution` (stage 140),
-/// `radiance_size` (stage 141) and `light_units` (stage 142) came with
-/// defaults, so a file written
-/// before them reads as it did: no new version.
+/// `radiance_size` (stage 141), `light_units` (stage 142) and
+/// `physics_interpolation` (stage 150) came with defaults, so a file
+/// written before them reads as it did: no new version.
 const VERSION: u32 = 1;
 
 /// The shadow map sides a project may ask for: powers of two from 256 to
@@ -48,6 +49,11 @@ pub struct RenderSettings {
     /// is read: `Simple`, the default, or `Physical`. Never what a light
     /// stores.
     pub light_units: fanalor_scene::LightUnits,
+    /// Whether bodies, characters and `InterpolatedPose` entities, 2D and
+    /// 3D, are drawn between their last two fixed ticks
+    /// (`fanalor_scene::physics_interpolation`): off, the default, draws
+    /// each at its last tick's pose, as 0.4 did.
+    pub physics_interpolation: bool,
 }
 
 impl Default for RenderSettings {
@@ -57,6 +63,7 @@ impl Default for RenderSettings {
             shadow_resolution: 2048,
             radiance_size: None,
             light_units: fanalor_scene::LightUnits::Simple,
+            physics_interpolation: false,
         }
     }
 }
@@ -73,6 +80,8 @@ struct RenderFile {
     radiance_size: Option<u32>,
     #[serde(default)]
     light_units: fanalor_scene::LightUnits,
+    #[serde(default)]
+    physics_interpolation: bool,
 }
 
 fn default_msaa() -> u32 {
@@ -125,6 +134,7 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
         shadow_resolution: shadows,
         radiance_size: file.radiance_size,
         light_units: file.light_units,
+        physics_interpolation: file.physics_interpolation,
     })
 }
 
@@ -187,9 +197,17 @@ mod tests {
             })
         );
         assert_eq!(
+            parse_render_settings("(version: 1, physics_interpolation: true)"),
+            Ok(RenderSettings {
+                physics_interpolation: true,
+                ..RenderSettings::default()
+            })
+        );
+        assert_eq!(
             parse_render_settings("(version: 1)"),
             Ok(RenderSettings::default())
         );
+        assert!(!RenderSettings::default().physics_interpolation);
         assert_eq!(RenderSettings::default().msaa, 4);
         let root = fanalor_testkit::scratch_root();
         assert_eq!(read_render_settings(&root), RenderSettings::default());
@@ -224,6 +242,10 @@ mod tests {
             ("(version: 1, radiance_size: Some(16))", "radiance_size 16"),
             (
                 "(version: 1, light_units: Lux)",
+                "not a render settings file",
+            ),
+            (
+                "(version: 1, physics_interpolation: 1)",
                 "not a render settings file",
             ),
             (
