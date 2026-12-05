@@ -17,6 +17,7 @@ mod install;
 mod label;
 mod outline;
 mod prepare;
+mod skins;
 #[cfg(test)]
 mod tests;
 
@@ -31,6 +32,7 @@ pub use asset::{ModelAsset, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks
 pub use import::{ModelColliders, ModelImport, MAX_IMPORT_BYTES};
 pub use label::ModelLabel;
 pub use outline::read_outline;
+pub use skins::read_skins;
 
 use crate::handle::Handle;
 use crate::path::AssetPath;
