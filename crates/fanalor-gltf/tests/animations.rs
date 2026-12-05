@@ -180,3 +180,75 @@ fn times_that_go_back_lose_their_channel() {
     assert_eq!(file.animations[0].name, None);
     assert!(file.warnings[0].contains("go back"), "{:?}", file.warnings);
 }
+
+#[test]
+fn a_channel_on_a_node_the_file_has_not_is_left_out_not_panicked_on() {
+    let mut builder = rotating_cube();
+    let times = builder.add_scalars(&[0.0, 1.0]);
+    let values = builder.add_vec3(&[[0.0; 3], [1.0; 3]]);
+    builder.add_animation_json(format!(
+        r#"{{"name":"Stray","samplers":[{{"input":{times},"output":{values}}}],
+          "channels":[
+            {{"sampler":0,"target":{{"node":99,"path":"scale"}}}},
+            {{"sampler":0,"target":{{"node":1,"path":"scale"}}}}]}}"#
+    ));
+    let bytes = builder.to_gltf();
+    let file = read(bytes.as_bytes()).expect("read, the stray channel left out");
+    let stray = &file.animations[1];
+    assert_eq!(stray.channels.len(), 1);
+    assert_eq!(stray.channels[0].node, 1);
+    assert_eq!(file.warnings.len(), 1, "{:?}", file.warnings);
+    assert!(
+        file.warnings[0].contains("no such node") && file.warnings[0].ends_with("(1×)"),
+        "{:?}",
+        file.warnings
+    );
+    let model = parse(bytes.as_bytes(), &Limits::DEFAULT, &mut no_files).expect("meshes read");
+    assert_eq!(model.meshes.len(), 1);
+}
+
+#[test]
+fn values_that_are_not_finite_lose_their_channel() {
+    let mut builder = GltfBuilder::new();
+    builder.add_node_json(r#"{"name":"A"}"#);
+    let times = builder.add_scalars(&[0.0, 1.0]);
+    let nan = builder.add_vec3(&[[0.0; 3], [f32::NAN, 0.0, 0.0]]);
+    let inf = builder.add_vec4(&[[0.0, 0.0, 0.0, 1.0], [0.0, f32::INFINITY, 0.0, 1.0]]);
+    let fine = builder.add_vec3(&[[0.0; 3], [1.0; 3]]);
+    builder.add_animation_json(format!(
+        r#"{{"samplers":[
+            {{"input":{times},"output":{nan}}},
+            {{"input":{times},"output":{inf},"interpolation":"STEP"}},
+            {{"input":{times},"output":{fine}}}],
+          "channels":[
+            {{"sampler":0,"target":{{"node":0,"path":"scale"}}}},
+            {{"sampler":1,"target":{{"node":0,"path":"rotation"}}}},
+            {{"sampler":2,"target":{{"node":0,"path":"translation"}}}}]}}"#
+    ));
+    let file = read(builder.to_gltf().as_bytes()).expect("read");
+    let channels = &file.animations[0].channels;
+    assert_eq!(channels.len(), 1, "the finite one");
+    assert_eq!(channels[0].target, ChannelTarget::Translation);
+    assert_eq!(file.warnings.len(), 1, "{:?}", file.warnings);
+    assert!(
+        file.warnings[0].contains("not finite") && file.warnings[0].ends_with("(2×)"),
+        "{:?}",
+        file.warnings
+    );
+}
+
+#[test]
+fn a_key_time_said_twice_loses_its_channel() {
+    // glTF's times strictly increase: two keys at one time is no curve.
+    let mut builder = GltfBuilder::new();
+    builder.add_node_json(r#"{"name":"A"}"#);
+    let times = builder.add_scalars(&[0.0, 1.0, 1.0]);
+    let values = builder.add_vec3(&[[0.0; 3], [1.0; 3], [2.0; 3]]);
+    builder.add_animation_json(format!(
+        r#"{{"samplers":[{{"input":{times},"output":{values}}}],
+          "channels":[{{"sampler":0,"target":{{"node":0,"path":"scale"}}}}]}}"#
+    ));
+    let file = read(builder.to_gltf().as_bytes()).expect("read");
+    assert!(file.animations[0].channels.is_empty());
+    assert!(file.warnings[0].contains("go back"), "{:?}", file.warnings);
+}

@@ -49,7 +49,7 @@ pub type Fetch<'a> = dyn FnMut(&str, usize) -> Result<Vec<u8>, String> + 'a;
 /// relative path ([`ImageSource::Relative`](crate::ImageSource)), so the
 /// caller loads it as any texture and two models naming one PNG share it.
 pub fn parse(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Model, GltfError> {
-    let (document, blob, _) = read_document(bytes, limits)?;
+    let Opened { document, blob, .. } = read_document(bytes, limits)?;
     let mut budget = Budget::new(limits);
     let buffers = buffers::read(&document, blob, limits, &mut budget, fetch)?;
     let mut warnings = Warnings::default();
@@ -83,19 +83,23 @@ pub fn parse(bytes: &[u8], limits: &Limits, fetch: &mut Fetch<'_>) -> Result<Mod
 /// refused here for the same reason, and an accessor a channel names that
 /// cannot be read, or keys past [`Limits::animation_keys`], refuse it too.
 /// A channel this engine does not animate — on morph target weights, a
-/// target or interpolation it does not read (`KHR_animation_pointer`),
-/// times and values that do not pair up, times that go back — is left out
-/// and counted in [`AnimationFile::warnings`], once per kind.
+/// target or interpolation it does not read (`KHR_animation_pointer`), a
+/// node or sampler the file does not have, times and values that do not
+/// pair up, times that go back or repeat, values that are not finite — is
+/// left out and counted in [`AnimationFile::warnings`], once per kind.
 pub fn animations(
     bytes: &[u8],
     limits: &Limits,
     fetch: &mut Fetch<'_>,
 ) -> Result<AnimationFile, GltfError> {
-    let (document, blob, unknown) = read_document(bytes, limits)?;
+    let Opened {
+        document,
+        blob,
+        stripped: mut skipped,
+    } = read_document(bytes, limits)?;
     let outline = outline::of(&document, limits)?;
     let mut budget = Budget::new(limits);
     let buffers = buffers::read(&document, blob, limits, &mut budget, fetch)?;
-    let mut skipped = vec![animation::Skipped::UnknownTarget; unknown];
     let animations = animation::read_all(&document, &buffers, limits, &mut budget, &mut skipped)?;
     skipped.sort();
     let mut warnings = Vec::new();
@@ -116,12 +120,8 @@ pub fn animations(
 /// The front half [`parse`], [`outline`] and [`animations`] share: the
 /// file's size, its GLB header and JSON length checked, the JSON read, its
 /// required extensions refused by name, its animation channels this engine
-/// cannot read taken out (counted: the third answer), validated, and its
-/// counts capped. Answers the document and a `.glb`'s binary chunk.
-fn read_document(
-    bytes: &[u8],
-    limits: &Limits,
-) -> Result<(Document, Option<Vec<u8>>, usize), GltfError> {
+/// cannot read taken out (counted), validated, and its counts capped.
+fn read_document(bytes: &[u8], limits: &Limits) -> Result<Opened, GltfError> {
     if bytes.len() > limits.file_bytes {
         return Err(GltfError::OverCap {
             what: "the file".to_owned(),
@@ -136,10 +136,24 @@ fn read_document(
     refuse_required_extensions(&gltf)?;
     let Gltf { document, blob } = gltf;
     let mut json = document.into_json();
-    let unknown = animation::strip_unknown_channels(&mut json);
+    let stripped = animation::strip_channels(&mut json);
     let document = Document::from_json(json).map_err(malformed)?;
     check_counts(&document, limits)?;
-    Ok((document, blob, unknown))
+    Ok(Opened {
+        document,
+        blob,
+        stripped,
+    })
+}
+
+/// A file [`read_document`] opened.
+struct Opened {
+    /// The validated document.
+    document: Document,
+    /// A `.glb`'s binary chunk.
+    blob: Option<Vec<u8>>,
+    /// The animation channels taken out before validation.
+    stripped: Vec<animation::Skipped>,
 }
 
 fn malformed(e: gltf::Error) -> GltfError {

@@ -23,8 +23,16 @@ pub(crate) enum Skipped {
     /// Times and values that do not pair up: a cubic channel without three
     /// values a key, or a count that differs.
     Mismatched,
-    /// Times that are not finite, or go back.
+    /// Times that are not finite, or go back, or repeat (glTF's times
+    /// strictly increase).
     BadTimes,
+    /// Values that are not finite: a NaN or an infinity in a key.
+    NotFinite,
+    /// A target node, or a sampler, the file does not have. Neither is
+    /// checked by `gltf-json`'s validation for a channel's target, and
+    /// `gltf`'s `Target::node` unwraps the lookup — so such a channel is
+    /// taken out of the JSON before anything reads it.
+    NoSuchIndex,
 }
 
 impl Skipped {
@@ -42,7 +50,11 @@ impl Skipped {
                 "animation channels whose times and values do not pair up are left out"
             }
             Self::BadTimes => {
-                "animation channels whose times are not finite or go back are left out"
+                "animation channels whose times are not finite, go back or repeat are left out"
+            }
+            Self::NotFinite => "animation channels whose values are not finite are left out",
+            Self::NoSuchIndex => {
+                "animation channels on no such node, or with no such sampler, are left out"
             }
         }
     }
@@ -112,12 +124,18 @@ pub(super) fn read_all(
                 skipped.push(Skipped::Mismatched);
                 continue;
             }
-            let increasing = times.windows(2).all(|w| w[0] <= w[1]);
+            let increasing = times.windows(2).all(|w| w[0] < w[1]);
             if !increasing || times.iter().any(|t| !t.is_finite()) {
                 skipped.push(Skipped::BadTimes);
                 continue;
             }
+            if values.iter().flatten().any(|v| !v.is_finite()) {
+                skipped.push(Skipped::NotFinite);
+                continue;
+            }
             channels.push(Channel {
+                // In range: `strip_channels` took out every channel whose
+                // node the file has not, before the document was made.
                 node: channel.target().node().index(),
                 target,
                 interpolation,
@@ -133,26 +151,41 @@ pub(super) fn read_all(
     Ok(animations)
 }
 
-/// Takes out of `root` every channel whose target path or sampler
-/// interpolation `gltf-json` read as invalid, before the document is
-/// validated — which would refuse the whole file, meshes and all, for one
-/// channel this engine does not read. Answers how many it took. A sampler
-/// left with an invalid interpolation is then named by no channel, and is
-/// made `STEP` so validation passes it.
-pub(super) fn strip_unknown_channels(root: &mut gltf::json::Root) -> usize {
+/// Takes out of `root`, before the document is made, every channel no
+/// reader may touch, and answers what it took:
+///
+/// - a target node or a sampler the file does not have
+///   ([`Skipped::NoSuchIndex`]): `gltf-json` never validates a channel's
+///   target, and `gltf`'s `Target::node` unwraps it — a stray index would
+///   panic the reader, not refuse the file;
+/// - a target path or sampler interpolation `gltf-json` read as invalid
+///   ([`Skipped::UnknownTarget`]): validation would refuse the whole file,
+///   meshes and all, for one channel this engine does not read. A sampler
+///   left with an invalid interpolation is then named by no channel, and is
+///   made `STEP` so validation passes it.
+pub(super) fn strip_channels(root: &mut gltf::json::Root) -> Vec<Skipped> {
     use gltf::json::validation::Checked;
-    let mut stripped = 0;
+    let mut stripped = Vec::new();
+    let nodes = root.nodes.len();
     for animation in &mut root.animations {
         let samplers = &animation.samplers;
-        let before = animation.channels.len();
         animation.channels.retain(|channel| {
+            let Some(sampler) = samplers.get(channel.sampler.value()) else {
+                stripped.push(Skipped::NoSuchIndex);
+                return false;
+            };
+            if channel.target.node.value() >= nodes {
+                stripped.push(Skipped::NoSuchIndex);
+                return false;
+            }
             let known_path = matches!(channel.target.path, Checked::Valid(_));
-            let known_interpolation = samplers
-                .get(channel.sampler.value())
-                .is_none_or(|s| matches!(s.interpolation, Checked::Valid(_)));
-            known_path && known_interpolation
+            let known_interpolation = matches!(sampler.interpolation, Checked::Valid(_));
+            if !(known_path && known_interpolation) {
+                stripped.push(Skipped::UnknownTarget);
+                return false;
+            }
+            true
         });
-        stripped += before - animation.channels.len();
         for sampler in &mut animation.samplers {
             if matches!(sampler.interpolation, Checked::Invalid) {
                 sampler.interpolation = Checked::Valid(GltfInterpolation::Step);

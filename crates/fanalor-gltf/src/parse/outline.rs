@@ -7,7 +7,7 @@ use std::ops::Range;
 use gltf::mesh::Mode;
 use gltf::Semantic;
 
-use super::{read_document, scene};
+use super::{read_document, scene, Opened};
 use crate::error::GltfError;
 use crate::limits::Limits;
 use crate::model::{MeshOutline, Outline, PrimitiveOutline};
@@ -27,7 +27,7 @@ use crate::warnings::Warnings;
 /// `bytes` may be a whole file or, for a `.glb`, its JSON chunk alone
 /// ([`glb_json_range`]): the outline reads nothing else.
 pub fn outline(bytes: &[u8], limits: &Limits) -> Result<Outline, GltfError> {
-    let (document, _blob, _) = read_document(bytes, limits)?;
+    let Opened { document, .. } = read_document(bytes, limits)?;
     of(&document, limits)
 }
 
