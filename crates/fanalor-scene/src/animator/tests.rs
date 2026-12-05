@@ -100,6 +100,7 @@ impl Rig {
 
 mod crossfade;
 mod layers;
+mod three_d;
 mod tree;
 
 #[test]
