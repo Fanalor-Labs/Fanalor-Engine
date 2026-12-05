@@ -79,6 +79,8 @@ impl App {
 }
 
 #[cfg(test)]
+mod character_tests;
+#[cfg(test)]
 mod setting_tests;
 #[cfg(test)]
 mod tests;

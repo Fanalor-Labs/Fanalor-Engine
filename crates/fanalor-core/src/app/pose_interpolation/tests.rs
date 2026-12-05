@@ -251,8 +251,13 @@ fn a_camera_follows_the_drawn_pose() {
     follow.smoothing = 0.0;
     app.world.insert(camera, follow);
     let followed = run(&mut app, 2 * 144, |app| true_x(app, camera));
-    // A frame behind the ball as drawn, as it was a frame behind the tick.
     assert_even(&spacing(&followed[6..]), "the camera");
+    // The rigs run after the blend: on the ball as drawn this frame, not
+    // the last (stage 152).
+    for _ in 0..10 {
+        app.advance(FRAME);
+        assert!((true_x(&app, camera) - drawn_x(&app, ball)).abs() < 1e-5);
+    }
 }
 
 #[test]
