@@ -309,7 +309,87 @@ moves it or what it rests on, gives it a velocity, changes its colliders
 or its `RigidBody3D`, or moves a collider into it: a settled pile costs
 almost nothing. `can_sleep: false` on a `RigidBody3D` keeps it awake.
 
-Not yet in 3D: queries, continuous collision, characters and joints.
+### Characters in 3D
+
+`CharacterBody3D` is `CharacterBody2D` in three dimensions, with the same
+fields: put it on an entity with a convex `Collider3D` — a capsule,
+usually — and no `RigidBody3D`, and move it with
+`fanalor_physics3d::move_and_slide` from `fixed_update`, falling by
+`tick.gravity_3d`. It walks up a ledge as high as `step_height` (0.35 m),
+stands on slopes up to `floor_max_angle` (45°) and slides off steeper
+ones, keeps to a floor it walks down (`snap`), pushes crates with
+`push_force`, and rides a moving or turning platform however the platform
+is moved. Up is +Y.
+
+```rust
+use fanalor_physics3d::move_and_slide;
+use fanalor_render::glam::{Vec2, Vec3};
+use fanalor_scene::{CameraFollow3D, CharacterBody3D};
+
+// fixed_update: walk where the camera faces, level, and fall.
+let (forward, right) = tick
+    .world
+    .get::<CameraFollow3D>(camera)
+    .map_or((Vec3::NEG_Z, Vec3::X), |rig| rig.flat_basis());
+let stick = Vec2::new(
+    tick.input.action_axis("move_left", "move_right"),
+    tick.input.action_axis("move_back", "move_forward"),
+);
+let walk = (forward * stick.y + right * stick.x) * 4.0;
+velocity.x = walk.x;
+velocity.z = walk.z;
+velocity += tick.gravity_3d * tick.delta;
+if let Some(slide) = move_and_slide(tick.world, tick.physics_3d, player, velocity, tick.delta) {
+    velocity = slide.velocity;
+}
+let grounded = tick
+    .world
+    .get::<CharacterBody3D>(player)
+    .is_some_and(|body| body.is_on_floor());
+```
+
+The character's model goes under it, as a child: it follows, and its
+colliders — a model imported with `colliders: Convex` — are the
+character's own, never in its way. The capsule does not turn: turn the
+model instead, in `update`, once a frame, where the camera's look is read
+(chapter 13, *A third-person camera*). A character is drawn between its
+ticks like a body (*Smooth motion*, below), and it is a root: it cannot be
+a child.
+
+### Queries in 3D
+
+`fanalor_physics3d::query3d` asks the 3D world a question without
+stepping it, with the same `QueryFilter` as 2D:
+
+```rust
+use fanalor_physics3d::{query3d, QueryFilter};
+use fanalor_scene::{ColliderShape3D, Transform3D};
+
+// The first thing 50 m ahead, not the player's own colliders.
+let filter = QueryFilter::new().excluding(player);
+if let Some(hit) = query3d::ray(tick.world, tick.physics_3d, eye, ahead, 50.0, filter) {
+    log::info!("{:?} at {} m, facing {}", hit.body, hit.distance, hit.normal);
+}
+// A ball thrown along `throw`: where it would first touch something.
+let ball = ColliderShape3D::Sphere { radius: 0.2 };
+let hit = query3d::shape_cast(tick.world, tick.physics_3d, &ball, &start, throw, filter);
+// Everything inside a box.
+let inside = query3d::overlap(tick.world, tick.physics_3d, &box_shape, &at, QueryFilter::new());
+```
+
+A hit names the collider (`entity`) and what it moves with (`body`);
+excluding a body excludes all its colliders. Sensors are left out unless
+the filter asks for them (`with_sensors`).
+
+### Fast bodies
+
+A body that would cross more than its own thickness in one tick is caught
+before it goes through: a ball at 300 m/s stops at a 5 cm wall. It is on
+by default and costs nothing for bodies moving at ordinary speeds;
+`SolverParams::continuous` turns it off. It sweeps against static
+colliders; two fast bodies meeting rely on the ordinary contacts.
+
+Not yet in 3D: joints.
 
 ## Smooth motion
 
@@ -323,10 +403,11 @@ following it makes that plain. Turn on interpolation in
 (version: 1, physics_interpolation: true)
 ```
 
-Every `RigidBody2D`, `CharacterBody2D` and `RigidBody3D` is then drawn
+Every `RigidBody2D`, `CharacterBody2D`, `RigidBody3D` and `CharacterBody3D` is then drawn
 between its last two ticks, a tick behind and evenly spaced, in both
 dimensions; so is everything parented under one, and a camera riding one
-or following it with `CameraFollow2D`. The transform itself keeps the
+or following it with `CameraFollow2D` or `CameraFollow3D`, which aim at it
+as drawn in the same frame. The transform itself keeps the
 tick's pose: your code, the physics, picking and the network read where
 the body really is.
 

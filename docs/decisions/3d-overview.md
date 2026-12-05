@@ -43,9 +43,13 @@ sensors and events; colliders from a model's import settings; the
 editor's inspector, wireframes and play-mode restore), see *A collider
 joins the nearest body above it; settled islands sleep, and events name
 bodies, not colliders* under Decisions; stage 150 — "Fixed-step pose
-interpolation, both dimensions" but its camera rig in 3D and the `--3d`
-template, see *A body is drawn between its last two ticks, and its
-transform keeps the tick* under Decisions. Everything else below is still a plan. Each stage that lands writes
+interpolation, both dimensions" but the `--3d` template, see *A body is
+drawn between its last two ticks, and its transform keeps the tick* under
+Decisions; stage 152 — queries, continuous collision, `CharacterBody3D`
+and `CameraFollow3D` (the rest of "Physics: `parry3d` geometry, our
+dynamics" but joints and rewind, and the 3D camera rig of "Fixed-step pose
+interpolation"), see *A 3D character is cast and slid as 2D's, and camera
+rigs aim at this frame's drawn pose* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -614,18 +618,29 @@ import-generated collider. So, for 3D (and now built):
   stay under the level's root. Moving a static collider's ancestor
   teleports it, as moving a static body does.
 - `must_be_root` (the renamed `takes_part_in_physics`) names a 2D body, a
-  2D collider and a `RigidBody3D`; `can_parent` refuses only those as
+  2D collider, a `RigidBody3D` and (152) a `CharacterBody3D`; `can_parent` refuses only those as
   children, and any entity may be a parent. A file that breaks the rule is
   warned about on load and left alone; the step refuses the parented body
   with every collider it has, the one on its own entity included.
-- A `CharacterBody3D` (stage 152) must join the owner walk
-  (`colliders/owner.rs`, which looks only for `RigidBody3D` today), or a
-  model under a character turns into static colliders that block its own
-  cast.
+- **A `CharacterBody3D` owns the colliders under it** (built, stage 152):
+  the owner walk (`colliders/owner.rs`) stops at one as at a
+  `RigidBody3D`, so a model under a character is the character's — an
+  immovable obstacle to the bodies the step moves, never in its own cast.
 - **2D gains the free half**: a 2D body may have non-physics children too
   (they follow; the solver does not care). 2D compound colliders are **Not
   yet** — they touch the 2D solver's gather, which this release does not
   reopen.
+
+**Queries, CCD, characters and the camera rig** — **built (stage 152)**,
+each the twin of its 2D decision (decision 152). `query3d::{ray,
+shape_cast, overlap}` share 2D's `QueryFilter`, now one type in
+`fanalor-scene`; continuous collision widens a fast collider's
+speculative margin by its travel and sweeps it against static colliders
+after the solve; `CharacterBody3D` is cast and slid by
+`move_and_slide` — steps, snaps, slopes, pushes, carried by its floor's
+pose — and faces through its model, its capsule never turning;
+`CameraFollow3D` orbits on a spring arm (`ArmCast`, `SpringArm`) or sits
+at the eyes, turned by look actions read per frame.
 
 **Versions and the gate.**
 
@@ -647,17 +662,22 @@ import-generated collider. So, for 3D (and now built):
   148's tree's 3.30–3.43 ms (sleep off; a cold first run of each was near
   4 ms). CI's `physics3d-gate` job times it on the runner, and that is the
   number that counts — see *3D bodies step through parry's manifolds and
-  our TGS Soft* and decision 149.
+  our TGS Soft* and decision 149. At 152 a single run right after the
+  release build, on a loaded machine, read 4.48 ms; alternating runs of
+  151's tree and 152's then read 3.51–3.76 and 3.61–3.94 ms, and turning
+  continuous collision off changed nothing measurable (decision 152).
 - The two physics worlds never interact. Both step in core's fixed tick,
   2D then 3D; the 3D world steps while it has bodies or a pair still
   touching, so the last body despawned still ends what it touched.
 
 ## Fixed-step pose interpolation, both dimensions
 
-**Built** (stage 150), but for `CameraFollow3D` reading the drawn pose
-(152) and the `--3d` template turning the setting on (159) — see *A body
-is drawn between its last two ticks, and its transform keeps the tick*
-under Decisions. Two things the build settled: the blend holds only while
+**Built** (stage 150), but for the `--3d` template turning the setting
+on (159) — see *A body is drawn between its last two ticks, and its
+transform keeps the tick* under Decisions. Stage 152 moved the camera rigs
+of both dimensions after the blend, so `CameraFollow2D` and
+`CameraFollow3D` aim at the target as drawn this frame, and made a
+`CharacterBody3D` interpolated as a `CharacterBody2D` is. Two things the build settled: the blend holds only while
 the transform is still the one the last step left (anything that writes
 it since is drawn where it wrote), and `InterpolatedPose` is one mark for
 both dimensions, as `Sensor` is.
