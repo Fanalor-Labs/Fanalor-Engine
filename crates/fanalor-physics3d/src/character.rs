@@ -13,13 +13,13 @@
 //! is slid down. Where two surfaces meet in a crease the move runs along
 //! the crease, and stops where there is none.
 //!
-//! A wall met on the ground is first tried as a step ([`step`]); a
+//! A wall met on the ground is first tried as a step (`step.rs`); a
 //! character that stood on a floor and is not moving up reaches down by
 //! `snap` for one afterwards; with `constant_speed_on_slopes` a walk runs
-//! along a floor covering the same ground across ([`slope`]); with a
+//! along a floor covering the same ground across (`slope.rs`); with a
 //! `push_force` the dynamic bodies it walks into are shoved once the move
-//! is over ([`push`]). Before all of it, it is carried by the floor it
-//! stood on — however far that has moved and turned since ([`carry`]).
+//! is over (`push.rs`). Before all of it, it is carried by the floor it
+//! stood on — however far that has moved and turned since (`carry.rs`).
 //!
 //! The character's colliders — the one on its entity and every one of the
 //! model under it — are an obstacle to the bodies the step moves, never to

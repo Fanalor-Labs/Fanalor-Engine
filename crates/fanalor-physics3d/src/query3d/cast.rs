@@ -173,10 +173,6 @@ struct Piece {
     depth: f32,
 }
 
-/// Where `shape` at `at`, moved by `motion`, first meets the convex
-/// `other` at `pose`: at once if it overlaps it or touches it moving in,
-/// never if it touches it moving along or away, else where parry's time of
-/// impact says.
 /// The surface normal where `shape` at `at` touches `other` (`dist` apart,
 /// below zero for an overlap), `estimate` the normal found there.
 ///
@@ -216,6 +212,10 @@ fn settled(
     }
 }
 
+/// Where `shape` at `at`, moved by `motion`, first meets the convex
+/// `other` at `pose`: at once if it overlaps it or touches it moving in,
+/// never if it touches it moving along or away, else where parry's time of
+/// impact says.
 fn piece(
     shape: &dyn Shape,
     at: &Pose,
