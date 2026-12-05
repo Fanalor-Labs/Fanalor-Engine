@@ -1,14 +1,11 @@
 use glam::{Quat, Vec3};
 
 use super::*;
-use crate::render3d::Vertex3D;
+use crate::render3d::{pick::pick_id_layout, SkinVertex3D, Vertex3D};
 
 /// What WebGL2 guarantees (`Limits::downlevel_webgl2_defaults`).
 const WEBGL2_ATTRIBUTES: usize = 16;
 const WEBGL2_STRIDE: u64 = 255;
-/// Attributes later stages add to the same draws: the skin's joints
-/// and weights (155).
-const LATER: usize = 2;
 
 #[test]
 fn the_webgl2_attribute_budget_holds() {
@@ -20,13 +17,20 @@ fn the_webgl2_attribute_budget_holds() {
     );
     let now = Vertex3D::ATTRIBUTES.len() + Instance3D::ATTRIBUTES.len();
     assert_eq!(now, 12);
+    let skinned = now + SkinVertex3D::ATTRIBUTES.len();
     assert_eq!(
-        now + LATER,
-        14,
+        skinned, 14,
         "the budget docs/decisions/3d-overview.md records"
     );
-    assert!(now + LATER <= WEBGL2_ATTRIBUTES);
-    for layout in [Vertex3D::layout(), Instance3D::layout()] {
+    // The ID pass draws a skinned mesh with its ids too: 15 of 16.
+    let picked = skinned + pick_id_layout().attributes.len();
+    assert_eq!(picked, 15);
+    assert!(picked <= WEBGL2_ATTRIBUTES);
+    for layout in [
+        Vertex3D::layout(),
+        Instance3D::layout(),
+        SkinVertex3D::layout(),
+    ] {
         assert!(
             layout.array_stride <= WEBGL2_STRIDE,
             "{}",
@@ -40,15 +44,19 @@ fn the_webgl2_attribute_budget_holds() {
         wgpu::VertexFormat::Uint32x3,
         "the light list"
     );
-    // Locations are unique across the two buffers, as one draw binds both.
+    // Locations are unique across the four buffers, as a skinned mesh's
+    // ID draw binds them all.
+    let id = pick_id_layout();
     let mut locations: Vec<u32> = Vertex3D::ATTRIBUTES
         .iter()
         .chain(&Instance3D::ATTRIBUTES)
+        .chain(&SkinVertex3D::ATTRIBUTES)
+        .chain(id.attributes)
         .map(|a| a.shader_location)
         .collect();
     locations.sort_unstable();
     locations.dedup();
-    assert_eq!(locations.len(), now);
+    assert_eq!(locations.len(), picked);
     assert!(locations.iter().all(|&l| (l as usize) < WEBGL2_ATTRIBUTES));
 }
 

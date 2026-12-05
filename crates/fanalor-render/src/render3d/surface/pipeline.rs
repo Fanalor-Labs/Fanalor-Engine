@@ -5,6 +5,7 @@ use crate::render3d::depth::{DEPTH_COMPARE, DEPTH_FORMAT};
 use crate::render3d::instance::Instance3D;
 use crate::render3d::pick::pick_id_layout;
 use crate::render3d::shadow::{SHADOW_DEPTH_COMPARE, SHADOW_FORMAT};
+use crate::render3d::skin::SkinVertex3D;
 use crate::render3d::vertex::Vertex3D;
 use crate::render3d::winding::Winding;
 
@@ -24,6 +25,21 @@ const MASK_COVERAGE_BLEND: wgpu::BlendState = wgpu::BlendState {
     },
 };
 
+/// The vertex buffers `vertex` reads, in their slots: the mesh's vertices
+/// (0) and the instances (1), the ID pass's ids next when `ids`, and a
+/// skinned mesh's [`SkinVertex3D`] stream last — slot 2, or 3 in the ID
+/// pass. [`SkinVertex3D::slot`] says the same to the draw loops.
+fn buffers(vertex: SurfaceVertex, ids: bool) -> Vec<Option<wgpu::VertexBufferLayout<'static>>> {
+    let mut out = vec![Some(Vertex3D::layout()), Some(Instance3D::layout())];
+    if ids {
+        out.push(Some(pick_id_layout()));
+    }
+    if vertex == SurfaceVertex::Skinned {
+        out.push(Some(SkinVertex3D::layout()));
+    }
+    out
+}
+
 /// The pipeline for `key` through `module`, into `format` at `samples`.
 pub(super) fn build(
     device: &wgpu::Device,
@@ -33,7 +49,6 @@ pub(super) fn build(
     samples: u32,
     key: SurfaceKey,
 ) -> wgpu::RenderPipeline {
-    let SurfaceVertex::Plain = key.vertex;
     match key.pass {
         SurfacePass::Main => {}
         SurfacePass::Shadow => return build_shadow(device, layout, module, key),
@@ -56,9 +71,9 @@ pub(super) fn build(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some("vs_main"),
+            entry_point: Some(key.vertex.entry("vs_main")),
             compilation_options: Default::default(),
-            buffers: &[Some(Vertex3D::layout()), Some(Instance3D::layout())],
+            buffers: &buffers(key.vertex, false),
         },
         fragment: Some(wgpu::FragmentState {
             module,
@@ -130,9 +145,9 @@ fn build_shadow(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some("vs_shadow"),
+            entry_point: Some(key.vertex.entry("vs_shadow")),
             compilation_options: Default::default(),
-            buffers: &[Some(Vertex3D::layout()), Some(Instance3D::layout())],
+            buffers: &buffers(key.vertex, false),
         },
         fragment,
         primitive: primitive(key),
@@ -176,13 +191,9 @@ fn build_id(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some("vs_id"),
+            entry_point: Some(key.vertex.entry("vs_id")),
             compilation_options: Default::default(),
-            buffers: &[
-                Some(Vertex3D::layout()),
-                Some(Instance3D::layout()),
-                Some(pick_id_layout()),
-            ],
+            buffers: &buffers(key.vertex, true),
         },
         fragment: Some(wgpu::FragmentState {
             module,

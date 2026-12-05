@@ -9,6 +9,7 @@ use super::instance_buffer::upload_instances;
 use super::lighting::{FrameUniform3D, Lighting3D, LightsUniform3D, Sky3D};
 use super::scene::Scene3D;
 use super::shadow::{ShadowMap3D, ShadowPass3D};
+use super::skin::JointPalettes3D;
 use super::sky::SkyPipeline;
 use super::sky_light::EnvironmentMap3D;
 use super::surface::{SurfaceBank, SurfaceLayouts};
@@ -18,9 +19,10 @@ mod draws;
 
 use draws::{draw_meshes, key, Between};
 
-/// Records a [`Scene3D`]: its shadow's cascades first ([`ShadowPass3D`]),
-/// then clears colour and depth, uploads the view, the lights and the
-/// instances, then one instanced draw per [`MeshDraw3D`], each through its
+/// Records a [`Scene3D`]: its skins' palettes uploaded and its shadow's
+/// cascades drawn first ([`ShadowPass3D`]), then clears colour and depth,
+/// uploads the view, the lights and the instances, then one instanced draw
+/// per [`MeshDraw3D`], each through its
 /// material's pipeline variant — the sky, when there is one, after the
 /// opaque and masked and before the blended, and the editor's grid after
 /// it — lit by the scene's environment map when it has one.
@@ -55,6 +57,9 @@ pub struct Pass3D {
     /// Made the first time a scene has a grid.
     grid: Option<GridPipeline>,
     instances: Option<wgpu::Buffer>,
+    /// The scene's skins, uploaded before the shadow so both passes read
+    /// them.
+    palettes: JointPalettes3D,
 }
 
 impl Pass3D {
@@ -88,6 +93,7 @@ impl Pass3D {
             sky: None,
             grid: None,
             instances: None,
+            palettes: JointPalettes3D::new("joint-palettes-3d"),
         }
     }
 
@@ -134,12 +140,14 @@ impl Pass3D {
             );
             return;
         }
+        self.palettes
+            .upload(device, queue, &self.layouts.skin, scene.skins);
         let shadow = self.shadow.record(
             device,
             queue,
             encoder,
             scene.lighting.shadow.as_ref(),
-            &scene.casters,
+            (&scene.casters, &self.palettes),
             scene.time,
         );
         let environment = scene.environment;
@@ -267,6 +275,13 @@ impl Pass3D {
             sky,
             grid: grid.and(self.grid.as_ref()),
         };
-        draw_meshes(&mut pass, &self.bank, scene, instances, &between);
+        draw_meshes(
+            &mut pass,
+            &self.bank,
+            scene,
+            instances,
+            &self.palettes,
+            &between,
+        );
     }
 }

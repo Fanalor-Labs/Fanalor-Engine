@@ -49,14 +49,31 @@ pub enum SurfacePass {
     Id,
 }
 
-/// What a surface pipeline's vertex stage reads. A mesh's own vertices
-/// and the instance's placement now; skinned meshes (155) are its later
-/// variant.
+/// What a surface pipeline's vertex stage reads: a mesh's own vertices
+/// and the instance's placement, and for a skinned mesh its joints too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SurfaceVertex {
-    /// [`Vertex3D`] and [`Instance3D`].
+    /// [`Vertex3D`](crate::render3d::Vertex3D) and
+    /// [`Instance3D`](crate::render3d::Instance3D).
     #[default]
     Plain,
+    /// Those and the mesh's [`SkinVertex3D`](crate::render3d::SkinVertex3D)
+    /// stream, posed by a [`JointPalette3D`](crate::render3d::JointPalette3D)
+    /// bound in group 2 (stage 155): the `_skinned` vertex entries.
+    Skinned,
+}
+
+impl SurfaceVertex {
+    /// `entry` (`vs_main`, `vs_shadow`, `vs_id`) as this layout's vertex
+    /// entry point.
+    pub(crate) fn entry(self, entry: &'static str) -> &'static str {
+        match (self, entry) {
+            (Self::Plain, _) => entry,
+            (Self::Skinned, "vs_main") => "vs_main_skinned",
+            (Self::Skinned, "vs_shadow") => "vs_shadow_skinned",
+            (Self::Skinned, _) => "vs_id_skinned",
+        }
+    }
 }
 
 /// What picks a surface pipeline, within a bank made for one target

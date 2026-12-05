@@ -85,6 +85,7 @@ fn the_depth_target_follows_the_colour_target_size() {
         material: &unlit,
         instances: 0..1,
         winding: Winding::CounterClockwise,
+        skin: None,
     }];
     for samples in [1, 4] {
         gpu.renderer.set_msaa(samples);
@@ -112,6 +113,7 @@ fn the_depth_target_follows_the_colour_target_size() {
                 casters: fanalor_render::render3d::ShadowCasters3D::NONE,
                 environment: None,
                 overlay: fanalor_render::render3d::Overlay3D::NONE,
+                skins: &[],
             };
             let mut encoder = gpu
                 .device

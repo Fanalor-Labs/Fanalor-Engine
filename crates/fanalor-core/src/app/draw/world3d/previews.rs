@@ -160,6 +160,7 @@ impl SurfacePreviews {
                 material: &material,
                 instances: 0..1,
                 winding: Winding::CounterClockwise,
+                skin: None,
             }];
             let scene = Scene3D {
                 view: preview_view(),
@@ -171,6 +172,7 @@ impl SurfacePreviews {
                 casters: fanalor_render::render3d::ShadowCasters3D::NONE,
                 environment: None,
                 overlay: fanalor_render::render3d::Overlay3D::NONE,
+                skins: &[],
             };
             renderer.render_3d_into(&shown.target, &scene, &Look3D::default(), Layer::EMPTY);
             shown.drawn = Some(wanted);

@@ -8,6 +8,7 @@ use super::instance::Instance3D;
 use super::lighting::Lighting3D;
 use super::mesh::Mesh3D;
 use super::shadow::ShadowCasters3D;
+use super::skin::JointPalette3D;
 use super::sky_light::EnvironmentMap3D;
 use super::surface::SurfaceMaterial3D;
 use super::tonemap::Tonemap;
@@ -30,6 +31,10 @@ pub struct MeshDraw3D<'a> {
     /// Which way those instances' fronts wind ([`Winding::of`]): the
     /// pipeline variant they are drawn with.
     pub winding: Winding,
+    /// For a skinned mesh, its palette among the frame's
+    /// ([`Scene3D::skins`]); a skinned draw is one instance, since each
+    /// skin binds its own. `None` draws the mesh rigid.
+    pub skin: Option<u32>,
 }
 
 /// A 3D frame's whole input: what the scene side's draw list resolves to.
@@ -41,6 +46,9 @@ pub struct Scene3D<'a> {
     pub instances: &'a [Instance3D],
     /// The draws, in order; each names a range of `instances`.
     pub draws: &'a [MeshDraw3D<'a>],
+    /// The skins' joint palettes this frame, what a skinned draw — in
+    /// `draws` or among the shadow's casters — names by index.
+    pub skins: &'a [JointPalette3D],
     /// What the colour target is cleared to first, linear.
     pub clear: wgpu::Color,
     /// What lights the surfaces — the shadowed light's cascades among it.

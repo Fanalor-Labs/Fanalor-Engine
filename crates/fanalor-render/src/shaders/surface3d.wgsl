@@ -143,7 +143,11 @@ struct IdVertexOut {
 
 @vertex
 fn vs_id(vertex: VertexIn, instance: InstanceIn, @location(15) id: u32) -> IdVertexOut {
-    let v = vertex_out(vertex, instance);
+    return id_out(vertex_out(vertex, instance), id);
+}
+
+// An ID pass's vertex output: the main pass's `v` and the instance's `id`.
+fn id_out(v: VertexOut, id: u32) -> IdVertexOut {
     var out: IdVertexOut;
     out.clip = v.clip;
     out.world = v.world;

@@ -135,6 +135,7 @@ impl Picker3D {
                 ids: &self.outlined_ids,
                 draws: &outline_draws,
                 time,
+                skins: &[],
             },
             &selection.outline,
         );
@@ -178,6 +179,7 @@ impl Picker3D {
                 ids: &self.ids,
                 draws,
                 time,
+                skins: &[],
             };
             if gpu.pick(&scene, window, request.tag) {
                 self.queued.pop_front();

@@ -87,6 +87,7 @@ pub fn shot(
             material: body.material,
             instances: start..instances.len() as u32,
             winding: Winding::CounterClockwise,
+            skin: None,
         });
     }
     let count = lighting.shadow.as_ref().map_or(0, |s| s.cascades.len());
@@ -103,6 +104,7 @@ pub fn shot(
                 material: body.material,
                 instances: start..casters.len() as u32,
                 winding: Winding::CounterClockwise,
+                skin: None,
             });
         }
         *range = first..caster_draws.len() as u32;
@@ -123,6 +125,7 @@ pub fn shot(
         },
         environment: None,
         overlay: fanalor_render::render3d::Overlay3D::NONE,
+        skins: &[],
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

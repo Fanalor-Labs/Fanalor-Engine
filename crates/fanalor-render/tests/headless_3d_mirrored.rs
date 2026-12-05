@@ -60,24 +60,28 @@ fn a_mirrored_square_and_cube_draw_their_fronts_and_test_depth() {
                 material: &unlit,
                 instances: 0..1,
                 winding: Winding::CounterClockwise,
+                skin: None,
             },
             MeshDraw3D {
                 mesh: &square,
                 material: &unlit,
                 instances: 1..2,
                 winding: mirrored,
+                skin: None,
             },
             MeshDraw3D {
                 mesh: &cube,
                 material: &unlit,
                 instances: 2..3,
                 winding: mirrored,
+                skin: None,
             },
             MeshDraw3D {
                 mesh: &square,
                 material: &unlit,
                 instances: 3..4,
                 winding: Winding::CounterClockwise,
+                skin: None,
             },
         ];
         let pixels = gpu.draw_all((64, 64), view, &instances, &draws);
@@ -136,6 +140,7 @@ fn a_model_flattened_along_a_turned_axis_draws_at_every_angle() {
                 material: &unlit,
                 instances: 0..1,
                 winding,
+                skin: None,
             }];
             let pixels = gpu.draw_all((64, 64), view, &instances, &draws);
             counts.push(pixels.iter().filter(|&&p| is_red(p)).count());

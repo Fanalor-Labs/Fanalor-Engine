@@ -39,6 +39,7 @@ fn shot(
                 material,
                 instances: 0..instances.len() as u32,
                 winding: Winding::CounterClockwise,
+                skin: None,
             }],
         ),
         None => (&[], Vec::new()),
@@ -55,6 +56,7 @@ fn shot(
         casters: ShadowCasters3D::NONE,
         environment: None,
         overlay,
+        skins: &[],
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

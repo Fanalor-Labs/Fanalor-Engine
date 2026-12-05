@@ -53,6 +53,7 @@ pub(super) fn outlined<'a>(
                 material: draw.material,
                 instances: first..last,
                 winding: draw.winding,
+                skin: None,
             });
         }
     }

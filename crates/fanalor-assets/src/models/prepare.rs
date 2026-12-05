@@ -173,6 +173,7 @@ pub(crate) fn prepare(root: &Path, path: &AssetPath, limits: &Limits) -> Result<
                     })
                     .collect(),
                 indices: p.indices,
+                skin: Vec::new(),
             };
             if let Err(e) = data.check() {
                 return Err(refused(
