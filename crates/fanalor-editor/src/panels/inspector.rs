@@ -45,6 +45,7 @@ mod shadow_caster;
 mod shadows3d;
 mod shapes2d;
 mod skeleton;
+mod skin3d;
 mod skinned;
 mod sorting_layer;
 mod spot_light3d;
