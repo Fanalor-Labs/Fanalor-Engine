@@ -3,8 +3,11 @@
 use fanalor_ecs::{Entity, World};
 
 use super::super::value::Value;
+use super::light3d;
 use super::Property;
-use crate::{GlobalLight2D, PointLight2D, Sprite2D, Text, Tilemap, Transform2D, Transform3D};
+use crate::{
+    GlobalLight2D, MeshInstance3D, PointLight2D, Sprite2D, Text, Tilemap, Transform2D, Transform3D,
+};
 
 impl Property {
     /// Its value on `entity` now, or `None` without the component.
@@ -30,15 +33,20 @@ impl Property {
                 Value::Float(world.get::<GlobalLight2D>(entity)?.intensity)
             }
             Self::TilemapColor => Value::Color(world.get::<Tilemap>(entity)?.color),
+            Self::Light3DColor => rgb(light3d::color(world, entity)?),
+            Self::Light3DEnergy => Value::Float(light3d::energy(world, entity)?),
+            Self::Light3DRange => Value::Float(light3d::range(world, entity)?),
+            Self::MeshColor => Value::Color(world.get::<MeshInstance3D>(entity)?.color),
         })
     }
 
     /// Sets it on `entity` to `value`. Answers whether it could: `false`
     /// without the component, or for a value of another kind.
     ///
-    /// Clamped where the field has a floor — a light's intensity and radius
-    /// at zero, a frame at zero — since a key typed into a file is not
-    /// checked by an inspector's range. A 3D rotation is written unit length
+    /// Clamped where the field has a floor — a light's intensity, energy,
+    /// radius, range and a 3D light's colour at zero, a frame at zero —
+    /// since a key typed into a file is not checked by an inspector's
+    /// range. A 3D rotation is written unit length
     /// ([`Value::usable`]); one with no usable length (zero, or so long
     /// its square overflows) is refused, `false`.
     pub fn write(self, world: &mut World, entity: Entity, value: Value) -> bool {
@@ -90,6 +98,16 @@ impl Property {
                 .map(|l| l.intensity = v.max(0.0)),
             (Self::TilemapColor, Value::Color(c)) => {
                 world.get_mut::<Tilemap>(entity).map(|m| m.color = c)
+            }
+            (Self::Light3DColor, Value::Color(c)) => {
+                light3d::set_color(world, entity, [c[0], c[1], c[2]].map(|v| v.max(0.0)))
+            }
+            (Self::Light3DEnergy, Value::Float(v)) => {
+                light3d::set_energy(world, entity, v.max(0.0))
+            }
+            (Self::Light3DRange, Value::Float(v)) => light3d::set_range(world, entity, v.max(0.0)),
+            (Self::MeshColor, Value::Color(c)) => {
+                world.get_mut::<MeshInstance3D>(entity).map(|m| m.color = c)
             }
             _ => None,
         };

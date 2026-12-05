@@ -59,11 +59,23 @@ pub enum Property {
     GlobalLightIntensity,
     /// `Tilemap::color`.
     TilemapColor,
+    /// The colour of whichever 3D light the entity has — directional,
+    /// point or spot; the keys' alpha is ignored.
+    Light3DColor,
+    /// The energy of whichever 3D light the entity has, in the light
+    /// units' stored value: a torch flickers by keying it.
+    Light3DEnergy,
+    /// The range of the entity's point or spot light, metres. A
+    /// directional light has none.
+    Light3DRange,
+    /// `MeshInstance3D::color`, which multiplies its material's base
+    /// colour: a mesh flashes by keying it.
+    MeshColor,
 }
 
 impl Property {
     /// Every property, in the order an editor lists them.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 19] = [
         Self::Translation2D,
         Self::Rotation2D,
         Self::Scale2D,
@@ -79,6 +91,10 @@ impl Property {
         Self::GlobalLightColor,
         Self::GlobalLightIntensity,
         Self::TilemapColor,
+        Self::Light3DColor,
+        Self::Light3DEnergy,
+        Self::Light3DRange,
+        Self::MeshColor,
     ];
 
     /// The kind of value its keys hold.
@@ -88,12 +104,16 @@ impl Property {
             Self::Rotation2D
             | Self::PointLight2DIntensity
             | Self::PointLight2DRadius
-            | Self::GlobalLightIntensity => ValueKind::Float,
+            | Self::GlobalLightIntensity
+            | Self::Light3DEnergy
+            | Self::Light3DRange => ValueKind::Float,
             Self::SpriteColor
             | Self::TextColor
             | Self::PointLight2DColor
             | Self::GlobalLightColor
-            | Self::TilemapColor => ValueKind::Color,
+            | Self::TilemapColor
+            | Self::Light3DColor
+            | Self::MeshColor => ValueKind::Color,
             Self::SpriteFrame => ValueKind::Int,
             Self::Translation3D | Self::Scale3D => ValueKind::Vec3,
             Self::Rotation3D => ValueKind::Quat,
@@ -134,11 +154,16 @@ impl Property {
             Self::GlobalLightColor => "global light colour",
             Self::GlobalLightIntensity => "global light intensity",
             Self::TilemapColor => "tilemap colour",
+            Self::Light3DColor => "3D light colour",
+            Self::Light3DEnergy => "3D light energy",
+            Self::Light3DRange => "3D light range",
+            Self::MeshColor => "mesh colour",
         }
     }
 }
 
 mod access;
+mod light3d;
 
 #[cfg(test)]
 mod tests;

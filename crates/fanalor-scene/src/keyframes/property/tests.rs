@@ -1,7 +1,10 @@
 use fanalor_ecs::World;
 
 use super::*;
-use crate::{GlobalLight2D, PointLight2D, Sprite2D, Text, Tilemap, Transform2D, Transform3D};
+use crate::{
+    DirectionalLight3D, GlobalLight2D, MeshInstance3D, PointLight2D, PointLight3D, SpotLight3D,
+    Sprite2D, Text, Tilemap, Transform2D, Transform3D,
+};
 
 #[test]
 fn every_property_reads_back_what_it_wrote() {
@@ -14,6 +17,8 @@ fn every_property_reads_back_what_it_wrote() {
     world.insert(entity, GlobalLight2D::default());
     world.insert(entity, Tilemap::default());
     world.insert(entity, Transform3D::default());
+    world.insert(entity, PointLight3D::default());
+    world.insert(entity, MeshInstance3D::default());
     for property in Property::ALL {
         let value = match property.kind() {
             ValueKind::Float => Value::Float(0.25),
@@ -90,4 +95,48 @@ fn a_3d_rotation_is_written_unit_length_or_not_at_all() {
         None,
         "2D has none"
     );
+}
+
+#[test]
+fn a_3d_light_property_keys_whichever_light_the_entity_has() {
+    let mut world = World::new();
+    let sun = world.spawn();
+    world.insert(sun, DirectionalLight3D::default());
+    let torch = world.spawn();
+    world.insert(torch, SpotLight3D::default());
+    for (entity, energy) in [(sun, 3.0), (torch, 0.5)] {
+        assert!(Property::Light3DEnergy.write(&mut world, entity, Value::Float(energy)));
+        assert_eq!(
+            Property::Light3DEnergy.read(&world, entity),
+            Some(Value::Float(energy))
+        );
+        assert!(Property::Light3DColor.write(
+            &mut world,
+            entity,
+            Value::Color([1.0, 0.5, -2.0, 0.3])
+        ));
+        assert_eq!(
+            Property::Light3DColor.read(&world, entity),
+            Some(Value::Color([1.0, 0.5, 0.0, 1.0])),
+            "alpha ignored, a negative channel clamped"
+        );
+    }
+    assert_eq!(world.get::<DirectionalLight3D>(sun).expect("l").energy, 3.0);
+    assert_eq!(
+        Property::Light3DRange.read(&world, sun),
+        None,
+        "a sun has none"
+    );
+    assert!(!Property::Light3DRange.write(&mut world, sun, Value::Float(2.0)));
+    assert!(Property::Light3DRange.write(&mut world, torch, Value::Float(-1.0)));
+    assert_eq!(
+        world.get::<SpotLight3D>(torch).expect("l").range,
+        0.0,
+        "floored"
+    );
+    assert!(Property::Light3DEnergy.write(&mut world, torch, Value::Float(-4.0)));
+    assert_eq!(world.get::<SpotLight3D>(torch).expect("l").energy, 0.0);
+    let plain = world.spawn();
+    assert_eq!(Property::Light3DEnergy.read(&world, plain), None);
+    assert_eq!(Property::MeshColor.read(&world, plain), None);
 }
