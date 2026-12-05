@@ -19,7 +19,7 @@ struct Moment {
     clicked: bool,
     /// Escape went down.
     escape: bool,
-    /// The editor's window has the focus.
+    /// The editor's window has the focus, and kept it since the last frame.
     focused: bool,
 }
 
@@ -30,6 +30,15 @@ fn holds(was: bool, now: Moment) -> bool {
         return false;
     }
     was || now.clicked
+}
+
+/// Whether the window lost the focus since the last frame — perhaps to
+/// have it back already, which [`egui::InputState::focused`] alone does not
+/// show.
+fn lost_focus(events: &[egui::Event]) -> bool {
+    events
+        .iter()
+        .any(|event| matches!(event, egui::Event::WindowFocused(false)))
 }
 
 /// One frame of the game view's cursor: handed over on a click, taken back
@@ -47,7 +56,8 @@ pub(super) fn update(playing: bool, ui: &mut Ui, frame: &mut UiFrame<'_>, scene:
         wants: frame.game_wants_cursor(),
         clicked: scene.clicked(),
         escape: ui.input(|i| i.key_pressed(Key::Escape)),
-        focused: ui.input(|i| i.focused),
+        // Lost and back since the last frame is lost: the hold goes with it.
+        focused: ui.input(|i| i.focused && !lost_focus(&i.raw.events)),
     };
     if !holds(was, now) {
         ui.data_mut(|d| d.remove::<u64>(id));
@@ -97,6 +107,21 @@ mod tests {
             ..playing()
         };
         assert!(holds(false, click));
+    }
+
+    #[test]
+    fn the_focus_lost_and_back_within_a_frame_takes_it_back() {
+        let away_and_back = [
+            egui::Event::WindowFocused(false),
+            egui::Event::WindowFocused(true),
+        ];
+        assert!(lost_focus(&away_and_back));
+        assert!(!lost_focus(&[egui::Event::WindowFocused(true)]));
+        let back = Moment {
+            focused: !lost_focus(&away_and_back),
+            ..playing()
+        };
+        assert!(!holds(true, back), "not kept across the round trip");
     }
 
     #[test]
