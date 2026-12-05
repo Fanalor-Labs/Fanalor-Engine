@@ -13,15 +13,17 @@
 //! but never written: the file is its exporter's.
 
 use std::collections::HashMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 
 use fanalor_assets::{AssetPath, Assets, Handle};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
 
+mod error;
+mod imported;
 mod importer;
 
+pub use error::{to_text, RonAssetError};
 pub use importer::{Importer, NoImport};
 
 /// An asset that is a whole RON file.
@@ -39,47 +41,6 @@ pub trait RonAsset: Serialize + DeserializeOwned + Default + 'static {
     fn checked(self, _source: &str) -> Self {
         self
     }
-}
-
-/// Why a file could not be read or written.
-#[derive(Debug)]
-pub enum RonAssetError {
-    /// The file could not be read or written.
-    Io(std::io::Error),
-    /// The text is not valid RON for the type.
-    Parse(ron::error::SpannedError),
-    /// The value could not be turned into RON.
-    Serialize(ron::Error),
-    /// The path names an asset inside another file — a model's animation
-    /// — which is that file's exporter's, never written here.
-    Imported(AssetPath),
-    /// The importer could not read the asset out of its file: why.
-    Import(String),
-}
-
-impl fmt::Display for RonAssetError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Io(e) => write!(f, "i/o failed: {e}"),
-            Self::Parse(e) => write!(f, "not valid RON: {e}"),
-            Self::Serialize(e) => write!(f, "could not be written: {e}"),
-            Self::Imported(path) => write!(
-                f,
-                "{} is inside another file, which is its exporter's: it is read, never written",
-                path.as_str()
-            ),
-            Self::Import(reason) => f.write_str(reason),
-        }
-    }
-}
-
-impl std::error::Error for RonAssetError {}
-
-/// `value` as [`RonStore::write`] puts it in its file: what a save of it
-/// would make, for a caller comparing a file with that.
-pub fn to_text<T: Serialize>(value: &T) -> Result<String, RonAssetError> {
-    ron::ser::to_string_pretty(value, fanalor_assets::pretty_ron())
-        .map_err(RonAssetError::Serialize)
 }
 
 /// Reads `T`s from an asset root and hands out shared handles to them.
@@ -148,63 +109,6 @@ impl<T: RonAsset> RonStore<T> {
         *self.slot(handle) = value;
         log::info!("reloaded {}", path.as_str());
         true
-    }
-
-    /// Re-reads every asset loaded out of a source a change to `file`
-    /// changes. A source that will not read now keeps what was loaded.
-    fn reload_imported(&mut self, file: &AssetPath) -> bool {
-        let sources = self.importer.changed(file);
-        if sources.is_empty() {
-            return false;
-        }
-        let affected: Vec<(AssetPath, Handle<T>)> = self
-            .by_path
-            .iter()
-            .filter(|(path, _)| {
-                T::Importer::claims(path)
-                    && T::Importer::source(path).is_some_and(|s| sources.contains(&s))
-            })
-            .map(|(path, handle)| (path.clone(), *handle))
-            .collect();
-        let mut any = false;
-        for (path, handle) in affected {
-            match self.importer.read(&self.root, &path) {
-                Ok(value) => {
-                    *self.slot(handle) = value.checked(path.as_str());
-                    log::info!("reloaded {}", path.as_str());
-                    any = true;
-                }
-                Err(e) => {
-                    log::warn!("{} {}: {e}; keeping the one loaded", T::KIND, path.as_str());
-                }
-            }
-        }
-        any
-    }
-
-    /// Whether `path` names an asset read out of another file — a model's
-    /// animation — which is shown, played and reloaded, but never saved.
-    pub fn is_imported(&self, path: &AssetPath) -> bool {
-        T::Importer::claims(path)
-    }
-
-    /// What reads the imported assets: for a caller listing what a source
-    /// holds (a model's animations).
-    pub fn importer(&self) -> &T::Importer {
-        &self.importer
-    }
-
-    /// What reads the imported assets, mutably, with the root it reads
-    /// under: for a caller asking a source not yet read what it holds.
-    pub fn importer_mut(&mut self) -> (&Path, &mut T::Importer) {
-        (&self.root, &mut self.importer)
-    }
-
-    /// The files read beside imported sources since the last call — a
-    /// model's buffers — for a watcher filtering by extension to be told
-    /// of, so writing one reloads what was read out of its model.
-    pub fn take_new_dependencies(&mut self) -> Vec<AssetPath> {
-        self.importer.take_new_dependencies()
     }
 
     /// The value `handle` names.
