@@ -4,7 +4,7 @@ mod common;
 
 use common::Scene;
 use fanalor_render::glam::Vec3;
-use fanalor_scene::{Collider3D, CollisionLayers, Transform3D};
+use fanalor_scene::{BodyType, Collider3D, CollisionLayers, RigidBody3D, Transform3D};
 
 /// A wall 5 cm thick, its near face at x = 9.975, 4 m tall and wide.
 fn thin_wall(scene: &mut Scene) -> fanalor_ecs::Entity {
@@ -144,4 +144,32 @@ fn a_spinning_bar_is_stopped_short_of_a_thin_wall() {
         let front = transform.translation.x + reach;
         assert!(front < 10.03, "its end passed into the wall: {front}");
     }
+}
+
+#[test]
+fn a_kinematic_wall_moving_away_is_not_swept_where_it_started() {
+    // A thin kinematic wall leaving at 100 m/s, and a ball after it at
+    // 70: the ball never reaches it, so nothing stops it.
+    let mut scene = Scene::sleepless();
+    let wall = scene.spawn(Transform3D::from_translation(Vec3::new(1.0, 0.0, 0.0)));
+    scene
+        .world
+        .insert(wall, Collider3D::cuboid(Vec3::new(0.025, 2.0, 2.0)));
+    scene.world.insert(
+        wall,
+        RigidBody3D {
+            body_type: BodyType::Kinematic,
+            velocity: Vec3::new(100.0, 0.0, 0.0),
+            ..RigidBody3D::default()
+        },
+    );
+    let ball = scene.body(Vec3::ZERO, Collider3D::sphere(0.1), 1.0);
+    scene.body_mut(ball).velocity = Vec3::new(70.0, 0.0, 0.0);
+    scene.body_mut(ball).gravity_scale = 0.0;
+    scene.step();
+    let x = scene.position(ball).x;
+    assert!(
+        (x - 70.0 * common::DT).abs() < 1e-3,
+        "the ball stopped at {x}"
+    );
 }

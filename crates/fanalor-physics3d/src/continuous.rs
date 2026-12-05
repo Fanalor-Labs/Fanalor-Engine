@@ -21,7 +21,8 @@
 //! - **After the solve** ([`sweep_after`]): each fast body's actual move —
 //!   knocked off its predicted path, or turning — is swept (parry's
 //!   nonlinear time of impact, the turn included) against the static
-//!   colliders it was not already touching, and one that still meets
+//!   colliders it was not already touching — not a kinematic body's,
+//!   which moves this step and is left to the contacts — and one that still meets
 //!   something is moved back to a hair short of it, its velocity kept; the
 //!   next step's contact stops it. A pair already touching at the start is
 //!   the contacts' to handle, as 2D leaves an overlap to them.
@@ -179,27 +180,17 @@ pub fn sweep_after(
 ) -> usize {
     // Each fast body's move, then the earliest any of its colliders meets
     // something along it.
-    let moves: Vec<Option<(Pose, Vec3, Vec3)>> =
-        fast.bodies.iter().map(|body| moved(world, body)).collect();
+    let moves: Vec<Option<Move>> = fast.bodies.iter().map(|body| moved(world, body)).collect();
     let mut first = vec![1.0f32; fast.bodies.len()];
     for &(body, index) in &fast.colliders {
-        let Some((end, travel, spin)) = moves[body] else {
+        let Some(movement) = &moves[body] else {
             continue;
         };
-        let start = fast.bodies[body].start;
-        first[body] = first[body].min(earliest(
-            &placed[index],
-            start,
-            end,
-            travel,
-            spin,
-            placed,
-            touching,
-        ));
+        first[body] = first[body].min(earliest(world, &placed[index], movement, placed, touching));
     }
     let mut put_back = 0;
     for ((body, first), movement) in fast.bodies.iter().zip(first).zip(moves) {
-        let Some((_, travel, spin)) = movement else {
+        let Some(Move { travel, spin, .. }) = movement else {
             continue;
         };
         if first >= 1.0 {
@@ -218,29 +209,54 @@ pub fn sweep_after(
     put_back
 }
 
-/// Where the solve left `body`, how far it travelled from its start and
-/// its turn as a scaled axis; `None` gone or not finite.
-fn moved(world: &World, body: &Fast) -> Option<(Pose, Vec3, Vec3)> {
+/// A fast body's actual move this step.
+#[derive(Clone, Copy)]
+struct Move {
+    /// Its frame when the step began.
+    start: Pose,
+    /// Where the solve left it.
+    end: Pose,
+    /// How far it travelled.
+    travel: Vec3,
+    /// Its turn, as a scaled axis.
+    spin: Vec3,
+}
+
+/// Where the solve left `body`, from where it started; `None` gone or not
+/// finite.
+fn moved(world: &World, body: &Fast) -> Option<Move> {
     let end = world.get::<Transform3D>(body.body)?;
     let end = Pose::from_parts(end.translation, end.rotation);
     let travel = end.translation - body.start.translation;
     let turn = (end.rotation * body.start.rotation.inverse()).normalize();
     let (axis, angle) = turn.to_axis_angle();
     let spin = axis * shortest(angle);
-    (travel.is_finite() && spin.is_finite()).then_some((end, travel, spin))
+    (travel.is_finite() && spin.is_finite()).then_some(Move {
+        start: body.start,
+        end,
+        travel,
+        spin,
+    })
 }
 
 /// The earliest fraction of its body's move at which `collider` meets a
-/// static collider of `placed` it was not touching; `1` for none.
+/// static collider of `placed` it was not touching; `1` for none. A
+/// kinematic body's collider is not static — it moves this step, and its
+/// start pose is not where it will be — so it is left to the contacts, a
+/// fast body's reaching ones.
 fn earliest(
+    world: &World,
     collider: &Placed,
-    start: Pose,
-    end: Pose,
-    travel: Vec3,
-    spin: Vec3,
+    movement: &Move,
     placed: &[Placed],
     touching: &FastSet<(Entity, Entity)>,
 ) -> f32 {
+    let Move {
+        start,
+        end,
+        travel,
+        spin,
+    } = *movement;
     let from = start * collider.local;
     let to = end * collider.local;
     let turned = spin.length() * collider.shape.compute_local_bounding_sphere().radius;
@@ -264,6 +280,7 @@ fn earliest(
             || !other.aabb.intersects(&reach)
             || collider.layers.mask & other.layers.layers == 0
             || other.layers.mask & collider.layers.layers == 0
+            || kinematic(world, other.owner)
         {
             continue;
         }
@@ -293,6 +310,13 @@ fn earliest(
         }
     }
     first
+}
+
+/// Whether `owner` is a kinematic body.
+fn kinematic(world: &World, owner: Entity) -> bool {
+    world
+        .get::<RigidBody3D>(owner)
+        .is_some_and(|body| body.body_type == BodyType::Kinematic)
 }
 
 /// `angle` as the same turn in (−π, π].
