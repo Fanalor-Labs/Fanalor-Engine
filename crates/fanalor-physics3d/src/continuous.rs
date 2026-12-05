@@ -55,33 +55,66 @@ pub struct Fast {
     pub start: Pose,
 }
 
-/// Marks every collider of a fast awake dynamic body in `placed`: its
+/// What [`predict`] found fast this step.
+#[derive(Debug, Default, Clone)]
+pub struct Predicted {
+    /// Each fast body, once.
+    pub bodies: Vec<Fast>,
+    /// Each fast collider: its body's index in `bodies`, and its own in
+    /// the placed colliders. What [`sweep_after`] sweeps.
+    pub colliders: Vec<(usize, usize)>,
+}
+
+impl Predicted {
+    /// Whether nothing is fast this step.
+    pub fn is_empty(&self) -> bool {
+        self.bodies.is_empty()
+    }
+}
+
+/// Marks every fast collider of an awake dynamic body in `placed` — awake
+/// by `sleep`, every body when nothing sleeps (`None`): its
 /// [`Placed::reach`] set to how far its body may carry it this step, its
-/// bounds swept over that move. Answers the fast bodies, each once.
+/// bounds swept over that move. Answers the fast bodies, each once, and
+/// their fast colliders.
+///
+/// A step with nothing fast builds nothing: a body's move is worked out
+/// once per run of its colliders (a compound's are placed together; one
+/// placed apart is worked out again, the same answer), and the lookup
+/// that keeps each fast body once is only made for a collider found fast.
 pub fn predict(
     world: &World,
     placed: &mut [Placed],
-    sleep: &Sleep,
+    sleep: Option<&Sleep>,
     gravity: Vec3,
     dt: f32,
-) -> Vec<Fast> {
-    let mut moves: FastMap<Entity, Option<(Vec3, f32)>> = FastMap::default();
-    let mut fast: Vec<Fast> = Vec::new();
-    for collider in placed.iter_mut() {
+) -> Predicted {
+    let mut found = Predicted::default();
+    let mut known: FastMap<Entity, usize> = FastMap::default();
+    let mut last: Option<(Entity, Option<(Vec3, f32)>)> = None;
+    for (index, collider) in placed.iter_mut().enumerate() {
         if !collider.dynamic || collider.sensor {
             continue;
         }
         let owner = collider.owner;
-        let Some((motion, spin)) = *moves
-            .entry(owner)
-            .or_insert_with(|| predicted(world, sleep, owner, gravity, dt))
-        else {
+        let movement = match last {
+            Some((was, movement)) if was == owner => movement,
+            _ => {
+                let movement = predicted(world, sleep, owner, gravity, dt);
+                last = Some((owner, movement));
+                movement
+            }
+        };
+        let Some((motion, spin)) = movement else {
             continue;
         };
         // The collider's reach from its body's origin, which it turns about.
-        let radius = collider.shape.compute_local_bounding_sphere().radius
-            + collider.local.translation.length();
-        let turned = spin * radius;
+        let turned = if spin > 0.0 {
+            spin * (collider.shape.compute_local_bounding_sphere().radius
+                + collider.local.translation.length())
+        } else {
+            0.0
+        };
         let travel = motion.length() + turned;
         let local = collider.shape.compute_local_aabb();
         let thinnest = ((local.maxs - local.mins) * 0.5).min_element();
@@ -92,26 +125,26 @@ pub fn predict(
         collider.reach = travel;
         let end = Aabb::new(collider.aabb.mins + motion, collider.aabb.maxs + motion);
         collider.aabb = collider.aabb.merged(&end).loosened(turned);
-        if !fast.iter().any(|known| known.body == owner) {
-            fast.push(Fast {
-                body: owner,
-                start: collider.frame,
-            });
-        }
+        let start = collider.frame;
+        let body = *known.entry(owner).or_insert_with(|| {
+            found.bodies.push(Fast { body: owner, start });
+            found.bodies.len() - 1
+        });
+        found.colliders.push((body, index));
     }
-    fast
+    found
 }
 
 /// How far `body` moves this step if nothing stops it, and how far it
 /// turns, in radians; `None` asleep, gone or not finite.
 fn predicted(
     world: &World,
-    sleep: &Sleep,
+    sleep: Option<&Sleep>,
     body: Entity,
     gravity: Vec3,
     dt: f32,
 ) -> Option<(Vec3, f32)> {
-    if sleep.is_asleep(body) {
+    if sleep.is_some_and(|sleep| sleep.is_asleep(body)) {
         return None;
     }
     let rigid = world.get::<RigidBody3D>(body)?;
@@ -129,36 +162,46 @@ fn predicted(
     (motion.is_finite() && spin.is_finite()).then_some((motion, spin))
 }
 
-/// Sweeps each of `fast`'s actual moves — from its start to where the
-/// solve left it in `world` — against the static colliders of `placed` it
-/// was not touching at the start (`touching`: pairs of collider entities,
-/// the lower first), and puts one that meets something back a hair short
-/// of it, velocity kept. Answers how many were put back.
+/// Sweeps each fast body's actual move — from its start to where the
+/// solve left it in `world` — against the static colliders of `placed` its
+/// fast colliders were not touching at the start (`touching`: pairs of
+/// collider entities, the lower first), and puts one that meets something
+/// back a hair short of it, velocity kept. Answers how many were put back.
+///
+/// Only a fast collider is swept, the colliders [`predict`] gave a reach:
+/// one moving less than half its own thinnest extent is the contacts' to
+/// stop, on a fast body as on any.
 pub fn sweep_after(
     world: &mut World,
     placed: &[Placed],
-    fast: &[Fast],
+    fast: &Predicted,
     touching: &FastSet<(Entity, Entity)>,
 ) -> usize {
-    let mut put_back = 0;
-    for body in fast {
-        let Some(end) = world.get::<Transform3D>(body.body) else {
+    // Each fast body's move, then the earliest any of its colliders meets
+    // something along it.
+    let moves: Vec<Option<(Pose, Vec3, Vec3)>> =
+        fast.bodies.iter().map(|body| moved(world, body)).collect();
+    let mut first = vec![1.0f32; fast.bodies.len()];
+    for &(body, index) in &fast.colliders {
+        let Some((end, travel, spin)) = moves[body] else {
             continue;
         };
-        let end = Pose::from_parts(end.translation, end.rotation);
-        let travel = end.translation - body.start.translation;
-        let turn = (end.rotation * body.start.rotation.inverse()).normalize();
-        let (axis, angle) = turn.to_axis_angle();
-        let spin = axis * shortest(angle);
-        if !(travel.is_finite() && spin.is_finite()) {
+        let start = fast.bodies[body].start;
+        first[body] = first[body].min(earliest(
+            &placed[index],
+            start,
+            end,
+            travel,
+            spin,
+            placed,
+            touching,
+        ));
+    }
+    let mut put_back = 0;
+    for ((body, first), movement) in fast.bodies.iter().zip(first).zip(moves) {
+        let Some((_, travel, spin)) = movement else {
             continue;
-        }
-        let mut first: f32 = 1.0;
-        for collider in placed.iter().filter(|c| c.owner == body.body && !c.sensor) {
-            first = first.min(earliest(
-                collider, body.start, end, travel, spin, placed, touching,
-            ));
-        }
+        };
         if first >= 1.0 {
             continue;
         }
@@ -173,6 +216,18 @@ pub fn sweep_after(
         }
     }
     put_back
+}
+
+/// Where the solve left `body`, how far it travelled from its start and
+/// its turn as a scaled axis; `None` gone or not finite.
+fn moved(world: &World, body: &Fast) -> Option<(Pose, Vec3, Vec3)> {
+    let end = world.get::<Transform3D>(body.body)?;
+    let end = Pose::from_parts(end.translation, end.rotation);
+    let travel = end.translation - body.start.translation;
+    let turn = (end.rotation * body.start.rotation.inverse()).normalize();
+    let (axis, angle) = turn.to_axis_angle();
+    let spin = axis * shortest(angle);
+    (travel.is_finite() && spin.is_finite()).then_some((end, travel, spin))
 }
 
 /// The earliest fraction of its body's move at which `collider` meets a

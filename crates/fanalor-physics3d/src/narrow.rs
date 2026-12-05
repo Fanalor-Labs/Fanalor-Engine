@@ -46,6 +46,12 @@ pub struct Collided {
     /// Pairs with a sensor in them that overlap: indices into the placed
     /// colliders, as the broad phase gave them.
     pub sensors: Vec<(usize, usize)>,
+    /// Which of `contacts` (indices, ascending) came from a pair with a
+    /// fast collider in it — one with a [`Placed::reach`]: the only ones
+    /// that can hold points further than the margin, and the only ones a
+    /// sweep after the solve asks about. Empty on a step with nothing fast,
+    /// so such a step pays nothing for continuous collision past this.
+    pub reaching: Vec<usize>,
 }
 
 /// Everything a pair's result is a function of, so a pair whose inputs
@@ -189,8 +195,14 @@ impl Narrow {
         let mut collided = Collided {
             contacts: Vec::with_capacity(states.len()),
             sensors: Vec::new(),
+            reaching: Vec::new(),
         };
         for state in &states {
+            let (a, b) = state.slots;
+            if placed[a].reach > 0.0 || placed[b].reach > 0.0 {
+                let from = collided.contacts.len();
+                collided.reaching.extend(from..from + state.found.len());
+            }
             collided.contacts.extend_from_slice(&state.found);
             if state.overlapping {
                 collided.sensors.push(state.slots);
