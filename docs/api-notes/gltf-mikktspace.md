@@ -10,3 +10,14 @@
 | Accessor numbers | `count`, `offset`, view `offset`/`length` are `USize64` cast `as usize` (truncating on wasm32); a view's `byteStride` 0 reads as none |
 | `Transform::decomposed` | Divides by the scale's magnitude: a zero-scale matrix yields a NaN rotation |
 | `bevy_mikktspace` | No dependencies, `#![forbid(unsafe_code)]`, builds on 1.0.0 (docs.rs failed to). `Geometry` (faces, positions, normals, `tex_coord`, `set_tangent(Option<TangentSpace>, face, vert)`); `generate_tangents(&mut g)`; `TangentSpace::tangent_encoded()` is `[x, y, z, ±1]`. `GenerateTangentSpaceError` has no variants. V is measured upward |
+
+## Animations (stage 154)
+
+| Thing | `gltf` 1.4.1 / `gltf-json` 1.4.1 |
+| --- | --- |
+| Walking | `document.animations()` (an `ExactSizeIterator`) → `Animation { name(), channels(), samplers() }`; `channel.target()` → `node()` and `property()`: `Property::{Translation, Rotation, Scale, MorphTargetWeights}`; `channel.sampler()` → `interpolation()`, `input()`, `output()` accessors. `Channels` itself has no `len()` |
+| Interpolation | `Interpolation::{Linear, Step, CubicSpline}`; the JSON's default is `LINEAR`. A cubic sampler's output holds three values a key: in-tangent, value, out-tangent, in that order |
+| Unknown values | `path` and `interpolation` are `Checked<…>`: a string the crate does not know (`"pointer"`, a typo) deserialises as `Checked::Invalid`, and `Document::from_json`'s validation then refuses the **whole document**. `parse/animation.rs::strip_unknown_channels` removes such channels from the `Root` first, and resets an orphaned invalid sampler to `STEP` |
+| `KHR_animation_pointer` | `Target::node` is a required `Index<Node>`, not an `Option`: a pointer channel with no `node` fails deserialisation itself, before any stripping — the file is refused |
+| Accessors | input `SCALAR` `FLOAT` (min/max required by the spec, not checked by the crate); output `VEC3` (T, S) or `VEC4` (R), `FLOAT` or normalised integers (`KHR_mesh_quantization`'s rotations), read through our own checked reader (`accessor::read_floats`), never `utils` |
+| Appendix C | `LINEAR` rotation is `slerp` the short way (negate one quaternion when their dot is negative); `CUBICSPLINE` is Hermite with each tangent scaled by the segment's span `t₁ − t₀`, a rotation normalised after; `STEP` holds the earlier key. Before the first key the first value, after the last the last |

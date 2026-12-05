@@ -97,8 +97,8 @@ not have — draws a magenta cube, and says so once.
 
 What is ignored is said once per file, with how often it occurs:
 `COLOR_0` vertex colours, `TEXCOORD_1` and later UV sets, morph targets,
-points and lines. Skins and animations are read past for now (stages
-154–155).
+points and lines, and of the animations (below), the channels on morph
+target weights. Skins are read past for now (stage 155).
 
 ## Importing a model into a scene
 
@@ -130,6 +130,8 @@ the file (`car`) and its child `Import`, which holds the import scale:
 - a node with a camera gets a `Camera3D`, **inactive** — placing a model
   never takes over the game's view; turn it on from a game when wanted.
   A field of view or plane it cannot draw becomes the default.
+- a file with animations gives the root an `AnimationPlayer` naming the
+  first, stopped (below).
 
 The root's transform is the instance's placement: move, turn and scale
 the root freely.
@@ -174,6 +176,7 @@ missing file means every default, and a default is not written:
         "Wood": "materials/oak.material.ron",
     },
     colliders: Convex,
+    looping: ["Walk"],
 )
 ```
 
@@ -188,6 +191,9 @@ missing file means every default, and a default is not written:
   of the model's meshes, naming it. With no body the model is static
   geometry; a `RigidBody3D` on an instance's root makes it one moving
   compound of `Convex` hulls (chapter 4, "Models with colliders").
+- **`looping`**: the animations that start over at their end, by name —
+  or `Animation1` for one the file left unnamed. The others play once
+  and hold their last pose.
 
 Select an instance's root and the inspector shows them: edit, then
 **Save import settings** — the file is written and every instance of the
@@ -200,6 +206,46 @@ Save lost with nodes are listed under it. Saving the file from a text
 editor does the same in a running game. A settings file that will
 not read is said in the log, and the model is imported with the defaults
 rather than left out.
+
+## Playing a model's animations
+
+A file's animations are clips, named by the model's path and a label:
+`models/hero.glb#Animation/Walk` by name, or `models/hero.glb#Animation0`
+by its place in the file (the name is the one to use: it survives a
+re-export that reorders them). They play wherever a `.anim.ron` does —
+an `AnimationPlayer`, an animator's state or blend tree, a layer, a
+crossfade (chapter 9) — over the instance's own entities, so every
+instance of the model plays one clip onto its own parts:
+
+```rust
+let player = world.get_mut::<AnimationPlayer>(hero_root).expect("the model's player");
+player.play(AssetPath::new("models/hero.glb#Animation/Walk")?);
+```
+
+An instance's root comes with a player naming the first animation,
+**stopped**: placing a model never starts it moving. Tick **playing** in
+the inspector, or set `playing` from a game. The inspector's
+**animation** menu on the root lists the file's animations, and the
+clip field takes a label typed or dropped. A layer's mask names the
+parts by path from the root, as the clip does: `Import/Root/Arm` for the
+node `Arm` under the file's top node `Root`.
+
+Each node's translation, rotation and scale channel becomes a track on
+that node's entity. `STEP` and `LINEAR` keys are kept as they are, so the
+clip is the file's curve exactly (a rotation turns the short way, as glTF
+says it should); a `CUBICSPLINE` curve is cut into linear keys until they
+stay within 0.0001 of the curve, so a smooth swell plays smooth.
+
+A model's clip is the exporter's: the **Timeline** shows it, previews it
+and copies its keys — paste them into a `.anim.ron` of your own to make a
+variant — but neither records into it nor saves it. Whether it loops is
+in the import settings, above. Re-export the file, or save its `.bin` or
+its settings, and every player of its clips takes the new curves where
+it is.
+
+What a clip cannot hold is said once per file: a channel on morph target
+weights, a node named as its sibling is (a path would find the first) or
+with a `/`, a target the engine does not know, keys whose times go back.
 
 ## Changing a model
 
@@ -222,7 +268,9 @@ loaded again.
   frame it is first drawn (thumbnails: two a frame).
 - Telling same-named siblings apart when they are reordered; undoing a
   Save of import settings.
-- Skins and animations: stages 154–155.
+- Skins: stage 155. An animation's morph target weights; a cubic curve
+  kept with its tangents rather than cut into keys;
+  `KHR_animation_pointer` (a file holding one is refused).
 - The file's texture samplers (wrapping, filtering), a texture reading
   `TEXCOORD_1`, a different `KHR_texture_transform` per texture (the base
   colour's applies to all), sparse accessors, morph targets.
