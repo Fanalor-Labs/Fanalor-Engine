@@ -21,6 +21,8 @@ impl Sleep {
     pub fn wake_disturbed(&mut self, world: &World, placed: &[Placed]) {
         self.bodies
             .retain(|entity, _| world.get::<RigidBody3D>(*entity).is_some());
+        let bodies = &self.bodies;
+        self.held.retain(|entity| bodies.contains_key(entity));
         if !self.bodies.values().any(|body| body.asleep.is_some()) {
             return;
         }

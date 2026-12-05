@@ -21,14 +21,15 @@
 //! does not say a crate is asleep, and a reload starts everything awake.
 
 mod islands;
+mod joined;
 mod poses;
 mod settle;
 mod wake;
 
-use fanalor_ecs::hash::FastMap;
+use fanalor_ecs::hash::{FastMap, FastSet};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
-use fanalor_scene::{BodyType, RigidBody3D, Transform3D};
+use fanalor_scene::{BodyType, Joint3D, RigidBody3D, Transform3D};
 
 pub use crate::params::SleepParams;
 use poses::Parts;
@@ -50,6 +51,10 @@ struct Rest {
     /// whether the contact is still reported. A solid contact with a
     /// collider not among them — a wall moved into it — wakes it too.
     partners: Parts,
+    /// Every joint holding it, by the entity carrying it, as it was
+    /// (impulses aside): one changed or gone wakes it, as a support moved
+    /// does ([`Sleep::wake_joined`]).
+    joints: Vec<(Entity, Joint3D)>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -64,6 +69,9 @@ struct BodySleep {
 #[derive(Debug, Clone, Default)]
 pub struct Sleep {
     bodies: FastMap<Entity, BodySleep>,
+    /// The sleepers a joint holds: the only ones [`Sleep::wake_joined`]
+    /// looks at, so a world with no joint pays nothing for it.
+    held: FastSet<Entity>,
 }
 
 impl Sleep {
@@ -90,11 +98,13 @@ impl Sleep {
         if let Some(body) = self.bodies.get_mut(&entity) {
             *body = BodySleep::default();
         }
+        self.held.remove(&entity);
     }
 
     /// Forgets every body: everything starts awake.
     pub fn clear(&mut self) {
         self.bodies.clear();
+        self.held.clear();
     }
 
     /// Whether `entity` is a dynamic body that is not asleep — the only kind

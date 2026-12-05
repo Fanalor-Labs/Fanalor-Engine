@@ -236,6 +236,12 @@ impl SolverBodies {
         &self.bodies[index]
     }
 
+    /// The body in slot `index`, to change: a joint writing its velocities
+    /// back.
+    pub fn get_mut(&mut self, index: usize) -> &mut SolverBody {
+        &mut self.bodies[index]
+    }
+
     /// How many bodies there are.
     pub fn len(&self) -> usize {
         self.bodies.len()

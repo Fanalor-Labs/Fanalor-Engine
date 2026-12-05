@@ -1,5 +1,6 @@
 //! What began and ended touching in the 3D world, from one step to the
-//! next: 2D's events (`fanalor-physics2d`'s `events.rs`) over compounds.
+//! next: 2D's events (`fanalor-physics2d`'s `events.rs`) over compounds —
+//! and which joints broke ([`JointBroken3D`]).
 //!
 //! **A side is what a game thinks touched.** A solid collider's side is the
 //! body it moves with — a crate of three boxes landing on the floor is one
@@ -16,6 +17,10 @@
 
 use fanalor_ecs::Entity;
 use fanalor_scene::Touch;
+
+mod broken;
+
+pub use broken::JointBroken3D;
 
 /// A pair of sides that started or stopped touching during a step.
 ///
