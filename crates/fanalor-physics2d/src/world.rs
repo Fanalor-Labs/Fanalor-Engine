@@ -180,7 +180,7 @@ impl PhysicsWorld2D {
 
     /// How far into the next fixed step the banked time reaches, from `0`
     /// to `1`: what a frame drawn between two steps blends their poses by
-    /// (`fanalor_scene::interpolation`). See [`PhysicsClock::fraction`].
+    /// (`fanalor_scene::physics_interpolation`). See [`PhysicsClock::fraction`].
     ///
     /// [`PhysicsClock::fraction`]: crate::PhysicsClock::fraction
     pub fn fraction(&self) -> f32 {
