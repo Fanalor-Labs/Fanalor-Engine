@@ -64,9 +64,13 @@ pub(crate) struct GameCursor {
     /// every frame it does, forgotten the first frame it is not.
     captured: bool,
     capture_asked: bool,
-    /// The page's lock as last read, to tell the page letting go of it from
-    /// a request still on its way.
+    /// The page's lock as last read: a page reading `None` after `Locked`
+    /// let go of it — a request still on its way reads `None` after `None`.
     last_shown: Option<CursorGrab>,
+    /// The page let go of the lock since the last frame's end: not asked
+    /// for again at this one, whatever the frame saw. Escape is no gesture,
+    /// but a click that blurred the page and took the lock with it is.
+    let_go: bool,
     /// Fallbacks already warned about: asked, then granted.
     warned: Vec<(CursorGrab, CursorGrab)>,
 }
@@ -109,6 +113,13 @@ impl GameCursor {
         self.pending_grab.is_some() || self.pending_visible.is_some()
     }
 
+    /// Forgets what the game asked for, kept or pending.
+    pub(crate) fn forget(&mut self) {
+        self.wanted = Settings::default();
+        self.pending_grab = None;
+        self.pending_visible = None;
+    }
+
     /// The editor's game view holds the cursor this frame.
     pub(crate) fn capture(&mut self) {
         self.capture_asked = true;
@@ -131,8 +142,11 @@ impl GameCursor {
                 log::info!(
                     "the page let go of the pointer lock; the next click or key asks for it again"
                 );
+                self.let_go = true;
             }
-            // Asked for again, on the next gesture, if it is still wanted.
+            // Asked for again if it is still wanted: a release on the next
+            // frame's gesture, a request not granted yet on the next gesture
+            // too (the page's answer may still come, and reads as granted).
             self.applied.grab = shown;
             self.asked = shown;
         }
@@ -141,14 +155,19 @@ impl GameCursor {
 
     /// The window gained or lost the focus: released at once on losing it,
     /// asked for again on gaining it — straight away, or on the web at the
-    /// end of the next frame with a gesture.
+    /// end of the next frame with a gesture. In the editor the game view's
+    /// hold goes with the focus: only a click hands the cursor over again.
     pub(crate) fn on_focus(&mut self, focused: bool, editor: bool, seam: &mut dyn WindowSeam) {
         self.unfocused = !focused;
+        if editor && !focused {
+            self.captured = false;
+            self.capture_asked = false;
+        }
         self.carry_out(editor, false, seam);
     }
 
     /// Carries out what was asked, between frames. `gesture`: the frame saw
-    /// a key, click or touch go down, which a page needs before it locks.
+    /// what a page needs before it locks ([`Input::saw_gesture`](crate::Input::saw_gesture)).
     pub(crate) fn apply(&mut self, editor: bool, gesture: bool, seam: &mut dyn WindowSeam) {
         if let Some(grab) = self.pending_grab.take() {
             self.wanted.grab = grab;
@@ -159,6 +178,8 @@ impl GameCursor {
         if editor {
             self.captured = std::mem::take(&mut self.capture_asked);
         }
+        let let_go = std::mem::take(&mut self.let_go);
+        let gesture = gesture && !let_go;
         self.carry_out(editor, gesture, seam);
     }
 

@@ -156,3 +156,113 @@ fn the_editor_holds_the_cursor_only_while_the_game_view_does() {
     app.on_device_event(&DeviceEvent::MouseMotion { delta: (5.0, 0.0) });
     assert_eq!(app.input.mouse_motion(), Vec2::ZERO);
 }
+
+#[test]
+fn a_focus_round_trip_in_the_editor_holds_nothing_without_a_click() {
+    let mut app = mouse_look().with_ui(|_, _| {});
+    let mut window = FakeWindow::desktop();
+    app.game_window.capture_cursor();
+    frame(&mut app, &mut window);
+    assert_eq!(window.calls, vec![Call::CursorGrab(CursorGrab::Locked)]);
+
+    // Away and back with no frame between: the game view's hold went with
+    // the focus, and only a click hands the cursor over again.
+    window.calls.clear();
+    app.focus_cursor(false, &mut window);
+    app.focus_cursor(true, &mut window);
+    assert_eq!(window.calls, vec![Call::CursorGrab(CursorGrab::None)]);
+    assert!(!app.game_window.cursor_captured());
+    frame(&mut app, &mut window);
+    assert_eq!(window.calls, vec![Call::CursorGrab(CursorGrab::None)]);
+}
+
+/// A page with the lock granted after a click.
+fn locked_page() -> (App, FakeWindow) {
+    let mut app = mouse_look();
+    let mut window = FakeWindow::browser();
+    app.game_window.refresh(&window);
+    app.input.on_mouse_button(crate::MouseButton::Left, true);
+    frame(&mut app, &mut window);
+    app.input.on_mouse_button(crate::MouseButton::Left, false);
+    window.page_lock = Some(CursorGrab::Locked);
+    app.game_window.refresh_shown(&window);
+    assert_eq!(app.game_window.cursor_grab(), CursorGrab::Locked);
+    window.calls.clear();
+    (app, window)
+}
+
+#[test]
+fn escape_letting_go_of_a_page_s_lock_does_not_ask_for_it_again() {
+    let (mut app, mut window) = locked_page();
+    // The browser's Escape: the page lets go, and the key reaches the game.
+    window.page_lock = Some(CursorGrab::None);
+    app.game_window.refresh_shown(&window);
+    app.input.on_key(crate::KeyCode::Escape, true, false);
+    assert!(!app.input.saw_gesture(), "Escape is no gesture");
+    frame(&mut app, &mut window);
+    assert!(window.calls.is_empty(), "{:?}", window.calls);
+    assert_eq!(app.game_window.cursor_grab(), CursorGrab::None);
+    assert_eq!(app.game_window.cursor_grab_wanted(), CursorGrab::Locked);
+}
+
+#[test]
+fn a_page_s_lock_is_not_asked_for_in_the_frame_it_was_let_go_of() {
+    let (mut app, mut window) = locked_page();
+    window.page_lock = Some(CursorGrab::None);
+    app.game_window.refresh_shown(&window);
+    app.input.on_mouse_button(crate::MouseButton::Left, true);
+    frame(&mut app, &mut window);
+    assert!(window.calls.is_empty(), "{:?}", window.calls);
+    // The next gesture asks.
+    app.input.on_key(crate::KeyCode::KeyW, true, false);
+    app.game_window.refresh_shown(&window);
+    frame(&mut app, &mut window);
+    assert_eq!(window.calls, vec![Call::CursorGrab(CursorGrab::Locked)]);
+}
+
+/// A game that asks for nothing.
+struct Quiet;
+
+impl crate::Game for Quiet {}
+
+/// A game that asks for the cursor locked on its first turn.
+struct Looks(bool);
+
+impl crate::Game for Looks {
+    fn update(&mut self, tick: &mut crate::Tick<'_>) {
+        if !self.0 {
+            tick.window.set_cursor_grab(CursorGrab::Locked);
+            self.0 = true;
+        }
+    }
+}
+
+#[test]
+fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
+    let mut app = App::default().with_simulation().with_ui(|_, _| {});
+    let mut window = FakeWindow::desktop();
+    // Play: the game asks for the lock, and the game view holds it.
+    super::super::ui_frame::replace_game(
+        &mut app.game,
+        &mut app.game_window,
+        Some(Box::new(Looks(false))),
+    );
+    frame(&mut app, &mut window);
+    app.game_window.capture_cursor();
+    frame(&mut app, &mut window);
+    assert_eq!(window.calls, vec![Call::CursorGrab(CursorGrab::Locked)]);
+    assert!(app.game_window.wants_cursor());
+
+    // Stop, then Play a game that asks for nothing.
+    super::super::ui_frame::replace_game(&mut app.game, &mut app.game_window, None);
+    assert!(!app.game_window.wants_cursor(), "forgotten on Stop");
+    frame(&mut app, &mut window);
+    assert_eq!(app.game_window.cursor_grab(), CursorGrab::None);
+    super::super::ui_frame::replace_game(
+        &mut app.game,
+        &mut app.game_window,
+        Some(Box::new(Quiet)),
+    );
+    frame(&mut app, &mut window);
+    assert!(!app.game_window.wants_cursor(), "until the game asks");
+}

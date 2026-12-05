@@ -9,14 +9,12 @@
 //! editor's cursor.
 
 use super::UiFrame;
-use crate::window::CursorGrab;
 
 impl UiFrame<'_> {
     /// Whether the playing game wants the cursor — held, or hidden — this
     /// frame's request included: what the game view hands over on a click.
     pub fn game_wants_cursor(&self) -> bool {
-        self.game_window.cursor_grab_wanted() != CursorGrab::None
-            || !self.game_window.cursor_visible_wanted()
+        self.game_window.wants_cursor()
     }
 
     /// Whether the playing game wants the cursor shown, this frame's request
@@ -32,10 +30,5 @@ impl UiFrame<'_> {
     /// is let go of. Hiding it is the caller's, through egui's cursor icon.
     pub fn capture_game_cursor(&mut self) {
         self.game_window.capture_cursor();
-    }
-
-    /// How the window holds the cursor now.
-    pub fn cursor_grab(&self) -> CursorGrab {
-        self.game_window.cursor_grab()
     }
 }

@@ -27,6 +27,8 @@ mod view3d;
 mod window;
 
 pub(super) use resolve::{resolve_world_atlases, resolve_world_clips, resolve_world_textures};
+#[cfg(test)]
+pub(super) use simulation::replace_game;
 
 /// What the UI may reach while it is being laid out.
 ///

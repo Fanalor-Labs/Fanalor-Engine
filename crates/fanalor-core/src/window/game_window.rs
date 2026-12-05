@@ -164,6 +164,18 @@ impl GameWindow {
         self.pending != Pending::default() || self.cursor.is_pending()
     }
 
+    /// Whether the game wants the cursor — held, or hidden — this frame's
+    /// request included: what the editor's game view hands over on a click.
+    pub(crate) fn wants_cursor(&self) -> bool {
+        self.cursor.wanted_grab() != CursorGrab::None || !self.cursor.wanted_visible()
+    }
+
+    /// Another game runs, or none: the one before asked for the cursor, not
+    /// this one. Let go of at the end of the frame, as any change is.
+    pub(crate) fn forget_cursor(&mut self) {
+        self.cursor.forget();
+    }
+
     /// The editor's game view holds the cursor this frame.
     pub(crate) fn capture_cursor(&mut self) {
         self.cursor.capture();

@@ -58,11 +58,13 @@ impl Input {
         f32::from(self.is_key_down(positive)) - f32::from(self.is_key_down(negative))
     }
 
-    /// Whether a key, a mouse button or a finger went down this frame: the
-    /// gesture a browser asks for before it locks the pointer or goes
-    /// fullscreen.
+    /// Whether a key other than Escape, a mouse button or a finger went
+    /// down this frame: the gesture a browser asks for before it locks the
+    /// pointer. Escape is not one — the HTML spec leaves it out of the
+    /// events that activate a page, and it is the key a browser lets go of
+    /// the lock on, which must not ask for it again.
     pub fn saw_gesture(&self) -> bool {
-        !self.keys_pressed.is_empty()
+        self.keys_pressed.iter().any(|key| *key != KeyCode::Escape)
             || !self.buttons_pressed.is_empty()
             || self.touches().iter().any(|touch| touch.began)
     }
