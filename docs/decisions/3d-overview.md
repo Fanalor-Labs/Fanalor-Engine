@@ -366,7 +366,11 @@ plan below.
   (WebGL2: 16 attributes, 255-byte stride, 15 inter-stage variables) is
   `Vertex3D` 4 + instance 8 + skin 2 = **14**, leaving 2. A skinned mesh
   binds its own joint palette, so skinned meshes do not share an instanced
-  draw.
+  draw. **Built (stage 155)**: the skin is a second vertex stream
+  (`Uint16x4` joints, `Unorm16x4` weights), the palette 256 joints as
+  3 × 4 matrices (12 288 bytes) at a dynamic offset into one uniform
+  buffer in group 2, and a skinned instance is culled by its posed
+  joints' boxes.
 - **MSAA 4×** on the 3D target by default (`default.render.ron`; 1 turns it
   off), resolved before the post chain; alpha-mask materials use alpha to
   coverage when MSAA is on. The 2D pass is unchanged.
@@ -518,8 +522,11 @@ browser's thumbnail and Instantiate — see *A model is a prefab its file
 generates, its records named by node paths*. **Built (stage 154)** for
 animations — clips read out of the file by path, cubic curves cut into
 linear keys within 10⁻⁴ — see *A model's animations are clips read out of
-its file, a cubic curve cut into linear keys within a tolerance*. Skins
-are 155's.
+its file, a cubic curve cut into linear keys within a tolerance*.
+**Built (stage 155)** for skins — `JOINTS_0`/`WEIGHTS_0` and inverse
+binds imported, `Skin3D` naming the joint entities by path from the
+model's root — see *A skinned mesh is bent by joint entities named by
+path, through a palette of 256 joints*.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -774,6 +781,11 @@ retrofitted:
   its entities by name path, read-only, looping from its import settings
   — see *A model's animations are clips read out of its file, a cubic
   curve cut into linear keys within a tolerance*.
+- **Skins** (**built, stage 155**): a joint is an entity, so clips
+  move it as they move any entity; `Skin3D` names the joints by path from
+  an ancestor a count of parents up, so each prefab copy binds its own —
+  see *A skinned mesh is bent by joint entities named by path, through a
+  palette of 256 joints*.
 - **Interpolation** (**built, stage 134**): `Interpolate for Transform3D`
   (lerp, slerp, lerp) — the trait stage 115 made for exactly this.
   Prediction's error metric is `Placement::distance`, over either

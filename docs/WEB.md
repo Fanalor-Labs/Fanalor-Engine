@@ -213,6 +213,15 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   `exposure3d.mjs` requires, on both, a uniform floor of linear 0.25
   shown at the metered 0.104 (sRGB 91) rather than EV100 15's 137, on a
   fixture with its own physical-units `default.render.ron`.
+- **Skinned meshes** (stage 155) fit WebGL2's limits as they are: a
+  skin's joint palette is a 12 288-byte uniform window (256 joints as
+  3 × 4 matrices) into one buffer at a dynamic offset in group 2, under
+  the 16 KiB block; the skin stream is a third vertex buffer of
+  `Uint16x4` joints and `Unorm16x4` weights, 14 attributes of 16 (15
+  with the ID pass's id). `skinned3d.mjs` requires, on both,
+  `models/walker.gltf`'s leg bent at the knee by its walk — its pixels
+  left of the middle and below it, where a leg drawn straight would
+  centre — in its unlit colour.
 
 ## Checking a web build
 
@@ -231,6 +240,7 @@ node crates/fanalor-player/web/test/shadows3d.mjs     # cascaded sun shadows and
 node crates/fanalor-player/web/test/sky3d.mjs         # an HDR sky drawn and lighting, on both
 node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure metered, on both
 node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both
+node crates/fanalor-player/web/test/skinned3d.mjs     # a skinned leg bent by its walk, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 node crates/fanalor-player/web/test/pointerlock.mjs   # pointer lock after a click, its release read back
 ```
