@@ -385,9 +385,11 @@ the filter asks for them (`with_sensors`).
 
 A body that would cross more than its own thickness in one tick is caught
 before it goes through: a ball at 300 m/s stops at a 5 cm wall. It is on
-by default and costs nothing for bodies moving at ordinary speeds;
+by default and costs little: on a thousand-body pile, about 0.03 ms a
+step (around 1 %) while some body is fast, and at most 0.03 ms otherwise;
 `SolverParams::continuous` turns it off. It sweeps against static
-colliders; two fast bodies meeting rely on the ordinary contacts.
+colliders; a kinematic body, or two fast bodies meeting, rely on the
+ordinary contacts.
 
 Not yet in 3D: joints.
 

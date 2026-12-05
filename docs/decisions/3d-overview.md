@@ -667,8 +667,11 @@ at the eyes, turned by look actions read per frame.
   number that counts — see *3D bodies step through parry's manifolds and
   our TGS Soft* and decision 149. At 152 a single run right after the
   release build, on a loaded machine, read 4.48 ms; alternating runs of
-  151's tree and 152's then read 3.51–3.76 and 3.61–3.94 ms, and turning
-  continuous collision off changed nothing measurable (decision 152).
+  151's tree and 152's then read 3.51–3.76 and 3.61–3.94 ms. Continuous
+  collision is not free: the review measured it at +0.10–0.17 ms (3–4 %)
+  on steps with a fast body and +0.03–0.05 ms (~1 %) without; after its
+  fix, in-process A/B on the pile reads about +0.03 ms on steps with a
+  fast body and at most +0.03 ms without (decision 152, *Measured*).
 - The two physics worlds never interact. Both step in core's fixed tick,
   2D then 3D; the 3D world steps while it has bodies or a pair still
   touching, so the last body despawned still ends what it touched.

@@ -218,7 +218,13 @@ stages land, for the 0.5 entry.
   `shape::build_unstored` are new, and `colliders::poses` is a free
   function. Camera rigs and the audio now run after the frame's steps
   and the pose blend, not before them: a rig aims at this frame's drawn
-  pose, a frame sooner than it did. No scene or file format changes.
+  pose, a frame sooner than it did, and a rig under an interpolated
+  parent is placed against the parent's drawn pose. A slope at exactly
+  `floor_max_angle` is a floor in both dimensions (0.01 rad of slack,
+  `fanalor_scene::floor_angle`); camera pitch and yaw limits written high
+  to low hold as written low to high. `continuous::predict` answers a
+  `Predicted` and `Collided` gains `reaching`. No scene or file format
+  changes.
 
 ### Added
 - **3D queries, fast bodies, characters and a third-person camera**
@@ -234,7 +240,9 @@ stages land, for the 0.5 entry.
   spring arm that comes in front of walls (`SpringArm`, the `ArmCast`
   trait) or first person, turned by look actions read per frame within
   pitch and yaw limits; `yaw()`, `flat_basis()` and `turn()` for the
-  game. `Tick::physics_3d` and `Tick::gravity_3d`. The inspector edits
+  game. `Tick::physics_3d` and `Tick::gravity_3d`; `fanalor_core`
+  re-exports `physics3d`, `query3d` and the 3D hit and slide types. The
+  inspector edits
   both and offers "Make character" on a 3D collider and "Add follow" on
   a `Camera3D`.
 - **3D animation: authoring and imported clips** (stage 154): a glTF
