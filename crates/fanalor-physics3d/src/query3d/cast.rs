@@ -30,6 +30,9 @@ const PARALLEL: f32 = 1e-4;
 /// is a hundredth of that.
 pub(crate) const TOUCH: f32 = 1e-4;
 
+/// How far apart, in metres, a touch's normal is measured: see [`settled`].
+const SETTLE: f32 = 1e-2;
+
 /// The first collider a moved shape meets.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ShapeHit3D {
@@ -174,6 +177,45 @@ struct Piece {
 /// `other` at `pose`: at once if it overlaps it or touches it moving in,
 /// never if it touches it moving along or away, else where parry's time of
 /// impact says.
+/// The surface normal where `shape` at `at` touches `other` (`dist` apart,
+/// below zero for an overlap), `estimate` the normal found there.
+///
+/// GJK's normal is only as good as the distance it measures: at a touch, a
+/// rounded shape on a flat face gets one leaning by up to 6°, and a
+/// character walking a flat floor is launched off it. So it is measured
+/// again with the shape backed off along `estimate` to `SETTLE` apart, where
+/// it converges — an estimate leaning by that much still backs it off. A
+/// deeper overlap is left to EPA, whose normal is good.
+fn settled(
+    shape: &dyn Shape,
+    at: &Pose,
+    other: &dyn Shape,
+    pose: &Pose,
+    estimate: Vec3,
+    dist: f32,
+) -> Vec3 {
+    if dist < -SETTLE || dist > SETTLE {
+        return estimate;
+    }
+    // A capsule is its segment grown by its radius: measured from the
+    // segment, the shapes are a radius apart, wherever GJK is good.
+    if let Some(capsule) = shape.as_capsule() {
+        let reach = capsule.radius + 2.0 * SETTLE;
+        if let Ok(Some(contact)) = query::contact(at, &capsule.segment, pose, other, reach) {
+            if contact.dist > 0.0 {
+                return (-contact.normal1).try_normalize().unwrap_or(estimate);
+            }
+        }
+    }
+    let back = Pose::from_parts(at.translation + estimate * (SETTLE - dist), at.rotation);
+    match query::contact(&back, shape, pose, other, 4.0 * SETTLE) {
+        Ok(Some(contact)) if contact.dist > 0.0 => {
+            (-contact.normal1).try_normalize().unwrap_or(estimate)
+        }
+        _ => estimate,
+    }
+}
+
 fn piece(
     shape: &dyn Shape,
     at: &Pose,
@@ -186,6 +228,7 @@ fn piece(
         // `normal1` faces from the cast shape to the other: the surface's
         // normal, pushing the shape away, is its reverse.
         let normal = (-contact.normal1).try_normalize()?;
+        let normal = settled(shape, at, other, pose, normal, contact.dist);
         if contact.dist < -TOUCH {
             return Some(Piece {
                 fraction: 0.0,
@@ -220,8 +263,9 @@ fn piece(
     }
     let normal = (-(at.rotation * hit.normal1)).try_normalize()?;
     // GJK's witness wanders across a flat face by millimetres; the closest
-    // points where the shapes meet are exact. The cast's normal is kept.
+    // points where the shapes meet are exact.
     let met = Pose::from_parts(at.translation + motion * fraction, at.rotation);
+    let normal = settled(shape, &met, other, pose, normal, 0.0);
     let point = match query::contact(&met, shape, pose, other, 2.0 * TOUCH) {
         Ok(Some(contact)) => contact.point2,
         _ => pose * hit.witness2,
