@@ -194,7 +194,7 @@ impl World3D {
                     material: self.surfaces.get(draw.material)?,
                     instances: draw.instances.clone(),
                     winding: draw.winding,
-                    skin: None,
+                    skin: draw.skin,
                 })
             })
             .collect();
@@ -239,7 +239,7 @@ impl World3D {
             },
             environment,
             overlay: eye.overlay,
-            skins: &[],
+            skins: &self.list.skins,
         };
         let look = eye.look;
         match (output, picture) {
@@ -253,7 +253,7 @@ impl World3D {
                 target,
                 (&view, sources.time),
                 (&self.list.instances, &self.list.entities),
-                &draws,
+                (&draws, &self.list.skins),
                 &asked.selection,
             );
         }

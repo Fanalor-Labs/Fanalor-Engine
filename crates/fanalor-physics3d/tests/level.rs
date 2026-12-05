@@ -53,7 +53,7 @@ fn level(scene: &mut Scene, at: Transform3D) -> (Entity, Entity) {
         ..ModelImport::default()
     };
     let registry = ComponentRegistry::with_defaults();
-    let file = fanalor_scene::model::scene_file(&model, &outline, &import, &registry)
+    let file = fanalor_scene::model::scene_file(&model, &outline, &[], &import, &registry)
         .expect("a scene file");
     let instance = prefab::spawn(
         &mut scene.world,
