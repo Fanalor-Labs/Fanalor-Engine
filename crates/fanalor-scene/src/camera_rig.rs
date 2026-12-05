@@ -9,7 +9,7 @@
 //! authored case, and its file should not carry a rig.
 //!
 //! [`update`] runs once per frame, while the game runs: what is followed is
-//! what is drawn, as the animations are.
+//! what is drawn, as the animations are — a target between its ticks too.
 
 pub mod follow;
 pub mod shake;
@@ -20,7 +20,7 @@ pub use shake::{CameraShake, ShakeState};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 
-use crate::hierarchy::{parent_matrix_2d, world_matrix_2d};
+use crate::hierarchy::{drawn_matrix_2d, parent_matrix_2d, world_matrix_2d};
 use crate::Transform2D;
 
 /// Moves every following entity towards its target, then runs every
@@ -46,7 +46,16 @@ pub fn update(
     shake::update(world, delta);
 }
 
-/// Where `entity` is in the world.
+/// Where `entity` is drawn in the world: between ticks, when it is
+/// interpolated ([`crate::physics_interpolation`]). What a follower aims
+/// at, so the camera moves as smoothly as its target is drawn — the tick's
+/// own pose would hand it the judder interpolation takes away.
+fn drawn_position(world: &World, entity: fanalor_ecs::Entity) -> Vec2 {
+    drawn_matrix_2d(world, entity).transform_point2(Vec2::ZERO)
+}
+
+/// Where `entity` is in the world: the follower's own place, which it
+/// moves by writing its transform.
 fn world_position(world: &World, entity: fanalor_ecs::Entity) -> Vec2 {
     world_matrix_2d(world, entity).transform_point2(Vec2::ZERO)
 }

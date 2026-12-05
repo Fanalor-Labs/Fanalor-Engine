@@ -111,6 +111,11 @@ impl ComponentRegistry {
         registry
             .register::<crate::CharacterBody2D>(crate::CharacterBody2D::NAME)
             .with_template();
+        // A mark for both dimensions, as `Sensor` is: drawn between its last
+        // two ticks when the project interpolates.
+        registry
+            .register::<crate::InterpolatedPose>(crate::InterpolatedPose::NAME)
+            .with_template();
         registry.register::<PrefabInstance>(PrefabInstance::NAME);
         registry.register::<crate::prefab::PrefabPart>(crate::prefab::PrefabPart::NAME);
         registry.register::<Tilemap>(Tilemap::NAME).with_template();

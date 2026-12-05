@@ -24,6 +24,9 @@ use crate::transform::Transform2D;
 #[derive(Debug, Default, Clone)]
 pub struct WorldTransforms2D {
     composed: Composed<Mat3>,
+    /// Whether this was composed as the frame draws it (see
+    /// [`drawn`](Self::drawn)) rather than as stored.
+    drawn: bool,
 }
 
 impl WorldTransforms2D {
@@ -36,26 +39,62 @@ impl WorldTransforms2D {
     /// and warned about.
     pub fn from_world(world: &World) -> Self {
         let mut this = Self::default();
-        this.composed.compose::<Transform2D>(world);
+        this.composed.compose::<Transform2D>(world, false);
+        this.drawn = false;
         this
     }
 
-    /// [`seen_from`](Self::seen_from) into this one, keeping its storage: a
-    /// draw composing every frame reuses last frame's rather than
-    /// allocating (and faulting in) megabytes for a large world afresh.
-    pub fn recompose_seen_from(&mut self, world: &World, camera: Vec2) {
-        self.composed.compose::<Transform2D>(world);
+    /// [`from_world`](Self::from_world) as a frame draws it: each body,
+    /// character and [`InterpolatedPose`] at its pose blended between its
+    /// last two ticks ([`crate::physics_interpolation`]), and everything
+    /// under one composed from that. The same matrices as `from_world`
+    /// when nothing is interpolated — physics interpolation off, or the
+    /// world not simulating.
+    ///
+    /// [`InterpolatedPose`]: crate::physics_interpolation::InterpolatedPose
+    pub fn drawn(world: &World) -> Self {
+        let mut this = Self::default();
+        this.composed.compose::<Transform2D>(world, true);
+        this.drawn = true;
+        this
+    }
+
+    /// [`drawn_seen_from`](Self::drawn_seen_from) into this one, keeping
+    /// its storage: a draw composing every frame reuses last frame's
+    /// rather than allocating (and faulting in) megabytes for a large
+    /// world afresh.
+    pub fn recompose_drawn_seen_from(&mut self, world: &World, camera: Vec2) {
+        self.composed.compose::<Transform2D>(world, true);
+        self.drawn = true;
         crate::parallax::apply(self, world, camera);
     }
 
+    /// [`drawn`](Self::drawn), with every [`Parallax`] layer displaced for
+    /// a camera at `camera` — what the frame draws.
+    ///
+    /// [`Parallax`]: crate::Parallax
+    pub fn drawn_seen_from(world: &World, camera: Vec2) -> Self {
+        let mut transforms = Self::drawn(world);
+        crate::parallax::apply(&mut transforms, world, camera);
+        transforms
+    }
+
     /// [`from_world`](Self::from_world), with every [`Parallax`] layer
-    /// displaced for a camera at `camera` — what the draw and the pick see.
+    /// displaced for a camera at `camera` — what a pick sees: the true
+    /// pose, never the blend between ticks.
     ///
     /// [`Parallax`]: crate::Parallax
     pub fn seen_from(world: &World, camera: Vec2) -> Self {
         let mut transforms = Self::from_world(world);
         crate::parallax::apply(&mut transforms, world, camera);
         transforms
+    }
+
+    /// Whether these are the poses a frame draws — between ticks, for an
+    /// interpolated entity — rather than the stored ones: what anything
+    /// placed beside them (a collider's shadow) is placed by too.
+    pub fn is_drawn(&self) -> bool {
+        self.drawn
     }
 
     /// Every entity composed.

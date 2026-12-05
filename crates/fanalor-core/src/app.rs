@@ -19,6 +19,7 @@ mod net_counters;
 mod open;
 mod particles;
 mod pending_physics;
+mod pose_interpolation;
 mod prefab_sync;
 mod reload;
 mod restyle;
@@ -235,6 +236,13 @@ pub struct App {
     physics_world_3d: PhysicsWorld3D,
     /// The 3D world's gravity, in metres per second squared; y is up.
     pub gravity_3d: Vec3,
+    /// Whether bodies, characters and `InterpolatedPose` entities are drawn
+    /// between their last two ticks: `default.render.ron`'s
+    /// `physics_interpolation`, off by default.
+    physics_interpolation: bool,
+    /// What `set_physics_interpolation` chose, if it was called: what
+    /// stands while the file does not name the field.
+    physics_interpolation_from_code: Option<bool>,
     /// Overlay segments, emptied and rebuilt by the UI every frame.
     lines: LineBatch,
     /// Tilemap chunks kept from one frame's sprite batch to the next.

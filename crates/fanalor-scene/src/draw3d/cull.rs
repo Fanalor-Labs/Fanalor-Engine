@@ -71,7 +71,8 @@ pub(super) fn gather(
     warned_materials: &mut HashSet<Entity>,
 ) {
     out.clear();
-    let transforms = WorldTransforms3D::from_world(world);
+    // Where the frame draws them: between ticks, when interpolated.
+    let transforms = WorldTransforms3D::drawn(world);
     for (entity, instance) in world.query::<MeshInstance3D>() {
         let (material, alpha, double_sided, shader) =
             surface_of(entity, instance, materials, warned_materials);
@@ -81,7 +82,7 @@ pub(super) fn gather(
         };
         let model = transforms
             .get(entity)
-            .unwrap_or_else(|| crate::hierarchy::world_matrix_3d(world, entity));
+            .unwrap_or_else(|| crate::hierarchy::drawn_matrix_3d(world, entity));
         if !model.is_finite() {
             if warned.insert(entity) {
                 log::warn!("{entity:?}'s 3D transform is not finite; its mesh is not drawn");

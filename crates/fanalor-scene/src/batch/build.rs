@@ -162,7 +162,7 @@ impl SpriteBatch {
         // deep tree would otherwise cost one matrix chain per descendant, every
         // frame.
         let mut transforms = std::mem::take(&mut self.transforms);
-        transforms.recompose_seen_from(world, sheets.camera);
+        transforms.recompose_drawn_seen_from(world, sheets.camera);
 
         self.visible = sheets.visible;
         self.quads.clear();

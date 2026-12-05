@@ -68,6 +68,8 @@ impl App {
         if self.simulation.take_reset() {
             self.physics_world.reset();
             self.physics_world_3d.reset();
+            // A restored world starts unblended, as a spawn does.
+            fanalor_scene::physics_interpolation::clear(&mut self.world);
         }
 
         // Requested steps run unconditionally: a Step press while paused must
@@ -100,7 +102,14 @@ impl App {
         {
             self.resolve_models();
         }
+        // Each tick's two ends remembered, for the frame's blend: not for
+        // a step asked for while paused, which is drawn where it lands.
+        let interpolates = self.interpolates_poses();
         for _ in 0..steps {
+            if interpolates {
+                // Before the fixed tick, so a move it makes is in the blend.
+                fanalor_scene::physics_interpolation::begin_tick(&mut self.world);
+            }
             // Before the step, not after: a force the tick applies is meant to
             // act during the step that follows it, which is the whole reason
             // the hook is per step rather than per frame.
@@ -135,6 +144,9 @@ impl App {
                     .step_on(&mut self.world, meshes, self.gravity_3d, step, jobs);
             } else {
                 self.physics_world_3d.skip_step();
+            }
+            if interpolates {
+                fanalor_scene::physics_interpolation::end_tick(&mut self.world);
             }
             // Where the lag-compensated colliders ended this step: the
             // server's tick, as its snapshot will say.

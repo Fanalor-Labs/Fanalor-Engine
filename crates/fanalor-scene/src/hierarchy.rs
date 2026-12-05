@@ -10,7 +10,8 @@
 //! [`link`] is the rules about which links may exist, [`walk`] is following
 //! them up and down the tree, [`resolve`] is turning a stored identity back
 //! into a live entity, [`world_transform`] is the arithmetic of composing
-//! one, and [`world_transforms`] composes them all in one pass;
+//! one, and [`world_transforms`] composes them all in one pass — as
+//! stored, or as a frame draws them between ticks (`drawn.rs`);
 //! [`world_transform_3d`] and [`world_transforms_3d`] are their 3D twins over
 //! the same arithmetic. [`dimension`] is the rule that a chain keeps to one
 //! dimension: `Parent` is shared, the transforms are not. Nothing here
@@ -29,6 +30,7 @@
 pub mod child_index;
 mod compose;
 pub mod dimension;
+mod drawn;
 pub mod link;
 pub mod parent;
 pub mod resolve;
@@ -40,6 +42,8 @@ pub mod world_transforms_3d;
 
 pub use child_index::ChildIndex;
 pub use dimension::{can_take_transform, Dimension};
+pub(crate) use drawn::drawn_local;
+pub use drawn::{drawn_matrix_2d, drawn_matrix_3d};
 pub use link::{can_parent, clear_parent, set_parent, HierarchyError};
 pub use walk::{
     ancestors, children_of, depth, descendants, despawn_recursive, is_ancestor, parent_of, roots,

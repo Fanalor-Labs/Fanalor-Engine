@@ -60,7 +60,8 @@ impl Default for ShadowCaster2D {
 /// What a caster's outline is.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub enum CasterShape {
-    /// The entity's [`Collider2D`](crate::Collider2D), placed as the physics places it; on a
+    /// The entity's [`Collider2D`](crate::Collider2D), placed as the physics places it —
+    /// where its body is drawn, between ticks, when it is interpolated; on a
     /// solid [`Tilemap`](crate::Tilemap) layer, its generated boxes. Nothing, on an entity
     /// with neither.
     #[default]

@@ -310,3 +310,39 @@ or its `RigidBody3D`, or moves a collider into it: a settled pile costs
 almost nothing. `can_sleep: false` on a `RigidBody3D` keeps it awake.
 
 Not yet in 3D: queries, continuous collision, characters and joints.
+
+## Smooth motion
+
+Bodies move in the fixed tick, 60 times a second, and a frame is drawn as
+often as the display refreshes. At 144 Hz a body drawn at its last tick's
+pose stands still for two or three frames and then jumps, and a camera
+following it makes that plain. Turn on interpolation in
+`default.render.ron`, at the asset root:
+
+```ron
+(version: 1, physics_interpolation: true)
+```
+
+Every `RigidBody2D`, `CharacterBody2D` and `RigidBody3D` is then drawn
+between its last two ticks, a tick behind and evenly spaced, in both
+dimensions; so is everything parented under one, and a camera riding one
+or following it with `CameraFollow2D`. The transform itself keeps the
+tick's pose: your code, the physics, picking and the network read where
+the body really is.
+
+Something the fixed tick moves by hand — a platform, a projectile with no
+body — gets the same with Inspector ▸ "interpolated pose", the
+`InterpolatedPose` component. What the per-frame tick moves needs nothing:
+it is drawn where it is.
+
+A teleport in the fixed tick would slide across the gap over a tick. Reset
+the entity after moving it:
+
+```rust
+if let Some(transform) = tick.world.get_mut::<Transform2D>(player) {
+    transform.translation = spawn_point;
+}
+fanalor_scene::reset_interpolation(tick.world, player);
+```
+
+A newly spawned body needs no reset: it starts where it is.

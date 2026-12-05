@@ -120,6 +120,10 @@ impl App {
         }
         // The fixed tick spawns too, from inside the steps.
         self.resolve_spawned();
+        // After every step and every spawn: where the frame draws what the
+        // ticks moved, between the last two of them. A spawn has no tick
+        // behind it yet and is drawn where it is.
+        self.blend_poses();
         // Last: a scene change despawns what the ticks and steps were holding,
         // so it waits until they have let go.
         self.apply_scene_requests();
