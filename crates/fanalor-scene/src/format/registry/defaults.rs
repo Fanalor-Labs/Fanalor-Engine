@@ -111,6 +111,9 @@ impl ComponentRegistry {
         registry
             .register::<crate::CharacterBody2D>(crate::CharacterBody2D::NAME)
             .with_template();
+        registry
+            .register::<crate::CharacterBody3D>(crate::CharacterBody3D::NAME)
+            .with_template();
         // A mark for both dimensions, as `Sensor` is: drawn between its last
         // two ticks when the project interpolates.
         registry

@@ -6,6 +6,7 @@ use parry3d::bounding_volume::Aabb;
 use parry3d::query::Ray;
 
 use super::{gather, QueryFilter};
+use crate::colliders::Placed;
 use crate::PhysicsWorld3D;
 
 /// Where a ray met a collider.
@@ -48,9 +49,24 @@ pub fn ray(
     // A ray of no end is bounded by its span of the world all the same.
     let end = origin + direction * max.min(1.0e6);
     let bounds = Aabb::new(origin.min(end), origin.max(end));
+    ray_among(
+        &gather(world, physics.shapes(), &filter, Some(&bounds)),
+        origin,
+        direction,
+        max,
+    )
+}
+
+/// [`ray`] among colliders already gathered, `direction` unit length.
+pub(crate) fn ray_among(
+    candidates: &[Placed],
+    origin: Vec3,
+    direction: Vec3,
+    max: f32,
+) -> Option<RayHit3D> {
     let line = Ray::new(origin, direction);
     let mut nearest: Option<RayHit3D> = None;
-    for placed in gather(world, physics.shapes(), &filter, Some(&bounds)) {
+    for placed in candidates {
         let Some(hit) = placed
             .shape
             .cast_ray_and_get_normal(&placed.pose, &line, max, true)

@@ -29,9 +29,11 @@ mod ray;
 
 pub use cast::{shape_cast, ShapeHit3D};
 pub use fanalor_scene::QueryFilter;
+pub(crate) use ray::ray_among;
 pub use ray::{ray, RayHit3D};
 
 pub(crate) use candidates::gather;
+pub(crate) use cast::{cast_among, TOUCH};
 
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{ColliderShape3D, Transform3D};

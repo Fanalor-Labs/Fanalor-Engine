@@ -88,7 +88,7 @@ impl SolverBody {
     }
 
     /// `body` at `transform`, weighed from its solid `colliders`.
-    fn from_body(
+    pub(crate) fn from_body(
         entity: Entity,
         body: &RigidBody3D,
         transform: &Transform3D,

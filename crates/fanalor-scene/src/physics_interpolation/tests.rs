@@ -6,7 +6,7 @@ use fanalor_render::glam::{Quat, Vec2, Vec3};
 use super::*;
 use crate::hierarchy::{drawn_matrix_2d, drawn_matrix_3d, set_parent};
 use crate::{
-    CharacterBody2D, RigidBody2D, RigidBody3D, SceneId, Transform2D, Transform3D,
+    CharacterBody2D, CharacterBody3D, RigidBody2D, RigidBody3D, SceneId, Transform2D, Transform3D,
     WorldTransforms2D, WorldTransforms3D,
 };
 
@@ -192,6 +192,9 @@ fn only_bodies_characters_and_marked_entities_are_remembered() {
     let marked = world.spawn();
     world.insert(marked, Transform3D::default());
     world.insert(marked, InterpolatedPose);
+    let runner = world.spawn();
+    world.insert(runner, Transform3D::default());
+    world.insert(runner, CharacterBody3D::default());
     let plain = world.spawn();
     world.insert(plain, Transform2D::default());
     // A mark with the other dimension's body: remembered in its own.
@@ -204,6 +207,7 @@ fn only_bodies_characters_and_marked_entities_are_remembered() {
     let has_2d = |world: &World, e| world.get::<TickPoses<Transform2D>>(e).is_some();
     let has_3d = |world: &World, e| world.get::<TickPoses<Transform3D>>(e).is_some();
     assert!(has_2d(&world, ball) && has_2d(&world, walker) && has_3d(&world, marked));
+    assert!(has_3d(&world, runner) && !has_2d(&world, runner));
     assert!(!has_2d(&world, plain) && !has_2d(&world, flat_mark) && !has_3d(&world, flat_mark));
 
     // A body taken away is forgotten at the next tick's end; clear forgets all.

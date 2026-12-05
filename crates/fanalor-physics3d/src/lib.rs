@@ -33,6 +33,7 @@
 pub mod body;
 pub mod broad;
 pub mod cache;
+pub mod character;
 pub mod colliders;
 pub mod constraint;
 pub mod continuous;
@@ -52,6 +53,7 @@ pub mod step;
 pub mod usable;
 pub mod world;
 
+pub use character::{move_and_slide, Slide3D};
 pub use events::{CollisionEvent3D, Touching3D};
 pub use narrow::{Contact3D, ContactPoint3D};
 pub use params::{SleepParams, SolverParams};
