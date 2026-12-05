@@ -227,6 +227,10 @@ fn channels_no_path_names_are_said_once_a_read() {
     write(&root, 1.0);
     let mut clips = AnimationClips::new(root.to_path_buf());
     let model = path(MODEL);
+    // A menu asks before anything plays: the file is read for it.
+    let (at, importer) = clips.importer_mut();
+    let listed = importer.read_animations_of(at, &model);
+    assert_eq!(listed.len(), 2);
     clips.load(&path(&format!("{MODEL}#Animation0")));
     clips.load(&path(&format!("{MODEL}#Animation1")));
     let said = |clips: &AnimationClips| {

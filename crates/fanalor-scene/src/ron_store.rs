@@ -194,6 +194,12 @@ impl<T: RonAsset> RonStore<T> {
         &self.importer
     }
 
+    /// What reads the imported assets, mutably, with the root it reads
+    /// under: for a caller asking a source not yet read what it holds.
+    pub fn importer_mut(&mut self) -> (&Path, &mut T::Importer) {
+        (&self.root, &mut self.importer)
+    }
+
     /// The files read beside imported sources since the last call — a
     /// model's buffers — for a watcher filtering by extension to be told
     /// of, so writing one reloads what was read out of its model.

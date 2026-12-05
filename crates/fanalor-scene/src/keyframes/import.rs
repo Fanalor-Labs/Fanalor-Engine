@@ -66,6 +66,28 @@ impl ModelClips {
         })
     }
 
+    /// [`animations_of`](Self::animations_of), reading `model` under
+    /// `root` first if none of its animations has been read — for a menu
+    /// shown before anything plays. Empty for a model that will not read
+    /// (said once) or has no animations.
+    pub fn read_animations_of(&mut self, root: &Path, model: &AssetPath) -> Vec<AssetPath> {
+        if !self.files.contains_key(model) {
+            let imported = self.import(root, model);
+            if let Err(reason) = &imported.clips {
+                if self
+                    .warned
+                    .entry(model.clone())
+                    .or_default()
+                    .insert(reason.clone())
+                {
+                    log::warn!("{reason}");
+                }
+            }
+            self.files.insert(model.clone(), imported);
+        }
+        self.animations_of(model)
+    }
+
     /// Reads `model` under `root` and makes its clips.
     fn import(&mut self, root: &Path, model: &AssetPath) -> Imported {
         let read = fanalor_assets::read_animations(root, model, &Limits::DEFAULT);
