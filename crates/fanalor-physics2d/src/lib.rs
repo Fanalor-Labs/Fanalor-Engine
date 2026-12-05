@@ -57,7 +57,7 @@ pub mod world;
 pub use broad::{candidate_pairs, sweep, Sweep};
 pub use character::{move_and_slide, Slide2D};
 pub use clock::PhysicsClock;
-pub use events::{CollisionEvent2D, JointBroken, Touch, Touching};
+pub use events::{CollisionEvent2D, JointBroken2D, Touch, Touching};
 pub use integrate::{integrate_positions, integrate_velocities};
 pub use narrow::{Contact2D, Manifold, ManifoldPoint};
 pub use one_way::OneWayPasses;
@@ -78,6 +78,8 @@ mod renamed {
     pub type CollisionEvent = crate::CollisionEvent2D;
     #[deprecated(since = "0.5.0", note = "renamed `Contact2D`")]
     pub type Contact = crate::Contact2D;
+    #[deprecated(since = "0.5.0", note = "renamed `JointBroken2D`")]
+    pub type JointBroken = crate::JointBroken2D;
     #[deprecated(since = "0.5.0", note = "renamed `PhysicsWorld2D`")]
     pub type PhysicsWorld = crate::PhysicsWorld2D;
     #[deprecated(since = "0.5.0", note = "renamed `PoseHistory2D`")]
@@ -93,5 +95,6 @@ mod renamed {
 }
 #[allow(deprecated)]
 pub use renamed::{
-    CollisionEvent, Contact, PhysicsWorld, PoseHistory, RayHit, Rewound, ShapeHit, Slide,
+    CollisionEvent, Contact, JointBroken, PhysicsWorld, PoseHistory, RayHit, Rewound, ShapeHit,
+    Slide,
 };

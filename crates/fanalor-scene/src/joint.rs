@@ -47,7 +47,7 @@ pub struct Joint2D {
     /// Which constraint this is, and its own parameters.
     pub kind: JointKind,
     /// The force, in newtons, past which the joint breaks: the physics
-    /// removes the component and reports a `JointBroken`. `None` — the
+    /// removes the component and reports a `JointBroken2D`. `None` — the
     /// default, and not written — never breaks. Measured, as Box2D does,
     /// from the impulse the solver needed over the sub-step it acted in.
     #[serde(skip_serializing_if = "Option::is_none")]

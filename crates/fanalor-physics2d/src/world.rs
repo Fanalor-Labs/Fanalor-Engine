@@ -4,7 +4,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
 use crate::clock::PhysicsClock;
-use crate::events::{CollisionEvent2D, JointBroken, Touching};
+use crate::events::{CollisionEvent2D, JointBroken2D, Touching};
 use crate::narrow::Contact2D;
 use crate::one_way::OneWayPasses;
 use crate::sleep::Sleep;
@@ -27,7 +27,7 @@ pub struct PhysicsWorld2D {
     contacts: Vec<Contact2D>,
     touching: Touching,
     events: Vec<CollisionEvent2D>,
-    broken: Vec<JointBroken>,
+    broken: Vec<JointBroken2D>,
     sleep: Sleep,
     passes: OneWayPasses,
 }
@@ -82,7 +82,7 @@ impl PhysicsWorld2D {
     /// The joints the last step that ran broke, already removed from the
     /// world. A stream like [`PhysicsWorld2D::events`], read the same way:
     /// from a game's fixed tick, or gathered across a frame's steps.
-    pub fn broken_joints(&self) -> &[JointBroken] {
+    pub fn broken_joints(&self) -> &[JointBroken2D] {
         &self.broken
     }
 

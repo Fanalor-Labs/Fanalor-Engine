@@ -35,7 +35,7 @@ impl App {
     }
 
     /// The joints the last physics step broke.
-    pub fn broken_joints(&self) -> &[fanalor_physics2d::JointBroken] {
+    pub fn broken_joints(&self) -> &[fanalor_physics2d::JointBroken2D] {
         self.physics_world.broken_joints()
     }
 

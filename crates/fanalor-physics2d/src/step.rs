@@ -3,7 +3,7 @@
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
-use crate::events::JointBroken;
+use crate::events::JointBroken2D;
 use crate::integrate::{integrate_positions, integrate_velocities};
 use crate::narrow::Contact2D;
 use crate::one_way::OneWayPasses;
@@ -28,7 +28,7 @@ pub struct Stepped {
     pub overlaps: Overlaps,
     /// The joints the step loaded past their `break_force` or
     /// `break_torque`, already removed from the world.
-    pub broken: Vec<JointBroken>,
+    pub broken: Vec<JointBroken2D>,
 }
 
 /// Advances the world by `dt` and returns what it found overlapping.

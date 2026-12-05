@@ -1,7 +1,7 @@
 //! What the physics steps reported that the per-frame tick has not been
 //! handed yet.
 
-use fanalor_physics2d::{CollisionEvent2D, JointBroken, PhysicsWorld2D};
+use fanalor_physics2d::{CollisionEvent2D, JointBroken2D, PhysicsWorld2D};
 use fanalor_physics3d::{CollisionEvent3D, PhysicsWorld3D};
 
 /// Every step's events since the per-frame tick's last turn.
@@ -14,7 +14,7 @@ pub(super) struct PendingPhysics {
     /// What began and ended touching.
     pub(super) collisions: Vec<CollisionEvent2D>,
     /// The joints that broke.
-    pub(super) broken: Vec<JointBroken>,
+    pub(super) broken: Vec<JointBroken2D>,
     /// What began and ended touching in the 3D world.
     pub(super) collisions_3d: Vec<CollisionEvent3D>,
 }

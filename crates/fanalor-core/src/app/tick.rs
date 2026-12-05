@@ -14,7 +14,7 @@
 //! things and a second type would differ only in its name.
 
 use fanalor_ecs::{Entity, World};
-use fanalor_physics2d::{CollisionEvent2D, Contact2D, JointBroken};
+use fanalor_physics2d::{CollisionEvent2D, Contact2D, JointBroken2D};
 use fanalor_physics3d::{CollisionEvent3D, PhysicsWorld3D};
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{ComponentRegistry, Prefabs};
@@ -81,7 +81,7 @@ pub struct Tick<'a> {
     /// The joints that broke under their `break_force` or `break_torque`,
     /// handed out as [`Tick::events`] are: each once, to each hook. The
     /// `Joint2D` is already gone from the entity.
-    pub broken_joints: &'a [JointBroken],
+    pub broken_joints: &'a [JointBroken2D],
     /// The sound, for the one-shot a tick is usually reacting with.
     ///
     /// A field like the rest, but not a bare `&mut Audio`: playing takes a
@@ -171,7 +171,7 @@ impl App {
         if hook.is_some() || game.is_some() {
             type Handed<'h> = (
                 &'h [CollisionEvent2D],
-                &'h [JointBroken],
+                &'h [JointBroken2D],
                 &'h [CollisionEvent3D],
             );
             let (events, broken_joints, events_3d): Handed<'_> = match turn {
