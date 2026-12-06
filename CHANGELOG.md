@@ -207,7 +207,6 @@ stages land, for the 0.5 entry.
   (`refresh_contact`), so a game predicting a character moved by
   `move_and_slide` snaps on a slope as the server did. No scene or file
   format changes.
-
 - **3D animation** (stage 154): `Property` gains `Light3DColor`,
   `Light3DEnergy`, `Light3DRange` and `MeshColor` (an exhaustive match
   names them; clip files are unchanged). `RonAsset` gains `type Importer`
