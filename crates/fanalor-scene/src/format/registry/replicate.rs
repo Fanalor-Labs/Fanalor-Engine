@@ -60,6 +60,28 @@ where
         self.set_replicate(ReplicateFns::interpolated::<T>());
         self
     }
+
+    /// The server sends it as its wire form `W` (see
+    /// [`ComponentRegistry::replicate_as`]).
+    pub fn replicated_as<W>(mut self) -> Self
+    where
+        T: From<W>,
+        W: Serialize + DeserializeOwned + for<'a> From<&'a T>,
+    {
+        self.set_replicate(ReplicateFns::as_wire::<T, W>());
+        self
+    }
+
+    /// The server sends it as `W`, and remote copies are drawn between
+    /// snapshots (see [`ComponentRegistry::replicate_interpolated_as`]).
+    pub fn replicated_interpolated_as<W>(mut self) -> Self
+    where
+        T: From<W> + Interpolate,
+        W: Serialize + DeserializeOwned + for<'a> From<&'a T>,
+    {
+        self.set_replicate(ReplicateFns::interpolated_as::<T, W>());
+        self
+    }
 }
 
 impl ComponentRegistry {
@@ -87,6 +109,39 @@ impl ComponentRegistry {
         T: Serialize + DeserializeOwned + Interpolate + 'static,
     {
         self.set_replicate::<T>(ReplicateFns::interpolated::<T>())
+    }
+
+    /// [`replicate`](Self::replicate), sent as the wire form `W` rather
+    /// than as `T` itself — Bevy replicon's `replicate_as::<C, T>()`,
+    /// Unreal's `NetSerialize`: a type whose file form is not its best
+    /// wire form (`Transform3D`, whose rotation travels as six bytes,
+    /// [`Transform3DWire`](crate::Transform3DWire)) says how it travels
+    /// once, here, and every snapshot, delta, interpolation and prediction
+    /// correction carries `W`'s bytes. The delta compares those bytes, so a
+    /// `W` that encodes one value one way (canonical) is resent only when
+    /// it changes.
+    ///
+    /// The scene's file form is unchanged: `W` is only what travels. A wire
+    /// form changes what a session sends, so registering one is a
+    /// `REPLICATION_WIRE_VERSION` bump in the engine and a protocol change
+    /// in a game.
+    pub fn replicate_as<T, W>(&mut self) -> Result<(), ReplicateError>
+    where
+        T: From<W> + 'static,
+        W: Serialize + DeserializeOwned + for<'a> From<&'a T>,
+    {
+        self.set_replicate::<T>(ReplicateFns::as_wire::<T, W>())
+    }
+
+    /// [`replicate_as`](Self::replicate_as), and remote copies are drawn
+    /// between snapshots: each end decoded to `T` and interpolated as `T`,
+    /// so a wire form that rounds rounds once.
+    pub fn replicate_interpolated_as<T, W>(&mut self) -> Result<(), ReplicateError>
+    where
+        T: From<W> + Interpolate + 'static,
+        W: Serialize + DeserializeOwned + for<'a> From<&'a T>,
+    {
+        self.set_replicate::<T>(ReplicateFns::interpolated_as::<T, W>())
     }
 
     fn set_replicate<T: 'static>(&mut self, fns: ReplicateFns) -> Result<(), ReplicateError> {
@@ -184,7 +239,30 @@ impl ComponentRegistry {
         match self.fns(component) {
             Ok(fns) => fns
                 .lerp
-                .map(|lerp| lerp(from, to, t).map_err(ReplicateError::from)),
+                .map(|(lerp, _)| lerp(from, to, t).map_err(ReplicateError::from)),
+            Err(error) => Some(Err(error)),
+        }
+    }
+
+    /// The value `t` of the way from `from` to `to`, put on `entity` —
+    /// [`lerp_replicated`](Self::lerp_replicated) and
+    /// [`apply_replicated`](Self::apply_replicated) in one, never encoded
+    /// in between: what a client draws its remote entities with. `None`
+    /// for a type that is not interpolated; nothing changes when either
+    /// end will not decode.
+    pub fn apply_lerped_replicated(
+        &self,
+        component: ReplicatedComponent,
+        world: &mut World,
+        entity: Entity,
+        from: &[u8],
+        to: &[u8],
+        t: f32,
+    ) -> Option<Result<(), ReplicateError>> {
+        match self.fns(component) {
+            Ok(fns) => fns
+                .lerp
+                .map(|(_, apply)| apply(world, entity, from, to, t).map_err(ReplicateError::from)),
             Err(error) => Some(Err(error)),
         }
     }

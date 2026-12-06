@@ -158,6 +158,7 @@ pub use timer::{TimerId, Timers};
 pub use touch::Touch;
 pub use trail2d::Trail2D;
 pub use transform::Transform2D;
+pub use transform3d::wire::Transform3DWire;
 pub use transform3d::Transform3D;
 pub use tween::{TweenId, Tweens};
 pub use ui::{

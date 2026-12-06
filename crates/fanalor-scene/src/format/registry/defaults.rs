@@ -27,11 +27,12 @@ impl ComponentRegistry {
             .replicated_interpolated();
         // The same for 3D: interpolated (translation and scale linearly, the
         // rotation by slerp), and placed for interest at its ground-plane
-        // (x, z). Plain postcard, 40 bytes, until its own wire form (156).
+        // (x, z). On the wire as its own form (stage 156): the rotation's
+        // smallest three, a uniform scale once — 23 bytes, not 40.
         registry
             .register::<crate::Transform3D>(crate::Transform3D::NAME)
             .with_template()
-            .replicated_interpolated();
+            .replicated_interpolated_as::<crate::Transform3DWire>();
         registry
             .register::<crate::Replicated>(crate::Replicated::NAME)
             .with_template();

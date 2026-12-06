@@ -39,22 +39,42 @@ fn a_3d_transform_round_trips_and_slerps_on_the_wire() {
         .encode_replicated(transform, &world, a)
         .expect("has one")
         .expect("encodes");
-    assert_eq!(bytes.len(), 40, "ten floats, until its own wire form");
+    assert_eq!(bytes.len(), 23, "its wire form, not ten floats (40)");
     let b = world.spawn();
     registry
         .apply_replicated(transform, &mut world, b, &bytes)
         .expect("decodes");
-    assert_eq!(world.get::<crate::Transform3D>(b), Some(&at), "bit for bit");
+    let read = *world.get::<crate::Transform3D>(b).expect("applied");
+    assert_eq!(read.translation, at.translation, "bit for bit");
+    assert_eq!(read.scale, at.scale, "bit for bit");
+    let off = fanalor_testkit::rotation_apart(read.rotation, at.rotation);
+    assert!(off < 1.5e-4, "the smallest three: {off} rad off");
 
-    let zero = postcard::to_allocvec(&crate::Transform3D::default()).expect("encodes");
+    let zero = postcard::to_allocvec(&crate::Transform3DWire::from(&crate::Transform3D::default()))
+        .expect("encodes");
     let half = registry
         .lerp_replicated(transform, &zero, &bytes, 0.5)
         .expect("interpolated")
         .expect("lerps");
-    let half: crate::Transform3D = decode(&half).expect("decodes");
+    let half: crate::Transform3DWire = decode(&half).expect("decodes");
+    let half = crate::Transform3D::from(half);
     assert_eq!(half.translation, Vec3::new(1.0, 2.0, -3.0));
     let off = fanalor_testkit::rotation_apart(half.rotation, Quat::from_rotation_y(0.5));
-    assert!(off < 1e-5, "half of 1 rad about Y: {off} rad off");
+    assert!(
+        off < 3e-4,
+        "half of 1 rad about Y, rounded twice: {off} rad off"
+    );
+
+    // Drawn straight onto the entity, rounded once.
+    let c = world.spawn();
+    registry
+        .apply_lerped_replicated(transform, &mut world, c, &zero, &bytes, 0.5)
+        .expect("interpolated")
+        .expect("applies");
+    let drawn = *world.get::<crate::Transform3D>(c).expect("applied");
+    assert_eq!(drawn.translation, Vec3::new(1.0, 2.0, -3.0));
+    let off = fanalor_testkit::rotation_apart(drawn.rotation, Quat::from_rotation_y(0.5));
+    assert!(off < 1.5e-4, "rounded once: {off} rad off");
 }
 
 #[test]
@@ -135,4 +155,52 @@ fn a_type_no_entity_has_is_not_present() {
     let deep = world.spawn();
     world.insert(deep, crate::Transform3D::default());
     assert!(registry.any_replicated(transform3d, &world));
+}
+
+/// A game's own wire form: a health of up to 255 sent as one byte.
+#[derive(Debug, PartialEq, Serialize, serde::Deserialize)]
+struct HealthByte(u8);
+
+impl From<&Health> for HealthByte {
+    fn from(health: &Health) -> Self {
+        Self(health.0.min(255) as u8)
+    }
+}
+
+impl From<HealthByte> for Health {
+    fn from(byte: HealthByte) -> Self {
+        Self(u32::from(byte.0))
+    }
+}
+
+#[test]
+fn a_type_replicated_as_its_wire_form_travels_as_it() {
+    let mut registry = ComponentRegistry::new();
+    registry.register::<Health>("Health");
+    registry
+        .replicate_as::<Health, HealthByte>()
+        .expect("registered");
+    let health = registry.replicated()[0];
+    assert!(!health.interpolated);
+    let mut world = World::new();
+    let a = world.spawn();
+    world.insert(a, Health(200));
+    let bytes = registry
+        .encode_replicated(health, &world, a)
+        .expect("has one")
+        .expect("encodes");
+    assert_eq!(bytes, vec![200], "one byte, not a varint of a u32");
+    let b = world.spawn();
+    registry
+        .apply_replicated(health, &mut world, b, &bytes)
+        .expect("decodes");
+    assert_eq!(world.get::<Health>(b), Some(&Health(200)));
+    // Two bytes are not a `HealthByte`: nothing changes.
+    assert!(registry
+        .apply_replicated(health, &mut world, b, &[1, 2])
+        .is_err());
+    assert_eq!(world.get::<Health>(b), Some(&Health(200)));
+    assert!(registry
+        .apply_lerped_replicated(health, &mut world, b, &[1], &[2], 0.5)
+        .is_none());
 }
