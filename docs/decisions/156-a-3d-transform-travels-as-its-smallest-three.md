@@ -134,6 +134,14 @@ character 2 cm off the slope, and the server disagreed on every frame
   - A floor within the skin below counts, or one the character overlaps,
     with that floor's pose now.
   - Nothing else counts: a move of nothing slides along no wall.
+  - Nothing else hides a floor either. The cast meets only pieces that
+    are a floor (in 3D, or a ledge's edge whose top is one): a crate
+    pressed against the side, a wall or a ceiling in the skin is
+    overlapped at once, and kept as the nearest hit it emptied the
+    contact (found at 156's review). `query::cast_where` (2D) and
+    `query3d::cast_where` (3D, piece by piece, so a mesh's wall does not
+    hide its floor) take a predicate on each hit; the plain casts are
+    them with one that takes everything.
   - The cast starts a skin above and ends a skin below. Starting it in
     the touch band let a normal measured a rounding off the surface
     decide, and on a 30° slope it missed some resting poses
@@ -193,7 +201,10 @@ character 2 cm off the slope, and the server disagreed on every frame
   - nothing marked.
 - `character/refresh.rs` in both physics crates' tests: a contact
   emptied by a rollback is re-derived and the snap holds; only a floor
-  below counts. In 3D, every resting pose on a slope stands on it.
+  below counts; a crate, a wall or a ceiling in the skin does not hide
+  it, and the walk down a slope from a refreshed contact beside a crate
+  ends within 10⁻⁴ of the kept contact's. In 3D, every resting pose on a
+  slope stands on it.
 - `fanalor-core` tests:
   - `netplay3d.rs`: a headless server and two clients over a
     conditioned link (40 ms, 5 ms jitter, 1 % loss) draw a 3D mover

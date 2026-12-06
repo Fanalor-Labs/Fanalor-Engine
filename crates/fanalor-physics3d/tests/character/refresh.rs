@@ -125,3 +125,99 @@ fn every_pose_resting_on_a_slope_stands_on_it() {
         scene.world.despawn(player);
     }
 }
+
+/// A character walked a few ticks down the stage's 30° ramp, so it rests
+/// on it as a walk leaves it: the ramp, the character, its velocity and
+/// its walk.
+fn walked_down_a_ramp(scene: &mut Scene) -> (Entity, Entity, Vec3, Option<Vec3>) {
+    let turn = Quat::from_rotation_z(30f32.to_radians());
+    let ramp = block(
+        scene,
+        turn * Vec3::new(0.0, -0.5, 0.0),
+        Vec3::new(10.0, 0.5, 5.0),
+        turn,
+    );
+    let player = character(scene, Vec3::new(0.0, 0.3, 0.0));
+    run(scene, player, Vec3::ZERO, None, 30);
+    let walk = Some(Vec3::new(-4.0, 0.0, 0.0));
+    let velocity = run(scene, player, Vec3::ZERO, walk, 5);
+    assert!(body(scene, player).is_on_floor());
+    (ramp, player, velocity, walk)
+}
+
+/// What can sit inside a character's skin beside or above it, placed
+/// against a character centred at `at`: a crate a centimetre in from the
+/// side, a wall half a millimetre in, and a ceiling half a centimetre
+/// above the skin, within the lift a refresh casts from.
+fn intruders(at: Vec3) -> [(&'static str, Vec3, Vec3); 3] {
+    let skin = CharacterBody3D::default().skin;
+    [
+        (
+            "a crate in the skin at the side",
+            at + Vec3::new(0.0, 0.0, RADIUS + skin - 0.01 + 0.25),
+            Vec3::splat(0.25),
+        ),
+        (
+            "a wall half a millimetre into the skin",
+            at + Vec3::new(0.0, 0.0, RADIUS + skin - 0.0005 + 0.5),
+            Vec3::new(3.0, 3.0, 0.5),
+        ),
+        (
+            "a low ceiling within reach",
+            at + Vec3::new(0.0, HALF_HEIGHT + skin + 0.005 + 0.5, 0.0),
+            Vec3::new(3.0, 0.5, 3.0),
+        ),
+    ]
+}
+
+/// Found at stage 156's review: the cast kept only the nearest hit, and
+/// anything overlapping the grown shape is met at once, whatever its
+/// normal — so a crate, a wall or a ceiling in the skin hid the floor.
+#[test]
+fn something_in_the_skin_beside_or_above_does_not_hide_the_floor() {
+    let mut scene = Scene::new();
+    let (ramp, player, _, _) = walked_down_a_ramp(&mut scene);
+    let normal = Quat::from_rotation_z(30f32.to_radians()) * Vec3::Y;
+    let mut wrong = Vec::new();
+    for (what, at, half) in intruders(scene.position(player)) {
+        let intruder = block(&mut scene, at, half, Quat::IDENTITY);
+        let contact =
+            refresh_contact(&mut scene.world, &scene.physics, player).expect("a character");
+        let stands = contact.on_floor
+            && contact.floor == Some(ramp)
+            && (contact.floor_normal - normal).length() < 1e-3
+            && !contact.on_wall
+            && !contact.on_ceiling;
+        if !stands {
+            wrong.push(format!("{what}: {contact:?}"));
+        }
+        scene.world.despawn(intruder);
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+}
+
+/// The walk down the ramp continued from a refreshed contact ends where
+/// it does from the contact the last move kept, a crate pressed against
+/// the character or not: what a predicted player pushing one replays.
+#[test]
+fn the_walk_from_a_refreshed_contact_beside_a_crate_is_the_kept_ones() {
+    let ends = [false, true].map(|refreshed| {
+        let mut scene = Scene::new();
+        let (_, player, velocity, walk) = walked_down_a_ramp(&mut scene);
+        let (_, at, half) = intruders(scene.position(player))[0];
+        block(&mut scene, at, half, Quat::IDENTITY);
+        if refreshed {
+            scene
+                .world
+                .get_mut::<CharacterBody3D>(player)
+                .expect("a character")
+                .contact = CharacterContact3D::default();
+            refresh_contact(&mut scene.world, &scene.physics, player).expect("a character");
+        }
+        run(&mut scene, player, velocity, walk, 1);
+        assert!(body(&scene, player).is_on_floor(), "refreshed {refreshed}");
+        scene.position(player)
+    });
+    let error = (ends[1] - ends[0]).length();
+    assert!(error < 1e-4, "{error} m from the kept contact's move");
+}

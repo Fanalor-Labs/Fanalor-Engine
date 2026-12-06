@@ -75,13 +75,20 @@ pub fn refresh_contact(
         floor_cos: fanalor_scene::floor_angle::floor_cos(body.floor_max_angle),
     };
     let mut slide = Slide3D::default();
-    // An overlap counts too: a move that ended a rounding inside its
-    // floor still stood on it, and its next move pushes out of it.
-    if let Some(mut hit) = mover.cast(&lifted, -up * (2.0 * reach)) {
-        if let Some(floor) = mover.floor_under(&hit) {
-            hit.normal = floor.normal;
-            mover.touch(&mut slide, hit);
-        }
+    // Only a floor is looked for, piece by piece: anything else in the
+    // skin — a crate pressed against the side, a wall, a ceiling the lift
+    // reaches — is overlapped at once, and kept would hide the floor
+    // behind it. An overlap of a floor counts: a move that ended a
+    // rounding inside its floor still stood on it, and its next move
+    // pushes out of it.
+    let floor = mover
+        .cast_where(&lifted, -up * (2.0 * reach), |hit| {
+            mover.floor_under(hit).is_some()
+        })
+        .and_then(|hit| Some((hit, mover.floor_under(&hit)?)));
+    if let Some((mut hit, floor)) = floor {
+        hit.normal = floor.normal;
+        mover.touch(&mut slide, hit);
     }
     drop(mover);
     let mut contact = slide.contact;

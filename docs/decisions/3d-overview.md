@@ -858,7 +858,8 @@ retrofitted:
   dimensions): a correction leaves the contact a snapshot carries — none —
   so `tick.predict` re-derives it (`refresh_contact`, Godot's
   `apply_floor_snap`) before the replay, and the replay snaps as the
-  server's step did.
+  server's step did. Only a floor is cast for, so a crate, a wall or a
+  ceiling in the character's skin does not hide it.
 
 ## 2.5D bridges
 

@@ -42,7 +42,7 @@ pub(crate) use ray::ray_among;
 pub use ray::{ray, RayHit3D};
 
 pub(crate) use candidates::{gather, gather_among};
-pub(crate) use cast::{cast_among, query_shape, swept, TOUCH};
+pub(crate) use cast::{cast_among, cast_where, query_shape, swept, TOUCH};
 pub(crate) use poses::Poses3D;
 
 use fanalor_ecs::{Entity, World};

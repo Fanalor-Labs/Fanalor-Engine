@@ -7,7 +7,7 @@ use fanalor_scene::{CharacterBody3D, Transform3D};
 use parry3d::shape::SharedShape;
 
 use crate::colliders::Placed;
-use crate::query3d::{cast_among, ShapeHit3D};
+use crate::query3d::{cast_among, cast_where, ShapeHit3D};
 use crate::shape;
 
 use super::push::{record, Push};
@@ -35,6 +35,23 @@ impl Mover<'_> {
             &*self.shape,
             &shape::pose(at, self.offset),
             motion,
+        )
+    }
+
+    /// [`cast`](Self::cast), meeting only `admit`'s hits: a wall or a
+    /// ceiling the shape overlaps does not hide a floor behind it.
+    pub(super) fn cast_where(
+        &self,
+        at: &Transform3D,
+        motion: Vec3,
+        admit: impl FnMut(&ShapeHit3D) -> bool,
+    ) -> Option<ShapeHit3D> {
+        cast_where(
+            self.candidates,
+            &*self.shape,
+            &shape::pose(at, self.offset),
+            motion,
+            admit,
         )
     }
 
