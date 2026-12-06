@@ -62,12 +62,13 @@ pub fn refresh_contact(world: &mut World, entity: Entity) -> Option<CharacterCon
         ..at
     };
     let mut slide = Slide2D::default();
-    // An overlap counts too: a move that ended a rounding inside its floor
-    // still stood on it, and its next move pushes out of it.
-    if let Some(hit) = mover.cast(&lifted, -mover.up * (2.0 * reach)) {
-        if mover.is_floor(hit.normal) {
-            mover.touch(&mut slide, hit);
-        }
+    // Only a floor is looked for: anything else in the skin — a crate
+    // pressed against the side, a wall, a ceiling the lift reaches — is
+    // overlapped at once, and kept would hide the floor behind it. An
+    // overlap of a floor counts: a move that ended a rounding inside its
+    // floor still stood on it, and its next move pushes out of it.
+    if let Some(hit) = mover.cast_floor(&lifted, -mover.up * (2.0 * reach)) {
+        mover.touch(&mut slide, hit);
     }
     let mut contact = slide.contact;
     contact.floor_pose = contact

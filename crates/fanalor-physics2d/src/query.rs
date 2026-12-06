@@ -20,8 +20,8 @@ pub use filter::QueryFilter;
 pub(crate) use poses::Poses;
 pub(crate) use ray::ray_among;
 pub use ray::{ray, RayHit2D};
-pub(crate) use shape::cast_among;
 pub use shape::{cast, ShapeHit2D};
+pub(crate) use shape::{cast_among, cast_where};
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
