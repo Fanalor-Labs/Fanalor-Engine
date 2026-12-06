@@ -84,6 +84,17 @@ noise. A base from before the suite existed is noted and skipped; the head
 still runs. A PR that changes a benchmark's own definition is compared
 against the old definition — read its verdict with that in mind.
 
+**The head is rebuilt after the base.** Cargo names a workspace crate's
+artifacts by its path relative to the workspace, so the base's checkout and
+the head's share them, and decides freshness by file time. The base is
+built second-newest: its worktree is created after the head is checked out.
+Built after it, the head "finished" in a fraction of a second and was the
+base's binary — until this was found (PR #179's gate, 2026-12-06), every
+run compared the base with itself, and its verdicts said nothing. The job
+now touches every tracked file of the head after the base is built, so the
+head's crates rebuild (the dependencies do not). The 3D physics gate times
+its pile the same way (148, "The gate").
+
 **Noise, measured first.** `fanalor-bench noise` over two sessions of 12
 runs of identical code on the development machine (4-core Xeon @ 2.3 GHz,
 shared with other builds, load average 6–8). The *spread* is one run

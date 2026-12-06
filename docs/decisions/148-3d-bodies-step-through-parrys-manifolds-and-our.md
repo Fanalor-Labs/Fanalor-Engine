@@ -136,7 +136,16 @@ is, which pairs are looked at, how impulses are found and remembered — is
 - **The gate**, 60 Hz, default `SolverParams`, release. CI's
   `physics3d-gate` job runs it on `ubuntu-latest` (`cargo test --release
   -p fanalor-physics3d --test gate -- --include-ignored --nocapture`,
-  which prints the median and the drift). **The CI runner's number is
+  which prints the median and the drift). **Judged against the base on the
+  same runner** (since 2026-12-06): the same code reads 3.0–4.5 ms from one
+  runner to the next, so a fixed 4 ms failed or passed on the machine
+  drawn. The job builds the merge base's gate beside the head's, as the
+  bench job does (d150, "The head is rebuilt after the base"), times the
+  pile three rounds interleaved, and takes each side's best. The head fails
+  when it is more than 10 % slower than the base, or over 4 ms on a runner
+  where the base is within it; on a runner where the base itself is over
+  4 ms, the head is judged against the base only. The stack's drift is the
+  head's alone. **The CI runner's number is
   pending** — the first push of this branch gives it, and keep-vs-rapier3d
   is decided on it. Measured so far on the development machine (Windows,
   Ryzen 5 5600X, 6 cores / 12 threads):
