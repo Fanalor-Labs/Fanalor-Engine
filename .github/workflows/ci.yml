@@ -226,25 +226,119 @@ jobs:
   # Stage 148's gate
   # (docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md),
   # in release on the runner: a ten-box stack's top within 1 cm and 1° over
-  # 10 s, and a thousand-body pile under 4 ms median a step. Its own job, so no other build shares the
-  # runner's cores while it is timed. The log carries both numbers.
+  # 10 s, and a thousand-body pile under 4 ms median a step. Its own job, so
+  # no other build shares the runner's cores while it is timed. Runners
+  # differ by half again in speed, so the pile is timed beside the base on
+  # the same runner and judged against it (docs/decisions/148-…, "The
+  # gate"). The log carries every number.
   physics3d-gate:
     name: 3D physics gate (release)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The base's commit, timed beside the head on this runner.
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
         with:
           key: physics3d-gate
       - name: ALSA and udev headers
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
-      - name: The stack and the pile
+      # A pull request against its merge base; a push against the commit it
+      # moved the branch from (as the bench job below).
+      - name: The base
+        id: base
+        run: |
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            base=$(git merge-base "origin/${{ github.base_ref }}" HEAD)
+          else
+            base="${{ github.event.before }}"
+            git cat-file -e "$base^{commit}" 2>/dev/null || base=$(git rev-parse HEAD~1)
+          fi
+          echo "base: $base"
+          git worktree add --detach ../base "$base"
+          if [ -f ../base/crates/fanalor-physics3d/tests/gate.rs ]; then gate=yes; else gate=no; fi
+          echo "gate=$gate" >> "$GITHUB_OUTPUT"
+          echo "sha=$base" >> "$GITHUB_OUTPUT"
+      # One target directory, each side's test binary copied out. Cargo names
+      # a workspace crate's artifacts by its path relative to the workspace,
+      # so the base's and the head's share them and freshness is by file
+      # time: the head's files are touched after the base is built, or the
+      # head "builds" in no time and is the base's binary.
+      - name: Both gates, in release
+        run: |
+          mkdir -p gate-out
+          binary() {
+            jq -r 'select(.reason == "compiler-artifact" and .target.name == "gate" and .profile.test) | .executable'
+          }
+          if [ "${{ steps.base.outputs.gate }}" = yes ]; then
+            cargo test --release -p fanalor-physics3d --test gate --no-run \
+              --manifest-path ../base/Cargo.toml --target-dir target --message-format=json \
+              | binary | xargs -I{} cp {} gate-out/gate-base
+            git ls-files -z | xargs -0 touch
+          fi
+          cargo test --release -p fanalor-physics3d --test gate --no-run \
+            --target-dir target --message-format=json \
+            | binary | xargs -I{} cp {} gate-out/gate-head
+          if [ -x gate-out/gate-base ] && cmp -s gate-out/gate-base gate-out/gate-head \
+            && [ -n "$(git diff --name-only "${{ steps.base.outputs.sha }}" HEAD -- crates)" ]; then
+            echo "::warning::the head's gate binary is byte-identical to the base's though crates/ changed"
+          fi
+      # The stack's drift is the head's alone: it holds in any build.
+      - name: The stack
+        env:
+          RUST_LOG: info
+        run: gate-out/gate-head --exact a_ten_box_stack_keeps_its_top_within_a_centimetre_and_a_degree --nocapture
+      # The pile, base and head interleaved three rounds, so a slow minute of
+      # the runner falls on both. The test's own 4 ms assertion is not the
+      # verdict here (its exit status is ignored); the next step is.
+      - name: The pile, base and head interleaved
         env:
           RUST_LOG: info
         run: |
-          nproc
-          cargo test --release -p fanalor-physics3d --test gate -- --include-ignored --nocapture --test-threads=1
+          pile() {
+            "$1" --exact a_thousand_body_pile_steps_in_under_four_milliseconds_median \
+              --ignored --nocapture --test-threads=1 2>&1 | tee -a "gate-out/$2.log" \
+              | sed -n 's/.*1000-body pile: \([0-9.]*\) ms median.*/\1/p' >> "gate-out/$2.txt" || true
+          }
+          for round in 1 2 3; do
+            if [ -x gate-out/gate-base ]; then pile gate-out/gate-base base; fi
+            pile gate-out/gate-head head
+          done
+      # Best of three on each side. The head fails when it is more than 10 %
+      # slower than the base on this runner, or over the 4 ms budget on a
+      # runner where the base is within it. A runner slow enough that the
+      # base is over 4 ms can only judge the head against the base.
+      - name: The verdict
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          def best(side):
+              path = f"gate-out/{side}.txt"
+              if not os.path.exists(path):
+                  return None
+              values = [float(v) for v in open(path).read().split()]
+              return min(values) if values else None
+          base, head = best("base"), best("head")
+          limit, slack = 4.0, 1.10
+          if head is None:
+              sys.exit("the head's pile printed no median")
+          if base is None:
+              print(f"pile: head {head:.3f} ms (no base gate to compare with)")
+              sys.exit(0 if head < limit else f"head {head:.3f} ms is over the {limit} ms budget")
+          change = head / base - 1
+          print(f"pile, best of 3: base {base:.3f} ms, head {head:.3f} ms, {change:+.1%}")
+          failures = []
+          if head > base * slack:
+              failures.append(f"the head is {change:+.1%} against the base (limit {slack - 1:+.0%})")
+          if base < limit <= head:
+              failures.append(f"the head is over the {limit} ms budget on a runner where the base is within it")
+          if base >= limit:
+              print(f"::notice::the base is over {limit} ms on this runner: the head is judged against it only")
+          if failures:
+              sys.exit("; ".join(failures))
+          PY
 
   # The benchmark suite (crates/fanalor-bench, stage 107,
   # docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md),
@@ -293,6 +387,11 @@ jobs:
           if [ "${{ steps.base.outputs.suite }}" = yes ]; then
             cargo build --release -p fanalor-bench --manifest-path ../base/Cargo.toml --target-dir target
             cp target/release/fanalor-bench bench-out/fanalor-bench-base
+            # Workspace crates share their artifacts' names across the two
+            # checkouts (paths relative to the workspace) and freshness is by
+            # file time: without this the head "builds" in no time and is the
+            # base's binary, so the comparison is the base against itself.
+            git ls-files -z | xargs -0 touch
           fi
           cargo build --release -p fanalor-bench --target-dir target
           cp target/release/fanalor-bench bench-out/fanalor-bench-head
