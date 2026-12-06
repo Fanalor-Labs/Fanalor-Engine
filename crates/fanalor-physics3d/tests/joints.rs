@@ -44,6 +44,8 @@ mod despawn;
 mod hinge;
 #[path = "joints/holds.rs"]
 mod holds;
+#[path = "joints/loads.rs"]
+mod loads;
 #[path = "joints/rope.rs"]
 mod rope;
 #[path = "joints/sleeping.rs"]

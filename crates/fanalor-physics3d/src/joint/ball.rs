@@ -2,6 +2,7 @@
 //! within an optional cone about the axis and an optional twist about it
 //! (Jolt's `SwingTwistConstraint`, Godot's `ConeTwistJoint3D`).
 
+use fanalor_render::glam::Vec3;
 use fanalor_scene::JointKind3D;
 
 use super::angles::{relative, twist};
@@ -57,15 +58,20 @@ pub(super) fn solve(
     else {
         return;
     };
+    // What the limits push the anchors with is the anchors' impulse too:
+    // the joint's load, and what warm starts them.
+    let mut anchors = Vec3::ZERO;
     if let Some(limit) = cone_limit {
         match cone(joint, a, b, limit.max(0.0)) {
-            Some((row, c)) => OneSided {
-                row,
-                c,
-                softness,
-                always: false,
+            Some((row, c)) => {
+                anchors += OneSided {
+                    row,
+                    c,
+                    softness,
+                    always: false,
+                }
+                .solve(a, b, &mut joint.impulses.cone, h, use_bias);
             }
-            .solve(a, b, &mut joint.impulses.cone, h, use_bias),
             // Square in the middle of the cone: nothing to push against.
             None => joint.impulses.cone = 0.0,
         }
@@ -78,29 +84,32 @@ pub(super) fn solve(
             softness,
             always: false,
         };
-        lower.solve(a, b, &mut joint.impulses.lower, h, use_bias);
+        anchors += lower.solve(a, b, &mut joint.impulses.lower, h, use_bias);
         let upper = OneSided {
             row: row.reversed(),
             c: limit.upper - angle,
             softness,
             always: false,
         };
-        upper.solve(a, b, &mut joint.impulses.upper, h, use_bias);
+        anchors += upper.solve(a, b, &mut joint.impulses.upper, h, use_bias);
     }
+    joint.impulses.linear += anchors;
     point::solve(joint, a, b, softness, use_bias);
 }
 
-/// The limits' impulses from before, along their rows as they stand now.
+/// The limits' impulses from before, along their rows as they stand now —
+/// alone, their push at the anchors being in the anchors' impulse, warm
+/// started before.
 pub(super) fn warm_start(joint: &JointConstraint, a: &mut Side, b: &mut Side) {
     let JointKind3D::Ball { cone_limit, .. } = joint.kind else {
         return;
     };
     let i = joint.impulses;
     if let Some((row, _)) = cone_limit.and_then(|limit| cone(joint, a, b, limit)) {
-        row.push(a, b, i.cone);
+        row.push_alone(a, b, i.cone);
     }
     if i.lower != 0.0 || i.upper != 0.0 {
         let (row, _) = twisting(joint, a, b);
-        row.push(a, b, i.lower - i.upper);
+        row.push_alone(a, b, i.lower - i.upper);
     }
 }

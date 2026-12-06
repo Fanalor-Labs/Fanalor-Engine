@@ -2,7 +2,7 @@
 //! with a spring, a motor and a limit about it (2D's revolute, Jolt's
 //! `HingeConstraint`).
 
-use fanalor_render::glam::Vec2;
+use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::JointKind3D;
 
 use super::angles::{relative, twist};
@@ -34,9 +34,12 @@ pub(super) fn solve(
     let n = q_b * joint.axis;
     let row = point::anchored(joint, a, b, Row::angular(n));
     let angle = twist(relative(q_a, q_b, joint.reference), joint.axis);
+    // What the rows push the anchors with is the anchors' impulse too: the
+    // joint's load, and what warm starts them.
+    let mut anchors = Vec3::ZERO;
     if let Some(spring) = spring.filter(|s| s.hertz > 0.0) {
         let s = joint.spring;
-        limit::spring(
+        anchors += limit::spring(
             &row,
             a,
             b,
@@ -46,7 +49,7 @@ pub(super) fn solve(
         );
     }
     if let Some(motor) = motor {
-        limit::motor(
+        anchors += limit::motor(
             &row,
             a,
             b,
@@ -62,15 +65,16 @@ pub(super) fn solve(
             softness,
             always: false,
         };
-        lower.solve(a, b, &mut joint.impulses.lower, h, use_bias);
+        anchors += lower.solve(a, b, &mut joint.impulses.lower, h, use_bias);
         let upper = OneSided {
             row: row.reversed(),
             c: limit.upper - angle,
             softness,
             always: false,
         };
-        upper.solve(a, b, &mut joint.impulses.upper, h, use_bias);
+        anchors += upper.solve(a, b, &mut joint.impulses.upper, h, use_bias);
     }
+    joint.impulses.linear += anchors;
     hold_axis(joint, a, b, softness, use_bias);
     point::solve(joint, a, b, softness, use_bias);
 }
@@ -113,7 +117,8 @@ fn hold_axis(
 
 /// The hinge's impulses from before, at the start of a sub-step: the held
 /// axes' across the axis as it stands now, and the spring's, the motor's
-/// and the limits' about it.
+/// and the limits' about it — alone, their push at the anchors being in
+/// the anchors' impulse, warm started before.
 pub(super) fn warm_start(joint: &JointConstraint, a: &mut Side, b: &mut Side) {
     let (_, q_b) = joint.rotations(a, b);
     let n = q_b * joint.axis;
@@ -121,6 +126,5 @@ pub(super) fn warm_start(joint: &JointConstraint, a: &mut Side, b: &mut Side) {
     let held = i.angular - n * n.dot(i.angular);
     a.turn(held);
     b.turn(-held);
-    let about = point::anchored(joint, a, b, Row::angular(n));
-    about.push(a, b, i.spring + i.motor + i.lower - i.upper);
+    Row::angular(n).push(a, b, i.spring + i.motor + i.lower - i.upper);
 }

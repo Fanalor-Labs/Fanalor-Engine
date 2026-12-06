@@ -162,11 +162,21 @@ impl Along {
         self.mass
     }
 
-    /// The row's impulse, and the anchors' that goes with it.
-    pub(super) fn push(&self, a: &mut Side, b: &mut Side, impulse: f32) {
+    /// The row's impulse, and the anchors' that goes with it, which it
+    /// answers: part of what the joint holds its anchors with, so the
+    /// caller adds it to the joint's `linear`. Zero for a plain row.
+    pub(super) fn push(&self, a: &mut Side, b: &mut Side, impulse: f32) -> Vec3 {
         self.row.push(a, b, impulse);
-        if self.carry != Vec3::ZERO {
-            super::point::push(a, b, self.ra, self.rb, self.carry * impulse);
+        let anchors = self.carry * impulse;
+        if anchors != Vec3::ZERO {
+            super::point::push(a, b, self.ra, self.rb, anchors);
         }
+        anchors
+    }
+
+    /// The row's impulse alone: a warm start's, whose anchors' part is
+    /// already in the joint's `linear`, warm started with the anchors.
+    pub(super) fn push_alone(&self, a: &mut Side, b: &mut Side, impulse: f32) {
+        self.row.push(a, b, impulse);
     }
 }

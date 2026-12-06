@@ -95,7 +95,12 @@ the concept is the same.
   rebounded at 0.41 rad/s, and moving the limit last made it worse
   (0.545). Solved together it stops dead at 90.000°. Box2D needs no such
   step: in 2D a revolute's limit is about the one axis and decouples from
-  the anchors. Jolt's equivalent is its position pass.
+  the anchors. Jolt's equivalent is its position pass. The anchors' push
+  a row gives is added to the anchors' impulse (`linear`), which is then
+  the whole force at the anchors; the row's warm start is its own impulse
+  alone, the anchors' part going with `linear`. Kept per row instead, the
+  break measure read a hinge resting on its limit as holding a quarter of
+  its weight (24.6 N of 98.1).
 - **Angles** (`angles.rs`). `r = q_b⁻¹ · q_a · R⁻¹`. A twist about an axis
   is `2·atan2(r.xyz·axis, r.w)`, wrapped to (−π, π]. A held turn's error
   is `r`'s axis-angle, the shorter way round. A ball's swing is the angle
@@ -109,7 +114,8 @@ the concept is the same.
   does. `joint_softness(h)` is 2D's: `2·min(contact_hertz, 0.125/h)` Hz
   at `joint_damping_ratio` 2.
 - **Breaking** is 2D's. The load is impulse / `h`, linear parts together
-  and angular parts together. Past a threshold the component is removed
+  and angular parts together; the linear part is the anchors' whole
+  impulse, a limit's, motor's or spring's push at them included. Past a threshold the component is removed
   and one `JointBroken3D { entity, a, b, force, torque }` is raised. It
   reaches the game as `Tick::broken_joints_3d`, gathered over a frame's
   steps by `PendingPhysics`, and also through
@@ -199,6 +205,9 @@ The spec tests (`tests/joints.rs`), each with its tolerance:
 - A rope holds its length within 1 % and goes slack.
 - A joint breaks past its force once: 98.1 N measured against 50 N, the
   force read within 5 %. A light load holds.
+- A hinge resting on its limit (at 0 and −1 rad) and a ball on its cone
+  report their load within 5 %, force and torque, and break past it once
+  (`joints/loads.rs`; 2D's revolute the same, `tests/joint_loads.rs`).
 - An entity despawned between steps joins nothing.
 
 `joints/holds.rs`, `collisions.rs` and `sleeping.rs` add cases:
