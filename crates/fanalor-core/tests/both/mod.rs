@@ -137,3 +137,8 @@ pub fn sprite(world: &mut World, at: Vec2, size: f32, color: [f32; 4]) -> Entity
 pub fn rgba(c: [f32; 3]) -> [f32; 4] {
     [c[0], c[1], c[2], 1.0]
 }
+
+/// `raw` as an asset path.
+pub fn path(raw: &str) -> fanalor_assets::AssetPath {
+    fanalor_assets::AssetPath::new(raw).expect("a path")
+}
