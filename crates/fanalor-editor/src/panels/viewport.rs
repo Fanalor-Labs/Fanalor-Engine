@@ -54,6 +54,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             // target, because none of those exist in a running game. Everything
             // below this is the editor looking at the scene instead.
             if editor.view.is_game() {
+                editor.grab3d.release(frame.world);
                 game_view::show(editor, ui, frame, &scene);
                 return;
             }
@@ -70,6 +71,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             // is let go of.
             editor.tools3d.cancel();
             editor.gizmo.cancel_3d_drag();
+            editor.grab3d.release(frame.world);
 
             // `W`, `E` and `R` pick the transform tool, `B`, `U` and `D` the
             // paint tools. Scoped the same way the camera scopes its own keys —

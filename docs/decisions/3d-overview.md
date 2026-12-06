@@ -136,7 +136,9 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
    `RigidBody2D`/`RigidBody3D`, `Collider2D`/`Collider3D`,
    `CharacterBody2D`/`CharacterBody3D`, `Joint2D`/`Joint3D`,
    `PointLight2D`/`PointLight3D`. Godot's rule, which is also why its users
-   can guess our names.
+   can guess our names. Events follow it too: `CollisionEvent2D`/`3D`, and
+   (stage 153) `JointBroken2D`/`JointBroken3D`, the 2D one renamed with a
+   deprecated alias.
 2. **A 2D component with no twin keeps its name** (`Tilemap`, `Parallax`,
    `ParticleEmitter`, `Text`). When its twin lands, both are renamed
    through the migration table stage 132 builds — one more entry, not a
@@ -651,6 +653,22 @@ after the solve; `CharacterBody3D` is cast and slid by
 pose — and faces through its model, its capsule never turning;
 `CameraFollow3D` orbits on a spring arm (`ArmCast`, `SpringArm`) or sits
 at the eyes, turned by look actions read per frame.
+
+**Joints** — **built (stage 153)**, the twin of d087 (decision 153).
+`Joint3D` has `Fixed`, `Hinge`, `Ball` (cone and twist), `Prismatic`,
+`Distance` (Jolt's `min`/`max`, a spring softening the limits) and
+`Mouse`. Axes are in `b`'s space, and one `reference` rotation is what
+angles are measured from. The parts (`AngleLimit`, `Motor`, …) are 2D's
+scalar types, shared. It is solved in every sub-step with the contacts,
+as Box2D v3's joints are: rows and 3×3 blocks, Jolt's swing–twist
+angles, and a hinge's or ball's limit, motor and spring solved with the
+anchors held (a Schur complement), so a door stops at its stop rather
+than bouncing off it. Breaking removes the component and raises
+`JointBroken3D` once. Joints link islands and driven ones keep them
+awake. The editor has an inspector per kind, gizmos for anchors, axes and
+limits, and a play-mode mouse-joint drag in the 3D view
+(`query3d::ray`, `query3d::mass`). A world with no joints pays one empty
+query.
 
 **Versions and the gate.**
 

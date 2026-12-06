@@ -2,7 +2,8 @@
 //!
 //! A step reports what collided; a query answers what *would*: the first
 //! surface along a ray ([`ray`]), the first a shape meets when moved
-//! ([`shape_cast`]), everything a shape overlaps ([`overlap`]). Unity's
+//! ([`shape_cast`]), everything a shape overlaps ([`overlap`]) — and what
+//! a body weighs ([`mass()`]). Unity's
 //! `Physics.Raycast` / `SphereCast` / `OverlapBox`, Godot's
 //! `PhysicsDirectSpaceState3D`, Rapier's `QueryPipeline` — and 2D's
 //! `fanalor_physics2d::query`, whose shape and [`QueryFilter`] these share.
@@ -29,11 +30,13 @@
 mod arm;
 mod candidates;
 mod cast;
+mod mass;
 mod ray;
 
 pub use arm::SpringArm;
 pub use cast::{shape_cast, ShapeHit3D};
 pub use fanalor_scene::QueryFilter;
+pub use mass::mass;
 pub(crate) use ray::ray_among;
 pub use ray::{ray, RayHit3D};
 

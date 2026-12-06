@@ -146,8 +146,11 @@ pub(super) fn show(ui: &mut Ui, kind: &mut JointKind) -> Option<&'static str> {
     claim
 }
 
-/// A turning motor's rows: a revolute's or a wheel's.
-fn turning_motor(ui: &mut Ui, motor: &mut Option<Motor>) -> Option<&'static str> {
+/// A turning motor's rows: a revolute's, a wheel's or a 3D hinge's.
+pub(in crate::panels::inspector) fn turning_motor(
+    ui: &mut Ui,
+    motor: &mut Option<Motor>,
+) -> Option<&'static str> {
     let mut claim = toggle(
         ui,
         "motor",
@@ -162,8 +165,8 @@ fn turning_motor(ui: &mut Ui, motor: &mut Option<Motor>) -> Option<&'static str>
     claim
 }
 
-/// How far a wheel or a slider may travel along its axis.
-fn slide_limit(
+/// How far a wheel or a slider, 2D or 3D, may travel along its axis.
+pub(in crate::panels::inspector) fn slide_limit(
     ui: &mut Ui,
     limit: &mut Option<fanalor_scene::TranslationLimit>,
 ) -> Option<&'static str> {
@@ -182,7 +185,11 @@ fn slide_limit(
 }
 
 /// A spring's rows, its rest an angle (`turning`) or a distance.
-fn rest_spring(ui: &mut Ui, spring: &mut RestSpring, turning: bool) -> Option<&'static str> {
+pub(in crate::panels::inspector) fn rest_spring(
+    ui: &mut Ui,
+    spring: &mut RestSpring,
+    turning: bool,
+) -> Option<&'static str> {
     let mut claim = number(ui, "hertz", &mut spring.hertz, 0.0..=60.0);
     claim = claim.or(number(ui, "damping", &mut spring.damping_ratio, 0.0..=10.0));
     if turning {

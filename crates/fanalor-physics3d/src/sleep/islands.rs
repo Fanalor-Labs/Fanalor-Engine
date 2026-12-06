@@ -1,5 +1,5 @@
-//! Dynamic bodies joined by contacts, as a union-find: what sleeps and
-//! wakes together.
+//! Dynamic bodies joined by contacts and joints, as a union-find: what
+//! sleeps and wakes together.
 //!
 //! 2D's islands (`fanalor-physics2d`'s `sleep.rs`), over the 3D bodies.
 //! Static and kinematic bodies join nothing — a floor under two separate
@@ -49,6 +49,13 @@ impl Islands {
         let driven: Vec<Entity> = islands.driven.iter().copied().collect();
         islands.driven = driven.into_iter().map(|e| islands.root(e)).collect();
         islands
+    }
+
+    /// Marks `entity`'s island driven: a motor or a hand on one of its
+    /// bodies, which a joint's ends say rather than a contact.
+    pub(super) fn drive(&mut self, entity: Entity) {
+        let root = self.root(entity);
+        self.driven.insert(root);
     }
 
     /// The island `entity` is in, named by one of its bodies.

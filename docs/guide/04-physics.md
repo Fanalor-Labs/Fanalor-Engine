@@ -391,7 +391,62 @@ step (around 1 %) while some body is fast, and at most 0.03 ms otherwise;
 colliders; a kinematic body, or two fast bodies meeting, rely on the
 ordinary contacts.
 
-Not yet in 3D: joints.
+### Joints in 3D
+
+A `Joint3D` is `Joint2D`'s twin: it lives on any entity, `a` is the first
+body (none: the entity itself), `b` the second (none: the world, and
+`anchor_b` is then a point in the world). Anchors are in each body's own
+space, turned and moved with it, never scaled
+(`Joint3D::anchor_on(transform, point)`). An axis is in `b`'s space.
+`reference` is `a`'s rotation in `b`'s frame where the joint stands at
+zero: hinge angles, limits, a ball's cone and twist, and the turn a fixed
+joint or slider holds are measured from it. Identity, the default, means
+the two as they were placed.
+
+- **`Fixed`**: the two held as one.
+- **`Hinge`**: turns about `axis` only. Optional `limit` (radians from
+  the reference), `motor` and `spring` (a `RestSpring` towards `rest`
+  radians). A door, a wheel, a flipper.
+- **`Ball`**: turns every way about the anchor. Optional `cone_limit`
+  (radians `a`'s axis may swing from `b`'s) and `twist_limit` (about the
+  axis). A shoulder, a chain link, a pendulum.
+- **`Prismatic`**: slides along `axis` only, its turn held. Optional
+  `limit` (metres), `LinearMotor` and `spring`. A lift, a piston, a drawer.
+- **`Distance`**: the anchors kept between `min` and `max` metres apart.
+  `min == max` is a rod; `min` 0 is a rope that goes slack. A `spring`
+  softens both limits, which makes a bungee.
+- **`Mouse`**: `a`'s anchor pulled to the target, `anchor_b`, by a spring
+  no stronger than `max_force`.
+
+A door, hinged to the world at its edge, opening a quarter turn:
+
+```ron
+"Joint3D": (anchor_a: (-0.5, 0.0, 0.0), anchor_b: (2.5, 1.0, 0.0),
+            kind: Hinge(axis: (0.0, 1.0, 0.0),
+                        limit: Some((lower: 0.0, upper: 1.5708))))
+```
+
+A selected joint draws its anchors, the line between them, its axis and
+its limits in the 3D view. These are a hinge's arc with a ray at its
+current angle, a slider's travel, a ball's cone and a distance's range.
+The inspector's Joint 3D section edits every part. While the scene plays,
+dragging a dynamic body in the 3D view (anywhere the gizmo is not) pulls
+it with a mouse joint. The target moves on the plane through the grip that
+faces the view.
+
+Breaking works as in 2D. Past `break_force` or `break_torque` the
+`Joint3D` is removed and `tick.broken_joints_3d` reports it once:
+
+```rust
+for broken in tick.broken_joints_3d {
+    log::info!("{:?} let go under {} N", broken.entity, broken.force);
+}
+```
+
+The two bodies of a joint do not collide unless `collide_connected` is
+set. A joint whose bodies are all asleep costs nothing. A driven joint
+(motor, mouse) keeps its bodies awake. Changing or removing a sleeping
+body's joint wakes it.
 
 ## Smooth motion
 

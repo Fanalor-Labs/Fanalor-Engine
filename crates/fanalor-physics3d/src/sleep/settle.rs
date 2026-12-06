@@ -7,9 +7,11 @@ use fanalor_render::glam::Vec3;
 use fanalor_scene::{BodyType, RigidBody3D, Transform3D};
 
 use super::islands::Islands;
+use super::joined::holding;
 use super::poses::{compounds, own, partners_of, rested_on};
 use super::{Rest, Sleep, SleepParams};
 use crate::colliders::Placed;
+use crate::joint::JointEnds;
 
 impl Sleep {
     /// Accumulates rest for every awake dynamic body of `stepped` (the
@@ -43,7 +45,10 @@ impl Sleep {
 
         // The least-rested member decides for its island; a driven island
         // never sleeps.
-        let islands = Islands::from_links(world, step.links);
+        let mut islands = Islands::from_links(world, step.links);
+        for &entity in step.driven {
+            islands.drive(entity);
+        }
         let mut least: FastMap<Entity, f32> = FastMap::default();
         for (&entity, sleep) in &self.bodies {
             if sleep.asleep.is_some() {
@@ -90,11 +95,16 @@ impl Sleep {
                 .flatten()
                 .flat_map(|owner| compounds.get(owner).into_iter().flatten().copied())
                 .collect();
+            let joints = holding(world, step.joints, entity);
+            if !joints.is_empty() {
+                self.held.insert(entity);
+            }
             let rest = Rest {
                 at,
                 body,
                 own: own(compounds.get(&entity).map_or(&[][..], Vec::as_slice)),
                 partners: rested_on(world, &supports),
+                joints,
             };
             if let Some(sleep) = self.bodies.get_mut(&entity) {
                 sleep.asleep = Some(rest);
@@ -108,8 +118,13 @@ impl Sleep {
 pub struct Settle<'a> {
     /// Every body the step simulated.
     pub stepped: &'a [Entity],
-    /// The bodies of every solved contact, a pair each.
+    /// The bodies of every solved contact and every joint between two
+    /// bodies, a pair each.
     pub links: &'a [(Entity, Entity)],
+    /// The bodies a motor or a hand drives: their islands never sleep.
+    pub driven: &'a [Entity],
+    /// Every joint the step found, for what a sleeper is left held by.
+    pub joints: &'a [JointEnds],
     /// Every collider the step placed.
     pub placed: &'a [Placed],
     /// The step's length, in seconds.

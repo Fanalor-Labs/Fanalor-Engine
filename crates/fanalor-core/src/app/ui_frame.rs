@@ -99,6 +99,8 @@ pub struct UiFrame<'a> {
     ///
     /// [`App::with_simulation`]: crate::app::App::with_simulation
     pub(super) contacts: &'a [Contact2D],
+    /// The 3D world as the last step left it, for a play-mode tool's ray.
+    pub(super) physics_3d: &'a fanalor_physics3d::PhysicsWorld3D,
     /// The simulation switch, so a play-mode panel can turn stepping on and
     /// off, ask for a single step, or clear the solver after a restore.
     ///
@@ -224,6 +226,13 @@ impl<'a> UiFrame<'a> {
     /// contacts needs [`UiFrame::world_and_lines`] straight afterwards.
     pub fn contacts(&self) -> &'a [Contact2D] {
         self.contacts
+    }
+
+    /// The 3D world as the last step left it: what a tool casts a ray
+    /// through with `query3d`. Tied to the frame's lifetime, as
+    /// [`UiFrame::contacts`] is, so it can be read beside `world`.
+    pub fn physics_3d(&self) -> &'a fanalor_physics3d::PhysicsWorld3D {
+        self.physics_3d
     }
 
     /// The scene and the overlay at once, for a draw that walks one into the

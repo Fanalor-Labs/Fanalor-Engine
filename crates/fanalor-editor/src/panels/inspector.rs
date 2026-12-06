@@ -24,6 +24,7 @@ mod game_components;
 mod global_light;
 mod interpolated_pose;
 mod joint;
+mod joint3d;
 mod lag_compensated;
 mod light;
 mod light_energy;

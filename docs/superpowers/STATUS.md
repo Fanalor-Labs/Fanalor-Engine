@@ -30,15 +30,18 @@ Stage 154 (3D animation: authoring and imported clips) — built beside
 152, reviewed and merged with PR #177, ahead of 152; its decision is
 `docs/decisions/154-a-models-animations-are-clips-read-out-of.md`.
 
-Stage 155 (skeletal skinning) — built beside 153, cold-reviewed and
-fixed on `feature/3d-155`, merged ahead of 153; its decision is
+Stage 153 (3D physics IV: joints) — reviewed and merged with PR #179;
+its decision is
+`docs/decisions/153-3d-joints-are-2ds-solver-with-3d-angles.md`.
+
+Stage 155 (skeletal skinning) — built beside 153, reviewed and merged
+with PR #180; its decision is
 `docs/decisions/155-a-skinned-mesh-is-bent-by-joint-entities-named.md`.
 
-## Next: stage 153
+## Next: stage 156
 
-3D physics IV: joints — the spec's "### 153". Branch `feature/3d-153`
-off `main` once 152 is merged (it builds on 152's queries and the owner
-walk). Then 155 and the rest of the spec in order.
+3D networking — the spec's "### 156" — is being built on
+`feature/3d-156` (off 153). Then 157 and the rest of the spec in order.
 
 Per stage, as "## Execution" says: implementer → cold reviewer → fixes
 → docs (the decision, CHANGELOG, the README and website roadmap row,

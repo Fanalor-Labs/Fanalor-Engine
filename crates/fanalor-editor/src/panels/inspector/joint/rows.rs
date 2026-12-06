@@ -8,7 +8,11 @@ use super::super::active;
 use super::super::light::optional;
 
 /// A row for an angle stored in radians, shown in degrees.
-pub(super) fn degrees(ui: &mut Ui, label: &str, radians: &mut f32) -> Option<&'static str> {
+pub(in crate::panels::inspector) fn degrees(
+    ui: &mut Ui,
+    label: &str,
+    radians: &mut f32,
+) -> Option<&'static str> {
     ui.label(label);
     let mut shown = radians.to_degrees();
     let response = ui.add(DragValue::new(&mut shown).speed(0.5).suffix("°"));
@@ -20,7 +24,7 @@ pub(super) fn degrees(ui: &mut Ui, label: &str, radians: &mut f32) -> Option<&'s
 }
 
 /// A row for a plain number.
-pub(super) fn number(
+pub(in crate::panels::inspector) fn number(
     ui: &mut Ui,
     label: &str,
     value: &mut f32,
@@ -47,7 +51,7 @@ pub(super) fn axis(ui: &mut Ui, label: &str, hint: &str, axis: &mut Vec2) -> Opt
 
 /// A row switching an optional part on and off; `key` keeps what was
 /// switched off, so switching it back brings it back.
-pub(super) fn toggle<T>(
+pub(in crate::panels::inspector) fn toggle<T>(
     ui: &mut Ui,
     label: &str,
     hint: &str,
@@ -66,7 +70,7 @@ where
 /// A row for a threshold that may be off: a box, and the number when on.
 /// Switched on, it starts at `start` — not at zero, which would break the
 /// joint on the next step.
-pub(super) fn threshold(
+pub(in crate::panels::inspector) fn threshold(
     ui: &mut Ui,
     label: &str,
     hint: &str,
