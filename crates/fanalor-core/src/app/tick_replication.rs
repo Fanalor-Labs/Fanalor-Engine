@@ -145,7 +145,11 @@ impl Net {
             return;
         }
         self.lag = None;
+        self.lag_3d = None;
         self.replication = Some(if endpoint.is_server() {
+            self.lag_3d = config
+                .lag_compensation
+                .map(|lag| fanalor_physics3d::PoseHistory3D::covering(lag.history, step));
             self.lag = config.lag_compensation.map(|lag| {
                 if lag.max_rewind > lag.history {
                     log::warn!(

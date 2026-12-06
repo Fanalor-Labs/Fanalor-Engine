@@ -1,7 +1,8 @@
 //! A remote 3D entity drawn between snapshots (stage 134): its
 //! `Transform3D` moves every frame along the server's path, its rotation
 //! slerped in step with its position, and comes to rest where the server's
-//! is.
+//! is — its translation and scale exactly, its rotation within the wire
+//! form's rounding (stage 156: the smallest three, under 1.5 × 10⁻⁴ rad).
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -139,21 +140,25 @@ fn a_3d_remote_entity_is_drawn_between_snapshots() {
             t.translation
         );
         assert!(
-            rotation_apart(t.rotation, expected) < 1e-4,
+            rotation_apart(t.rotation, expected) < 1.5e-4,
             "turned with its position"
         );
         assert!((t.rotation.length() - 1.0).abs() < 1e-5);
     }
 
-    // Stopped: the copy comes to rest exactly where the server has it.
+    // Stopped: the copy comes to rest where the server has it — placed
+    // exactly, turned within the rotation's rounding on the wire.
     moving.set(false);
     for _ in 0..90 {
         server.step(1, FRAME);
         client.step(1, FRAME);
     }
     let seen = copy(client.world(), id).expect("still there");
-    assert_eq!(
+    let (drawn, real) = (
         transform(client.world(), seen),
-        transform(server.world(), mover)
+        transform(server.world(), mover),
     );
+    assert_eq!(drawn.translation, real.translation);
+    assert_eq!(drawn.scale, real.scale);
+    assert!(rotation_apart(drawn.rotation, real.rotation) < 1.5e-4);
 }

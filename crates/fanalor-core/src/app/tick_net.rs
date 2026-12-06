@@ -40,6 +40,8 @@ pub struct Net {
     /// The server's past collider poses, for lag compensation: made with
     /// its replication, read only while that is a server.
     pub(super) lag: Option<fanalor_physics2d::PoseHistory2D>,
+    /// The same for 3D colliders (stage 156), made and read beside it.
+    pub(super) lag_3d: Option<fanalor_physics3d::PoseHistory3D>,
     /// The connection totals the last frame's counters were taken from.
     pub(super) counted: fanalor_net::ConnectionStats,
     /// Whether the profiler's net counters are left alone.
