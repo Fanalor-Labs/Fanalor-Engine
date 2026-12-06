@@ -29,11 +29,17 @@ use crate::ViewTime;
 /// match none of a 0.5 server's transforms, so it is refused instead. `5`:
 /// stage 134's — `Transform3D` is in every schema, replicated and
 /// interpolated by default: a peer built before would connect and leave
-/// every 3D entity where it spawned.
+/// every 3D entity where it spawned. `6`: stage 156's — `Transform3D`
+/// travels as its wire form (`Transform3DWire`: the rotation's smallest
+/// three, one `f32` for a uniform scale), 23 bytes where it was 40: a peer
+/// built before would read every 3D transform as junk and drop it.
 ///
 /// A change of the registry's names, or of which of them replicate by
-/// default, reaches the wire through [`Control::Schema`] and is a bump too.
-pub const REPLICATION_WIRE_VERSION: u32 = 5;
+/// default, reaches the wire through [`Control::Schema`] and is a bump too;
+/// so is a change of an engine type's wire form
+/// (`ComponentRegistry::replicate_as`), which changes its bytes and not
+/// its name.
+pub const REPLICATION_WIRE_VERSION: u32 = 6;
 
 /// A replicated entity's number in a session: given by the server, never
 /// reused while it runs, and far smaller on the wire than a [`SceneId`].

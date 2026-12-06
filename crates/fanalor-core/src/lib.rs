@@ -70,7 +70,8 @@ pub use fanalor_physics2d::{
 // `query3d` are here too.
 pub use fanalor_physics3d as physics3d;
 pub use fanalor_physics3d::{
-    query3d, CollisionEvent3D, Contact3D, JointBroken3D, RayHit3D, ShapeHit3D, Slide3D, SpringArm,
+    query3d, CollisionEvent3D, Contact3D, JointBroken3D, RayHit3D, Rewound3D, ShapeHit3D, Slide3D,
+    SpringArm,
 };
 pub use fanalor_replication as replication;
 

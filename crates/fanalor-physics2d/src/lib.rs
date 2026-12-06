@@ -55,7 +55,7 @@ pub mod step;
 pub mod world;
 
 pub use broad::{candidate_pairs, sweep, Sweep};
-pub use character::{move_and_slide, Slide2D};
+pub use character::{move_and_slide, refresh_contact, Slide2D};
 pub use clock::PhysicsClock;
 pub use events::{CollisionEvent2D, JointBroken2D, Touch, Touching};
 pub use integrate::{integrate_positions, integrate_velocities};

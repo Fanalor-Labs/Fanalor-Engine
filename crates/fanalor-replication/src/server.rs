@@ -136,6 +136,13 @@ impl ReplicationServer {
         self.ids.get(&entity).copied()
     }
 
+    /// Every entity with a [`net_id`](Self::net_id): the replicated ones
+    /// as of the last snapshot, in no order. One despawned since is still
+    /// named until the next.
+    pub fn replicated(&self) -> impl Iterator<Item = Entity> + '_ {
+        self.ids.keys().copied()
+    }
+
     /// What it last did for `peer`.
     pub fn stats(&self, peer: PeerId) -> Option<ClientReplicationStats> {
         self.clients.get(&peer).map(|view| ClientReplicationStats {

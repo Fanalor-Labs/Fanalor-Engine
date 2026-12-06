@@ -8,6 +8,9 @@
 //! this step's input — the [`ViewTime`] the input carried, bounded by
 //! [`LagCompensation::target`] — and runs its ray or shape cast there.
 //!
+//! 3D colliders have a history of their own beside it, read through
+//! [`Net::rewound_3d`] (`three_d.rs`) under the same bound.
+//!
 //! [`ViewTime`]: fanalor_replication::ViewTime
 //! [`LagCompensation::target`]: fanalor_replication::LagCompensation::target
 
@@ -18,6 +21,8 @@ use fanalor_replication::{LagCompensation, Replication, ReplicationServer};
 use fanalor_scene::Collider2D;
 
 use super::tick_net::Net;
+
+mod three_d;
 
 impl Net {
     /// The server's replication, its pose history and its bounds, while
@@ -117,8 +122,11 @@ impl Net {
         else {
             return;
         };
+        let _record = fanalor_profile::scope("lag compensation");
         if let Some(history) = self.lag.as_mut() {
-            let _record = fanalor_profile::scope("lag compensation");
+            history.record(world, tick);
+        }
+        if let Some(history) = self.lag_3d.as_mut() {
             history.record(world, tick);
         }
     }

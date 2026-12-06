@@ -1,4 +1,5 @@
-//! The colliders a query may find, placed where they are now.
+//! The colliders a query may find, placed where they are now — or where
+//! a table of past poses says they were (lag compensation, `rewind`).
 
 use fanalor_ecs::World;
 use fanalor_scene::{Collider3D, CollisionLayers, PhysicsMaterial, RigidBody3D, Sensor};
@@ -7,7 +8,7 @@ use parry3d::bounding_volume::{Aabb, BoundingVolume};
 use crate::colliders::{owner, poses, Placed, ShapeCache};
 use crate::shape;
 
-use super::QueryFilter;
+use super::{Poses3D, QueryFilter};
 
 /// Every collider `filter` admits whose bounds meet `within` (all of them
 /// without it), placed as a step would place it now: its pose composed
@@ -20,8 +21,30 @@ pub(crate) fn gather(
     filter: &QueryFilter,
     within: Option<&Aabb>,
 ) -> Vec<Placed> {
+    gather_among(world, shapes, None, filter, within)
+}
+
+/// [`gather`], with each collider `past` names placed by it instead: at
+/// the collider and world transform it records, or left out where it
+/// records none (not there at that moment, or hidden). Everything else is
+/// where it is now.
+pub(crate) fn gather_among(
+    world: &World,
+    shapes: &ShapeCache,
+    past: Option<&Poses3D>,
+    filter: &QueryFilter,
+    within: Option<&Aabb>,
+) -> Vec<Placed> {
     let mut found = Vec::new();
     for (entity, collider) in world.query::<Collider3D>() {
+        let then = past.and_then(|past| past.get(&entity));
+        if let Some(None) = then {
+            continue;
+        }
+        let collider = match then {
+            Some(Some((collider, _))) => &**collider,
+            _ => collider,
+        };
         let owner = owner::of(world, entity);
         let owner_or_self = owner.unwrap_or(entity);
         let sensor = world.get::<Sensor>(entity).is_some();
@@ -37,8 +60,17 @@ pub(crate) fn gather(
         if collider.problem(body).is_some() {
             continue;
         }
-        let Ok((transform, frame)) = poses(world, entity, owner) else {
-            continue;
+        let (transform, frame) = match then {
+            // The owner's frame then was not recorded; a query reads only
+            // the collider's own pose.
+            Some(Some((_, then))) => (
+                *then,
+                parry3d::math::Pose::from_parts(then.translation, then.rotation),
+            ),
+            _ => match poses(world, entity, owner) {
+                Ok(poses) => poses,
+                Err(_) => continue,
+            },
         };
         let geometry = match shapes.lookup(entity, collider, transform.scale) {
             Some(geometry) => geometry,

@@ -21,6 +21,10 @@
 //! is over (`push.rs`). Before all of it, it is carried by the floor it
 //! stood on — however far that has moved and turned since (`carry.rs`).
 //!
+//! A character put where its own move did not take it — a prediction
+//! rolled back to the server's state — has its contact re-derived there by
+//! [`refresh_contact`], a move of nothing.
+//!
 //! The character's colliders — the one on its entity and every one of the
 //! model under it — are an obstacle to the bodies the step moves, never to
 //! its own cast. Only the collider on its entity is cast, and it must be
@@ -42,11 +46,13 @@ mod carry;
 mod inflated;
 mod ledge;
 mod push;
+mod refresh;
 mod slide;
 mod slope;
 mod snap;
 mod step;
 
+pub use refresh::refresh_contact;
 use slide::Mover;
 
 /// Below this, in metres, a motion is no motion.

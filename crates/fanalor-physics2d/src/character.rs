@@ -33,6 +33,10 @@
 //! step stays on the ground. Standing on a slope under gravity alone does
 //! not slide down it unless `stop_on_slope` is off.
 //!
+//! A character put where its own move did not take it — a prediction
+//! rolled back to the server's state — has its contact re-derived there
+//! by [`refresh_contact`], a move of nothing.
+//!
 //! [`query::cast`]: crate::query::cast
 
 use fanalor_ecs::{Entity, World};
@@ -46,6 +50,7 @@ use crate::query::{QueryFilter, ShapeHit2D};
 mod carry;
 mod inflated;
 mod push;
+mod refresh;
 mod slide;
 mod slope;
 mod snap;
@@ -53,6 +58,7 @@ mod step;
 
 use carry::carry;
 use inflated::inflated;
+pub use refresh::refresh_contact;
 use slide::Mover;
 
 /// Below this a motion is no motion.

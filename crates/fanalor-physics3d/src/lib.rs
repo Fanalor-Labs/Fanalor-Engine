@@ -22,7 +22,8 @@
 //! and sensors filter the pairs ([`broad`], [`narrow`]); what begins and
 //! ends touching is reported once each ([`events`]).
 //!
-//! Beside the step: rays, shape casts and overlaps ([`query3d`]); fast
+//! Beside the step: rays, shape casts and overlaps ([`query3d`]), and the
+//! same asked of the world as it was for lag compensation ([`rewind`]); fast
 //! bodies stopped short of thin walls ([`continuous`]); characters cast and
 //! slid ([`character`]); a camera arm's cast ([`SpringArm`]).
 //!
@@ -57,6 +58,7 @@ pub mod outline;
 pub mod params;
 pub mod query3d;
 mod reduce;
+pub mod rewind;
 pub mod shape;
 pub mod sleep;
 pub mod softness;
@@ -65,10 +67,11 @@ pub mod step;
 pub mod usable;
 pub mod world;
 
-pub use character::{move_and_slide, Slide3D};
+pub use character::{move_and_slide, refresh_contact, Slide3D};
 pub use events::{CollisionEvent3D, JointBroken3D, Touching3D};
 pub use narrow::{Contact3D, ContactPoint3D};
 pub use params::{SleepParams, SolverParams};
 pub use query3d::{QueryFilter, RayHit3D, ShapeHit3D, SpringArm};
+pub use rewind::{PoseHistory3D, Rewound3D};
 pub use softness::Softness;
 pub use world::PhysicsWorld3D;
