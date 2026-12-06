@@ -197,6 +197,16 @@ stages land, for the 0.5 entry.
   `drive_action` and `UiFrame::hold_action`
   drive an action's first binding that can be held, skipping the mouse's
   motion. Input map files are otherwise unchanged (still version 1).
+- **Replication wire version 6** (stage 156): `Transform3D` travels as
+  `Transform3DWire` (23 bytes where it was 40), so a peer of version 5 is
+  refused at the handshake. A rotation arrives within 1.5 × 10⁻⁴ rad of
+  the one sent, not bit for bit; translation and a uniform scale are
+  exact. `Prediction::step` is `step_with` with no settle step;
+  `tick.predict` now re-derives a predicted `CharacterBody2D`'s or
+  `CharacterBody3D`'s contact after a correction and before the replay
+  (`refresh_contact`), so a game predicting a character moved by
+  `move_and_slide` snaps on a slope as the server did. No scene or file
+  format changes.
 - **3D animation** (stage 154): `Property` gains `Light3DColor`,
   `Light3DEnergy`, `Light3DRange` and `MeshColor` (an exhaustive match
   names them; clip files are unchanged). `RonAsset` gains `type Importer`
@@ -318,6 +328,32 @@ stages land, for the 0.5 entry.
   inspector edits
   both and offers "Make character" on a 3D collider and "Add follow" on
   a `Camera3D`.
+- **3D networking** (stage 156):
+  - `ComponentRegistry::replicate_as::<T, Wire>()` and
+    `replicate_interpolated_as` (and `Registration::replicated_as` /
+    `replicated_interpolated_as`) send a component as a smaller wire
+    form made `From` it; the delta compares the wire bytes.
+  - `Transform3DWire`: translation as three `f32`s, rotation as the
+    smallest three in 6 bytes (`SmallestThree`, canonical, so `q` and
+    `-q` encode alike and an unchanged rotation is not resent), scale as
+    one `f32` when uniform. Interpolated values are inserted as they are,
+    so a rotation is quantised once.
+  - `fanalor_physics3d::PoseHistory3D` records every `Collider3D` on or
+    under a `LagCompensated` entity (a body's compound pieces included);
+    `Rewound3D` answers `ray`, `shape_cast` and `overlap` at a past tick.
+    `tick.net.rewound_3d(world, physics, peer)`, `rewound_to_3d` and
+    `pose_history_3d` are the 2D calls' twins, held to the same
+    `max_rewind`; interest hides a compound with its replicated root.
+    `ReplicationServer::replicated` names every entity with a net id.
+  - `refresh_contact` in both physics crates: a character's contact
+    re-derived where it stands, without moving it (Godot's
+    `apply_floor_snap`); only a floor is cast for, so a crate, a wall or
+    a ceiling in the skin does not hide it.
+  - The editor's Network window draws a 3D map (from above) with 3D
+    interest points, and counts each client's 2D and 3D entities; the
+    bridge's `NetPlay` answer gains `replicated_2d` and `replicated_3d`.
+  - Benchmarks `replication3d/encode-diff/1k-transforms` and
+    `replication3d/encode-diff-postcard/1k-transforms`.
 - **3D animation: authoring and imported clips** (stage 154): a glTF
   model's animations play as clips — `hero.glb#Animation0` by index or
   `hero.glb#Animation/Walk` by name, named by any `AnimationPlayer` or

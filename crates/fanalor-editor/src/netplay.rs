@@ -29,6 +29,9 @@ use fanalor_core::{App, Headless, UiFrame, WindowConfig};
 
 use crate::editor::Editor;
 
+mod counts;
+pub(crate) use counts::ReplicatedCounts;
+
 /// The most clients a play session starts: a party of four with the host.
 pub(crate) const MAX_CLIENTS: usize = 3;
 
@@ -245,10 +248,13 @@ pub(crate) fn status(editor: &Editor, frame: &UiFrame<'_>) -> serde_json::Value 
                 .replication()
                 .and_then(|r| r.client())
                 .map(|c| c.stats());
+            let counts = ReplicatedCounts::of(client.world());
             json!({
                 "id": client.net().local_id().map(|p| p.0),
                 "connection": peer(client.net(), PeerId::SERVER),
-                "replicated": client.world().query::<fanalor_scene::Replicated>().count(),
+                "replicated": counts.all,
+                "replicated_2d": counts.d2,
+                "replicated_3d": counts.d3,
                 "snapshots": replica.map(|r| r.snapshots),
                 "out_of_interest": replica.map(|r| r.out_of_interest),
                 "level_waiting": replica.map(|r| r.level_waiting),

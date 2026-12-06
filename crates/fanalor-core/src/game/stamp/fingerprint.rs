@@ -87,6 +87,11 @@ pub(super) fn fingerprint() -> u64 {
     component::<fanalor_net::ConnectionStats>(&mut hasher);
     component::<fanalor_physics2d::Rewound2D<'static>>(&mut hasher);
     component::<fanalor_physics2d::PoseHistory2D>(&mut hasher);
+    // 3D lag compensation (stage 156) and the contact a rolled-back
+    // prediction re-derives.
+    component::<fanalor_physics3d::Rewound3D<'static>>(&mut hasher);
+    component::<fanalor_physics3d::PoseHistory3D>(&mut hasher);
+    component::<fanalor_scene::Transform3DWire>(&mut hasher);
     component::<fanalor_net::NetConfig>(&mut hasher);
     // The lobby and LAN discovery: what `tick.net.lobby()` hands a game,
     // the events it reads, what it configures and the servers it lists.

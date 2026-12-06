@@ -7,6 +7,7 @@
 //! an imported model needs no axis conversion.
 
 mod file;
+pub mod wire;
 
 use fanalor_render::glam::{Affine3A, DMat3, EulerRot, Mat3, Quat, Vec3};
 

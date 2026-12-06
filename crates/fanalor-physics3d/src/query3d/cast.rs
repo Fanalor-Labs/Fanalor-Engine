@@ -83,7 +83,7 @@ pub fn shape_cast(
 
 /// The geometry of a query's `shape` at `at`, or `None` (said at debug
 /// level) when it cannot be built.
-pub(super) fn query_shape(
+pub(crate) fn query_shape(
     shape: &ColliderShape3D,
     at: &Transform3D,
 ) -> Option<(SharedShape, Pose)> {
@@ -122,6 +122,19 @@ pub(crate) fn cast_among(
     at: &Pose,
     motion: Vec3,
 ) -> Option<ShapeHit3D> {
+    cast_where(candidates, shape, at, motion, |_| true)
+}
+
+/// [`cast_among`], finding only the hits `admit` takes, piece by piece:
+/// the nearest of those, where an overlap it turns down — a wall in a
+/// character's skin when only a floor will do — hides nothing behind it.
+pub(crate) fn cast_where(
+    candidates: &[Placed],
+    shape: &dyn Shape,
+    at: &Pose,
+    motion: Vec3,
+    mut admit: impl FnMut(&ShapeHit3D) -> bool,
+) -> Option<ShapeHit3D> {
     if !motion.is_finite() {
         return None;
     }
@@ -132,16 +145,20 @@ pub(crate) fn cast_among(
             piece.fraction < best.fraction
                 || (piece.fraction == best.fraction && piece.depth > best.depth)
         });
-        if better {
-            nearest = Some(ShapeHit3D {
-                entity: placed.entity,
-                body: placed.owner,
-                fraction: piece.fraction,
-                distance: piece.fraction * motion.length(),
-                point: piece.point,
-                normal: piece.normal,
-                depth: piece.depth,
-            });
+        if !better {
+            return;
+        }
+        let hit = ShapeHit3D {
+            entity: placed.entity,
+            body: placed.owner,
+            fraction: piece.fraction,
+            distance: piece.fraction * motion.length(),
+            point: piece.point,
+            normal: piece.normal,
+            depth: piece.depth,
+        };
+        if admit(&hit) {
+            nearest = Some(hit);
         }
     };
     for placed in candidates {
