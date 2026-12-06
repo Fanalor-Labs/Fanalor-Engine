@@ -8,7 +8,7 @@
 //!   engine does not know (**Not yet**);
 //! - its **rotation** as the smallest three ([`SmallestThree`]): six bytes,
 //!   canonical — `q` and `−q` encode alike, so an unchanged rotation is
-//!   unchanged in the delta — and off by under 10⁻⁴ rad;
+//!   unchanged in the delta — and off by under 1.5 × 10⁻⁴ rad;
 //! - its **scale** as one `f32` when its three axes are equal, as almost
 //!   every replicated entity's is, else three ([`WireScale`]).
 //!

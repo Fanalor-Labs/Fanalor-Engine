@@ -19,8 +19,9 @@
 //! zero component is exactly zero and the identity, or a turn about one
 //! axis, has no error in its other components. A level is 1/√2 ÷ 16 383 ≈
 //! 4.3 × 10⁻⁵; rounded to the nearest, each component is off by at most half
-//! of that, and the decoded rotation by under 10⁻⁴ rad (the sweep in
-//! `tests.rs` measures it).
+//! of that — and the largest, rebuilt from them, carries their error too —
+//! so the decoded rotation is off by under 1.5 × 10⁻⁴ rad (0.0085°; the
+//! sweep in `tests.rs` measures 1.38 × 10⁻⁴ at its worst).
 
 use std::fmt;
 
