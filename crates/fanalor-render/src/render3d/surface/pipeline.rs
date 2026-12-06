@@ -71,7 +71,7 @@ pub(super) fn build(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some(key.vertex.entry("vs_main")),
+            entry_point: Some(key.vertex.entry(SurfacePass::Main)),
             compilation_options: Default::default(),
             buffers: &buffers(key.vertex, false),
         },
@@ -145,7 +145,7 @@ fn build_shadow(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some(key.vertex.entry("vs_shadow")),
+            entry_point: Some(key.vertex.entry(SurfacePass::Shadow)),
             compilation_options: Default::default(),
             buffers: &buffers(key.vertex, false),
         },
@@ -191,7 +191,7 @@ fn build_id(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some(key.vertex.entry("vs_id")),
+            entry_point: Some(key.vertex.entry(SurfacePass::Id)),
             compilation_options: Default::default(),
             buffers: &buffers(key.vertex, true),
         },

@@ -64,14 +64,17 @@ pub enum SurfaceVertex {
 }
 
 impl SurfaceVertex {
-    /// `entry` (`vs_main`, `vs_shadow`, `vs_id`) as this layout's vertex
-    /// entry point.
-    pub(crate) fn entry(self, entry: &'static str) -> &'static str {
-        match (self, entry) {
-            (Self::Plain, _) => entry,
-            (Self::Skinned, "vs_main") => "vs_main_skinned",
-            (Self::Skinned, "vs_shadow") => "vs_shadow_skinned",
-            (Self::Skinned, _) => "vs_id_skinned",
+    /// `pass`'s vertex entry point for this layout. Every pair is named, so
+    /// a pass added is a compile error here, not a missing entry point
+    /// when its pipeline is made.
+    pub(crate) fn entry(self, pass: SurfacePass) -> &'static str {
+        match (self, pass) {
+            (Self::Plain, SurfacePass::Main) => "vs_main",
+            (Self::Plain, SurfacePass::Shadow) => "vs_shadow",
+            (Self::Plain, SurfacePass::Id) => "vs_id",
+            (Self::Skinned, SurfacePass::Main) => "vs_main_skinned",
+            (Self::Skinned, SurfacePass::Shadow) => "vs_shadow_skinned",
+            (Self::Skinned, SurfacePass::Id) => "vs_id_skinned",
         }
     }
 }
@@ -93,4 +96,29 @@ pub struct SurfaceKey {
     pub winding: Winding,
     /// The pass drawn for.
     pub pass: SurfacePass,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_layout_and_pass_names_a_vertex_entry_the_prelude_has() {
+        let mut names = Vec::new();
+        for vertex in [SurfaceVertex::Plain, SurfaceVertex::Skinned] {
+            for pass in [SurfacePass::Main, SurfacePass::Shadow, SurfacePass::Id] {
+                let name = vertex.entry(pass);
+                assert!(
+                    crate::shader::SURFACE_3D.contains(&format!("fn {name}(")),
+                    "{name} is not in the prelude"
+                );
+                assert!(!names.contains(&name), "{name} named twice");
+                names.push(name);
+            }
+        }
+        assert_eq!(
+            SurfaceVertex::Skinned.entry(SurfacePass::Id),
+            "vs_id_skinned"
+        );
+    }
 }
