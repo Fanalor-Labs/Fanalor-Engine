@@ -38,9 +38,10 @@ pub enum Property {
     Rotation3D,
     /// `Transform3D::scale`.
     Scale3D,
-    /// `Sprite2D::color`.
+    /// `Sprite2D::color`, or a `Sprite3D`'s on an entity with that
+    /// instead.
     SpriteColor,
-    /// `Sprite2D::frame`, an index into its atlas.
+    /// `Sprite2D::frame`, an index into its atlas — or a `Sprite3D`'s.
     SpriteFrame,
     /// `Text::color`.
     TextColor,

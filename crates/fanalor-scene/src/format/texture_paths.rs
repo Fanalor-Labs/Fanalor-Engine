@@ -3,8 +3,8 @@
 //! What a loader needs to decode a scene's textures on a worker before the
 //! entities naming them arrive: the decode is most of a texture's cost, and
 //! the entity's own resolve then finds the texture already in the store.
-//! The same four components the loop resolves textures for (`spawning.rs`
-//! in `fanalor-core`); one this list misses is still drawn — its texture is
+//! The same components the loop resolves textures for (`spawning.rs`
+//! in `fanalor-core`, and a `Sprite3D`'s on the frame); one this list misses is still drawn — its texture is
 //! decoded where it is resolved, on the frame, as before.
 
 use std::collections::HashSet;
@@ -13,7 +13,7 @@ use std::path::Path;
 use fanalor_assets::{AssetPath, MaterialDomain};
 
 use super::save::EntityRecord;
-use crate::{MeshInstance3D, ParticleEmitter, PointLight2D, Sprite2D, Tilemap};
+use crate::{MeshInstance3D, ParticleEmitter, PointLight2D, Sprite2D, Sprite3D, Tilemap};
 
 /// Every texture `records` name, each once, in the order first named.
 /// A component that will not read names nothing here; spawning it is what
@@ -35,6 +35,11 @@ pub fn texture_paths<'a>(records: impl IntoIterator<Item = &'a EntityRecord>) ->
                     if let Ok(sprite) = value.into_rust::<Sprite2D>() {
                         add(sprite.texture);
                         add(sprite.normal_map);
+                    }
+                }
+                Sprite3D::NAME => {
+                    if let Ok(sprite) = value.into_rust::<Sprite3D>() {
+                        add(sprite.texture);
                     }
                 }
                 Tilemap::NAME => {

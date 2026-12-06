@@ -53,7 +53,10 @@ rigs aim at this frame's drawn pose* under Decisions; stage 156 — the
 wire form and 3D lag compensation (the last two bullets of "Animation,
 prefabs and replication over both transforms", and rewind in "Physics"),
 see *A 3D transform travels as its smallest three, and a 3D shot is
-rewound with its compound* under Decisions. Everything else below is still a plan. Each stage that lands writes
+rewound with its compound* under Decisions; stage 157 — "2.5D
+bridges" (`Sprite3D`, 2D on a 3D surface, `UiFollow`), see *A 3D sprite is
+a quad through a generated surface; 2D reaches 3D by render textures and a
+followed rect* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -319,7 +322,9 @@ HUD (UiRect …) once, over everything
 - **Texture shots** are ordered producer before consumer: a shot whose
   world shows a render texture draws after the shot that fills it (2D on
   a 3D surface, a 3D minimap in a 2D HUD). A cycle draws the consumer with
-  last frame's picture and is warned once.
+  last frame's picture and is warned once. Built for 2D consumers in
+  stage 136 and for 3D ones in stage 157: a 3D camera waits for the
+  textures its sprites and its meshes' materials show.
 - **An overlay is graded straight, not premultiplied.** Sprites blend with
   `ALPHA_BLENDING`, so a 2D layer drawn into a transparent target comes
   out premultiplied, and the grade (contrast about mid grey, saturation)
@@ -433,6 +438,11 @@ loads); `domain: Surface` is a 3D material.
   pass — main, shadow, ID —, target format, MSAA). A masked material's
   shadow and ID variants run `surface()` for its alpha, so a cut-out leaf
   casts and picks as it is drawn.
+- **A render texture is an image** (stage 157): a surface material may
+  name a `.rendertexture.ron` as any of its textures, and shows the
+  picture the camera drawing into it made earlier in the frame; a camera
+  leaves out the meshes whose material samples its own texture ("2.5D
+  bridges").
 - **Fragment textures** stay inside WebGL2's 16: five standard, four custom,
   the shadow array, the specular cube and the BRDF table = 12.
 - Rejected: a separate `.material3d.ron` (two asset kinds a user must tell
@@ -874,6 +884,14 @@ retrofitted:
   ceiling in the character's skin does not hide it.
 
 ## 2.5D bridges
+
+**Built (stage 157)**, as below — see *A 3D sprite is a quad through a
+generated surface; 2D reaches 3D by render textures and a followed rect*.
+A sprite is drawn as `builtin:plane` through a surface material generated
+from its texture, frame and modes, so it is instanced, sorted, shadowed
+and picked as a mesh is; a billboard's shadow is the quad the camera
+sees. `UiFollow`'s target is projected through the screen camera of its
+own dimension.
 
 - **`Sprite3D`**: a texture or an atlas frame as a quad in the 3D pass,
   `pixel_size` world units per texel (Godot's default 0.01), `billboard:

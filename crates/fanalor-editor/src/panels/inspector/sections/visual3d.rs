@@ -1,17 +1,17 @@
 //! The sections of what an entity draws or lights in the 3D world: its
-//! mesh, its skin and the mesh's material file, a directional, point or
-//! spot light, an environment.
+//! mesh, its skin and the mesh's material file, a sprite, a directional,
+//! point or spot light, an environment.
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_scene::{
-    DirectionalLight3D, Environment3D, MeshInstance3D, PointLight3D, Skin3D, SpotLight3D,
+    DirectionalLight3D, Environment3D, MeshInstance3D, PointLight3D, Skin3D, SpotLight3D, Sprite3D,
 };
 
 use super::super::{
     directional_light3d, environment3d, mesh_instance3d, mixed, point_light3d, skin3d,
-    spot_light3d, surface_material,
+    spot_light3d, sprite3d, surface_material,
 };
 use super::gate;
 use crate::editor::Editor;
@@ -61,6 +61,15 @@ pub(super) fn show(
             .show(ui, |ui| {
                 surface_material::show(ui, frame, &mut editor.surface_doc, path, units);
             });
+    }
+    if let Some(sprite) = gate(
+        frame.world.get_mut::<Sprite3D>(entity),
+        multi,
+        Sprite3D::NAME,
+    ) {
+        ui.separator();
+        mixed::marker(ui, multi, &[Sprite3D::NAME]);
+        claim = claim.or(sprite3d::show(ui, sprite));
     }
     if let Some(light) = gate(
         frame.world.get_mut::<DirectionalLight3D>(entity),

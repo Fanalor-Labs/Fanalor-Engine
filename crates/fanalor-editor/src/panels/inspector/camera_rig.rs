@@ -4,6 +4,8 @@ mod follow;
 mod follow3d;
 mod shake;
 
+pub(super) use follow::pick_target;
+
 use fanalor_core::egui::{DragValue, Ui};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;

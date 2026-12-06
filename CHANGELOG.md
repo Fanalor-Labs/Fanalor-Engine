@@ -253,8 +253,33 @@ stages land, for the 0.5 entry.
   `model::scene_file` takes the model's skins. A struct literal names
   the new fields; scene files are unchanged (`Skin3D` is new, nothing is
   renamed).
+- **2.5D** (stage 157): `Draw3D::material` is a `DrawSurface3D`
+  (`Default`, `Material(handle)` or `Sprite(SpriteSurface3D)`; `.material()`
+  gives the handle it held). `DrawList3D::rebuild_from` takes `Stores3D`
+  (`rebuild` is unchanged). `mesh_instance3d::resolve_world` loses its
+  `warned` set: a render texture named as a surface's image is loaded and
+  drawn rather than left empty and warned about. The editor's `Ray3D` is
+  `fanalor_scene::camera3d::Ray3D`. Scene files are unchanged (`Sprite3D`
+  and `UiFollow` are new).
 
 ### Added
+- **2.5D** (stage 157): `Sprite3D`, a texture or atlas frame drawn as a
+  quad in the 3D pass — `pixel_size` (0.01 m a texel), `billboard: None |
+  Full | YAxis`, `alpha: Mask(cutoff) | Blend`, `shaded`, `double_sided`,
+  `cast_shadows` — instanced through a surface material generated from
+  its texture, frame and modes, so it is sorted by depth with the meshes,
+  casts a cut-out shadow when masked, and picks by its opaque pixels;
+  `SpriteAnimation` and the `SpriteColor`/`SpriteFrame` clip properties
+  drive it. A surface material may name a `.rendertexture.ron`: a
+  `Camera2D` drawing into it shows a 2D scene on a mesh, drawn before the
+  3D camera showing it (`shown_by_3d`, `frame_shots_showing`); a camera
+  leaves out the meshes and sprites showing its own texture. `UiFollow {
+  target, offset, hide_offscreen }` keeps a `UiRect` over an entity's
+  projected place, through the screen camera of its dimension, hidden
+  behind the camera. `Camera3D::world_to_viewport` and `viewport_to_ray`
+  (and `Ray3D`) are public. The inspector edits both components, the 3D
+  create menu makes a sprite, and `scenes/sprites3d.ron` shows all three
+  bridges.
 - **Skeletal skinning** (stage 155): a glTF character's skin is imported
   — `JOINTS_0`/`WEIGHTS_0` and the inverse bind matrices — and its mesh
   bent on the GPU by up to 256 joints, four a vertex, on WebGPU and on

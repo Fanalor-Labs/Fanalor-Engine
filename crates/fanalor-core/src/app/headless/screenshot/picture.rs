@@ -1,0 +1,75 @@
+//! A headless run's picture on the CPU: its pixels, read one at a time or
+//! encoded as a PNG, and why one could not be taken.
+
+use std::fmt;
+use std::path::Path;
+
+/// A drawn frame: tightly packed RGBA bytes, top row first, as a screen
+/// shows them (sRGB).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Screenshot {
+    /// Width in pixels.
+    pub width: u32,
+    /// Height in pixels.
+    pub height: u32,
+    /// Pixels, four bytes each (red, green, blue, alpha), row by row, `width * height * 4` bytes.
+    pub rgba: Vec<u8>,
+}
+
+impl Screenshot {
+    /// The pixel at `x`, `y` from the top-left, or `None` off the image.
+    pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 4]> {
+        if x >= self.width || y >= self.height {
+            return None;
+        }
+        let i = ((y * self.width + x) * 4) as usize;
+        self.rgba.get(i..i + 4).map(|p| [p[0], p[1], p[2], p[3]])
+    }
+
+    /// Writes it as a PNG at `path`.
+    pub fn save_png(&self, path: &Path) -> Result<(), ScreenshotError> {
+        image::save_buffer(
+            path,
+            &self.rgba,
+            self.width,
+            self.height,
+            image::ColorType::Rgba8,
+        )
+        .map_err(|e| ScreenshotError::Write(e.to_string()))
+    }
+
+    /// The PNG's bytes, for a caller that sends rather than saves it.
+    pub fn png_bytes(&self) -> Result<Vec<u8>, ScreenshotError> {
+        let mut bytes = std::io::Cursor::new(Vec::new());
+        image::write_buffer_with_format(
+            &mut bytes,
+            &self.rgba,
+            self.width,
+            self.height,
+            image::ColorType::Rgba8,
+            image::ImageFormat::Png,
+        )
+        .map_err(|e| ScreenshotError::Write(e.to_string()))?;
+        Ok(bytes.into_inner())
+    }
+}
+
+/// Why a screenshot could not be taken.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ScreenshotError {
+    /// No usable GPU adapter on this machine.
+    NoDevice,
+    /// The PNG would not encode or write.
+    Write(String),
+}
+
+impl fmt::Display for ScreenshotError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::NoDevice => write!(f, "no GPU adapter to draw with"),
+            Self::Write(e) => write!(f, "could not write the screenshot: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for ScreenshotError {}

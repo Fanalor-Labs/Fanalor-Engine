@@ -12,7 +12,7 @@ use fanalor_ecs::Entity;
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_scene::{
     Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, Name, PointLight3D, SceneId,
-    SpotLight3D, Transform3D,
+    SpotLight3D, Sprite3D, Transform3D,
 };
 
 use crate::editor::Editor;
@@ -73,6 +73,15 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             if environment.clicked() {
                 spawn::record(editor, frame, "Create environment", |frame| {
                     environment_3d(frame.world)
+                });
+                ui.close();
+            }
+            let sprite = ui
+                .button("Sprite")
+                .on_hover_text("a Sprite3D 1 m up, turned about Y toward the camera");
+            if sprite.clicked() {
+                spawn::record(editor, frame, "Create 3D sprite", |frame| {
+                    sprite_3d(frame.world)
                 });
                 ui.close();
             }
@@ -140,6 +149,18 @@ fn spot_light_3d(world: &mut fanalor_ecs::World) -> Entity {
 fn environment_3d(world: &mut fanalor_ecs::World) -> Entity {
     let entity = named_3d(world, Environment3D::NAME, Transform3D::default());
     world.insert(entity, Environment3D::default());
+    entity
+}
+
+/// A sprite at head height turning about Y toward the camera: a tree, a
+/// character in a 2.5D game, waiting for its texture.
+fn sprite_3d(world: &mut fanalor_ecs::World) -> Entity {
+    let at = Transform3D::from_translation(Vec3::new(0.0, 1.0, 0.0));
+    let entity = named_3d(world, Sprite3D::NAME, at);
+    world.insert(
+        entity,
+        Sprite3D::default().with_billboard(fanalor_scene::Billboard3D::YAxis),
+    );
     entity
 }
 

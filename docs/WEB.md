@@ -222,6 +222,15 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   `models/walker.gltf`'s leg bent at the knee by its walk — its pixels
   left of the middle and below it, where a leg drawn straight would
   centre — in its unlit colour.
+- **2.5D** (stage 157) adds nothing WebGL2 lacks: a `Sprite3D` is
+  `builtin:plane` through a generated standard surface, and a render
+  texture shown on a surface is one of its five standard images, drawn by
+  its camera earlier in the frame and sampled after. `sprites3d.mjs`
+  requires, on both, `scenes/sprites3d.ron` as natively drawn: the ring
+  cut out of its texture (about 7 300 pixels where a filled quad would
+  be 15 000), the 2D camera's red square on the 3D screen, and the HUD
+  tag over the coin, each within a few pixels of the native frame's
+  place.
 
 ## Checking a web build
 
@@ -241,6 +250,7 @@ node crates/fanalor-player/web/test/sky3d.mjs         # an HDR sky drawn and lig
 node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure metered, on both
 node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both
 node crates/fanalor-player/web/test/skinned3d.mjs     # a skinned leg bent by its walk, on both
+node crates/fanalor-player/web/test/sprites3d.mjs     # sprites, 2D on a 3D screen, a tag, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 node crates/fanalor-player/web/test/pointerlock.mjs   # pointer lock after a click, its release read back
 ```
