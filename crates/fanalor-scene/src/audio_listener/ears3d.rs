@@ -45,6 +45,12 @@ impl Ears3D {
         }
     }
 
+    /// Whether the frame is a place and a facing: no NaN, no infinity. A
+    /// frame that is not hears its sources silent ([`Self::of`]).
+    pub fn is_finite(&self) -> bool {
+        self.position.is_finite() && self.rotation.is_finite()
+    }
+
     /// `point`'s offset from the listener in its frame — right +X, up +Y,
     /// forward −Z — what [`fanalor_audio::spatial3d`] takes: turned by the
     /// inverse rotation, never scaled.

@@ -16,8 +16,10 @@ use fanalor_scene::AudioSource;
 use crate::app::App;
 
 mod mix;
+mod not_finite;
 
 use mix::{mix_for, place_of, unheard, Ears, Place};
+use not_finite::NotFinite;
 
 /// Which of the scene's sources are sounding, and where they are heard from.
 #[derive(Debug, Default)]
@@ -36,6 +38,8 @@ pub(super) struct SceneAudio {
     /// latches its own: this runs sixty times a second and the sentence does
     /// not change. Cleared as soon as a listener of that dimension answers.
     warned: [bool; 2],
+    /// The listeners and sources already said to be at no finite place.
+    not_finite: NotFinite,
 }
 
 /// Which dimensions had a positional source heard flat this frame for
@@ -54,6 +58,7 @@ impl SceneAudio {
     /// Starts what should be sounding and moves what already is.
     pub(super) fn update(&mut self, world: &World, clips: Option<&Clips>, audio: &mut Audio) {
         let ears = Ears::of(world);
+        self.not_finite.listeners(&ears);
         let mut unheard = Unheard::default();
         self.start(world, clips, audio, &ears, &mut unheard);
         self.follow(world, audio, &ears, &mut unheard);
@@ -71,10 +76,7 @@ impl SceneAudio {
             if ears.has(dimension) {
                 *warned = false;
             } else if unheard[slot(dimension)] && !*warned {
-                let name = match dimension {
-                    Dimension::D2 => "2D",
-                    Dimension::D3 => "3D",
-                };
+                let name = not_finite::name(dimension);
                 log::warn!(
                     "no active {name} audio listener in the scene: its {name} sources play \
                      unpositioned"
@@ -95,6 +97,7 @@ impl SceneAudio {
         }
         audio.stop_all();
         self.playing.clear();
+        self.not_finite.clear_sources();
     }
 
     /// Ends every source playing `clip` so it starts again with the new
@@ -153,7 +156,9 @@ impl SceneAudio {
                 continue;
             };
 
-            let (volume, pan) = heard(source, place_of(world, entity), ears, unheard);
+            let at = place_of(world, entity);
+            self.not_finite.source(entity, source, at);
+            let (volume, pan) = heard(source, at, ears, unheard);
             let mut params = source.params(audio.buses_mut());
             params.volume = volume;
             params.pan = pan;
@@ -178,13 +183,16 @@ impl SceneAudio {
                 continue;
             };
 
-            let (volume, pan) = heard(source, place_of(world, entity), ears, unheard);
+            let at = place_of(world, entity);
+            self.not_finite.source(entity, source, at);
+            let (volume, pan) = heard(source, at, ears, unheard);
             audio.set_gain(voice, volume, pan);
         }
 
         for (entity, voice) in gone {
             audio.stop(voice);
             self.playing.remove(&entity);
+            self.not_finite.forget(entity);
         }
     }
 }
@@ -229,3 +237,5 @@ mod tests2d;
 mod tests3d;
 #[cfg(test)]
 mod tests_mixed;
+#[cfg(test)]
+mod tests_not_finite;

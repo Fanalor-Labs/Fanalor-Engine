@@ -268,7 +268,9 @@ stages land, for the 0.5 entry.
   +X, forward −Z); a source behind is panned by its side. A 2D source
   ignores a 3D listener and the reverse; a source with no listener of its
   dimension plays unpositioned, and one with no transform is 2D at the
-  origin, as a listener with none is. `fanalor_audio::spatial3d`
+  origin, as a listener with none is. A listener or a positional source
+  whose transform is not finite is heard silent and warned about once, in
+  either dimension. `fanalor_audio::spatial3d`
   holds the arithmetic, `hierarchy::placed_in` names an entity's
   dimension, `audio_listener::{active_in, heard_in, ears_3d, Ears3D}` the
   listeners, and `Audio::feeding` hands an `Audio`'s commands to a mixer

@@ -50,6 +50,15 @@ mixer, the buses and the one-shots from a tick did not change at all.
   frame faces world −Z (`Transform3D::from_matrix`'s rule); a frame with
   a NaN anywhere, its rotation as much as its position, is at NaN and
   hears silence rather than hearing as if unturned.
+- **A place that is not a number is said, not only silent**
+  (`fanalor-core` `app/audio/not_finite.rs`), in both dimensions alike:
+  an active listener whose frame is not finite is warned about once per
+  dimension, and a positional source whose place is not finite once per
+  entity, as a mesh whose transform is not finite is (`draw3d/cull.rs`).
+  Each latch clears when the place is finite again (a source's also when
+  it stops sounding or the world stops), so a second fault is said too.
+  A source of range zero is heard wherever it is, so its place is not
+  checked.
 - **A source never borrows the other dimension's ears.** The spec's
   rule — a 2D source ignores a 3D listener — and its reverse: a 3D
   source with only a 2D listener plays unpositioned. Pixels in a plane

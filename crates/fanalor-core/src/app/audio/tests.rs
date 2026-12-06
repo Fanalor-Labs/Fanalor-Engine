@@ -12,7 +12,7 @@ use fanalor_testkit::scratch_root;
 /// The file is not there, so the clip is silent — which is all these tests
 /// need. What is being tested is which voices exist and where they are,
 /// and that is decided before a sample is read.
-fn clips_with_a_coin() -> (Clips, fanalor_assets::Handle<fanalor_audio::Clip>) {
+pub(super) fn clips_with_a_coin() -> (Clips, fanalor_assets::Handle<fanalor_audio::Clip>) {
     let mut clips = Clips::new(scratch_root().keep());
     let handle = clips.load(&AssetPath::new("coin.wav").expect("a valid path"));
     (clips, handle)

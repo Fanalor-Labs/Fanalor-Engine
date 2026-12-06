@@ -32,6 +32,14 @@ impl Place {
             Self::Space(_) => Dimension::D3,
         }
     }
+
+    /// Whether it is a point at all: no NaN, no infinity.
+    pub(super) fn is_finite(self) -> bool {
+        match self {
+            Self::Plane(at) => at.is_finite(),
+            Self::Space(at) => at.is_finite(),
+        }
+    }
 }
 
 /// The listeners a frame hears through, one per dimension.
@@ -59,6 +67,15 @@ impl Ears {
             Dimension::D3 => self.space.is_some(),
         }
     }
+
+    /// Whether `dimension`'s listener is there and its frame is not finite:
+    /// ears that point nowhere, which hear its positional sources silent.
+    pub(super) fn not_finite(&self, dimension: Dimension) -> bool {
+        match dimension {
+            Dimension::D2 => self.plane.is_some_and(|at| !at.is_finite()),
+            Dimension::D3 => self.space.is_some_and(|ears| !ears.is_finite()),
+        }
+    }
 }
 
 /// Where `entity` is in world space, composed through its parents, in the
@@ -80,10 +97,12 @@ pub(super) fn place_of(world: &World, entity: Entity) -> Place {
 
 /// The gain and pan `source`, at `at`, should be heard at through `ears`.
 ///
-/// With no listener of its dimension a source plays flat: its own volume, centred, rather than falling silent. A scene where
-/// every sound vanished because nobody added a component would be a worse
-/// answer than one that plays them all, and it is the same call the
-/// missing-camera path already makes.
+/// With no listener of its dimension a source plays flat: its own volume,
+/// centred, rather than falling silent. A scene where every sound vanished
+/// because nobody added a component would be a worse answer than one that
+/// plays them all, and it is the same call the missing-camera path already
+/// makes. A listener or a source at no finite place is heard silent and
+/// centred, and said once (`not_finite.rs`).
 pub(super) fn mix_for(source: &AudioSource, at: Place, ears: &Ears) -> (f32, f32) {
     match (at, ears.plane, ears.space) {
         (Place::Plane(at), Some(listener), _) => {
@@ -104,7 +123,12 @@ pub(super) fn mix_for(source: &AudioSource, at: Place, ears: &Ears) -> (f32, f32
 /// unpositioned — `None` when it is heard positioned, or would not be
 /// anyway (a range of zero: not positional).
 pub(super) fn unheard(source: &AudioSource, at: Place, ears: &Ears) -> Option<Dimension> {
-    let positional = source.range.is_finite() && source.range > 0.0;
     let dimension = at.dimension();
-    (positional && !ears.has(dimension)).then_some(dimension)
+    (positional(source) && !ears.has(dimension)).then_some(dimension)
+}
+
+/// Whether where `source` is changes how it is heard: a range of zero (or
+/// one that is not a number) is heard everywhere, at full volume, centred.
+pub(super) fn positional(source: &AudioSource) -> bool {
+    source.range.is_finite() && source.range > 0.0
 }
