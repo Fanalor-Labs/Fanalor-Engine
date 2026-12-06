@@ -110,7 +110,8 @@ solved and relaxed in every sub-step.
   angular part at once (spring, motor, limits, held angle). Measured once
   the step is solved, so it is the settled load, not a sub-step's spike.
   Past it the **component is removed** and a `JointBroken { entity, a, b,
-  force, torque }` raised once — Unity's breakable joint (removed, then
+  force, torque }` (since stage 153 `JointBroken2D`, beside its twin
+  `JointBroken3D`; the old name is a deprecated alias) raised once — Unity's breakable joint (removed, then
   `OnJointBreak2D`), not Box2D's report-only event: a joint left in place
   holds again next step and reports again. Removed at run time only: an
   editor Stop restores the scene file's joint; a scene never says broken.
