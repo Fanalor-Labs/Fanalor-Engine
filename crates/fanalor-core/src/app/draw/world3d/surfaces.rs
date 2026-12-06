@@ -97,7 +97,7 @@ impl Surfaces {
                 }
             }
         }
-        if now % SPRITE_KEPT_FOR == 0 {
+        if now.is_multiple_of(SPRITE_KEPT_FOR) {
             self.by_sprite
                 .retain(|_, (_, used)| now - *used < SPRITE_KEPT_FOR);
         }
