@@ -45,10 +45,8 @@ pub(super) fn show(ui: &mut Ui, skin: &mut Skin3D, status: &SkinStatus) -> Optio
     egui::Grid::new("skin3d").num_columns(2).show(ui, |ui| {
         ui.label("root")
             .on_hover_text("how many parents up the joint paths start; 0 is this entity");
-        if ui
-            .add(egui::DragValue::new(&mut skin.root).range(0..=64))
-            .changed()
-        {
+        // Unbounded: a range would rewrite a deeper root merely shown.
+        if ui.add(egui::DragValue::new(&mut skin.root)).changed() {
             claim = Some("Set skin root");
         }
         ui.end_row();
@@ -84,4 +82,34 @@ pub(super) fn show(ui: &mut Ui, skin: &mut Skin3D, status: &SkinStatus) -> Optio
             }
         });
     claim
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn shown(skin: &mut Skin3D) -> Option<&'static str> {
+        let status = SkinStatus {
+            root: None,
+            found: vec![false; skin.joints.len()],
+        };
+        let ctx = egui::Context::default();
+        let mut claim = None;
+        let _ = ctx.run_ui(egui::RawInput::default(), |ui| {
+            claim = show(ui, skin, &status);
+        });
+        claim
+    }
+
+    #[test]
+    fn showing_a_skin_edits_nothing_however_deep_its_root() {
+        let mut skin = Skin3D {
+            root: 100,
+            joints: vec!["Hip".into()],
+            inverse_binds: Vec::new(),
+        };
+        let before = skin.clone();
+        assert_eq!(shown(&mut skin), None, "no edit claimed");
+        assert_eq!(skin, before);
+    }
 }
