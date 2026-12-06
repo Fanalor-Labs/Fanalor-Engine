@@ -206,7 +206,9 @@ fn a_2d_source_ignores_a_3d_listener_and_the_reverse() {
 }
 
 #[test]
-fn a_source_with_no_transform_plays_unpositioned() {
+fn a_source_with_no_transform_is_2d_and_ignores_a_3d_listener() {
+    // 2D at the origin, as a listener with no transform is: the 3D
+    // listener does not hear it, so with no 2D one it plays unpositioned.
     let mut world = World::new();
     spawn_listener_3d(&mut world, Transform3D::default());
     let nowhere = world.spawn();
@@ -218,7 +220,7 @@ fn a_source_with_no_transform_plays_unpositioned() {
             ..AudioSource::default()
         },
     );
-    assert_eq!(place_of(&world, nowhere), Place::Nowhere);
+    assert_eq!(place_of(&world, nowhere), Place::Plane(Vec2::ZERO));
     assert_eq!(heard_in_world(&world, nowhere), (0.6, 0.0));
     // Under a 3D parent it is placed where its parent is.
     let rig = world.spawn();

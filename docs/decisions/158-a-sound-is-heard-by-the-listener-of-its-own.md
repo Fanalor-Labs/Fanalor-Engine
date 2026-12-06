@@ -27,20 +27,21 @@ mixer, the buses and the one-shots from a tick did not change at all.
   (−90°..90° as −1..1) runs past ±1 behind the listener and wraps a sound
   behind the right ear to the left one; the sine cannot. Straight ahead,
   behind, above and below are centred; due right is hard right.
-- **A source's dimension is its placement**
-  (`hierarchy::placed_in`): its own transform's, else that of the nearest
-  ancestor carrying one, so a source on a grouping node under a character
-  is where the character is. An entity carrying both (a broken file,
-  warned at load) is 2D, as interest placement chose in 134. A source
-  with no transform at or above it **plays unpositioned**: its own
-  volume, centred. That changes one 2D case: a root `AudioSource` with no
-  `Transform2D` used to be heard from the origin; it has no place, so now
-  it plays flat, which is what music on an empty entity always meant.
-- **A listener per dimension** (`audio_listener::active_in`,
-  `heard_in`): the first active listener placed in that dimension, ties
-  on the entity index as d046 broke them. A listener with no transform
-  at or above it stays the 2D listener at the origin, as it always was.
-  A scene with both dimensions (a 3D world under a 2D overlay) may hold
+- **A source's or a listener's dimension is its placement, one rule for
+  both ends** (`audio_listener::heard_in`, over `hierarchy::placed_in`):
+  its own transform's, else that of the nearest ancestor carrying one, so
+  a source on a grouping node under a character is where the character
+  is, and ears on a transformless child of a `Camera3D` are the camera's.
+  An entity carrying both (a broken file, warned at load) is 2D, as
+  interest placement chose in 134. **With no transform at or above it, a
+  source and a listener alike are 2D, at the origin** — how both were
+  heard before this stage, so 2D does not change: a root `AudioSource`
+  with no `Transform2D` is still heard from the origin by the 2D
+  listener, and a root listener with none still hears from there. Music
+  that should not move says so with `range: 0.0`, as it always did.
+- **A listener per dimension** (`audio_listener::active_in`): the first
+  active listener heard in that dimension, ties on the entity index as
+  d046 broke them. A scene with both dimensions (a 3D world under a 2D overlay) may hold
   one of each; they hear different sources, so d046's
   "a scene does not hold several sets of ears" still holds per
   dimension. `position()` is the 2D listener's point; `ears_3d()` the 3D

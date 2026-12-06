@@ -59,10 +59,14 @@ pub fn active(world: &World) -> Option<Entity> {
     first_active(world, |_| true)
 }
 
-/// The dimension the listener on `entity` hears: the one it is placed in
-/// ([`placed_in`] — its own transform, else its chain's), and 2D for one
-/// with no transform at or above it, which has always been the 2D
-/// listener at the origin.
+/// The dimension the listener or the [`AudioSource`] on `entity` is heard
+/// in: the one it is placed in ([`placed_in`] — its own transform, else
+/// its chain's), and 2D, at the origin, for one with no transform at or
+/// above it — which is how a listener and a source with none have always
+/// been heard. The same rule for both ends, so a transformless source and
+/// a transformless listener hear each other.
+///
+/// [`AudioSource`]: crate::audio_source::AudioSource
 pub fn heard_in(world: &World, entity: Entity) -> Dimension {
     placed_in(world, entity).unwrap_or(Dimension::D2)
 }

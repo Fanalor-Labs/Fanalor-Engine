@@ -36,8 +36,9 @@ ears turn with the view:
 Each dimension has its own ears. A 2D source ignores a 3D listener and a
 3D source ignores a 2D one, so a scene with a 3D world under a 2D overlay
 can carry a listener on each camera. A source with no listener of its
-dimension — or on an entity with no transform at all — plays unpositioned,
-and the log says once which listener is missing.
+dimension plays unpositioned, and the log says once which listener is
+missing. A source or a listener on an entity with no transform at all is
+2D, at the origin, as it always was.
 
 In the editor's 3D view, a selected source shows its `range` as a sphere,
 and a listener shows an ear icon and an arrow for where it faces. Sound

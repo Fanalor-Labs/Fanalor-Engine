@@ -902,10 +902,11 @@ its own dimension: a 2D source by today's pan in the plane, a 3D source by
 equal-power pan from the source's direction in the listener's frame (its
 world `Transform3D`: right is +X, forward −Z; the unit direction's x, so a
 source behind is panned by its side, not flipped). A source's dimension is
-its nearest transform at or above it (`hierarchy::placed_in`); with none,
-or with no listener of its dimension, it plays unpositioned, as today with
-none at all — a 2D source ignores a 3D listener and the reverse. A
-listener with no transform stays the 2D one at the origin. Both ends are
+its nearest transform at or above it (`hierarchy::placed_in`); with no
+listener of its dimension it plays unpositioned, as today with none at
+all — a 2D source ignores a 3D listener and the reverse. A source or a
+listener with no transform at or above it is 2D, at the origin, as
+before. Both ends are
 heard at their ticked pose, as 2D's since stage 150. The 3D view marks a
 listener with an ear icon and draws a selected one's facing; a source's
 range sphere was stage 147's. Head-related filtering and Doppler are

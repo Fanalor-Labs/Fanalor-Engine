@@ -125,3 +125,31 @@ fn a_parented_source_is_heard_where_its_parent_put_it() {
     };
     assert!((at - Vec2::new(7.0, 0.0)).length() < 1e-5);
 }
+
+#[test]
+fn a_source_with_no_transform_is_heard_from_the_origin() {
+    // As before stage 158, and as a listener with no transform is: a root
+    // source with no transform at or above it is 2D, at the origin.
+    let mut world = World::new();
+    spawn_listener(&mut world, Vec2::new(-0.5, 0.0));
+    let nowhere = world.spawn();
+    world.insert(
+        nowhere,
+        AudioSource {
+            volume: 0.6,
+            range: 1.0,
+            ..Default::default()
+        },
+    );
+
+    let at = place_of(&world, nowhere);
+    assert_eq!(at, Place::Plane(Vec2::ZERO));
+    let source = world.get::<AudioSource>(nowhere).expect("a source");
+    let (volume, pan) = mix_for(source, at, &Ears::of(&world));
+    assert!(
+        (volume - 0.6 * 0.25).abs() < 1e-6,
+        "half its range out: {volume}"
+    );
+    assert!((pan - 0.5).abs() < 1e-6, "right of the listener: {pan}");
+    assert_eq!(unheard(source, at, &Ears::of(&world)), None);
+}

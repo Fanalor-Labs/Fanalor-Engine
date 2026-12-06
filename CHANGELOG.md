@@ -256,11 +256,9 @@ stages land, for the 0.5 entry.
 - **3D audio** (stage 158): `audio_listener::position` is the *2D*
   listener's point — the first active listener placed in 2D, or with no
   transform — so a scene whose only listener is 3D gives it `None`
-  (`active` still names the first of either). An `AudioSource` with no
-  transform at or above it plays unpositioned, where it used to be heard
-  from the origin. The missing-listener line is said per dimension, and
-  only when a positional source of that dimension sounds. No scene or
-  file format changes.
+  (`active` still names the first of either). The missing-listener line
+  is said per dimension, and only when a positional source of that
+  dimension sounds. No scene or file format changes.
 
 ### Added
 - **3D audio** (stage 158): an `AudioSource` on a `Transform3D` entity
@@ -269,7 +267,8 @@ stages land, for the 0.5 entry.
   panned at equal power from its direction in the listener's frame (right
   +X, forward −Z); a source behind is panned by its side. A 2D source
   ignores a 3D listener and the reverse; a source with no listener of its
-  dimension, or no transform, plays unpositioned. `fanalor_audio::spatial3d`
+  dimension plays unpositioned, and one with no transform is 2D at the
+  origin, as a listener with none is. `fanalor_audio::spatial3d`
   holds the arithmetic, `hierarchy::placed_in` names an entity's
   dimension, `audio_listener::{active_in, heard_in, ears_3d, Ears3D}` the
   listeners, and `Audio::feeding` hands an `Audio`'s commands to a mixer
