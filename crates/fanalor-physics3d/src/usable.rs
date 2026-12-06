@@ -137,8 +137,12 @@ impl Warnings {
     }
 
     /// `entity`'s `what` had nothing wrong this step: a later problem is
-    /// news.
+    /// news. Called for every body every step, so a world with nothing
+    /// said does not hash the key.
     pub fn clear(&mut self, entity: Entity, what: &'static str) {
+        if self.said.is_empty() {
+            return;
+        }
         self.said.remove(&(entity, what));
     }
 

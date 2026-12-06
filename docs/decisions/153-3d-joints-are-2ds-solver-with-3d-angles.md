@@ -185,29 +185,47 @@ the concept is the same.
 ## Measured
 
 Gate (`tests/gate.rs`, release): the 1000-body pile, which has no
-joints, timed alternately on this tree and on 152's (15e04e4), on the
-shared build machine:
+joints, under 4 ms median a step. CI's `physics3d-gate` job failed on
+64f4976 at 4.386 ms (worst 5.911 ms) after 3.121 ms on main (bd0946f).
+The cause is the runner, not the step:
 
-| Round | Runs each | 152 (15e04e4) median | 153 median |
-| --- | --- | --- | --- |
-| 1 | 8 | 3.76 ms | 3.98 ms |
-| 2 | 6 | 3.69 ms | 4.03 ms |
-| 3 | 8 | 3.59 ms | 3.57 ms; 3.60 ms with the guard |
-| 4 (with the guard) | 6 | 3.71 ms | 4.23 ms |
-| 5 (with the guard) | 10 | 4.16 ms | 4.19 ms |
+- **Instructions** (callgrind, the pile test alone, every thread, 600
+  steps plus the build of the pile; immune to load):
 
-Each run's own median falls between 3.43 and 4.53 ms on both trees. The
-host is shared, and its load moves both trees by half a millisecond
-between rounds: in round 5 152's own tree is over 4 ms. Comparing each
-run with the one beside it, the committed tree (the guard, which keeps a
-world with no joint out of their passes) is 0.05 ms slower at the median
-over 24 runs, about 1 %. Rounds 1, 2 and 4 show more than that, and
-rounds 3 and 5 show none.
+  | Tree | Ir | vs main |
+  | --- | --- | --- |
+  | main (bd0946f) | 19 322 555 834 | — |
+  | 153 (64f4976) | 19 480 376 615 | +0.82 % |
+  | 153 with `Warnings::clear` guarded | 19 408 975 784 | +0.45 % |
 
-With no joint, the only work added per step is O(1): one empty query and
-empty lists. So the gap is either noise or code layout, not joint work.
-CI's `physics3d-gate` job on its runner is the number that counts, as at
-148–152.
+  `solve`, `warm_start`, `Row::new` and the broad phase count the same
+  to the instruction. The rest of the difference is inlining moving
+  (`contact_of` into `collide_pair`, parry's `try_update_contacts_eps`
+  out of the cuboid manifold, `World::get` into `storage`; each pair
+  nets out) plus two pieces of per-step work. `Warnings::clear`, keyed
+  by `(Entity, &str)` since the joint warnings, hashed a string per body
+  per step on an empty map: about 70 000 instructions a step, now skipped
+  while nothing is said. The island links built through a `chain`: about
+  45 000. With the cache and branch simulators, over `step` on the
+  calling thread: D1 read misses +1.2 %, last-level misses under
+  200 000 in 13 billion instructions on both, mispredicted conditional
+  branches 4 % fewer.
+- **Same runner, same job.** CI's `benchmarks` job on 64f4976 times the
+  same pile, settled, on main and on 153, three rounds interleaved:
+  3.269 against 3.254 ms at the best, 3.273 against 3.295 ms at the
+  median (−0.4 %, +0.7 %).
+- **Runner to runner.** That job's own main numbers were 3.0 ms on
+  bd0946f's run, 3.9 ms on 15e04e4's and 4.4 ms on 907688b's: the same
+  code 50 % apart from one VM to the next. The gate job runs on a VM of
+  its own, so a slow one fails it whatever the code.
+- **This host**, alternating main, 153 and the guarded tree for 15
+  rounds at `nice -20` beside other builds: medians 4.83, 4.86 and
+  4.83 ms; 153 minus main, run beside run, +0.05 ms at the median.
+
+A world with no joint pays one empty query and empty lists: no joint
+pass is entered. The gate's absolute 4 ms is as noisy as the runner it
+lands on; rerun the job before reading a failure as a regression, and
+compare against `benchmarks`' same-runner numbers.
 
 The spec tests (`tests/joints.rs`), each with its tolerance:
 
