@@ -17,7 +17,7 @@ pub(crate) mod tests;
 
 use serde::{Deserialize, Serialize};
 
-pub use pose::{joint_palette, skin_root};
+pub use pose::{joint_palette, joint_palette_into, skin_root};
 
 /// The joints that bend the entity's skinned mesh: Godot's `Skin` with its
 /// `Skeleton3D` path, Unity's `SkinnedMeshRenderer.bones`.

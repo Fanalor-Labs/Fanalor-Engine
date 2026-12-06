@@ -119,7 +119,8 @@ fn a_missing_joint_is_warned_once_and_too_many_draw_unbent() {
     );
     let mut list = DrawList3D::from_world(&world, &view(), &mut meshes, None, None);
     list.rebuild(&world, &view(), &mut meshes, None, None);
-    assert_eq!(list.warned_skins.missing.len(), 1, "said once");
+    let said: usize = list.warned_skins.missing.values().map(|s| s.len()).sum();
+    assert_eq!(said, 1, "said once");
     assert_eq!(list.draws.len(), 1);
 
     let many: Vec<String> = (0..=MAX_JOINTS).map(|_| "Hip".to_owned()).collect();

@@ -33,7 +33,8 @@ pub fn skin_root(world: &World, entity: Entity, skin: &Skin3D) -> Option<Entity>
 /// A joint `find` cannot name, or with no root, gets the identity — its
 /// vertices held where the mesh is — and is handed to `missing` by path.
 /// A model that cannot be undone leaves every joint at the identity. More
-/// than [`MAX_JOINTS`] is refused.
+/// than [`MAX_JOINTS`] is refused. [`joint_palette_into`] poses into a
+/// palette already made.
 pub fn joint_palette(
     root: Option<Entity>,
     skin: &Skin3D,
@@ -42,31 +43,43 @@ pub fn joint_palette(
     world_of: &dyn Fn(Entity) -> Affine3A,
     missing: &mut dyn FnMut(&str),
 ) -> Result<JointPalette3D, SkinRefused> {
+    let mut palette = JointPalette3D::default();
+    joint_palette_into(&mut palette, root, skin, model, find, world_of, missing)?;
+    Ok(palette)
+}
+
+/// [`joint_palette`], posed into `palette` in the storage it already has:
+/// what a draw list posing every skin every frame reuses. Refused, it is
+/// left empty.
+pub fn joint_palette_into(
+    palette: &mut JointPalette3D,
+    root: Option<Entity>,
+    skin: &Skin3D,
+    model: Affine3A,
+    find: &mut dyn FnMut(Entity, &str) -> Option<Entity>,
+    world_of: &dyn Fn(Entity) -> Affine3A,
+    missing: &mut dyn FnMut(&str),
+) -> Result<(), SkinRefused> {
     if skin.joints.len() > MAX_JOINTS {
+        palette.fill([])?;
         return Err(SkinRefused::TooManyJoints {
             joints: skin.joints.len(),
         });
     }
     let undo = invertible(model).then(|| model.inverse());
-    let matrices: Vec<Affine3A> = skin
-        .joints
-        .iter()
-        .enumerate()
-        .map(|(i, path)| {
-            let Some(joint) = root.and_then(|root| find(root, path)) else {
-                missing(path);
-                return Affine3A::IDENTITY;
-            };
-            let Some(undo) = undo else {
-                return Affine3A::IDENTITY;
-            };
-            let bind = skin.inverse_binds.get(i).map_or(Affine3A::IDENTITY, |m| {
-                Affine3A::from_mat4(Mat4::from_cols_array(m))
-            });
-            undo * world_of(joint) * bind
-        })
-        .collect();
-    JointPalette3D::new(&matrices)
+    palette.fill(skin.joints.iter().enumerate().map(|(i, path)| {
+        let Some(joint) = root.and_then(|root| find(root, path)) else {
+            missing(path);
+            return Affine3A::IDENTITY;
+        };
+        let Some(undo) = undo else {
+            return Affine3A::IDENTITY;
+        };
+        let bind = skin.inverse_binds.get(i).map_or(Affine3A::IDENTITY, |m| {
+            Affine3A::from_mat4(Mat4::from_cols_array(m))
+        });
+        undo * world_of(joint) * bind
+    }))
 }
 
 /// Whether `model` can be undone: finite, and not flattened.

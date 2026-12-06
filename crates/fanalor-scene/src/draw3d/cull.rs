@@ -74,7 +74,10 @@ pub(super) fn gather(
     out: &mut Vec<Candidate>,
     warned: &mut HashSet<Entity>,
     warned_materials: &mut HashSet<Entity>,
-    skins: (&mut Vec<JointPalette3D>, &mut SkinWarnings),
+    skins: (
+        (&mut Vec<JointPalette3D>, &mut Vec<JointPalette3D>),
+        &mut SkinWarnings,
+    ),
 ) {
     out.clear();
     // Where the frame draws them: between ticks, when interpolated.

@@ -91,6 +91,9 @@ pub struct DrawList3D {
     /// The joint palettes the skinned draws bend by, the view's and the
     /// casters' alike, each padded to the joints its mesh names.
     pub skins: Vec<JointPalette3D>,
+    /// Last frame's palettes, kept for their storage while the next are
+    /// posed.
+    spare_skins: Vec<JointPalette3D>,
     /// Skins warned about once.
     warned_skins: skins::SkinWarnings,
     /// A cascade's casters sorted: order, mesh, candidate. Kept for its
@@ -156,7 +159,10 @@ impl DrawList3D {
             &mut self.candidates,
             &mut self.warned,
             &mut self.warned_materials,
-            (&mut self.skins, &mut self.warned_skins),
+            (
+                (&mut self.skins, &mut self.spare_skins),
+                &mut self.warned_skins,
+            ),
         );
         cull::cull(&mut self.candidates, view, jobs);
         cull::report(&self.candidates, &mut self.warned);
