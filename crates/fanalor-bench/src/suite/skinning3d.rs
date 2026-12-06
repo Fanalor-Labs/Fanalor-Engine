@@ -161,7 +161,8 @@ fn pose_and_upload(config: &Config) -> Outcome {
         }),
     );
     if list.skins.len() != CHARACTERS {
-        return Outcome::Skipped(format!(
+        // The posing broke, not the machine: a failure `--compare` reports.
+        return Outcome::Failed(format!(
             "{} of {CHARACTERS} characters were posed",
             list.skins.len()
         ));

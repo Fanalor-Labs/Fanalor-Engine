@@ -53,7 +53,10 @@ inform rather than gate, which is not what was asked here.
 
 **JSON** (`report.rs`, `FORMAT` = 1): the machine (OS, arch, CPUs,
 optimized or not) and per benchmark its name, threshold, stats or the
-reason it skipped, how many runs it is the best of and their spread. A
+reason it skipped — or failed: it ran but did not do the work it times
+(stage 155's skinning bench posing fewer characters than it built; a
+report without the field reads as none) — how many runs it is the best
+of and their spread. A failure in any run fails the best of them. A
 report of another format is refused by number, not half-read. Several runs
 combine as the **best** of them per benchmark (`Report::best_of`): what
 slows a run on a shared machine — another process, a migrated thread —
@@ -63,7 +66,8 @@ costs.
 **Comparer** (`compare.rs`): reports are matched by name; a benchmark
 regresses when `head > base × (1 + threshold)`, improves past the same
 margin the other way, and is unchanged in between. Added, removed and
-skipped ones are listed and never fail. Reports of two machines, or of a
+skipped ones are listed and never fail; one the head **failed** always
+fails the check, so a broken benchmark is not a quiet skip. Reports of two machines, or of a
 debug build, are refused (exit 2): they differ for reasons that are not the
 change. `--threshold P` overrides every benchmark's own.
 
@@ -145,11 +149,13 @@ glyph-by-glyph layout the first budgets were written against.
 
 Pinned by `compare/tests.rs` (the same numbers pass; past the threshold
 regresses and within it does not; faster is no failure; `--threshold`
-overrides; added, removed and skipped never fail; another machine or a
+overrides; added, removed and skipped never fail; a failed one does;
+another machine or a
 debug build is refused; and **a deliberately slowed function** — the same
 sum through three times the work, measured by the real harness — tripping
 the check), `report.rs` tests (JSON round trip, another format refused by
-number, the best of runs and its spread, skips), `stats.rs`, `harness.rs`
+number, the best of runs and its spread, skips, a failure in any run),
+`stats.rs`, `harness.rs`
 (setup is not timed, the per-step divisor), `noise.rs` (spread, the
 interleaved A/A, the suggestion) and `suite.rs` (unique names; every CPU
 benchmark runs once). In CI as the `bench` job.
