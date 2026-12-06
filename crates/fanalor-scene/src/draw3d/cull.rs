@@ -12,6 +12,7 @@ use fanalor_render::render3d::{
 };
 
 use super::skins::{Posing, SkinWarnings};
+use super::surface::{DrawSurface3D, SpriteImages3D};
 use super::PARALLEL_FROM;
 use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
@@ -21,8 +22,12 @@ use crate::mesh_instance3d::MeshInstance3D;
 pub(super) struct Candidate {
     pub entity: Entity,
     pub mesh: Handle<Mesh3D>,
-    /// Its surface material, `None` for the default white standard.
-    pub material: Option<Handle<Material>>,
+    /// Its surface: a material file's, a sprite's, or the default.
+    pub material: DrawSurface3D,
+    /// Where that surface sorts: 0 for the default, a material file's
+    /// slot above it, a sprite surface's in the top half
+    /// ([`sprites`](super::sprites)).
+    pub slot: u32,
     /// What the material's alpha does: opaque and masked front to back,
     /// blended back to front.
     pub alpha: AlphaClass,
@@ -66,11 +71,13 @@ pub(super) struct Candidate {
 /// is not loaded, will not draw or is not a surface material draws as the
 /// default, the last two warned about once per entity in
 /// `warned_materials`. A skinned one is posed by `skins`' rules
-/// ([`Posing`]), its palette made with the world's transforms.
+/// ([`Posing`]), its palette made with the world's transforms. One whose
+/// material samples `hidden` — the render texture the camera draws into,
+/// found through its images — is left out.
 pub(super) fn gather(
     world: &World,
     meshes: &mut Meshes,
-    materials: Option<&Materials>,
+    (materials, hidden): (Option<&Materials>, Hidden<'_>),
     out: &mut Vec<Candidate>,
     warned: &mut HashSet<Entity>,
     warned_materials: &mut HashSet<Entity>,
@@ -86,6 +93,9 @@ pub(super) fn gather(
     for (entity, instance) in world.query::<MeshInstance3D>() {
         let (material, alpha, double_sided, shader) =
             surface_of(entity, instance, materials, warned_materials);
+        if samples(material, materials, hidden) {
+            continue;
+        }
         let resolved = meshes.resolve(&instance.mesh);
         let Some(bounds) = meshes.bounds(resolved.handle) else {
             continue;
@@ -104,7 +114,8 @@ pub(super) fn gather(
         out.push(Candidate {
             entity,
             mesh: resolved.handle,
-            material,
+            material: material.map_or(DrawSurface3D::Default, DrawSurface3D::Material),
+            slot: material.map_or(0, |m| m.index() + 1),
             alpha,
             double_sided,
             shader,
@@ -126,6 +137,31 @@ pub(super) fn gather(
             depth: 0.0,
         });
     }
+}
+
+/// The render texture a camera draws into, and where to find the images
+/// a material names: what a mesh is left out for sampling.
+pub(super) type Hidden<'a> = Option<(Handle<fanalor_render::Texture>, &'a dyn SpriteImages3D)>;
+
+/// Whether `material` samples `hidden`'s render texture in any slot.
+fn samples(
+    material: Option<Handle<Material>>,
+    materials: Option<&Materials>,
+    hidden: Hidden<'_>,
+) -> bool {
+    let (Some(material), Some(materials), Some((target, images))) = (material, materials, hidden)
+    else {
+        return false;
+    };
+    materials
+        .get(material)
+        .and_then(Material::surface)
+        .is_some_and(|surface| {
+            surface
+                .textures
+                .iter()
+                .any(|path| images.find(path) == Some(target))
+        })
 }
 
 /// `instance`'s material, if it draws through one, and what picks its

@@ -19,6 +19,11 @@
 //! **Skins**: a mesh with a [`Skin3D`](crate::Skin3D) is culled by the
 //! bounds of its posed joints and drawn alone, with its joint palette
 //! ([`DrawList3D::skins`]).
+//!
+//! **Sprites**: every [`Sprite3D`](crate::Sprite3D) is a quad among the
+//! meshes — `builtin:plane` placed for the view, through the
+//! [`SpriteSurface3D`] its fields make — so it is culled, sorted, lit,
+//! shadowed and picked as a mesh is ([`Stores3D`] finds its image).
 
 mod casters;
 #[cfg(test)]
@@ -31,13 +36,17 @@ mod material_tests;
 mod skins;
 #[cfg(test)]
 mod skins_tests;
+mod sprites;
+#[cfg(test)]
+mod sprites_tests;
+mod surface;
 #[cfg(test)]
 mod tests;
 
 use std::collections::HashSet;
 use std::ops::Range;
 
-use fanalor_assets::{Handle, Material, Materials, Meshes};
+use fanalor_assets::{Atlases, Handle, Materials, Meshes};
 use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
 use fanalor_render::render3d::{
@@ -47,6 +56,7 @@ use fanalor_render::render3d::{
 use crate::mesh_instance3d::MeshInstance3D;
 
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
+pub use surface::{DrawSurface3D, SpriteImages3D, SpriteSurface3D};
 
 /// From how many instances culling is split across a [`JobPool`].
 pub const PARALLEL_FROM: usize = 4096;
@@ -57,8 +67,9 @@ pub const PARALLEL_FROM: usize = 4096;
 pub struct Draw3D {
     /// The mesh drawn.
     pub mesh: Handle<Mesh3D>,
-    /// Its surface material; `None` for the default white standard.
-    pub material: Option<Handle<Material>>,
+    /// Its surface: a material file's, a sprite's, or the default white
+    /// standard.
+    pub material: DrawSurface3D,
     /// Which of [`DrawList3D::instances`] draw it.
     pub instances: Range<u32>,
     /// Which way their fronts wind
@@ -108,12 +119,49 @@ pub struct DrawList3D {
     keys: Vec<group::Key>,
     /// The runs of one mesh the keys sort into; kept for its storage.
     runs: Vec<group::Run>,
-    /// How many mesh instances the last rebuild culled.
+    /// How many mesh and sprite instances the last rebuild culled.
     culled: usize,
     /// Entities already warned about, so a broken one is said once.
     warned: HashSet<Entity>,
     /// Entities whose material was warned about, once each.
     warned_materials: HashSet<Entity>,
+    /// Sprites warned about, once each.
+    warned_sprites: HashSet<Entity>,
+    /// This frame's sprite surfaces and their slots; kept for its storage.
+    sprite_slots: sprites::SpriteSlots,
+}
+
+/// What a 3D draw list is resolved against besides the world and the
+/// view: the meshes, the surface materials, the images and atlases sprites
+/// name, and the render texture the camera draws into, if it does.
+pub struct Stores3D<'a> {
+    /// Every mesh by handle; `builtin:plane` is what a sprite draws.
+    pub meshes: &'a mut Meshes,
+    /// The surface materials meshes name; `None` draws every mesh the
+    /// default white standard.
+    pub materials: Option<&'a Materials>,
+    /// Where a sprite's image — or a material's, for `target` — is found
+    /// by path. `None` draws a sprite with an image not at all.
+    pub images: Option<&'a dyn SpriteImages3D>,
+    /// The atlases sprites cut their frames from.
+    pub atlases: Option<&'a Atlases>,
+    /// The render texture the camera draws into: a mesh whose material
+    /// samples it, and a sprite showing it, are left out — a camera never
+    /// draws its own picture (stage 84's rule).
+    pub target: Option<Handle<fanalor_render::Texture>>,
+}
+
+impl<'a> Stores3D<'a> {
+    /// Meshes and materials alone: no sprite with an image is drawn.
+    pub fn new(meshes: &'a mut Meshes, materials: Option<&'a Materials>) -> Self {
+        Self {
+            meshes,
+            materials,
+            images: None,
+            atlases: None,
+            target: None,
+        }
+    }
 }
 
 impl DrawList3D {
@@ -132,7 +180,9 @@ impl DrawList3D {
         list
     }
 
-    /// Rebuilds the list in place for `world` through `view`.
+    /// Rebuilds the list in place for `world` through `view`, its meshes
+    /// alone resolved: [`rebuild_from`](Self::rebuild_from) with
+    /// [`Stores3D::new`].
     pub fn rebuild(
         &mut self,
         world: &World,
@@ -141,21 +191,43 @@ impl DrawList3D {
         materials: Option<&Materials>,
         jobs: Option<&JobPool>,
     ) {
+        self.rebuild_from(world, view, Stores3D::new(meshes, materials), jobs);
+    }
+
+    /// Rebuilds the list in place for `world` through `view`, against
+    /// `stores`.
+    pub fn rebuild_from(
+        &mut self,
+        world: &World,
+        view: &View3D,
+        stores: Stores3D<'_>,
+        jobs: Option<&JobPool>,
+    ) {
         self.instances.clear();
         self.entities.clear();
         self.reach.clear();
         self.draws.clear();
         self.cast_shadows(None);
         self.culled = 0;
-        if world.components::<MeshInstance3D>().is_none() {
+        if world.components::<MeshInstance3D>().is_none()
+            && world.components::<crate::Sprite3D>().is_none()
+        {
             self.candidates.clear();
             self.skins.clear();
             return;
         }
+        let Stores3D {
+            meshes,
+            materials,
+            images,
+            atlases,
+            target,
+        } = stores;
+        let hidden = target.zip(images);
         cull::gather(
             world,
             meshes,
-            materials,
+            (materials, hidden),
             &mut self.candidates,
             &mut self.warned,
             &mut self.warned_materials,
@@ -163,6 +235,18 @@ impl DrawList3D {
                 (&mut self.skins, &mut self.spare_skins),
                 &mut self.warned_skins,
             ),
+        );
+        sprites::gather(
+            world,
+            view,
+            meshes,
+            &sprites::SpriteInputs {
+                images,
+                atlases,
+                target,
+            },
+            (&mut self.candidates, &mut self.sprite_slots),
+            &mut self.warned_sprites,
         );
         cull::cull(&mut self.candidates, view, jobs);
         cull::report(&self.candidates, &mut self.warned);

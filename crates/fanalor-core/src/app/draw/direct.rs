@@ -39,7 +39,13 @@ impl App {
             renderer.context().queue(),
         );
         let config = renderer.context().config();
-        let frame = fanalor_scene::camera::frame_shots(&self.world, (config.width, config.height));
+        let shown =
+            fanalor_scene::camera::shown_by_3d(&self.world, self.materials.as_ref(), &*textures);
+        let frame = fanalor_scene::camera::frame_shots_showing(
+            &self.world,
+            (config.width, config.height),
+            &shown,
+        );
         let plan = frame::plan(&frame);
         if plan != frame::Plan::Flat {
             let config = renderer.context().config();

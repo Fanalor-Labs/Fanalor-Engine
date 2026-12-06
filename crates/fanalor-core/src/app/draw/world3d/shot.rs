@@ -9,7 +9,7 @@ use fanalor_render::render3d::{Look3D, MeshDraw3D, Overlay3D, Scene3D, ShadowCas
 use fanalor_render::{Layer, RenderTarget, Renderer};
 use fanalor_scene::camera::Shot3D;
 use fanalor_scene::camera3d;
-use fanalor_scene::draw3d::PARALLEL_FROM;
+use fanalor_scene::draw3d::{Stores3D, PARALLEL_FROM};
 use fanalor_scene::lighting3d::Preview3D;
 use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D};
 
@@ -25,6 +25,8 @@ const EDITOR_EYE: u64 = u64::MAX;
 struct Eye3D<'a> {
     /// The camera entity, `None` for the editor's view.
     camera: Option<Entity>,
+    /// The render texture it draws into: what it shows nothing of.
+    target: Option<fanalor_assets::Handle<fanalor_render::Texture>>,
     /// The editor's view, whose pick and outline follow its picture.
     editor: Option<&'a EditorView3D>,
     view: View3D,
@@ -84,6 +86,7 @@ impl World3D {
         }
         let eye = Eye3D {
             camera: Some(camera),
+            target: shot.target,
             editor: None,
             view,
             clear: shot.camera.clear,
@@ -117,6 +120,7 @@ impl World3D {
         look.eye = EDITOR_EYE;
         let eye = Eye3D {
             camera: None,
+            target: None,
             editor: Some(asked),
             view: asked.projection.view(asked.placement, aspect),
             clear: CameraClear::Background,
@@ -172,8 +176,17 @@ impl World3D {
         } else {
             None
         };
-        self.list
-            .rebuild(world, &view, meshes, sources.materials, jobs);
+        self.list.rebuild_from(
+            world,
+            &view,
+            Stores3D {
+                images: Some(sources.textures),
+                atlases: Some(sources.atlases),
+                target: eye.target,
+                ..Stores3D::new(meshes, sources.materials)
+            },
+            jobs,
+        );
         let crowded = self.list.light(&gathered, jobs);
         self.warn_crowded(crowded);
         self.list.cast_shadows(gathered.lighting.shadow.as_ref());

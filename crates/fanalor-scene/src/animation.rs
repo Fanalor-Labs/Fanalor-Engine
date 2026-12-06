@@ -4,7 +4,9 @@ use fanalor_ecs::World;
 
 use crate::sprite::Sprite2D;
 
-/// A clock that writes [`Sprite2D::frame`].
+/// A clock that writes [`Sprite2D::frame`] — or
+/// [`Sprite3D::frame`](crate::Sprite3D::frame), on an entity with that
+/// instead.
 ///
 /// Deliberately not a state machine. Unity's `Animator` graph and Godot's
 /// `AnimationTree` are a subsystem of their own — transitions, conditions,
@@ -138,7 +140,8 @@ impl SpriteAnimation {
     }
 }
 
-/// Advances every playing animation by `delta` and writes [`Sprite2D::frame`].
+/// Advances every playing animation by `delta` and writes [`Sprite2D::frame`]
+/// — or a [`Sprite3D`](crate::Sprite3D)'s.
 ///
 /// Per *frame*, not per physics step: what is drawn is not what is simulated,
 /// and an animation on the fixed clock would stutter on any frame owing two
@@ -153,6 +156,8 @@ pub fn advance(world: &mut World, delta: f32) {
 
     for (entity, frame) in frames {
         if let Some(sprite) = world.get_mut::<Sprite2D>(entity) {
+            sprite.frame = frame;
+        } else if let Some(sprite) = world.get_mut::<crate::Sprite3D>(entity) {
             sprite.frame = frame;
         }
     }
@@ -245,6 +250,22 @@ mod tests {
         advance(&mut world, 0.3);
 
         assert_eq!(world.get::<Sprite2D>(entity).expect("the sprite").frame, 1);
+    }
+
+    #[test]
+    fn advancing_a_world_writes_a_3d_sprites_frame_too() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        world.insert(entity, crate::Sprite3D::default());
+        world.insert(entity, clip());
+        advance(&mut world, 0.3);
+        assert_eq!(
+            world
+                .get::<crate::Sprite3D>(entity)
+                .expect("the sprite")
+                .frame,
+            1
+        );
     }
 
     #[test]

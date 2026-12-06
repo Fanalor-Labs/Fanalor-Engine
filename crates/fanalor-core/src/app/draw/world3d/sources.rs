@@ -1,6 +1,6 @@
 //! What a 3D shot draws from, and the clock its surfaces read.
 
-use fanalor_assets::{Materials, Textures};
+use fanalor_assets::{Atlases, Materials, Textures};
 use fanalor_ecs::World;
 
 /// What a 3D shot draws from: the world, and the asset stores its
@@ -9,8 +9,10 @@ use fanalor_ecs::World;
 pub(in crate::app) struct Sources3D<'a> {
     /// The world drawn.
     pub world: &'a World,
-    /// The images surfaces sample.
+    /// The images surfaces and sprites sample.
     pub textures: &'a Textures,
+    /// The atlases sprites cut their frames from.
+    pub atlases: &'a Atlases,
     /// The surface materials; `None` before the asset root is known.
     pub materials: Option<&'a Materials>,
     /// What a surface's `in.time` reads: [`shader_seconds`] of the loop's

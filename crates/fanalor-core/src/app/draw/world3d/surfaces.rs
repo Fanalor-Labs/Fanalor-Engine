@@ -1,7 +1,7 @@
 //! The frame's surface materials on the GPU: one per material handle the
-//! draw list names, and the default white standard, each remade when its
-//! material — its numbers, its shader, its uniforms — or one of its
-//! textures changes.
+//! draw list names, one per sprite surface, and the default white
+//! standard, each remade when its material — its numbers, its shader, its
+//! uniforms — or one of its textures changes.
 
 use std::collections::HashMap;
 
@@ -10,7 +10,14 @@ use fanalor_render::render3d::{
     CustomImage, StandardSurface, SurfaceMaterial3D, SurfaceTextures, CUSTOM_TEXTURES,
 };
 use fanalor_render::Renderer;
+use fanalor_scene::draw3d::{DrawSurface3D, SpriteSurface3D};
 use fanalor_scene::Draw3D;
+
+/// How many [`Surfaces::prepare`] calls a sprite surface is kept through
+/// unused before it is dropped: a frame an animation left, a texture no
+/// sprite shows any more. Some seconds of shots; one coming back is made
+/// again.
+const SPRITE_KEPT_FOR: u64 = 600;
 
 /// What the 3D draws bind as group 1, kept from frame to frame.
 #[derive(Debug, Default)]
@@ -21,6 +28,11 @@ pub(in crate::app) struct Surfaces {
     /// By material handle. `Materials` never removes, so this is bounded
     /// by the materials a session loads.
     by_material: HashMap<Handle<Material>, SurfaceMaterial3D>,
+    /// By sprite surface, with the prepare that last used it.
+    by_sprite: HashMap<SpriteSurface3D, (SurfaceMaterial3D, u64)>,
+    /// How many prepares there have been: what a sprite surface's age is
+    /// counted in.
+    prepares: u64,
 }
 
 impl Surfaces {
@@ -38,10 +50,11 @@ impl Surfaces {
             self.default =
                 Some(renderer.surface_material(&StandardSurface::DEFAULT, &SurfaceTextures::NONE));
         }
+        self.prepare_sprites(renderer, textures, draws);
         let Some(materials) = materials else {
             return;
         };
-        for handle in draws.iter().filter_map(|d| d.material) {
+        for handle in draws.iter().filter_map(|d| d.material.material()) {
             let Some(source) = materials.get(handle).and_then(Material::surface) else {
                 continue;
             };
@@ -58,13 +71,48 @@ impl Surfaces {
         }
     }
 
-    /// The GPU material `material` draws with: its own when prepared, the
+    /// Makes, or remakes when its image changed, the GPU material of every
+    /// sprite surface in `draws`, and drops those unused for
+    /// [`SPRITE_KEPT_FOR`] prepares.
+    fn prepare_sprites(&mut self, renderer: &mut Renderer, textures: &Textures, draws: &[Draw3D]) {
+        self.prepares += 1;
+        let now = self.prepares;
+        let layouts = renderer.surface_layouts().clone();
+        for draw in draws {
+            let DrawSurface3D::Sprite(sprite) = draw.material else {
+                continue;
+            };
+            let surface = sprite.standard();
+            let images = SurfaceTextures {
+                base_color: sprite.texture.and_then(|t| textures.try_get(t)),
+                ..SurfaceTextures::NONE
+            };
+            match self.by_sprite.get_mut(&sprite) {
+                Some((gpu, used)) if gpu.is_current(&layouts, &surface, &images, None) => {
+                    *used = now;
+                }
+                _ => {
+                    let gpu = renderer.surface_material(&surface, &images);
+                    self.by_sprite.insert(sprite, (gpu, now));
+                }
+            }
+        }
+        if now % SPRITE_KEPT_FOR == 0 {
+            self.by_sprite
+                .retain(|_, (_, used)| now - *used < SPRITE_KEPT_FOR);
+        }
+    }
+
+    /// The GPU material `surface` draws with: its own when prepared, the
     /// default otherwise. `None` only before the first
     /// [`prepare`](Self::prepare).
-    pub fn get(&self, material: Option<Handle<Material>>) -> Option<&SurfaceMaterial3D> {
-        material
-            .and_then(|handle| self.by_material.get(&handle))
-            .or(self.default.as_ref())
+    pub fn get(&self, surface: DrawSurface3D) -> Option<&SurfaceMaterial3D> {
+        match surface {
+            DrawSurface3D::Default => None,
+            DrawSurface3D::Material(handle) => self.by_material.get(&handle),
+            DrawSurface3D::Sprite(sprite) => self.by_sprite.get(&sprite).map(|(gpu, _)| gpu),
+        }
+        .or(self.default.as_ref())
     }
 }
 
@@ -80,20 +128,17 @@ pub(in crate::app) fn gpu_material(
 }
 
 /// The images `paths` names, as loaded in `textures`: a slot whose image
-/// is not loaded yet is empty (white), and so is one naming a render texture (a
-/// 3D surface showing a camera's picture is not drawn yet; the frame's
-/// resolve warns once). A data slot (metallic-roughness, normal,
-/// occlusion) whose file would not load is empty too — the checker's
-/// pixels as normals would be nonsense — while a colour slot shows the
-/// checker, as a sprite's missing image does.
+/// is not loaded yet is empty (white). A render texture is its camera's
+/// picture — 2D on a 3D surface — drawn earlier in the frame by the
+/// producer-first order, its view remade when it is resized. A data slot
+/// (metallic-roughness, normal, occlusion) whose file would not load is
+/// empty too — the checker's pixels as normals would be nonsense — while
+/// a colour slot shows the checker, as a sprite's missing image does.
 pub(in crate::app) fn images<'a>(
     textures: &'a Textures,
     paths: &SurfaceTexturePaths,
 ) -> SurfaceTextures<'a> {
-    let loaded = |path: &Option<fanalor_assets::AssetPath>| {
-        let handle = textures.by_path_handle(path.as_ref()?)?;
-        textures.render_texture(handle).is_none().then_some(handle)
-    };
+    let loaded = |path: &Option<fanalor_assets::AssetPath>| textures.by_path_handle(path.as_ref()?);
     let colour = |path: &Option<fanalor_assets::AssetPath>| textures.try_get(loaded(path)?);
     let data = |path: &Option<fanalor_assets::AssetPath>| {
         let handle = loaded(path)?;

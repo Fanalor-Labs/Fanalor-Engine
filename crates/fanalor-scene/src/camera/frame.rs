@@ -13,6 +13,8 @@ mod order;
 
 use order::*;
 
+pub use order::shown_by_3d;
+
 /// One 3D camera's part of a frame: the twin of [`Shot`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shot3D {
@@ -150,8 +152,8 @@ fn candidates_3d(world: &World) -> Vec<Shot3D> {
 ///
 /// - **Texture shots first**, a producer before every shot that may show
 ///   its texture: a 2D camera may show every render texture a world sprite
-///   names (but its own); a 3D camera none yet (surface materials, stage
-///   137). Otherwise by priority, 3D first at a tie. Where producers may
+///   names (but its own); a 3D camera those [`frame_shots_showing`] is
+///   given. Otherwise by priority, 3D first at a tie. Where producers may
 ///   show each other's textures the order cannot hold for all: a producer
 ///   inside the cycle draws first, with the other's last frame, and is
 ///   named in [`cycle`](FrameShots::cycle).
@@ -166,6 +168,17 @@ fn candidates_3d(world: &World) -> Vec<Shot3D> {
 ///   cleared transparent — Unity's overlay camera, Godot's canvas over its
 ///   world — unless it is a 3D camera with a colour of its own to clear to.
 pub fn frame_shots(world: &World, screen: (u32, u32)) -> FrameShots {
+    frame_shots_showing(world, screen, &std::collections::HashSet::new())
+}
+
+/// [`frame_shots`], a 3D camera showing `by_3d` — every render texture its
+/// surfaces and sprites may show, but its own ([`shown_by_3d`]): 2D on a
+/// 3D surface draws the 2D camera first.
+pub fn frame_shots_showing(
+    world: &World,
+    screen: (u32, u32),
+    by_3d: &std::collections::HashSet<Handle<Texture>>,
+) -> FrameShots {
     let mut textures = Vec::new();
     let mut on_screen = Vec::new();
     let all = super::shots::candidates(world)
@@ -188,7 +201,11 @@ pub fn frame_shots(world: &World, screen: (u32, u32)) -> FrameShots {
             .copied()
             .filter(|&t| Some(t) != shot.target)
             .collect(),
-        AnyShot::D3(_) => Vec::new(),
+        AnyShot::D3(shot) => by_3d
+            .iter()
+            .copied()
+            .filter(|&t| Some(t) != shot.target)
+            .collect(),
     });
     let mut out: Vec<FrameShot> = textures
         .into_iter()

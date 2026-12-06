@@ -6,7 +6,8 @@ use super::super::value::Value;
 use super::light3d;
 use super::Property;
 use crate::{
-    GlobalLight2D, MeshInstance3D, PointLight2D, Sprite2D, Text, Tilemap, Transform2D, Transform3D,
+    GlobalLight2D, MeshInstance3D, PointLight2D, Sprite2D, Sprite3D, Text, Tilemap, Transform2D,
+    Transform3D,
 };
 
 impl Property {
@@ -20,8 +21,14 @@ impl Property {
             Self::Translation3D => Value::Vec3(world.get::<Transform3D>(entity)?.translation),
             Self::Rotation3D => Value::Quat(world.get::<Transform3D>(entity)?.rotation),
             Self::Scale3D => Value::Vec3(world.get::<Transform3D>(entity)?.scale),
-            Self::SpriteColor => Value::Color(world.get::<Sprite2D>(entity)?.color),
-            Self::SpriteFrame => Value::Int(i64::from(world.get::<Sprite2D>(entity)?.frame)),
+            Self::SpriteColor => Value::Color(match world.get::<Sprite2D>(entity) {
+                Some(sprite) => sprite.color,
+                None => world.get::<Sprite3D>(entity)?.color,
+            }),
+            Self::SpriteFrame => Value::Int(i64::from(match world.get::<Sprite2D>(entity) {
+                Some(sprite) => sprite.frame,
+                None => world.get::<Sprite3D>(entity)?.frame,
+            })),
             Self::TextColor => Value::Color(world.get::<Text>(entity)?.color),
             Self::PointLight2DColor => rgb(world.get::<PointLight2D>(entity)?.color),
             Self::PointLight2DIntensity => {
@@ -72,12 +79,23 @@ impl Property {
             (Self::Scale3D, Value::Vec3(v)) => {
                 world.get_mut::<Transform3D>(entity).map(|t| t.scale = v)
             }
-            (Self::SpriteColor, Value::Color(c)) => {
-                world.get_mut::<Sprite2D>(entity).map(|s| s.color = c)
+            (Self::SpriteColor, Value::Color(c)) => match world.get_mut::<Sprite2D>(entity) {
+                Some(sprite) => {
+                    sprite.color = c;
+                    Some(())
+                }
+                None => world.get_mut::<Sprite3D>(entity).map(|s| s.color = c),
+            },
+            (Self::SpriteFrame, Value::Int(i)) => {
+                let frame = i.clamp(0, i64::from(u32::MAX)) as u32;
+                match world.get_mut::<Sprite2D>(entity) {
+                    Some(sprite) => {
+                        sprite.frame = frame;
+                        Some(())
+                    }
+                    None => world.get_mut::<Sprite3D>(entity).map(|s| s.frame = frame),
+                }
             }
-            (Self::SpriteFrame, Value::Int(i)) => world
-                .get_mut::<Sprite2D>(entity)
-                .map(|s| s.frame = i.clamp(0, i64::from(u32::MAX)) as u32),
             (Self::TextColor, Value::Color(c)) => {
                 world.get_mut::<Text>(entity).map(|t| t.color = c)
             }

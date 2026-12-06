@@ -129,7 +129,9 @@ impl Headless {
         // A texture a tick named since the last shot.
         resolve_world_textures(&mut app.world, textures, &device, &queue);
         fanalor_scene::camera::target::resolve_world(&mut app.world, textures, &device, &queue);
-        let frame = fanalor_scene::camera::frame_shots(&app.world, (width, height));
+        let shown =
+            fanalor_scene::camera::shown_by_3d(&app.world, app.materials.as_ref(), &*textures);
+        let frame = fanalor_scene::camera::frame_shots_showing(&app.world, (width, height), &shown);
         let plan = frame::plan(&frame);
         let frame_shots = frame::flat_shots(&frame);
         if plan != frame::Plan::Flat || shots::needs_shots(&frame_shots) {

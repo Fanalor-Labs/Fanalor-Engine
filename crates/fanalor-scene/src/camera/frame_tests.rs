@@ -174,6 +174,26 @@ fn a_texture_shot_draws_after_the_shot_filling_a_texture_it_shows() {
 }
 
 #[test]
+fn a_3d_texture_shot_draws_after_the_2d_one_its_surfaces_show() {
+    let mut world = World::new();
+    let (screen_tex, monitor) = (Handle::forge(1, 0), Handle::forge(2, 0));
+    // At a tie 3D draws first — unless its surfaces show the 2D texture.
+    let deep = camera_3d(&mut world, Camera3D::default());
+    into_texture(&mut world, deep, monitor);
+    let flat = camera_2d(&mut world, Camera2D::default());
+    into_texture(&mut world, flat, screen_tex);
+    assert_eq!(
+        order(&frame_shots(&world, SCREEN)),
+        vec![(deep, false), (flat, false)]
+    );
+    let shown = std::collections::HashSet::from([screen_tex, monitor]);
+    let frame = frame_shots_showing(&world, SCREEN, &shown);
+    // Its own texture among those shown orders nothing: no cycle.
+    assert_eq!(order(&frame), vec![(flat, false), (deep, false)]);
+    assert!(frame.cycle.is_empty());
+}
+
+#[test]
 fn two_texture_shots_showing_each_other_are_a_cycle() {
     let mut world = World::new();
     let (a_tex, b_tex) = (Handle::forge(1, 0), Handle::forge(2, 0));

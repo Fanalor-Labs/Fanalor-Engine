@@ -96,6 +96,7 @@ impl ShotDraw<'_> {
                             super::world3d::Sources3D {
                                 world: self.world,
                                 textures: self.textures,
+                                atlases: self.atlases,
                                 materials: self.materials,
                                 time: super::world3d::shader_seconds(self.elapsed),
                             },

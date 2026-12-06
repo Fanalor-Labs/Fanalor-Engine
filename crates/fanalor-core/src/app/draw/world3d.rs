@@ -77,8 +77,6 @@ pub(in crate::app) struct World3D {
     pub previews: SurfacePreviews,
     /// Models drawn framed whole for the asset browser.
     pub model_previews: ModelPreviews,
-    /// Render textures named as a surface's image, said once each.
-    image_warned: HashSet<fanalor_assets::AssetPath>,
     /// Whether the editor's game view asked, during the last layout, to
     /// show the game's whole frame.
     pub game_view: bool,
@@ -148,14 +146,7 @@ impl World3D {
         if world.components::<MeshInstance3D>().is_none() {
             return;
         }
-        fanalor_scene::mesh_instance3d::resolve_world(
-            world,
-            materials,
-            textures,
-            device,
-            queue,
-            &mut self.image_warned,
-        );
+        fanalor_scene::mesh_instance3d::resolve_world(world, materials, textures, device, queue);
     }
 
     /// Reads the settings again if `path` is their file and they were read

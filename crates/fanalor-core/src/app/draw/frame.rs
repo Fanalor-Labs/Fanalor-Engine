@@ -145,6 +145,7 @@ impl FrameDraw<'_> {
                 super::world3d::Sources3D {
                     world: draw.world,
                     textures: draw.textures,
+                    atlases: draw.atlases,
                     materials: draw.materials,
                     time: super::world3d::shader_seconds(draw.elapsed),
                 },

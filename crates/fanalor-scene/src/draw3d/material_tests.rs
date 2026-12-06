@@ -104,8 +104,8 @@ fn blended_instances_draw_after_the_rest_back_to_front_in_any_spawn_order() {
     // plane, a cube, a plane: three draws, not one per mesh.
     assert_eq!(first, &[9.0, 6.0, 4.5, 3.0], "{first:?}");
     assert_eq!(draws.len(), 4);
-    assert_eq!(draws[0].material, None);
-    assert!(draws[1..].iter().all(|d| d.material.is_some()));
+    assert_eq!(draws[0].material.material(), None);
+    assert!(draws[1..].iter().all(|d| d.material.material().is_some()));
     assert_eq!(draws[1].mesh, draws[3].mesh, "the planes, apart");
     assert_ne!(draws[1].mesh, draws[2].mesh);
     // The same picture whichever was spawned first: depth decides.
@@ -147,7 +147,7 @@ fn opaque_draws_group_by_material_and_masks_follow_them() {
     let shape: Vec<_> = list
         .draws
         .iter()
-        .map(|d| (d.material, d.instances.len()))
+        .map(|d| (d.material.material(), d.instances.len()))
         .collect();
     // The default and the red are opaque, one draw each, the red's two
     // cubes front to back; the masked leaf after them.
@@ -174,7 +174,7 @@ fn a_sprite_material_or_one_not_loaded_draws_as_the_default() {
     let mut meshes = Meshes::new();
     let list = DrawList3D::from_world(&world, &view(), &mut meshes, Some(&materials), None);
     assert_eq!(list.draws.len(), 1, "both the default's");
-    assert_eq!(list.draws[0].material, None);
+    assert_eq!(list.draws[0].material.material(), None);
     assert_eq!(list.instances.len(), 2);
     assert!(
         list.warned_materials.contains(&sprite),
@@ -226,7 +226,7 @@ fn opaque_draws_of_one_custom_shader_sit_together() {
     let mut meshes = Meshes::new();
     let list = DrawList3D::from_world(&world, &view(), &mut meshes, Some(&materials), None);
     let handle = |name: &str| materials.by_path_handle(&path(&format!("m/{name}.material.ron")));
-    let order: Vec<_> = list.draws.iter().map(|d| d.material).collect();
+    let order: Vec<_> = list.draws.iter().map(|d| d.material.material()).collect();
     // The standard's first, then both of the one custom shader: one
     // pipeline switch, not two.
     assert_eq!(order, [handle("red"), handle("tint_a"), handle("tint_b")]);
