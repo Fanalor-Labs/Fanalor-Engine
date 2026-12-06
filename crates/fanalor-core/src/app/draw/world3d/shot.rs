@@ -11,7 +11,7 @@ use fanalor_scene::camera::Shot3D;
 use fanalor_scene::camera3d;
 use fanalor_scene::draw3d::{Stores3D, PARALLEL_FROM};
 use fanalor_scene::lighting3d::Preview3D;
-use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D};
+use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D, Sprite3D};
 
 use super::clear::clear;
 use super::{eye_of, from_sky, shadows, EditorView3D, Picture3D, Sources3D, World3D};
@@ -162,9 +162,12 @@ impl World3D {
         }
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         meshes.upload(renderer.context().device());
+        // Sprites are candidates as meshes are: both count toward the
+        // cull and the light picking going parallel.
         let count = world
             .components::<MeshInstance3D>()
-            .map_or(0, |all| all.len());
+            .map_or(0, |all| all.len())
+            + world.components::<Sprite3D>().map_or(0, |all| all.len());
         let long = count >= PARALLEL_FROM
             || count * gathered.punctual.len() >= fanalor_scene::draw3d::LIGHT_PARALLEL_FROM;
         let jobs = if long {
