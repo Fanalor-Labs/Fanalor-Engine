@@ -24,8 +24,10 @@ mod distance;
 mod ends;
 mod line;
 mod mouse;
+mod numbers;
 mod point;
 mod prismatic;
+mod refused;
 mod revolute;
 mod side;
 mod slide;
@@ -38,6 +40,7 @@ use fanalor_scene::{Joint2D, JointImpulses, JointKind, Transform2D};
 
 use super::{Softness, SolverBodies};
 pub use ends::{joint_ends, JointEnds};
+pub use refused::{JointWarnings, Refused};
 use side::{spin, turn, Side};
 
 /// One joint, ready for the passes.
@@ -74,27 +77,35 @@ pub struct JointConstraint {
 /// Each starts from last step's impulses when `warm_starting`, and from
 /// none when not, as a contact does; either way its sub-steps warm start
 /// it with what it has gathered so far in the step.
+///
+/// A joint that cannot be solved as it is — an end that is no body, a
+/// number that is not one, a zero axis — joins nothing and is said once
+/// through `warnings`.
 pub fn prepare_joints(
     world: &World,
     bodies: &SolverBodies,
     ends: &[JointEnds],
     h: f32,
     warm_starting: bool,
+    warnings: &mut JointWarnings,
 ) -> Vec<JointConstraint> {
+    warnings.retain(|owner| world.get::<Joint2D>(owner).is_some());
     let mut out = Vec::with_capacity(ends.len());
     for end in ends {
         let Some(joint) = world.get::<Joint2D>(end.owner) else {
             continue;
         };
-        let Some(a) = bodies.index_of(end.a) else {
-            continue;
-        };
-        let b = match end.b {
-            None => None,
-            Some(entity) => match bodies.index_of(entity) {
-                Some(index) => Some(index),
-                None => continue,
-            },
+        let found = (
+            bodies.index_of(end.a),
+            end.b.map(|entity| bodies.index_of(entity)),
+        );
+        let (a, b) = match found {
+            (Some(a), None) => (a, None),
+            (Some(a), Some(Some(b))) => (a, Some(b)),
+            _ => {
+                warnings.say(end.owner, Refused::NotABody);
+                continue;
+            }
         };
         let place = |entity: Entity| {
             world
@@ -125,6 +136,11 @@ pub fn prepare_joints(
             joint.anchor_b.y,
         ];
         if !values.iter().all(|v| v.is_finite()) {
+            warnings.say(end.owner, Refused::Anchors);
+            continue;
+        }
+        if !numbers::finite(&joint.kind) {
+            warnings.say(end.owner, Refused::KindNotFinite);
             continue;
         }
         let spring = match joint.kind {
@@ -157,11 +173,15 @@ pub fn prepare_joints(
             JointKind::Wheel { axis, .. } | JointKind::Prismatic { axis, .. } => {
                 match axis.try_normalize() {
                     Some(axis) => turn(angle_b, axis),
-                    None => continue,
+                    None => {
+                        warnings.say(end.owner, Refused::NoAxis);
+                        continue;
+                    }
                 }
             }
             _ => Vec2::ZERO,
         };
+        warnings.clear(end.owner);
         out.push(JointConstraint {
             owner: end.owner,
             ends: (end.a, end.b),

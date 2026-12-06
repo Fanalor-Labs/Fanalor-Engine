@@ -8,7 +8,7 @@ use crate::events::{CollisionEvent2D, JointBroken2D, Touching};
 use crate::narrow::Contact2D;
 use crate::one_way::OneWayPasses;
 use crate::sleep::Sleep;
-use crate::solver::{ImpulseCache, SolverParams};
+use crate::solver::{ImpulseCache, JointWarnings, SolverParams};
 use crate::step::step_sleeping;
 
 /// The physics simulation's own state, beside the ECS.
@@ -30,6 +30,7 @@ pub struct PhysicsWorld2D {
     broken: Vec<JointBroken2D>,
     sleep: Sleep,
     passes: OneWayPasses,
+    warnings: JointWarnings,
 }
 
 impl PhysicsWorld2D {
@@ -104,6 +105,12 @@ impl PhysicsWorld2D {
         self.sleep.wake(entity);
     }
 
+    /// What the steps have said about joints they cannot solve as they
+    /// are, each once.
+    pub fn joint_warnings(&self) -> &JointWarnings {
+        &self.warnings
+    }
+
     /// Pairs currently touching, sensors included. For tests and for a debug
     /// panel.
     pub fn touching(&self) -> &Touching {
@@ -132,6 +139,7 @@ impl PhysicsWorld2D {
         self.broken.clear();
         self.sleep.clear();
         self.passes.clear();
+        self.warnings.reset();
         self.clock.reset();
     }
 
@@ -149,6 +157,7 @@ impl PhysicsWorld2D {
             dt,
             &mut self.sleep,
             &mut self.passes,
+            &mut self.warnings,
         );
         self.events = self.touching.update(stepped.overlaps.pairs());
         self.contacts = stepped.overlaps.contacts;
