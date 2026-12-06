@@ -7,7 +7,7 @@
 
 use bevy_mikktspace::{generate_tangents, Geometry, TangentSpace};
 
-use crate::vec3::{cross, dot, normalize_or, scale, sub};
+use crate::vec3::{dot, normalize_or, scale, sub};
 
 /// MikkTSpace tangents for an indexed triangle list.
 ///
@@ -108,6 +108,7 @@ fn any_tangent(normal: [f32; 3]) -> [f32; 4] {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vec3::cross;
 
     fn close(a: [f32; 4], b: [f32; 4]) -> bool {
         a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-4)
