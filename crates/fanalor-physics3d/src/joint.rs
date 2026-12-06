@@ -209,6 +209,7 @@ pub fn prepare_joints(
 }
 
 /// Applies every joint's impulses from before, at the start of a sub-step.
+#[inline(never)]
 pub fn warm_start_joints(joints: &[JointConstraint], bodies: &mut SolverBodies) {
     for joint in joints {
         let (mut a, mut b) = (
@@ -242,6 +243,7 @@ pub fn warm_start_joints(joints: &[JointConstraint], bodies: &mut SolverBodies) 
 
 /// Solves every joint once: in a sub-step with `use_bias`, in the relax
 /// pass without. `softness` is the joints' own spring; `h` the sub-step.
+#[inline(never)]
 pub fn solve_joints(
     joints: &mut [JointConstraint],
     bodies: &mut SolverBodies,

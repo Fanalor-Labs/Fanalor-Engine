@@ -177,13 +177,18 @@ pub fn step(
     // instead it is four times that, and a ten-box stack sinks a
     // centimetre per contact under its own weight. Joints go first in each
     // pass, as Box2D's do: a contact then sees the joint's correction.
+    // A world with no joint never enters their passes, which are kept out
+    // of line (`#[inline(never)]`) so the contact loop compiles as before.
+    let jointed = !joint_constraints.is_empty();
     for _ in 0..params.sub_steps.max(1) {
         integrate_velocities(&mut bodies, gravity, h, params.max_rotation);
-        if params.warm_starting {
+        if jointed && params.warm_starting {
             warm_start_joints(&joint_constraints, &mut bodies);
         }
         warm_start(&constraints, &mut bodies);
-        solve_joints(&mut joint_constraints, &mut bodies, joint_softness, h, true);
+        if jointed {
+            solve_joints(&mut joint_constraints, &mut bodies, joint_softness, h, true);
+        }
         solve(
             &mut constraints,
             &mut bodies,
@@ -194,13 +199,15 @@ pub fn step(
         integrate_positions(&mut bodies, h);
         // Relaxation: the same solve without the bias, and deliberately
         // without moving anything after it.
-        solve_joints(
-            &mut joint_constraints,
-            &mut bodies,
-            joint_softness,
-            h,
-            false,
-        );
+        if jointed {
+            solve_joints(
+                &mut joint_constraints,
+                &mut bodies,
+                joint_softness,
+                h,
+                false,
+            );
+        }
         solve(
             &mut constraints,
             &mut bodies,
