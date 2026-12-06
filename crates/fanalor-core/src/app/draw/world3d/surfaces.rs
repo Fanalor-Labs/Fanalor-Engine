@@ -13,10 +13,10 @@ use fanalor_render::Renderer;
 use fanalor_scene::draw3d::{DrawSurface3D, SpriteSurface3D};
 use fanalor_scene::Draw3D;
 
-/// How many [`Surfaces::prepare`] calls a sprite surface is kept through
-/// unused before it is dropped: a frame an animation left, a texture no
-/// sprite shows any more. Some seconds of shots; one coming back is made
-/// again.
+/// How many shots — [`Surfaces::prepare`] calls, one a 3D view drawn —
+/// a sprite surface is kept through unused before it is dropped: a frame
+/// an animation left, a texture no sprite shows any more. Some seconds of
+/// shots; one coming back is made again.
 const SPRITE_KEPT_FOR: u64 = 600;
 
 /// What the 3D draws bind as group 1, kept from frame to frame.
@@ -28,33 +28,39 @@ pub(in crate::app) struct Surfaces {
     /// By material handle. `Materials` never removes, so this is bounded
     /// by the materials a session loads.
     by_material: HashMap<Handle<Material>, SurfaceMaterial3D>,
-    /// By sprite surface, with the prepare that last used it.
+    /// By sprite surface, with the shot that last used it.
     by_sprite: HashMap<SpriteSurface3D, (SurfaceMaterial3D, u64)>,
-    /// How many prepares there have been: what a sprite surface's age is
+    /// How many shots have been prepared: what a sprite surface's age is
     /// counted in.
-    prepares: u64,
+    shots: u64,
 }
 
 impl Surfaces {
     /// Makes, or remakes when stale, the GPU material of every draw in
-    /// `draws`: the surface `materials` holds for its handle, with the
-    /// images `textures` holds for its paths.
+    /// one shot's `lists` — its view's draws and its shadow casters': the
+    /// surface `materials` holds for its handle, with the images
+    /// `textures` holds for its paths. Called once a shot, which is what
+    /// a sprite surface's age is counted in.
     pub fn prepare(
         &mut self,
         renderer: &mut Renderer,
         materials: Option<&Materials>,
         textures: &Textures,
-        draws: &[Draw3D],
+        lists: &[&[Draw3D]],
     ) {
         if self.default.is_none() {
             self.default =
                 Some(renderer.surface_material(&StandardSurface::DEFAULT, &SurfaceTextures::NONE));
         }
-        self.prepare_sprites(renderer, textures, draws);
+        self.prepare_sprites(renderer, textures, lists);
         let Some(materials) = materials else {
             return;
         };
-        for handle in draws.iter().filter_map(|d| d.material.material()) {
+        let handles = lists
+            .iter()
+            .flat_map(|draws| draws.iter())
+            .filter_map(|d| d.material.material());
+        for handle in handles {
             let Some(source) = materials.get(handle).and_then(Material::surface) else {
                 continue;
             };
@@ -72,13 +78,18 @@ impl Surfaces {
     }
 
     /// Makes, or remakes when its image changed, the GPU material of every
-    /// sprite surface in `draws`, and drops those unused for
-    /// [`SPRITE_KEPT_FOR`] prepares.
-    fn prepare_sprites(&mut self, renderer: &mut Renderer, textures: &Textures, draws: &[Draw3D]) {
-        self.prepares += 1;
-        let now = self.prepares;
+    /// sprite surface in `lists`, and drops those unused for
+    /// [`SPRITE_KEPT_FOR`] shots.
+    fn prepare_sprites(
+        &mut self,
+        renderer: &mut Renderer,
+        textures: &Textures,
+        lists: &[&[Draw3D]],
+    ) {
+        self.shots += 1;
+        let now = self.shots;
         let layouts = renderer.surface_layouts().clone();
-        for draw in draws {
+        for draw in lists.iter().flat_map(|draws| draws.iter()) {
             let DrawSurface3D::Sprite(sprite) = draw.material else {
                 continue;
             };

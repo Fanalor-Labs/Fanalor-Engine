@@ -30,8 +30,8 @@ picking, sorting and web support instead of growing its own.
   mesh goes through — a blended sprite is depth-sorted with the blended
   meshes, a masked one drawn with the opaque. In `fanalor-core`,
   `Surfaces` keeps a GPU material per key, made on first use, remade when
-  its image changes, and dropped after 600 draws of a view (some
-  seconds) unused. No pipeline, shader or pass was added, and the
+  its image changes, and dropped after 600 shots — draws of a 3D
+  view, its shadow casters' included — (some seconds) unused. No pipeline, shader or pass was added, and the
   web runs it as it runs any surface.
 - **Billboards are placed on the CPU, per view** (`sprite3d/quad.rs`):
   `Full` takes the camera's rotation (the view plane, so a row of sprites

@@ -191,10 +191,12 @@ impl World3D {
         self.warn_crowded(crowded);
         self.list.cast_shadows(gathered.lighting.shadow.as_ref());
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
-        for draws in [&self.list.draws, &self.list.caster_draws] {
-            self.surfaces
-                .prepare(renderer, sources.materials, sources.textures, draws);
-        }
+        self.surfaces.prepare(
+            renderer,
+            sources.materials,
+            sources.textures,
+            &[&self.list.draws, &self.list.caster_draws],
+        );
         // One per mesh, material and winding, not per instance: made each
         // shot, as it borrows this frame's meshes and materials.
         let draws: Vec<MeshDraw3D<'_>> = self
