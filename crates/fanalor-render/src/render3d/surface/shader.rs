@@ -127,7 +127,7 @@ fn check_bindings(module: &naga::Module, textures: usize) -> Result<(), String> 
         let name = global.name.as_deref().unwrap_or("?");
         // The palette is the engine's own (skin3d.wgsl): a material's global
         // there is refused by its name, not reported as the palette.
-        let palette = at == (2, 0) && name == "joint_palette";
+        let palette = at == (2, 0) && name == "skin3d_palette";
         if !(allowed.contains(&at) || palette) || seen.contains(&at) {
             return Err(format!(
                 "`{name}` is bound at @group({}) @binding({}): a surface material's bindings \

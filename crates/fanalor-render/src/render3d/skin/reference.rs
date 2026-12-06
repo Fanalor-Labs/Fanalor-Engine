@@ -10,7 +10,7 @@ use crate::render3d::vertex::Vertex3D;
 /// The matrix `skin` poses its vertex by: its joints' matrices in
 /// `palette` weighted, plus the identity times the weight left over — so
 /// a vertex no joint holds, or a joint past the palette, stays with the
-/// mesh. The shader's `skin_blend`, term for term.
+/// mesh. The shader's `skin3d_blend`, term for term.
 pub fn skin_matrix(skin: &SkinVertex3D, palette: &JointPalette3D) -> Affine3A {
     let skin = skin.sanitized();
     let weights = skin.unit_weights();

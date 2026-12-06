@@ -11,21 +11,21 @@
 
 // One joint's matrix, mesh space to mesh space: the rows of an affine
 // 3×4, the translation in `w` — the instance's model matrix's layout.
-struct Joint3D {
+struct Skin3DJoint {
     x: vec4<f32>,
     y: vec4<f32>,
     z: vec4<f32>,
 };
 
-struct JointPalette3D {
-    joints: array<Joint3D, 256>,
+struct Skin3DPalette {
+    joints: array<Skin3DJoint, 256>,
 };
 
-@group(2) @binding(0) var<uniform> joint_palette: JointPalette3D;
+@group(2) @binding(0) var<uniform> skin3d_palette: Skin3DPalette;
 
 // The skinned stream beside the vertex: four joints and their weights,
 // which sum to one, or to zero for a vertex no joint holds.
-struct SkinIn {
+struct Skin3DIn {
     @location(12) joints: vec4<u32>,
     @location(13) weights: vec4<f32>,
 };
@@ -33,21 +33,21 @@ struct SkinIn {
 // Joint `index` of the palette; an index past the array is the last
 // entry (the draw list pads a skin to the joints its mesh names, so this
 // only guards the read).
-fn joint(index: u32) -> Joint3D {
-    return joint_palette.joints[min(index, 255u)];
+fn skin3d_joint(index: u32) -> Skin3DJoint {
+    return skin3d_palette.joints[min(index, 255u)];
 }
 
 // The weighted sum of the four joints' matrices, and the identity times
 // what weight is left — so a vertex no joint holds stays with the mesh.
 // Written out term by term: no runtime index into a vector (FXC).
-fn skin_blend(skin: SkinIn) -> Joint3D {
+fn skin3d_blend(skin: Skin3DIn) -> Skin3DJoint {
     let w = skin.weights;
-    let a = joint(skin.joints.x);
-    let b = joint(skin.joints.y);
-    let c = joint(skin.joints.z);
-    let d = joint(skin.joints.w);
+    let a = skin3d_joint(skin.joints.x);
+    let b = skin3d_joint(skin.joints.y);
+    let c = skin3d_joint(skin.joints.z);
+    let d = skin3d_joint(skin.joints.w);
     let rigid = max(1.0 - (w.x + w.y + w.z + w.w), 0.0);
-    var out: Joint3D;
+    var out: Skin3DJoint;
     out.x = a.x * w.x + b.x * w.y + c.x * w.z + d.x * w.w + vec4<f32>(rigid, 0.0, 0.0, 0.0);
     out.y = a.y * w.x + b.y * w.y + c.y * w.z + d.y * w.w + vec4<f32>(0.0, rigid, 0.0, 0.0);
     out.z = a.z * w.x + b.z * w.y + c.z * w.z + d.z * w.w + vec4<f32>(0.0, 0.0, rigid, 0.0);
@@ -58,8 +58,8 @@ fn skin_blend(skin: SkinIn) -> Joint3D {
 // through the blend's linear part, its normal through that part's
 // cofactor — right angles kept under a joint's scale, turned outward when
 // the blend mirrors — as the instance's normal matrix is built.
-fn skinned_vertex(vertex: VertexIn, skin: SkinIn) -> VertexIn {
-    let m = skin_blend(skin);
+fn skin3d_vertex(vertex: VertexIn, skin: Skin3DIn) -> VertexIn {
+    let m = skin3d_blend(skin);
     let p = vec4<f32>(vertex.position, 1.0);
     // The linear part's columns.
     let a = vec3<f32>(m.x.x, m.y.x, m.z.x);
@@ -77,14 +77,14 @@ fn skinned_vertex(vertex: VertexIn, skin: SkinIn) -> VertexIn {
 }
 
 @vertex
-fn vs_main_skinned(vertex: VertexIn, instance: InstanceIn, skin: SkinIn) -> VertexOut {
-    return vertex_out(skinned_vertex(vertex, skin), instance);
+fn vs_main_skinned(vertex: VertexIn, instance: InstanceIn, skin: Skin3DIn) -> VertexOut {
+    return vertex_out(skin3d_vertex(vertex, skin), instance);
 }
 
 // `vs_shadow`'s, posed: flattened onto the cascade's near face.
 @vertex
-fn vs_shadow_skinned(vertex: VertexIn, instance: InstanceIn, skin: SkinIn) -> VertexOut {
-    var out = vertex_out(skinned_vertex(vertex, skin), instance);
+fn vs_shadow_skinned(vertex: VertexIn, instance: InstanceIn, skin: Skin3DIn) -> VertexOut {
+    var out = vertex_out(skin3d_vertex(vertex, skin), instance);
     out.clip.z = max(out.clip.z, 0.0);
     return out;
 }
@@ -96,7 +96,7 @@ fn vs_id_skinned(
     vertex: VertexIn,
     instance: InstanceIn,
     @location(15) id: u32,
-    skin: SkinIn,
+    skin: Skin3DIn,
 ) -> IdVertexOut {
-    return id_out(vertex_out(skinned_vertex(vertex, skin), instance), id);
+    return id_out(vertex_out(skin3d_vertex(vertex, skin), instance), id);
 }
