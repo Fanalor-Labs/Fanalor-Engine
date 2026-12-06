@@ -106,8 +106,9 @@ fn target(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str
 
 /// A combo of every entity with an id but `entity`, `current` selected;
 /// the one picked, when it changed. `component` names the follower's
-/// component, for a multi-selection's edit.
-pub(super) fn pick_target(
+/// component, for a multi-selection's edit. A camera rig's, and a
+/// [`UiFollow`](fanalor_scene::UiFollow)'s.
+pub(in crate::panels::inspector) fn pick_target(
     ui: &mut Ui,
     world: &World,
     entity: Entity,

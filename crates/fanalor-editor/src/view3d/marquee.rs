@@ -14,9 +14,9 @@ use fanalor_core::egui::{Color32, Modifiers, PointerButton, Pos2, Rect, Response
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Mat4, Vec2, Vec3, Vec4};
 use fanalor_render::render3d::{Frustum, View3D};
-use fanalor_scene::{hierarchy, MeshInstance3D, SceneId, Transform3D};
+use fanalor_scene::{hierarchy, SceneId, Transform3D};
 
-use super::bounds::{local_box, MeshBounds};
+use super::bounds::{entity_box, MeshBounds};
 
 /// The box's blue-white, as the 2D marquee's.
 const COLOR: Color32 = Color32::from_rgba_premultiplied(140, 186, 230, 230);
@@ -157,7 +157,7 @@ pub fn within(
             continue;
         }
         let matrix = hierarchy::world_matrix_3d(world, entity);
-        let local = local_box(world.get::<MeshInstance3D>(entity), bounds);
+        let local = entity_box(world, entity, bounds);
         let corners = (0..8).map(|i| {
             let pick = |bit: usize, axis: usize| {
                 if i & bit == 0 {
@@ -188,6 +188,8 @@ mod tests {
     use fanalor_assets::BuiltinMesh;
     use fanalor_core::egui;
     use fanalor_render::glam::Affine3A;
+
+    use fanalor_scene::MeshInstance3D;
 
     use super::super::bounds::no_bounds;
     use super::*;
