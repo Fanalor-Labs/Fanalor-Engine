@@ -52,3 +52,5 @@ mod rope;
 mod sleeping;
 #[path = "joints/slider.rs"]
 mod slider;
+#[path = "joints/warnings.rs"]
+mod warnings;

@@ -5,6 +5,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_scene::{Joint3D, SceneId};
 
 use crate::colliders::Placed;
+use crate::usable::Unusable;
 
 /// The two bodies a joint joins, found in the world.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -31,9 +32,9 @@ impl JointEnds {
 
 /// Every joint in `world` whose bodies are there. A joint naming a body the
 /// world does not hold, or the same body twice, joins nothing — rather than
-/// holding to the world, which nobody asked for. A world with no joint pays
-/// one empty query.
-pub fn joint_ends(world: &World) -> Vec<JointEnds> {
+/// holding to the world, which nobody asked for — and is handed to
+/// `refused` with why. A world with no joint pays one empty query.
+pub fn joint_ends(world: &World, mut refused: impl FnMut(Entity, Unusable)) -> Vec<JointEnds> {
     let mut joints = world.query::<Joint3D>().peekable();
     if joints.peek().is_none() {
         return Vec::new();
@@ -41,12 +42,17 @@ pub fn joint_ends(world: &World) -> Vec<JointEnds> {
     let ids: FastMap<SceneId, Entity> = world.query::<SceneId>().map(|(e, id)| (*id, e)).collect();
     joints
         .filter_map(|(owner, joint)| {
-            let a = joint.a.map_or(Some(owner), |id| ids.get(&id).copied())?;
-            let b = match joint.b {
-                None => None,
-                Some(id) => Some(*ids.get(&id)?),
+            let found = |id: Option<SceneId>| match id {
+                None => Some(None),
+                Some(id) => ids.get(&id).map(|&entity| Some(entity)),
             };
+            let (Some(a), Some(b)) = (found(joint.a), found(joint.b)) else {
+                refused(owner, Unusable::MissingBody);
+                return None;
+            };
+            let a = a.unwrap_or(owner);
             if b == Some(a) {
+                refused(owner, Unusable::SameBody);
                 return None;
             }
             Some(JointEnds {

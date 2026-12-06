@@ -200,7 +200,7 @@ impl SolverBodies {
             };
             let mut body = *body;
             if body.velocity.is_finite() && body.angular_velocity.is_finite() {
-                warnings.clear(entity);
+                warnings.clear(entity, RigidBody3D::NAME);
             } else {
                 warnings.say(entity, RigidBody3D::NAME, Unusable::Velocity);
                 body.velocity = Vec3::ZERO;
@@ -222,7 +222,9 @@ impl SolverBodies {
             index.insert(placed.owner, bodies.len());
             bodies.push(SolverBody::immovable(placed.owner, &placed.frame));
         }
-        warnings.retain(|entity| world.get::<RigidBody3D>(entity).is_some());
+        warnings.retain(RigidBody3D::NAME, |entity| {
+            world.get::<RigidBody3D>(entity).is_some()
+        });
         Self { bodies, index }
     }
 

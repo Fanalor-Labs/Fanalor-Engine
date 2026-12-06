@@ -127,6 +127,12 @@ impl PhysicsWorld3D {
         self.broken.clear();
     }
 
+    /// What the steps have said about bodies and joints they cannot
+    /// simulate as they are, each once.
+    pub fn warnings(&self) -> &crate::usable::Warnings {
+        &self.state.warnings
+    }
+
     /// Forgets every impulse, pair and shape: for a world that is no longer
     /// the same world — a scene load, the editor's Stop.
     pub fn reset(&mut self) {

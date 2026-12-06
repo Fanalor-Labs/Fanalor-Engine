@@ -33,6 +33,7 @@ mod fixed;
 mod hinge;
 mod limit;
 mod mouse;
+mod numbers;
 mod point;
 mod prismatic;
 mod row;
@@ -44,6 +45,7 @@ use fanalor_scene::{BodyType, Joint3D, JointImpulses3D, JointKind3D};
 
 use crate::body::SolverBodies;
 use crate::softness::Softness;
+use crate::usable::{Unusable, Warnings};
 pub use breaking::break_joints;
 pub use ends::{joint_ends, JointEnds};
 use row::Row;
@@ -115,27 +117,36 @@ impl JointConstraint {
 /// Each starts from last step's impulses when `warm_starting`, and from
 /// none when not, as a contact does; either way its sub-steps warm start
 /// it with what it has gathered so far in the step.
+///
+/// A joint that cannot be solved as it is — an end that is no body, a
+/// number that is not one, a zero axis — joins nothing and is said once
+/// through `warnings`, as a refused body is.
 pub fn prepare_joints(
     world: &World,
     bodies: &SolverBodies,
     ends: &[JointEnds],
     h: f32,
     warm_starting: bool,
+    warnings: &mut Warnings,
 ) -> Vec<JointConstraint> {
+    warnings.retain(Joint3D::NAME, |owner| world.get::<Joint3D>(owner).is_some());
     let mut out = Vec::with_capacity(ends.len());
     for end in ends {
         let Some(joint) = world.get::<Joint3D>(end.owner) else {
             continue;
         };
-        let Some(a) = bodies.index_of(end.a) else {
-            continue;
-        };
-        let b = match end.b {
-            None => None,
-            Some(entity) => match bodies.index_of(entity) {
-                Some(index) => Some(index),
-                None => continue,
-            },
+        let mut refuse = |why| warnings.say(end.owner, Joint3D::NAME, why);
+        let found = (
+            bodies.index_of(end.a),
+            end.b.map(|entity| bodies.index_of(entity)),
+        );
+        let (a, b) = match found {
+            (Some(a), None) => (a, None),
+            (Some(a), Some(Some(b))) => (a, Some(b)),
+            _ => {
+                refuse(Unusable::NotABody);
+                continue;
+            }
         };
         let moves = |index: usize| {
             let body = bodies.get(index);
@@ -165,6 +176,7 @@ pub fn prepare_joints(
             && body_a.centre.is_finite()
             && reference.is_finite();
         if !finite {
+            refuse(Unusable::Anchors);
             continue;
         }
         // A kind's axis: a zero or broken one is no axis, and the joint
@@ -172,10 +184,18 @@ pub fn prepare_joints(
         let axis = match joint.kind.axis() {
             Some(axis) => match axis.try_normalize() {
                 Some(axis) => axis,
-                None => continue,
+                None => {
+                    refuse(Unusable::NoAxis);
+                    continue;
+                }
             },
             None => Vec3::ZERO,
         };
+        if !numbers::finite(&joint.kind) {
+            refuse(Unusable::KindNotFinite);
+            continue;
+        }
+        warnings.clear(end.owner, Joint3D::NAME);
         let spring = match joint.kind {
             JointKind3D::Hinge {
                 spring: Some(s), ..

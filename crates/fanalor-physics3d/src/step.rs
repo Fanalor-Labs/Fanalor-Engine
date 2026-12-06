@@ -5,7 +5,7 @@ use fanalor_ecs::hash::FastSet;
 use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
 use fanalor_render::glam::Vec3;
-use fanalor_scene::BodyType;
+use fanalor_scene::{BodyType, Joint3D};
 
 use crate::body::SolverBodies;
 use crate::broad;
@@ -82,7 +82,9 @@ pub fn step(
     let collide = fanalor_profile::scope("collide 3d");
     let mut placed = state.shapes.place(world, meshes, margin);
     // No joint, no cost: one empty query, and every list below is empty.
-    let joints = joint_ends(world);
+    let joints = joint_ends(world, |owner, why| {
+        state.warnings.say(owner, Joint3D::NAME, why);
+    });
     if params.sleep.enabled {
         state.sleep.wake_disturbed(world, &placed);
         state.sleep.wake_joined(world, &joints);
@@ -168,7 +170,14 @@ pub fn step(
         params.warm_starting,
         jobs.or(state.jobs.as_ref()),
     );
-    let mut joint_constraints = prepare_joints(world, &bodies, &joints, h, params.warm_starting);
+    let mut joint_constraints = prepare_joints(
+        world,
+        &bodies,
+        &joints,
+        h,
+        params.warm_starting,
+        &mut state.warnings,
+    );
     let joint_softness = params.joint_softness(h);
     // Box2D v3's loop, which 2D already runs for its joints: every sub-step
     // warm starts, solves with the bias, moves, then relaxes without it. The

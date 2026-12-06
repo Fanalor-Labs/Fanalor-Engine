@@ -135,9 +135,20 @@ the concept is the same.
   `Sleep::held`. A joint that changes, goes or is added wakes them. A
   joint whose bodies are all asleep is not prepared; its impulses are
   kept on the component for when they wake.
-- **Robustness.** A joint naming a missing body, an entity despawned
-  between steps, a non-finite anchor or reference, or a zero axis joins
-  nothing and solves nothing. It never panics and never produces NaN.
+- **Robustness.** A joint naming a missing body or one body twice, an
+  entity despawned between steps, an end that is no body (a joint on a
+  plain entity with `a: None`), a non-finite anchor or reference, a zero
+  or non-finite axis, or a kind with a rest, limit, `min`/`max` or spring
+  rate that is not finite (`joint/numbers.rs`) joins nothing and solves
+  nothing. It never panics. Each is said once per joint entity, with the
+  reason, through the step's `Warnings` (keyed by entity and component,
+  so a body carrying a joint has the two said apart), and said again
+  only if the reason changes or the joint was fixed in between. Before
+  the review a NaN spring rest left a hinge's body NaN in half a second,
+  and every refusal was silent. A motor's speed and the caps (motor
+  torque or force, a mouse's force) stay guarded where they are used;
+  an infinite cap never binds. 2D does the same (`solver/joint/
+  refused.rs`), its warnings kept by `PhysicsWorld2D`.
 - **No joints, no cost.** One empty query finds the ends. Every later
   pass checks an empty `Vec` (the pair filter, the island links, the
   sub-step passes, store and break). See *Measured*.
@@ -220,6 +231,8 @@ The spec tests (`tests/joints.rs`), each with its tolerance:
 - a fixed plank holds;
 - cone and twist limits hold;
 - a zero axis or a missing body solves nothing;
+- each refusal is said once in sixty steps, with its reason, and a NaN
+  in a kind never reaches the body (`joints/warnings.rs`);
 - joined bodies pass through each other unless asked not to;
 - a pendulum sleeps, a motorised wheel does not, and removing a joint
   wakes the body.

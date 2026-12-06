@@ -33,7 +33,8 @@ pub struct StepState {
     /// [`crate::narrow::PARALLEL_PAIRS`] pairs (a small scene never starts one), and at
     /// most [`OWN_WORKERS`] of them.
     pub jobs: Option<JobPool>,
-    /// What was said about bodies the step cannot simulate as they are.
+    /// What was said about bodies and joints the step cannot simulate as
+    /// they are.
     pub warnings: Warnings,
     /// Which bodies are asleep, and how each was left.
     pub sleep: Sleep,
