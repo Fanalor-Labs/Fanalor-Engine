@@ -69,7 +69,9 @@ impl SceneAudio {
     /// for want of a listener, and forgets it once one answers.
     ///
     /// Only when such a source sounds: a 2D game is not told it has no 3D
-    /// ears, nor a scene with no sources that it has none at all.
+    /// ears, nor a scene with no sources that it has none at all. A
+    /// finished one-shot still counts — [`Audio`] does not say when a voice
+    /// ends, so it stays in `playing` (docs/decisions/158-*.md).
     fn warn(&mut self, ears: &Ears, unheard: Unheard) {
         for dimension in [Dimension::D2, Dimension::D3] {
             let warned = &mut self.warned[slot(dimension)];

@@ -79,7 +79,13 @@ mixer, the buses and the one-shots from a tick did not change at all.
   used to be said for any scene with no listener, sources or not): a 2D
   game is not told it has no 3D ears. The latch clears when a listener
   of that dimension returns. A despawned listener leaves its sources
-  unpositioned the next frame.
+  unpositioned the next frame. "Sounds" means a voice the scene started
+  and still holds: `Audio` does not report when a voice ends, so a
+  `play_on_spawn` one-shot that has finished stays held (it is not
+  started again) and still counts — its listener leaving again later
+  says the line again, though nothing is audible. Telling finished voices
+  apart would need the mixer to hand back their ids; not worth it for a
+  log line.
 - **Editor.** The 3D view's range sphere round a selected source was
   stage 147's (three great circles, nothing for range 0). This stage adds
   the listener: an ear icon (`👂`, in both of egui's default emoji
