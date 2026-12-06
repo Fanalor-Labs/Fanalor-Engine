@@ -225,3 +225,5 @@ impl App {
 mod tests;
 #[cfg(test)]
 mod tests3d;
+#[cfg(test)]
+mod tests_mixed;
