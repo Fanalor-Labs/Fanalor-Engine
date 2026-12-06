@@ -41,7 +41,7 @@ pub mod world_transforms;
 pub mod world_transforms_3d;
 
 pub use child_index::ChildIndex;
-pub use dimension::{can_take_transform, Dimension};
+pub use dimension::{can_take_transform, placed_in, Dimension};
 pub(crate) use drawn::drawn_local;
 pub use drawn::{
     drawn_matrix_2d, drawn_matrix_3d, drawn_parent_matrix_2d, drawn_parent_matrix_3d,

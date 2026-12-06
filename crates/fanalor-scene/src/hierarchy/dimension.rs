@@ -77,6 +77,22 @@ impl Dimension {
     }
 }
 
+/// The dimension `entity` is placed in: its own transform's, else that of
+/// the nearest ancestor carrying one — a grouping node sits where its
+/// chain does. `None` when nothing at or above it carries a transform.
+///
+/// One carrying both (a broken file, warned at load) answers 2D, as
+/// interest placement does (stage 134). Free for an entity with its own
+/// transform; the walk up is only for one without.
+pub fn placed_in(world: &World, entity: Entity) -> Option<Dimension> {
+    let first = |at: Entity| {
+        [Dimension::D2, Dimension::D3]
+            .into_iter()
+            .find(|dimension| dimension.is_on(world, at))
+    };
+    first(entity).or_else(|| ancestors(world, entity).into_iter().find_map(first))
+}
+
 /// What a loaded world holds against the rule.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {

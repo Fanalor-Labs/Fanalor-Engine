@@ -6,14 +6,22 @@
 //! division of labour: the component says *what* and *how loud*, and the
 //! engine decides where in the mix that lands each frame. This is that
 //! component; the arithmetic behind "where in the mix" is
-//! [`fanalor_audio::spatial`].
+//! [`fanalor_audio::spatial`] in 2D and [`fanalor_audio::spatial3d`] in 3D.
 
 use fanalor_assets::{AssetPath, Clips, Handle};
 use fanalor_audio::{Buses, Clip, PlayParams};
 
-/// A sound an entity can play, positioned by that entity's [`Transform2D`].
+/// A sound an entity can play, positioned by that entity's [`Transform2D`]
+/// or [`Transform3D`] — or by its chain's, for a grouping node
+/// ([`placed_in`]) — and heard by the listener of that dimension
+/// ([`audio_listener::active_in`]). One with no transform at or above it,
+/// or with no listener of its dimension, plays unpositioned: its own
+/// volume, centred.
 ///
 /// [`Transform2D`]: crate::transform::Transform2D
+/// [`Transform3D`]: crate::transform3d::Transform3D
+/// [`placed_in`]: crate::hierarchy::placed_in
+/// [`audio_listener::active_in`]: crate::audio_listener::active_in
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AudioSource {
     /// The sound this source plays, by path relative to the asset root.
@@ -53,9 +61,10 @@ pub struct AudioSource {
     pub play_on_spawn: bool,
     /// How far away the source can still be heard, in world units.
     ///
-    /// The distance at which it reaches silence, and the distance that maps to
-    /// a fully panned ear — see [`fanalor_audio::spatial`] for the curve and
-    /// why it is that curve. `0.0` means the sound is not positional at all:
+    /// The distance at which it reaches silence, in either dimension. In 2D
+    /// it is also the distance that maps to a fully panned ear; in 3D the
+    /// pan comes from the direction alone — see [`fanalor_audio::spatial`]
+    /// and [`fanalor_audio::spatial3d`] for the curve and the pans. `0.0` means the sound is not positional at all:
     /// full volume, centred, wherever the listener is. That is the right
     /// answer for music and for UI, and it is why this is a number rather than
     /// a `spatial: bool` beside it.

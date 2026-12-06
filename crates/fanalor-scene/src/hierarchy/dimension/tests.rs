@@ -222,3 +222,25 @@ fn resolve_parents_quietly(world: &mut World) {
         }
     }
 }
+
+#[test]
+fn an_entity_is_placed_by_its_own_transform_else_the_nearest_above() {
+    let mut world = World::new();
+    let (two, three) = (flat(&mut world), deep(&mut world));
+    let loose = group(&mut world);
+    assert_eq!(placed_in(&world, two), Some(Dimension::D2));
+    assert_eq!(placed_in(&world, three), Some(Dimension::D3));
+    assert_eq!(placed_in(&world, loose), None, "nothing at or above it");
+
+    // A grouping node, and a node under it, sit where the chain does.
+    let node = group(&mut world);
+    let leaf = group(&mut world);
+    set_parent(&mut world, node, three).expect("a group under a 3D entity");
+    set_parent(&mut world, leaf, node).expect("a group under a group");
+    assert_eq!(placed_in(&world, leaf), Some(Dimension::D3));
+
+    // Both transforms, as a broken file has: 2D, as interest places it.
+    let both = flat(&mut world);
+    world.insert(both, Transform3D::default());
+    assert_eq!(placed_in(&world, both), Some(Dimension::D2));
+}
