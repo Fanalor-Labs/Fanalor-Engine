@@ -10,14 +10,14 @@ use std::collections::HashMap;
 use fanalor_assets::{Clips, Handle};
 use fanalor_audio::{Audio, Clip, VoiceId};
 use fanalor_ecs::{Entity, World};
-use fanalor_render::glam::Vec2;
-use fanalor_scene::{audio_listener, AudioSource};
+use fanalor_scene::hierarchy::Dimension;
+use fanalor_scene::AudioSource;
 
 use crate::app::App;
 
 mod mix;
 
-use mix::{mix_for, position_of};
+use mix::{mix_for, place_of, unheard, Ears, Place};
 
 /// Which of the scene's sources are sounding, and where they are heard from.
 #[derive(Debug, Default)]
@@ -29,30 +29,59 @@ pub(super) struct SceneAudio {
     /// mean once rather than every frame. Cleared when the world stops, so an
     /// editor's Play starts the scene's sounds afresh.
     playing: HashMap<Entity, VoiceId>,
-    /// Whether the missing-listener line has already been logged.
+    /// Whether the missing-listener line has already been logged, per
+    /// dimension (2D, then 3D).
     ///
     /// Latched exactly as [`SceneFraming`](super::framing::SceneFraming)
     /// latches its own: this runs sixty times a second and the sentence does
-    /// not change. Cleared as soon as a listener answers.
-    warned: bool,
+    /// not change. Cleared as soon as a listener of that dimension answers.
+    warned: [bool; 2],
+}
+
+/// Which dimensions had a positional source heard flat this frame for
+/// want of a listener, by [`slot`].
+type Unheard = [bool; 2];
+
+/// `dimension`'s index in [`SceneAudio::warned`] and [`Unheard`].
+fn slot(dimension: Dimension) -> usize {
+    match dimension {
+        Dimension::D2 => 0,
+        Dimension::D3 => 1,
+    }
 }
 
 impl SceneAudio {
     /// Starts what should be sounding and moves what already is.
     pub(super) fn update(&mut self, world: &World, clips: Option<&Clips>, audio: &mut Audio) {
-        let listener = audio_listener::position(world);
+        let ears = Ears::of(world);
+        let mut unheard = Unheard::default();
+        self.start(world, clips, audio, &ears, &mut unheard);
+        self.follow(world, audio, &ears, &mut unheard);
+        self.warn(&ears, unheard);
+    }
 
-        match listener {
-            Some(_) => self.warned = false,
-            None if !self.warned => {
-                log::warn!("no active audio listener in the scene: playing every source flat");
-                self.warned = true;
+    /// Says once per dimension that its positional sources are heard flat
+    /// for want of a listener, and forgets it once one answers.
+    ///
+    /// Only when such a source sounds: a 2D game is not told it has no 3D
+    /// ears, nor a scene with no sources that it has none at all.
+    fn warn(&mut self, ears: &Ears, unheard: Unheard) {
+        for dimension in [Dimension::D2, Dimension::D3] {
+            let warned = &mut self.warned[slot(dimension)];
+            if ears.has(dimension) {
+                *warned = false;
+            } else if unheard[slot(dimension)] && !*warned {
+                let name = match dimension {
+                    Dimension::D2 => "2D",
+                    Dimension::D3 => "3D",
+                };
+                log::warn!(
+                    "no active {name} audio listener in the scene: its {name} sources play \
+                     unpositioned"
+                );
+                *warned = true;
             }
-            None => {}
         }
-
-        self.start(world, clips, audio, listener);
-        self.follow(world, audio, listener);
     }
 
     /// Ends everything the scene started and forgets it.
@@ -101,7 +130,8 @@ impl SceneAudio {
         world: &World,
         clips: Option<&Clips>,
         audio: &mut Audio,
-        listener: Option<Vec2>,
+        ears: &Ears,
+        unheard: &mut Unheard,
     ) {
         let Some(clips) = clips else {
             return;
@@ -123,7 +153,7 @@ impl SceneAudio {
                 continue;
             };
 
-            let (volume, pan) = mix_for(source, position_of(world, entity), listener);
+            let (volume, pan) = heard(source, place_of(world, entity), ears, unheard);
             let mut params = source.params(audio.buses_mut());
             params.volume = volume;
             params.pan = pan;
@@ -139,7 +169,7 @@ impl SceneAudio {
     /// taken off — is stopped here. Nothing else would ever stop a looping
     /// one, and a despawned entity's ambience playing on is the bug this
     /// exists to prevent.
-    fn follow(&mut self, world: &World, audio: &mut Audio, listener: Option<Vec2>) {
+    fn follow(&mut self, world: &World, audio: &mut Audio, ears: &Ears, unheard: &mut Unheard) {
         let mut gone = Vec::new();
 
         for (&entity, &voice) in &self.playing {
@@ -148,7 +178,7 @@ impl SceneAudio {
                 continue;
             };
 
-            let (volume, pan) = mix_for(source, position_of(world, entity), listener);
+            let (volume, pan) = heard(source, place_of(world, entity), ears, unheard);
             audio.set_gain(voice, volume, pan);
         }
 
@@ -157,6 +187,15 @@ impl SceneAudio {
             self.playing.remove(&entity);
         }
     }
+}
+
+/// [`mix_for`], noting in `unheard` a dimension whose missing listener
+/// left the source flat.
+fn heard(source: &AudioSource, at: Place, ears: &Ears, missing: &mut Unheard) -> (f32, f32) {
+    if let Some(dimension) = unheard(source, at, ears) {
+        missing[slot(dimension)] = true;
+    }
+    mix_for(source, at, ears)
 }
 
 impl App {
@@ -184,3 +223,5 @@ impl App {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests3d;

@@ -1,5 +1,6 @@
 use super::*;
 use fanalor_assets::AssetPath;
+use fanalor_render::glam::Vec2;
 use fanalor_scene::{AudioListener, Transform2D};
 use fanalor_testkit::scratch_root;
 
@@ -196,8 +197,8 @@ fn a_source_on_the_listener_is_at_full_volume_and_centred() {
 
     let (volume, pan) = mix_for(
         &source,
-        Vec2::new(4.0, 4.0),
-        audio_listener::position(&world),
+        Place::Plane(Vec2::new(4.0, 4.0)),
+        &Ears::of(&world),
     );
 
     assert!((volume - 0.5).abs() < 1e-6);
@@ -215,8 +216,8 @@ fn a_source_to_the_right_of_the_listener_pans_right_and_fades() {
 
     let (volume, pan) = mix_for(
         &source,
-        Vec2::new(5.0, 0.0),
-        audio_listener::position(&world),
+        Place::Plane(Vec2::new(5.0, 0.0)),
+        &Ears::of(&world),
     );
 
     assert!((pan - 0.5).abs() < 1e-6);
@@ -234,8 +235,8 @@ fn a_source_beyond_its_range_is_silent() {
 
     let (volume, _) = mix_for(
         &source,
-        Vec2::new(0.0, 40.0),
-        audio_listener::position(&world),
+        Place::Plane(Vec2::new(0.0, 40.0)),
+        &Ears::of(&world),
     );
 
     assert_eq!(volume, 0.0, "and height counts towards the distance");
@@ -254,8 +255,8 @@ fn a_scene_with_no_listener_plays_every_source_flat() {
 
     let (volume, pan) = mix_for(
         &source,
-        Vec2::new(500.0, 0.0),
-        audio_listener::position(&world),
+        Place::Plane(Vec2::new(500.0, 0.0)),
+        &Ears::of(&world),
     );
 
     assert!((volume - 0.75).abs() < 1e-6);
@@ -273,7 +274,7 @@ fn a_source_with_no_range_is_heard_wherever_the_listener_is() {
         ..Default::default()
     };
 
-    let (volume, pan) = mix_for(&source, Vec2::ZERO, audio_listener::position(&world));
+    let (volume, pan) = mix_for(&source, Place::Plane(Vec2::ZERO), &Ears::of(&world));
 
     assert_eq!(volume, 1.0);
     assert_eq!(pan, 0.0);
@@ -290,7 +291,10 @@ fn a_parented_source_is_heard_where_its_parent_put_it() {
     world.insert(entity, fanalor_scene::SceneId::new());
     fanalor_scene::hierarchy::set_parent(&mut world, entity, rig).expect("a plain reparent");
 
-    assert!((position_of(&world, entity) - Vec2::new(7.0, 0.0)).length() < 1e-5);
+    let Place::Plane(at) = place_of(&world, entity) else {
+        panic!("a 2D source is placed in the plane");
+    };
+    assert!((at - Vec2::new(7.0, 0.0)).length() < 1e-5);
 }
 
 #[test]
