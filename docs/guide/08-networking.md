@@ -180,6 +180,48 @@ where the step left it.
 The arena's zap is one: a bot zaps the nearest other player where it sees
 it, and the server's log says how far back each zap was tested.
 
+## 3D
+
+Everything above works the same for a 3D game, with the 3D types.
+
+`Transform3D` is replicated already, as `Transform2D` is. It travels
+compressed: the position as three floats, the rotation in 6 bytes, the
+scale as one float when it is the same on every axis. That is 23 bytes
+where the plain value took 40. A rotation comes back within 0.0085° of the
+one sent, finer than anything a player can see. A rotation that did not
+change is not sent again, so an idle crowd costs nothing. A component of
+your own can travel in a smaller form of your choosing too:
+`registry.replicate_as::<Health, HealthByte>()` sends a `HealthByte` made
+`From` each `Health`.
+
+Prediction needs nothing new: the client predicts a `CharacterBody3D`
+moved with `fanalor_physics3d::move_and_slide` as it predicts a 2D one.
+When a correction puts the player back, `tick.predict` works out again
+which floor it stands on before the replay, in both dimensions. So a
+player running down a slope keeps snapping to it through every
+correction, and the server agrees with every step.
+
+To lag-compensate in 3D, mark the body **lag compensated** as in 2D. Its
+`Collider3D`, and the colliders on its children (each limb of a
+character, say), are rewound with it. In the server's fixed tick, ask for
+the 3D world as the shooter saw it:
+
+```rust
+if let Some(aim) = tick.net.input::<Aim>(peer) {
+    let seen = tick.net.rewound_3d(tick.world, tick.physics_3d, peer);
+    if let Some(hit) = seen.ray(eye, aim.direction, 100.0, QueryFilter::new().excluding(me)) {
+        // hit.entity was there when this player fired; hit.body is what it belongs to
+    }
+}
+```
+
+`rewound_3d` answers the same `ray`, `shape_cast` and `overlap` as
+`query3d`, rewound to the same moment as `rewound` and held to the same
+`max_rewind`. A game with both worlds can ask both.
+
+With clients on Play, the editor's Network window draws a second map for
+3D entities. It shows them from above, with −z up the map.
+
 ## Before the match: a lobby
 
 A match rarely starts the moment someone connects. Turn the lobby on — on
