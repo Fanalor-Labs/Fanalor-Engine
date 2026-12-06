@@ -1,0 +1,3 @@
+// The picture scenes/sprites3d.ron's 2D camera draws and its 3D screen
+// shows, through materials/screen.material.ron.
+(version: 1, width: 256, height: 144)

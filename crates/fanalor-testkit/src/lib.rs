@@ -21,7 +21,7 @@ mod image_bytes;
 mod rotation;
 mod scratch;
 
-pub use image_bytes::{jpeg_bytes, png_bytes};
+pub use image_bytes::{jpeg_bytes, png_bytes, png_bytes_with, ring_png};
 pub use rotation::rotation_apart;
 pub use scratch::{scratch_root, Scratch, KEEP_SCRATCH_VAR};
 

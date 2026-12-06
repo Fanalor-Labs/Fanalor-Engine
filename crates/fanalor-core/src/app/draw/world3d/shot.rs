@@ -9,9 +9,9 @@ use fanalor_render::render3d::{Look3D, MeshDraw3D, Overlay3D, Scene3D, ShadowCas
 use fanalor_render::{Layer, RenderTarget, Renderer};
 use fanalor_scene::camera::Shot3D;
 use fanalor_scene::camera3d;
-use fanalor_scene::draw3d::PARALLEL_FROM;
+use fanalor_scene::draw3d::{Stores3D, PARALLEL_FROM};
 use fanalor_scene::lighting3d::Preview3D;
-use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D};
+use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D, Sprite3D};
 
 use super::clear::clear;
 use super::{eye_of, from_sky, shadows, EditorView3D, Picture3D, Sources3D, World3D};
@@ -25,6 +25,8 @@ const EDITOR_EYE: u64 = u64::MAX;
 struct Eye3D<'a> {
     /// The camera entity, `None` for the editor's view.
     camera: Option<Entity>,
+    /// The render texture it draws into: what it shows nothing of.
+    target: Option<fanalor_assets::Handle<fanalor_render::Texture>>,
     /// The editor's view, whose pick and outline follow its picture.
     editor: Option<&'a EditorView3D>,
     view: View3D,
@@ -84,6 +86,7 @@ impl World3D {
         }
         let eye = Eye3D {
             camera: Some(camera),
+            target: shot.target,
             editor: None,
             view,
             clear: shot.camera.clear,
@@ -117,6 +120,7 @@ impl World3D {
         look.eye = EDITOR_EYE;
         let eye = Eye3D {
             camera: None,
+            target: None,
             editor: Some(asked),
             view: asked.projection.view(asked.placement, aspect),
             clear: CameraClear::Background,
@@ -158,9 +162,12 @@ impl World3D {
         }
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         meshes.upload(renderer.context().device());
+        // Sprites are candidates as meshes are: both count toward the
+        // cull and the light picking going parallel.
         let count = world
             .components::<MeshInstance3D>()
-            .map_or(0, |all| all.len());
+            .map_or(0, |all| all.len())
+            + world.components::<Sprite3D>().map_or(0, |all| all.len());
         let long = count >= PARALLEL_FROM
             || count * gathered.punctual.len() >= fanalor_scene::draw3d::LIGHT_PARALLEL_FROM;
         let jobs = if long {
@@ -172,16 +179,27 @@ impl World3D {
         } else {
             None
         };
-        self.list
-            .rebuild(world, &view, meshes, sources.materials, jobs);
+        self.list.rebuild_from(
+            world,
+            &view,
+            Stores3D {
+                images: Some(sources.textures),
+                atlases: Some(sources.atlases),
+                target: eye.target,
+                ..Stores3D::new(meshes, sources.materials)
+            },
+            jobs,
+        );
         let crowded = self.list.light(&gathered, jobs);
         self.warn_crowded(crowded);
         self.list.cast_shadows(gathered.lighting.shadow.as_ref());
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
-        for draws in [&self.list.draws, &self.list.caster_draws] {
-            self.surfaces
-                .prepare(renderer, sources.materials, sources.textures, draws);
-        }
+        self.surfaces.prepare(
+            renderer,
+            sources.materials,
+            sources.textures,
+            &[&self.list.draws, &self.list.caster_draws],
+        );
         // One per mesh, material and winding, not per instance: made each
         // shot, as it borrows this frame's meshes and materials.
         let draws: Vec<MeshDraw3D<'_>> = self

@@ -1,17 +1,18 @@
 //! The frame's order over both dimensions: priority, 3D first at a tie,
-//! pruning within a dimension, overlays, producers before consumers.
+//! pruning within a dimension, overlays. Producers before consumers are
+//! in `frame_texture_tests.rs`.
 
-use fanalor_assets::{AssetPath, Handle};
+use fanalor_assets::AssetPath;
 use fanalor_ecs::{Entity, World};
-use fanalor_render::glam::{Vec2, Vec3};
+use fanalor_render::glam::Vec3;
 
 use super::*;
-use crate::{Camera3D, CameraClear, SceneId, Sprite2D, Transform2D, Transform3D, UiRect};
+use crate::{Camera3D, CameraClear, SceneId, Transform2D, Transform3D};
 
 /// The screen the frames are laid on.
-const SCREEN: (u32, u32) = (1280, 720);
+pub(super) const SCREEN: (u32, u32) = (1280, 720);
 
-fn camera_2d(world: &mut World, camera: Camera2D) -> Entity {
+pub(super) fn camera_2d(world: &mut World, camera: Camera2D) -> Entity {
     let e = world.spawn();
     world.insert(e, SceneId::new());
     world.insert(e, Transform2D::default());
@@ -19,7 +20,7 @@ fn camera_2d(world: &mut World, camera: Camera2D) -> Entity {
     e
 }
 
-fn camera_3d(world: &mut World, camera: Camera3D) -> Entity {
+pub(super) fn camera_3d(world: &mut World, camera: Camera3D) -> Entity {
     let e = world.spawn();
     world.insert(e, SceneId::new());
     world.insert(e, Transform3D::from_translation(Vec3::Z * 5.0));
@@ -27,29 +28,7 @@ fn camera_3d(world: &mut World, camera: Camera3D) -> Entity {
     e
 }
 
-/// Points `camera` at a render texture resolved to `handle`.
-fn into_texture(world: &mut World, camera: Entity, handle: Handle<fanalor_render::Texture>) {
-    let mut target = CameraTarget::new(AssetPath::new("t.rendertexture.ron").expect("a path"));
-    target.handle = Some(handle);
-    world.insert(camera, target);
-}
-
-/// A world sprite showing the texture `handle`.
-fn showing(world: &mut World, handle: Handle<fanalor_render::Texture>) -> Entity {
-    let e = world.spawn();
-    world.insert(e, SceneId::new());
-    world.insert(e, Transform2D::from_translation(Vec2::ZERO));
-    world.insert(
-        e,
-        Sprite2D {
-            texture_handle: Some(handle),
-            ..Sprite2D::default()
-        },
-    );
-    e
-}
-
-fn order(frame: &FrameShots) -> Vec<(Entity, bool)> {
+pub(super) fn order(frame: &FrameShots) -> Vec<(Entity, bool)> {
     frame
         .shots
         .iter()
@@ -144,53 +123,6 @@ fn a_split_screen_of_3d_left_and_2d_right_has_no_overlay() {
 }
 
 #[test]
-fn a_texture_shot_draws_after_the_shot_filling_a_texture_it_shows() {
-    let mut world = World::new();
-    let minimap = Handle::forge(7, 0);
-    let monitor = Handle::forge(8, 0);
-    // A 2D camera into `monitor`, low priority, whose world shows the 3D
-    // minimap; the 3D camera into `minimap` has the higher priority.
-    let flat = camera_2d(&mut world, Camera2D::default());
-    into_texture(&mut world, flat, monitor);
-    let deep = camera_3d(&mut world, Camera3D::default().with_priority(5));
-    into_texture(&mut world, deep, minimap);
-    showing(&mut world, minimap);
-    let frame = frame_shots(&world, SCREEN);
-    assert_eq!(order(&frame), vec![(deep, false), (flat, false)]);
-    assert!(frame.cycle.is_empty());
-    assert_eq!(frame.screen().count(), 0);
-    // A HUD image is drawn after every shot: it orders nothing.
-    let mut world = World::new();
-    let flat = camera_2d(&mut world, Camera2D::default());
-    into_texture(&mut world, flat, monitor);
-    let other = camera_2d(&mut world, Camera2D::default().with_priority(1));
-    into_texture(&mut world, other, minimap);
-    let hud = showing(&mut world, monitor);
-    world.insert(hud, UiRect::default());
-    assert_eq!(
-        order(&frame_shots(&world, SCREEN)),
-        vec![(flat, false), (other, false)]
-    );
-}
-
-#[test]
-fn two_texture_shots_showing_each_other_are_a_cycle() {
-    let mut world = World::new();
-    let (a_tex, b_tex) = (Handle::forge(1, 0), Handle::forge(2, 0));
-    let a = camera_2d(&mut world, Camera2D::default());
-    into_texture(&mut world, a, a_tex);
-    let b = camera_2d(&mut world, Camera2D::default().with_priority(1));
-    into_texture(&mut world, b, b_tex);
-    showing(&mut world, a_tex);
-    showing(&mut world, b_tex);
-    let frame = frame_shots(&world, SCREEN);
-    // Each 2D camera shows the other's texture, not its own: the first by
-    // priority draws first, with the other's last frame.
-    assert_eq!(order(&frame), vec![(a, false), (b, false)]);
-    assert_eq!(frame.cycle, vec![a]);
-}
-
-#[test]
 fn an_unresolved_or_inactive_3d_camera_is_left_out() {
     let mut world = World::new();
     let unresolved = camera_3d(&mut world, Camera3D::default());
@@ -229,29 +161,6 @@ fn a_camera_of_the_other_dimension_between_two_keeps_the_earlier() {
         order(&frame_shots(&world, SCREEN)),
         vec![(front, false), (flat, true)]
     );
-}
-
-#[test]
-fn a_cycle_is_broken_at_a_producer_inside_it() {
-    let mut world = World::new();
-    let (a_tex, b_tex, c_tex) = (
-        Handle::forge(1, 0),
-        Handle::forge(2, 0),
-        Handle::forge(3, 0),
-    );
-    let a = camera_2d(&mut world, Camera2D::default());
-    into_texture(&mut world, a, a_tex);
-    let b = camera_2d(&mut world, Camera2D::default().with_priority(1));
-    into_texture(&mut world, b, b_tex);
-    let c = camera_2d(&mut world, Camera2D::default().with_priority(2));
-    into_texture(&mut world, c, c_tex);
-    // The world shows B's and C's textures: B and C may show each other,
-    // A shows both and fills nothing anyone shows.
-    showing(&mut world, b_tex);
-    showing(&mut world, c_tex);
-    let frame = frame_shots(&world, SCREEN);
-    assert_eq!(order(&frame), vec![(b, false), (c, false), (a, false)]);
-    assert_eq!(frame.cycle, vec![b], "B goes first, with C's last frame");
 }
 
 #[test]

@@ -357,6 +357,7 @@ its line here, in order.
 - [A model's animations are clips read out of its file, a cubic curve cut into linear keys within a tolerance (stage 154)](decisions/154-a-models-animations-are-clips-read-out-of.md)
 - [A skinned mesh is bent by joint entities named by path, through a palette of 256 joints (stage 155)](decisions/155-a-skinned-mesh-is-bent-by-joint-entities-named.md)
 - [A 3D transform travels as its smallest three, and a 3D shot is rewound with its compound (stage 156)](decisions/156-a-3d-transform-travels-as-its-smallest-three.md)
+- [A 3D sprite is a quad through a generated surface; 2D reaches 3D by render textures and a followed rect (stage 157)](decisions/157-a-3d-sprite-is-a-quad-through-a-generated.md)
 - [A sound is heard by the listener of its own dimension, panned in 3D by its direction at equal power (stage 158)](decisions/158-a-sound-is-heard-by-the-listener-of-its-own.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)

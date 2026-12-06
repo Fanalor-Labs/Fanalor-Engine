@@ -29,6 +29,54 @@ pub(super) fn shown_by_2d(world: &World) -> HashSet<Handle<Texture>> {
         .collect()
 }
 
+/// The render textures the 3D world shows: those a surface material of
+/// its meshes samples, or its sprites name — each found by path in
+/// `images`, its materials in `materials`.
+pub fn shown_by_3d(
+    world: &World,
+    materials: Option<&fanalor_assets::Materials>,
+    images: &dyn crate::draw3d::SpriteImages3D,
+) -> HashSet<Handle<Texture>> {
+    let targets: HashSet<Handle<Texture>> = world
+        .query::<CameraTarget>()
+        .filter_map(|(_, t)| t.handle)
+        .collect();
+    let mut shown = HashSet::new();
+    if targets.is_empty() {
+        return shown;
+    }
+    let mut add = |path: &fanalor_assets::AssetPath| {
+        if let Some(handle) = images.find(path).filter(|h| targets.contains(h)) {
+            shown.insert(handle);
+        }
+    };
+    for (_, sprite) in world.query::<crate::Sprite3D>() {
+        if let Some(path) = &sprite.texture {
+            add(path);
+        }
+    }
+    let Some(materials) = materials else {
+        return shown;
+    };
+    let mut seen = HashSet::new();
+    for (_, mesh) in world.query::<crate::MeshInstance3D>() {
+        let Some(handle) = mesh
+            .material
+            .as_ref()
+            .and_then(|p| materials.by_path_handle(p))
+        else {
+            continue;
+        };
+        if !seen.insert(handle) {
+            continue;
+        }
+        if let Some(surface) = materials.get(handle).and_then(|m| m.surface()) {
+            surface.textures.iter().for_each(&mut add);
+        }
+    }
+    shown
+}
+
 /// `shots` reordered so each comes after the shots filling the textures
 /// it `shows`, keeping their order otherwise (Kahn's, always taking the
 /// first ready). Where none is ready — a cycle — the first shot left whose

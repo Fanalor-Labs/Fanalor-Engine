@@ -6,7 +6,8 @@ use super::super::App;
 impl App {
     /// Points every sprite and tile layer naming a material at it — a
     /// spawned one, a path edited — before a draw reads them.
-    /// Loads every 3D mesh's model, surface material and images too.
+    /// Loads every 3D mesh's model, surface material and images too, and
+    /// every 3D sprite's image and atlas.
     pub(in crate::app) fn resolve_materials(&mut self) {
         if let Some(materials) = self.materials.as_mut() {
             fanalor_scene::sprite_material::resolve_world(&mut self.world, materials);
@@ -23,6 +24,15 @@ impl App {
                 &self.world,
                 materials,
                 textures,
+                renderer.context().device(),
+                renderer.context().queue(),
+            );
+        }
+        if let (Some(textures), Some(renderer)) = (self.textures.as_mut(), self.renderer.as_ref()) {
+            fanalor_scene::sprite3d::resolve_world(
+                &self.world,
+                textures,
+                self.atlases.as_mut(),
                 renderer.context().device(),
                 renderer.context().queue(),
             );

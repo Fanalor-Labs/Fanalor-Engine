@@ -88,8 +88,13 @@ impl App {
         // otherwise the game view frames the 2D camera through the 2D path,
         // as it always has. The scene view stays 2D: it draws 2D only.
         fanalor_scene::camera::target::resolve_world(&mut self.world, textures, &device, &queue);
-        let frame =
-            fanalor_scene::camera::frame_shots(&self.world, (graded.width(), graded.height()));
+        let shown =
+            fanalor_scene::camera::shown_by_3d(&self.world, self.materials.as_ref(), &*textures);
+        let frame = fanalor_scene::camera::frame_shots_showing(
+            &self.world,
+            (graded.width(), graded.height()),
+            &shown,
+        );
         let game_frame =
             std::mem::take(&mut self.world3d.game_view) && frame.screen().any(|s| s.shot.is_3d());
         // The editor's 3D view, when last frame's layout asked for it and
@@ -145,6 +150,7 @@ impl App {
             let sources = world3d::Sources3D {
                 world: &self.world,
                 textures,
+                atlases: &*atlases,
                 materials: self.materials.as_ref(),
                 time: world3d::shader_seconds(self.elapsed),
             };
@@ -152,6 +158,7 @@ impl App {
             let sources = world3d::Sources3D {
                 world: &self.world,
                 textures,
+                atlases: &*atlases,
                 materials: self.materials.as_ref(),
                 time: world3d::shader_seconds(self.elapsed),
             };

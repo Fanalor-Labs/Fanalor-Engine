@@ -105,15 +105,15 @@ impl MeshInstance3D {
 /// and the frame read the stores without changing them. A hash lookup for
 /// what is loaded already.
 ///
-/// A render texture named as a surface's image is not drawn yet (its slot
-/// stays empty): said once per path in `warned`.
+/// A render texture named as a surface's image is made as any texture is:
+/// the camera drawing into it fills it earlier in the frame, and the
+/// surface shows its picture — 2D on a 3D surface.
 pub fn resolve_world(
     world: &fanalor_ecs::World,
     materials: &mut fanalor_assets::Materials,
     textures: &mut fanalor_assets::Textures,
     device: &fanalor_render::wgpu::Device,
     queue: &fanalor_render::wgpu::Queue,
-    warned: &mut std::collections::HashSet<AssetPath>,
 ) {
     for (_, instance) in world.query::<MeshInstance3D>() {
         let Some(path) = &instance.material else {
@@ -124,17 +124,6 @@ pub fn resolve_world(
             continue;
         };
         for image in surface.textures.iter() {
-            if fanalor_assets::textures::is_render_texture(image.as_str()) {
-                if warned.insert(image.clone()) {
-                    log::warn!(
-                        "the material {} names the render texture {} as an image: a 3D surface \
-                         showing a camera's picture is not drawn yet, so the slot stays empty",
-                        path.as_str(),
-                        image.as_str()
-                    );
-                }
-                continue;
-            }
             textures.load(device, queue, image);
         }
     }

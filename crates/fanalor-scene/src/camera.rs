@@ -16,7 +16,10 @@ mod shots;
 pub mod target;
 mod viewport;
 
-pub use frame::{frame_shots, shots_3d, AnyShot, FrameShot, FrameShots, Shot3D};
+pub use frame::{
+    frame_shots, frame_shots_showing, screen_shots, shots_3d, shown_by_3d, AnyShot, FrameShot,
+    FrameShots, Shot3D,
+};
 pub use placement::{aspect, eye, normalised_turn, placement, UPRIGHT};
 pub use shots::{shots, Shot};
 pub use target::CameraTarget;
@@ -206,6 +209,8 @@ pub fn active_view(world: &World, aspect: f32) -> Option<View2D> {
 
 #[cfg(test)]
 mod frame_tests;
+#[cfg(test)]
+mod frame_texture_tests;
 #[cfg(test)]
 mod placement_tests;
 #[cfg(test)]

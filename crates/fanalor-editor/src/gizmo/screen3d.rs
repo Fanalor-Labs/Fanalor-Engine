@@ -10,22 +10,7 @@
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_render::render3d::View3D;
 
-/// A ray: where it starts and which way it goes, unit length.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Ray3D {
-    /// Where it starts: the eye in perspective, the eye's plane in
-    /// orthographic.
-    pub origin: Vec3,
-    /// Which way it goes, unit length.
-    pub direction: Vec3,
-}
-
-impl Ray3D {
-    /// The point `t` metres along it.
-    pub fn at(&self, t: f32) -> Vec3 {
-        self.origin + self.direction * t
-    }
-}
+pub use fanalor_scene::camera3d::Ray3D;
 
 /// A 3D view and the size of the rectangle it is shown in, in points.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -63,28 +48,7 @@ impl Screen3D {
     /// than by unprojecting two depths: two points a near plane apart lose
     /// the direction's precision a few hundred metres out.
     pub fn ray(&self, at: Vec2) -> Option<Ray3D> {
-        let ndc = Vec2::new(
-            at.x / self.size.x * 2.0 - 1.0,
-            1.0 - at.y / self.size.y * 2.0,
-        );
-        let projection = self.view.projection;
-        let (sx, sy) = (projection.x_axis.x, projection.y_axis.y);
-        if sx.abs() <= f32::EPSILON || sy.abs() <= f32::EPSILON || !ndc.is_finite() {
-            return None;
-        }
-        let across = Vec2::new(ndc.x / sx, ndc.y / sy);
-        let (origin, direction) = if self.view.is_orthographic() {
-            (across.extend(0.0), Vec3::NEG_Z)
-        } else {
-            (Vec3::ZERO, across.extend(-1.0))
-        };
-        let to_world = self.view.view.inverse();
-        let ray = Ray3D {
-            origin: to_world.transform_point3(origin),
-            direction: to_world.transform_vector3(direction).normalize_or_zero(),
-        };
-        (ray.origin.is_finite() && ray.direction != Vec3::ZERO && ray.direction.is_finite())
-            .then_some(ray)
+        fanalor_scene::camera3d::viewport::ray(&self.view, self.size, at)
     }
 
     /// How many metres one point covers at `point`'s depth, across the

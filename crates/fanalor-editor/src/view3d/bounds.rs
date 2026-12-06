@@ -6,14 +6,17 @@
 //! mesh store's bounds of what is drawn ([`UiFrame::meshes`](fanalor_core::UiFrame::meshes));
 //! one the store has not read — a model's primitive not loaded (yet, or
 //! at all), or any mesh before the first 3D frame — falls back to its
-//! stand-in's: the built-in's shape, or the 1 m cube a file is drawn as. An entity with no
-//! mesh is a point, which the camera frames as a small sphere.
+//! stand-in's: the built-in's shape, or the 1 m cube a file is drawn as. A
+//! [`Sprite3D`] is boxed as a 1 m square about its origin — its texels are
+//! the frame's to read — deep as wide when it turns to the camera. An
+//! entity with neither is a point, which the camera frames as a small
+//! sphere.
 
 use fanalor_assets::{BuiltinMesh, MeshPath};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_render::render3d::Aabb3;
-use fanalor_scene::{hierarchy, MeshInstance3D, Transform3D};
+use fanalor_scene::{hierarchy, Billboard3D, MeshInstance3D, Sprite3D, Transform3D};
 
 /// What F frames in a world with no 3D entity: the origin, 5 m round —
 /// where a first entity will be made.
@@ -45,13 +48,40 @@ pub fn framed(
         chosen = world.query::<Transform3D>().map(|(e, _)| e).collect();
     }
     let boxes = chosen.iter().filter_map(|&entity| {
-        let local = local_box(world.get::<MeshInstance3D>(entity), bounds);
+        let local = entity_box(world, entity, bounds);
         let placed = local.transformed(&hierarchy::world_matrix_3d(world, entity));
         placed.is_finite().then_some(placed)
     });
     let corners = boxes.flat_map(|b| [b.min, b.max]);
     let all = Aabb3::from_points(corners)?;
     Some((all.center(), all.half_extents().length()))
+}
+
+/// The box `entity`'s mesh and sprite fill about its origin, together:
+/// what F frames and the marquee takes.
+pub fn entity_box(world: &World, entity: Entity, bounds: MeshBounds<'_>) -> Aabb3 {
+    let mesh = local_box(world.get::<MeshInstance3D>(entity), bounds);
+    match world.get::<Sprite3D>(entity) {
+        Some(sprite) => {
+            let sprite = sprite_box(sprite);
+            if world.get::<MeshInstance3D>(entity).is_some() {
+                Aabb3::new(mesh.min.min(sprite.min), mesh.max.max(sprite.max))
+            } else {
+                sprite
+            }
+        }
+        None => mesh,
+    }
+}
+
+/// A sprite's stand-in box: a 1 m square facing +Z, as deep as wide
+/// when it turns about Y, a cube when it turns every way.
+pub fn sprite_box(sprite: &Sprite3D) -> Aabb3 {
+    let half = match sprite.billboard {
+        Billboard3D::None => Vec3::new(0.5, 0.5, 0.0),
+        Billboard3D::YAxis | Billboard3D::Full => Vec3::splat(0.5),
+    };
+    Aabb3::new(-half, half)
 }
 
 /// The box a mesh instance's mesh fills about its origin: what `bounds`

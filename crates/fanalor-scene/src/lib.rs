@@ -71,6 +71,7 @@ pub mod sleep_params;
 pub mod sorting;
 pub mod spot_light3d;
 pub mod sprite;
+pub mod sprite3d;
 pub mod sprite_material;
 pub mod streaming_anchor;
 pub mod text;
@@ -152,6 +153,7 @@ pub use sleep_params::SleepParams;
 pub use sorting::SortingLayers;
 pub use spot_light3d::SpotLight3D;
 pub use sprite::{draw_key, Sprite2D};
+pub use sprite3d::{Billboard3D, Sprite3D, SpriteAlpha3D};
 pub use sprite_material::SpriteMaterial;
 pub use streaming_anchor::StreamingAnchor;
 pub use text::{Align, Text};
@@ -164,7 +166,8 @@ pub use transform3d::wire::Transform3DWire;
 pub use transform3d::Transform3D;
 pub use tween::{TweenId, Tweens};
 pub use ui::{
-    UiButton, UiControls, UiDropdown, UiHidden, UiLayout, UiOwnStyle, UiRect, UiScroll, UiSlice,
-    UiSlider, UiSliderPart, UiStack, UiTab, UiTabs, UiTextField, UiTheme, UiToggle, UiTooltip,
+    UiButton, UiControls, UiDropdown, UiFollow, UiHidden, UiLayout, UiOwnStyle, UiRect, UiScroll,
+    UiSlice, UiSlider, UiSliderPart, UiStack, UiTab, UiTabs, UiTextField, UiTheme, UiToggle,
+    UiTooltip,
 };
 pub use world_regions::{Region, WorldRegions, WorldRegionsError};

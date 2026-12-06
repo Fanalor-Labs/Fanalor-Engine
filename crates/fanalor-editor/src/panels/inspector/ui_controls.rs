@@ -1,13 +1,15 @@
 //! The sections of the UI controls a screen-space element can carry: a
 //! toggle, a slider or a part of one, a text field, a dropdown, a tooltip,
-//! tabs, a scroll.
+//! tabs, a scroll, a follow.
 
 use fanalor_core::egui::Ui;
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{UiDropdown, UiSlider, UiSliderPart, UiTextField, UiToggle, UiTooltip};
 
 use super::mixed;
-use super::{ui_dropdown, ui_scroll, ui_slider, ui_tabs, ui_text_field, ui_toggle, ui_tooltip};
+use super::{
+    ui_dropdown, ui_follow, ui_scroll, ui_slider, ui_tabs, ui_text_field, ui_toggle, ui_tooltip,
+};
 
 use crate::multi_edit::MultiEdit;
 
@@ -64,6 +66,11 @@ pub(super) fn show(
             &[fanalor_scene::UiTabs::NAME, fanalor_scene::UiTab::NAME],
         );
         claim = claim.or(ui_tabs::show(ui, world, entity));
+    }
+    if world.get::<fanalor_scene::UiFollow>(entity).is_some()
+        && open(ui, fanalor_scene::UiFollow::NAME)
+    {
+        claim = claim.or(ui_follow::show(ui, world, entity));
     }
     if multi.editable(&[fanalor_scene::UiScroll::NAME]) {
         mixed::marker(ui, multi, &[fanalor_scene::UiScroll::NAME]);

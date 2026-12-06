@@ -30,9 +30,9 @@ fn pipeline(candidate: &Candidate) -> u32 {
         | candidate.winding as u32
 }
 
-/// The material's slot, 0 for the default.
+/// The surface's slot, 0 for the default.
 fn material(candidate: &Candidate) -> u32 {
-    candidate.material.map_or(0, |m| m.index() + 1)
+    candidate.slot
 }
 
 /// Which draw a candidate belongs to: pipeline, material, mesh — and,
