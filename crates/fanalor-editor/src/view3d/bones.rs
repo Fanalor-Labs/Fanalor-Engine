@@ -10,7 +10,7 @@ use std::collections::{HashMap, HashSet};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_scene::hierarchy::{self, parent_of, world_matrix_3d};
-use fanalor_scene::keyframes::target::resolve;
+use fanalor_scene::keyframes::target::Children;
 use fanalor_scene::skin3d::skin_root;
 use fanalor_scene::Skin3D;
 
@@ -26,6 +26,9 @@ const CROSS: f32 = 0.04;
 pub fn segments(world: &World, selected: impl IntoIterator<Item = Entity>) -> Vec<Segment3D> {
     let mut seen = HashSet::new();
     let mut out = Vec::new();
+    // Every joint path read through one index of the hierarchy, made when
+    // the first skin is found — as the draw list reads them.
+    let mut children = None;
     for root in selected.into_iter().filter(|&e| world.is_alive(e)) {
         let subtree = std::iter::once(root).chain(hierarchy::descendants(world, root));
         for entity in subtree {
@@ -33,7 +36,8 @@ pub fn segments(world: &World, selected: impl IntoIterator<Item = Entity>) -> Ve
                 continue;
             }
             if let Some(skin) = world.get::<Skin3D>(entity) {
-                bones(world, entity, skin, &mut out);
+                let children = children.get_or_insert_with(|| Children::of(world));
+                bones(world, children, entity, skin, &mut out);
             }
         }
     }
@@ -42,14 +46,20 @@ pub fn segments(world: &World, selected: impl IntoIterator<Item = Entity>) -> Ve
 
 /// `skin`'s bones on `entity`: each found joint to its nearest ancestor
 /// among the skin's joints, and its cross.
-fn bones(world: &World, entity: Entity, skin: &Skin3D, out: &mut Vec<Segment3D>) {
+fn bones(
+    world: &World,
+    children: &Children,
+    entity: Entity,
+    skin: &Skin3D,
+    out: &mut Vec<Segment3D>,
+) {
     let Some(root) = skin_root(world, entity, skin) else {
         return;
     };
     let joints: HashMap<Entity, Vec3> = skin
         .joints
         .iter()
-        .filter_map(|path| resolve(world, root, path))
+        .filter_map(|path| children.resolve(world, root, path))
         .map(|joint| (joint, world_matrix_3d(world, joint).translation.into()))
         .collect();
     for (&joint, &at) in &joints {
