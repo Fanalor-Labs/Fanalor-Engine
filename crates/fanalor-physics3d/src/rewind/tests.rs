@@ -128,6 +128,61 @@ fn a_compound_is_rewound_piece_by_piece_and_the_unmarked_stay_live() {
     assert_eq!((hit.entity, hit.body), (arm, body));
 }
 
+/// A marked body's pieces change between ticks: one is added, one loses
+/// its collider, one is taken off the body, and one sits two links down.
+/// Each is rewound while it is under the body, and only then.
+#[test]
+fn pieces_added_to_or_taken_from_a_marked_body_are_rewound_while_on_it() {
+    let mut world = World::new();
+    let physics = PhysicsWorld3D::new();
+    let body = target(&mut world, 0.0);
+    let piece = |world: &mut World, parent: Entity, z: f32, collider: bool| {
+        let entity = spawn(world, Vec3::new(0.0, 0.0, z));
+        if collider {
+            world.insert(entity, Collider3D::cuboid(Vec3::splat(0.2)));
+        }
+        hierarchy::set_parent(world, entity, parent).expect("a piece of the body");
+        entity
+    };
+    // Two links down, through an entity with no collider of its own.
+    let joint = piece(&mut world, body, 2.0, false);
+    let hand = piece(&mut world, joint, 0.0, true);
+    let shield = piece(&mut world, body, -1.0, true);
+    let tail = piece(&mut world, body, -2.0, true);
+    let mut arm = None;
+    let mut history = PoseHistory3D::new(60);
+    for tick in 1..=10 {
+        move_to(&mut world, body, tick as f32);
+        if tick == 6 {
+            arm = Some(piece(&mut world, body, 1.0, true));
+        }
+        if tick == 9 {
+            world.remove::<Collider3D>(shield);
+        }
+        history.record(&world, tick);
+    }
+    let arm = arm.expect("added at tick 6");
+    hierarchy::clear_parent(&mut world, tail);
+    let early = history.rewound(&world, &physics, 3.0);
+    assert_eq!(down_at(&early, 3.0, 2.0), Some(hand), "two links down");
+    assert_eq!(down_at(&early, 3.0, 1.0), None, "the arm: not on it yet");
+    assert_eq!(down_at(&early, 10.0, 1.0), None, "nor where it is now");
+    assert_eq!(
+        down_at(&early, 3.0, -1.0),
+        None,
+        "the shield's collider: gone"
+    );
+    assert_eq!(down_at(&early, 0.0, -2.0), Some(tail), "off the body: live");
+    assert_eq!(down_at(&early, 3.0, -2.0), None);
+    let late = history.rewound(&world, &physics, 7.0);
+    assert_eq!(down_at(&late, 7.0, 1.0), Some(arm), "on it since tick 6");
+    let mut compensated: Vec<Entity> = late.compensated().collect();
+    compensated.sort_unstable();
+    let mut expected = vec![body, hand, arm];
+    expected.sort_unstable();
+    assert_eq!(compensated, expected);
+}
+
 #[test]
 fn spawned_after_is_not_there_and_despawned_is_not_found() {
     let (mut world, entity, mut history) = moving();
@@ -203,6 +258,29 @@ fn the_shape_is_recorded_with_the_pose() {
         "tall then"
     );
     assert_eq!(head(&Rewound3D::live(&world, &physics)), None, "short now");
+}
+
+/// A collider unchanged since the last tick shares its copy, so a hull
+/// is not cloned every tick; a changed one does not.
+#[test]
+fn an_unchanged_collider_is_kept_once() {
+    let mut world = World::new();
+    let entity = target(&mut world, 0.0);
+    let hull = |height: f32| {
+        Collider3D::new(ColliderShape3D::ConvexHull {
+            points: vec![Vec3::ZERO, Vec3::X, Vec3::Z, Vec3::new(0.0, height, 0.0)],
+        })
+    };
+    world.insert(entity, hull(1.0));
+    let mut history = PoseHistory3D::new(60);
+    history.record(&world, 1);
+    history.record(&world, 2);
+    world.insert(entity, hull(2.0));
+    history.record(&world, 3);
+    let kept = |tick: usize| Arc::clone(&history.entries[tick].poses[0].1);
+    assert!(Arc::ptr_eq(&kept(0), &kept(1)), "unchanged: one copy");
+    assert!(!Arc::ptr_eq(&kept(1), &kept(2)), "changed: its own");
+    assert_eq!(*kept(2), hull(2.0));
 }
 
 #[test]

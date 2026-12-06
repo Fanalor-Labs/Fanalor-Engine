@@ -90,12 +90,19 @@ are what the budget per snapshot spends.
   `PoseHistory2D`, a ring of ticks. Each tick holds
   `(entity, Collider3D, composed world Transform3D)`, sorted by entity.
   - **Which colliders**: every `Collider3D` on a `LagCompensated`
-    entity *or under one*, found by walking the hierarchy up to
-    `MAX_DEPTH`, as a collider finds its body. So a body's compound (a
-    character's limbs) is rewound with the body, each piece at its own
-    pose. 2D has no compounds.
+    entity *or under one*, at most `MAX_DEPTH` links down, as a collider
+    finds its body. So a body's compound (a character's limbs) is
+    rewound with the body, each piece at its own pose. 2D has no
+    compounds.
+  - Found from each marked entity down (one pass over the parent links
+    when anything is parented), not from every collider up: a level of
+    ten thousand colliders and two marked players walks the players.
+    The record and every rewind do this; so does interest's hiding,
+    from each unsent replicated entity down.
   - The collider's shape is recorded with its pose, so a crouch is
-    tested at the capsule it had.
+    tested at the capsule it had. One unchanged since the tick before
+    shares that tick's copy (`Arc`), so a convex hull is not cloned
+    every tick, nor on every rewind.
   - A game with nothing marked pays one count a tick.
 - **`Rewound3D`** (`rewind/rewound.rs`): `ray`, `shape_cast` and
   `overlap`, the same answers `query3d` gives.
@@ -205,7 +212,9 @@ character 2 cm off the slope, and the server disagreed on every frame
   - the oldest-tick clamp;
   - the recorded shape;
   - shape cast, overlap and hidden;
-  - nothing marked.
+  - nothing marked;
+  - pieces added to, taken from and two links under a marked body;
+  - an unchanged collider kept once.
 - `character/refresh.rs` in both physics crates' tests: a contact
   emptied by a rollback is re-derived and the snap holds; only a floor
   below counts; a crate, a wall or a ceiling in the skin does not hide
@@ -217,11 +226,13 @@ character 2 cm off the slope, and the server disagreed on every frame
     conditioned link (40 ms, 5 ms jitter, 1 % loss) draw a 3D mover
     smoothly and on its path. Each predicts its own 3D character with
     corrections under 10⁻⁴, and a server push of half a metre is
-    corrected. A rotation that only changed sign is not resent.
+    corrected.
+  - `sign_flip3d.rs`: a rotation that only changed sign is not resent.
   - `lag_compensation3d.rs`: a rewound ray hits a moving 3D body and
     the piece on its child where the client saw them, while the live
     world mostly misses. The rewind is clamped at `max_rewind`, and with
-    no history it is live.
+    no history it is live. A compound out of the client's interest,
+    lag-compensated or not, is hidden with its pieces.
   - `predicted_contact.rs`: a predicted character walking down a slope
     in 2D and in 3D, on the floor after every correction, each within
     10⁻⁴ of the server.

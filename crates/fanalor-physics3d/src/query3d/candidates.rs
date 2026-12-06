@@ -42,7 +42,7 @@ pub(crate) fn gather_among(
             continue;
         }
         let collider = match then {
-            Some(Some((collider, _))) => collider,
+            Some(Some((collider, _))) => &**collider,
             _ => collider,
         };
         let owner = owner::of(world, entity);
