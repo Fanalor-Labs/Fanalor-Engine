@@ -123,6 +123,28 @@ impl<I: Serialize> Prediction<I> {
         registry: &ComponentRegistry,
         input: I,
         step: f32,
+        simulate: impl FnMut(&mut World, Entity, &I, f32),
+    ) -> Option<Entity> {
+        self.step_with(world, client, registry, input, step, |_, _| {}, simulate)
+    }
+
+    /// [`step`](Self::step), with `settle(world, entity)` run once the
+    /// entity is put back to the server's state and before the inputs are
+    /// replayed on it: what re-derives the state the server does not send
+    /// and the next `simulate` reads. A character's contact is one — what
+    /// its last move touched, which the next move reads to snap and to be
+    /// carried, and which no snapshot carries (`tick.predict` re-derives
+    /// both dimensions' with a move of nothing). Not run on a step with no
+    /// correction: the entity is where its own last `simulate` left it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn step_with(
+        &mut self,
+        world: &mut World,
+        client: &mut ReplicationClient,
+        registry: &ComponentRegistry,
+        input: I,
+        step: f32,
+        mut settle: impl FnMut(&mut World, Entity),
         mut simulate: impl FnMut(&mut World, Entity, &I, f32),
     ) -> Option<Entity> {
         let Some((id, entity)) = client.owned() else {
@@ -149,6 +171,7 @@ impl<I: Serialize> Prediction<I> {
             {
                 self.history.pop_front();
             }
+            settle(world, entity);
             for (_, input) in &self.history {
                 simulate(world, entity, input, step);
             }
