@@ -209,6 +209,8 @@ pub fn active_view(world: &World, aspect: f32) -> Option<View2D> {
 #[cfg(test)]
 mod frame_tests;
 #[cfg(test)]
+mod frame_texture_tests;
+#[cfg(test)]
 mod placement_tests;
 #[cfg(test)]
 mod tests;
