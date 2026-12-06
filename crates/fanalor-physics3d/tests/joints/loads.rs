@@ -150,3 +150,59 @@ fn a_hinge_or_a_ball_on_its_limit_breaks_past_its_force_once() {
         assert!(scene.world.get::<Joint3D>(light).is_some());
     }
 }
+
+/// `rod`'s turn about Z, in radians.
+fn angle_of(scene: &Scene, rod: Entity) -> f32 {
+    twist_degrees(scene.rotation(rod), Vec3::Z).to_radians()
+}
+
+#[test]
+fn with_warm_starting_off_a_hinge_on_its_limit_holds_and_pushes() {
+    // How far a rod given `spin` up off its limit rises in a step: with
+    // the limit, and with the hinge free.
+    let rise = |warm: bool, limit: bool| {
+        let mut scene = Scene::sleepless();
+        scene.physics.params_mut().warm_starting = warm;
+        let kind = if limit {
+            hinge_on(0.0)
+        } else {
+            JointKind3D::hinge(Vec3::Z)
+        };
+        let rod = rod(&mut scene, kind, 0.0);
+        if limit {
+            scene.run(1.0);
+            let angle = angle_of(&scene, rod);
+            assert!(
+                angle.abs() < 1f32.to_radians(),
+                "warm {warm}: it sank to {angle} rad"
+            );
+            let (force, torque) = load_of(&scene, rod);
+            let lever = WEIGHT * LENGTH / 2.0;
+            // Without warm starting each step starts from nothing, and its
+            // last sub-step still carries some of the catch.
+            let tolerance = if warm { 0.05 } else { 0.2 };
+            assert!(
+                (force - WEIGHT).abs() < tolerance * WEIGHT,
+                "warm {warm}: it holds {force} N of {WEIGHT}"
+            );
+            assert!(
+                (torque - lever).abs() < tolerance * lever,
+                "warm {warm}: it holds {torque} N·m of {lever}"
+            );
+        }
+        let start = angle_of(&scene, rod);
+        let spin = 3.0;
+        scene.body_mut(rod).angular_velocity = Vec3::Z * spin;
+        scene.body_mut(rod).velocity = Vec3::Y * spin * LENGTH / 2.0;
+        scene.step();
+        angle_of(&scene, rod) - start
+    };
+    let free = rise(true, false);
+    for warm in [true, false] {
+        let lifted = rise(warm, true);
+        assert!(
+            (lifted - free).abs() < 0.05 * free,
+            "warm starting {warm}: the limit held it back, {lifted} rad of {free}"
+        );
+    }
+}

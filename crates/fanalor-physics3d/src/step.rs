@@ -168,7 +168,7 @@ pub fn step(
         params.warm_starting,
         jobs.or(state.jobs.as_ref()),
     );
-    let mut joint_constraints = prepare_joints(world, &bodies, &joints, h);
+    let mut joint_constraints = prepare_joints(world, &bodies, &joints, h, params.warm_starting);
     let joint_softness = params.joint_softness(h);
     // Box2D v3's loop, which 2D already runs for its joints: every sub-step
     // warm starts, solves with the bias, moves, then relaxes without it. The
@@ -182,7 +182,11 @@ pub fn step(
     let jointed = !joint_constraints.is_empty();
     for _ in 0..params.sub_steps.max(1) {
         integrate_velocities(&mut bodies, gravity, h, params.max_rotation);
-        if jointed && params.warm_starting {
+        // Every sub-step, as the contacts below: with warm starting off a
+        // joint starts the step from nothing, but what it gathers in one
+        // sub-step is still the next one's to apply — left unapplied, the
+        // solve builds on an impulse nobody gave and it grows step by step.
+        if jointed {
             warm_start_joints(&joint_constraints, &mut bodies);
         }
         warm_start(&constraints, &mut bodies);

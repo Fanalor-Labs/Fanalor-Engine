@@ -112,7 +112,12 @@ the concept is the same.
   relax contacts. Restitution and storing come after the sub-steps. This
   is 3D's existing loop with the joint passes put in front, as Box2D
   does. `joint_softness(h)` is 2D's: `2·min(contact_hertz, 0.125/h)` Hz
-  at `joint_damping_ratio` 2.
+  at `joint_damping_ratio` 2. With `warm_starting` off a joint starts
+  each step from no impulse, as a contact does, and is still warm started
+  in each sub-step with what the step has gathered so far; skipping that
+  left an impulse accumulated but never applied, and a rod resting on a
+  hinge's limit read 23 kN of its 98 N within a second. 2D had the same
+  gap and the same fix.
 - **Breaking** is 2D's. The load is impulse / `h`, linear parts together
   and angular parts together; the linear part is the anchors' whole
   impulse, a limit's, motor's or spring's push at them included. Past a threshold the component is removed

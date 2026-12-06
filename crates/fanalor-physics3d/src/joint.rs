@@ -111,11 +111,16 @@ impl JointConstraint {
 /// awake and dynamic, prepared for sub-steps `h` long. A joint whose bodies
 /// are all asleep or immovable is left out: nothing in it moves, and its
 /// impulses stay on the component for when it wakes.
+///
+/// Each starts from last step's impulses when `warm_starting`, and from
+/// none when not, as a contact does; either way its sub-steps warm start
+/// it with what it has gathered so far in the step.
 pub fn prepare_joints(
     world: &World,
     bodies: &SolverBodies,
     ends: &[JointEnds],
     h: f32,
+    warm_starting: bool,
 ) -> Vec<JointConstraint> {
     let mut out = Vec::with_capacity(ends.len());
     for end in ends {
@@ -202,7 +207,11 @@ pub fn prepare_joints(
             reference,
             axis,
             spring,
-            impulses: active::active(&joint.kind, &joint.impulses, h),
+            impulses: if warm_starting {
+                active::active(&joint.kind, &joint.impulses, h)
+            } else {
+                JointImpulses3D::default()
+            },
         });
     }
     out
