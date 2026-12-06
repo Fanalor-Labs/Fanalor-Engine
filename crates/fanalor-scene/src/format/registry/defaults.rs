@@ -169,6 +169,9 @@ impl ComponentRegistry {
             .register::<crate::UiHidden>(crate::UiHidden::NAME)
             .with_template();
         registry
+            .register_with_refs::<crate::UiFollow>(crate::UiFollow::NAME)
+            .with_template();
+        registry
             .register::<crate::UiOwnStyle>(crate::UiOwnStyle::NAME)
             .with_template();
         registry

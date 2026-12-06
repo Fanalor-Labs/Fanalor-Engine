@@ -2,6 +2,7 @@
 //! sees — the twin of [`Camera2D`](crate::Camera2D).
 
 mod projection;
+pub mod viewport;
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::render3d::{Exposure3D, Look3D, Tonemap, View3D};
@@ -9,6 +10,7 @@ use fanalor_render::render3d::{Exposure3D, Look3D, Tonemap, View3D};
 use crate::camera::Viewport;
 
 pub use projection::Projection3D;
+pub use viewport::Ray3D;
 
 /// A 3D camera authored into the scene, looking down its entity's −Z.
 ///

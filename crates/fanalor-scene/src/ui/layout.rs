@@ -40,6 +40,9 @@ pub struct UiLayout {
     content: FastMap<Entity, Rect>,
     /// The screen it was laid out on.
     screen: Rect,
+    /// Each [`UiFollow`](super::UiFollow)er's point, `None` while it is
+    /// taken off the screen.
+    follows: FastMap<Entity, Option<Vec2>>,
 }
 
 impl UiLayout {
@@ -54,6 +57,12 @@ impl UiLayout {
             screen,
             ..Self::default()
         };
+        for (entity, follow) in world.query::<super::UiFollow>() {
+            if world.get::<UiRect>(entity).is_some() {
+                let point = super::follow::point(world, follow, screen);
+                layout.follows.insert(entity, point);
+            }
+        }
         for (entity, _) in world.query::<UiRect>() {
             // Placed already, by its stack: something was laid out under
             // an element only when nothing above it is hidden, so there is
@@ -62,7 +71,7 @@ impl UiLayout {
                 continue;
             }
             // A hidden element and all under it are not laid out at all.
-            if super::hidden::is_hidden(world, entity) {
+            if super::hidden::is_hidden(world, entity) || layout.follow_hidden(world, entity) {
                 continue;
             }
             layout.resolve(world, entity, screen);
@@ -97,15 +106,24 @@ impl UiLayout {
             let Some(rect) = world.get::<UiRect>(link) else {
                 continue;
             };
-            let placed = match parent {
-                Some((above, outer)) => {
+            let follows = self.follows.get(&link).copied().flatten();
+            let placed = match (follows, parent) {
+                // Laid out on its point, whatever is above it; still under
+                // what masks its parent.
+                (Some(point), parent) => Placed {
+                    rect: rect.resolve(Rect::new(point, point)),
+                    depth: parent.map_or(0, |(_, outer)| outer.depth + 1),
+                    clip: parent.and_then(|(_, outer)| outer.clip),
+                    scroll: None,
+                },
+                (None, Some((above, outer))) => {
                     let inside = Inside::of(world, above, outer);
                     match self.stacked(world, above, &inside, link) {
                         Some(placed) => placed,
                         None => inside.place(rect.resolve(outer.rect)),
                     }
                 }
-                None => Placed {
+                (None, None) => Placed {
                     rect: rect.resolve(screen),
                     depth: 0,
                     clip: None,
@@ -143,6 +161,16 @@ impl UiLayout {
             }
         }
         found
+    }
+
+    /// Whether `entity`, or an element above it, follows a target that is
+    /// off the screen.
+    fn follow_hidden(&self, world: &World, entity: Entity) -> bool {
+        if self.follows.is_empty() {
+            return false;
+        }
+        let gone = |e: &Entity| matches!(self.follows.get(e), Some(None));
+        gone(&entity) || hierarchy::ancestors(world, entity).iter().any(gone)
     }
 
     fn record(&mut self, entity: Entity, placed: Placed) {
