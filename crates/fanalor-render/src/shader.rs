@@ -30,6 +30,8 @@ pub const SURFACE_3D: &str = concat!(
     "\n",
     include_str!("shaders/surface3d.wgsl"),
     "\n",
+    include_str!("shaders/surface3d_id.wgsl"),
+    "\n",
     include_str!("shaders/skin3d.wgsl"),
     "\n",
     include_str!("shaders/surface3d_light.wgsl"),

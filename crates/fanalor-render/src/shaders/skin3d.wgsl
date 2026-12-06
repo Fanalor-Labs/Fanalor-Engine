@@ -1,8 +1,9 @@
 // Skinning (stage 155): a skinned mesh's vertex carried by up to four of
 // its skin's joints before the instance places it. It follows
-// surface3d.wgsl (`VertexIn`, `InstanceIn`, `vertex_out`, `id_out`) in the
-// composed prelude; `render3d::skin::reference` is the same blend on the
-// CPU, and the two must agree.
+// surface3d.wgsl (`VertexIn`, `InstanceIn`, `vertex_out`) and
+// surface3d_id.wgsl (`id_out`) in the composed prelude;
+// `render3d::skin::reference` is the same blend on the CPU, and the two
+// must agree.
 //
 // The palette is a uniform array, not a storage buffer, so it runs on
 // WebGL2: 256 joints of three `vec4`s, 12 KiB of WebGL2's 16 KiB block.
