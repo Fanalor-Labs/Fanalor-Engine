@@ -21,7 +21,7 @@ use std::sync::Mutex;
 use fanalor_ecs::{Entity, World};
 
 use super::link::HierarchyError;
-use super::walk::{ancestors, children_of, parent_of};
+use super::walk::{ancestors, children_of, parent_of, MAX_DEPTH};
 use crate::scene_id::SceneId;
 use crate::transform::Transform2D;
 use crate::transform3d::Transform3D;
@@ -83,14 +83,26 @@ impl Dimension {
 ///
 /// One carrying both (a broken file, warned at load) answers 2D, as
 /// interest placement does (stage 134). Free for an entity with its own
-/// transform; the walk up is only for one without.
+/// transform; the walk up is only for one without, and allocates nothing
+/// — it runs for every sounding source every frame. It gives up after
+/// [`MAX_DEPTH`] parents, as [`ancestors`] does, so a cycle in a
+/// hand-edited file ends it: a chain with no transform in that many
+/// parents answers `None`.
 pub fn placed_in(world: &World, entity: Entity) -> Option<Dimension> {
     let first = |at: Entity| {
         [Dimension::D2, Dimension::D3]
             .into_iter()
             .find(|dimension| dimension.is_on(world, at))
     };
-    first(entity).or_else(|| ancestors(world, entity).into_iter().find_map(first))
+    let mut at = entity;
+    for _ in 0..=MAX_DEPTH {
+        if let Some(dimension) = first(at) {
+            return Some(dimension);
+        }
+        at = parent_of(world, at)?;
+    }
+    log::warn!("parent chain above {entity:?} is a cycle or deeper than {MAX_DEPTH}");
+    None
 }
 
 /// What a loaded world holds against the rule.
