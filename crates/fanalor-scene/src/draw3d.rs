@@ -53,6 +53,7 @@ use fanalor_render::render3d::{
     Aabb3, Instance3D, JointPalette3D, Mesh3D, View3D, Winding, MAX_CASCADES,
 };
 
+use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
 
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
@@ -224,8 +225,12 @@ impl DrawList3D {
             target,
         } = stores;
         let hidden = target.zip(images);
+        // Where the frame draws them, between ticks when interpolated:
+        // composed once for the meshes and the sprites.
+        let transforms = WorldTransforms3D::drawn(world);
         cull::gather(
             world,
+            &transforms,
             meshes,
             (materials, hidden),
             &mut self.candidates,
@@ -238,6 +243,7 @@ impl DrawList3D {
         );
         sprites::gather(
             world,
+            &transforms,
             view,
             meshes,
             &sprites::SpriteInputs {

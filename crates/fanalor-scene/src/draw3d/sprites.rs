@@ -38,14 +38,15 @@ struct Picture {
     uv: (Vec2, Vec2),
 }
 
-/// Appends a candidate for every sprite of `world` to `out`, placed for
-/// `view`. A sprite whose image is not loaded yet is left out this frame
+/// Appends a candidate for every sprite of `world` to `out`, placed by
+/// `transforms` (the world's drawn ones) and turned for `view`. A sprite whose image is not loaded yet is left out this frame
 /// (the frame's resolve loads it); one with a pixel size that draws
 /// nothing, or a transform that is not finite, is left out and warned
 /// about once per entity in `warned`, as is a frame past its atlas's last
 /// (drawn as the placeholder).
 pub(super) fn gather(
     world: &World,
+    transforms: &WorldTransforms3D,
     view: &View3D,
     meshes: &mut Meshes,
     inputs: &SpriteInputs<'_>,
@@ -60,7 +61,6 @@ pub(super) fn gather(
     let Some(bounds) = meshes.bounds(plane.handle) else {
         return;
     };
-    let transforms = WorldTransforms3D::drawn(world);
     for (entity, sprite) in world.query::<Sprite3D>() {
         let Some(pixel_size) = sprite.usable_pixel_size() else {
             if warned.insert(entity) {

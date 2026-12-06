@@ -70,12 +70,14 @@ pub(super) struct Candidate {
 /// (loaded before the frame: see the frame's material resolve); one that
 /// is not loaded, will not draw or is not a surface material draws as the
 /// default, the last two warned about once per entity in
-/// `warned_materials`. A skinned one is posed by `skins`' rules
-/// ([`Posing`]), its palette made with the world's transforms. One whose
+/// `warned_materials`. Each is placed by `transforms`, the world's drawn
+/// ones — between ticks, when interpolated. A skinned one is posed by
+/// `skins`' rules ([`Posing`]), its palette made with them. One whose
 /// material samples `hidden` — the render texture the camera draws into,
 /// found through its images — is left out.
 pub(super) fn gather(
     world: &World,
+    transforms: &WorldTransforms3D,
     meshes: &mut Meshes,
     (materials, hidden): (Option<&Materials>, Hidden<'_>),
     out: &mut Vec<Candidate>,
@@ -87,9 +89,7 @@ pub(super) fn gather(
     ),
 ) {
     out.clear();
-    // Where the frame draws them: between ticks, when interpolated.
-    let transforms = WorldTransforms3D::drawn(world);
-    let mut posing = Posing::new(world, &transforms, skins.0, skins.1);
+    let mut posing = Posing::new(world, transforms, skins.0, skins.1);
     for (entity, instance) in world.query::<MeshInstance3D>() {
         let (material, alpha, double_sided, shader) =
             surface_of(entity, instance, materials, warned_materials);
