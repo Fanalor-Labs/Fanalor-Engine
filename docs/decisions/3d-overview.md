@@ -56,7 +56,9 @@ see *A 3D transform travels as its smallest three, and a 3D shot is
 rewound with its compound* under Decisions; stage 157 — "2.5D
 bridges" (`Sprite3D`, 2D on a 3D surface, `UiFollow`), see *A 3D sprite is
 a quad through a generated surface; 2D reaches 3D by render textures and a
-followed rect* under Decisions. Everything else below is still a plan. Each stage that lands writes
+followed rect* under Decisions; stage 158 — "3D
+audio", see *A sound is heard by the listener of its own dimension* under
+Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -911,14 +913,22 @@ own dimension.
 
 ## 3D audio
 
-`AudioSource` and `AudioListener` stay one component each. A source is
-spatialised against the listener of its own dimension: a 2D source by
-today's pan in the plane, a 3D source by `fanalor_audio::spatial3d` —
-distance attenuation by the same curve, an equal-power pan from the source's
-direction in the listener's frame (its world `Transform3D`: right is +X,
-forward −Z). With no listener of its dimension a source plays unpositioned,
-as today with none at all. Head-related filtering and Doppler are **Not
-yet** (Godot and Unity both ship plain panning as the default).
+**Built (stage 158)**, decision 158. `AudioSource` and `AudioListener`
+stay one component each. A source is spatialised against the listener of
+its own dimension: a 2D source by today's pan in the plane, a 3D source by
+`fanalor_audio::spatial3d` — distance attenuation by the same curve, an
+equal-power pan from the source's direction in the listener's frame (its
+world `Transform3D`: right is +X, forward −Z; the unit direction's x, so a
+source behind is panned by its side, not flipped). A source's dimension is
+its nearest transform at or above it (`hierarchy::placed_in`); with no
+listener of its dimension it plays unpositioned, as today with none at
+all — a 2D source ignores a 3D listener and the reverse. A source or a
+listener with no transform at or above it is 2D, at the origin, as
+before. Both ends are
+heard at their ticked pose, as 2D's since stage 150. The 3D view marks a
+listener with an ear icon and draws a selected one's facing; a source's
+range sphere was stage 147's. Head-related filtering and Doppler are
+**Not yet** (Godot and Unity both ship plain panning as the default).
 
 ## WebGL2 is the floor
 

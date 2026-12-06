@@ -6,6 +6,7 @@ Same problem, same rule: read the source, not a tutorial.
 | --- | --- |
 | Frame | `Context::run` is gone; `Context::run_ui(input, \|ui\|)` hands out a root `Ui` |
 | Glyph coverage | `FontsView::has_glyphs` / `Font::has_glyph` compare *faces*: every glyph in the face holding the replacement character reads as missing (`▶`, `⬛`, `💧` in the defaults). Read the fonts' character maps instead (`FontDefinitions::default().font_data`, `fontdue::Font::lookup_glyph_index`) |
+| Icon glyphs | The 3D view's icons (`☀ 💡 📷 🔊 👂`) are each in both default emoji faces, `NotoEmoji-Regular` and `emoji-icon-font` (checked against their `cmap` tables in `epaint_default_fonts` 0.35); `👁` (U+1F441) is only in `emoji-icon-font` |
 | Panels | `SidePanel` and `TopBottomPanel` are merged into `Panel::{left,right,top,bottom}` |
 | Panel host | `Panel::show` and `CentralPanel::show` take a `&mut Ui`, not a `&Context` |
 | Panel size | `default_size`, not `default_width` / `default_height` |

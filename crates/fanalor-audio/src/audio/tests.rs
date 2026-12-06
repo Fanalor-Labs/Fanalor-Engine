@@ -1,6 +1,9 @@
 use super::*;
 use crate::effect::{EffectDesc, Param};
 use crate::layout::BusSettings;
+use crate::params::PlayParams;
+use crate::ramp::Curve;
+use crate::voice::SMOOTHING;
 
 #[test]
 fn a_silent_audio_accepts_everything() {
