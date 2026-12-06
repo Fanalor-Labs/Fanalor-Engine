@@ -17,11 +17,26 @@
 //!
 //! The levels are symmetric about zero (−16 383 to 16 383, 15 bits), so a
 //! zero component is exactly zero and the identity, or a turn about one
-//! axis, has no error in its other components. A level is 1/√2 ÷ 16 383 ≈
-//! 4.3 × 10⁻⁵; rounded to the nearest, each component is off by at most half
-//! of that — and the largest, rebuilt from them, carries their error too —
-//! so the decoded rotation is off by under 1.5 × 10⁻⁴ rad (0.0085°; the
-//! sweep in `tests.rs` measures 1.38 × 10⁻⁴ at its worst).
+//! axis, has no error in its other components.
+//!
+//! **The error**: ≤ 1.5 × 10⁻⁴ rad (0.0086°); worst found 1.498 × 10⁻⁴.
+//! A level is 1/√2 ÷ 16 383 ≈ 4.32 × 10⁻⁵. Rounded to the nearest, each
+//! kept component `aᵢ` is off by an `eᵢ` of at most half a level `h`, and the
+//! largest `d`, rebuilt from them, by `Σ aᵢ eᵢ / d` to first order — at
+//! most `3h`, since no `aᵢ` passes `d`. The error vector is then at most
+//! `h√(3 + 9)` long and the angle twice that: √12 levels ≈ 1.4951 × 10⁻⁴
+//! rad, reached where all four components are ½ and the three kept are
+//! each half a level off the same way. The worst found,
+//! 1.4980 × 10⁻⁴ at `(0.49995548, 0.49995548, 0.49969652, 0.50039226)`
+//! (pinned in `tests.rs`), passes that by 0.2 %: not the second-order
+//! terms (a few 10⁻⁵ of it) but `f32`. Encoding normalises and scales to
+//! levels in `f32`, so a component within about a thousandth of a level
+//! of a half can be rounded to the farther level (there, 11 583.4989
+//! levels exactly, rounded to 11 584), and decoding adds about 10⁻⁷ rad.
+//! A crude bound on that rounding allows a few tenths of a percent more,
+//! so 1.5 × 10⁻⁴ is measured, not proven: nudging that worst case's
+//! components by a few hundred ulps each, three million times, found
+//! nothing past 1.499 × 10⁻⁴.
 
 use std::fmt;
 

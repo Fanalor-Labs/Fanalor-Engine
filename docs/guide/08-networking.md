@@ -187,8 +187,9 @@ Everything above works the same for a 3D game, with the 3D types.
 `Transform3D` is replicated already, as `Transform2D` is. It travels
 compressed: the position as three floats, the rotation in 6 bytes, the
 scale as one float when it is the same on every axis. That is 23 bytes
-where the plain value took 40. A rotation comes back within 0.0085° of the
-one sent, finer than anything a player can see. A rotation that did not
+where the plain value took 40. A rotation comes back within
+1.5 × 10⁻⁴ rad (0.0086°; the worst found is 1.498 × 10⁻⁴) of the one
+sent, finer than anything a player can see. A rotation that did not
 change is not sent again, so an idle crowd costs nothing. A component of
 your own can travel in a smaller form of your choosing too:
 `registry.replicate_as::<Health, HealthByte>()` sends a `HealthByte` made

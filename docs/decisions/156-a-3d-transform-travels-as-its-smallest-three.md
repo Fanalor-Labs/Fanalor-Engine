@@ -49,11 +49,17 @@ one function in each physics crate.
     dropped, a tie goes to the lower index, and `±0.0` are one level. So
     `q` and `−q` encode to the same bytes, and a solver handing back the
     same turn with the opposite sign is not resent.
-  - **Measured**: at most **1.38 × 10⁻⁴ rad** (0.0079°), the worst over a
-    million random quaternions and a 64³ axis–angle grid, at
-    `(−0.498, 0.520, −0.496, −0.484)`. That is under the spec's
-    1.5 × 10⁻⁴. The overview's earlier figure of 1.48 × 10⁻⁴ was an
-    estimate; this one is measured.
+  - **Error**: ≤ 1.5 × 10⁻⁴ rad (0.0086°); worst found 1.498 × 10⁻⁴.
+    To first order the worst is √12 levels, 1.4951 × 10⁻⁴, where all
+    four components are ½ and the three sent are each half a level off
+    the same way, so the rebuilt largest is off by three times as much.
+    `f32` rounding in the encoder can send a component a hair under a
+    half level to the farther one, which lifts the worst found, at
+    `(0.49995548, 0.49995548, 0.49969652, 0.50039226)`, to
+    1.4980 × 10⁻⁴: within the spec's 1.5 × 10⁻⁴, measured rather than
+    proven (`rotation.rs` gives the working). A random sweep and an
+    axis–angle grid peak at 1.38 × 10⁻⁴ and miss that corner, so the
+    test pins it.
   - 16 bits a component (7 bytes, under 10⁻⁴) was not worth a byte for a
     drawn pose.
 - **Scale**: one `f32` when the three axes are equal, as almost every
@@ -157,7 +163,7 @@ character 2 cm off the slope, and the server disagreed on every frame
 - **Gaffer On Games** packs the smallest three in 9 to 10 bits each,
   for a physics demo whose rotations are corrected every frame. Ours
   are drawn, and held while a player watches them, so 15 bits keeps a
-  turn steady at 0.008°.
+  turn steady within 0.0086°.
 - **Unity**: Netcode for GameObjects' `NetworkTransform` offers
   quaternion compression (smallest three) and half floats as options.
   Netcode for Entities quantises each ghost field.
@@ -182,7 +188,8 @@ character 2 cm off the slope, and the server disagreed on every frame
 ## Pinned by
 
 - `fanalor-scene` `transform3d/wire/tests.rs`:
-  - the sweep's worst rotation within 1.5 × 10⁻⁴ rad;
+  - the worst rotation, the sweep's and the √12-level corner's, within
+    1.5 × 10⁻⁴ rad;
   - near-equal quaternions and ties;
   - `q` and `−q` encode alike, ties and `±0` included;
   - the identity and bad input;

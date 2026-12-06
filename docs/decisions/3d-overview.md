@@ -838,9 +838,9 @@ retrofitted:
   per-type wire form any component can have. Its translation as three
   `f32`s; its rotation as the **smallest three** (Gaffer on Games'
   snapshot compression: drop the largest component, send its index in 2
-  bits and the others in 15 bits each — 6 bytes, **at most 1.5 × 10⁻⁴
-  rad** (0.0085°) of error, measured worst case **1.38 × 10⁻⁴** over a
-  million random quaternions and a 64³ axis–angle grid), canonicalised so
+  bits and the others in 15 bits each — 6 bytes, **≤ 1.5 × 10⁻⁴ rad**
+  (0.0086°) of error; worst found **1.498 × 10⁻⁴**, where all four
+  components are near ½), canonicalised so
   one rotation is one byte string and an unchanged entity is unchanged in
   the delta; its scale as one `f32` when uniform — 23 bytes where postcard
   took 40. Interpolated copies are inserted decoded, so a rotation rounds

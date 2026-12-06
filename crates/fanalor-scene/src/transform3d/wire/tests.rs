@@ -65,13 +65,25 @@ fn the_worst_rotation_a_sweep_finds_is_within_the_bound() {
             }
         }
     }
+    // And where the error peaks, which neither finds: all four components
+    // near ½, the three kept each half a level off the same way, so the
+    // largest, rebuilt from them, is off by three times as much (found at
+    // stage 156's review; see `rotation.rs` for the bound).
+    keep(Quat::from_xyzw(
+        0.49995548, 0.49995548, 0.49969652, 0.50039226,
+    ));
     log::info!(
         "worst smallest-three error {} rad at {:?}",
         worst.0,
         worst.1
     );
     assert!(worst.0 < BOUND, "{} rad at {:?}", worst.0, worst.1);
-    assert!(worst.0 > 1e-5, "a sweep this size finds the rounding");
+    assert!(
+        worst.0 > 1.49e-4,
+        "the sweep reaches the worst case, √12 levels: {} rad at {:?}",
+        worst.0,
+        worst.1
+    );
 }
 
 #[test]
