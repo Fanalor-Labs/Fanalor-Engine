@@ -299,8 +299,9 @@ whose walk bends the knee a quarter turn.
 Save the file again and every part follows: the meshes, materials and
 images swap their contents under the handles they had, so every instance
 drawing them draws the new ones, with nothing in the scene changed. A
-`.bin` beside a `.gltf` reloads the model too — under any name the file
-gives it, and even when it was missing at first. A save that fails a check
+`.bin` beside a `.gltf` reloads the model too — its meshes and its skins'
+inverse binds, under any name the file gives it, and even when it was
+missing at first. A save that fails a check
 keeps what was loaded and warns — an exporter's half-written file never
 turns a scene magenta. A primitive the new file no longer has draws the
 magenta cube. A material or image the new file dropped stays in its store

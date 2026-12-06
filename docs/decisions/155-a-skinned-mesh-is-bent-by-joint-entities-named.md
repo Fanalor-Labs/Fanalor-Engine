@@ -73,7 +73,11 @@ where a 3D mesh brings them in its file.
   inverse binds that are not `MAT4` floats, fewer than its joints or not
   finite, refuses the file. The outline stays JSON only; a model with a
   skinned node has its skins read with its buffers (`fanalor_gltf::skins`,
-  `fanalor_assets::read_skins`), as 154 reads its animations.
+  `fanalor_assets::read_skins`), as 154 reads its animations. The
+  buffers it named, read or missing, are recorded by the prefab store,
+  so saving one reads the model's prefab again as its import settings do
+  (`Prefabs::models_reading`), and hot reload goes on to swap its meshes
+  from the same buffer.
 - **The animator drives them** with stage 154's clips unchanged: the
   walker's `Walk` is a rotation track on `Import/Hip/Knee`.
 - **The editor**: the inspector's `Skin3D` section edits the root and

@@ -32,7 +32,7 @@ pub use asset::{ModelAsset, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks
 pub use import::{ModelColliders, ModelImport, MAX_IMPORT_BYTES};
 pub use label::ModelLabel;
 pub use outline::read_outline;
-pub use skins::read_skins;
+pub use skins::{read_skins, SkinsRead};
 
 use crate::handle::Handle;
 use crate::path::AssetPath;

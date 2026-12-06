@@ -51,7 +51,7 @@ pub use meshes::{BuiltinMesh, MeshPath, Meshes, ResolvedMesh};
 pub use models::{
     read_animations, read_outline, read_skins, AnimationLabel, AnimationsRead, ModelAsset,
     ModelColliders, ModelImport, ModelLabel, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks,
-    Models,
+    Models, SkinsRead,
 };
 pub use panoramas::Panoramas;
 pub use path::AssetPath;

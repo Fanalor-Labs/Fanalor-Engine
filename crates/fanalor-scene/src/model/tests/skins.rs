@@ -64,3 +64,52 @@ fn each_instance_of_a_skinned_model_binds_its_own_joints() {
     }
     assert_ne!(hips[0], hips[1], "each copy binds its own");
 }
+
+/// The walker written with its buffer beside it, `walker.bin`, not inside.
+fn write_walker_beside(root: &std::path::Path) -> GltfBuilder {
+    let mut builder = GltfBuilder::new();
+    builder.add_walker(None);
+    std::fs::create_dir_all(root.join("models")).expect("the folder");
+    std::fs::write(
+        root.join("models/walker.gltf"),
+        builder.to_gltf_with_buffer_uri("walker.bin"),
+    )
+    .expect("written");
+    builder
+}
+
+#[test]
+fn a_skinned_models_buffer_written_later_gives_its_prefab_the_skin() {
+    let root = scratch_root();
+    let builder = write_walker_beside(&root);
+    let path = fanalor_assets::AssetPath::new("models/walker.gltf").expect("valid");
+    let bin = fanalor_assets::AssetPath::new("models/walker.bin").expect("valid");
+
+    let mut prefabs = Prefabs::new(root.to_path_buf());
+    let handle = prefabs.load(&path);
+    let mut world = World::new();
+    prefab::spawn(
+        &mut world,
+        &registry(),
+        prefabs.get(handle),
+        Transform3D::default(),
+    )
+    .expect("spawns");
+    assert_eq!(world.query::<Skin3D>().count(), 0, "no buffer, no skin");
+    assert!(prefabs.models_reading(&bin).contains(&path), "watched for");
+
+    std::fs::write(root.join("models/walker.bin"), builder.bin()).expect("written");
+    let changed = prefabs.reload(&bin);
+    assert_eq!(
+        changed,
+        vec![path.clone()],
+        "the model the buffer is read by"
+    );
+    prefab::sync_sources(&mut world, &registry(), &mut prefabs, &changed);
+    assert_eq!(world.query::<Skin3D>().count(), 1, "the leg is skinned now");
+
+    // A buffer no model's prefab read reads nothing again.
+    let other = fanalor_assets::AssetPath::new("models/other.bin").expect("valid");
+    assert!(prefabs.reload(&other).is_empty());
+    assert!(prefabs.models_reading(&other).is_empty());
+}

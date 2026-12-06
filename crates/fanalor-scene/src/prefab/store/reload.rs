@@ -26,10 +26,46 @@ impl Prefabs {
     /// ([`load_scene`](Self::load_scene)) is read again as one too.
     ///
     /// A model's import settings (`crate.glb.import.ron`) read the model
-    /// again: they are part of what its prefab file is made from.
+    /// again: they are part of what its prefab file is made from. So does
+    /// a buffer it read ([`models_reading`](Self::models_reading)): its
+    /// skins' inverse binds are in it.
     pub fn reload(&mut self, path: &AssetPath) -> Vec<AssetPath> {
-        let model = fanalor_assets::ModelImport::model_of(path);
-        let path = model.as_ref().unwrap_or(path);
+        if let Some(model) = fanalor_assets::ModelImport::model_of(path) {
+            return self.reload_one(&model);
+        }
+        let models = self.models_reading(path);
+        if models.is_empty() {
+            return self.reload_one(path);
+        }
+        let mut changed = Vec::new();
+        for model in models {
+            for path in self.reload_one(&model) {
+                if !changed.contains(&path) {
+                    changed.push(path);
+                }
+            }
+        }
+        changed
+    }
+
+    /// Every model whose prefab read `path` beside it — a buffer its
+    /// skins are in, read or missing when it was read — by path, so the
+    /// order is the same every time. Empty for a file no model's prefab
+    /// read.
+    pub fn models_reading(&self, path: &AssetPath) -> Vec<AssetPath> {
+        let mut models: Vec<AssetPath> = self
+            .model_buffers
+            .iter()
+            .filter(|(_, buffers)| buffers.contains(path))
+            .map(|(model, _)| model.clone())
+            .collect();
+        models.sort_by(|a, b| a.as_str().cmp(b.as_str()));
+        models
+    }
+
+    /// `path` read again as a level and as a prefab, whichever it was
+    /// loaded as: [`reload`](Self::reload)'s answer for one file.
+    fn reload_one(&mut self, path: &AssetPath) -> Vec<AssetPath> {
         let scene = self.reload_scene(path);
         let mut changed = self.reload_prefab(path);
         if scene && changed.is_empty() {

@@ -11,7 +11,7 @@ impl Prefabs {
     /// prefab's [`MAX_PREFAB_BYTES`]; none for a scene's) or of another
     /// version. The only place this type touches the disk.
     pub(super) fn read(
-        &self,
+        &mut self,
         path: &AssetPath,
         limit: Option<u64>,
     ) -> Result<SceneFile, SceneError> {
@@ -50,8 +50,9 @@ impl Prefabs {
     /// not take every instance of the model out of the scene. Skins are
     /// read — with the buffers their inverse binds are in — only when a
     /// node is skinned; ones that will not read are said, and the meshes
-    /// drawn unbent.
-    fn read_model(&self, path: &AssetPath) -> Result<SceneFile, SceneError> {
+    /// drawn unbent. The buffers named, read or missing, are recorded, so
+    /// writing one reads the model again ([`Prefabs::models_reading`]).
+    fn read_model(&mut self, path: &AssetPath) -> Result<SceneFile, SceneError> {
         let invalid = |reason: String| {
             SceneError::Io(std::io::Error::new(std::io::ErrorKind::InvalidData, reason))
         };
@@ -65,7 +66,9 @@ impl Prefabs {
             ModelImport::default()
         });
         let skins = if outline.nodes.iter().any(|n| n.skin.is_some()) {
-            fanalor_assets::read_skins(&self.root, path, &self.model_limits).unwrap_or_else(|e| {
+            let read = fanalor_assets::read_skins(&self.root, path, &self.model_limits);
+            self.model_buffers.insert(path.clone(), read.dependencies);
+            read.result.unwrap_or_else(|e| {
                 log::warn!(
                     "{}: its skins will not read ({e}); its meshes are drawn unbent",
                     path.as_str()
@@ -73,6 +76,7 @@ impl Prefabs {
                 Vec::new()
             })
         } else {
+            self.model_buffers.remove(path);
             Vec::new()
         };
         crate::model::scene_file(path, &outline, &skins, &import, &self.registry)
