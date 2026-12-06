@@ -230,8 +230,7 @@ impl DrawList3D {
         // composed once for the meshes and the sprites.
         let transforms = WorldTransforms3D::drawn(world);
         cull::gather(
-            world,
-            &transforms,
+            (world, &transforms),
             meshes,
             (materials, hidden),
             &mut self.candidates,

@@ -76,8 +76,7 @@ pub(super) struct Candidate {
 /// material samples `hidden` — the render texture the camera draws into,
 /// found through its images — is left out.
 pub(super) fn gather(
-    world: &World,
-    transforms: &WorldTransforms3D,
+    (world, transforms): (&World, &WorldTransforms3D),
     meshes: &mut Meshes,
     (materials, hidden): (Option<&Materials>, Hidden<'_>),
     out: &mut Vec<Candidate>,
