@@ -1,11 +1,13 @@
 //! An element kept over an entity in the world: a name tag, a health bar.
 
+use std::collections::HashMap;
+
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
 use super::rect::Rect;
 use crate::camera::{CameraTarget, Viewport};
-use crate::format::{entity_with_id, SceneRefs};
+use crate::format::SceneRefs;
 use crate::scene_id::SceneId;
 use crate::{hierarchy, Camera2D, Camera3D, Transform3D};
 
@@ -67,19 +69,49 @@ impl SceneRefs for UiFollow {
     }
 }
 
+/// What every [`UiFollow`] of one layout resolves against, found once per
+/// layout rather than once per follower: the entities by identity.
+pub(crate) struct Follows {
+    /// Every entity by its [`SceneId`]: one pass, as
+    /// [`resolve_parents`](crate::hierarchy::resolve_parents) makes, not
+    /// a linear [`entity_with_id`](crate::format::entity_with_id) per
+    /// follower.
+    by_id: HashMap<SceneId, Entity>,
+}
+
+impl Follows {
+    /// What `world`'s followers resolve against this frame.
+    pub(crate) fn new(world: &World) -> Self {
+        Self { by_id: ids(world) }
+    }
+}
+
+/// Every entity of `world` by its [`SceneId`]; of two carrying one id,
+/// the first, as [`entity_with_id`](crate::format::entity_with_id) finds.
+fn ids(world: &World) -> HashMap<SceneId, Entity> {
+    let mut by_id = HashMap::new();
+    for (entity, id) in world.query::<SceneId>() {
+        by_id.entry(*id).or_insert(entity);
+    }
+    by_id
+}
+
 /// Where `follow` puts its element's parent point on `screen` (points), or
-/// `None` while it is taken off it.
-pub fn point(world: &World, follow: &UiFollow, screen: Rect) -> Option<Vec2> {
-    let target = entity_with_id(world, follow.target?)?;
+/// `None` while it is taken off it; its target found in `follows`.
+pub(crate) fn point(
+    world: &World,
+    follow: &UiFollow,
+    screen: Rect,
+    follows: &Follows,
+) -> Option<Vec2> {
+    let target = *follows.by_id.get(&follow.target?)?;
     let (at, inside) = if world.get::<Transform3D>(target).is_some() {
         let camera = screen_camera::<Camera3D>(world, |c| (c.active, c.priority))?;
-        let shot = viewport_rect(world.get::<Camera3D>(camera)?.viewport, screen);
-        let size = shot.size();
+        let lens = world.get::<Camera3D>(camera)?;
+        let shot = viewport_rect(lens.viewport, screen);
         let placement = hierarchy::drawn_matrix_3d(world, camera);
         let origin = hierarchy::drawn_matrix_3d(world, target).translation.into();
-        let local = world
-            .get::<Camera3D>(camera)?
-            .world_to_viewport(placement, size, origin)?;
+        let local = lens.world_to_viewport(placement, shot.size(), origin)?;
         (shot.min + local, shot)
     } else {
         let camera = screen_camera::<Camera2D>(world, |c| (c.active, c.priority))?;

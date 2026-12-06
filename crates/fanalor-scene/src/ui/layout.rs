@@ -57,10 +57,16 @@ impl UiLayout {
             screen,
             ..Self::default()
         };
-        for (entity, follow) in world.query::<super::UiFollow>() {
-            if world.get::<UiRect>(entity).is_some() {
-                let point = super::follow::point(world, follow, screen);
-                layout.follows.insert(entity, point);
+        if world
+            .components::<super::UiFollow>()
+            .is_some_and(|follows| !follows.is_empty())
+        {
+            let follows = super::follow::Follows::new(world);
+            for (entity, follow) in world.query::<super::UiFollow>() {
+                if world.get::<UiRect>(entity).is_some() {
+                    let point = super::follow::point(world, follow, screen, &follows);
+                    layout.follows.insert(entity, point);
+                }
             }
         }
         for (entity, _) in world.query::<UiRect>() {
