@@ -7,9 +7,11 @@ use gltf::Document;
 use crate::accessor::{read_floats, read_indices, read_joints, read_weights};
 use crate::budget::Budget;
 use crate::error::GltfError;
+use crate::flat_normals::flat_normals;
 use crate::limits::Limits;
 use crate::model::{Mesh, Primitive};
-use crate::tangents::{flat_normals, generate, normalize_or};
+use crate::tangents::generate;
+use crate::vec3::normalize_or;
 use crate::warnings::{Ignored, Warnings};
 
 pub(super) fn read_all(

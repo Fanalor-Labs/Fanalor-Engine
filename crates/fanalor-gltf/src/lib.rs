@@ -18,11 +18,13 @@
 mod accessor;
 mod budget;
 pub mod error;
+mod flat_normals;
 pub mod limits;
 pub mod model;
 mod parse;
 mod tangents;
 pub mod uri;
+mod vec3;
 mod warnings;
 
 pub use error::GltfError;
