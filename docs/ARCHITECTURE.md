@@ -355,6 +355,7 @@ its line here, in order.
 - [A 3D character is cast and slid as 2D's, and camera rigs aim at this frame's drawn pose (stage 152)](decisions/152-characters-and-rigs-in-3d.md)
 - [3D joints are 2D's solver with Jolt's angles, and a limit holds with its anchors (stage 153)](decisions/153-3d-joints-are-2ds-solver-with-3d-angles.md)
 - [A model's animations are clips read out of its file, a cubic curve cut into linear keys within a tolerance (stage 154)](decisions/154-a-models-animations-are-clips-read-out-of.md)
+- [A skinned mesh is bent by joint entities named by path, through a palette of 256 joints (stage 155)](decisions/155-a-skinned-mesh-is-bent-by-joint-entities-named.md)
 - [A 3D transform travels as its smallest three, and a 3D shot is rewound with its compound (stage 156)](decisions/156-a-3d-transform-travels-as-its-smallest-three.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)

@@ -22,12 +22,17 @@ pub const FLAT_COLOR: &str = concat!(
 );
 
 /// Standard surfaces, instanced and lit: glTF's metallic-roughness inputs
-/// through Filament's BRDF, under the frame's lights, fogged. See
+/// through Filament's BRDF, under the frame's lights, fogged — a skinned
+/// mesh's vertices posed by its joints first (`skin3d.wgsl`). See
 /// [`SurfaceBank`](crate::render3d::SurfaceBank).
 pub const SURFACE_3D: &str = concat!(
     include_str!("shaders/frame3d.wgsl"),
     "\n",
     include_str!("shaders/surface3d.wgsl"),
+    "\n",
+    include_str!("shaders/surface3d_id.wgsl"),
+    "\n",
+    include_str!("shaders/skin3d.wgsl"),
     "\n",
     include_str!("shaders/surface3d_light.wgsl"),
     "\n",

@@ -119,6 +119,7 @@ pub fn picture_in(
             material: draw.material,
             instances,
             winding: Winding::CounterClockwise,
+            skin: None,
         })
         .collect();
     let format = gpu.renderer.context().format();
@@ -140,6 +141,7 @@ pub fn picture_in(
         casters: fanalor_render::render3d::ShadowCasters3D::NONE,
         environment,
         overlay: fanalor_render::render3d::Overlay3D::NONE,
+        skins: &[],
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);

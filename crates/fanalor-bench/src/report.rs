@@ -62,6 +62,12 @@ pub struct BenchResult {
     pub stats: Option<Stats>,
     /// Why it was not measured — no GPU adapter, say. `None` when it was.
     pub skipped: Option<String>,
+    /// Why it ran but did not do the work it times — fewer characters
+    /// posed than it was built with, say. `None` when it did. A failure
+    /// fails the comparer's check ([`crate::compare`]). Absent from a
+    /// report written before failures were recorded.
+    #[serde(default)]
+    pub failed: Option<String>,
     /// How many runs this result is the best of.
     pub runs: usize,
     /// Across those runs, the slowest median over the fastest, minus one:
@@ -77,6 +83,7 @@ impl BenchResult {
             threshold_percent,
             stats: Some(stats),
             skipped: None,
+            failed: None,
             runs: 1,
             run_spread: None,
         }
@@ -93,6 +100,24 @@ impl BenchResult {
             threshold_percent,
             stats: None,
             skipped: Some(reason.into()),
+            failed: None,
+            runs: 1,
+            run_spread: None,
+        }
+    }
+
+    /// A result that ran but did not do the work it times, and why.
+    pub fn failed(
+        name: impl Into<String>,
+        threshold_percent: f64,
+        reason: impl Into<String>,
+    ) -> Self {
+        Self {
+            name: name.into(),
+            threshold_percent,
+            stats: None,
+            skipped: None,
+            failed: Some(reason.into()),
             runs: 1,
             run_spread: None,
         }
@@ -200,6 +225,7 @@ impl Report {
     /// clock — only ever adds time, so the fastest run is the closest to
     /// what the code costs. A benchmark measured in some runs and skipped
     /// in others keeps the measured ones; one skipped in all stays skipped.
+    /// One that failed in any run failed.
     pub fn best_of(reports: &[Report]) -> Result<Report, ReportError> {
         let first = reports.first().ok_or(ReportError::Empty)?;
         if let Some(other) = reports.iter().find(|r| r.machine != first.machine) {
@@ -242,6 +268,13 @@ impl Default for Report {
 fn combine(all: &[&BenchResult]) -> BenchResult {
     let measured: Vec<&BenchResult> = all.iter().copied().filter(|r| r.stats.is_some()).collect();
     let runs = all.iter().map(|r| r.runs).sum();
+    if let Some(failed) = all.iter().find(|r| r.failed.is_some()) {
+        return BenchResult {
+            runs,
+            run_spread: None,
+            ..(*failed).clone()
+        };
+    }
     let Some(best) = measured.iter().copied().min_by(|a, b| {
         a.median()
             .unwrap_or(0.0)

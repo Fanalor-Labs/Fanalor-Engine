@@ -37,6 +37,7 @@ fn spill(gpu: &mut Gpu, light: f32, exposure: Exposure3D) -> u8 {
         material: &unlit,
         instances: 0..1,
         winding: Winding::CounterClockwise,
+        skin: None,
     }];
     let format = gpu.renderer.context().format();
     let target = RenderTarget::new(&gpu.device, "bloom", format, SIZE, SIZE, Filter::Linear);
@@ -50,6 +51,7 @@ fn spill(gpu: &mut Gpu, light: f32, exposure: Exposure3D) -> u8 {
         casters: ShadowCasters3D::NONE,
         environment: None,
         overlay: fanalor_render::render3d::Overlay3D::NONE,
+        skins: &[],
     };
     let look = Look3D {
         tonemap: Tonemap::None,

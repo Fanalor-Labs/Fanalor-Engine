@@ -20,10 +20,12 @@ pub(super) type Key = (u64, u32, f32, u32, u32);
 /// and where it starts and ends in the keys.
 pub(super) type Run = (f32, usize, usize);
 
-/// The pipeline: the alpha class above the sides above the winding, so
-/// opaque sorts before masked before blended.
+/// The pipeline: the alpha class above the vertex layout (skinned or
+/// not) above the sides above the winding, so opaque sorts before masked
+/// before blended.
 fn pipeline(candidate: &Candidate) -> u32 {
-    (candidate.alpha as u32) << 3
+    (candidate.alpha as u32) << 4
+        | u32::from(candidate.skin.is_some()) << 3
         | u32::from(candidate.double_sided) << 2
         | candidate.winding as u32
 }
@@ -33,12 +35,14 @@ fn material(candidate: &Candidate) -> u32 {
     candidate.material.map_or(0, |m| m.index() + 1)
 }
 
-/// Which draw a candidate belongs to: pipeline, material, mesh.
-pub(super) fn draw_of(candidate: &Candidate) -> (u32, u32, u32) {
+/// Which draw a candidate belongs to: pipeline, material, mesh — and,
+/// skinned, its own palette, so no two skinned instances share a draw.
+pub(super) fn draw_of(candidate: &Candidate) -> (u32, u32, u32, u32) {
     (
         pipeline(candidate),
         material(candidate),
         candidate.mesh.index(),
+        candidate.skin.map_or(0, |s| s + 1),
     )
 }
 
@@ -46,8 +50,9 @@ pub(super) fn draw_of(candidate: &Candidate) -> (u32, u32, u32) {
 /// (16 bits) above the material's slot (32 bits).
 const PIPELINE_SHIFT: u32 = 48;
 
-/// Where the alpha class's bits start: above the sides and the winding.
-const CLASS_SHIFT: u32 = PIPELINE_SHIFT + 3;
+/// Where the alpha class's bits start: above the layout, the sides and
+/// the winding.
+const CLASS_SHIFT: u32 = PIPELINE_SHIFT + 4;
 
 /// An opaque or masked candidate's place in the order: its pipeline
 /// above its shader group above its material.
@@ -158,6 +163,7 @@ pub(super) fn group(
             material: head.material,
             instances: first..instances.len() as u32,
             winding: head.winding,
+            skin: head.skin,
         });
     }
 }

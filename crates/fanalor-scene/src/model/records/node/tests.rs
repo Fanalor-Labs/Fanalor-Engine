@@ -28,7 +28,7 @@ fn spawned(colliders: ModelColliders) -> World {
         ..ModelImport::default()
     };
     let registry = ComponentRegistry::with_defaults();
-    let file = super::super::super::scene_file(&model, &outline, &import, &registry)
+    let file = super::super::super::scene_file(&model, &outline, &[], &import, &registry)
         .expect("a scene file");
     let mut world = World::new();
     prefab::spawn(

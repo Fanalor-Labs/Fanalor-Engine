@@ -4,12 +4,14 @@
 use gltf::mesh::{Mode, Semantic};
 use gltf::Document;
 
-use crate::accessor::{read_floats, read_indices};
+use crate::accessor::{read_floats, read_indices, read_joints, read_weights};
 use crate::budget::Budget;
 use crate::error::GltfError;
+use crate::flat_normals::flat_normals;
 use crate::limits::Limits;
 use crate::model::{Mesh, Primitive};
-use crate::tangents::{flat_normals, generate, normalize_or};
+use crate::tangents::generate;
+use crate::vec3::normalize_or;
 use crate::warnings::{Ignored, Warnings};
 
 pub(super) fn read_all(
@@ -88,7 +90,9 @@ fn read_primitive(
         match semantic {
             Semantic::Colors(_) => warnings.note(Ignored::Colors),
             Semantic::TexCoords(set) if set > 0 => warnings.note(Ignored::ExtraTexCoords),
-            Semantic::Joints(_) | Semantic::Weights(_) => warnings.note(Ignored::Skins),
+            Semantic::Joints(set) | Semantic::Weights(set) if set > 0 => {
+                warnings.note(Ignored::ExtraInfluences);
+            }
             _ => {}
         }
     }
@@ -142,6 +146,21 @@ fn read_primitive(
     let tangents = match attribute(Semantic::Tangents, "TANGENT")? {
         Some(a) => Some(read_floats::<4>(&a, buffers, limits)?),
         None => None,
+    };
+
+    // A skin's influences come in pairs: joints without weights, or
+    // weights without joints, cannot be posed.
+    let (mut joints, mut weights) = match (
+        attribute(Semantic::Joints(0), "JOINTS_0")?,
+        attribute(Semantic::Weights(0), "WEIGHTS_0")?,
+    ) {
+        (Some(j), Some(w)) => (
+            read_joints(&j, buffers, limits)?,
+            read_weights(&w, buffers, limits)?,
+        ),
+        (None, None) => (Vec::new(), Vec::new()),
+        (Some(_), None) => return Err(refuse("it has JOINTS_0 and no WEIGHTS_0".to_owned())),
+        (None, Some(_)) => return Err(refuse("it has WEIGHTS_0 and no JOINTS_0".to_owned())),
     };
 
     let listed = match primitive.indices() {
@@ -200,7 +219,12 @@ fn read_primitive(
         // tangents the file gave no longer line up and are made again.
         None => {
             budget.vertices.take(indices.len())?;
-            let normals = flat_normals(&mut positions, &mut uvs, &mut indices);
+            let normals = flat_normals(
+                &mut positions,
+                &mut uvs,
+                &mut indices,
+                (&mut joints, &mut weights),
+            );
             let tangents = generate(&positions, &normals, &uvs, &indices);
             (normals, tangents)
         }
@@ -213,6 +237,8 @@ fn read_primitive(
         tangents,
         indices,
         material: primitive.material().index(),
+        joints,
+        weights,
     }))
 }
 

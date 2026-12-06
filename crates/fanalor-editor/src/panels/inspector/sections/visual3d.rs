@@ -1,15 +1,17 @@
 //! The sections of what an entity draws or lights in the 3D world: its
-//! mesh and the mesh's material file, a directional, point or spot light,
-//! an environment.
+//! mesh, its skin and the mesh's material file, a directional, point or
+//! spot light, an environment.
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
-use fanalor_scene::{DirectionalLight3D, Environment3D, MeshInstance3D, PointLight3D, SpotLight3D};
+use fanalor_scene::{
+    DirectionalLight3D, Environment3D, MeshInstance3D, PointLight3D, Skin3D, SpotLight3D,
+};
 
 use super::super::{
-    directional_light3d, environment3d, mesh_instance3d, mixed, point_light3d, spot_light3d,
-    surface_material,
+    directional_light3d, environment3d, mesh_instance3d, mixed, point_light3d, skin3d,
+    spot_light3d, surface_material,
 };
 use super::gate;
 use crate::editor::Editor;
@@ -37,6 +39,18 @@ pub(super) fn show(
         mixed::marker(ui, multi, &[MeshInstance3D::NAME]);
         claim = claim.or(mesh_instance3d::show(ui, instance, &root));
         material.clone_from(&instance.material);
+    }
+    let status = frame
+        .world
+        .get::<Skin3D>(entity)
+        .map(|skin| skin3d::SkinStatus::of(frame.world, entity, skin));
+    if let (Some(skin), Some(status)) = (
+        gate(frame.world.get_mut::<Skin3D>(entity), multi, Skin3D::NAME),
+        &status,
+    ) {
+        ui.separator();
+        mixed::marker(ui, multi, &[Skin3D::NAME]);
+        claim = claim.or(skin3d::show(ui, skin, status));
     }
     // The material's file, once the component is let go: its fields edit
     // the file every mesh naming it shares, and the preview draws through

@@ -5,14 +5,13 @@ use super::scene::IdScene3D;
 use crate::render3d::instance::Instance3D;
 use crate::render3d::instance_buffer::upload_instances;
 use crate::render3d::lighting::{FrameUniform3D, Lighting3D};
-use crate::render3d::surface::{
-    SurfaceBank, SurfaceKey, SurfaceLayouts, SurfacePass, SurfaceVertex,
-};
+use crate::render3d::skin::{bind_skin, vertex_of, JointPalettes3D};
+use crate::render3d::surface::{SurfaceBank, SurfaceKey, SurfaceLayouts, SurfacePass};
 use crate::render3d::{MeshDraw3D, View3D};
 
 /// One ID pass's buffers, kept from use to use: a frame uniform and its
 /// group (the shadow frame's layout), the instances and their ids (grown,
-/// never shrunk).
+/// never shrunk), and the skins' palettes.
 #[derive(Debug)]
 pub(super) struct IdBuffers {
     label: &'static str,
@@ -20,6 +19,8 @@ pub(super) struct IdBuffers {
     group: wgpu::BindGroup,
     instances: Option<wgpu::Buffer>,
     ids: Option<wgpu::Buffer>,
+    skin_layout: wgpu::BindGroupLayout,
+    palettes: JointPalettes3D,
 }
 
 impl IdBuffers {
@@ -45,6 +46,8 @@ impl IdBuffers {
             group,
             instances: None,
             ids: None,
+            skin_layout: layouts.skin.clone(),
+            palettes: JointPalettes3D::new(label),
         }
     }
 
@@ -69,6 +72,8 @@ impl IdBuffers {
             scene.instances,
         );
         upload_instances(self.label, device, queue, &mut self.ids, scene.ids);
+        self.palettes
+            .upload(device, queue, &self.skin_layout, scene.skins);
         bank.begin();
         for draw in scene.draws {
             bank.prepare(device, key(draw), draw.material.shader());
@@ -108,6 +113,9 @@ impl IdBuffers {
                 bound = Some(key);
             }
             pass.set_bind_group(1, draw.material.bind_group(), &[]);
+            if !bind_skin(pass, draw, &self.palettes, true) {
+                continue;
+            }
             pass.set_vertex_buffer(0, draw.mesh.vertices().slice(..));
             let (start, end) = (u64::from(range.start), u64::from(range.end));
             pass.set_vertex_buffer(1, instances.slice(start * stride..end * stride));
@@ -122,7 +130,7 @@ impl IdBuffers {
 fn key(draw: &MeshDraw3D<'_>) -> SurfaceKey {
     SurfaceKey {
         shader: draw.material.shader().revision(),
-        vertex: SurfaceVertex::Plain,
+        vertex: vertex_of(draw),
         alpha: draw.material.alpha(),
         double_sided: draw.material.double_sided(),
         winding: draw.winding,

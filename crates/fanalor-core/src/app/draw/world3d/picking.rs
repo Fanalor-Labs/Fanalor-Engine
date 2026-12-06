@@ -8,7 +8,7 @@ use std::collections::VecDeque;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Mat4, UVec2, Vec2};
 use fanalor_render::render3d::{
-    IdScene3D, Instance3D, MeshDraw3D, PickLost, PickPixels, PickWindow, View3D,
+    IdScene3D, Instance3D, JointPalette3D, MeshDraw3D, PickLost, PickPixels, PickWindow, View3D,
 };
 use fanalor_render::{RenderTarget, Renderer};
 
@@ -108,15 +108,16 @@ impl Picker3D {
 
     /// After the editor view's picture is drawn into `output` through
     /// `view` from `draws` over `instances` (each drawing the entity
-    /// beside it in `entities`): the outline of `selection` over it, and
-    /// the oldest pick waiting when none is in flight.
+    /// beside it in `entities`), the skinned bent by `skins`: the outline
+    /// of `selection` over it, and the oldest pick waiting when none is in
+    /// flight.
     pub fn after_view(
         &mut self,
         renderer: &mut Renderer,
         output: &RenderTarget,
         (view, time): (&View3D, f32),
         (instances, entities): (&[Instance3D], &[Entity]),
-        draws: &[MeshDraw3D<'_>],
+        (draws, skins): (&[MeshDraw3D<'_>], &[JointPalette3D]),
         selection: &Selection3D,
     ) {
         let outline_draws = outlined(
@@ -135,11 +136,18 @@ impl Picker3D {
                 ids: &self.outlined_ids,
                 draws: &outline_draws,
                 time,
+                skins,
             },
             &selection.outline,
         );
         let size = UVec2::new(output.width(), output.height());
-        self.send(renderer, size, (view, time), (instances, entities), draws);
+        self.send(
+            renderer,
+            size,
+            (view, time),
+            (instances, entities),
+            (draws, skins),
+        );
     }
 
     /// Draws the oldest pick waiting, through `view` at `size` pixels, when
@@ -151,7 +159,7 @@ impl Picker3D {
         size: UVec2,
         (view, time): (&View3D, f32),
         (instances, entities): (&[Instance3D], &[Entity]),
-        draws: &[MeshDraw3D<'_>],
+        (draws, skins): (&[MeshDraw3D<'_>], &[JointPalette3D]),
     ) {
         let view_projection = view.view_projection();
         self.last_view = Some(view_projection);
@@ -178,6 +186,7 @@ impl Picker3D {
                 ids: &self.ids,
                 draws,
                 time,
+                skins,
             };
             if gpu.pick(&scene, window, request.tag) {
                 self.queued.pop_front();

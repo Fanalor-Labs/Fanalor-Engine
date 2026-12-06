@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use fanalor_gltf::{ImageSource, Limits, Model, TextureRef};
-use fanalor_render::render3d::{AlphaMode, MeshData3D, UvTransform, Vertex3D};
+use fanalor_render::render3d::{AlphaMode, MeshData3D, SkinVertex3D, UvTransform, Vertex3D};
 
 use super::beside;
 use super::label::ModelLabel;
@@ -173,6 +173,14 @@ pub(crate) fn prepare(root: &Path, path: &AssetPath, limits: &Limits) -> Result<
                     })
                     .collect(),
                 indices: p.indices,
+                // Quantised to unorm16 summing to one; a vertex no joint
+                // holds stays rigid with the mesh.
+                skin: p
+                    .joints
+                    .iter()
+                    .zip(&p.weights)
+                    .map(|(&joints, &weights)| SkinVertex3D::new(joints, weights))
+                    .collect(),
             };
             if let Err(e) = data.check() {
                 return Err(refused(

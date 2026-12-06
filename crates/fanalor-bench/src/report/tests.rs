@@ -72,6 +72,27 @@ fn a_skip_in_one_run_keeps_the_others_measurement() {
 }
 
 #[test]
+fn a_failure_in_any_run_fails_the_best_of_them_and_reads_back() {
+    let runs = [
+        report(vec![BenchResult::measured("skin", 10.0, stats(50.0))]),
+        report(vec![BenchResult::failed("skin", 10.0, "posed 2 of 50")]),
+    ];
+    let best = Report::best_of(&runs).expect("combines");
+    let skin = best.get("skin").expect("kept");
+    assert_eq!(skin.failed.as_deref(), Some("posed 2 of 50"));
+    assert_eq!(skin.median(), None);
+    assert_eq!(skin.runs, 2);
+    let read = Report::from_json(&best.to_json()).expect("reads");
+    assert_eq!(read, best);
+    // A report written before failures were recorded reads as none.
+    let old = report(vec![BenchResult::measured("a", 10.0, stats(1.0))])
+        .to_json()
+        .replace("\"failed\": null,", "");
+    let read = Report::from_json(&old).expect("reads");
+    assert_eq!(read.results[0].failed, None);
+}
+
+#[test]
 fn reports_of_two_machines_do_not_combine() {
     let mut other = report(Vec::new());
     other.machine.cpus += 1;

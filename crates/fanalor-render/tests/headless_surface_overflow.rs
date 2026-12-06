@@ -52,12 +52,14 @@ fn a_mirror_rim_lit_from_behind_stays_finite_through_bloom_and_every_curve() {
             material: &mirror,
             instances: 0..1,
             winding: Winding::CounterClockwise,
+            skin: None,
         },
         MeshDraw3D {
             mesh: &ball,
             material: &glowing,
             instances: 1..2,
             winding: Winding::CounterClockwise,
+            skin: None,
         },
     ];
     let size = 64;
@@ -104,6 +106,7 @@ fn a_mirror_rim_lit_from_behind_stays_finite_through_bloom_and_every_curve() {
             casters: fanalor_render::render3d::ShadowCasters3D::NONE,
             environment: None,
             overlay: fanalor_render::render3d::Overlay3D::NONE,
+            skins: &[],
         };
         gpu.renderer
             .render_3d_into(&target, &scene, &look, Layer::EMPTY);

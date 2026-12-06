@@ -2,7 +2,7 @@
 
 use std::collections::HashSet;
 
-use fanalor_assets::fanalor_gltf::Outline;
+use fanalor_assets::fanalor_gltf::{Outline, Skin};
 use fanalor_assets::{AnimationLabel, AssetPath, ModelImport};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec3;
@@ -36,6 +36,12 @@ pub const IMPORT_NAME: &str = "Import";
 ///   and its camera ([`super::parts`]; their ranges and planes, in metres,
 ///   scaled by the import scale too). Each further primitive is a child
 ///   record at the identity carrying only its `MeshInstance3D`.
+/// - **A skinned node**'s primitives each carry a [`Skin3D`](crate::Skin3D)
+///   of `skins` — the file's, read with its buffers — whose root is the
+///   model's root and whose joints are their nodes' paths from it, as a
+///   clip names them (`Import/Hip/Knee`): each instance binds its own
+///   joints. A joint a path cannot reach (a sibling of the same name) is
+///   written by its name alone, held with the mesh, warned once.
 /// - **A mesh instance** names its primitive's sub-asset path
 ///   (`models/crate.glb#Mesh0/Primitive0`) and its material's
 ///   (`#Material1`) — or the import settings' material for that name.
@@ -49,18 +55,28 @@ pub const IMPORT_NAME: &str = "Import";
 pub fn scene_file(
     model: &AssetPath,
     outline: &Outline,
+    skins: &[Skin],
     import: &ModelImport,
     registry: &ComponentRegistry,
 ) -> Result<SceneFile, SceneError> {
+    let skinned = outline.nodes.iter().any(|n| n.skin.is_some());
     let mut build = Build {
         model,
         outline,
+        skins,
+        joint_paths: if skinned {
+            crate::keyframes::import::node_paths(outline)
+        } else {
+            Vec::new()
+        },
         import,
         world: World::new(),
         made: Vec::new(),
         ids: HashSet::new(),
         no_range: 0,
         cameras_fixed: 0,
+        joints_unnamed: 0,
+        skins_unread: 0,
     };
     let root = build.spawn(root_id(), model_name(model), Transform3D::default())?;
     if !outline.animations.is_empty() {
@@ -87,22 +103,23 @@ pub fn scene_file(
         .copied()
         .filter(|&n| n < outline.nodes.len())
         .collect();
-    // (node, its id, its parent's id): ids built a segment at a time.
-    let mut stack: Vec<(usize, SceneId, SceneId)> = Vec::new();
-    push_children(&mut stack, outline, &tops, import_id());
-    while let Some((index, id, parent)) = stack.pop() {
+    // (node, its id, its parent's id, its depth under the root): ids built a
+    // segment at a time. A top node is two down: the root, the import.
+    let mut stack: Vec<(usize, SceneId, SceneId, u32)> = Vec::new();
+    push_children(&mut stack, outline, &tops, import_id(), 2);
+    while let Some((index, id, parent, depth)) = stack.pop() {
         if std::mem::replace(&mut placed[index], true) {
             continue;
         }
         let node = &outline.nodes[index];
-        build.node(node, id, parent)?;
+        build.node(node, id, parent, depth)?;
         let children: Vec<usize> = node
             .children
             .iter()
             .copied()
             .filter(|&c| c < outline.nodes.len())
             .collect();
-        push_children(&mut stack, outline, &children, id);
+        push_children(&mut stack, outline, &children, id, depth + 1);
     }
     build.warn_once();
 
@@ -119,16 +136,17 @@ pub fn scene_file(
 }
 
 /// Pushes `children` of the record `parent` onto `stack`, last first so
-/// they pop in the file's order, each with its id.
+/// they pop in the file's order, each with its id and `depth`.
 fn push_children(
-    stack: &mut Vec<(usize, SceneId, SceneId)>,
+    stack: &mut Vec<(usize, SceneId, SceneId, u32)>,
     outline: &Outline,
     children: &[usize],
     parent: SceneId,
+    depth: u32,
 ) {
     let segments = sibling_segments(children.iter().map(|&c| outline.nodes[c].name.as_deref()));
     for (&child, segment) in children.iter().zip(segments).rev() {
-        stack.push((child, child_id(parent, &segment), parent));
+        stack.push((child, child_id(parent, &segment), parent, depth));
     }
 }
 

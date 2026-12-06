@@ -18,8 +18,9 @@ fn spawned_against(gltf: &str, want: &[(&str, Mat4)]) {
     let outline =
         fanalor_assets::fanalor_gltf::outline(gltf.as_bytes(), &Limits::DEFAULT).expect("outlined");
     let model = AssetPath::new("models/m.gltf").expect("valid");
-    let file = super::super::scene_file(&model, &outline, &ModelImport::default(), &registry())
-        .expect("a scene file");
+    let file =
+        super::super::scene_file(&model, &outline, &[], &ModelImport::default(), &registry())
+            .expect("a scene file");
     let mut world = fanalor_ecs::World::new();
     prefab::spawn(
         &mut world,

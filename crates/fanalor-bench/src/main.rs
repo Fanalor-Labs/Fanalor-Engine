@@ -96,6 +96,10 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<ExitCode, String> {
             println!("run {round} of {runs}");
         }
         let report = suite::run(&benches, &config, filter.as_deref(), |result| {
+            if let Some(why) = &result.failed {
+                println!("{:40} FAILED: {why}", result.name);
+                return;
+            }
             match (&result.stats, &result.skipped) {
                 (Some(stats), _) => println!(
                     "{:40} {:>12}  ± {:>4.1}%  ({} × {})",
@@ -161,7 +165,7 @@ fn compare_command(mut args: impl Iterator<Item = String>) -> Result<ExitCode, S
         println!("no regressions");
         Ok(ExitCode::SUCCESS)
     } else {
-        println!("regressed: {}", regressions.join(", "));
+        println!("regressed or failed: {}", regressions.join(", "));
         Ok(ExitCode::FAILURE)
     }
 }

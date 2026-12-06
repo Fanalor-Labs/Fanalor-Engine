@@ -38,6 +38,7 @@ fn an_empty_name_is_a_node_never_the_root() {
     let file = super::super::scene_file(
         &model_path(),
         &outline,
+        &[],
         &ModelImport::default(),
         &registry(),
     )
@@ -109,6 +110,7 @@ fn a_deep_tree_of_long_names_with_many_siblings_is_read_in_linear_time() {
     let file = super::super::scene_file(
         &model_path(),
         &outline,
+        &[],
         &ModelImport::default(),
         &registry(),
     )

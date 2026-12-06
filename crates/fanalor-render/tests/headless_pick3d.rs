@@ -50,6 +50,7 @@ fn draws<'a>(
             material,
             instances: start..end,
             winding: Winding::CounterClockwise,
+            skin: None,
         })
         .collect()
 }
@@ -77,6 +78,7 @@ fn a_pick_names_the_front_of_two_cubes_and_the_point_on_its_face() {
         ids: &ids,
         draws: &draws,
         time: 0.0,
+        skins: &[],
     };
     let centre = pick(&mut gpu, &scene, Vec2::new(32.4, 32.6));
     let (pixel, texel) = centre.nearest().expect("drawn");
@@ -104,6 +106,7 @@ fn a_pick_names_the_front_of_two_cubes_and_the_point_on_its_face() {
         ids: &[],
         draws: &empty_draws,
         time: 0.0,
+        skins: &[],
     };
     let nothing = pick(&mut gpu, &empty, Vec2::new(5.0, 5.0));
     assert!(nothing.texels.iter().all(|t| t.id == PICK_NONE));
@@ -142,12 +145,14 @@ fn a_masked_quad_is_picked_only_where_it_is_opaque() {
             material: &cut,
             instances: 0..1,
             winding: Winding::CounterClockwise,
+            skin: None,
         },
         MeshDraw3D {
             mesh: &cube_mesh,
             material: &white,
             instances: 1..2,
             winding: Winding::CounterClockwise,
+            skin: None,
         },
     ];
     let scene = IdScene3D {
@@ -156,6 +161,7 @@ fn a_masked_quad_is_picked_only_where_it_is_opaque() {
         ids: &ids,
         draws: &draws,
         time: 0.0,
+        skins: &[],
     };
     // The quad spans columns ~14–50; its left half is kept.
     let kept = pick(&mut gpu, &scene, Vec2::new(24.0, 32.0));
@@ -183,6 +189,7 @@ fn picture(
         casters: fanalor_render::render3d::ShadowCasters3D::NONE,
         environment: None,
         overlay: fanalor_render::render3d::Overlay3D::NONE,
+        skins: &[],
     };
     gpu.renderer.render_3d_into(
         target,
@@ -268,6 +275,7 @@ fn the_outline_of_the_rest_of_the_selection_shows_through_what_hides_it() {
             ids: &[Outline3D::OTHER],
             draws: &draws(&mesh, &material, &[(0, 1)]),
             time: 0.0,
+            skins: &[],
         },
         &Outline3D {
             primary: [0.0, 0.0, 1.0, 1.0],
@@ -337,6 +345,7 @@ fn the_outline_borders_the_selected_mesh_only() {
         casters: fanalor_render::render3d::ShadowCasters3D::NONE,
         environment: None,
         overlay: fanalor_render::render3d::Overlay3D::NONE,
+        skins: &[],
     };
     gpu.renderer.render_3d_into(
         &target,
@@ -358,6 +367,7 @@ fn the_outline_borders_the_selected_mesh_only() {
             ids: &ids,
             draws: &selected_draws,
             time: 0.0,
+            skins: &[],
         },
         &Outline3D {
             primary: [0.0, 0.0, 1.0, 1.0],

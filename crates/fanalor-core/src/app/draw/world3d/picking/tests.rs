@@ -72,7 +72,7 @@ fn hit(window: PickWindow, tag: u64) -> PickPixels {
 }
 
 fn send(picker: &mut Picker3D, gpu: &mut FakeGpu, entities: &[fanalor_ecs::Entity]) {
-    picker.send(gpu, SIZE, (&view(), 0.0), (&[], entities), &[]);
+    picker.send(gpu, SIZE, (&view(), 0.0), (&[], entities), (&[], &[]));
 }
 
 #[test]

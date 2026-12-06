@@ -1,7 +1,7 @@
 //! What an ID pass draws: the main pass's meshes, materials and instances,
 //! and an id for each instance.
 
-use crate::render3d::{Instance3D, MeshDraw3D, View3D};
+use crate::render3d::{Instance3D, JointPalette3D, MeshDraw3D, View3D};
 
 /// The input of an ID pass ([`PickPass3D`](super::PickPass3D),
 /// [`OutlinePass3D`](super::OutlinePass3D)): `draws` over `instances`, as
@@ -18,6 +18,8 @@ pub struct IdScene3D<'a> {
     pub ids: &'a [u32],
     /// The draws over them.
     pub draws: &'a [MeshDraw3D<'a>],
+    /// The skins' palettes the skinned draws name, as the main pass's.
+    pub skins: &'a [JointPalette3D],
     /// What a cut-out's `surface()` reads as `in.time`.
     pub time: f32,
 }

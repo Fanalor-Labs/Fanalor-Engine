@@ -4,8 +4,9 @@
 use super::super::grid::GridPipeline;
 use super::super::instance::Instance3D;
 use super::super::scene::Scene3D;
+use super::super::skin::{bind_skin, vertex_of, JointPalettes3D};
 use super::super::sky::SkyPipeline;
-use super::super::surface::{AlphaClass, SurfaceBank, SurfaceKey, SurfacePass, SurfaceVertex};
+use super::super::surface::{AlphaClass, SurfaceBank, SurfaceKey, SurfacePass};
 use super::super::MeshDraw3D;
 
 /// What is drawn between the opaque and masked draws and the blended:
@@ -32,13 +33,15 @@ impl Between<'_> {
 
 /// Records `scene`'s draws into `pass`, group 0 already bound, through
 /// `bank`'s pipelines (prepared for them) over `instances` (the scene's,
-/// uploaded; `None` when there are none) — `between` after the opaque and
-/// masked and before the blended.
+/// uploaded; `None` when there are none) — a skinned draw's palette from
+/// `palettes` (the scene's skins, uploaded) — `between` after the opaque
+/// and masked and before the blended.
 pub(super) fn draw_meshes(
     pass: &mut wgpu::RenderPass<'_>,
     bank: &SurfaceBank,
     scene: &Scene3D<'_>,
     instances: Option<&wgpu::Buffer>,
+    palettes: &JointPalettes3D,
     between: &Between<'_>,
 ) {
     // The sky goes in before the first blended draw: the draws are in
@@ -83,6 +86,9 @@ pub(super) fn draw_meshes(
             pass.set_bind_group(1, draw.material.bind_group(), &[]);
             bound_material = Some(draw.material);
         }
+        if !bind_skin(pass, draw, palettes, false) {
+            continue;
+        }
         pass.set_vertex_buffer(0, draw.mesh.vertices().slice(..));
         // Bound at the run's first instance rather than drawn with a
         // first instance: the same on every backend, WebGL2 included.
@@ -102,7 +108,7 @@ pub(super) fn draw_meshes(
 pub(super) fn key(draw: &MeshDraw3D<'_>) -> SurfaceKey {
     SurfaceKey {
         shader: draw.material.shader().revision(),
-        vertex: SurfaceVertex::Plain,
+        vertex: vertex_of(draw),
         alpha: draw.material.alpha(),
         double_sided: draw.material.double_sided(),
         winding: draw.winding,

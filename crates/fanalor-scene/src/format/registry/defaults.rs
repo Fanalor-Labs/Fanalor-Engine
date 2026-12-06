@@ -64,6 +64,9 @@ impl ComponentRegistry {
             .register::<crate::MeshInstance3D>(crate::MeshInstance3D::NAME)
             .with_template();
         registry
+            .register::<crate::Skin3D>(crate::Skin3D::NAME)
+            .with_template();
+        registry
             .register::<crate::DirectionalLight3D>(crate::DirectionalLight3D::NAME)
             .with_template();
         registry

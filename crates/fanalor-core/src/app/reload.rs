@@ -63,8 +63,14 @@ impl App {
             self.world3d.model_previews.file_changed(&path);
             // A prefab's instances take the edit, but for what they override.
             // A model is a prefab and its parts too: its meshes, materials
-            // and images are swapped in below as well.
-            let model = fanalor_assets::watch::is_model(path.as_str());
+            // and images are swapped in below as well — and so is a buffer
+            // a model's prefab read its skins from, which holds the
+            // meshes' vertices too.
+            let model = fanalor_assets::watch::is_model(path.as_str())
+                || self
+                    .prefabs
+                    .as_ref()
+                    .is_some_and(|prefabs| !prefabs.models_reading(&path).is_empty());
             if self.reload_prefab(&path) && !model {
                 continue;
             }

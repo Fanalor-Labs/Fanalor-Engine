@@ -11,7 +11,8 @@ impl DrawList3D {
     /// never a blended one) and may shadow its box
     /// ([`Cascade3D::may_shadow`](fanalor_render::render3d::Cascade3D::may_shadow)),
     /// seen by the view or not — grouped into a draw per pipeline,
-    /// material and mesh, as the opaque are. One in two cascades is drawn
+    /// material and mesh, as the opaque are — a skinned one alone, with
+    /// its palette in [`skins`](Self::skins). One in two cascades is drawn
     /// in both. `None` empties them. Call after
     /// [`rebuild`](Self::rebuild), whose candidates it reads.
     pub fn cast_shadows(&mut self, shadow: Option<&ShadowCascades3D>) {
@@ -33,7 +34,7 @@ impl DrawList3D {
                     .map(|(i, c)| (opaque_order(c), c.mesh.index(), i as u32)),
             );
             self.caster_keys.sort_unstable();
-            let mut run: Option<(u32, u32, u32)> = None;
+            let mut run: Option<(u32, u32, u32, u32)> = None;
             for &(_, _, i) in &self.caster_keys {
                 let candidate = &candidates[i as usize];
                 // Seen, it has its instance; out of view, it is made here.
@@ -52,6 +53,7 @@ impl DrawList3D {
                         material: candidate.material,
                         instances: start..start,
                         winding: candidate.winding,
+                        skin: candidate.skin,
                     });
                 }
                 self.casters.push(instance);

@@ -32,6 +32,7 @@ fn a_model_primitive_resolves_keeps_its_handle_when_replaced_and_goes_when_remov
             })
             .to_vec(),
         indices: vec![0, 1, 2],
+        skin: Vec::new(),
     };
     let handle = meshes.insert_file(&path, triangle(1.0)).expect("drawable");
     let resolved = meshes.resolve(&MeshPath::File(path.clone()));

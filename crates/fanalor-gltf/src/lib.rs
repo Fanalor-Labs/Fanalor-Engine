@@ -18,11 +18,13 @@
 mod accessor;
 mod budget;
 pub mod error;
+mod flat_normals;
 pub mod limits;
 pub mod model;
 mod parse;
 mod tangents;
 pub mod uri;
+mod vec3;
 mod warnings;
 
 pub use error::GltfError;
@@ -30,8 +32,8 @@ pub use limits::Limits;
 pub use model::{
     AlphaMode, Animation, AnimationFile, Camera, Channel, ChannelTarget, Image, ImageSource,
     Interpolation, Light, LightKind, Material, Mesh, MeshOutline, Model, Node, Outline, Primitive,
-    PrimitiveOutline, Projection, TextureRef, UvTransform,
+    PrimitiveOutline, Projection, Skin, TextureRef, UvTransform,
 };
 pub use parse::{
-    animations, glb_json_range, outline, parse, Fetch, GLB_HEAD_BYTES, READ_EXTENSIONS,
+    animations, glb_json_range, outline, parse, skins, Fetch, GLB_HEAD_BYTES, READ_EXTENSIONS,
 };

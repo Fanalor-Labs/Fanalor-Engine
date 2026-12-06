@@ -13,6 +13,10 @@ use gltf::accessor::{DataType, Dimensions};
 use crate::error::GltfError;
 use crate::limits::Limits;
 
+mod skin;
+
+pub(crate) use skin::{read_joints, read_mat4, read_weights};
+
 /// Elements of `N` floats: a float attribute, or an integer one turned
 /// into floats as glTF says (`normalized` integers to `0..=1` or
 /// `-1..=1`).
@@ -181,7 +185,9 @@ fn dimension_count(dimensions: Dimensions) -> Option<usize> {
         Dimensions::Vec2 => Some(2),
         Dimensions::Vec3 => Some(3),
         Dimensions::Vec4 => Some(4),
-        Dimensions::Mat2 | Dimensions::Mat3 | Dimensions::Mat4 => None,
+        // Of floats, a 4×4 has no column padding: sixteen in a row.
+        Dimensions::Mat4 => Some(16),
+        Dimensions::Mat2 | Dimensions::Mat3 => None,
     }
 }
 

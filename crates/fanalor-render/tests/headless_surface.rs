@@ -183,6 +183,7 @@ fn a_mirrored_wall_is_lit_as_the_unmirrored_one() {
         material: &material,
         instances: 0..1,
         winding: Instance3D::winding(&Affine3A::from_scale(Vec3::new(-1.0, 1.0, 1.0))),
+        skin: None,
     }];
     let format = gpu.renderer.context().format();
     let target = RenderTarget::new(&gpu.device, "m", format, SIZE, SIZE, Filter::Linear);
@@ -196,6 +197,7 @@ fn a_mirrored_wall_is_lit_as_the_unmirrored_one() {
         casters: fanalor_render::render3d::ShadowCasters3D::NONE,
         environment: None,
         overlay: fanalor_render::render3d::Overlay3D::NONE,
+        skins: &[],
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

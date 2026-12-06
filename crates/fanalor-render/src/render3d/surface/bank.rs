@@ -11,6 +11,7 @@ use super::shader::SurfaceShader;
 use crate::gpu_check::GpuCheck;
 
 mod id;
+mod layouts;
 mod shadow;
 
 /// The surface pipelines of one pass — the main pass into one colour
@@ -34,7 +35,9 @@ mod shadow;
 #[derive(Debug)]
 pub struct SurfaceBank {
     pass: SurfacePass,
-    layout: wgpu::PipelineLayout,
+    /// The pipeline layout of each [`SurfaceVertex`](super::SurfaceVertex),
+    /// by [`layouts::slot`].
+    layouts: [wgpu::PipelineLayout; 2],
     format: wgpu::TextureFormat,
     samples: u32,
     standard: Arc<SurfaceShader>,
@@ -65,14 +68,9 @@ impl SurfaceBank {
         format: wgpu::TextureFormat,
         samples: u32,
     ) -> Self {
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("surface-3d-layout"),
-            bind_group_layouts: &[Some(&layouts.frame), Some(&layouts.material)],
-            immediate_size: 0,
-        });
         Self {
             pass: SurfacePass::Main,
-            layout,
+            layouts: layouts::pipeline_layouts(device, "surface-3d", &layouts.frame, layouts),
             format,
             samples: samples.max(1),
             standard: SurfaceShader::standard(),
@@ -210,7 +208,7 @@ impl SurfaceBank {
         let create = || {
             build(
                 device,
-                &self.layout,
+                &self.layouts[layouts::slot(key.vertex)],
                 &module.module,
                 self.format,
                 self.samples,

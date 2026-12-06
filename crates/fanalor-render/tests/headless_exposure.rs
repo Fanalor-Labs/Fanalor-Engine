@@ -52,6 +52,7 @@ fn frame(
         material: &unlit,
         instances: 0..1,
         winding: Winding::CounterClockwise,
+        skin: None,
     }];
     let format = gpu.renderer.context().format();
     let target = RenderTarget::new(&gpu.device, "exposure", format, SIZE, SIZE, Filter::Linear);
@@ -65,6 +66,7 @@ fn frame(
         casters: ShadowCasters3D::NONE,
         environment: None,
         overlay: fanalor_render::render3d::Overlay3D::NONE,
+        skins: &[],
     };
     let look = Look3D {
         tonemap: Tonemap::None,

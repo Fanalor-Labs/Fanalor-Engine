@@ -28,7 +28,8 @@ use fanalor_assets::{AnimationLabel, AssetPath, ModelImport};
 use super::clip::AnimationClip;
 use crate::ron_store::Importer;
 
-use convert::{clip_of, node_paths};
+use convert::clip_of;
+pub(crate) use convert::node_paths;
 pub use convert::{CUBIC_TOLERANCE, MAX_KEYS, MAX_PIECES};
 
 /// Reads clips out of glTF models, keeping each file's until it changes.

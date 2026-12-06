@@ -7,12 +7,15 @@ mod material;
 mod mesh;
 mod node;
 mod outline;
+mod skin;
 
 pub use animation::{Animation, AnimationFile, Channel, ChannelTarget, Interpolation};
 pub use material::{AlphaMode, Material, TextureRef, UvTransform};
 pub use mesh::{Mesh, Primitive};
 pub use node::{Camera, Light, LightKind, Node, Projection};
 pub use outline::{MeshOutline, Outline, PrimitiveOutline};
+pub use skin::Skin;
+pub(crate) use skin::IDENTITY;
 
 /// One glTF file, read whole and checked.
 ///
@@ -36,6 +39,8 @@ pub struct Model {
     pub cameras: Vec<Camera>,
     /// The `KHR_lights_punctual` lights, in the file's order.
     pub lights: Vec<Light>,
+    /// The skins, in the file's order.
+    pub skins: Vec<Skin>,
     /// What the file holds that is ignored — `COLOR_0`, `TEXCOORD_1`, morph
     /// targets — one line per kind, however often it occurs.
     pub warnings: Vec<String>,

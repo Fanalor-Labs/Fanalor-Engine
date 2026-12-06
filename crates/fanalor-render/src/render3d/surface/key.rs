@@ -49,14 +49,34 @@ pub enum SurfacePass {
     Id,
 }
 
-/// What a surface pipeline's vertex stage reads. A mesh's own vertices
-/// and the instance's placement now; skinned meshes (155) are its later
-/// variant.
+/// What a surface pipeline's vertex stage reads: a mesh's own vertices
+/// and the instance's placement, and for a skinned mesh its joints too.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SurfaceVertex {
-    /// [`Vertex3D`] and [`Instance3D`].
+    /// [`Vertex3D`](crate::render3d::Vertex3D) and
+    /// [`Instance3D`](crate::render3d::Instance3D).
     #[default]
     Plain,
+    /// Those and the mesh's [`SkinVertex3D`](crate::render3d::SkinVertex3D)
+    /// stream, posed by a [`JointPalette3D`](crate::render3d::JointPalette3D)
+    /// bound in group 2 (stage 155): the `_skinned` vertex entries.
+    Skinned,
+}
+
+impl SurfaceVertex {
+    /// `pass`'s vertex entry point for this layout. Every pair is named, so
+    /// a pass added is a compile error here, not a missing entry point
+    /// when its pipeline is made.
+    pub(crate) fn entry(self, pass: SurfacePass) -> &'static str {
+        match (self, pass) {
+            (Self::Plain, SurfacePass::Main) => "vs_main",
+            (Self::Plain, SurfacePass::Shadow) => "vs_shadow",
+            (Self::Plain, SurfacePass::Id) => "vs_id",
+            (Self::Skinned, SurfacePass::Main) => "vs_main_skinned",
+            (Self::Skinned, SurfacePass::Shadow) => "vs_shadow_skinned",
+            (Self::Skinned, SurfacePass::Id) => "vs_id_skinned",
+        }
+    }
 }
 
 /// What picks a surface pipeline, within a bank made for one target
@@ -76,4 +96,29 @@ pub struct SurfaceKey {
     pub winding: Winding,
     /// The pass drawn for.
     pub pass: SurfacePass,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_layout_and_pass_names_a_vertex_entry_the_prelude_has() {
+        let mut names = Vec::new();
+        for vertex in [SurfaceVertex::Plain, SurfaceVertex::Skinned] {
+            for pass in [SurfacePass::Main, SurfacePass::Shadow, SurfacePass::Id] {
+                let name = vertex.entry(pass);
+                assert!(
+                    crate::shader::SURFACE_3D.contains(&format!("fn {name}(")),
+                    "{name} is not in the prelude"
+                );
+                assert!(!names.contains(&name), "{name} named twice");
+                names.push(name);
+            }
+        }
+        assert_eq!(
+            SurfaceVertex::Skinned.entry(SurfacePass::Id),
+            "vs_id_skinned"
+        );
+    }
 }

@@ -66,7 +66,7 @@ pub(super) struct Made {
 /// `Import/Body/Arm` — or `None` for one a path cannot reach: outside the
 /// scene's tree, under one that cannot be reached, named as a sibling is
 /// (a path would find the first), or with a `/` in its name.
-pub(super) fn node_paths(outline: &Outline) -> Vec<Option<String>> {
+pub(crate) fn node_paths(outline: &Outline) -> Vec<Option<String>> {
     let mut paths = vec![None; outline.nodes.len()];
     let mut stack: Vec<(Vec<usize>, String, Option<usize>)> =
         vec![(outline.roots.clone(), IMPORT_NAME.to_owned(), None)];

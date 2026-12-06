@@ -70,6 +70,7 @@ impl GltfBuilder {
                 list("images", &self.images),
                 list("nodes", &self.nodes),
                 list("animations", &self.animations),
+                list("skins", &self.skins),
                 list("extensionsUsed", &quoted(&self.used)),
                 list("extensionsRequired", &quoted(&self.required)),
             ]

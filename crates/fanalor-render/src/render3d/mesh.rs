@@ -4,15 +4,18 @@ use wgpu::util::DeviceExt;
 
 use super::bounds::Aabb3;
 use super::mesh_data::{MeshData3D, MeshDataError};
+use super::skin::SkinVertex3D;
 
 /// A mesh's vertex and `u32` index buffers, and its local bounds for
-/// culling. Made once per mesh and drawn by every instance of it.
+/// culling — and a skinned mesh's [`SkinVertex3D`] stream. Made once per
+/// mesh and drawn by every instance of it.
 #[derive(Debug)]
 pub struct Mesh3D {
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     index_count: u32,
     bounds: Aabb3,
+    skin: Option<wgpu::Buffer>,
 }
 
 impl Mesh3D {
@@ -40,12 +43,27 @@ impl Mesh3D {
             contents: bytemuck::cast_slice(&data.indices),
             usage: wgpu::BufferUsages::INDEX,
         });
+        // As the GPU blends it: a joint past a palette gives no weight.
+        let skin = data.is_skinned().then(|| {
+            let sanitized: Vec<SkinVertex3D> = data.skin.iter().map(|s| s.sanitized()).collect();
+            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents: bytemuck::cast_slice(&sanitized),
+                usage: wgpu::BufferUsages::VERTEX,
+            })
+        });
         Ok(Self {
             vertices,
             indices,
             index_count,
             bounds,
+            skin,
         })
+    }
+
+    /// The skin stream, of [`SkinVertex3D`]s, for a skinned mesh.
+    pub fn skin(&self) -> Option<&wgpu::Buffer> {
+        self.skin.as_ref()
     }
 
     /// The vertex buffer, of [`Vertex3D`](super::Vertex3D)s.
@@ -63,7 +81,8 @@ impl Mesh3D {
         self.index_count
     }
 
-    /// The box around it in its own space.
+    /// The box around it in its own space, at bind for a skinned mesh
+    /// ([`SkinBounds3D::posed`](super::SkinBounds3D::posed) poses it).
     pub fn bounds(&self) -> Aabb3 {
         self.bounds
     }
