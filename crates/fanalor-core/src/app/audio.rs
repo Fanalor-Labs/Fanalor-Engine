@@ -224,6 +224,8 @@ impl App {
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
+mod tests2d;
+#[cfg(test)]
 mod tests3d;
 #[cfg(test)]
 mod tests_mixed;
