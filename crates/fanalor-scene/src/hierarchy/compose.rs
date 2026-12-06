@@ -114,6 +114,17 @@ pub(crate) fn world_matrix<T: Local>(world: &World, entity: Entity) -> T::Matrix
 /// leave it alone.
 pub(crate) fn set_world<T: Local>(world: &mut World, entity: Entity, target: &T) -> bool {
     let parent = parent_matrix::<T>(world, entity);
+    set_world_under(world, entity, parent, target)
+}
+
+/// [`set_world`] against `parent`, the frame `entity` sits in — its
+/// ancestors' stored poses, or the poses they are drawn at.
+pub(crate) fn set_world_under<T: Local>(
+    world: &mut World,
+    entity: Entity,
+    parent: T::Matrix,
+    target: &T,
+) -> bool {
     if T::collapsed(&parent) {
         log::warn!("{entity:?} sits under a collapsed parent; leaving its transform alone");
         return false;

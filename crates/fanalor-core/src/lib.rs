@@ -61,8 +61,14 @@ pub use fanalor_physics2d::{
 // The 0.4 names, deprecated for 0.5 and gone in 0.6, as in `fanalor-physics2d`.
 #[allow(deprecated)]
 pub use fanalor_physics2d::{CollisionEvent, Contact, RayHit, Rewound, ShapeHit, Slide};
-// What `Tick::events_3d` hands a game, named without a second dependency.
-pub use fanalor_physics3d::CollisionEvent3D;
+// 3D the same way: what `Tick::events_3d` hands a game, what its 3D
+// queries and `move_and_slide` answer, and the camera's arm cast. The 3D
+// `move_and_slide` and `character` share 2D's names, so they are reached
+// through `physics3d`; the suffixed types and `query3d` are here too.
+pub use fanalor_physics3d as physics3d;
+pub use fanalor_physics3d::{
+    query3d, CollisionEvent3D, Contact3D, RayHit3D, ShapeHit3D, Slide3D, SpringArm,
+};
 pub use fanalor_replication as replication;
 
 // A game plays a sound through `Tick::audio` and has to be able to name what

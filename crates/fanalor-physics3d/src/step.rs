@@ -12,6 +12,7 @@ use crate::broad;
 use crate::cache::ImpulseCache;
 use crate::colliders::{Placed, ShapeCache};
 use crate::constraint::{prepare, ContactConstraint};
+use crate::continuous::{self, Predicted};
 use crate::integrate::{integrate_positions, integrate_velocities};
 use crate::narrow::{Contact3D, Narrow, PARALLEL_PAIRS};
 use crate::params::SolverParams;
@@ -119,22 +120,41 @@ pub fn step(
     let shared = jobs.is_some();
 
     let collide = fanalor_profile::scope("collide 3d");
-    let placed = state.shapes.place(world, meshes, margin);
+    let mut placed = state.shapes.place(world, meshes, margin);
     if params.sleep.enabled {
         state.sleep.wake_disturbed(world, &placed);
     } else {
         state.sleep.clear();
     }
+    // Asked once: nothing between here and the solve puts a body to sleep.
+    let any_asleep = state.sleep.any_asleep();
+    // After waking: a sleeper something disturbed may be fast.
+    let fast = if params.continuous {
+        let sleep = any_asleep.then_some(&state.sleep);
+        continuous::predict(world, &mut placed, sleep, gravity, dt)
+    } else {
+        Predicted::default()
+    };
     state.start_jobs(placed.len() >= broad::PARALLEL_COLLIDERS, shared);
     let pairs = broad::sweep(&placed, jobs.or(state.jobs.as_ref()));
     state.start_jobs(pairs.pairs.len() >= PARALLEL_PAIRS, shared);
     let pool = jobs.or(state.jobs.as_ref());
     let collided = state.narrow.collide(&placed, &pairs.pairs, margin, pool);
-    let contacts = collided.contacts;
+    let mut contacts = collided.contacts;
+    // A fast body's points further than the margin are about to happen,
+    // not touching: solved, never reported. Only a pair with a fast
+    // collider can hold one, so only those are looked at, and nothing is
+    // copied unless one is there.
+    let far: Vec<usize> = collided
+        .reaching
+        .iter()
+        .copied()
+        .filter(|&index| contacts[index].separation() > margin)
+        .collect();
     fanalor_profile::count("contacts 3d", contacts.len() as f64);
     // Sleep's bookkeeping only while something sleeps: an awake pile pays
     // nothing for it here.
-    let resting = if state.sleep.any_asleep() {
+    let resting = if any_asleep {
         let links: Vec<(Entity, Entity)> = contacts.iter().map(|c| (c.body_a, c.body_b)).collect();
         state.sleep.wake_on_new_contacts(&contacts);
         state.sleep.wake_islands(world, &links);
@@ -162,7 +182,7 @@ pub fn step(
             .collect();
         &only_awake
     };
-    let touching = sides(&contacts, &collided.sensors, &placed);
+    let touching = sides(reported(&contacts, &far), &collided.sensors, &placed);
     drop(collide);
 
     let _solve = fanalor_profile::scope("solve 3d");
@@ -218,6 +238,19 @@ pub fn step(
         .collect();
     bodies.scatter(world);
     state.constraints = constraints;
+    if !fast.is_empty() {
+        let _sweep = fanalor_profile::scope("sweep 3d");
+        // What a fast collider touched at the start is the contacts' to
+        // handle: its pairs are all among the reaching ones.
+        let touching_pairs: FastSet<(Entity, Entity)> = collided
+            .reaching
+            .iter()
+            .map(|&index| &contacts[index])
+            .filter(|contact| contact.separation() <= margin)
+            .map(|contact| (contact.a, contact.b))
+            .collect();
+        continuous::sweep_after(world, &placed, &fast, &touching_pairs);
+    }
     let solved_links: Vec<(Entity, Entity)> = solved.iter().map(|c| (c.body_a, c.body_b)).collect();
     state.sleep.settle(
         world,
@@ -229,14 +262,36 @@ pub fn step(
         },
         &params.sleep,
     );
+    if !far.is_empty() {
+        let mut skip = far.iter().copied().peekable();
+        let mut index = 0;
+        contacts.retain(|_| {
+            let keep = skip.next_if_eq(&index).is_none();
+            index += 1;
+            keep
+        });
+    }
     Stepped { contacts, touching }
+}
+
+/// `contacts` less the ones at `far` (indices, ascending): what a step
+/// reports.
+fn reported<'c>(
+    contacts: &'c [Contact3D],
+    far: &'c [usize],
+) -> impl Iterator<Item = &'c Contact3D> + 'c {
+    let mut skip = far.iter().copied().peekable();
+    contacts
+        .iter()
+        .enumerate()
+        .filter_map(move |(index, contact)| skip.next_if_eq(&index).is_none().then_some(contact))
 }
 
 /// The pairs of sides touching: a solid contact's two bodies, and a
 /// sensor overlap's — the sensor itself, the other's body unless it is a
 /// sensor too.
-fn sides(
-    contacts: &[Contact3D],
+fn sides<'c>(
+    contacts: impl Iterator<Item = &'c Contact3D>,
     sensors: &[(usize, usize)],
     placed: &[Placed],
 ) -> Vec<(Entity, Entity, bool)> {
@@ -248,7 +303,6 @@ fn sides(
         }
     };
     contacts
-        .iter()
         .map(|contact| (contact.body_a, contact.body_b, false))
         .chain(
             sensors

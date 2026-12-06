@@ -84,6 +84,12 @@ impl PhysicsWorld3D {
         self.steps
     }
 
+    /// Every collider's geometry as the last step built it: what a query
+    /// ([`crate::query3d`]) casts against between steps.
+    pub fn shapes(&self) -> &crate::colliders::ShapeCache {
+        &self.state.shapes
+    }
+
     /// Contact points currently warm-started. For tests and a debug panel.
     pub fn cached_points(&self) -> usize {
         self.state.impulses.len()

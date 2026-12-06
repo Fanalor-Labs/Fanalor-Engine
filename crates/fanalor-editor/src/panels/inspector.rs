@@ -13,6 +13,7 @@ mod camera3d_exposure;
 mod camera_rig;
 mod camera_view;
 mod character;
+mod character3d;
 mod collider;
 mod collider3d;
 mod collision;

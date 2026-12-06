@@ -167,9 +167,29 @@ fn a_parented_follower_lands_in_the_world_where_it_should() {
     resolve_parents(&mut world);
     update(&mut world, DT, 1.0, None);
     assert!(near(
-        super::world_position(&world, camera),
+        super::drawn_position(&world, camera),
         Vec2::new(4.0, 0.0)
     ));
+}
+
+#[test]
+fn a_camera_under_its_interpolated_target_is_drawn_where_it_was_put() {
+    use crate::physics_interpolation::TickPoses;
+    let mut world = World::new();
+    // The target ticked from x 0 to x 1 and is drawn halfway.
+    let player = placed(&mut world, Vec2::new(1.0, 0.0));
+    let mut poses = TickPoses::at(Transform2D::from_translation(Vec2::new(1.0, 0.0)));
+    poses.set_previous(Transform2D::default());
+    poses.set_drawn(Transform2D::from_translation(Vec2::new(0.5, 0.0)));
+    world.insert(player, poses);
+    let camera = rig(&mut world, player, CameraFollow2D::default());
+    set_parent(&mut world, camera, player).expect("a camera under its target");
+    resolve_parents(&mut world);
+    for _ in 0..3 {
+        update(&mut world, DT, 1.0, None);
+        let drawn = super::drawn_position(&world, camera);
+        assert!(near(drawn, Vec2::new(0.5, 0.0)), "drawn at {drawn}");
+    }
 }
 
 #[test]

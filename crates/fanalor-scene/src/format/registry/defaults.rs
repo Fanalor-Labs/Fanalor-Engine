@@ -81,6 +81,9 @@ impl ComponentRegistry {
             .register_with_refs::<crate::CameraFollow2D>(crate::CameraFollow2D::NAME)
             .with_template();
         registry
+            .register_with_refs::<crate::CameraFollow3D>(crate::CameraFollow3D::NAME)
+            .with_template();
+        registry
             .register::<crate::CameraShake>(crate::CameraShake::NAME)
             .with_template();
         registry
@@ -113,6 +116,9 @@ impl ComponentRegistry {
             .with_template();
         registry
             .register::<crate::CharacterBody2D>(crate::CharacterBody2D::NAME)
+            .with_template();
+        registry
+            .register::<crate::CharacterBody3D>(crate::CharacterBody3D::NAME)
             .with_template();
         // A mark for both dimensions, as `Sensor` is: drawn between its last
         // two ticks when the project interpolates.

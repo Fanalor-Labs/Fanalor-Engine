@@ -201,6 +201,7 @@ fn describe_says_which_name_entities_and_template_asks_only_for_known_names() {
             .unwrap_or_else(|| panic!("{name} is registered"))
     };
     assert!(info("Joint2D").has_refs && info("CameraFollow2D").has_refs);
+    assert!(info(crate::CameraFollow3D::NAME).has_refs);
     assert!(!info("Sprite2D").has_refs);
     assert!(registry.template("Physics").is_none());
     assert!(registry.template("Parent").is_none());

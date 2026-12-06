@@ -25,6 +25,11 @@ pub type RigidBody = crate::RigidBody2D;
 #[deprecated(since = "0.5.0", note = "renamed `Collider2D`; removed in 0.6")]
 pub type Collider = crate::Collider2D;
 
+/// Renamed [`CharacterContact2D`](crate::CharacterContact2D) in 0.5, when
+/// the 3D character's `CharacterContact3D` landed (stage 152).
+#[deprecated(since = "0.5.0", note = "renamed `CharacterContact2D`; removed in 0.6")]
+pub type CharacterContact = crate::CharacterContact2D;
+
 /// Renamed [`WorldTransforms2D`](crate::WorldTransforms2D) in 0.5.
 #[deprecated(since = "0.5.0", note = "renamed `WorldTransforms2D`; removed in 0.6")]
 pub type WorldTransforms = crate::WorldTransforms2D;

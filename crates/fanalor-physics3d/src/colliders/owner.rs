@@ -1,5 +1,8 @@
 //! Which body a collider moves with: the one on its entity, else the
-//! nearest one above it in the hierarchy.
+//! nearest one above it in the hierarchy. A `CharacterBody3D` is a body
+//! here too (stage 152): a model's colliders under a character are the
+//! character's, an obstacle to bodies the step moves and never to its own
+//! cast — static colliders of their own would block it.
 //!
 //! "With no other body between" (docs/decisions/3d-overview.md, "Bodies,
 //! children and compounds") holds by construction: a body is a root, so
@@ -9,16 +12,18 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::{self, MAX_DEPTH};
-use fanalor_scene::RigidBody3D;
+use fanalor_scene::{CharacterBody3D, RigidBody3D};
 
 /// The body `entity`'s collider joins: `entity` itself when it has a
-/// `RigidBody3D`, else its nearest ancestor that has one; `None` for a
-/// static collider. Walks at most [`MAX_DEPTH`] links, so a cycle in a
+/// `RigidBody3D` or a `CharacterBody3D`, else its nearest ancestor that
+/// has one; `None` for a static collider. Walks at most [`MAX_DEPTH`] links, so a cycle in a
 /// broken file ends.
 pub fn of(world: &World, entity: Entity) -> Option<Entity> {
     let mut cursor = entity;
     for _ in 0..=MAX_DEPTH {
-        if world.get::<RigidBody3D>(cursor).is_some() {
+        if world.get::<RigidBody3D>(cursor).is_some()
+            || world.get::<CharacterBody3D>(cursor).is_some()
+        {
             return Some(cursor);
         }
         cursor = hierarchy::parent_of(world, cursor)?;
@@ -55,5 +60,19 @@ mod tests {
         assert_eq!(of(&world, hand), Some(body), "two links up");
         assert_eq!(of(&world, wall), None, "static");
         assert_eq!(of(&world, level), None);
+    }
+
+    #[test]
+    fn a_collider_under_a_character_is_the_characters() {
+        let mut world = World::new();
+        let character = spawn(&mut world);
+        world.insert(character, CharacterBody3D::default());
+        let model = spawn(&mut world);
+        let hand = spawn(&mut world);
+        hierarchy::set_parent(&mut world, model, character).expect("its model");
+        hierarchy::set_parent(&mut world, hand, model).expect("a node of the model");
+
+        assert_eq!(of(&world, character), Some(character));
+        assert_eq!(of(&world, hand), Some(character), "not static");
     }
 }

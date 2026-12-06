@@ -1,6 +1,6 @@
 //! The sections of how an entity takes part in the 3D simulation: its body,
-//! its collider — and which body's compound that is, if any — and what it
-//! collides with.
+//! its collider — and which body's compound that is, if any — what it
+//! collides with, and the character it may be.
 
 use fanalor_core::egui::{RichText, Ui};
 use fanalor_core::UiFrame;
@@ -9,7 +9,7 @@ use fanalor_physics3d::colliders::owner;
 use fanalor_scene::{Collider2D, Collider3D, CollisionLayers, Name, RigidBody3D, Sensor};
 
 use super::super::collision::{self, Offer};
-use super::super::{collider3d, mixed, rigid_body3d};
+use super::super::{character3d, collider3d, mixed, rigid_body3d};
 use super::gate;
 use crate::multi_edit::MultiEdit;
 
@@ -65,20 +65,34 @@ pub(super) fn show(
         };
         claim = claim.or(collision::show(ui, frame.world, entity, offer));
     }
+    let character = [fanalor_scene::CharacterBody3D::NAME];
+    if multi.editable(&character) {
+        mixed::marker(ui, multi, &character);
+        claim = claim.or(character3d::show(ui, frame.world, entity));
+    }
     claim
 }
 
-/// What the collider is part of, in a line: its own body, a body above
-/// it (by name), or nothing — static where the hierarchy puts it.
+/// What the collider is part of, in a line: its own body or character, one
+/// above it (by name), or nothing — static where the hierarchy puts it.
 fn part_of(world: &World, entity: Entity, owner: Option<Entity>) -> String {
-    match owner {
-        Some(owner) if owner == entity => "part of this body's compound".to_owned(),
-        Some(owner) => {
-            let name = world
-                .get::<Name>(owner)
-                .map_or_else(|| format!("{owner:?}"), |name| name.as_str().to_owned());
-            format!("part of {name}'s compound")
-        }
-        None => "static: no body on it or above it".to_owned(),
+    let Some(owner) = owner else {
+        return "static: no body on it or above it".to_owned();
+    };
+    let character = world.get::<fanalor_scene::CharacterBody3D>(owner).is_some();
+    if owner == entity {
+        return if character {
+            "this character's own: what move_and_slide casts".to_owned()
+        } else {
+            "part of this body's compound".to_owned()
+        };
+    }
+    let name = world
+        .get::<Name>(owner)
+        .map_or_else(|| format!("{owner:?}"), |name| name.as_str().to_owned());
+    if character {
+        format!("part of {name}, a character: never in its own way")
+    } else {
+        format!("part of {name}'s compound")
     }
 }

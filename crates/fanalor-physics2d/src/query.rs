@@ -102,7 +102,7 @@ pub(super) fn colliders<'a>(
         // A shape with no area is not a surface: it would report a hit at a
         // point nothing is drawn at, and `is_degenerate` is what the narrow
         // phase rejects it with too.
-        if c.is_degenerate(transform) || !filter.allows(world, entity) {
+        if c.is_degenerate(transform) || !filter::allows(&filter, world, entity) {
             return None;
         }
         Some((entity, c, transform))

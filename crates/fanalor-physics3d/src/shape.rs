@@ -61,59 +61,75 @@ pub fn build(
     scale: Vec3,
     meshes: &Meshes,
 ) -> Result<SharedShape, ShapeError> {
-    if !scale.is_finite() {
-        return Err(ShapeError::NotFinite);
-    }
-    let scale = scale.abs();
     match shape {
-        ColliderShape3D::Sphere { radius } => {
-            let radius = sized(radius * scale.max_element())?;
-            Ok(SharedShape::ball(radius))
-        }
-        ColliderShape3D::Box { half_extents } => {
-            let half = *half_extents * scale;
-            if !half.is_finite() {
+        ColliderShape3D::Mesh { mesh, convex } => {
+            if !scale.is_finite() {
                 return Err(ShapeError::NotFinite);
             }
-            if half.min_element() <= MIN_SIZE {
-                return Err(ShapeError::Degenerate);
-            }
-            Ok(SharedShape::cuboid(half.x, half.y, half.z))
-        }
-        ColliderShape3D::Capsule {
-            half_height,
-            radius,
-        } => {
-            let radius = sized(radius * scale.x.max(scale.z))?;
-            let half_height = sized(half_height * scale.y)?;
-            // The segment between the caps' centres; none once the capsule
-            // is no taller than it is wide, which is then a ball.
-            let segment = (half_height - radius).max(0.0);
-            if segment <= radius * 1e-4 {
-                return Ok(SharedShape::ball(radius));
-            }
-            Ok(SharedShape::capsule_y(segment, radius))
-        }
-        ColliderShape3D::Cylinder {
-            half_height,
-            radius,
-        } => {
-            let radius = sized(radius * scale.x.max(scale.z))?;
-            let half_height = sized(half_height * scale.y)?;
-            Ok(SharedShape::cylinder(half_height, radius))
-        }
-        ColliderShape3D::ConvexHull { points } => {
-            hull(points.iter().map(|point| *point * scale).collect())
-        }
-        ColliderShape3D::Mesh { mesh, convex } => {
-            let (vertices, triangles) = mesh_triangles(mesh, scale, meshes)?;
+            let (vertices, triangles) = mesh_triangles(mesh, scale.abs(), meshes)?;
             if *convex {
                 hull(vertices)
             } else {
                 mesh_shape(vertices, triangles)
             }
         }
+        _ => {
+            build_unstored(shape, scale).expect("every shape but a mesh is built without the store")
+        }
     }
+}
+
+/// [`build`] for a shape that needs no mesh store — every one but a
+/// `Mesh`, which answers `None`: what a query builds for a collider the
+/// last step kept no geometry of, and for its own shape.
+pub fn build_unstored(
+    shape: &ColliderShape3D,
+    scale: Vec3,
+) -> Option<Result<SharedShape, ShapeError>> {
+    if !scale.is_finite() {
+        return Some(Err(ShapeError::NotFinite));
+    }
+    let scale = scale.abs();
+    Some(match shape {
+        ColliderShape3D::Sphere { radius } => {
+            sized(radius * scale.max_element()).map(SharedShape::ball)
+        }
+        ColliderShape3D::Box { half_extents } => {
+            let half = *half_extents * scale;
+            if !half.is_finite() {
+                Err(ShapeError::NotFinite)
+            } else if half.min_element() <= MIN_SIZE {
+                Err(ShapeError::Degenerate)
+            } else {
+                Ok(SharedShape::cuboid(half.x, half.y, half.z))
+            }
+        }
+        ColliderShape3D::Capsule {
+            half_height,
+            radius,
+        } => sized(radius * scale.x.max(scale.z)).and_then(|radius| {
+            let half_height = sized(half_height * scale.y)?;
+            // The segment between the caps' centres; none once the capsule
+            // is no taller than it is wide, which is then a ball.
+            let segment = (half_height - radius).max(0.0);
+            if segment <= radius * 1e-4 {
+                Ok(SharedShape::ball(radius))
+            } else {
+                Ok(SharedShape::capsule_y(segment, radius))
+            }
+        }),
+        ColliderShape3D::Cylinder {
+            half_height,
+            radius,
+        } => sized(radius * scale.x.max(scale.z)).and_then(|radius| {
+            let half_height = sized(half_height * scale.y)?;
+            Ok(SharedShape::cylinder(half_height, radius))
+        }),
+        ColliderShape3D::ConvexHull { points } => {
+            hull(points.iter().map(|point| *point * scale).collect())
+        }
+        ColliderShape3D::Mesh { .. } => return None,
+    })
 }
 
 /// The convex hull of `points`, already scaled.

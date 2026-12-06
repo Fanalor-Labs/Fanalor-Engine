@@ -4,7 +4,7 @@ use fanalor_ecs::{Entity, World};
 
 use super::InterpolatedPose;
 use crate::interpolate::Interpolate;
-use crate::{CharacterBody2D, RigidBody2D, RigidBody3D, Transform2D, Transform3D};
+use crate::{CharacterBody2D, CharacterBody3D, RigidBody2D, RigidBody3D, Transform2D, Transform3D};
 
 /// A transform whose entities may be drawn between their last two ticks:
 /// generic over both dimensions, as the hierarchy's composition is.
@@ -39,12 +39,14 @@ impl Ticked for Transform3D {
     fn is_interpolated(world: &World, entity: Entity) -> bool {
         world.get::<Transform3D>(entity).is_some()
             && (world.get::<RigidBody3D>(entity).is_some()
+                || world.get::<CharacterBody3D>(entity).is_some()
                 || world.get::<InterpolatedPose>(entity).is_some())
     }
 
     fn interpolated(world: &World) -> Vec<Entity> {
         let mut out = Vec::new();
         gather::<RigidBody3D, Self>(world, &mut out);
+        gather::<CharacterBody3D, Self>(world, &mut out);
         gather::<InterpolatedPose, Self>(world, &mut out);
         out
     }
