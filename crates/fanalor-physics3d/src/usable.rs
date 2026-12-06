@@ -9,6 +9,10 @@
 //! is left out of the step and its transform is never written: a NaN read
 //! is a NaN written back otherwise, and from then on every body it
 //! touches.
+//!
+//! A joint the step cannot solve as it is — an end it cannot find, an
+//! axis or a number that is not one — is refused the same way, and said
+//! through the same [`Warnings`].
 
 use fanalor_ecs::hash::FastMap;
 use fanalor_ecs::{Entity, World};
@@ -32,6 +36,20 @@ pub enum Unusable {
     NoRotation,
     /// Its velocity or spin is not finite; the body is simulated from rest.
     Velocity,
+    /// A joint naming a body the world does not hold.
+    MissingBody,
+    /// A joint whose two ends are one body.
+    SameBody,
+    /// A joint with an end the step does not simulate: no `RigidBody3D`
+    /// or collider on it, or one refused.
+    NotABody,
+    /// A joint whose kind's axis is zero or not finite.
+    NoAxis,
+    /// A joint whose anchor or reference is not finite.
+    Anchors,
+    /// A joint whose kind holds a limit, spring or distance that is not a
+    /// finite number.
+    KindNotFinite,
 }
 
 impl std::fmt::Display for Unusable {
@@ -42,6 +60,15 @@ impl std::fmt::Display for Unusable {
             Self::NotFinite => "its translation or scale is not a finite number",
             Self::NoRotation => "its rotation is not a finite, non-zero quaternion",
             Self::Velocity => "its velocity or spin is not a finite number; it starts from rest",
+            Self::MissingBody => "it names a body the world does not hold, and joins nothing",
+            Self::SameBody => "it names the same body as both its ends, and joins nothing",
+            Self::NotABody => {
+                "an end is not a body the step simulates (no RigidBody3D or collider, or one \
+                 refused), and it joins nothing"
+            }
+            Self::NoAxis => "its axis is zero or not a finite number, and it joins nothing",
+            Self::Anchors => "an anchor or its reference is not a finite number",
+            Self::KindNotFinite => "a limit, spring or distance in its kind is not a finite number",
         })
     }
 }
@@ -89,25 +116,34 @@ fn checked(transform: &Transform3D) -> Result<Transform3D, Unusable> {
     })
 }
 
-/// What has been said about which entity, so each problem is said once —
-/// and again only if it changes, or goes away and comes back.
+/// What has been said about which entity's which component, so each
+/// problem is said once — and again only if it changes, or goes away and
+/// comes back. An entity that is a body and carries a joint has the two
+/// said apart.
 #[derive(Debug, Default)]
 pub struct Warnings {
-    said: FastMap<Entity, Unusable>,
+    said: FastMap<(Entity, &'static str), Unusable>,
+    told: usize,
 }
 
 impl Warnings {
-    /// Says `why` about `entity`'s `what` (a component name), unless that
-    /// was the last thing said about it.
-    pub fn say(&mut self, entity: Entity, what: &str, why: Unusable) {
-        if self.said.insert(entity, why) != Some(why) {
+    /// Says `why` about `entity`'s `what` (a component's `NAME`), unless
+    /// that was the last thing said about it.
+    pub fn say(&mut self, entity: Entity, what: &'static str, why: Unusable) {
+        if self.said.insert((entity, what), why) != Some(why) {
+            self.told += 1;
             log::warn!("{entity:?}'s {what} is not simulated as it is: {why}");
         }
     }
 
-    /// `entity` had nothing wrong this step: a later problem is news.
-    pub fn clear(&mut self, entity: Entity) {
-        self.said.remove(&entity);
+    /// `entity`'s `what` had nothing wrong this step: a later problem is
+    /// news. Called for every body every step, so a world with nothing
+    /// said does not hash the key.
+    pub fn clear(&mut self, entity: Entity, what: &'static str) {
+        if self.said.is_empty() {
+            return;
+        }
+        self.said.remove(&(entity, what));
     }
 
     /// Forgets everything.
@@ -115,9 +151,25 @@ impl Warnings {
         self.said.clear();
     }
 
-    /// Forgets the entities `keep` says are gone.
-    pub fn retain(&mut self, mut keep: impl FnMut(Entity) -> bool) {
-        self.said.retain(|entity, _| keep(*entity));
+    /// Forgets what was said about each entity's `what` that `keep` says
+    /// is gone.
+    pub fn retain(&mut self, what: &'static str, mut keep: impl FnMut(Entity) -> bool) {
+        if self.said.is_empty() {
+            return;
+        }
+        self.said
+            .retain(|&(entity, about), _| about != what || keep(entity));
+    }
+
+    /// What was last said about `entity`'s `what`, while it still holds.
+    pub fn about(&self, entity: Entity, what: &'static str) -> Option<Unusable> {
+        self.said.get(&(entity, what)).copied()
+    }
+
+    /// How many warnings have been logged since the world began: one per
+    /// problem, however many steps it lasts. For a test or a debug panel.
+    pub fn told(&self) -> usize {
+        self.told
     }
 }
 

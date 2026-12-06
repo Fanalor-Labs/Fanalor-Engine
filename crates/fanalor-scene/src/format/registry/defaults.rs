@@ -190,6 +190,9 @@ impl ComponentRegistry {
             .register_with_refs::<crate::Joint2D>(crate::Joint2D::NAME)
             .with_template();
         registry
+            .register_with_refs::<crate::Joint3D>(crate::Joint3D::NAME)
+            .with_template();
+        registry
             .register::<ShadowCaster2D>(ShadowCaster2D::NAME)
             .with_template();
         registry

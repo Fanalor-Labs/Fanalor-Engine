@@ -5,6 +5,8 @@ use std::collections::HashMap;
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{Joint2D, SceneId};
 
+use super::Refused;
+
 /// The two bodies a joint joins, found in the world.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct JointEnds {
@@ -23,8 +25,9 @@ pub struct JointEnds {
 
 /// Every joint in `world` whose bodies are there. A joint naming a body the
 /// world does not hold, or the same body twice, joins nothing — rather than
-/// holding to the world, which nobody asked for.
-pub fn joint_ends(world: &World) -> Vec<JointEnds> {
+/// holding to the world, which nobody asked for — and is handed to
+/// `refused` with why.
+pub fn joint_ends(world: &World, mut refused: impl FnMut(Entity, Refused)) -> Vec<JointEnds> {
     let mut joints = world.query::<Joint2D>().peekable();
     if joints.peek().is_none() {
         return Vec::new();
@@ -32,12 +35,17 @@ pub fn joint_ends(world: &World) -> Vec<JointEnds> {
     let ids: HashMap<SceneId, Entity> = world.query::<SceneId>().map(|(e, id)| (*id, e)).collect();
     joints
         .filter_map(|(owner, joint)| {
-            let a = joint.a.map_or(Some(owner), |id| ids.get(&id).copied())?;
-            let b = match joint.b {
-                None => None,
-                Some(id) => Some(*ids.get(&id)?),
+            let found = |id: Option<SceneId>| match id {
+                None => Some(None),
+                Some(id) => ids.get(&id).map(|&entity| Some(entity)),
             };
+            let (Some(a), Some(b)) = (found(joint.a), found(joint.b)) else {
+                refused(owner, Refused::MissingBody);
+                return None;
+            };
+            let a = a.unwrap_or(owner);
             if b == Some(a) {
+                refused(owner, Refused::SameBody);
                 return None;
             }
             let driven = joint.kind.is_driven();

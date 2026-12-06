@@ -6,7 +6,7 @@ use fanalor_jobs::JobPool;
 use fanalor_render::glam::Vec3;
 use fanalor_scene::RigidBody3D;
 
-use crate::events::{CollisionEvent3D, Touching3D};
+use crate::events::{CollisionEvent3D, JointBroken3D, Touching3D};
 use crate::narrow::Contact3D;
 use crate::params::SolverParams;
 use crate::step::{step, StepState};
@@ -18,7 +18,7 @@ use crate::step::{step, StepState};
 /// "Physics: `parry3d` geometry, our dynamics"), so the step length is handed in rather than
 /// kept twice. What survives a step is here: the tuning, each collider's
 /// geometry, parry's per-pair state and the impulses warm starting reads,
-/// which bodies sleep, and what touches — so the next step's events are a
+/// which bodies sleep, which joints broke, and what touches — so the next step's events are a
 /// diff against it.
 #[derive(Debug, Default)]
 pub struct PhysicsWorld3D {
@@ -27,6 +27,7 @@ pub struct PhysicsWorld3D {
     contacts: Vec<Contact3D>,
     touching: Touching3D,
     events: Vec<CollisionEvent3D>,
+    broken: Vec<JointBroken3D>,
     steps: u64,
 }
 
@@ -55,6 +56,12 @@ impl PhysicsWorld3D {
     /// per pair per begin, once per end ([`crate::events`]).
     pub fn events(&self) -> &[CollisionEvent3D] {
         &self.events
+    }
+
+    /// The joints the last step that ran broke, already removed from the
+    /// world: each once, in the step that broke it.
+    pub fn broken_joints(&self) -> &[JointBroken3D] {
+        &self.broken
     }
 
     /// Every pair of sides touching as of the last step.
@@ -117,6 +124,13 @@ impl PhysicsWorld3D {
     /// this tick's.
     pub fn skip_step(&mut self) {
         self.events.clear();
+        self.broken.clear();
+    }
+
+    /// What the steps have said about bodies and joints they cannot
+    /// simulate as they are, each once.
+    pub fn warnings(&self) -> &crate::usable::Warnings {
+        &self.state.warnings
     }
 
     /// Forgets every impulse, pair and shape: for a world that is no longer
@@ -126,6 +140,7 @@ impl PhysicsWorld3D {
         self.contacts.clear();
         self.touching.clear();
         self.events.clear();
+        self.broken.clear();
         self.steps = 0;
     }
 
@@ -153,8 +168,9 @@ impl PhysicsWorld3D {
         jobs: Option<&JobPool>,
     ) -> &[Contact3D] {
         if !(dt > 0.0 && dt.is_finite()) {
-            // No time passed: nothing began or ended.
+            // No time passed: nothing began, ended or broke.
             self.events.clear();
+            self.broken.clear();
             return &self.contacts;
         }
         let stepped = step(
@@ -168,6 +184,7 @@ impl PhysicsWorld3D {
         );
         self.contacts = stepped.contacts;
         self.events = self.touching.update(stepped.touching);
+        self.broken = stepped.broken;
         self.steps += 1;
         &self.contacts
     }

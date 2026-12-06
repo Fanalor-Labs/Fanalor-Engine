@@ -39,6 +39,8 @@ pub struct Editor {
     pub(crate) marquee: Marquee,
     /// The body pulled with the pointer while the scene plays, if any.
     pub(crate) grab: crate::grab::Grab,
+    /// The 3D body pulled with the pointer while the scene plays, if any.
+    pub(crate) grab3d: crate::grab3d::Grab3D,
     /// The armed paint tool and its brush. While armed with a layer selected,
     /// it has the viewport instead of the gizmo.
     pub(crate) paint: Paint,

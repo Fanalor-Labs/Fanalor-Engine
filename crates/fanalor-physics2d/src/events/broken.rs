@@ -16,7 +16,7 @@ use fanalor_ecs::Entity;
 ///
 /// [`Joint2D`]: fanalor_scene::Joint2D
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct JointBroken {
+pub struct JointBroken2D {
     /// The entity that carried the joint.
     pub entity: Entity,
     /// The first body it joined.
@@ -29,7 +29,7 @@ pub struct JointBroken {
     pub torque: f32,
 }
 
-impl JointBroken {
+impl JointBroken2D {
     /// Whether `body` is one the joint held: what a game asks when it cares
     /// about its own bridge, not every joint in the level.
     pub fn joined(&self, body: Entity) -> bool {

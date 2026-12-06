@@ -37,7 +37,7 @@ pub use contact::{apply_restitution, solve, warm_start};
 pub use joint::breaking::break_joints;
 pub use joint::{
     joint_ends, prepare_joints, solve_joints, store_joints, warm_start_joints, JointConstraint,
-    JointEnds,
+    JointEnds, JointWarnings,
 };
 pub use params::SolverParams;
 pub use softness::Softness;

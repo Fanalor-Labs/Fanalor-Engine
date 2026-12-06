@@ -10,7 +10,7 @@ use fanalor_ecs::World;
 use fanalor_scene::{Joint2D, JointImpulses, JointKind};
 
 use super::JointConstraint;
-use crate::events::JointBroken;
+use crate::events::JointBroken2D;
 
 /// The force and the torque the joint's impulses hold over a sub-step `h`
 /// long: every linear part at once, and every angular part (counter-clockwise
@@ -38,7 +38,7 @@ pub fn load(kind: &JointKind, impulses: &JointImpulses, h: f32) -> (f32, f32) {
 /// Removes every joint of `joints` its load broke this step, sub-steps `h`
 /// long, and says which. A joint whose entity is gone — despawned by a game
 /// between steps — has nothing left to break.
-pub fn break_joints(joints: &[JointConstraint], world: &mut World, h: f32) -> Vec<JointBroken> {
+pub fn break_joints(joints: &[JointConstraint], world: &mut World, h: f32) -> Vec<JointBroken2D> {
     let mut broken = Vec::new();
     for joint in joints {
         let Some(component) = world.get::<Joint2D>(joint.owner) else {
@@ -57,7 +57,7 @@ pub fn break_joints(joints: &[JointConstraint], world: &mut World, h: f32) -> Ve
             "a {} joint broke under {force:.1} N and {torque:.1} N·m",
             joint.kind.name()
         );
-        broken.push(JointBroken {
+        broken.push(JointBroken2D {
             entity: joint.owner,
             a,
             b,

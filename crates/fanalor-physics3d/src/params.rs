@@ -11,8 +11,6 @@ use crate::softness::Softness;
 /// The same names as 2D's `SolverParams`, so a value learned tuning one
 /// dimension means the same in the other, and its defaults (Box2D v3's)
 /// but one: [`SolverParams::contact_damping_ratio`].
-/// 2D's switch for joints is not here yet: it arrives with the 3D code
-/// that reads it (153).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SolverParams {
     /// Sub-steps per fixed step. TGS spends its budget here rather than on
@@ -32,6 +30,11 @@ pub struct SolverParams {
     /// it, and a ten-box stack's top sways 1–2 cm; at 2 it holds within
     /// 0.2 mm. Box2D's own joint damping ratio is 2.
     pub contact_damping_ratio: f32,
+    /// How a joint's rigid parts give way under the bias: twice the capped
+    /// contact frequency at this damping ratio — Box2D's
+    /// `jointDampingRatio` and 2D's, whose default this is
+    /// ([`SolverParams::joint_softness`]).
+    pub joint_damping_ratio: f32,
     /// Ceiling on how fast overlap is pushed out, in metres per second.
     /// Without it a body spawned inside a wall leaves it at a speed that
     /// crosses the level.
@@ -69,6 +72,7 @@ impl Default for SolverParams {
             sub_steps: 4,
             contact_hertz: 30.0,
             contact_damping_ratio: 2.0,
+            joint_damping_ratio: 2.0,
             max_push_speed: 3.0,
             restitution_threshold: 1.0,
             max_rotation: 0.25 * PI,
@@ -101,6 +105,18 @@ impl SolverParams {
             Softness::new(hertz, self.contact_damping_ratio, h),
             Softness::new(2.0 * hertz, self.contact_damping_ratio, h),
         )
+    }
+
+    /// The spring a joint's rigid parts are solved with — its anchors, a
+    /// held axis or turn, a limit past its end: twice the capped contact
+    /// frequency, as Box2D's `jointSoftness` and 2D's are.
+    pub fn joint_softness(&self, h: f32) -> Softness {
+        let hertz = if h > 0.0 {
+            self.contact_hertz.min(0.125 / h)
+        } else {
+            0.0
+        };
+        Softness::new(2.0 * hertz, self.joint_damping_ratio, h)
     }
 
     /// How far apart shapes are still given a contact, never negative.

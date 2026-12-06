@@ -1,6 +1,7 @@
 //! The 3D world's events reaching a game: gathered over every step of a
 //! frame, and the last body's despawn still ending what it touched; a
-//! game moving a 3D character and asking the 3D world from its tick.
+//! game moving a 3D character and asking the 3D world from its tick; a
+//! broken 3D joint handed to each hook once.
 
 use super::*;
 use fanalor_ecs::Entity;
@@ -159,4 +160,54 @@ fn a_fixed_tick_moves_a_3d_character_onto_a_floor_and_asks_the_world() {
         - 0.9;
     assert!((feet - body.skin).abs() < 1e-3, "{feet}");
     assert_eq!(*below.borrow(), Some(5.0), "the floor's top, 5 m down");
+}
+
+#[test]
+fn each_hook_is_handed_a_broken_3d_joint_once() {
+    use fanalor_scene::Joint3D;
+
+    // A ball hung from the world on a joint too weak for it: it breaks on
+    // the first step.
+    let mut app = App {
+        gravity_3d: Vec3::new(0.0, -9.81, 0.0),
+        ..Default::default()
+    };
+    let ball = app.world.spawn();
+    app.world.insert(ball, Transform3D::default());
+    app.world.insert(ball, Collider3D::sphere(0.5));
+    app.world.insert(ball, RigidBody3D::new_dynamic(1.0));
+    app.world.insert(
+        ball,
+        Joint3D {
+            break_force: Some(0.5),
+            ..Joint3D::default()
+        },
+    );
+    let frame_seen: Rc<RefCell<Vec<usize>>> = Rc::default();
+    let fixed_seen: Rc<RefCell<Vec<usize>>> = Rc::default();
+    let named = Rc::new(std::cell::Cell::new(None));
+    let (frame_record, fixed_record, name) =
+        (frame_seen.clone(), fixed_seen.clone(), named.clone());
+    let mut app = app
+        .with_simulation()
+        .with_update(move |tick| {
+            frame_record.borrow_mut().push(tick.broken_joints_3d.len());
+            if let Some(broken) = tick.broken_joints_3d.first() {
+                name.set(Some(broken.entity));
+            }
+        })
+        .with_fixed_update(move |tick| fixed_record.borrow_mut().push(tick.broken_joints_3d.len()));
+
+    app.advance(FRAME);
+    app.advance(FRAME);
+    app.advance(FRAME);
+
+    assert_eq!(*frame_seen.borrow(), vec![0, 1, 0], "the frame after");
+    assert_eq!(*fixed_seen.borrow(), vec![0, 1, 0], "the step after");
+    assert_eq!(named.get(), Some(ball));
+    assert!(app.world.get::<Joint3D>(ball).is_none());
+    assert!(
+        app.broken_joints_3d().is_empty(),
+        "the last step broke none"
+    );
 }

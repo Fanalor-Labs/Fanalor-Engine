@@ -207,6 +207,14 @@ stages land, for the 0.5 entry.
   is gone: a file's animations are read. `ModelImport` gains `looping`
   (files load unchanged).
 
+- **3D joints** (stage 153): `fanalor_physics2d::JointBroken` is
+  `JointBroken2D`; the old name compiles for 0.5, deprecated, and
+  `fanalor_core` re-exports both. `Tick` gains `broken_joints_3d` and
+  `UiFrame` `physics_3d()`. `fanalor_physics3d::step::Stepped` gains
+  `broken`, `Settle` `driven` and `joints`, and `SolverParams` (3D)
+  `joint_damping_ratio` (a struct literal names them). No scene or file
+  format changes.
+
 - **3D characters and queries** (stage 152): `CharacterContact` is
   `CharacterContact2D` (the old name compiles, deprecated). The 2D
   queries' `QueryFilter` is `fanalor_scene::QueryFilter`, shared with 3D
@@ -227,6 +235,21 @@ stages land, for the 0.5 entry.
   changes.
 
 ### Added
+- **3D joints** (stage 153): `Joint3D`, the component for a joint
+  between 3D bodies. Kinds: `Fixed`, `Hinge` (limit, motor, spring),
+  `Ball` (cone and twist limits), `Prismatic` (limit, `LinearMotor`,
+  spring), `Distance` (`min`/`max`, a spring softening them) and `Mouse`.
+  They are solved in every sub-step with the contacts.
+  - `break_force` and `break_torque` remove the joint, and
+    `Tick::broken_joints_3d` reports `JointBroken3D` once.
+  - Joined bodies do not collide unless `collide_connected` is set.
+  - Joints link sleeping islands; a motor or mouse keeps its bodies
+    awake.
+  - `query3d::mass` gives what a body weighs.
+  - Editor: a Joint 3D inspector section per kind, gizmos for anchors,
+    axes and limits in the 3D view, and a mouse-joint drag of a dynamic
+    body while playing.
+  - A world with no joints pays one empty query.
 - **3D queries, fast bodies, characters and a third-person camera**
   (stage 152): `fanalor_physics3d::query3d::{ray, shape_cast, overlap}`
   answer `RayHit3D` / `ShapeHit3D` (collider, body, point, normal,

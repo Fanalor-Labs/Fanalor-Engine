@@ -1,5 +1,5 @@
 //! What began and ended touching, from one step to the next — and which
-//! joints broke ([`JointBroken`]).
+//! joints broke ([`JointBroken2D`]).
 
 use std::collections::BTreeMap;
 
@@ -7,7 +7,7 @@ use fanalor_ecs::Entity;
 
 mod broken;
 
-pub use broken::JointBroken;
+pub use broken::JointBroken2D;
 /// The edge an event reports, shared with the 3D world's events.
 pub use fanalor_scene::Touch;
 

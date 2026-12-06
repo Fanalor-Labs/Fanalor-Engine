@@ -12,7 +12,9 @@
 //! selects on the CPU ([`marquee`]), a prefab dropped from the browser
 //! lands on what is under the pointer ([`drop`]), and the selection is
 //! outlined, and the gizmo (stage 147, [`crate::gizmo::update3d`]) moves,
-//! turns and scales it.
+//! turns and scales it. A selected joint draws its anchors, axis and
+//! limits ([`joints`]); in play, a drag on a body pulls it
+//! ([`crate::grab3d`]).
 
 pub mod axis_view;
 pub mod axis_widget;
@@ -24,6 +26,7 @@ pub mod drop;
 pub mod grid;
 pub mod icons;
 pub mod inset;
+pub mod joints;
 pub mod lines3d;
 pub mod marquee;
 pub mod navigate;
@@ -31,94 +34,20 @@ pub mod outline;
 pub mod overlays;
 pub mod picking;
 pub mod user_state;
+pub mod viewport;
 
 use fanalor_core::egui::{Response, Ui};
-use fanalor_core::{EditorView3D, Selection3D, UiFrame};
-use fanalor_ecs::World;
+use fanalor_core::UiFrame;
 use fanalor_render::glam::Vec2;
-use fanalor_render::render3d::{Overlay3D, View3D};
-use fanalor_scene::lighting3d::Preview3D;
 
 use crate::editor::Editor;
-use crate::gizmo::handle3d::{HandlePivot, HandleSpace};
 use crate::gizmo::screen3d::Screen3D;
-use crate::gizmo::update3d::Stance3D;
 use crate::selection::Click;
-use camera::ViewportCamera3D;
 use marquee::Marquee3D;
 use navigate::NavInput;
-use outline::{outline, outlined};
+use outline::outlined;
 use picking::{Asked3D, Picking3D};
-
-/// The 3D view's state between frames: its camera and its toggles.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Viewport3D {
-    /// Where the view looks from.
-    pub camera: ViewportCamera3D,
-    /// Whether the preview sun and sky light a scene with no light or
-    /// environment of its own (the toolbar's sun button). On by default,
-    /// as Godot's is.
-    pub preview: bool,
-    /// Whether lit surfaces are tinted by the shadow cascade they read
-    /// (View ▸ Cascade debug view).
-    pub cascade_tint: bool,
-    /// Which way the move and rotate handles point (the toolbar's
-    /// Global / Local).
-    pub space: HandleSpace,
-    /// Where the gizmo stands over a selection (the toolbar's Pivot /
-    /// Centre).
-    pub pivot: HandlePivot,
-}
-
-impl Default for Viewport3D {
-    fn default() -> Self {
-        Self {
-            camera: ViewportCamera3D::default(),
-            preview: true,
-            cascade_tint: false,
-            space: HandleSpace::default(),
-            pivot: HandlePivot::default(),
-        }
-    }
-}
-
-impl Viewport3D {
-    /// What the frame draws for `world`: this camera, the preview where
-    /// the world has no light or environment of its own, the grid (`grid`
-    /// with the snap `step`) and the cascade tint — no pick, nothing
-    /// outlined.
-    pub fn request(&self, world: &World, step: f32, grid: bool) -> EditorView3D {
-        EditorView3D {
-            placement: self.camera.placement(),
-            projection: self.camera.projection(),
-            preview: Preview3D::for_world(world, self.preview),
-            overlay: Overlay3D {
-                grid: grid.then(|| grid::grid_for(&self.camera, step)),
-                cascade_tint: self.cascade_tint,
-            },
-            picks: Vec::new(),
-            selection: Selection3D::empty(outline()),
-            inset: None,
-        }
-    }
-
-    /// How the gizmo stands with `tool` active: this view's switches.
-    pub fn stance(&self, tool: crate::tool::Tool) -> Stance3D {
-        Stance3D {
-            tool,
-            space: self.space,
-            pivot: self.pivot,
-        }
-    }
-
-    /// The camera's view of a picture `size` points across.
-    pub fn view(&self, size: Vec2) -> View3D {
-        let aspect = size.x.max(1.0) / size.y.max(1.0);
-        self.camera
-            .projection()
-            .view(self.camera.placement(), aspect)
-    }
-}
+pub use viewport::Viewport3D;
 
 /// What the 3D view's tools hold between frames: the pick waited for and
 /// the box being drawn.
@@ -188,8 +117,15 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         let tool = editor.gizmo.active_tool().unwrap_or(editor.tool);
         editor.history.claim(tool.label());
     }
+    // While playing, a drag the gizmo did not take that starts on a
+    // dynamic body pulls it, through a mouse joint, as in 2D.
+    let playing = editor.play.state() == crate::play::PlayState::Playing;
+    let grabbing = editor
+        .grab3d
+        .update(scene, frame, screen.as_ref(), outcome.consumed, playing);
+    let taken = outcome.consumed || grabbing;
     let mut picks = Vec::new();
-    if outcome.consumed {
+    if taken {
         editor.tools3d.marquee.cancel();
     } else {
         let taken = editor
@@ -203,7 +139,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         }
     }
     let modifiers = ui.input(|i| i.modifiers);
-    if scene.clicked() && !modifiers.alt && !outcome.consumed {
+    if scene.clicked() && !modifiers.alt && !taken {
         if let Some(pointer) = scene.interact_pointer_pos() {
             let click = Click::from_modifiers(modifiers);
             match icons::icon_at(&marks, pointer) {
@@ -234,6 +170,12 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
     for entity in selection.iter().filter(|&e| frame.world.is_alive(e)) {
         let segments = overlays::segments(frame.world, entity, aspect);
         lines3d::draw(&painter, &view, scene.rect, &segments);
+        lines3d::draw(
+            &painter,
+            &view,
+            scene.rect,
+            &joints::segments(frame.world, entity),
+        );
     }
     let wires = editor
         .collider_wires
@@ -277,6 +219,3 @@ fn answered(editor: &mut Editor, frame: &mut UiFrame<'_>, picked: &fanalor_core:
         None => {}
     }
 }
-
-#[cfg(test)]
-mod tests;

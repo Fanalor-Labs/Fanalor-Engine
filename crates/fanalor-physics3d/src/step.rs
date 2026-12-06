@@ -5,71 +5,28 @@ use fanalor_ecs::hash::FastSet;
 use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
 use fanalor_render::glam::Vec3;
-use fanalor_scene::BodyType;
+use fanalor_scene::{BodyType, Joint3D};
 
 use crate::body::SolverBodies;
 use crate::broad;
-use crate::cache::ImpulseCache;
-use crate::colliders::{Placed, ShapeCache};
-use crate::constraint::{prepare, ContactConstraint};
+use crate::constraint::prepare;
 use crate::continuous::{self, Predicted};
+use crate::events::JointBroken3D;
 use crate::integrate::{integrate_positions, integrate_velocities};
-use crate::narrow::{Contact3D, Narrow, PARALLEL_PAIRS};
+use crate::joint::ends::leave_out_joined;
+use crate::joint::{
+    break_joints, joint_ends, prepare_joints, solve_joints, store_joints, warm_start_joints,
+};
+use crate::narrow::{Contact3D, PARALLEL_PAIRS};
 use crate::params::SolverParams;
-use crate::sleep::{Settle, Sleep};
+use crate::sleep::Settle;
 use crate::solve::{apply_restitution, solve, store, warm_start};
-use crate::usable::Warnings;
 
-/// Most workers a world's own pool has. The parallel phases are about a
-/// third of a big step; past three workers (four threads with the caller)
-/// the gate gained nothing measurable, and a pool per world sized to every
-/// core competes with every other pool the engine keeps (stage 148
-/// review). An engine that has a pool hands it in instead.
-pub const OWN_WORKERS: usize = 3;
+mod report;
+mod state;
 
-/// What a step keeps between calls: geometry, parry's per-pair state and
-/// the impulses.
-#[derive(Debug, Default)]
-pub struct StepState {
-    /// Every collider's parry geometry.
-    pub shapes: ShapeCache,
-    /// Every overlapping pair's manifolds.
-    pub narrow: Narrow,
-    /// Every contact point's last impulses.
-    pub impulses: ImpulseCache,
-    /// The constraints' storage, reused: only the step that fills it reads it.
-    pub constraints: Vec<ContactConstraint>,
-    /// The world's own threads, used when no pool is handed in: made the
-    /// first time a step has [`broad::PARALLEL_COLLIDERS`] colliders or
-    /// [`PARALLEL_PAIRS`] pairs (a small scene never starts one), and at
-    /// most [`OWN_WORKERS`] of them.
-    pub jobs: Option<JobPool>,
-    /// What was said about bodies the step cannot simulate as they are.
-    pub warnings: Warnings,
-    /// Which bodies are asleep, and how each was left.
-    pub sleep: Sleep,
-}
-
-impl StepState {
-    /// Forgets everything: a new scene.
-    pub fn clear(&mut self) {
-        self.shapes.clear();
-        self.narrow.clear();
-        self.impulses.clear();
-        self.constraints.clear();
-        self.warnings.reset();
-        self.sleep.clear();
-    }
-
-    /// Starts the world's own threads the first time a step is `big`
-    /// enough to want them and none were handed in; they then stay.
-    fn start_jobs(&mut self, big: bool, shared: bool) {
-        if big && !shared && self.jobs.is_none() {
-            let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
-            self.jobs = Some(JobPool::new(cores.saturating_sub(1).min(OWN_WORKERS)));
-        }
-    }
-}
+use report::{reported, sides};
+pub use state::{StepState, OWN_WORKERS};
 
 /// What a step found.
 #[derive(Debug, Clone, Default)]
@@ -79,6 +36,9 @@ pub struct Stepped {
     /// Every pair of sides touching ([`crate::events`]): the two, and
     /// whether through a sensor. A pair may be given more than once.
     pub touching: Vec<(Entity, Entity, bool)>,
+    /// The joints it loaded past their `break_force` or `break_torque`,
+    /// already removed.
+    pub broken: Vec<JointBroken3D>,
 }
 
 /// Advances `world` by `dt` and returns the contacts it began with.
@@ -121,8 +81,13 @@ pub fn step(
 
     let collide = fanalor_profile::scope("collide 3d");
     let mut placed = state.shapes.place(world, meshes, margin);
+    // No joint, no cost: one empty query, and every list below is empty.
+    let joints = joint_ends(world, |owner, why| {
+        state.warnings.say(owner, Joint3D::NAME, why);
+    });
     if params.sleep.enabled {
         state.sleep.wake_disturbed(world, &placed);
+        state.sleep.wake_joined(world, &joints);
     } else {
         state.sleep.clear();
     }
@@ -136,7 +101,8 @@ pub fn step(
         Predicted::default()
     };
     state.start_jobs(placed.len() >= broad::PARALLEL_COLLIDERS, shared);
-    let pairs = broad::sweep(&placed, jobs.or(state.jobs.as_ref()));
+    let mut pairs = broad::sweep(&placed, jobs.or(state.jobs.as_ref()));
+    leave_out_joined(&mut pairs.pairs, &placed, &joints);
     state.start_jobs(pairs.pairs.len() >= PARALLEL_PAIRS, shared);
     let pool = jobs.or(state.jobs.as_ref());
     let collided = state.narrow.collide(&placed, &pairs.pairs, margin, pool);
@@ -155,7 +121,13 @@ pub fn step(
     // Sleep's bookkeeping only while something sleeps: an awake pile pays
     // nothing for it here.
     let resting = if any_asleep {
-        let links: Vec<(Entity, Entity)> = contacts.iter().map(|c| (c.body_a, c.body_b)).collect();
+        // A joint links its bodies as a contact does: one waking wakes the
+        // other.
+        let links: Vec<(Entity, Entity)> = contacts
+            .iter()
+            .map(|c| (c.body_a, c.body_b))
+            .chain(joints.iter().filter_map(|joint| joint.pair()))
+            .collect();
         state.sleep.wake_on_new_contacts(&contacts);
         state.sleep.wake_islands(world, &links);
         // A contact with nothing awake and dynamic on it — a sleeper on the
@@ -198,15 +170,38 @@ pub fn step(
         params.warm_starting,
         jobs.or(state.jobs.as_ref()),
     );
+    let mut joint_constraints = prepare_joints(
+        world,
+        &bodies,
+        &joints,
+        h,
+        params.warm_starting,
+        &mut state.warnings,
+    );
+    let joint_softness = params.joint_softness(h);
     // Box2D v3's loop, which 2D already runs for its joints: every sub-step
     // warm starts, solves with the bias, moves, then relaxes without it. The
     // accumulated impulse is then one sub-step's, which is what the soft
     // spring's `impulse_scale` leaks against; carried across a whole step
     // instead it is four times that, and a ten-box stack sinks a
-    // centimetre per contact under its own weight.
+    // centimetre per contact under its own weight. Joints go first in each
+    // pass, as Box2D's do: a contact then sees the joint's correction.
+    // A world with no joint never enters their passes, which are kept out
+    // of line (`#[inline(never)]`) so the contact loop compiles as before.
+    let jointed = !joint_constraints.is_empty();
     for _ in 0..params.sub_steps.max(1) {
         integrate_velocities(&mut bodies, gravity, h, params.max_rotation);
+        // Every sub-step, as the contacts below: with warm starting off a
+        // joint starts the step from nothing, but what it gathers in one
+        // sub-step is still the next one's to apply — left unapplied, the
+        // solve builds on an impulse nobody gave and it grows step by step.
+        if jointed {
+            warm_start_joints(&joint_constraints, &mut bodies);
+        }
         warm_start(&constraints, &mut bodies);
+        if jointed {
+            solve_joints(&mut joint_constraints, &mut bodies, joint_softness, h, true);
+        }
         solve(
             &mut constraints,
             &mut bodies,
@@ -217,6 +212,15 @@ pub fn step(
         integrate_positions(&mut bodies, h);
         // Relaxation: the same solve without the bias, and deliberately
         // without moving anything after it.
+        if jointed {
+            solve_joints(
+                &mut joint_constraints,
+                &mut bodies,
+                joint_softness,
+                h,
+                false,
+            );
+        }
         solve(
             &mut constraints,
             &mut bodies,
@@ -238,6 +242,8 @@ pub fn step(
         .collect();
     bodies.scatter(world);
     state.constraints = constraints;
+    store_joints(&joint_constraints, world);
+    let broken = break_joints(&joint_constraints, world, h);
     if !fast.is_empty() {
         let _sweep = fanalor_profile::scope("sweep 3d");
         // What a fast collider touched at the start is the contacts' to
@@ -251,12 +257,25 @@ pub fn step(
             .collect();
         continuous::sweep_after(world, &placed, &fast, &touching_pairs);
     }
-    let solved_links: Vec<(Entity, Entity)> = solved.iter().map(|c| (c.body_a, c.body_b)).collect();
+    // A joint links its two bodies as a contact does: they rest together
+    // or not at all, and a driven one keeps its island awake.
+    let solved_links: Vec<(Entity, Entity)> = solved
+        .iter()
+        .map(|c| (c.body_a, c.body_b))
+        .chain(joints.iter().filter_map(|joint| joint.pair()))
+        .collect();
+    let driven: Vec<Entity> = joints
+        .iter()
+        .filter(|joint| joint.driven)
+        .flat_map(|joint| std::iter::once(joint.a).chain(joint.b))
+        .collect();
     state.sleep.settle(
         world,
         Settle {
             stepped: &stepped,
             links: &solved_links,
+            driven: &driven,
+            joints: &joints,
             placed: &placed,
             dt,
         },
@@ -271,43 +290,9 @@ pub fn step(
             keep
         });
     }
-    Stepped { contacts, touching }
-}
-
-/// `contacts` less the ones at `far` (indices, ascending): what a step
-/// reports.
-fn reported<'c>(
-    contacts: &'c [Contact3D],
-    far: &'c [usize],
-) -> impl Iterator<Item = &'c Contact3D> + 'c {
-    let mut skip = far.iter().copied().peekable();
-    contacts
-        .iter()
-        .enumerate()
-        .filter_map(move |(index, contact)| skip.next_if_eq(&index).is_none().then_some(contact))
-}
-
-/// The pairs of sides touching: a solid contact's two bodies, and a
-/// sensor overlap's — the sensor itself, the other's body unless it is a
-/// sensor too.
-fn sides<'c>(
-    contacts: impl Iterator<Item = &'c Contact3D>,
-    sensors: &[(usize, usize)],
-    placed: &[Placed],
-) -> Vec<(Entity, Entity, bool)> {
-    let side = |collider: &Placed| {
-        if collider.sensor {
-            collider.entity
-        } else {
-            collider.owner
-        }
-    };
-    contacts
-        .map(|contact| (contact.body_a, contact.body_b, false))
-        .chain(
-            sensors
-                .iter()
-                .map(|&(a, b)| (side(&placed[a]), side(&placed[b]), true)),
-        )
-        .collect()
+    Stepped {
+        contacts,
+        touching,
+        broken,
+    }
 }

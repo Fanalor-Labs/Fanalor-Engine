@@ -32,7 +32,8 @@ const REACH: f32 = 0.5;
 
 /// Pushes every joint whose bodies are there into `lines`.
 pub fn draw(world: &World, lines: &mut LineBatch) {
-    for end in joint_ends(world) {
+    // What a joint that joins nothing lacks is the step's to say.
+    for end in joint_ends(world, |_, _| {}) {
         let Some(joint) = world.get::<Joint2D>(end.owner) else {
             continue;
         };

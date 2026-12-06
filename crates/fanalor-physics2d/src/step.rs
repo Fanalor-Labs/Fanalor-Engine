@@ -3,15 +3,15 @@
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
-use crate::events::JointBroken;
+use crate::events::JointBroken2D;
 use crate::integrate::{integrate_positions, integrate_velocities};
 use crate::narrow::Contact2D;
 use crate::one_way::OneWayPasses;
 use crate::sleep::Sleep;
 use crate::solver::{
     apply_restitution, break_joints, joint_ends, prepare, prepare_joints, solve, solve_joints,
-    store_joints, warm_start, warm_start_joints, CachedImpulse, ImpulseCache, SolverBodies,
-    SolverParams,
+    store_joints, warm_start, warm_start_joints, CachedImpulse, ImpulseCache, JointWarnings,
+    SolverBodies, SolverParams,
 };
 
 mod collide;
@@ -28,7 +28,7 @@ pub struct Stepped {
     pub overlaps: Overlaps,
     /// The joints the step loaded past their `break_force` or
     /// `break_torque`, already removed from the world.
-    pub broken: Vec<JointBroken>,
+    pub broken: Vec<JointBroken2D>,
 }
 
 /// Advances the world by `dt` and returns what it found overlapping.
@@ -54,7 +54,8 @@ pub struct Stepped {
 ///
 /// Every body is simulated: there is no sleep state to carry between calls.
 /// [`step_sleeping`] is the same step with one, and is what
-/// [`PhysicsWorld2D`](crate::PhysicsWorld2D) runs.
+/// [`PhysicsWorld2D`](crate::PhysicsWorld2D) runs. Nor is what was said
+/// carried: a joint that joins nothing is said on every call.
 pub fn step(
     world: &mut World,
     cache: &mut ImpulseCache,
@@ -70,6 +71,7 @@ pub fn step(
         dt,
         &mut Sleep::default(),
         &mut OneWayPasses::default(),
+        &mut JointWarnings::default(),
     )
     .overlaps
 }
@@ -82,7 +84,9 @@ pub fn step(
 /// The overlaps returned still include sleeping contacts: a resting
 /// character is still standing on the floor, and an event for a pair that
 /// went to sleep touching must not say it ended. Beside them, the joints the
-/// step broke.
+/// step broke. A joint the step cannot solve as it is is said once through
+/// `warnings`.
+#[allow(clippy::too_many_arguments)]
 pub fn step_sleeping(
     world: &mut World,
     cache: &mut ImpulseCache,
@@ -91,6 +95,7 @@ pub fn step_sleeping(
     dt: f32,
     sleep: &mut Sleep,
     passes: &mut OneWayPasses,
+    warnings: &mut JointWarnings,
 ) -> Stepped {
     // A step of no time changes nothing, and dividing the sub-step by it would
     // produce an infinite speculative bias. Note the cache is left untouched:
@@ -101,7 +106,7 @@ pub fn step_sleeping(
 
     let collide = fanalor_profile::scope("collide");
     sleep.wake_disturbed(world);
-    let joints = joint_ends(world);
+    let joints = joint_ends(world, |owner, why| warnings.say(owner, why));
     // A motor or a hand put on a sleeping body has to wake it: nothing else
     // about the body changed for the sleep to notice.
     for joint in joints.iter().filter(|joint| joint.driven) {
@@ -188,7 +193,8 @@ pub fn step_sleeping(
         cache,
         params.warm_starting,
     );
-    let mut joint_constraints = prepare_joints(world, &bodies, &joints, h);
+    let mut joint_constraints =
+        prepare_joints(world, &bodies, &joints, h, params.warm_starting, warnings);
     let joint_softness = params.joint_softness(h);
 
     warm_start(&constraints, &mut bodies);
@@ -197,10 +203,12 @@ pub fn step_sleeping(
         integrate_velocities(&mut bodies, gravity, h, params.max_rotation);
         // Joints as Box2D v3 solves them: warm started, solved and relaxed in
         // every sub-step, so the impulse they carry is one sub-step's — which
-        // is what their springs' `impulse_scale` is tuned against.
-        if params.warm_starting {
-            warm_start_joints(&joint_constraints, &mut bodies);
-        }
+        // is what their springs' `impulse_scale` is tuned against. Every
+        // sub-step even with warm starting off: a joint then starts the step
+        // from nothing, but what it gathers in one sub-step is the next
+        // one's to apply — left unapplied, the solve builds on an impulse
+        // nobody gave.
+        warm_start_joints(&joint_constraints, &mut bodies);
         solve_joints(&mut joint_constraints, &mut bodies, joint_softness, h, true);
         solve(
             &mut constraints,

@@ -6,8 +6,8 @@ use fanalor_scene::{Joint2D, JointKind};
 
 use super::active;
 
-mod kinds;
-mod rows;
+pub(super) mod kinds;
+pub(super) mod rows;
 
 use super::mixed;
 use fanalor_scene::format::serial_tree::Step;
@@ -98,12 +98,22 @@ pub(super) fn show(ui: &mut Ui, joint: &mut Joint2D, ends: &Ends) -> Option<&'st
 
 /// What a joint on `entity` joins, as the inspector names them.
 pub(super) fn ends(world: &fanalor_ecs::World, entity: fanalor_ecs::Entity) -> Ends {
-    let Some(j) = world.get::<fanalor_scene::Joint2D>(entity) else {
-        return Ends {
+    match world.get::<fanalor_scene::Joint2D>(entity) {
+        Some(j) => ends_of(world, j.a, j.b),
+        None => Ends {
             a: String::new(),
             b: String::new(),
-        };
-    };
+        },
+    }
+}
+
+/// What a joint naming `a` and `b` joins, as the inspector names them: a
+/// 2D joint's or a 3D one's.
+pub(super) fn ends_of(
+    world: &fanalor_ecs::World,
+    a: Option<fanalor_scene::SceneId>,
+    b: Option<fanalor_scene::SceneId>,
+) -> Ends {
     let named = |id: fanalor_scene::SceneId| {
         fanalor_scene::format::entity_with_id(world, id).map_or_else(
             || "a body that is gone".to_owned(),
@@ -111,7 +121,7 @@ pub(super) fn ends(world: &fanalor_ecs::World, entity: fanalor_ecs::Entity) -> E
         )
     };
     Ends {
-        a: j.a.map_or_else(|| "this entity".to_owned(), named),
-        b: j.b.map_or_else(|| "the world".to_owned(), named),
+        a: a.map_or_else(|| "this entity".to_owned(), named),
+        b: b.map_or_else(|| "the world".to_owned(), named),
     }
 }

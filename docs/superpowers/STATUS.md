@@ -22,7 +22,7 @@ and merged with PR #176; its decision is
 `docs/decisions/151-mouse-look-is-a-rate-beside-the-stick-and-a.md`.
 
 Stage 152 (3D physics III: queries, CCD, characters, the camera rig) —
-built, cold-reviewed and fixed on `feature/3d-152`; its decision is
+reviewed and merged with PR #178; its decision is
 `docs/decisions/152-characters-and-rigs-in-3d.md`. The review notes 150
 and 151 left in the spec's "### 152" are done (marked there).
 
@@ -30,11 +30,15 @@ Stage 154 (3D animation: authoring and imported clips) — built beside
 152, reviewed and merged with PR #177, ahead of 152; its decision is
 `docs/decisions/154-a-models-animations-are-clips-read-out-of.md`.
 
-## Next: stage 153
+Stage 153 (3D physics IV: joints) — built, cold-reviewed and fixed on
+`feature/3d-153`; its decision is
+`docs/decisions/153-3d-joints-are-2ds-solver-with-3d-angles.md`.
 
-3D physics IV: joints — the spec's "### 153". Branch `feature/3d-153`
-off `main` once 152 is merged (it builds on 152's queries and the owner
-walk). Then 155 and the rest of the spec in order.
+## Next: stage 155, then 156
+
+Skeletal skinning — the spec's "### 155" — is built beside 153 on
+`feature/3d-155`, cold-reviewed, its fixes in progress. Then 156 and the
+rest of the spec in order.
 
 Per stage, as "## Execution" says: implementer → cold reviewer → fixes
 → docs (the decision, CHANGELOG, the README and website roadmap row,
