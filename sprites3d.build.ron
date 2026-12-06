@@ -1,0 +1,10 @@
+// 2.5D: sprites in 3D, 2D on a 3D screen, a HUD tag over a 3D point:
+// scenes/sprites3d.ron. What crates/fanalor-player/web/test/sprites3d.mjs
+// builds for the web.
+(
+    version: 1,
+    name: "Fanalor Sprites 3D",
+    scene: "scenes/sprites3d.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)

@@ -1,0 +1,10 @@
+// A screen in the 3D world showing a 2D camera's render texture, unlit so
+// the picture reads back as drawn. scenes/sprites3d.ron.
+(
+    version: 1,
+    domain: Surface,
+    standard: (
+        unlit: true,
+        base_color_texture: "textures/screen.rendertexture.ron",
+    ),
+)

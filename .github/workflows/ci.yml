@@ -105,6 +105,8 @@ jobs:
         run: node crates/fanalor-player/web/test/exposure3d.mjs
       - name: A skinned character's walk on both backends
         run: node crates/fanalor-player/web/test/skinned3d.mjs
+      - name: Sprites in 3D, 2D on a 3D screen, a tag over a point
+        run: node crates/fanalor-player/web/test/sprites3d.mjs
       - name: Shaders WebGPU refuses draw their fallbacks
         run: node crates/fanalor-player/web/test/refusals.mjs
       - name: The platformer walked by a finger on its on-screen stick
