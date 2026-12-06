@@ -151,24 +151,27 @@ straight-down limit, 64 × 32 texels at 0.01 drawing 0.64 × 0.32 m and
 `draw3d/sprites_tests.rs` (one instanced draw a surface, sized by its
 texels; blended sprites sorted with blended meshes; another mode or an
 unloaded image apart; a camera leaving out the sprite and the mesh
-material showing its own texture), `ui/follow/tests.rs` (a rect over a
-projected 3D point within 1 px of the projection's own numbers, hidden
-behind the camera with its child, a missing target hidden, off screen
-shown or hidden as asked, the offset and a split viewport, a 2D target
-through the 2D camera, the camera the frame draws on top at a priority
-tie, a picture-in-picture inset passed over), `camera3d/viewport.rs` (a ray and a projection
-round trip), `camera/frame_tests.rs` (a 3D texture shot after the 2D one
-its surfaces show), `animation.rs` (a 3D sprite's frame advanced),
+material showing its own texture), `draw3d/sprite_warnings.rs` (each
+warning said once per entity and reason, forgotten once put right),
+`ui/follow/tests.rs` (a rect over a projected 3D point within 1 px of
+the projection's own numbers, hidden behind the camera with its child, a
+missing target hidden, off screen shown or hidden as asked, the offset
+and a split viewport, a 2D target through the 2D camera, the camera the
+frame draws on top at a priority tie, a picture-in-picture inset passed
+over), `camera3d/viewport.rs` (a ray and a projection round trip),
+`camera/frame_texture_tests.rs` (a 3D texture shot after the 2D one its
+surfaces show), `animation/tests.rs` (a 3D sprite's frame advanced),
 `fanalor-scene/tests/headless_sprite3d_pick.rs` (the ID pass picking a
 ring billboard by its band, not its hole or clear corner, from straight
-on and from 50° to the side), `fanalor-core/tests/sprites3d.rs` (a masked
-ring casting a ring-shaped shadow with a lit hole; a 2D scene's red
-square on a 3D quad; a 3D texture camera drawn after the 2D camera it
-shows — it fails without the order; a camera leaving out the quad and the
-sprite showing its texture), `fanalor-core/tests/sprites3d_scene.rs` (the
-shipped `scenes/sprites3d.ron`: the ring cut out, the red square on the
-screen, the tag 52 px over the coin, the ring's cut-out shadow), and on
-the web `sprites3d.mjs` (the same sample on WebGPU and WebGL2).
+on and from 50° to the side), `fanalor-core/tests/sprites3d.rs` (a
+masked ring casting a ring-shaped shadow with a lit hole),
+`fanalor-core/tests/surfaces3d_2d.rs` (a 2D scene's red square on a 3D
+quad; a 3D texture camera drawn after the 2D camera it shows — it fails
+without the order; a camera leaving out the quad and the sprite showing
+its texture), `fanalor-core/tests/sprites3d_scene.rs` (the shipped
+`scenes/sprites3d.ron`: the ring cut out, the red square on the screen,
+the tag 52 px over the coin, the ring's cut-out shadow), and on the web
+`sprites3d.mjs` (the same sample on WebGPU and WebGL2).
 
 ## Not yet
 
@@ -177,6 +180,8 @@ the web `sprites3d.mjs` (the same sample on WebGPU and WebGL2).
   samples through the surface sampler, linear and repeating, not the
   project's 2D filter, so pixel art is soft up close).
 - F and the marquee box a sprite as a 1 m stand-in, not its drawn size.
+- A render texture shown on a surface ignores its `nearest`: the
+  surface sampler is linear, so a 2D scene on a screen is soft up close.
 - Pointer input on a 3D surface's 2D scene (a click on the screen in the
   world reaching the 2D world's UI).
 - `UiFollow` through a camera into a render texture, or through a chosen
