@@ -83,7 +83,7 @@ pub fn shape_cast(
 
 /// The geometry of a query's `shape` at `at`, or `None` (said at debug
 /// level) when it cannot be built.
-pub(super) fn query_shape(
+pub(crate) fn query_shape(
     shape: &ColliderShape3D,
     at: &Transform3D,
 ) -> Option<(SharedShape, Pose)> {

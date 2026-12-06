@@ -31,6 +31,7 @@ mod arm;
 mod candidates;
 mod cast;
 mod mass;
+mod poses;
 mod ray;
 
 pub use arm::SpringArm;
@@ -40,8 +41,9 @@ pub use mass::mass;
 pub(crate) use ray::ray_among;
 pub use ray::{ray, RayHit3D};
 
-pub(crate) use candidates::gather;
-pub(crate) use cast::{cast_among, TOUCH};
+pub(crate) use candidates::{gather, gather_among};
+pub(crate) use cast::{cast_among, query_shape, swept, TOUCH};
+pub(crate) use poses::Poses3D;
 
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{ColliderShape3D, Transform3D};
@@ -67,12 +69,25 @@ pub fn overlap(
         return Vec::new();
     };
     let bounds = query.compute_aabb(&pose);
-    gather(world, physics.shapes(), &filter, Some(&bounds))
+    overlap_among(
+        gather(world, physics.shapes(), &filter, Some(&bounds)),
+        &*query,
+        &pose,
+    )
+}
+
+/// [`overlap`] among colliders already gathered.
+pub(crate) fn overlap_among(
+    candidates: Vec<crate::colliders::Placed>,
+    query: &dyn parry3d::shape::Shape,
+    pose: &parry3d::math::Pose,
+) -> Vec<Entity> {
+    candidates
         .into_iter()
         .filter(|placed| {
             let pos12 = pose.inv_mul(&placed.pose);
             DefaultQueryDispatcher
-                .intersection_test(&pos12, &*query, &*placed.shape)
+                .intersection_test(&pos12, query, &*placed.shape)
                 .is_ok_and(|found| found.intersecting)
         })
         .map(|placed| placed.entity)
