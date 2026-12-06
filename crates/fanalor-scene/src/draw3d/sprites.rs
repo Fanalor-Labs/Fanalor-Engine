@@ -2,7 +2,7 @@
 //! `builtin:plane` placed, sized and turned for the view — through the
 //! surface its texture, frame and modes make.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use fanalor_assets::{Atlases, BuiltinMesh, Handle, MeshPath, Meshes};
 use fanalor_ecs::{Entity, World};
@@ -11,6 +11,7 @@ use fanalor_render::render3d::{View3D, Winding};
 use fanalor_render::Texture;
 
 use super::cull::Candidate;
+use super::sprite_warnings::{SpriteWarning, SpriteWarnings};
 use super::surface::{DrawSurface3D, SpriteImages3D, SpriteSurface3D};
 use crate::hierarchy::WorldTransforms3D;
 use crate::sprite3d::{quad, Sprite3D};
@@ -42,8 +43,8 @@ struct Picture {
 /// `transforms` (the world's drawn ones) and turned for `view`. A sprite whose image is not loaded yet is left out this frame
 /// (the frame's resolve loads it); one with a pixel size that draws
 /// nothing, or a transform that is not finite, is left out and warned
-/// about once per entity in `warned`, as is a frame past its atlas's last
-/// (drawn as the placeholder).
+/// about in `warned`, as is a frame past its atlas's last (drawn as the
+/// placeholder): each once per entity while it holds.
 pub(super) fn gather(
     world: &World,
     transforms: &WorldTransforms3D,
@@ -51,9 +52,10 @@ pub(super) fn gather(
     meshes: &mut Meshes,
     inputs: &SpriteInputs<'_>,
     (out, slots): (&mut Vec<Candidate>, &mut SpriteSlots),
-    warned: &mut HashSet<Entity>,
+    warned: &mut SpriteWarnings,
 ) {
     slots.clear();
+    warned.begin();
     if world.components::<Sprite3D>().is_none() {
         return;
     }
@@ -63,7 +65,7 @@ pub(super) fn gather(
     };
     for (entity, sprite) in world.query::<Sprite3D>() {
         let Some(pixel_size) = sprite.usable_pixel_size() else {
-            if warned.insert(entity) {
+            if warned.first(entity, SpriteWarning::PixelSize) {
                 log::warn!(
                     "{entity:?}'s Sprite3D has a pixel size of {}, which draws nothing; it is \
                      not drawn",
@@ -76,7 +78,7 @@ pub(super) fn gather(
             .get(entity)
             .unwrap_or_else(|| crate::hierarchy::drawn_matrix_3d(world, entity));
         if !placement.is_finite() {
-            if warned.insert(entity) {
+            if warned.first(entity, SpriteWarning::Transform) {
                 log::warn!("{entity:?}'s 3D transform is not finite; its sprite is not drawn");
             }
             continue;
@@ -132,7 +134,7 @@ fn picture(
     entity: Entity,
     sprite: &Sprite3D,
     inputs: &SpriteInputs<'_>,
-    warned: &mut HashSet<Entity>,
+    warned: &mut SpriteWarnings,
 ) -> Option<Picture> {
     let atlas = sprite
         .atlas
@@ -182,7 +184,7 @@ fn picture(
             })
         }
         None => {
-            if warned.insert(entity) {
+            if warned.first(entity, SpriteWarning::Frame) {
                 log::warn!(
                     "{entity:?}'s Sprite3D names frame {index} of an atlas with {} frames; \
                      drawn as the placeholder",

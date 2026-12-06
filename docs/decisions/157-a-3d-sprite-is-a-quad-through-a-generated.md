@@ -53,10 +53,12 @@ picking, sorting and web support instead of growing its own.
   `Sprite3D` — no 3D twin of either, as a property names what it moves,
   not the dimension.
 - **Refused out loud**: a pixel size that draws nothing, a transform that
-  is not finite, each warned once per entity and not drawn; a frame past
-  its atlas's last drawn as the placeholder, warned once; a sprite with no
-  texture is a 1 m white square (`color` tints it); one whose image is not
-  loaded yet waits for the frame's resolve.
+  is not finite, each warned and not drawn; a frame past its atlas's last
+  drawn as the placeholder, warned. Each is said once per entity and
+  reason while it holds (`draw3d/sprite_warnings.rs`): one put right or
+  despawned is forgotten, and said again if it breaks again. A sprite
+  with no texture is a 1 m white square (`color` tints it); one whose
+  image is not loaded yet waits for the frame's resolve.
 - **2D on a 3D surface** is stage 84's render texture, now allowed as a
   surface's image (`mesh_instance3d::resolve_world` used to leave the slot
   empty and warn). A `Camera2D` with a `CameraTarget` draws into

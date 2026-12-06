@@ -36,6 +36,7 @@ mod material_tests;
 mod skins;
 #[cfg(test)]
 mod skins_tests;
+mod sprite_warnings;
 mod sprites;
 #[cfg(test)]
 mod sprites_tests;
@@ -126,8 +127,8 @@ pub struct DrawList3D {
     warned: HashSet<Entity>,
     /// Entities whose material was warned about, once each.
     warned_materials: HashSet<Entity>,
-    /// Sprites warned about, once each.
-    warned_sprites: HashSet<Entity>,
+    /// Sprites warned about, by entity and reason, while it holds.
+    warned_sprites: sprite_warnings::SpriteWarnings,
     /// This frame's sprite surfaces and their slots; kept for its storage.
     sprite_slots: sprites::SpriteSlots,
 }
