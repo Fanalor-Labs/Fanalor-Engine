@@ -376,7 +376,9 @@ pub enum Command {
     /// Network play: how many clients Play starts beside the editor's own
     /// world, which hosts, and how bad every link between them is — live.
     /// A field left out keeps its value. Answers the session: its
-    /// settings, the server's connections and each client's.
+    /// settings, the server's connections and each client's, with the
+    /// entities it holds replicated — all, and of each dimension
+    /// (`replicated_2d`, `replicated_3d`).
     NetPlay {
         /// Clients the next Play starts; `0` plays offline.
         #[serde(default)]

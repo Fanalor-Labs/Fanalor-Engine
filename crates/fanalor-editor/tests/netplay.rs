@@ -1,6 +1,7 @@
 //! Network play driven through the bridge: two in-editor clients played
 //! with 100 ms of latency, both joined and replicating, and the profiler's
-//! net counters read back.
+//! net counters read back; and a scene with a 3D box beside a 2D one,
+//! each client counting both.
 //!
 //! Launches the editor, so it needs a display and a GPU adapter; ignored by
 //! default. Under Xvfb with a software Vulkan driver:
@@ -16,9 +17,15 @@ use serde_json::Value;
 
 const WAIT: Duration = Duration::from_secs(30);
 
-/// A project of its own: the engine's input map and layers, and a scene
-/// holding one replicated box.
-fn project() -> (fanalor_testkit::Scratch, PathBuf) {
+/// A scene holding one replicated 2D box.
+const BOX: &str = r#"(version: 1, entities: [(id: "019fe500-0000-7000-8000-0000000000b1", components: {"Name": "Box", "Transform": (translation:(1.0,2.0),rotation:0.0,scale:(1.0,1.0)), "Sprite": (color:(1.0,0.5,0.2,1.0),sort_order:0), "Replicated": (priority: 1.0)})])"#;
+
+/// A scene holding a replicated 2D box and a replicated 3D cube.
+const BOTH: &str = r#"(version: 2, entities: [(id: "019fe500-0000-7000-8000-0000000000b1", components: {"Name": "Box", "Transform2D": (translation:(1.0,2.0),rotation:0.0,scale:(1.0,1.0)), "Sprite2D": (color:(1.0,0.5,0.2,1.0),sort_order:0), "Replicated": (priority: 1.0)}), (id: "019fe500-0000-7000-8000-000000000156", components: {"Name": "Cube", "Transform3D": (translation:(0.0,0.5,-2.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)), "MeshInstance3D": (mesh:"builtin:cube",color:(0.9,0.1,0.1,1.0)), "Replicated": (priority: 1.0)})])"#;
+
+/// A project of its own: the engine's input map and layers, and `scene`
+/// as `scenes/box.ron`.
+fn project(scene: &str) -> (fanalor_testkit::Scratch, PathBuf) {
     let dir = fanalor_testkit::Scratch::new("fanalor-netplay-test");
     let assets = dir.join("assets");
     let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
@@ -28,11 +35,7 @@ fn project() -> (fanalor_testkit::Scratch, PathBuf) {
         std::fs::copy(engine.join(file), &to).expect("copied");
     }
     std::fs::create_dir_all(assets.join("scenes")).expect("scenes");
-    std::fs::write(
-        assets.join("scenes/box.ron"),
-        r#"(version: 1, entities: [(id: "019fe500-0000-7000-8000-0000000000b1", components: {"Name": "Box", "Transform": (translation:(1.0,2.0),rotation:0.0,scale:(1.0,1.0)), "Sprite": (color:(1.0,0.5,0.2,1.0),sort_order:0), "Replicated": (priority: 1.0)})])"#,
-    )
-    .expect("the scene");
+    std::fs::write(assets.join("scenes/box.ron"), scene).expect("the scene");
     std::fs::write(
         dir.join("build.ron"),
         r#"(version: 1, name: "Netplay Test", scene: "scenes/box.ron")"#,
@@ -127,7 +130,7 @@ fn counter(profile: &Value, name: &str) -> Option<Value> {
 #[test]
 #[ignore = "launches the editor: needs a display and a GPU adapter"]
 fn two_clients_played_with_100_ms_of_latency_and_the_net_counters_read_back() {
-    let (_project, assets) = project();
+    let (_project, assets) = project(BOX);
     let (editor, mut client) = launch(&assets);
     let start = Instant::now();
     while call(&editor, &mut client, Command::Status)["entities"] != 1 {
@@ -234,4 +237,54 @@ fn two_clients_played_with_100_ms_of_latency_and_the_net_counters_read_back() {
     let status = net_status(&editor, &mut client);
     assert_eq!(status["running"], false);
     assert_eq!(status["clients"].as_array().map(Vec::len), Some(0));
+}
+
+#[test]
+#[ignore = "launches the editor: needs a display and a GPU adapter"]
+fn a_3d_scene_played_with_clients_is_replicated_and_counted_by_dimension() {
+    let (_project, assets) = project(BOTH);
+    let (editor, mut client) = launch(&assets);
+    let start = Instant::now();
+    while call(&editor, &mut client, Command::Status)["entities"] != 2 {
+        assert!(start.elapsed() < WAIT, "the scene never opened");
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    let set = call(
+        &editor,
+        &mut client,
+        Command::NetPlay {
+            clients: Some(2),
+            latency_ms: Some(50.0),
+            jitter_ms: None,
+            loss: None,
+            bandwidth: None,
+        },
+    );
+    assert_eq!(set["clients_on_play"], 2);
+    call(&editor, &mut client, Command::Play);
+
+    // Both clients in, each with the box and the cube.
+    let start = Instant::now();
+    loop {
+        let status = net_status(&editor, &mut client);
+        let clients = status["clients"].as_array().cloned().unwrap_or_default();
+        let joined = clients.len() == 2
+            && clients.iter().all(|c| {
+                c["replicated"] == 2
+                    && c["replicated_2d"] == 1
+                    && c["replicated_3d"] == 1
+                    && c["snapshots"].as_u64() > Some(30)
+            });
+        if joined {
+            break;
+        }
+        assert!(
+            start.elapsed() < WAIT,
+            "the clients never held both boxes: {status}\n{}",
+            editor.log()
+        );
+        std::thread::sleep(Duration::from_millis(200));
+    }
+    call(&editor, &mut client, Command::Stop);
+    assert_eq!(net_status(&editor, &mut client)["running"], false);
 }

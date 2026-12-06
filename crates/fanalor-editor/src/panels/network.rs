@@ -7,7 +7,7 @@
 //! numbers reach the Profiler as `net …` counters every frame.
 
 use crate::editor::Editor;
-use crate::netplay::MAX_CLIENTS;
+use crate::netplay::{ReplicatedCounts, MAX_CLIENTS};
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::net::PeerId;
 use fanalor_core::UiFrame;
@@ -118,10 +118,13 @@ fn contents(editor: &mut Editor, ui: &mut Ui, frame: &UiFrame<'_>) {
             .and_then(|r| r.client())
             .map(|c| c.stats())
         {
+            let counts = ReplicatedCounts::of(client.world());
             ui.label(format!(
-                "{} entities ({} out of interest, {} of the level waiting), \
-                 drawn {:.0} ms behind (jitter {:.0} ms)",
+                "{} entities ({} 2D, {} 3D; {} out of interest, {} of the level \
+                 waiting), drawn {:.0} ms behind (jitter {:.0} ms)",
                 stats.entities,
+                counts.d2,
+                counts.d3,
                 stats.out_of_interest,
                 stats.level_waiting,
                 stats.delay.as_secs_f64() * 1000.0,
