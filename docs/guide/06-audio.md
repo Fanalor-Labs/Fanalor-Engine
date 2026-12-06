@@ -2,9 +2,9 @@
 
 - **`AudioSource`** on an entity plays a clip (WAV, OGG Vorbis, FLAC,
   MP3) — looped or once, at a volume and pitch, panned and attenuated by
-  its distance from the **`AudioListener`** (usually on the camera). Drag
-  a sound file into the viewport to make one; the inspector's Play button
-  auditions it.
+  its distance from the **`AudioListener`** (usually on the camera), in
+  2D or in 3D (below). Drag a sound file into the viewport to make one;
+  the inspector's Play button auditions it.
 - **One-shots** from a tick, with no entity: `tick.audio.play(handle)` —
   a coin, a jump. Take the handle from a source already in the scene
   (`AudioSource::clip_handle`) so the path stays in the scene file.
@@ -15,6 +15,35 @@
 
 In a browser, sound waits for the first key, click or touch: browsers keep
 audio off until the player interacts, and the engine resumes it then.
+
+## 3D sound
+
+The same two components work in a 3D scene. An `AudioSource` on an entity
+with a `Transform3D` is heard by the `AudioListener` on a `Transform3D`
+entity — put the listener on the `Camera3D` (or on a child of it) and the
+ears turn with the view:
+
+- **Volume** falls with the distance in metres by the same curve as in 2D:
+  full at the listener, a quarter half way out, silent at `range`.
+- **Pan** comes from the direction the sound is in, seen from the
+  listener: straight ahead is centred, due right is hard right, a sound
+  30° to the right is half way. A sound behind you stays on its side —
+  behind and to the right is heard on the right — since two speakers
+  cannot tell front from back. Height counts only through the distance.
+- **`range: 0.0`** still means "not positional": music or a UI click on a
+  3D entity plays at full volume, centred, wherever the listener is.
+
+Each dimension has its own ears. A 2D source ignores a 3D listener and a
+3D source ignores a 2D one, so a scene with a 3D world under a 2D overlay
+can carry a listener on each camera. A source with no listener of its
+dimension — or on an entity with no transform at all — plays unpositioned,
+and the log says once which listener is missing.
+
+In the editor's 3D view, a selected source shows its `range` as a sphere,
+and a listener shows an ear icon and an arrow for where it faces. Sound
+files drop into the 2D view; in 3D, give an entity an `AudioSource` with
+Add Component. Head-related filtering (telling front from back on
+headphones) and Doppler are not in 0.5.
 
 ## Music
 

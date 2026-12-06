@@ -243,8 +243,28 @@ stages land, for the 0.5 entry.
   `model::scene_file` takes the model's skins. A struct literal names
   the new fields; scene files are unchanged (`Skin3D` is new, nothing is
   renamed).
+- **3D audio** (stage 158): `audio_listener::position` is the *2D*
+  listener's point — the first active listener placed in 2D, or with no
+  transform — so a scene whose only listener is 3D gives it `None`
+  (`active` still names the first of either). An `AudioSource` with no
+  transform at or above it plays unpositioned, where it used to be heard
+  from the origin. The missing-listener line is said per dimension, and
+  only when a positional source of that dimension sounds. No scene or
+  file format changes.
 
 ### Added
+- **3D audio** (stage 158): an `AudioSource` on a `Transform3D` entity
+  is heard by the active `AudioListener` on a `Transform3D` entity —
+  attenuated by 2D's curve over the 3D distance (silent at `range`) and
+  panned at equal power from its direction in the listener's frame (right
+  +X, forward −Z); a source behind is panned by its side. A 2D source
+  ignores a 3D listener and the reverse; a source with no listener of its
+  dimension, or no transform, plays unpositioned. `fanalor_audio::spatial3d`
+  holds the arithmetic, `hierarchy::placed_in` names an entity's
+  dimension, `audio_listener::{active_in, heard_in, ears_3d, Ears3D}` the
+  listeners, and `Audio::feeding` hands an `Audio`'s commands to a mixer
+  the caller runs (for tests). The 3D view gives a listener an ear icon
+  and draws a selected one's facing.
 - **Skeletal skinning** (stage 155): a glTF character's skin is imported
   — `JOINTS_0`/`WEIGHTS_0` and the inverse bind matrices — and its mesh
   bent on the GPU by up to 256 joints, four a vertex, on WebGPU and on

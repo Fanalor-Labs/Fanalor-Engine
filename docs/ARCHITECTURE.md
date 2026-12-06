@@ -356,6 +356,7 @@ its line here, in order.
 - [3D joints are 2D's solver with Jolt's angles, and a limit holds with its anchors (stage 153)](decisions/153-3d-joints-are-2ds-solver-with-3d-angles.md)
 - [A model's animations are clips read out of its file, a cubic curve cut into linear keys within a tolerance (stage 154)](decisions/154-a-models-animations-are-clips-read-out-of.md)
 - [A skinned mesh is bent by joint entities named by path, through a palette of 256 joints (stage 155)](decisions/155-a-skinned-mesh-is-bent-by-joint-entities-named.md)
+- [A sound is heard by the listener of its own dimension, panned in 3D by its direction at equal power (stage 158)](decisions/158-a-sound-is-heard-by-the-listener-of-its-own.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)
