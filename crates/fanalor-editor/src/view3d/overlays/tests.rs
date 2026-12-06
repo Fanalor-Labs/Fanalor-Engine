@@ -142,3 +142,69 @@ fn a_sun_points_its_arrows_down_its_minus_z_and_nothing_else_draws() {
     world.insert(flat, PointLight3D::default());
     assert!(segments(&world, flat, 1.0).is_empty(), "no Transform3D");
 }
+
+#[test]
+fn a_listener_shows_its_ears_and_where_it_faces() {
+    // Turned a quarter left: it faces world −X, its right ear is −Z.
+    let mut world = World::new();
+    let at = Vec3::new(1.0, 2.0, 3.0);
+    let ears = spawn(
+        &mut world,
+        Transform3D::from_translation(at)
+            .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+    );
+    world.insert(ears, AudioListener::default());
+    let lines = segments(&world, ears, 1.0);
+    assert_eq!(lines.len(), 4, "a bar, a shaft and a head of two");
+    assert!(lines.iter().all(|(_, _, color)| *color == SOUND));
+    let (left, right, _) = lines[0];
+    assert!((left - (at + Vec3::new(0.0, 0.0, EARS_ARROW / 6.0))).length() < 1e-5);
+    assert!((right - (at + Vec3::new(0.0, 0.0, -EARS_ARROW / 6.0))).length() < 1e-5);
+    let (from, tip, _) = lines[1];
+    assert!((from - at).length() < 1e-5);
+    assert!((tip - (at + Vec3::new(-EARS_ARROW, 0.0, 0.0))).length() < 1e-5);
+}
+
+#[test]
+fn ears_and_a_sound_on_a_transformless_child_of_a_camera_are_drawn_at_it() {
+    // Guide 06's advice: the listener on a child of the camera. The
+    // runtime hears it at the camera's frame, so it is drawn there.
+    let mut world = World::new();
+    let at = Vec3::new(1.0, 2.0, 3.0);
+    let camera = spawn(
+        &mut world,
+        Transform3D::from_translation(at)
+            .with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
+    );
+    world.insert(camera, Camera3D::default());
+    let child = |world: &mut World| {
+        let e = world.spawn();
+        world.insert(e, SceneId::new());
+        fanalor_scene::hierarchy::set_parent(world, e, camera).expect("a plain reparent");
+        e
+    };
+    let ears = child(&mut world);
+    world.insert(ears, AudioListener::default());
+    let lines = segments(&world, ears, 1.0);
+    assert_eq!(lines.len(), 4, "a bar, a shaft and a head of two");
+    let (from, tip, _) = lines[1];
+    assert!((from - at).length() < 1e-5);
+    assert!((tip - (at + Vec3::new(-EARS_ARROW, 0.0, 0.0))).length() < 1e-5);
+
+    let speaker = child(&mut world);
+    world.insert(
+        speaker,
+        AudioSource {
+            range: 2.0,
+            ..AudioSource::default()
+        },
+    );
+    let lines = segments(&world, speaker, 1.0);
+    assert_eq!(lines.len(), 3 * CIRCLE_SEGMENTS);
+    assert!((reach(&lines, at) - 2.0).abs() < 1e-4, "round the camera");
+
+    // A transformless camera under it is not drawn: a camera needs its own.
+    let lens = child(&mut world);
+    world.insert(lens, Camera3D::default());
+    assert!(segments(&world, lens, 1.0).is_empty());
+}

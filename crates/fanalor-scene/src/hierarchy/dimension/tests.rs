@@ -222,3 +222,48 @@ fn resolve_parents_quietly(world: &mut World) {
         }
     }
 }
+
+#[test]
+fn an_entity_is_placed_by_its_own_transform_else_the_nearest_above() {
+    let mut world = World::new();
+    let (two, three) = (flat(&mut world), deep(&mut world));
+    let loose = group(&mut world);
+    assert_eq!(placed_in(&world, two), Some(Dimension::D2));
+    assert_eq!(placed_in(&world, three), Some(Dimension::D3));
+    assert_eq!(placed_in(&world, loose), None, "nothing at or above it");
+
+    // A grouping node, and a node under it, sit where the chain does.
+    let node = group(&mut world);
+    let leaf = group(&mut world);
+    set_parent(&mut world, node, three).expect("a group under a 3D entity");
+    set_parent(&mut world, leaf, node).expect("a group under a group");
+    assert_eq!(placed_in(&world, leaf), Some(Dimension::D3));
+
+    // Both transforms, as a broken file has: 2D, as interest places it.
+    let both = flat(&mut world);
+    world.insert(both, Transform3D::default());
+    assert_eq!(placed_in(&world, both), Some(Dimension::D2));
+}
+
+#[test]
+fn placement_ends_on_a_cycle_and_reaches_the_top_of_a_deep_chain() {
+    // A hand-edited file can loop two grouping nodes into each other:
+    // the walk ends, with nothing placed.
+    let mut world = World::new();
+    let (a, b) = (group(&mut world), group(&mut world));
+    let id = |world: &World, e| *world.get::<SceneId>(e).expect("spawned with one");
+    let (a_id, b_id) = (id(&world, a), id(&world, b));
+    world.insert(a, Parent::resolved(b_id, b));
+    world.insert(b, Parent::resolved(a_id, a));
+    assert_eq!(placed_in(&world, a), None);
+
+    // A chain exactly MAX_DEPTH parents deep still finds its root's 3D.
+    let root = deep(&mut world);
+    let mut leaf = root;
+    for _ in 0..MAX_DEPTH {
+        let node = group(&mut world);
+        set_parent(&mut world, node, leaf).expect("a group under the chain");
+        leaf = node;
+    }
+    assert_eq!(placed_in(&world, leaf), Some(Dimension::D3));
+}

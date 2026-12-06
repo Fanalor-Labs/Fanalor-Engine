@@ -261,8 +261,29 @@ stages land, for the 0.5 entry.
   drawn rather than left empty and warned about. The editor's `Ray3D` is
   `fanalor_scene::camera3d::Ray3D`. Scene files are unchanged (`Sprite3D`
   and `UiFollow` are new).
+- **3D audio** (stage 158): `audio_listener::position` is the *2D*
+  listener's point — the first active listener placed in 2D, or with no
+  transform — so a scene whose only listener is 3D gives it `None`
+  (`active` still names the first of either). The missing-listener line
+  is said per dimension, and only when a positional source of that
+  dimension sounds. No scene or file format changes.
 
 ### Added
+- **3D audio** (stage 158): an `AudioSource` on a `Transform3D` entity
+  is heard by the active `AudioListener` on a `Transform3D` entity —
+  attenuated by 2D's curve over the 3D distance (silent at `range`) and
+  panned at equal power from its direction in the listener's frame (right
+  +X, forward −Z); a source behind is panned by its side. A 2D source
+  ignores a 3D listener and the reverse; a source with no listener of its
+  dimension plays unpositioned, and one with no transform is 2D at the
+  origin, as a listener with none is. A listener or a positional source
+  whose transform is not finite is heard silent and warned about once, in
+  either dimension. `fanalor_audio::spatial3d`
+  holds the arithmetic, `hierarchy::placed_in` names an entity's
+  dimension, `audio_listener::{active_in, heard_in, ears_3d, Ears3D}` the
+  listeners, and `Audio::feeding` hands an `Audio`'s commands to a mixer
+  the caller runs (for tests). The 3D view gives a listener an ear icon
+  and draws a selected one's facing.
 - **2.5D** (stage 157): `Sprite3D`, a texture or atlas frame drawn as a
   quad in the 3D pass — `pixel_size` (0.01 m a texel), `billboard: None |
   Full | YAxis`, `alpha: Mask(cutoff) | Blend`, `shaded`, `double_sided`,

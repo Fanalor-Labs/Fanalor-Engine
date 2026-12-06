@@ -9,6 +9,11 @@
 //!
 //! Plain `f32`s rather than a `Vec2` on purpose: this crate owns the audio
 //! backend and nothing else, and a vector type is the scene's vocabulary.
+//!
+//! This is the plane's arithmetic, for a source and a listener placed by
+//! `Transform2D`s. [`spatial3d`](crate::spatial3d) is its twin for
+//! `Transform3D`s: the same falloff over the 3D distance, a pan from the
+//! direction in the listener's frame.
 
 /// How loud a source `distance` away is, given the `range` it carries.
 ///
@@ -46,7 +51,7 @@ pub fn attenuation(distance: f32, range: f32) -> f32 {
 /// `1.0`. A source a whole `range` to the right is hard right, and everything
 /// between is linear in distance.
 ///
-/// Only x. This is a 2D engine and both ears are on the same horizontal line:
+/// Only x. In the plane both ears are on the same horizontal line:
 /// a sound above the listener and one below it reach both ears equally, and
 /// pretending otherwise would be inventing a head model for an axis that
 /// carries no interaural difference. Height is what [`attenuation`] already

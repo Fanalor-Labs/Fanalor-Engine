@@ -37,6 +37,7 @@ pub mod params;
 pub mod ramp;
 pub mod retired;
 pub mod spatial;
+pub mod spatial3d;
 pub mod stream;
 #[cfg(test)]
 mod testing;
