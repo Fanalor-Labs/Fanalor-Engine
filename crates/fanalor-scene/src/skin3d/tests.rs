@@ -206,3 +206,27 @@ fn a_skin_round_trips_through_a_scene_file() {
         .expect("the leg came back");
     assert_eq!(loaded.get::<Skin3D>(back), world.get::<Skin3D>(leg));
 }
+
+#[test]
+fn binds_out_of_step_with_the_joints_pose_without_a_panic() {
+    let mut world = World::new();
+    let (_, leg) = rig(&mut world, Vec3::ZERO, 1.0, &["Hip", "Hip/Knee"]);
+    // Fewer: the knee past them binds at the identity.
+    world
+        .get_mut::<Skin3D>(leg)
+        .expect("skinned")
+        .inverse_binds
+        .clear();
+    let (palette, _) = palette_of(&world, leg);
+    let fewer = palette.expect("posed");
+    assert_eq!(fewer.len(), 2);
+    let rig = skin_root(&world, leg, world.get::<Skin3D>(leg).expect("skinned"));
+    let knee = resolve(&world, rig.expect("a parent up"), "Hip/Knee").expect("the knee");
+    let unbound = world_matrix_3d(&world, leg).inverse() * world_matrix_3d(&world, knee);
+    assert!(fewer.matrix(1).abs_diff_eq(unbound, 1e-5));
+    // More: the binds past the joints are unused.
+    world.get_mut::<Skin3D>(leg).expect("skinned").inverse_binds =
+        vec![Mat4::IDENTITY.to_cols_array(), knee_bind(), knee_bind()];
+    let (palette, _) = palette_of(&world, leg);
+    assert_eq!(palette.expect("posed").len(), 2);
+}

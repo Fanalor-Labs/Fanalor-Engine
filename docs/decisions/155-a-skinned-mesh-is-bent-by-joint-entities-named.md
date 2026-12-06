@@ -20,7 +20,8 @@ where a 3D mesh brings them in its file.
   to remap. The paths only reach down, so the root is a count of parents,
   not a path — Godot's skeleton `NodePath` relative to the mesh (`..`) in
   the one shape our paths allow. `inverse_binds` are the file's, column
-  major, one per joint (a joint past the list binds at the identity).
+  major, one per joint (a joint past the list binds at the identity, a
+  bind past the joints is unused).
 - **The palette** (`skin3d/pose.rs`, `draw3d/skins.rs`): for joint `j`,
   `model⁻¹ · world(j) · inverse_bind(j)` — the joint's drawn world matrix
   undoes its bind, and the mesh's own placement is taken out because the
@@ -80,10 +81,20 @@ where a 3D mesh brings them in its file.
   from the same buffer.
 - **The animator drives them** with stage 154's clips unchanged: the
   walker's `Walk` is a rotation track on `Import/Hip/Knee`.
-- **The editor**: the inspector's `Skin3D` section edits the root and
-  lists the joints, each found or not, and a refusal; the 3D view draws
-  the selected skins' bones — joint to the nearest joint above it, and a
-  cross at each — at their current pose (`view3d/bones.rs`).
+- **The editor**: the inspector's `Skin3D` section edits the root (no
+  upper bound: egui clamps a value merely shown to its range) and each
+  joint's path, yellow when nothing answers to it; a row is added at the
+  end or removed, under undo, with its inverse bind — a joint added binds
+  at the identity, glTF's bind when a skin gives none, after the binds
+  are made one per joint (a joint past them already bound at the
+  identity and a bind past the joints was unused, so nothing drawn
+  changes); one removed takes its bind, and the joints after it move up
+  a place, as the vertices name them by place. The inverse binds are
+  counted, and a file whose count differs from the joints' is said in
+  yellow. A refusal is shown. The 3D view draws the selected skins'
+  bones — joint to the nearest joint above it, and a cross at each — at
+  their current pose (`view3d/bones.rs`). Both read the paths through
+  one `Children` index of the hierarchy a frame, as the draw list does.
 - **What the others do**:
   - **Godot**: bones are not nodes. A `Skeleton3D` node holds them as an
     indexed array with rest and pose; a `Skin` resource holds the bind
@@ -130,7 +141,10 @@ a missing joint warned once; 257 drawn unbent), `model/tests/skins.rs`
 `fanalor-core/tests/skinned3d.rs` (the shipped walker played headless:
 the knee a quarter turn, the foot where the CPU reference puts it to
 10⁻⁴, and in pixels — the foot drawn where the knee carried it, nothing
-where it stood), the editor's `view3d/bones.rs` test, and on the web
+where it stood), the editor's `view3d/bones.rs` and `inspector/skin3d` tests (a skin
+shown edits nothing, however deep its root; a joint added binds at the
+identity, one removed takes its bind; binds out of step brought in step),
+and on the web
 `skinned3d.mjs` (the leg drawn bent on WebGPU and on WebGL2).
 
 ## Not yet

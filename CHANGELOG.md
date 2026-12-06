@@ -246,8 +246,10 @@ stages land, for the 0.5 entry.
   vertices with the mesh, said once, and more than 256 joints is refused
   with the reason and drawn unbent. Skinned meshes are drawn each on its
   own, culled by their posed joints, in the shadow, the ID pass (a click
-  picks the posed mesh) and the outline. The inspector lists a skin's
-  joints, found or not; the 3D view draws the selected skin's bones. The
+  picks the posed mesh) and the outline. The inspector edits a skin's
+  root and joint paths, found or not, and adds and removes joints with
+  their inverse binds (a joint added binds at the identity); the 3D view
+  draws the selected skin's bones. The
   `scenes/skinned3d.ron` sample walks `models/walker.gltf`'s leg.
 - **3D queries, fast bodies, characters and a third-person camera**
   (stage 152): `fanalor_physics3d::query3d::{ray, shape_cast, overlap}`

@@ -280,9 +280,16 @@ joints hang from, and list them.
 
 Select the character and the 3D view draws its bones, from each joint to
 the one above it, where they are this frame. The inspector lists the
-joints; a path that names nothing — a bone renamed in the file and not in
-the component — shows in yellow, and its vertices stay where the mesh is
-rather than fly off, said once in the log. A skin of more than 256 joints
+joints, each an editable path; a path that names nothing — a bone renamed
+in the file and not in the component — shows in yellow, and its vertices
+stay where the mesh is rather than fly off, said once in the log. Type
+the right path to fix it. **add joint** puts one at the end, bound at the
+identity (glTF's bind when a file gives none; an empty path is the root
+itself), and **remove** takes one out with its bind — the joints after it
+move up a place, and the vertices naming them by place follow. Each joint
+has one inverse bind; a file with fewer binds than joints binds the rest
+at the identity, one with more leaves the rest unused, and the inspector
+says so in yellow. A skin of more than 256 joints
 is refused with the reason and drawn unbent: 256 is what one uniform
 block holds on WebGL2, so it is the limit everywhere.
 
