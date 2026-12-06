@@ -56,14 +56,30 @@ impl JointPalette3D {
     /// identity: its vertices stay with the mesh rather than leave the
     /// picture (the caller says why).
     pub fn new(matrices: &[Affine3A]) -> Result<Self, SkinRefused> {
-        if matrices.len() > MAX_JOINTS {
-            return Err(SkinRefused::TooManyJoints {
-                joints: matrices.len(),
-            });
+        let mut palette = Self::default();
+        palette.fill(matrices.iter().copied())?;
+        Ok(palette)
+    }
+
+    /// Refills it with `matrices`, as [`new`](Self::new) makes one, in the
+    /// storage it already has: a palette posed every frame allocates once.
+    /// Past [`MAX_JOINTS`] it is refused and left empty.
+    pub fn fill(
+        &mut self,
+        matrices: impl IntoIterator<Item = Affine3A>,
+    ) -> Result<(), SkinRefused> {
+        self.rows.clear();
+        let mut matrices = matrices.into_iter();
+        for m in matrices.by_ref() {
+            if self.rows.len() == MAX_JOINTS {
+                self.rows.clear();
+                return Err(SkinRefused::TooManyJoints {
+                    joints: MAX_JOINTS + 1 + matrices.count(),
+                });
+            }
+            self.rows.push(rows(&m));
         }
-        Ok(Self {
-            rows: matrices.iter().map(rows).collect(),
-        })
+        Ok(())
     }
 
     /// `joints` identities: every vertex held where the mesh is.
@@ -163,5 +179,19 @@ mod tests {
         assert_eq!(palette.len(), 5);
         palette.pad_to(1000);
         assert_eq!(palette.len(), MAX_JOINTS);
+    }
+
+    #[test]
+    fn a_palette_refilled_keeps_its_storage_and_refuses_past_the_limit() {
+        let mut palette = JointPalette3D::identity(4).expect("fits");
+        let storage = palette.bytes().as_ptr();
+        let moved = Affine3A::from_translation(Vec3::new(0.0, 1.0, 0.0));
+        palette.fill([moved; 3]).expect("fits");
+        assert_eq!(palette.len(), 3);
+        assert_eq!(palette.matrix(2), moved);
+        assert_eq!(palette.bytes().as_ptr(), storage, "no new storage");
+        let refused = palette.fill(std::iter::repeat_n(moved, MAX_JOINTS + 1));
+        assert_eq!(refused, Err(SkinRefused::TooManyJoints { joints: 257 }));
+        assert!(palette.is_empty(), "nothing half-filled is drawn");
     }
 }
