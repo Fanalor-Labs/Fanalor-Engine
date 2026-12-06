@@ -116,6 +116,7 @@ impl Gpu {
                 material: &unlit,
                 instances: start..end,
                 winding: Winding::CounterClockwise,
+                skin: None,
             })
             .collect();
         self.draw_all((width, height), view, instances, &draws)
@@ -140,6 +141,7 @@ impl Gpu {
             casters: fanalor_render::render3d::ShadowCasters3D::NONE,
             environment: None,
             overlay: fanalor_render::render3d::Overlay3D::NONE,
+            skins: &[],
         };
         self.renderer
             .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);

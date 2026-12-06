@@ -70,6 +70,7 @@ pub(super) fn read_nodes(
             mesh: node.mesh().map(|m| m.index()),
             camera: node.camera().map(|c| c.index()),
             light: node.light().map(|l| l.index()),
+            skin: node.skin().map(|s| s.index()),
         });
     }
 

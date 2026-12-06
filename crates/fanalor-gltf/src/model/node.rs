@@ -19,6 +19,9 @@ pub struct Node {
     pub camera: Option<usize>,
     /// The light it carries, an index into [`Model::lights`](crate::Model::lights).
     pub light: Option<usize>,
+    /// The skin its mesh is posed by, an index into the file's skins
+    /// ([`Model::skins`](crate::Model::skins), [`skins`](crate::skins)).
+    pub skin: Option<usize>,
 }
 
 /// A camera as glTF describes it. It looks down its node's −Z, +Y up.

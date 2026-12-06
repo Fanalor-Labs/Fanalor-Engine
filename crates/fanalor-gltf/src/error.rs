@@ -66,6 +66,13 @@ pub enum GltfError {
     },
     /// The node tree is not a forest: a node with two parents, or a cycle.
     Nodes(String),
+    /// A skin that cannot pose its mesh.
+    Skin {
+        /// The skin's index.
+        skin: usize,
+        /// Why.
+        reason: String,
+    },
     /// Something larger than [`Limits`](crate::Limits) allows.
     OverCap {
         /// What is too large: "the file", "accessor 3".
@@ -114,6 +121,7 @@ impl fmt::Display for GltfError {
                 reason,
             } => write!(f, "mesh {mesh} primitive {primitive}: {reason}"),
             Self::Nodes(reason) => write!(f, "the node tree {reason}"),
+            Self::Skin { skin, reason } => write!(f, "skin {skin}: {reason}"),
             Self::OverCap {
                 what,
                 size,

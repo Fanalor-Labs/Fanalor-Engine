@@ -4,5 +4,9 @@
 *.ron text eol=lf
 *.ron.tpl text eol=lf
 
+# Generated glTF text is compared with what its generator writes
+# (`the_shipped_walker_is_what_the_generator_writes`): LF everywhere too.
+*.gltf text eol=lf
+
 # Radiance panoramas are binary: never touch their line endings.
 *.hdr binary

@@ -233,8 +233,33 @@ stages land, for the 0.5 entry.
   to low hold as written low to high. `continuous::predict` answers a
   `Predicted` and `Collided` gains `reaching`. No scene or file format
   changes.
+- **Skeletal skinning** (stage 155): in `fanalor-render`, `MeshData3D`
+  gains `skin` (`Vec::new()` for a rigid mesh), `MeshDraw3D` `skin` and
+  `Scene3D`/`IdScene3D` `skins` (`None` and `&[]` draw as before), and
+  `MeshDataError` `SkinLength`. In `fanalor-gltf`, `Node` gains `skin`,
+  `Primitive` `joints` and `weights`, `Model` `skins` and `GltfError`
+  `Skin`; `Ignored::Skins` is gone: a file's skins are read. In
+  `fanalor-scene`, `Draw3D` gains `skin`, `DrawList3D` `skins`, and
+  `model::scene_file` takes the model's skins. A struct literal names
+  the new fields; scene files are unchanged (`Skin3D` is new, nothing is
+  renamed).
 
 ### Added
+- **Skeletal skinning** (stage 155): a glTF character's skin is imported
+  — `JOINTS_0`/`WEIGHTS_0` and the inverse bind matrices — and its mesh
+  bent on the GPU by up to 256 joints, four a vertex, on WebGPU and on
+  WebGL2. Joints are entities: the model's own node entities, moved by
+  its animation clips, the gizmo or a game. `Skin3D` on the mesh's entity
+  names them by path from an ancestor (`root` parents up), so every
+  instance binds its own; a joint path that names nothing holds its
+  vertices with the mesh, said once, and more than 256 joints is refused
+  with the reason and drawn unbent. Skinned meshes are drawn each on its
+  own, culled by their posed joints, in the shadow, the ID pass (a click
+  picks the posed mesh) and the outline. The inspector edits a skin's
+  root and joint paths, found or not, and adds and removes joints with
+  their inverse binds (a joint added binds at the identity); the 3D view
+  draws the selected skin's bones. The
+  `scenes/skinned3d.ron` sample walks `models/walker.gltf`'s leg.
 - **3D joints** (stage 153): `Joint3D`, the component for a joint
   between 3D bodies. Kinds: `Fixed`, `Hinge` (limit, motor, spring),
   `Ball` (cone and twist limits), `Prismatic` (limit, `LinearMotor`,

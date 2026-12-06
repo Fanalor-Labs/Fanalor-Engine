@@ -1,0 +1,9 @@
+// A skinned character: scenes/skinned3d.ron. What
+// crates/fanalor-player/web/test/skinned3d.mjs builds for the web.
+(
+    version: 1,
+    name: "Fanalor Skinned 3D",
+    scene: "scenes/skinned3d.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)

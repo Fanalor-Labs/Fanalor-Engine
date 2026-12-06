@@ -56,6 +56,7 @@ fn columns(gpu: &mut Gpu, tints: &[[f32; 4]], height: u32, look: &Look3D) -> Vec
         material: &unlit,
         instances: 0..instances.len() as u32,
         winding: Winding::CounterClockwise,
+        skin: None,
     }];
     let format = gpu.renderer.context().format();
     let target = RenderTarget::new(&gpu.device, "curves", format, width, height, Filter::Linear);
@@ -69,6 +70,7 @@ fn columns(gpu: &mut Gpu, tints: &[[f32; 4]], height: u32, look: &Look3D) -> Vec
         casters: fanalor_render::render3d::ShadowCasters3D::NONE,
         environment: None,
         overlay: fanalor_render::render3d::Overlay3D::NONE,
+        skins: &[],
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);
@@ -179,6 +181,7 @@ fn msaa_smooths_an_edge_that_one_sample_leaves_hard() {
         material: &unlit,
         instances: 0..1,
         winding: Winding::CounterClockwise,
+        skin: None,
     }];
     let mut between = Vec::new();
     for samples in [1, 4] {

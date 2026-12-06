@@ -32,6 +32,7 @@ pub(super) fn caster_draws<'a>(
                 material: surfaces.get(draw.material)?,
                 instances: draw.instances.clone(),
                 winding: draw.winding,
+                skin: draw.skin,
             })
         }));
         *kept = first..draws.len() as u32;

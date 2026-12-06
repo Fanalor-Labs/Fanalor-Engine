@@ -8,9 +8,8 @@ use super::settings::MAX_CASCADES;
 use crate::render3d::instance::Instance3D;
 use crate::render3d::instance_buffer::upload_instances;
 use crate::render3d::lighting::FrameUniform3D;
-use crate::render3d::surface::{
-    AlphaClass, SurfaceBank, SurfaceKey, SurfaceLayouts, SurfacePass, SurfaceVertex,
-};
+use crate::render3d::skin::{bind_skin, vertex_of, JointPalettes3D};
+use crate::render3d::surface::{AlphaClass, SurfaceBank, SurfaceKey, SurfaceLayouts, SurfacePass};
 
 /// How many shots in a row may draw no shadow before the map is let go:
 /// a game that turns its shadows off gives its memory back, one that has a
@@ -80,7 +79,8 @@ impl ShadowPass3D {
     }
 
     /// Draws `shadow`'s cascades — each layer cleared to the far face,
-    /// then its casters from `casters` — at `time` seconds (what a
+    /// then its casters from `casters`, a skinned one posed by its palette
+    /// among the frame's (uploaded by the main pass) — at `time` seconds (what a
     /// cut-out's `surface()` reads). With no shadow, draws nothing, and
     /// lets the map go after [`KEEP_IDLE_SHOTS`] such shots. A map of
     /// another size, or too few layers, is made anew; cascades fitted for
@@ -91,7 +91,7 @@ impl ShadowPass3D {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         shadow: Option<&ShadowCascades3D>,
-        casters: &ShadowCasters3D<'_>,
+        (casters, palettes): (&ShadowCasters3D<'_>, &JointPalettes3D),
         time: f32,
     ) -> ShadowDrawn {
         let Some(shadow) = shadow.filter(|s| !s.cascades.is_empty()) else {
@@ -212,6 +212,9 @@ impl ShadowPass3D {
                     bound = Some(key);
                 }
                 pass.set_bind_group(1, draw.material.bind_group(), &[]);
+                if !bind_skin(&mut pass, draw, palettes, false) {
+                    continue;
+                }
                 pass.set_vertex_buffer(0, draw.mesh.vertices().slice(..));
                 pass.set_vertex_buffer(
                     1,
@@ -238,7 +241,7 @@ fn key(draw: &crate::render3d::MeshDraw3D<'_>) -> Option<SurfaceKey> {
     }
     Some(SurfaceKey {
         shader: draw.material.shader().revision(),
-        vertex: SurfaceVertex::Plain,
+        vertex: vertex_of(draw),
         alpha,
         double_sided: draw.material.double_sided(),
         winding: draw.winding,

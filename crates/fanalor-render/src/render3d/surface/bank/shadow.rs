@@ -12,14 +12,14 @@ impl SurfaceBank {
     /// A bank of the shadow pass's pipelines ([`SurfacePass::Shadow`]),
     /// drawing a cascade's depth against `layouts`' shadow frame.
     pub fn shadow(device: &wgpu::Device, layouts: &SurfaceLayouts) -> Self {
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("surface-3d-shadow-layout"),
-            bind_group_layouts: &[Some(&layouts.shadow_frame), Some(&layouts.material)],
-            immediate_size: 0,
-        });
         Self {
             pass: SurfacePass::Shadow,
-            layout,
+            layouts: super::layouts::pipeline_layouts(
+                device,
+                "surface-3d-shadow",
+                &layouts.shadow_frame,
+                layouts,
+            ),
             format: crate::render3d::shadow::SHADOW_FORMAT,
             samples: 1,
             standard: SurfaceShader::standard(),

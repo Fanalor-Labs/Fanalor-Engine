@@ -13,7 +13,7 @@ pub mod mesh_path;
 
 use std::collections::{HashMap, HashSet};
 
-use fanalor_render::render3d::{Aabb3, Mesh3D, MeshData3D, MeshDataError};
+use fanalor_render::render3d::{Aabb3, Mesh3D, MeshData3D, MeshDataError, SkinBounds3D};
 use fanalor_render::wgpu;
 
 pub use builtin::BuiltinMesh;
@@ -37,12 +37,13 @@ pub struct ResolvedMesh {
     pub missing: bool,
 }
 
-/// One stored mesh: its triangles, its bounds, and its GPU buffers once
-/// uploaded.
+/// One stored mesh: its triangles, its bounds (and, skinned, each joint's
+/// share of them), and its GPU buffers once uploaded.
 #[derive(Debug)]
 struct Entry {
     data: MeshData3D,
     bounds: Aabb3,
+    skin: Option<SkinBounds3D>,
     gpu: Option<Mesh3D>,
     label: String,
     /// Which triangles these are: see [`Meshes::revision_of`].
@@ -80,6 +81,7 @@ impl Meshes {
             let entry = Entry {
                 data,
                 bounds,
+                skin: None,
                 gpu: None,
                 label,
                 revision: 0,
@@ -107,12 +109,14 @@ impl Meshes {
     ) -> Result<Handle<Mesh3D>, MeshDataError> {
         data.check()?;
         let bounds = data.bounds().ok_or(MeshDataError::Empty)?;
+        let skin = data.skin_bounds();
         let revision = self.next_revision;
         self.next_revision += 1;
         if let Some(&handle) = self.files.get(path) {
             if let Some(entry) = self.store.get_mut(handle) {
                 entry.data = data;
                 entry.bounds = bounds;
+                entry.skin = skin;
                 entry.gpu = None;
                 entry.revision = revision;
                 return Ok(typed(handle));
@@ -121,6 +125,7 @@ impl Meshes {
         let handle = self.store.insert(Entry {
             data,
             bounds,
+            skin,
             gpu: None,
             label: path.as_str().to_owned(),
             revision,
@@ -216,6 +221,14 @@ impl Meshes {
     /// The box around `handle`'s mesh in its own space, if it is current.
     pub fn bounds(&self, handle: Handle<Mesh3D>) -> Option<Aabb3> {
         self.entry(handle).map(|entry| entry.bounds)
+    }
+
+    /// Each joint's box around the vertices it holds, in the bind pose,
+    /// when `handle` is current and skinned: what a posed instance's
+    /// bounds are made from
+    /// ([`SkinBounds3D::posed`](fanalor_render::render3d::SkinBounds3D::posed)).
+    pub fn skin_bounds(&self, handle: Handle<Mesh3D>) -> Option<&SkinBounds3D> {
+        self.entry(handle).and_then(|entry| entry.skin.as_ref())
     }
 
     /// `handle`'s triangles, if it is current.

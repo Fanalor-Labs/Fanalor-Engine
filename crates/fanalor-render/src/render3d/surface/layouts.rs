@@ -5,6 +5,7 @@
 
 use super::compose::CUSTOM_TEXTURES;
 use crate::render3d::shadow::ShadowMap3D;
+use crate::render3d::skin::PALETTE_BYTES;
 use crate::render3d::sky_light::SkyLayouts;
 use crate::texture::Texture;
 
@@ -55,6 +56,10 @@ pub struct SurfaceLayouts {
     /// The sky light's table, samplers, stand-ins and the sky pipeline's
     /// panorama layout.
     pub sky: SkyLayouts,
+    /// Group 2 of a skinned mesh's pipelines, in every pass: its joint
+    /// palette, a [`PALETTE_BYTES`] window of one buffer at a dynamic
+    /// offset ([`JointPalettes3D`](crate::render3d::JointPalettes3D)).
+    pub skin: wgpu::BindGroupLayout,
 }
 
 impl SurfaceLayouts {
@@ -183,7 +188,21 @@ impl SurfaceLayouts {
             mipmap_filter: wgpu::MipmapFilterMode::Nearest,
             ..Default::default()
         });
+        let skin = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("surface-skin-layout"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::VERTEX,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: true,
+                    min_binding_size: wgpu::BufferSize::new(PALETTE_BYTES),
+                },
+                count: None,
+            }],
+        });
         Self {
+            skin,
             frame,
             shadow_frame,
             material,

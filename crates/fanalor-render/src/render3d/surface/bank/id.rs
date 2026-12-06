@@ -20,14 +20,14 @@ impl SurfaceBank {
         layouts: &SurfaceLayouts,
         format: wgpu::TextureFormat,
     ) -> Self {
-        let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-            label: Some("surface-3d-id-layout"),
-            bind_group_layouts: &[Some(&layouts.shadow_frame), Some(&layouts.material)],
-            immediate_size: 0,
-        });
         Self {
             pass: SurfacePass::Id,
-            layout,
+            layouts: super::layouts::pipeline_layouts(
+                device,
+                "surface-3d-id",
+                &layouts.shadow_frame,
+                layouts,
+            ),
             format,
             samples: 1,
             standard: SurfaceShader::standard(),

@@ -169,7 +169,7 @@ fn write_car_with(
     nodes
 }
 
-fn registry() -> ComponentRegistry {
+pub(super) fn registry() -> ComponentRegistry {
     ComponentRegistry::with_defaults()
 }
 
@@ -511,3 +511,4 @@ fn an_instance_of_a_model_is_never_written_over_its_file() {
 
 mod compose;
 mod robust;
+mod skins;

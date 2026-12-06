@@ -46,6 +46,10 @@ pub struct Prefabs {
     scenes: HashMap<AssetPath, Handle<Prefab>>,
     /// The caps a model read as a prefab is held to.
     model_limits: fanalor_assets::fanalor_gltf::Limits,
+    /// The files beside each model its prefab read — the buffers its
+    /// skins' inverse binds are in, read or missing — so writing one reads
+    /// the model again, as its import settings do.
+    model_buffers: HashMap<AssetPath, Vec<AssetPath>>,
 }
 
 impl Prefabs {
@@ -72,6 +76,7 @@ impl Prefabs {
             stale: HashMap::new(),
             scenes: HashMap::new(),
             model_limits: fanalor_assets::fanalor_gltf::Limits::DEFAULT,
+            model_buffers: HashMap::new(),
         }
     }
 

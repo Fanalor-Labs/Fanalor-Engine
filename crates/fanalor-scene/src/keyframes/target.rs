@@ -31,8 +31,14 @@ pub fn resolve(world: &World, root: Entity, path: &str) -> Option<Entity> {
 /// `path` as [`resolve`] reads it: empty segments dropped, so `"/arm//hand/"`
 /// is `"arm/hand"`. Borrowed when it already is — the spelling every
 /// editor-made track has.
+///
+/// Every sampled track calls it. The `//` check walks byte pairs rather
+/// than `str::contains("//")`: that one's speed depended on LLVM inlining
+/// std's substring search here, which a change in how the crate splits
+/// into codegen units undid (stage 155: +50% on `keyframes/sample`).
 pub fn canonical(path: &str) -> Cow<'_, str> {
-    let clean = !path.starts_with('/') && !path.ends_with('/') && !path.contains("//");
+    let doubled = path.as_bytes().windows(2).any(|pair| pair == b"//");
+    let clean = !path.starts_with('/') && !path.ends_with('/') && !doubled;
     if clean {
         return Cow::Borrowed(path);
     }
@@ -75,7 +81,7 @@ fn walk(world: &World, at: Entity, prefix: &str, found: &mut Vec<(String, Entity
 /// the links — what resolving many paths in a frame reads, rather than
 /// scanning the world for each name ([`children_of`] does).
 #[derive(Debug, Default)]
-pub(super) struct Children(HashMap<Entity, Vec<Entity>>);
+pub struct Children(HashMap<Entity, Vec<Entity>>);
 
 impl Children {
     /// The children of everything in `world` as it is now.
@@ -179,7 +185,9 @@ mod tests {
         assert_eq!(index.resolve(&world, root, "leg"), None);
         assert_eq!(resolve(&world, root, "leg"), None);
         assert_eq!(canonical("/arm//hand/"), "arm/hand");
+        assert_eq!(canonical("arm//hand"), "arm/hand", "doubled inside only");
         assert!(matches!(canonical("arm/hand"), Cow::Borrowed(_)));
+        assert!(matches!(canonical(""), Cow::Borrowed("")));
         assert_eq!(canonical("/"), "");
     }
 }

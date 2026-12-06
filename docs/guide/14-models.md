@@ -58,6 +58,9 @@ with its own `MeshInstance3D`.
   naming the same PNG beside them share one texture.
 - **The node tree, cameras and `KHR_lights_punctual` lights** become an
   instance's entities (below).
+- **Skins**: a skinned primitive's `JOINTS_0` and `WEIGHTS_0` — four
+  joints a vertex, their weights made to add up to one — and each skin's
+  joints and inverse bind matrices (below, *Characters*).
 
 The editor's filter (`Linear` or `Nearest`) applies to a model's images as
 to every texture; the file's own samplers are not read yet.
@@ -91,14 +94,19 @@ without; its meshes draw as magenta cubes
   65 536 nodes, 1 024 images, 4 096 materials. A texture larger than the
   GPU holds is refused from its header, before its pixels are decoded.
 - **A node tree that is not a tree**: a node with two parents, a loop.
+- **A skin that cannot pose its mesh**: one with no joints, or whose
+  inverse bind matrices are not 4 × 4 floats, are fewer than its joints or
+  are not numbers; a primitive with joints and no weights, or weights and
+  no joints.
 
 An instance naming a part of a refused model — or a part the model does
 not have — draws a magenta cube, and says so once.
 
 What is ignored is said once per file, with how often it occurs:
 `COLOR_0` vertex colours, `TEXCOORD_1` and later UV sets, morph targets,
-points and lines, and of the animations (below), the channels on morph
-target weights. Skins are read past for now (stage 155).
+points and lines, `JOINTS_1`/`WEIGHTS_1` and later sets (a vertex is held
+by four joints at most), and of the animations (below), the channels on
+morph target weights.
 
 ## Importing a model into a scene
 
@@ -249,13 +257,58 @@ weights, a node named as its sibling or its parent's second mesh part
 does not have, a target the engine does not know, keys whose times go
 back or repeat, values that are not numbers.
 
+## Characters
+
+A character exported with a skeleton — an armature in Blender — comes in
+bent by it. Its bones are the instance's own entities, one per joint
+node, under the model's root like every other node: the hips, the knees,
+a hand. Nothing else holds them, so the gizmo turns a knee, the model's
+animations move them by name, and a sword parented to the hand swings
+with it.
+
+The entity drawing the skinned mesh carries a **Skin3D**: its joints by
+path, as its clips name them (`Import/Hips/Thigh.L/Shin.L`), from its
+**root** — how many parents up the paths start. The model gives each
+instance the root of that instance, so two knights placed side by side
+are bent by their own skeletons. A component you add by hand works the
+same way: put it on the mesh's entity, set **root** to the entity the
+joints hang from, and list them.
+
+```ron
+"Skin3D": (root: 2, joints: ["Import/Hip", "Import/Hip/Knee"], inverse_binds: [ ... ]),
+```
+
+Select the character and the 3D view draws its bones, from each joint to
+the one above it, where they are this frame. The inspector lists the
+joints, each an editable path; a path that names nothing — a bone renamed
+in the file and not in the component — shows in yellow, and its vertices
+stay where the mesh is rather than fly off, said once in the log. Type
+the right path to fix it. **add joint** puts one at the end, bound at the
+identity (glTF's bind when a file gives none; an empty path is the root
+itself), and **remove** takes one out with its bind — the joints after it
+move up a place, and the vertices naming them by place follow. Each joint
+has one inverse bind; a file with fewer binds than joints binds the rest
+at the identity, one with more leaves the rest unused, and the inspector
+says so in yellow. A skin of more than 256 joints
+is refused with the reason and drawn unbent: 256 is what one uniform
+block holds on WebGL2, so it is the limit everywhere.
+
+Every skinned character is a draw of its own, posed on the CPU (a joint
+matrix each) and bent on the GPU; it is culled by where its joints are,
+not where it stood when it was bound, so a leg kicked out of its box
+still draws, casts its shadow and is picked as it is drawn.
+
+`scenes/skinned3d.ron` places `models/walker.gltf`, a leg of two joints
+whose walk bends the knee a quarter turn.
+
 ## Changing a model
 
 Save the file again and every part follows: the meshes, materials and
 images swap their contents under the handles they had, so every instance
 drawing them draws the new ones, with nothing in the scene changed. A
-`.bin` beside a `.gltf` reloads the model too — under any name the file
-gives it, and even when it was missing at first. A save that fails a check
+`.bin` beside a `.gltf` reloads the model too — its meshes and its skins'
+inverse binds, under any name the file gives it, and even when it was
+missing at first. A save that fails a check
 keeps what was loaded and warns — an exporter's half-written file never
 turns a scene magenta. A primitive the new file no longer has draws the
 magenta cube. A material or image the new file dropped stays in its store
@@ -270,9 +323,12 @@ loaded again.
   frame it is first drawn (thumbnails: two a frame).
 - Telling same-named siblings apart when they are reordered; undoing a
   Save of import settings.
-- Skins: stage 155. An animation's morph target weights; a cubic curve
-  kept with its tangents rather than cut into keys;
-  `KHR_animation_pointer` (a file holding one is refused).
+- More than four joints a vertex; a skin's inverse binds shared by its
+  instances rather than stored in each; picking a bone in the 3D view
+  (pick its entity in the hierarchy); 3D inverse kinematics.
+- An animation's morph target weights; a cubic curve kept with its
+  tangents rather than cut into keys; `KHR_animation_pointer` (a file
+  holding one is refused).
 - The file's texture samplers (wrapping, filtering), a texture reading
   `TEXCOORD_1`, a different `KHR_texture_transform` per texture (the base
   colour's applies to all), sparse accessors, morph targets.

@@ -231,3 +231,19 @@ fn the_uniformity_opt_out_is_taken_at_the_top_of_the_source() {
     let source = "diagnostic(off, derivative_uniformity);\nfn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    if in.uv.x > 0.5 {\n        s.base_color = textureSample(base_color_texture, surface_sampler, in.uv).rgb;\n    }\n    return s;\n}\n";
     checked(source, &[], SurfaceLighting::Lit).unwrap_or_else(|e| panic!("{e}"));
 }
+
+#[test]
+fn a_custom_surface_may_use_the_names_skinning_could_have_taken() {
+    // Skinning's prelude names are prefixed, so a material's own helpers
+    // with plain names compose.
+    let source = format!(
+        "struct SkinIn {{ amount: f32, }}\n\
+         struct Joint3D {{ x: vec4<f32>, }}\n\
+         struct JointPalette3D {{ joints: array<Joint3D, 2>, }}\n\
+         fn joint_palette() -> f32 {{ return 1.0; }}\n\
+         fn joint(index: u32) -> f32 {{ return f32(index); }}\n\
+         fn skin_blend(skin: SkinIn) -> f32 {{ return skin.amount; }}\n\
+         fn skinned_vertex(v: f32) -> f32 {{ return v; }}\n{TINTED}"
+    );
+    checked(&source, &["mask"], SurfaceLighting::Lit).expect("valid");
+}

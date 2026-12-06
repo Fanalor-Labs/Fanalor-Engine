@@ -1,47 +1,13 @@
-//! What a primitive lacks, made: flat normals when the file has none,
-//! MikkTSpace tangents when it has no `TANGENT`.
+//! MikkTSpace tangents, made when a primitive has no `TANGENT`.
 //!
-//! glTF asks for both: "When normals are not specified, client
-//! implementations MUST calculate flat normals", and "When tangents are
-//! not specified, client implementations SHOULD calculate tangents using
-//! default MikkTSpace algorithms" — the algorithm the authoring tool baked
-//! its normal maps against, so the map reads as it was painted.
+//! glTF asks for them: "When tangents are not specified, client
+//! implementations SHOULD calculate tangents using default MikkTSpace
+//! algorithms" — the algorithm the authoring tool baked its normal maps
+//! against, so the map reads as it was painted.
 
 use bevy_mikktspace::{generate_tangents, Geometry, TangentSpace};
 
-/// Gives every triangle its own three vertices with the triangle's normal:
-/// the flat normals glTF asks for when a primitive has none. Unwelded,
-/// because a vertex shared by two faces cannot hold both faces' normals.
-pub(crate) fn flat_normals(
-    positions: &mut Vec<[f32; 3]>,
-    uvs: &mut Vec<[f32; 2]>,
-    indices: &mut Vec<u32>,
-) -> Vec<[f32; 3]> {
-    let mut out_positions = Vec::with_capacity(indices.len());
-    let mut out_uvs = Vec::with_capacity(indices.len());
-    let mut normals = Vec::with_capacity(indices.len());
-    for &[a, b, c] in indices.as_chunks::<3>().0 {
-        let [a, b, c] = [a, b, c].map(|v| v as usize);
-        let normal = face_normal(positions[a], positions[b], positions[c]);
-        for v in [a, b, c] {
-            out_positions.push(positions[v]);
-            out_uvs.push(uvs[v]);
-            normals.push(normal);
-        }
-    }
-    *positions = out_positions;
-    *uvs = out_uvs;
-    *indices = (0..normals.len() as u32).collect();
-    normals
-}
-
-/// The unit normal of a counter-clockwise triangle; +Y for a degenerate
-/// one, so nothing downstream divides by zero.
-fn face_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
-    let u = sub(b, a);
-    let v = sub(c, a);
-    normalize_or(cross(u, v), [0.0, 1.0, 0.0])
-}
+use crate::vec3::{dot, normalize_or, scale, sub};
 
 /// MikkTSpace tangents for an indexed triangle list.
 ///
@@ -139,39 +105,10 @@ fn any_tangent(normal: [f32; 3]) -> [f32; 4] {
     [x, y, z, 1.0]
 }
 
-fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-fn scale(a: [f32; 3], s: f32) -> [f32; 3] {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
-
-fn dot(a: [f32; 3], b: [f32; 3]) -> f32 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-/// `v` at unit length, or `fallback` when it has none to scale.
-pub(crate) fn normalize_or(v: [f32; 3], fallback: [f32; 3]) -> [f32; 3] {
-    let length = dot(v, v).sqrt();
-    if length > 1e-12 && length.is_finite() {
-        scale(v, 1.0 / length)
-    } else {
-        fallback
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::vec3::cross;
 
     fn close(a: [f32; 4], b: [f32; 4]) -> bool {
         a.iter().zip(b).all(|(x, y)| (x - y).abs() <= 1e-4)
@@ -261,24 +198,6 @@ mod tests {
         for got in tangents {
             assert!(close(got, [t[0], t[1], t[2], w]), "{got:?} vs {t:?} {w}");
         }
-    }
-
-    #[test]
-    fn a_primitive_without_normals_is_unwelded_and_lit_flat() {
-        let mut positions = vec![
-            [0.0, 0.0, 0.0],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-        ];
-        let mut uvs = vec![[0.0; 2]; 4];
-        // Two triangles sharing an edge, at right angles.
-        let mut indices = vec![0, 1, 2, 0, 3, 1];
-        let normals = flat_normals(&mut positions, &mut uvs, &mut indices);
-        assert_eq!(positions.len(), 6);
-        assert_eq!(indices, vec![0, 1, 2, 3, 4, 5]);
-        assert_eq!(&normals[..3], &[[0.0, 0.0, 1.0]; 3]);
-        assert_eq!(&normals[3..], &[[0.0, 1.0, 0.0]; 3]);
     }
 
     #[test]

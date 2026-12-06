@@ -21,6 +21,9 @@ pub enum Verdict {
     Removed,
     /// Skipped on one side or both (no GPU adapter, say).
     Skipped,
+    /// The head ran but did not do the work it times: fails the check,
+    /// whatever the base did.
+    Failed,
 }
 
 /// One benchmark's line of a [`Comparison`].
@@ -63,7 +66,8 @@ pub struct Comparison {
 /// measured noise), or `threshold_percent` for all of them when given.
 /// It improves past the same margin the other way; anything between is
 /// unchanged. Benchmarks on one side only, or skipped, are listed and
-/// never fail the check.
+/// never fail the check; one the head ran wrong ([`Verdict::Failed`])
+/// always does.
 ///
 /// Refuses reports of different machines or builds, and an unoptimized
 /// one: their numbers differ for reasons that are not the change.
@@ -92,6 +96,7 @@ pub fn compare(
             let base_median = before.and_then(|b| b.median());
             let head_median = result.median();
             let verdict = match (before, base_median, head_median) {
+                _ if result.failed.is_some() => Verdict::Failed,
                 (None, _, _) => Verdict::New,
                 (Some(_), Some(b), Some(h)) => judge(b, h, threshold),
                 _ => Verdict::Skipped,
@@ -133,11 +138,11 @@ fn judge(base: f64, head: f64, threshold_percent: f64) -> Verdict {
 }
 
 impl Comparison {
-    /// The rows that fail the check.
+    /// The rows that fail the check: regressed, or run wrong.
     pub fn regressions(&self) -> impl Iterator<Item = &Row> {
         self.rows
             .iter()
-            .filter(|row| row.verdict == Verdict::Regressed)
+            .filter(|row| matches!(row.verdict, Verdict::Regressed | Verdict::Failed))
     }
 
     /// Whether nothing regressed.
@@ -173,6 +178,7 @@ impl Comparison {
                 Verdict::New => "new",
                 Verdict::Removed => "removed",
                 Verdict::Skipped => "skipped",
+                Verdict::Failed => "FAILED",
             };
             let _ = writeln!(
                 out,

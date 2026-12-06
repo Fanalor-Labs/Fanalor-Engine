@@ -23,6 +23,7 @@ mod physics3d;
 mod prefab;
 mod scene;
 mod shadows3d;
+mod skinning3d;
 mod text;
 mod tilemap;
 mod ui;
@@ -34,6 +35,9 @@ pub enum Outcome {
     Measured(Stats),
     /// It could not run here, and why — no GPU adapter, a missing asset.
     Skipped(String),
+    /// It ran but did not do the work it times, and why: a failure the
+    /// comparer's check reports, not a skip it lets pass.
+    Failed(String),
 }
 
 impl From<Option<Stats>> for Outcome {
@@ -81,6 +85,7 @@ impl Bench {
                 BenchResult::measured(&self.name, self.threshold_percent, stats)
             }
             Outcome::Skipped(why) => BenchResult::skipped(&self.name, self.threshold_percent, why),
+            Outcome::Failed(why) => BenchResult::failed(&self.name, self.threshold_percent, why),
         }
     }
 }
@@ -93,6 +98,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(draw3d::benches());
     benches.extend(lights3d::benches());
     benches.extend(shadows3d::benches());
+    benches.extend(skinning3d::benches());
     benches.extend(physics::benches());
     benches.extend(physics3d::benches());
     benches.extend(ui::benches());

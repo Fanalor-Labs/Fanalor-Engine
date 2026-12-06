@@ -10,7 +10,8 @@
 //! by Filament's BRDF under the frame's directional lights, one of them
 //! casting cascaded shadows ([`ShadowCascades3D`]), the point and spot
 //! lights of each instance's list and an ambient, fogged, a sky drawn
-//! behind ([`Lighting3D`]).
+//! behind ([`Lighting3D`]). A skinned mesh is posed by its skin's joints on
+//! the GPU first ([`JointPalette3D`]).
 
 mod bounds;
 mod depth;
@@ -28,6 +29,7 @@ mod pass;
 pub mod pick;
 mod scene;
 mod shadow;
+mod skin;
 mod sky;
 mod sky_light;
 pub mod surface;
@@ -64,6 +66,10 @@ pub use shadow::{
     cascade_splits, Cascade3D, ShadowCascades3D, ShadowCasters3D, ShadowDrawn, ShadowMap3D,
     ShadowPass3D, ShadowSettings3D, KEEP_IDLE_SHOTS, MAX_CASCADES, MIN_SHADOW_RESOLUTION,
     SHADOW_CLEAR, SHADOW_DEPTH_COMPARE, SHADOW_FORMAT, SHADOW_SAMPLE_COMPARE,
+};
+pub use skin::{
+    deform, skin_matrix, JointPalette3D, JointPalettes3D, SkinBounds3D, SkinRefused, SkinVertex3D,
+    MAX_JOINTS, PALETTE_BYTES,
 };
 pub use sky_light::{
     brdf_table, cube_mips, dfg, face_direction, half, mip_roughness, BrdfTable, EnvironmentMap3D,

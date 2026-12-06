@@ -13,11 +13,12 @@
 //! lands on what is under the pointer ([`drop`]), and the selection is
 //! outlined, and the gizmo (stage 147, [`crate::gizmo::update3d`]) moves,
 //! turns and scales it. A selected joint draws its anchors, axis and
-//! limits ([`joints`]); in play, a drag on a body pulls it
-//! ([`crate::grab3d`]).
+//! limits ([`joints`]), and a selected skin its bones ([`bones`]); in
+//! play, a drag on a body pulls it ([`crate::grab3d`]).
 
 pub mod axis_view;
 pub mod axis_widget;
+pub mod bones;
 pub mod bounds;
 pub mod camera;
 pub mod colliders;
@@ -181,6 +182,8 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         .collider_wires
         .segments(frame.world, selection.iter(), frame.meshes());
     lines3d::draw(&painter, &view, scene.rect, &wires);
+    let skeletons = bones::segments(frame.world, selection.iter());
+    lines3d::draw(&painter, &view, scene.rect, &skeletons);
     icons::draw(ui, scene.rect, &marks, |e| selection.contains(e));
     if let Some(screen) = &screen {
         editor

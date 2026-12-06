@@ -19,6 +19,7 @@ fn node(name: &str, children: Vec<usize>, mesh: Option<usize>) -> Node {
         mesh,
         camera: None,
         light: None,
+        skin: None,
     }
 }
 

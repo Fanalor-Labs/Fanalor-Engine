@@ -114,8 +114,8 @@ fn acceptance_7_a_model_with_convex_colliders_lands_on_a_floor() {
     let registry = ComponentRegistry::with_defaults();
     let outline =
         fanalor_assets::fanalor_gltf::outline(gltf.as_bytes(), &Limits::DEFAULT).expect("outlined");
-    let file =
-        fanalor_scene::model::scene_file(&model, &outline, &import, &registry).expect("a file");
+    let file = fanalor_scene::model::scene_file(&model, &outline, &[], &import, &registry)
+        .expect("a file");
     let instance = prefab::spawn(
         &mut app.world,
         &registry,

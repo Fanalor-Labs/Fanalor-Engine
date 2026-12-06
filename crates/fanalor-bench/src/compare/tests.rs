@@ -100,6 +100,24 @@ fn added_removed_and_skipped_benchmarks_are_listed_and_never_fail() {
 }
 
 #[test]
+fn a_benchmark_that_ran_wrong_fails_the_check() {
+    let base = optimized(report(&[("skinning", 100.0)]));
+    let mut head = optimized(report(&[]));
+    head.results.push(BenchResult::failed(
+        "skinning",
+        10.0,
+        "2 of 50 characters were posed",
+    ));
+    let comparison = compare(&base, &head, None).expect("comparable");
+    assert_eq!(verdict(&comparison, "skinning"), Verdict::Failed);
+    assert!(!comparison.passed());
+    assert!(comparison.table().contains("FAILED"));
+    // New, it fails as well: nothing to compare with is no excuse.
+    let comparison = compare(&optimized(report(&[])), &head, None).expect("comparable");
+    assert_eq!(verdict(&comparison, "skinning"), Verdict::Failed);
+}
+
+#[test]
 fn reports_of_different_machines_or_a_debug_build_are_refused() {
     let base = optimized(report(&[("a", 1.0)]));
     let mut other = base.clone();

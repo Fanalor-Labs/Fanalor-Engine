@@ -226,6 +226,7 @@ impl ModelPreviews {
                         material,
                         instances: n as u32..n as u32 + 1,
                         winding: *winding,
+                        skin: None,
                     })
                 })
                 .collect();
@@ -239,6 +240,7 @@ impl ModelPreviews {
                 casters: ShadowCasters3D::NONE,
                 environment: None,
                 overlay: fanalor_render::render3d::Overlay3D::NONE,
+                skins: &[],
             };
             renderer.render_3d_into(&shown.target, &scene, &Look3D::default(), Layer::EMPTY);
             if borrowed {
