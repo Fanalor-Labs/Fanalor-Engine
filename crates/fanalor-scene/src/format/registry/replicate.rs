@@ -7,8 +7,6 @@
 //! 20 bytes. Both conversions are captured at registration, as the RON ones
 //! are, so replication walks the registry and never names a type.
 
-use std::fmt;
-
 use fanalor_ecs::{Entity, World};
 use serde::de::DeserializeOwned;
 use serde::Serialize;
@@ -17,60 +15,13 @@ use super::registration::Registration;
 use super::ComponentRegistry;
 use crate::interpolate::Interpolate;
 
-/// The value on `entity`, encoded; `None` when it has none.
-type EncodeFn = fn(&World, Entity) -> Option<Result<Vec<u8>, postcard::Error>>;
-/// An encoded value inserted on `entity`, replacing any there.
-type ApplyFn = fn(&mut World, Entity, &[u8]) -> Result<(), postcard::Error>;
-/// Whether any entity of the world has one.
-type PresentFn = fn(&World) -> bool;
-/// The value a fraction `t` of the way from one encoded value to another.
-type LerpFn = fn(&[u8], &[u8], f32) -> Result<Vec<u8>, postcard::Error>;
+mod error;
+mod fns;
 
-/// What the registry keeps for a replicated type.
-#[derive(Clone, Copy)]
-pub(super) struct ReplicateFns {
-    encode: EncodeFn,
-    apply: ApplyFn,
-    present: PresentFn,
-    lerp: Option<LerpFn>,
-}
-
-impl ReplicateFns {
-    fn of<T: Serialize + DeserializeOwned + 'static>() -> Self {
-        Self {
-            encode: |world, entity| world.get::<T>(entity).map(postcard::to_allocvec),
-            present: |world| world.component_count::<T>() > 0,
-            apply: |world, entity, bytes| {
-                let value: T = decode(bytes)?;
-                world.insert(entity, value);
-                Ok(())
-            },
-            lerp: None,
-        }
-    }
-
-    fn interpolated<T: Serialize + DeserializeOwned + Interpolate + 'static>() -> Self {
-        Self {
-            lerp: Some(|from, to, t| {
-                let from: T = decode(from)?;
-                let to: T = decode(to)?;
-                postcard::to_allocvec(&from.interpolate(&to, t))
-            }),
-            ..Self::of::<T>()
-        }
-    }
-}
-
-/// One value, and nothing after it: bytes from the network are untrusted,
-/// and trailing ones mean the sender and we disagree about the type.
-fn decode<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, postcard::Error> {
-    let (value, rest) = postcard::take_from_bytes(bytes)?;
-    if rest.is_empty() {
-        Ok(value)
-    } else {
-        Err(postcard::Error::DeserializeBadEncoding)
-    }
-}
+pub use error::ReplicateError;
+#[cfg(test)]
+use fns::decode;
+pub(super) use fns::ReplicateFns;
 
 /// A replicated type, as [`ComponentRegistry::replicated`] lists it: the
 /// handle every replication call takes.
@@ -87,39 +38,6 @@ pub struct ReplicatedComponent {
     /// to each: registered with
     /// [`replicate_interpolated`](ComponentRegistry::replicate_interpolated).
     pub interpolated: bool,
-}
-
-/// Why a replication call could not be done.
-#[derive(Debug)]
-pub enum ReplicateError {
-    /// `replicate::<T>()` for a `T` never registered: it has no name to
-    /// travel under. Register it first.
-    NotRegistered(&'static str),
-    /// Bytes that are not a value of the type — a peer on another version,
-    /// or junk.
-    Codec(postcard::Error),
-    /// A handle this registry did not issue.
-    UnknownHandle,
-}
-
-impl fmt::Display for ReplicateError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NotRegistered(name) => {
-                write!(f, "{name} is not registered, so it cannot be replicated")
-            }
-            Self::Codec(error) => write!(f, "not a value of the component: {error}"),
-            Self::UnknownHandle => write!(f, "a replicated component this registry did not list"),
-        }
-    }
-}
-
-impl std::error::Error for ReplicateError {}
-
-impl From<postcard::Error> for ReplicateError {
-    fn from(error: postcard::Error) -> Self {
-        Self::Codec(error)
-    }
 }
 
 impl<T> Registration<'_, T>
