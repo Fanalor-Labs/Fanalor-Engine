@@ -124,3 +124,45 @@ fn a_click_lands_on_the_nearest_icon_within_its_radius() {
     assert_eq!(icon_at(&icons, Pos2::new(140.0, 100.0)), None);
     assert_eq!(share(rect(), Pos2::new(300.0, 450.0)), Vec2::new(0.5, 1.0));
 }
+
+#[test]
+fn ears_and_a_sound_on_a_transformless_child_get_icons_where_it_is_heard() {
+    // Placed in 3D through the parent, as the runtime hears them.
+    let mut world = World::new();
+    let camera = spawn(&mut world, Vec3::new(5.0, 0.0, 0.0));
+    world.insert(camera, Camera3D::default());
+    let child = |world: &mut World, parent| {
+        let e = world.spawn();
+        world.insert(e, SceneId::new());
+        hierarchy::set_parent(world, e, parent).expect("a plain reparent");
+        e
+    };
+    let ears = child(&mut world, camera);
+    world.insert(ears, AudioListener::default());
+    let rig = spawn(&mut world, Vec3::new(-5.0, 0.0, 0.0));
+    let speaker = child(&mut world, rig);
+    world.insert(speaker, AudioSource::default());
+    world.insert(speaker, AudioListener::default()); // a source's icon wins
+    let lens = child(&mut world, rig); // a camera needs its own transform
+    world.insert(lens, Camera3D::default());
+    let icons = icons(&world, &view(), rect());
+    let find = |e| icons.iter().find(|i| i.entity == e).map(|i| (i.kind, i.at));
+    let (kind, at) = find(ears).expect("the ears are marked");
+    assert_eq!(kind, IconKind::Listener);
+    assert!(
+        (at - Pos2::new(400.0, 250.0)).length() < 1.0e-3,
+        "at the camera"
+    );
+    let (kind, at) = find(speaker).expect("the source is marked");
+    assert_eq!(kind, IconKind::Sound);
+    assert!(
+        (at - Pos2::new(200.0, 250.0)).length() < 1.0e-3,
+        "at its parent"
+    );
+    assert_eq!(find(lens), None);
+    assert_eq!(
+        icons.iter().filter(|i| i.entity == speaker).count(),
+        1,
+        "once"
+    );
+}

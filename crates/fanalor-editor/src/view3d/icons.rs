@@ -8,9 +8,10 @@ use fanalor_core::egui::{self, Align2, Color32, FontId, Pos2, Rect, Stroke, Ui};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_render::render3d::View3D;
+use fanalor_scene::hierarchy::{self, Dimension};
 use fanalor_scene::{
-    hierarchy, AudioListener, AudioSource, Camera3D, DirectionalLight3D, PointLight3D, SceneId,
-    SpotLight3D, Transform3D,
+    audio_listener, AudioListener, AudioSource, Camera3D, DirectionalLight3D, PointLight3D,
+    SceneId, SpotLight3D, Transform3D,
 };
 
 /// An icon's radius, points: what a click within lands on.
@@ -83,25 +84,28 @@ pub fn project(view: &View3D, rect: Rect, point: Vec3) -> Option<(Pos2, f32)> {
 /// order they are drawn in. An entity with no [`SceneId`] is not the
 /// scene's (an editor helper, a runtime spawn) and gets none, as the
 /// marquee takes none.
+///
+/// A source or a listener is 3D where the runtime hears it as 3D
+/// ([`audio_listener::heard_in`]): on a transformless child of a 3D
+/// entity — ears on a child of the camera, as guide 06 suggests — it is
+/// marked where its parent is.
 pub fn icons(world: &World, view: &View3D, rect: Rect) -> Vec<Icon> {
     let mut out = Vec::new();
-    for (entity, _) in world.query::<Transform3D>() {
+    // Every entity with a transform, then the sources and listeners that
+    // have none of their own, each once.
+    let own = |entity: Entity| world.get::<Transform3D>(entity).is_some();
+    let placed = world.query::<Transform3D>().map(|(entity, _)| entity);
+    let sources = world.query::<AudioSource>().map(|(entity, _)| entity);
+    let listeners = world
+        .query::<AudioListener>()
+        .map(|(entity, _)| entity)
+        .filter(|&entity| world.get::<AudioSource>(entity).is_none());
+    let borrowed = sources.chain(listeners).filter(|&entity| !own(entity));
+    for entity in placed.chain(borrowed) {
         if world.get::<SceneId>(entity).is_none() {
             continue;
         }
-        let kind = if world.get::<DirectionalLight3D>(entity).is_some() {
-            IconKind::Sun
-        } else if world.get::<PointLight3D>(entity).is_some()
-            || world.get::<SpotLight3D>(entity).is_some()
-        {
-            IconKind::Lamp
-        } else if world.get::<Camera3D>(entity).is_some() {
-            IconKind::Camera
-        } else if world.get::<AudioSource>(entity).is_some() {
-            IconKind::Sound
-        } else if world.get::<AudioListener>(entity).is_some() {
-            IconKind::Listener
-        } else {
+        let Some(kind) = kind(world, entity, own(entity)) else {
             continue;
         };
         let origin = hierarchy::world_matrix_3d(world, entity).translation;
@@ -119,6 +123,34 @@ pub fn icons(world: &World, view: &View3D, rect: Rect) -> Vec<Icon> {
     }
     out.sort_by(|a, b| b.depth.total_cmp(&a.depth));
     out
+}
+
+/// What `entity` is marked as, if anything: a light or a camera only
+/// with its own `Transform3D` (`own`), a source or a listener wherever it
+/// is heard in 3D.
+fn kind(world: &World, entity: Entity, own: bool) -> Option<IconKind> {
+    if own {
+        if world.get::<DirectionalLight3D>(entity).is_some() {
+            return Some(IconKind::Sun);
+        }
+        if world.get::<PointLight3D>(entity).is_some() || world.get::<SpotLight3D>(entity).is_some()
+        {
+            return Some(IconKind::Lamp);
+        }
+        if world.get::<Camera3D>(entity).is_some() {
+            return Some(IconKind::Camera);
+        }
+    }
+    if audio_listener::heard_in(world, entity) != Dimension::D3 {
+        return None;
+    }
+    if world.get::<AudioSource>(entity).is_some() {
+        Some(IconKind::Sound)
+    } else if world.get::<AudioListener>(entity).is_some() {
+        Some(IconKind::Listener)
+    } else {
+        None
+    }
 }
 
 /// The icon a click at `pointer` lands on: of those within [`RADIUS`], the

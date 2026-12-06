@@ -10,8 +10,9 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
+use fanalor_scene::hierarchy::{self, Dimension};
 use fanalor_scene::{
-    hierarchy, AudioListener, AudioSource, Camera3D, DirectionalLight3D, PointLight3D,
+    audio_listener, AudioListener, AudioSource, Camera3D, DirectionalLight3D, PointLight3D,
     Projection3D, SpotLight3D, Transform3D,
 };
 
@@ -43,16 +44,29 @@ pub const EARS_ARROW: f32 = 1.0;
 const CIRCLE_SEGMENTS: usize = 48;
 
 /// The lines drawn round `entity`, whose frame is `aspect` wide over high
-/// (a camera's frustum is its picture's shape): empty for an entity with
-/// no `Transform3D`, or none of the components drawn.
+/// (a camera's frustum is its picture's shape): empty for an entity
+/// placed in no 3D frame, or with none of the components drawn.
+///
+/// A camera's and a light's need the entity's own `Transform3D`. A
+/// source's and a listener's need only that the runtime hears it in 3D
+/// ([`audio_listener::heard_in`]): ears on a transformless child of the
+/// camera are drawn at the camera's frame, as they are heard.
 pub fn segments(world: &World, entity: Entity, aspect: f32) -> Vec<Segment3D> {
     let mut out = Vec::new();
-    if world.get::<Transform3D>(entity).is_none() {
+    let own = world.get::<Transform3D>(entity).is_some();
+    let heard = audio_listener::heard_in(world, entity) == Dimension::D3;
+    if !own && !heard {
         return out;
     }
     let placed = Transform3D::from_matrix(hierarchy::world_matrix_3d(world, entity));
     let (at, turn) = (placed.translation, placed.rotation.normalize());
     if !at.is_finite() || !turn.is_finite() {
+        return out;
+    }
+    if heard {
+        audio(&mut out, world, entity, at, turn);
+    }
+    if !own {
         return out;
     }
     if let Some(camera) = world.get::<Camera3D>(entity) {
@@ -76,14 +90,19 @@ pub fn segments(world: &World, entity: Entity, aspect: f32) -> Vec<Segment3D> {
     if world.get::<DirectionalLight3D>(entity).is_some() {
         sun(&mut out, at, turn);
     }
+    out
+}
+
+/// A source's range sphere and a listener's ears and facing, at `at`
+/// turned by `turn`.
+fn audio(out: &mut Vec<Segment3D>, world: &World, entity: Entity, at: Vec3, turn: Quat) {
     if let Some(source) = world.get::<AudioSource>(entity) {
         // Range 0 is not positional: heard everywhere, so no sphere.
-        sphere(&mut out, at, source.range, SOUND);
+        sphere(out, at, source.range, SOUND);
     }
     if world.get::<AudioListener>(entity).is_some() {
-        ears(&mut out, at, turn);
+        ears(out, at, turn);
     }
-    out
 }
 
 /// The frustum from the near plane to the far one (or [`FRUSTUM_REACH`]).

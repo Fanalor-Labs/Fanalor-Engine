@@ -92,7 +92,11 @@ mixer, the buses and the one-shots from a tick did not change at all.
   faces) on a 3D entity with an `AudioListener` and no light, camera or
   source — a listener on the camera keeps the camera's icon — and, when
   selected, its ears' bar and an arrow down its −Z, the side its sounds
-  are heard from.
+  are heard from. The view places a source and a listener as the runtime
+  hears them (`heard_in`, then `world_matrix_3d`), not by their own
+  `Transform3D`: ears on a transformless child of the camera get their
+  icon and arrow at the camera, a source there its sphere. A light or a
+  camera still needs its own transform to be marked.
 - **Testing through a real mixer.** `Audio::feeding(sender)` is an
   `Audio` with no device whose commands go to a channel; a test drains
   it into a `Mixer` and renders. Core's
