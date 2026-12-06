@@ -294,9 +294,11 @@ stages land, for the 0.5 entry.
     `tick.net.rewound_3d(world, physics, peer)`, `rewound_to_3d` and
     `pose_history_3d` are the 2D calls' twins, held to the same
     `max_rewind`; interest hides a compound with its replicated root.
+    `ReplicationServer::replicated` names every entity with a net id.
   - `refresh_contact` in both physics crates: a character's contact
     re-derived where it stands, without moving it (Godot's
-    `apply_floor_snap`).
+    `apply_floor_snap`); only a floor is cast for, so a crate, a wall or
+    a ceiling in the skin does not hide it.
   - The editor's Network window draws a 3D map (from above) with 3D
     interest points, and counts each client's 2D and 3D entities; the
     bridge's `NetPlay` answer gains `replicated_2d` and `replicated_3d`.
