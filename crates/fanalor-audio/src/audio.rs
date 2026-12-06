@@ -1,6 +1,7 @@
 //! What the engine holds to make a sound.
 
 mod effects;
+mod feeding;
 
 use std::fmt;
 use std::sync::mpsc::{channel, Receiver, Sender};
