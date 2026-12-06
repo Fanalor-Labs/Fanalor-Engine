@@ -7,11 +7,12 @@
 //! [`Net::rewound_3d`] where a 2D one asks [`Net::rewound`], and both
 //! answer the same tick.
 
+use fanalor_ecs::hash::FastSet;
 use fanalor_ecs::{Entity, World};
 use fanalor_net::PeerId;
 use fanalor_physics3d::{PhysicsWorld3D, PoseHistory3D, Rewound3D};
 use fanalor_replication::{Replication, ReplicationServer};
-use fanalor_scene::hierarchy::{self, MAX_DEPTH};
+use fanalor_scene::hierarchy::{ChildIndex, Parent, MAX_DEPTH};
 use fanalor_scene::Collider3D;
 
 use crate::app::tick_net::Net;
@@ -86,32 +87,43 @@ impl Net {
 /// root — was not relevant to `peer` at the last snapshot. Nothing for a
 /// peer that is not one of the server's clients, nor without interest
 /// management; what is not replicated at all (the level) stays.
+///
+/// Found from each unsent replicated entity down, at most [`MAX_DEPTH`]
+/// links, never into a replicated child (its own root), rather than from
+/// every collider up.
 fn hide_unsent(server: &ReplicationServer, peer: PeerId, rewound: &mut Rewound3D<'_>) {
     if server.interest().is_none() || server.stats(peer).is_none() {
         return;
     }
     let world = rewound.world();
-    let unsent: Vec<Entity> = world
-        .query::<Collider3D>()
-        .map(|(entity, _)| entity)
-        .filter(|&entity| {
-            replicated_root(server, world, entity)
-                .is_some_and(|root| !server.is_relevant(peer, root))
-        })
+    let mut frontier: Vec<(Entity, usize)> = server
+        .replicated()
+        .filter(|&root| world.is_alive(root) && !server.is_relevant(peer, root))
+        .map(|root| (root, 0))
         .collect();
+    let children = (!frontier.is_empty() && world.component_count::<Parent>() > 0)
+        .then(|| ChildIndex::new(world));
+    let mut unsent = Vec::new();
+    let mut seen = FastSet::default();
+    while let Some((entity, depth)) = frontier.pop() {
+        if !seen.insert(entity) {
+            continue;
+        }
+        if world.get::<Collider3D>(entity).is_some() {
+            unsent.push(entity);
+        }
+        let Some(children) = children.as_ref().filter(|_| depth < MAX_DEPTH) else {
+            continue;
+        };
+        frontier.extend(
+            children
+                .children(entity)
+                .iter()
+                .filter(|&&child| server.net_id(child).is_none())
+                .map(|&child| (child, depth + 1)),
+        );
+    }
     for entity in unsent {
         rewound.hide(entity);
     }
-}
-
-/// `entity`, or the nearest entity above it, that the server replicates.
-fn replicated_root(server: &ReplicationServer, world: &World, entity: Entity) -> Option<Entity> {
-    let mut cursor = entity;
-    for _ in 0..=MAX_DEPTH {
-        if server.net_id(cursor).is_some() {
-            return Some(cursor);
-        }
-        cursor = hierarchy::parent_of(world, cursor)?;
-    }
-    None
 }

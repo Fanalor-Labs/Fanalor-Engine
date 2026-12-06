@@ -2,14 +2,18 @@
 //! latency each way, a client aims at a 3D body where it draws it, and the
 //! server's rewound ray — at the client's view time — hits the body and the
 //! piece on its child where they were, while a ray at the live world
-//! misses. Bounded by `max_rewind`, and off with the history.
+//! misses. Bounded by `max_rewind`, and off with the history. What the
+//! client was not sent — a compound's root out of its interest, and so
+//! its pieces — no rewound query finds.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 use std::time::Duration;
 
 use fanalor_core::net::{Conditioned, LinkConditions, MemoryNetwork, NetConfig, NetEvent};
-use fanalor_core::replication::{LagCompensation, NetOwner, Prediction, ReplicationConfig};
+use fanalor_core::replication::{
+    Interest, LagCompensation, NetOwner, Prediction, ReplicationConfig,
+};
 use fanalor_core::{App, Headless, QueryFilter, Rewound3D};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
@@ -23,6 +27,8 @@ const FRAME: f32 = 1.0 / 60.0;
 const HALF: f32 = 0.25;
 /// Where the body's piece sits along +z from it.
 const ARM: f32 = 1.0;
+/// Where the far compounds sit along x, out of a small interest radius.
+const FAR: f32 = 100.0;
 
 /// What the client sends each step: where it sees the body, if it does.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
@@ -39,6 +45,11 @@ struct Shot {
     live: bool,
     /// Ticks back from the newest held.
     back: f64,
+    /// The rewound rays found the far body or its piece.
+    far: bool,
+    /// The rewound rays found the far crate or its piece: replicated, not
+    /// lag-compensated.
+    far_crate: bool,
 }
 
 /// A ray straight down through (x, ·, z), from above everything.
@@ -48,12 +59,12 @@ fn down(rewound: &Rewound3D<'_>, x: f32, z: f32) -> Option<Entity> {
         .map(|hit| hit.entity)
 }
 
-/// A kinematic body at the origin with a collider of its own and one on a
+/// A kinematic body `x` along x with a collider of its own and one on a
 /// child `ARM` along +z — a compound, lag-compensated as a whole.
-fn body(world: &mut World) -> (Entity, Entity) {
+fn body(world: &mut World, x: f32) -> (Entity, Entity) {
     let body = world.spawn();
     world.insert(body, SceneId::new());
-    world.insert(body, Transform3D::default());
+    world.insert(body, Transform3D::from_translation(Vec3::X * x));
     world.insert(body, Replicated::default());
     world.insert(body, RigidBody3D::new_kinematic());
     world.insert(body, Collider3D::cuboid(Vec3::splat(HALF)));
@@ -86,7 +97,8 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
     let address = server_transport.inner().address();
 
     let shots: Rc<RefCell<Vec<Shot>>> = Rc::default();
-    let spawned: Rc<RefCell<Option<(Entity, Entity)>>> = Rc::default();
+    type Compounds = [(Entity, Entity); 3];
+    let spawned: Rc<RefCell<Option<Compounds>>> = Rc::default();
     let (recorded, bodies) = (shots.clone(), spawned.clone());
     let mut time = 0.0_f32;
     let mut server = Headless::new(
@@ -105,7 +117,11 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                 }
             })
             .with_fixed_update(move |tick| {
-                let (body, arm) = *bodies.borrow_mut().get_or_insert_with(|| body(tick.world));
+                let [(body, arm), far, far_crate] = *bodies.borrow_mut().get_or_insert_with(|| {
+                    let far_crate = body(tick.world, -FAR);
+                    tick.world.remove::<LagCompensated>(far_crate.0);
+                    [body(tick.world, 0.0), body(tick.world, FAR), far_crate]
+                });
                 let peers: Vec<_> = tick
                     .world
                     .query::<NetOwner>()
@@ -127,6 +143,10 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                             && down(&rewound, x, ARM) == Some(arm),
                         live: down(&live, x, 0.0) == Some(body),
                         back: tick.net.rewind_target(peer).map_or(0.0, |t| newest - t),
+                        far: down(&rewound, FAR, 0.0) == Some(far.0)
+                            || down(&rewound, FAR, ARM) == Some(far.1),
+                        far_crate: down(&rewound, -FAR, 0.0) == Some(far_crate.0)
+                            || down(&rewound, -FAR, ARM) == Some(far_crate.1),
                     });
                 }
                 time += tick.delta;
@@ -144,14 +164,14 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
     let mut client = Headless::new(App::default().with_replication(config).with_fixed_update(
         move |tick| {
             let mine = predicted.borrow().entity();
-            // The body, where the client draws it.
+            // The body nearest the middle, where the client draws it.
             let x = tick
                 .world
                 .query::<Replicated>()
                 .filter(|(entity, _)| Some(*entity) != mine)
                 .filter_map(|(entity, _)| tick.world.get::<Transform3D>(entity))
                 .map(|t| t.translation.x)
-                .next();
+                .find(|x| x.abs() < FAR / 2.0);
             tick.predict(&mut predicted.borrow_mut(), Aim { x }, |_, _, _, _| {});
         },
     ));
@@ -189,6 +209,30 @@ fn a_rewound_ray_hits_a_3d_body_where_the_client_saw_it_and_not_where_it_is() {
         "most would miss the live world: {live} of {}",
         shots.len()
     );
+    // Without interest management the far compounds were sent, and are
+    // there.
+    assert!(shots.iter().all(|s| s.far && s.far_crate));
+}
+
+#[test]
+fn what_the_client_was_not_sent_it_cannot_hit_nor_its_pieces() {
+    let shots = play(
+        ReplicationConfig {
+            interest: Some(Interest::new(10.0)),
+            ..ReplicationConfig::default()
+        },
+        40,
+    );
+    assert!(shots.len() > 150, "{} shots", shots.len());
+    assert!(
+        shots.iter().all(|s| !s.far),
+        "the far body and its piece are hidden"
+    );
+    assert!(
+        shots.iter().all(|s| !s.far_crate),
+        "and so is a far compound that is not lag-compensated"
+    );
+    assert!(shots.iter().all(|s| s.rewound), "the near one is not");
 }
 
 #[test]
