@@ -1,8 +1,9 @@
 //! Pictures of a headless run: the world as the player would draw it,
 //! read back to the CPU.
 
-use std::fmt;
-use std::path::Path;
+mod picture;
+
+pub use picture::{Screenshot, ScreenshotError};
 
 use fanalor_assets::Textures;
 use fanalor_render::{Filter, RenderTarget, Renderer};
@@ -11,76 +12,6 @@ use super::Headless;
 use crate::app::draw::world::WorldDraw;
 use crate::app::draw::{frame, shots};
 use crate::app::ui_frame::resolve_world_textures;
-
-/// A drawn frame: tightly packed RGBA bytes, top row first, as a screen
-/// shows them (sRGB).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Screenshot {
-    /// Width in pixels.
-    pub width: u32,
-    /// Height in pixels.
-    pub height: u32,
-    /// Pixels, four bytes each (red, green, blue, alpha), row by row, `width * height * 4` bytes.
-    pub rgba: Vec<u8>,
-}
-
-impl Screenshot {
-    /// The pixel at `x`, `y` from the top-left, or `None` off the image.
-    pub fn pixel(&self, x: u32, y: u32) -> Option<[u8; 4]> {
-        if x >= self.width || y >= self.height {
-            return None;
-        }
-        let i = ((y * self.width + x) * 4) as usize;
-        self.rgba.get(i..i + 4).map(|p| [p[0], p[1], p[2], p[3]])
-    }
-
-    /// Writes it as a PNG at `path`.
-    pub fn save_png(&self, path: &Path) -> Result<(), ScreenshotError> {
-        image::save_buffer(
-            path,
-            &self.rgba,
-            self.width,
-            self.height,
-            image::ColorType::Rgba8,
-        )
-        .map_err(|e| ScreenshotError::Write(e.to_string()))
-    }
-
-    /// The PNG's bytes, for a caller that sends rather than saves it.
-    pub fn png_bytes(&self) -> Result<Vec<u8>, ScreenshotError> {
-        let mut bytes = std::io::Cursor::new(Vec::new());
-        image::write_buffer_with_format(
-            &mut bytes,
-            &self.rgba,
-            self.width,
-            self.height,
-            image::ColorType::Rgba8,
-            image::ImageFormat::Png,
-        )
-        .map_err(|e| ScreenshotError::Write(e.to_string()))?;
-        Ok(bytes.into_inner())
-    }
-}
-
-/// Why a screenshot could not be taken.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ScreenshotError {
-    /// No usable GPU adapter on this machine.
-    NoDevice,
-    /// The PNG would not encode or write.
-    Write(String),
-}
-
-impl fmt::Display for ScreenshotError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::NoDevice => write!(f, "no GPU adapter to draw with"),
-            Self::Write(e) => write!(f, "could not write the screenshot: {e}"),
-        }
-    }
-}
-
-impl std::error::Error for ScreenshotError {}
 
 impl Headless {
     /// Draws the world, `width` by `height` pixels, through the scene's
