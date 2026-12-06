@@ -80,9 +80,17 @@ picking, sorting and web support instead of growing its own.
   view has no target and shows them all.
 - **`UiFollow { target, offset, hide_offscreen }`** (`ui/follow.rs`):
   keeps its entity's `UiRect` over `target`'s origin projected through the
-  screen camera of the target's dimension — the highest-priority active
-  `Camera3D` with no `CameraTarget` for an entity with a `Transform3D`,
-  the `Camera2D` otherwise — within that camera's viewport. Applied
+  screen camera of the target's dimension — a `Camera3D` for an entity
+  with a `Transform3D`, a `Camera2D` otherwise — within that camera's
+  viewport. Which camera is read off the frame's own screen order
+  (`camera::screen_shots`, what `frame_shots` lays the screen in: by
+  priority, 3D first at a tie, then entity, pruned): of that dimension's
+  shots, the one drawing the most of the screen, the later — the one on
+  top — at a tie. So a full-screen camera under a picture-in-picture
+  inset of higher priority is followed, not the inset (every tag would
+  land in it); of two full-screen cameras at one priority, the one the
+  frame draws, the higher entity, not the one it prunes; of a split
+  screen's equal halves, the one drawn last. Applied
   inside `UiLayout::from_world`: the rect resolves against a zero-size
   parent at the point, so `UiRect::pinned((0, 0), (-50, -20), (100, 20))`
   is a 100 × 20 box standing on it, and layout, clipping, input and the
@@ -145,7 +153,8 @@ material showing its own texture), `ui/follow/tests.rs` (a rect over a
 projected 3D point within 1 px of the projection's own numbers, hidden
 behind the camera with its child, a missing target hidden, off screen
 shown or hidden as asked, the offset and a split viewport, a 2D target
-through the 2D camera), `camera3d/viewport.rs` (a ray and a projection
+through the 2D camera, the camera the frame draws on top at a priority
+tie, a picture-in-picture inset passed over), `camera3d/viewport.rs` (a ray and a projection
 round trip), `camera/frame_tests.rs` (a 3D texture shot after the 2D one
 its surfaces show), `animation.rs` (a 3D sprite's frame advanced),
 `fanalor-scene/tests/headless_sprite3d_pick.rs` (the ID pass picking a

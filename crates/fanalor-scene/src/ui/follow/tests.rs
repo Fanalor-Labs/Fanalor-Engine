@@ -153,6 +153,54 @@ fn the_offset_moves_it_and_a_split_viewport_frames_it() {
 }
 
 #[test]
+fn at_a_priority_tie_the_camera_the_frame_draws_on_top_is_followed() {
+    let mut world = World::new();
+    // Two full-screen cameras at one priority: the frame draws the later
+    // entity over, and prunes, the earlier.
+    let under = camera_3d(&mut world, Camera3D::default());
+    let over = camera_3d(&mut world, Camera3D::default());
+    world.insert(
+        over,
+        Transform3D::from_translation(Vec3::new(2.0, 0.0, 0.0)),
+    );
+    let screen = crate::camera::screen_shots(&world);
+    assert_eq!(screen.last().map(|s| s.entity()), Some(over));
+    assert!(!screen.iter().any(|s| s.entity() == under));
+    let point = Vec3::new(0.0, 0.0, -5.0);
+    let target = target_3d(&mut world, point);
+    let e = follower(&mut world, UiFollow::new(target));
+    let at = foot(&UiLayout::from_world(&world, SCREEN), e).expect("shown");
+    // Through `over`, 2 m to the right: the point is left of the middle.
+    let want = expected_3d(point - Vec3::new(2.0, 0.0, 0.0), SCREEN);
+    assert!((at - want).abs().max_element() <= 1.0, "{at} vs {want}");
+}
+
+#[test]
+fn a_picture_in_picture_inset_over_the_screen_is_not_followed() {
+    let mut world = World::new();
+    camera_3d(&mut world, Camera3D::default());
+    // An inset of higher priority in the top right, seeing the target too.
+    camera_3d(
+        &mut world,
+        Camera3D {
+            viewport: crate::Viewport {
+                x: 0.7,
+                y: 0.0,
+                width: 0.3,
+                height: 0.3,
+            },
+            ..Camera3D::default().with_priority(1)
+        },
+    );
+    let point = Vec3::new(0.5, 0.2, -5.0);
+    let target = target_3d(&mut world, point);
+    let e = follower(&mut world, UiFollow::new(target));
+    let at = foot(&UiLayout::from_world(&world, SCREEN), e).expect("shown");
+    let want = expected_3d(point, SCREEN);
+    assert!((at - want).abs().max_element() <= 1.0, "{at} vs {want}");
+}
+
+#[test]
 fn a_2d_target_is_followed_through_the_2d_camera() {
     let mut world = World::new();
     let (camera, _) = spawn(&mut world);

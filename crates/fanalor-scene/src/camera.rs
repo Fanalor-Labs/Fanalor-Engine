@@ -17,7 +17,8 @@ pub mod target;
 mod viewport;
 
 pub use frame::{
-    frame_shots, frame_shots_showing, shots_3d, shown_by_3d, AnyShot, FrameShot, FrameShots, Shot3D,
+    frame_shots, frame_shots_showing, screen_shots, shots_3d, shown_by_3d, AnyShot, FrameShot,
+    FrameShots, Shot3D,
 };
 pub use placement::{aspect, eye, normalised_turn, placement, UPRIGHT};
 pub use shots::{shots, Shot};

@@ -179,21 +179,7 @@ pub fn frame_shots_showing(
     screen: (u32, u32),
     by_3d: &std::collections::HashSet<Handle<Texture>>,
 ) -> FrameShots {
-    let mut textures = Vec::new();
-    let mut on_screen = Vec::new();
-    let all = super::shots::candidates(world)
-        .into_iter()
-        .map(AnyShot::D2)
-        .chain(candidates_3d(world).into_iter().map(AnyShot::D3));
-    for shot in all {
-        if shot.target().is_some() {
-            textures.push(shot);
-        } else {
-            on_screen.push(shot);
-        }
-    }
-    textures.sort_by_key(AnyShot::key);
-    on_screen.sort_by_key(AnyShot::key);
+    let (textures, on_screen) = ordered(world);
     let shown = shown_by_2d(world);
     let (textures, cycle) = producers_first(textures, |shot| match shot {
         AnyShot::D2(shot) => shown
@@ -214,7 +200,6 @@ pub fn frame_shots_showing(
             overlay: false,
         })
         .collect();
-    let on_screen = prune(on_screen);
     for (i, &shot) in on_screen.iter().enumerate() {
         let opaque = matches!(
             shot,
@@ -235,4 +220,36 @@ pub fn frame_shots_showing(
         });
     }
     FrameShots { shots: out, cycle }
+}
+
+/// The screen's shots of `world`, both dimensions, in the order the frame
+/// draws them — by priority, 3D first at a tie, then entity, so at a full
+/// tie the highest entity draws on top — less those [`frame_shots`]
+/// prunes. The order [`frame_shots`] lays the screen in, for a caller that
+/// needs which camera is on top without the texture shots or the overlays
+/// (a [`UiFollow`](crate::ui::UiFollow)'s camera).
+pub fn screen_shots(world: &World) -> Vec<AnyShot> {
+    ordered(world).1
+}
+
+/// Every active camera's shot, both dimensions: those into a render
+/// texture by [`AnyShot::key`], not yet ordered producer first, and the
+/// screen's by the key, pruned.
+fn ordered(world: &World) -> (Vec<AnyShot>, Vec<AnyShot>) {
+    let mut textures = Vec::new();
+    let mut on_screen = Vec::new();
+    let all = super::shots::candidates(world)
+        .into_iter()
+        .map(AnyShot::D2)
+        .chain(candidates_3d(world).into_iter().map(AnyShot::D3));
+    for shot in all {
+        if shot.target().is_some() {
+            textures.push(shot);
+        } else {
+            on_screen.push(shot);
+        }
+    }
+    textures.sort_by_key(AnyShot::key);
+    on_screen.sort_by_key(AnyShot::key);
+    (textures, prune(on_screen))
 }
