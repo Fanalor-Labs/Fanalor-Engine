@@ -1,7 +1,8 @@
-//! What the 3D view draws round a selected camera, light or sound: the
-//! camera's frustum, a point light's and a sound's range spheres, a
-//! spot's cone, a sun's arrows — world-space lines, as Godot and Unity
-//! draw their gizmos for the selection.
+//! What the 3D view draws round a selected camera, light, sound or
+//! listener: the camera's frustum, a point light's and a sound's range
+//! spheres, a spot's cone, a sun's arrows, a listener's facing —
+//! world-space lines, as Godot and Unity draw their gizmos for the
+//! selection.
 //!
 //! Pure: [`segments`] is a list of world-space lines for an entity, and
 //! [`lines3d`](super::lines3d) projects them over the picture. The 2D
@@ -10,8 +11,8 @@
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_scene::{
-    hierarchy, AudioSource, Camera3D, DirectionalLight3D, PointLight3D, Projection3D, SpotLight3D,
-    Transform3D,
+    hierarchy, AudioListener, AudioSource, Camera3D, DirectionalLight3D, PointLight3D,
+    Projection3D, SpotLight3D, Transform3D,
 };
 
 /// One line: two world points and a colour, sRGB with alpha.
@@ -33,6 +34,10 @@ pub const FRUSTUM_REACH: f32 = 25.0;
 
 /// A sun's arrows' length, metres.
 pub const SUN_ARROW: f32 = 1.5;
+
+/// A listener's facing arrow's length, metres; its ears' bar is a third
+/// of it across.
+pub const EARS_ARROW: f32 = 1.0;
 
 /// How many straight pieces stand in for a circle.
 const CIRCLE_SEGMENTS: usize = 48;
@@ -74,6 +79,9 @@ pub fn segments(world: &World, entity: Entity, aspect: f32) -> Vec<Segment3D> {
     if let Some(source) = world.get::<AudioSource>(entity) {
         // Range 0 is not positional: heard everywhere, so no sphere.
         sphere(&mut out, at, source.range, SOUND);
+    }
+    if world.get::<AudioListener>(entity).is_some() {
+        ears(&mut out, at, turn);
     }
     out
 }
@@ -167,6 +175,21 @@ fn sun(out: &mut Vec<Segment3D>, at: Vec3, turn: Quat) {
         for side in [right, -right] {
             out.push((to, to - down * head + side * head * 0.5, LIGHT));
         }
+    }
+}
+
+/// A listener seen from above: a bar from its left ear to its right one
+/// (its ±X) and an arrow down its −Z, where it faces — which way round
+/// the sounds will be heard.
+fn ears(out: &mut Vec<Segment3D>, at: Vec3, turn: Quat) {
+    let (ahead, right) = (turn * Vec3::NEG_Z, turn * Vec3::X);
+    let half = EARS_ARROW / 6.0;
+    out.push((at - right * half, at + right * half, SOUND));
+    let tip = at + ahead * EARS_ARROW;
+    out.push((at, tip, SOUND));
+    let head = EARS_ARROW * 0.15;
+    for side in [right, -right] {
+        out.push((tip, tip - ahead * head + side * head * 0.5, SOUND));
     }
 }
 

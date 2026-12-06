@@ -1,5 +1,5 @@
-//! The 3D view's icons: a mark at each light, camera and sound source,
-//! which have no mesh to click. Screen-space handles, as the gizmo's are —
+//! The 3D view's icons: a mark at each light, camera, sound source and
+//! listener, which have no mesh to click. Screen-space handles, as the gizmo's are —
 //! projected, drawn with egui over the picture at a constant size, and
 //! tested before the ID pass, so a light inside a wall is still clicked
 //! (Unity's and Godot's gizmo icons).
@@ -9,8 +9,8 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_render::render3d::View3D;
 use fanalor_scene::{
-    hierarchy, AudioSource, Camera3D, DirectionalLight3D, PointLight3D, SceneId, SpotLight3D,
-    Transform3D,
+    hierarchy, AudioListener, AudioSource, Camera3D, DirectionalLight3D, PointLight3D, SceneId,
+    SpotLight3D, Transform3D,
 };
 
 /// An icon's radius, points: what a click within lands on.
@@ -27,6 +27,9 @@ pub enum IconKind {
     Camera,
     /// An [`AudioSource`] on a 3D entity.
     Sound,
+    /// An [`AudioListener`] on a 3D entity, with none of the above: the
+    /// ears 3D sources are heard by (on a camera, the camera's icon).
+    Listener,
 }
 
 impl IconKind {
@@ -36,6 +39,9 @@ impl IconKind {
             Self::Lamp => "💡",
             Self::Camera => "📷",
             Self::Sound => "🔊",
+            // In both of egui's default emoji faces (checked against their
+            // character maps, docs/api-notes/egui.md).
+            Self::Listener => "👂",
         }
     }
 }
@@ -72,7 +78,7 @@ pub fn project(view: &View3D, rect: Rect, point: Vec3) -> Option<(Pos2, f32)> {
     Some((Pos2::new(x, y), view.depth(point)))
 }
 
-/// Every 3D light, camera and sound source of the scene in `world` in
+/// Every 3D light, camera, sound source and listener of the scene in `world` in
 /// front of the eye, placed in `rect` through `view`, furthest first — the
 /// order they are drawn in. An entity with no [`SceneId`] is not the
 /// scene's (an editor helper, a runtime spawn) and gets none, as the
@@ -93,6 +99,8 @@ pub fn icons(world: &World, view: &View3D, rect: Rect) -> Vec<Icon> {
             IconKind::Camera
         } else if world.get::<AudioSource>(entity).is_some() {
             IconKind::Sound
+        } else if world.get::<AudioListener>(entity).is_some() {
+            IconKind::Listener
         } else {
             continue;
         };
@@ -207,6 +215,31 @@ mod tests {
         assert!((at(sun) - Pos2::new(300.0, 250.0)).length() < 1.0e-3);
         assert!((at(lamp) - Pos2::new(400.0, 250.0)).length() < 1.0e-3);
         assert!(!icons.iter().any(|i| i.entity == helper));
+    }
+
+    #[test]
+    fn a_3d_listener_gets_an_icon_unless_it_rides_a_camera() {
+        let mut world = World::new();
+        let ears = spawn(&mut world, Vec3::new(-5.0, 0.0, 0.0));
+        world.insert(ears, AudioListener::default());
+        let camera = spawn(&mut world, Vec3::ZERO);
+        world.insert(camera, Camera3D::default());
+        world.insert(camera, AudioListener::default());
+        let flat = world.spawn(); // a 2D listener: not the 3D view's
+        world.insert(flat, SceneId::new());
+        world.insert(flat, AudioListener::default());
+        let icons = icons(&world, &view(), rect());
+        assert_eq!(icons.len(), 2);
+        let kind = |e| icons.iter().find(|i| i.entity == e).map(|i| i.kind);
+        assert_eq!(kind(ears), Some(IconKind::Listener));
+        assert_eq!(kind(camera), Some(IconKind::Camera), "the camera's icon");
+        let at = icons[0..2]
+            .iter()
+            .find(|i| i.entity == ears)
+            .expect("an icon")
+            .at;
+        // x = −5 m at 10 m, half of 90°: a quarter of the width left.
+        assert!((at - Pos2::new(200.0, 250.0)).length() < 1.0e-3);
     }
 
     #[test]
