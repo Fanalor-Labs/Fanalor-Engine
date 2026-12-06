@@ -188,7 +188,7 @@ pub fn step_sleeping(
         cache,
         params.warm_starting,
     );
-    let mut joint_constraints = prepare_joints(world, &bodies, &joints, h);
+    let mut joint_constraints = prepare_joints(world, &bodies, &joints, h, params.warm_starting);
     let joint_softness = params.joint_softness(h);
 
     warm_start(&constraints, &mut bodies);
@@ -197,10 +197,12 @@ pub fn step_sleeping(
         integrate_velocities(&mut bodies, gravity, h, params.max_rotation);
         // Joints as Box2D v3 solves them: warm started, solved and relaxed in
         // every sub-step, so the impulse they carry is one sub-step's — which
-        // is what their springs' `impulse_scale` is tuned against.
-        if params.warm_starting {
-            warm_start_joints(&joint_constraints, &mut bodies);
-        }
+        // is what their springs' `impulse_scale` is tuned against. Every
+        // sub-step even with warm starting off: a joint then starts the step
+        // from nothing, but what it gathers in one sub-step is the next
+        // one's to apply — left unapplied, the solve builds on an impulse
+        // nobody gave.
+        warm_start_joints(&joint_constraints, &mut bodies);
         solve_joints(&mut joint_constraints, &mut bodies, joint_softness, h, true);
         solve(
             &mut constraints,

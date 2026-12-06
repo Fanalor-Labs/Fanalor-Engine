@@ -10,7 +10,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::solver::joint::breaking::load;
 use fanalor_physics2d::{JointBroken2D, PhysicsWorld2D};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{AngleLimit, Joint2D, JointKind, SceneId};
+use fanalor_scene::{AngleLimit, Joint2D, JointKind, RigidBody2D, SceneId};
 
 /// The rod's mass, its length, and the force gravity puts on its pivot.
 const MASS: f32 = 10.0;
@@ -113,5 +113,62 @@ fn a_revolute_on_its_limit_breaks_past_its_force_once() {
         let (light, world, broken) = breaks(lower, 1.1 * WEIGHT);
         assert!(broken.is_empty(), "at {lower} it broke: {broken:?}");
         assert!(world.get::<Joint2D>(light).is_some());
+    }
+}
+
+#[test]
+fn with_warm_starting_off_a_revolute_on_its_limit_holds_and_pushes() {
+    // How far a rod given `spin` up off its limit rises in a step: with
+    // the limit, and with the joint free.
+    let rise = |warm: bool, limit: bool| {
+        let mut physics = PhysicsWorld2D::new();
+        physics.params_mut().warm_starting = warm;
+        // Awake: asleep, nothing is solved, and with warm starting off
+        // nothing is carried either.
+        physics.params_mut().sleep.enabled = false;
+        let mut world = World::new();
+        let rod = rod(&mut world, 0.0);
+        if limit {
+            for _ in 0..60 {
+                physics.step_once(&mut world, G);
+            }
+            let angle = rotation(&world, rod);
+            assert!(
+                angle.abs() < 1f32.to_radians(),
+                "warm {warm}: it sank to {angle} rad"
+            );
+            let joint = world.get::<Joint2D>(rod).expect("the joint");
+            let h = physics.params().sub_step(physics.step());
+            let (force, torque) = load(&joint.kind, &joint.impulses, h);
+            let lever = WEIGHT * LENGTH / 2.0;
+            // Without warm starting each step starts from nothing, and its
+            // last sub-step still carries some of the catch.
+            let tolerance = if warm { 0.05 } else { 0.2 };
+            assert!(
+                (force - WEIGHT).abs() < tolerance * WEIGHT,
+                "warm {warm}: it holds {force} N of {WEIGHT}"
+            );
+            assert!(
+                (torque - lever).abs() < tolerance * lever,
+                "warm {warm}: it holds {torque} N·m of {lever}"
+            );
+        } else {
+            world.get_mut::<Joint2D>(rod).expect("the joint").kind = JointKind::default();
+        }
+        let start = rotation(&world, rod);
+        let spin = 3.0;
+        let body = world.get_mut::<RigidBody2D>(rod).expect("the body");
+        body.angular_velocity = spin;
+        body.velocity = Vec2::Y * spin * LENGTH / 2.0;
+        physics.step_once(&mut world, G);
+        rotation(&world, rod) - start
+    };
+    let free = rise(true, false);
+    for warm in [true, false] {
+        let lifted = rise(warm, true);
+        assert!(
+            (lifted - free).abs() < 0.05 * free,
+            "warm starting {warm}: the limit held it back, {lifted} rad of {free}"
+        );
     }
 }
