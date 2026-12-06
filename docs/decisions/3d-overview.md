@@ -49,7 +49,11 @@ Decisions; stage 152 — queries, continuous collision, `CharacterBody3D`
 and `CameraFollow3D` (the rest of "Physics: `parry3d` geometry, our
 dynamics" but joints and rewind, and the 3D camera rig of "Fixed-step pose
 interpolation"), see *A 3D character is cast and slid as 2D's, and camera
-rigs aim at this frame's drawn pose* under Decisions; stage 158 — "3D
+rigs aim at this frame's drawn pose* under Decisions; stage 156 — the
+wire form and 3D lag compensation (the last two bullets of "Animation,
+prefabs and replication over both transforms", and rewind in "Physics"),
+see *A 3D transform travels as its smallest three, and a 3D shot is
+rewound with its compound* under Decisions; stage 158 — "3D
 audio", see *A sound is heard by the listener of its own dimension* under
 Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
@@ -843,18 +847,33 @@ retrofitted:
   only entities of its own dimension. Until 134 a 3D entity would have no
   place and be relevant to everyone, so this lands with the transform, not
   with the wire form.
-- **Wire form (156)**: `Transform3D`'s is its translation as three `f32`s,
-  its rotation as the **smallest three** (Gaffer on Games' snapshot
-  compression: drop the largest component, send its index in 2 bits and
-  the others in 15 bits each — 6 bytes, **at most 1.5 × 10⁻⁴ rad**
-  (0.0085°) of error, measured worst case 1.48 × 10⁻⁴ over 2.5 M
-  quaternions), canonicalised so one rotation is one byte string and an
-  unchanged entity is unchanged in the delta, and its scale as one `f32`
-  when uniform. 16 bits a component (7 bytes, under 10⁻⁴) was not worth a
-  byte for a drawn pose. Bounded, bit-packed positions are **Not yet**.
-- **Lag compensation (156)** for 3D is `fanalor-physics3d`'s pose ring over
-  `Collider3D` shapes, queried by ray or shape at the client's view time,
-  with stage 128's `max_rewind` bound unchanged.
+- **Wire form** (**built, stage 156**): `Transform3D` travels as
+  `Transform3DWire`, registered through `replicate_interpolated_as` — a
+  per-type wire form any component can have. Its translation as three
+  `f32`s; its rotation as the **smallest three** (Gaffer on Games'
+  snapshot compression: drop the largest component, send its index in 2
+  bits and the others in 15 bits each — 6 bytes, **≤ 1.5 × 10⁻⁴ rad**
+  (0.0086°) of error; worst found **1.498 × 10⁻⁴**, where all four
+  components are near ½), canonicalised so
+  one rotation is one byte string and an unchanged entity is unchanged in
+  the delta; its scale as one `f32` when uniform — 23 bytes where postcard
+  took 40. Interpolated copies are inserted decoded, so a rotation rounds
+  once. Wire version 6. 16 bits a component (7 bytes, under 10⁻⁴) was not
+  worth a byte for a drawn pose. Bounded, bit-packed positions are **Not
+  yet**.
+- **Lag compensation** (**built, stage 156**) for 3D is
+  `fanalor-physics3d`'s pose ring (`PoseHistory3D`) over every
+  `Collider3D` on or under a `LagCompensated` entity — a body's compound
+  rewound with it, each piece at its world pose — queried by ray, shape
+  cast or overlap (`Rewound3D`, `tick.net.rewound_3d`) at the client's
+  view time, with stage 128's `max_rewind` bound unchanged and the same
+  rewind target as 2D.
+- **A predicted character's contact** (**built, stage 156**, both
+  dimensions): a correction leaves the contact a snapshot carries — none —
+  so `tick.predict` re-derives it (`refresh_contact`, Godot's
+  `apply_floor_snap`) before the replay, and the replay snaps as the
+  server's step did. Only a floor is cast for, so a crate, a wall or a
+  ceiling in the character's skin does not hide it.
 
 ## 2.5D bridges
 

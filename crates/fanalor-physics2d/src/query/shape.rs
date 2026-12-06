@@ -83,6 +83,21 @@ pub(crate) fn cast_among(
     motion: Vec2,
     filter: QueryFilter,
 ) -> Option<ShapeHit2D> {
+    cast_where(world, poses, shape, at, motion, filter, |_| true)
+}
+
+/// [`cast_among`], finding only the hits `admit` takes: the nearest of
+/// those, where an overlap it turns down — a wall in a character's skin
+/// when only a floor will do — hides nothing behind it.
+pub(crate) fn cast_where(
+    world: &World,
+    poses: Option<&Poses>,
+    shape: &Collider2D,
+    at: &Transform2D,
+    motion: Vec2,
+    filter: QueryFilter,
+    mut admit: impl FnMut(&ShapeHit2D) -> bool,
+) -> Option<ShapeHit2D> {
     if !motion.is_finite() || shape.is_degenerate(at) {
         return None;
     }
@@ -107,7 +122,7 @@ pub(crate) fn cast_among(
             hit.fraction < best.fraction
                 || (hit.fraction == best.fraction && hit.depth > best.depth)
         });
-        if better {
+        if better && admit(&hit) {
             nearest = Some(hit);
         }
     }

@@ -72,6 +72,8 @@ fn body(world: &World, entity: Entity) -> &CharacterBody2D {
 // A crate root's modules sit beside it, so the folder is named.
 #[path = "character/push.rs"]
 mod push;
+#[path = "character/refresh.rs"]
+mod refresh;
 #[path = "character/slide.rs"]
 mod slide;
 #[path = "character/slopes.rs"]

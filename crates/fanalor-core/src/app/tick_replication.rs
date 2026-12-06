@@ -15,14 +15,13 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_net::{NetConfig, PeerId};
-use fanalor_replication::{
-    Prediction, Replication, ReplicationClient, ReplicationConfig, ReplicationServer,
-};
+use fanalor_replication::{Replication, ReplicationClient, ReplicationConfig, ReplicationServer};
 use serde::de::DeserializeOwned;
-use serde::Serialize;
 
 use super::tick_net::Net;
-use super::{App, Tick};
+use super::App;
+
+mod predict;
 
 impl Net {
     /// Turns replication on for this session and every later one: the
@@ -146,7 +145,11 @@ impl Net {
             return;
         }
         self.lag = None;
+        self.lag_3d = None;
         self.replication = Some(if endpoint.is_server() {
+            self.lag_3d = config
+                .lag_compensation
+                .map(|lag| fanalor_physics3d::PoseHistory3D::covering(lag.history, step));
             self.lag = config.lag_compensation.map(|lag| {
                 if lag.max_rewind > lag.history {
                     log::warn!(
@@ -238,31 +241,5 @@ impl App {
         // A prefab a snapshot spawned is drawn this frame, its sprite
         // resolved.
         self.resolve_spawned();
-    }
-}
-
-impl Tick<'_> {
-    /// Steps `prediction` for this client's own entity: reconciles it with
-    /// the newest server state, then moves it by `input` through
-    /// `simulate` and sends the input. Call it from the fixed tick, once a
-    /// step. `None` off a replicating client, or before the server has
-    /// sent the entity this client owns.
-    ///
-    /// See [`Prediction`] for what `simulate` must promise.
-    pub fn predict<I: Serialize>(
-        &mut self,
-        prediction: &mut Prediction<I>,
-        input: I,
-        simulate: impl FnMut(&mut World, Entity, &I, f32),
-    ) -> Option<Entity> {
-        let client = self.net.replication_mut()?.client_mut()?;
-        prediction.step(
-            self.world,
-            client,
-            self.registry,
-            input,
-            self.delta,
-            simulate,
-        )
     }
 }

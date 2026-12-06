@@ -27,6 +27,20 @@ impl Mover<'_> {
         query::cast(self.world, &self.shape, at, motion, self.filter)
     }
 
+    /// [`cast`](Self::cast), meeting only a floor: a wall or a ceiling
+    /// the shape overlaps does not hide one behind it.
+    pub(super) fn cast_floor(&self, at: &Transform2D, motion: Vec2) -> Option<ShapeHit2D> {
+        query::cast_where(
+            self.world,
+            None,
+            &self.shape,
+            at,
+            motion,
+            self.filter,
+            |hit| self.is_floor(hit.normal),
+        )
+    }
+
     pub(super) fn is_floor(&self, normal: Vec2) -> bool {
         normal.dot(self.up) >= self.floor_cos
     }

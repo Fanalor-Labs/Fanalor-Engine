@@ -80,6 +80,8 @@ fn body(scene: &Scene, entity: Entity) -> &CharacterBody3D {
 mod ground;
 #[path = "character/push.rs"]
 mod push;
+#[path = "character/refresh.rs"]
+mod refresh;
 #[path = "character/riding.rs"]
 mod riding;
 #[path = "character/slopes.rs"]

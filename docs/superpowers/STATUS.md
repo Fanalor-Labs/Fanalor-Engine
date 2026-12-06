@@ -38,10 +38,14 @@ Stage 155 (skeletal skinning) — built beside 153, reviewed and merged
 with PR #180; its decision is
 `docs/decisions/155-a-skinned-mesh-is-bent-by-joint-entities-named.md`.
 
-## Next: stage 156
+Stage 156 (3D networking: wire form and lag compensation) — built,
+cold-reviewed and fixed on `feature/3d-156`; its decision is
+`docs/decisions/156-a-3d-transform-travels-as-its-smallest-three.md`.
 
-3D networking — the spec's "### 156" — is being built on
-`feature/3d-156` (off 153). Then 157 and the rest of the spec in order.
+## Next: stage 157, then 158
+
+2.5D — the spec's "### 157" — is being built on `feature/3d-157` (off
+155). Then 158 and the rest of the spec in order.
 
 Per stage, as "## Execution" says: implementer → cold reviewer → fixes
 → docs (the decision, CHANGELOG, the README and website roadmap row,
