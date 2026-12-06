@@ -53,6 +53,10 @@ where a 3D mesh brings them in its file.
   (`vs_main_skinned`, `vs_shadow_skinned`, `vs_id_skinned`); the pipeline
   key gains the vertex layout, so each surface bank holds two pipeline
   layouts. A material's own global at group 2 is refused by its name.
+  The prelude's skinning names are prefixed (`skin3d_blend`,
+  `Skin3DIn`, `skin3d_palette`, …), so a material's own `joint` or
+  `SkinIn` composes; the entry is picked by the pass, every pair named,
+  so a pass added fails at the match.
 - **Never instanced together**: a skinned candidate's draw key carries its
   palette, so each is a draw of one instance; rigid instances of the same
   mesh still share one. The **shadow** pass draws casters with the
