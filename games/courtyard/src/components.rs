@@ -16,13 +16,16 @@ pub struct Player {
     /// Metres a second gained or lost each second towards the speed the
     /// keys ask for.
     pub acceleration: f32,
-    /// Gems picked up this run. Never saved: a run starts with none.
-    #[serde(skip)]
+    /// Gems picked up so far. Saved with the rest, as platformer's
+    /// `CoinCounter` is: a game library swapped mid-play (d109) writes the
+    /// world out through the registry and reads it back, and stage 161
+    /// replicates the component, so state left out of the file would be
+    /// lost on both. A scene authored with none leaves it at zero.
     pub gems: u32,
     /// The velocity kept from tick to tick, metres a second: over the
     /// ground the speed the keys asked for (what the animation shows), and
-    /// the fall the last `move_and_slide` left. Never saved.
-    #[serde(skip)]
+    /// the fall the last `move_and_slide` left. Saved for the same reason
+    /// as `gems`; a scene starts it at rest.
     pub velocity: Vec3,
 }
 
@@ -106,5 +109,53 @@ impl TvPaddle {
 impl Default for TvPaddle {
     fn default() -> Self {
         Self { speed: 2.5 }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use fanalor_ecs::World;
+    use fanalor_scene::format::{from_scene_file, to_scene_file};
+    use fanalor_scene::{ComponentRegistry, SceneId};
+
+    use super::*;
+
+    #[test]
+    fn a_registry_round_trip_keeps_the_player_s_gems_and_velocity() {
+        let mut registry = ComponentRegistry::with_defaults();
+        registry.register::<Player>(Player::NAME);
+        let mut world = World::new();
+        let player = world.spawn();
+        world.insert(player, SceneId::new());
+        let mid_run = Player {
+            gems: 3,
+            velocity: Vec3::new(1.5, -0.25, -4.0),
+            ..Player::default()
+        };
+        world.insert(player, mid_run);
+
+        let file = to_scene_file(&world, &registry).expect("saves");
+        let mut read = World::new();
+        from_scene_file(&file, &registry, &mut read).expect("loads");
+        let back: Vec<Player> = read.query::<Player>().map(|(_, p)| *p).collect();
+        assert_eq!(back, vec![mid_run]);
+    }
+
+    #[test]
+    fn a_player_written_without_its_state_starts_with_none() {
+        let mut registry = ComponentRegistry::with_defaults();
+        registry.register::<Player>(Player::NAME);
+        let text = format!(
+            r#"(version: {}, entities: [(id: "{}", components: {{"{}": (walk_speed: 3.0)}})])"#,
+            fanalor_scene::format::VERSION,
+            SceneId::new().0,
+            Player::NAME,
+        );
+        let file = fanalor_scene::format::parse(&text).expect("parses");
+        let mut world = World::new();
+        from_scene_file(&file, &registry, &mut world).expect("loads");
+        let (_, player) = world.query::<Player>().next().expect("a player");
+        assert_eq!((player.gems, player.velocity), (0, Vec3::ZERO));
+        assert_eq!(player.walk_speed, 3.0);
     }
 }
