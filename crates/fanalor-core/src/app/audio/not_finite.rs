@@ -15,7 +15,7 @@ use fanalor_ecs::Entity;
 use fanalor_scene::hierarchy::Dimension;
 use fanalor_scene::AudioSource;
 
-use super::mix::{positional, Ears, Place};
+use super::mix::{positional, Ears, Loudness, Place};
 use super::slot;
 
 /// What has been said to be not finite and still is.
@@ -51,12 +51,7 @@ impl NotFinite {
     /// Says once that `entity`'s `source`, at `at`, is not finite — only
     /// when that silences it: a source of range zero is heard wherever it is.
     pub(super) fn source(&mut self, entity: Entity, source: &AudioSource, at: Place) {
-        if at.is_finite() || !positional(source) {
-            self.sources.remove(&entity);
-        } else if self.sources.insert(entity) {
-            let name = name(at.dimension());
-            log::warn!("{entity:?}'s {name} transform is not finite; its sound is silent");
-        }
+        say_source(&mut self.sources, entity, source, at);
     }
 
     /// Forgets `entity`, which no longer sounds.
@@ -67,6 +62,24 @@ impl NotFinite {
     /// Forgets every source: the world stopped.
     pub(super) fn clear_sources(&mut self) {
         self.sources.clear();
+    }
+}
+
+/// Says once that `entity`'s sound of `loudness`, at `at`, is not finite,
+/// keeping in `said` who has been told — only when that silences it: a
+/// sound of range zero is heard wherever it is. Forgets `entity` once it is
+/// finite again. A source's latch and a one-shot's (`shots.rs`) alike.
+pub(super) fn say_source(
+    said: &mut HashSet<Entity>,
+    entity: Entity,
+    loudness: impl Into<Loudness>,
+    at: Place,
+) {
+    if at.is_finite() || !positional(loudness) {
+        said.remove(&entity);
+    } else if said.insert(entity) {
+        let name = name(at.dimension());
+        log::warn!("{entity:?}'s {name} transform is not finite; its sound is silent");
     }
 }
 

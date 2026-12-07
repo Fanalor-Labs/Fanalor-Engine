@@ -30,9 +30,12 @@ pub(super) fn benches() -> Vec<Bench> {
             )
             .into()
         }),
+        // The form 156 replaced, kept as the yardstick: almost all
+        // allocation, and moved 25–37 % by where the linker puts the
+        // allocator's callers when nothing in it changed (stage 160, d150).
         Bench::new(
             "replication3d/encode-diff-postcard/1k-transforms",
-            15.0,
+            40.0,
             |config| {
                 let (world, entities) = moved(1);
                 let acked = encoded(&moved(0).0, &entities, &postcard);

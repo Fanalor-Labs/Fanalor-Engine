@@ -1,0 +1,3 @@
+// Drawn between ticks: the character and the crates move at the fixed
+// tick and are drawn where they are at the frame (stage 150).
+(version: 1, msaa: 4, shadow_resolution: 2048, physics_interpolation: true)

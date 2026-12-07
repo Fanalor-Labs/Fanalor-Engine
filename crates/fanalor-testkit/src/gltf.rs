@@ -10,7 +10,7 @@
 mod skinned;
 mod write;
 
-pub use skinned::{Walker, WALK_SECONDS};
+pub use skinned::{translation, Walker, WALK_SECONDS};
 
 /// A glTF document under construction. Every `add_*` returns the index
 /// the new object has, as JSON would name it.
@@ -198,6 +198,12 @@ impl GltfBuilder {
     pub fn add_node_json(&mut self, json: impl Into<String>) -> usize {
         self.nodes.push(json.into());
         self.nodes.len() - 1
+    }
+
+    /// How many nodes the document has: the index the next one gets, for a
+    /// node that names children added after it.
+    pub fn node_count(&self) -> usize {
+        self.nodes.len()
     }
 
     /// Lists `extension` in `extensionsRequired` (and `extensionsUsed`).

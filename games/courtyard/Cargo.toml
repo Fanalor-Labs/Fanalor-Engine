@@ -1,0 +1,39 @@
+[package]
+name = "courtyard"
+description = "Courtyard: Fanalor's third-person 3D sample game."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+# A `cdylib` for the editor to load, play and reload; an `rlib` for the
+# binary that ships (and, from stage 161, the server that runs its tick).
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "courtyard"
+path = "src/main.rs"
+
+[dependencies]
+fanalor-assets.workspace = true
+fanalor-core.workspace = true
+fanalor-ecs.workspace = true
+fanalor-render.workspace = true
+fanalor-scene.workspace = true
+log.workspace = true
+serde.workspace = true
+
+# The asset generator (`tests/assets/`) writes glTF with the builder the
+# engine's own fixtures use, and sounds with its synthesis; the screenshot
+# test reads its reference PNG. Both build the engine with the features the library is built with
+# (the same workspace features), so `tests/plugin.rs` still finds the
+# library cargo built for its run.
+[dev-dependencies]
+# What the footsteps test reads the mixer's commands back with, and the
+# sounds' generator decodes what it wrote with.
+fanalor-audio.workspace = true
+fanalor-testkit.workspace = true
+image.workspace = true
+# The scene generator's ids, made from paths (`tests/assets/scene/ids.rs`).
+uuid.workspace = true

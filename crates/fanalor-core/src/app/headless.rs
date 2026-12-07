@@ -25,6 +25,9 @@ pub struct Headless {
     logs: crate::logging::LogCapture,
     /// Whether a frame ends the profiler's frame, as a run of its own does.
     profiled: bool,
+    /// Whether screenshots time their passes on the GPU
+    /// ([`set_gpu_timing`](Self::set_gpu_timing)).
+    gpu_timing: bool,
 }
 
 impl Headless {
@@ -66,6 +69,7 @@ impl Headless {
             frames: 0,
             logs: crate::logging::capture(),
             profiled: true,
+            gpu_timing: false,
         }
     }
 
@@ -261,6 +265,7 @@ impl Headless {
     }
 }
 
+mod gpu_timing;
 mod records;
 mod reload;
 mod screenshot;

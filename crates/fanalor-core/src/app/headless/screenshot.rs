@@ -24,6 +24,10 @@ impl Headless {
     pub fn screenshot(&mut self, width: u32, height: u32) -> Result<Screenshot, ScreenshotError> {
         let (width, height) = (width.max(1), height.max(1));
         self.ensure_renderer(width, height)?;
+        let gpu_timing = self.gpu_timing;
+        if let Some(renderer) = self.app.renderer.as_mut() {
+            renderer.set_gpu_timing(gpu_timing);
+        }
         self.app.resolve_materials();
         self.app.resolve_text_icons();
         // What the window's draw does first: GPU emitters run the steps they

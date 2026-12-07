@@ -21,8 +21,8 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
 **New here? Start with [the guide](docs/guide/README.md)** — from install
-to a game in a browser. `games/` holds four sample games: `platformer`,
-`breakout`, `dodge` and the networked `arena`.
+to a game in a browser. `games/` holds five sample games: `platformer`,
+`breakout`, `dodge`, the networked `arena` and the 3D `courtyard`.
 
 ## Design stance
 
@@ -71,6 +71,7 @@ cargo run -p arena                                # the networked sample: its lo
 cargo run -p arena -- --host                      # ... or skip it: host a match (UDP 7777, WS 7778)
 cargo run -p arena -- --join udp://127.0.0.1:7777 # ... and join it from another terminal
 cargo run -p arena --bin arena-server -- --asset-root games/arena/assets  # its dedicated server
+cargo run -p courtyard                            # the 3D sample: third person, click for mouse look
 cargo run -p fanalor-server -- scenes/sandbox.ron  # serve any scene headless to clients (--help)
 cargo run -p fanalor-mcp -- --project .             # MCP server for an AI client (docs/MCP.md)
 cargo run -p fanalor-editor -- --bridge             # editor an MCP client can drive live
@@ -298,7 +299,8 @@ Fanalor-Engine/
 ├── games/
 │   ├── platformer/       # sample game crate: the editor loads it, its binary ships it
 │   ├── breakout/, dodge/ # two more: physics events; timers, tweens, sensors
-│   └── arena/            # networked sample: a listen or dedicated server, native and web
+│   ├── arena/            # networked sample: a listen or dedicated server, native and web
+│   └── courtyard/        # 3D sample: third person, crates, a hinged door, a minimap, native and web
 └── docs/
     ├── ARCHITECTURE.md   # layering, crate graph, planned crates, the index
     ├── decisions/        # one design decision per file; 3d-overview.md
@@ -509,6 +511,7 @@ a row is added below as each stage lands.
 | 156 | 3D networking: `replicate_as::<T, Wire>()` per-type wire forms; `Transform3D` as `Transform3DWire` — translation 3×f32, rotation smallest-three in 6 bytes (canonical, ≤ 1.5·10⁻⁴ rad), scale one f32 when uniform: 23 bytes where postcard took 40 (wire version 6); `PoseHistory3D` over `LagCompensated` `Collider3D`s, compounds included, and `Rewound3D` rays, shape casts and overlaps at the client's view time (`Net::rewound_3d`), held to `max_rewind`; a predicted character's contact re-derived before the replay, both dimensions (`refresh_contact`); the editor's Network window maps and counts 3D entities; `replication3d` bench | done |
 | 157 | 2.5D: `Sprite3D` — texture or atlas frame, `pixel_size`, billboards `Full`/`YAxis`, alpha mask or blend, shaded or unlit — instanced through a generated surface material, depth-sorted when blended, casting a cut-out shadow and picked by its pixels, animated as `Sprite2D`; a `.rendertexture.ron` as a surface's image, so a `Camera2D` shows a 2D scene on a mesh, drawn before the 3D camera showing it, and a camera leaves out what shows its own texture; `UiFollow` keeps a `UiRect` over a projected entity; `Camera3D::world_to_viewport`/`viewport_to_ray` public | done |
 | 158 | 3D audio: `AudioSource`/`AudioListener` shared — a source on a `Transform3D` is heard by the 3D listener through `fanalor_audio::spatial3d`, 2D's falloff over the 3D distance and an equal-power pan from its direction in the listener's frame (right +X, forward −Z), behind panned by its side; a 2D source ignores a 3D listener and the reverse, a source with no listener of its dimension plays unpositioned, one with no transform is 2D at the origin as a listener with none is; the 3D view's listener icon and facing | done |
+| 160 | `games/courtyard`, the 3D sample: a third-person `CharacterBody3D` pushing crates and swinging a hinged `Joint3D` door, sensor gems, a skinned character's idle/walk/run `Blend1D` tree, a `Sprite3D` NPC with a `UiFollow` tag, a top-down `Camera3D` minimap and a TV's 2D game through render textures, footsteps by `TickAudio::play_at` (a one-shot at an entity's place, 2D and 3D) and a fountain, shadows, an HDR sky, mouse look; every asset generated in-house (CC0) and checked; a plugin test, a first-frame reference, a web test; `courtyard_frame` benchmark with `Headless` GPU timing | done |
 
 ## Contributing
 

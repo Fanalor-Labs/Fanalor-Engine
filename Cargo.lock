@@ -617,6 +617,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "courtyard"
+version = "0.4.0"
+dependencies = [
+ "fanalor-assets",
+ "fanalor-audio",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-render",
+ "fanalor-scene",
+ "fanalor-testkit",
+ "image",
+ "log",
+ "serde",
+ "uuid",
+]
+
+[[package]]
 name = "cpal"
 version = "0.18.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1086,6 +1103,7 @@ dependencies = [
 name = "fanalor-bench"
 version = "0.4.0"
 dependencies = [
+ "courtyard",
  "env_logger",
  "fanalor-assets",
  "fanalor-core",

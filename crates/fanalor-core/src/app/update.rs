@@ -131,7 +131,7 @@ impl App {
             // source the game just spawned or moved is heard from where it
             // is now, by ears on the camera where the rigs left it.
             let _audio = fanalor_profile::scope("audio");
-            self.update_audio();
+            self.update_audio(delta);
         }
         // Last: a scene change despawns what the ticks and steps were holding,
         // so it waits until they have let go.

@@ -17,9 +17,11 @@ use crate::app::App;
 
 mod mix;
 mod not_finite;
+mod shots;
 
-use mix::{mix_for, place_of, unheard, Ears, Place};
+use mix::{mix_for, place_of, unheard, Ears, Loudness, Place};
 use not_finite::NotFinite;
+pub(super) use shots::Shots;
 
 /// Which of the scene's sources are sounding, and where they are heard from.
 #[derive(Debug, Default)]
@@ -40,6 +42,9 @@ pub(super) struct SceneAudio {
     warned: [bool; 2],
     /// The listeners and sources already said to be at no finite place.
     not_finite: NotFinite,
+    /// The one-shots a tick placed at entities (`TickAudio::play_at`),
+    /// followed while they sound.
+    pub(super) shots: Shots,
 }
 
 /// Which dimensions had a positional source heard flat this frame for
@@ -62,6 +67,7 @@ impl SceneAudio {
         let mut unheard = Unheard::default();
         self.start(world, clips, audio, &ears, &mut unheard);
         self.follow(world, audio, &ears, &mut unheard);
+        self.shots.follow(world, audio, &ears, &mut unheard);
         self.warn(&ears, unheard);
     }
 
@@ -94,12 +100,13 @@ impl SceneAudio {
     /// same world wants. Sounds a game's tick started go too: they belong to
     /// the run that is ending, and nothing else knows their ids.
     pub(super) fn silence(&mut self, audio: &mut Audio) {
-        if self.playing.is_empty() {
+        if self.playing.is_empty() && self.shots.is_empty() {
             return;
         }
         audio.stop_all();
         self.playing.clear();
         self.not_finite.clear_sources();
+        self.shots.clear();
     }
 
     /// Ends every source playing `clip` so it starts again with the new
@@ -160,7 +167,7 @@ impl SceneAudio {
 
             let at = place_of(world, entity);
             self.not_finite.source(entity, source, at);
-            let (volume, pan) = heard(source, at, ears, unheard);
+            let (volume, pan) = heard(source.into(), at, ears, unheard);
             let mut params = source.params(audio.buses_mut());
             params.volume = volume;
             params.pan = pan;
@@ -187,7 +194,7 @@ impl SceneAudio {
 
             let at = place_of(world, entity);
             self.not_finite.source(entity, source, at);
-            let (volume, pan) = heard(source, at, ears, unheard);
+            let (volume, pan) = heard(source.into(), at, ears, unheard);
             audio.set_gain(voice, volume, pan);
         }
 
@@ -201,11 +208,11 @@ impl SceneAudio {
 
 /// [`mix_for`], noting in `unheard` a dimension whose missing listener
 /// left the source flat.
-fn heard(source: &AudioSource, at: Place, ears: &Ears, missing: &mut Unheard) -> (f32, f32) {
-    if let Some(dimension) = unheard(source, at, ears) {
+fn heard(loudness: Loudness, at: Place, ears: &Ears, missing: &mut Unheard) -> (f32, f32) {
+    if let Some(dimension) = unheard(loudness, at, ears) {
         missing[slot(dimension)] = true;
     }
-    mix_for(source, at, ears)
+    mix_for(loudness, at, ears)
 }
 
 impl App {
@@ -217,10 +224,14 @@ impl App {
     /// unusable in a way a moving sprite is not. Unity is stricter still — an
     /// `AudioSource` previewed in edit mode is a deliberate button — and Stop
     /// silencing everything is exactly this gate's other half.
-    pub(super) fn update_audio(&mut self) {
+    ///
+    /// `delta` is the frame's seconds, what the one-shots placed at entities
+    /// count their clips down by.
+    pub(super) fn update_audio(&mut self, delta: f32) {
         if self.simulation.is_running() {
             let clips = self.clips.as_ref();
             self.scene_audio.update(&self.world, clips, &mut self.audio);
+            self.scene_audio.shots.elapse(delta);
         } else {
             self.scene_audio.silence(&mut self.audio);
         }
@@ -241,3 +252,7 @@ mod tests3d;
 mod tests_mixed;
 #[cfg(test)]
 mod tests_not_finite;
+#[cfg(test)]
+mod tests_shots;
+#[cfg(test)]
+mod tests_shots_mixed;

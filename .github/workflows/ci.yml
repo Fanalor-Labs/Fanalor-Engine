@@ -123,6 +123,10 @@ jobs:
       # The arena's web build joining a native arena-server over WebSocket.
       - name: The arena in a browser, joined to its server
         run: node crates/fanalor-player/web/test/arena.mjs
+      # The 3D sample's web build: its minimap, a Camera3D's render texture
+      # on the HUD, drawn as natively.
+      - name: The courtyard in a browser, its minimap on the HUD
+        run: node crates/fanalor-player/web/test/courtyard.mjs
       # The guide's checked blocks (docs/guide): a game made, tested and
       # built for the web, as a reader following it would.
       - name: The guide, followed
@@ -190,6 +194,18 @@ jobs:
           xvfb-run -a cargo test -p fanalor-editor --test bridge -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test netplay -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test particle_preview -- --ignored
+
+      # The courtyard's first frame against its lavapipe reference, and its
+      # TV showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
+      # and tv.rs). The workspace tests above ran before the driver was
+      # installed, so there they skipped; here they draw, and
+      # FANALOR_REQUIRE_GPU turns a missing adapter into a failure instead
+      # of a skip.
+      - name: The courtyard's frames on lavapipe
+        if: runner.os == 'Linux'
+        env:
+          FANALOR_REQUIRE_GPU: "1"
+        run: cargo test -p courtyard --test screenshot --test tv -- --nocapture
 
       # The authoring windows through the same bridge: the texture packer,
       # the Atlas Editor slicing, renaming and saving a sheet (diffed against
