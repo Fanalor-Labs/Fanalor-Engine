@@ -240,7 +240,8 @@ lets the snapshots place them:
 ```rust
 // Every frame, on a client: replicated dynamic bodies are drawn where the
 // server put them, and collide there.
-for (entity, _) in world.query::<Replicated>().collect::<Vec<_>>() {
+let replicated = world.query::<Replicated>().map(|(e, _)| e).collect::<Vec<_>>();
+for entity in replicated {
     if let Some(body) = world.get_mut::<RigidBody3D>(entity) {
         if body.body_type == BodyType::Dynamic {
             body.body_type = BodyType::Kinematic;
