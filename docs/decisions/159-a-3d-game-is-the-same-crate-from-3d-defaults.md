@@ -1,0 +1,142 @@
+# A 3D game is the same crate from 3D defaults, and records nothing of it (stage 159)
+
+The 3D side of *A new game is a crate in the engine's workspace, made from
+a template* (d110, stage 78). `cargo xtask new-game NAME --3d` writes the
+same crate as `new-game NAME` — the same `Cargo.toml`, `build.ron`,
+`src/main.rs`, `README.md`, options and lobby screens and lobby test —
+with six files of its own where the 2D game has three (`src/lib.rs`,
+`tests/plugin.rs`, the scene) — `crates/xtask/template/3d/`:
+
+- **`assets/scenes/main.ron`**: a `Player` with a `CharacterBody3D` and a
+  capsule `Collider3D` (1.8 m by 0.6 m), a `builtin:capsule` mesh under it
+  as its model; a floor (a 30 m slab, a static `Collider3D` and no body); a
+  `Camera3D` with a `CameraFollow3D` on the player's shoulder (third
+  person, 4 m, its look actions named) and an `AudioListener`; a
+  `DirectionalLight3D` casting shadows; an `Environment3D` gradient sky
+  and ambient; three dynamic `RigidBody3D` crates, stacked, that the
+  character pushes (`push_force` 30 N, 5 kg each). Written as an editor
+  save writes it, so `migrate --check` passes over a game just made.
+- **`assets/default.input.ron`**: the engine's map, with `look_left`,
+  `look_right`, `look_up` and `look_down` — each the right stick first and
+  the mouse's motion second (`scale` 0.002, Y up as the stick's) — and
+  `jump` without W and Up, which walk forward in 3D.
+- **`src/lib.rs`**: in `fixed_update`, the move actions on the following
+  rig's `flat_basis()` (down −Z with no rig), times `Player::speed`, with
+  gravity, through `move_and_slide`; the velocity kept on `Player`
+  (`#[serde(skip)]`). In `update`, a left click locks and hides the
+  cursor, the `pause` action lets it go, and the meshes under the
+  character face the rig's `yaw()`. `start` says once of each `Player`
+  with no `CharacterBody3D` that it cannot walk.
+- **`assets/default.render.ron`**: `physics_interpolation: true`, so the
+  character and the crates are drawn between their steps under a
+  following camera (decision 150).
+- **`editor.ron`**: `default_view: D3` (decision 145).
+- **`tests/plugin.rs`**: loads the library as the editor does, turns the
+  camera with the right stick, holds W, and checks where the character
+  went.
+
+A 3D game copies none of the engine's `sprites/checker.png` (it has no
+sprite) and none of its input map (its own replaces it); it copies the
+rest the 2D game does — the options and lobby screens unchanged (neither
+template has a HUD prefab of its own). The stage adds no component, file
+format or hot path: nothing for the inspector, the registry, `migrate`
+or the benchmarks.
+
+## Only defaults: nothing records the dimension
+
+The manifest, the crate and the code a game ships carry no mark of the
+dimension it was made with. `build.ron` is byte for byte the 2D game's,
+so `dist`, `dist --web` and the editor's `--game` treat both alike. A 2D
+game adds a 3D scene by saving one — the editor opens a scene holding a
+`Transform3D` in the 3D view whatever `editor.ron` says — and a 3D game
+adds a 2D menu the same way; `editor.ron` is a default for a scene with
+nothing 3D in it, not a record. This is Unity's shape: its 2D and 3D
+project templates differ only in defaults (editor mode, import settings,
+the first scene), and either project uses the other's components. Godot
+has one project kind and picks the editor's main screen by the edited
+scene's root; Unreal's templates (Third Person, Top Down, 2D Side
+Scroller) are starting content in one project format. A `mode` field the
+engine would branch on is what all three avoid, and what CLAUDE.md's
+"2D and 3D are parallel subsystems" rules out: the two share the crate,
+the loop and the editor.
+
+## The camera turns itself; the game reads it
+
+Decision 152 offers a game two ways to turn a `CameraFollow3D`: the rig
+reads the look actions it names, once a frame after the pose blend, or
+the game leaves `look` empty and calls `turn` from `update`. The template
+names the actions in the scene: the inspector then tunes look speed and
+pitch limits with no code, and the camera turns in the editor's play
+without the game. The game drives the rest from the rig — the walk from
+`flat_basis()` in the fixed tick, the model's facing from `yaw()` once a
+frame (a frame behind a mouse turn, decision 152's *Facing*). The other
+way is worse for a template: `turn` before the rig's first frame starts
+from looking down −Z, so a game calling it every frame would throw away
+the camera's aim as the author placed it in the editor.
+
+The rig is found by its `target`: the camera following the player's
+`SceneId`, not the first camera in the world, so a second camera (a
+minimap, a cutscene) is never the one the walk follows.
+
+## The listener is on the camera, and the engine does not guess one
+
+158's review asked whether the 3D scene puts an `AudioListener` on the
+`Camera3D`, or the engine falls back to the active `Camera3D` when no 3D
+listener exists, as Godot does (its current `Camera3D` hears when no
+`AudioListener3D` is current). The template puts it on the camera, and
+the engine keeps no fallback. Decision 158 made each dimension's ears an
+entity the editor shows (the ear icon) and a scene saves; a fallback
+would be ears nobody placed, missing from the hierarchy and the file, and
+a second rule for which camera hears when several draw. Unity's default
+scene does what this template does — the Main Camera carries the
+`AudioListener` — and warns when a scene has none, as 158's
+missing-listener line does. Stage 160's courtyard places its own the
+same way.
+
+## Pinned by
+
+`crates/xtask/src/new_game/tests.rs`:
+
+- `a_new_game_has_every_file_filled_in_and_packages_as_it_is`, for both
+  dimensions: no placeholder left, every asset copied, `dist::plan` and
+  `web::plan` take the manifest as it is, and the pack `dist --web` ships
+  holds every asset the template wrote or copied; never written over a
+  game.
+- `the_2d_template_is_0_4_s_with_132_s_renames`: each file `new-game
+  my-game` writes, by its 64-bit FNV-1a digest, as main (fa00061) wrote
+  it — 0.4's template with stage 132's renames, the project's rename and
+  `open_built` — and the assets it copies, in order; no `editor.ron` and
+  no render settings in a 2D game.
+- `nothing_records_the_dimension_a_game_was_made_with`: the shared files
+  of a 2D and a 3D game of one name are the same bytes; each game takes
+  the other's first scene as a scene of its own, as an editor saves it,
+  and packages it.
+- `the_3d_input_map_is_the_engine_s_with_look_actions`: read by
+  `ActionMap::from_ron`, every engine action bound alike but `jump`
+  (without W and Up), and exactly four looks, each the right stick and the
+  mouse's motion at 0.002, Y up.
+- `a_3d_game_draws_bodies_between_steps_and_opens_in_the_3d_view`: the
+  engine's `parse_render_settings` reads `physics_interpolation` on;
+  `editor.ron` reads as the editor's `(version: 1, default_view: D3)`; the
+  scene holds what the checklist names, by each type's `NAME`.
+- `a_new_game_s_scenes_are_as_an_editor_saves_them`, for both dimensions.
+
+The generated game's own `tests/plugin.rs` (`crates/xtask/template/3d/`),
+run in CI as `ci-game-3d` beside `ci-game` (tests and clippy), and by
+`cargo xtask guide` as `my-3d-game` (chapter 3) and its web build
+(chapter 7):
+
+- the camera carries an active `AudioListener`;
+- 10 frames of the right stick turn the camera more than 10° (28.65°
+  measured);
+- 60 frames of W at 60 Hz walk the character more than 2 m (4.00 m) within
+  2° of the camera's level forward (0.0000° measured).
+
+## Not yet
+
+- A 3D game on a touch screen: the engine's map gives the bottom-left
+  stick only left and right, and the 3D map binds no touch to the looks,
+  so a phone strafes but neither walks forward nor turns.
+- A jump in either template.
+- A game in a repository of its own (d110's *Not yet*).
+- A positional one-shot for footsteps (stage 160).

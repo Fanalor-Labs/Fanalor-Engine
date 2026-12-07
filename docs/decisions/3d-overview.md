@@ -43,7 +43,7 @@ sensors and events; colliders from a model's import settings; the
 editor's inspector, wireframes and play-mode restore), see *A collider
 joins the nearest body above it; settled islands sleep, and events name
 bodies, not colliders* under Decisions; stage 150 — "Fixed-step pose
-interpolation, both dimensions" but the `--3d` template, see *A body is
+interpolation, both dimensions", see *A body is
 drawn between its last two ticks, and its transform keeps the tick* under
 Decisions; stage 152 — queries, continuous collision, `CharacterBody3D`
 and `CameraFollow3D` (the rest of "Physics: `parry3d` geometry, our
@@ -58,7 +58,10 @@ bridges" (`Sprite3D`, 2D on a 3D surface, `UiFollow`), see *A 3D sprite is
 a quad through a generated surface; 2D reaches 3D by render textures and a
 followed rect* under Decisions; stage 158 — "3D
 audio", see *A sound is heard by the listener of its own dimension* under
-Decisions. Everything else below is still a plan. Each stage that lands writes
+Decisions; stage 159 — the `--3d` template (`cargo xtask new-game
+--3d`: 3D defaults for the same crate, `physics_interpolation` on, the
+listener on the camera), see *A 3D game is the same crate from 3D
+defaults, and records nothing of it* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -719,9 +722,10 @@ query.
 
 ## Fixed-step pose interpolation, both dimensions
 
-**Built** (stage 150), but for the `--3d` template turning the setting
-on (159) — see *A body is drawn between its last two ticks, and its
-transform keeps the tick* under Decisions. Stage 152 moved the camera rigs
+**Built** (stage 150) — see *A body is drawn between its last two ticks,
+and its transform keeps the tick* under Decisions; the `--3d` template
+turns the setting on (stage 159, *A 3D game is the same crate from 3D
+defaults*). Stage 152 moved the camera rigs
 of both dimensions after the blend, so `CameraFollow2D` and
 `CameraFollow3D` aim at the target as drawn this frame, and made a
 `CharacterBody3D` interpolated as a `CharacterBody2D` is. Two things the build settled: the blend holds only while
@@ -929,6 +933,10 @@ heard at their ticked pose, as 2D's since stage 150. The 3D view marks a
 listener with an ear icon and draws a selected one's facing; a source's
 range sphere was stage 147's. Head-related filtering and Doppler are
 **Not yet** (Godot and Unity both ship plain panning as the default).
+The `--3d` template puts the listener on its `Camera3D` (stage 159); the
+engine does not fall back to the active camera when a scene has no 3D
+listener, as Godot does — ears are an entity the editor shows and the
+scene saves (decision 159).
 
 ## WebGL2 is the floor
 

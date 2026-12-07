@@ -82,6 +82,62 @@ engine and settings before it loads it, and says why when it refuses.
 cargo run -p my-game
 ```
 
+## A 3D game
+
+`--3d` starts the game from 3D defaults instead:
+
+<!-- ci -->
+```sh
+cargo xtask new-game my-3d-game --3d --title "My 3D Game"
+cargo test -p my-3d-game
+```
+
+The crate is the same shape — the same `Cargo.toml`, `build.ron`,
+`src/main.rs`, options and lobby screens and lobby test — and these differ:
+
+- **`assets/scenes/main.ron`** is 3D: a `Player` walking as a
+  `CharacterBody3D` (a capsule collider, and a capsule mesh under it as its
+  model) on a floor with a static collider, a `Camera3D` on its shoulder
+  through `CameraFollow3D` with the `AudioListener` on it (so 3D sound is
+  heard from the camera, chapter 6), a `DirectionalLight3D` casting shadows,
+  an `Environment3D` sky, and three `RigidBody3D` crates to push over.
+- **`assets/default.input.ron`** adds `look_left`, `look_right`, `look_up`
+  and `look_down`, each on the right stick and the mouse's motion
+  (chapter 5, *Mouse look*); `jump` leaves W and Up to walking forward.
+- **`src/lib.rs`** walks the character where the camera looks: the move
+  actions on the camera's level forward and right, and gravity, through
+  `move_and_slide`. A click holds and hides the cursor for the mouse look,
+  and `pause` (Escape) lets it go. The camera turns itself by the look
+  actions its `CameraFollow3D` names; the game reads its turn, and faces
+  the model under the capsule the same way once a frame.
+- **`assets/default.render.ron`** turns on `physics_interpolation`, so the
+  character and the crates are drawn between their physics steps and the
+  following camera does not judder (chapter 4, *Smooth motion*).
+- **`editor.ron`**, beside `build.ron`, opens a scene the editor has not
+  shown before in the 3D view (`default_view: D3`).
+- **`tests/plugin.rs`** turns the camera with the right stick, holds W,
+  and checks the character walked within 2° of where the camera looks.
+
+The walk, from `fixed_update`:
+
+```rust
+let (forward, right) = rig_following(tick.world, entity)
+    .map_or((Vec3::NEG_Z, Vec3::X), CameraFollow3D::flat_basis);
+let walk = (forward * stick.y + right * stick.x) * player.speed;
+let mut velocity = Vec3::new(walk.x, player.velocity.y, walk.z);
+velocity += tick.gravity_3d * tick.delta;
+if let Some(slide) = move_and_slide(tick.world, tick.physics_3d, entity, velocity, tick.delta) {
+    velocity = slide.velocity;
+}
+```
+
+Only the defaults differ: nothing in the game records which way it was
+made. A 3D game can add 2D scenes — a menu, a level of its own — and a 2D
+game 3D ones. The editor opens a scene with 3D in it in the 3D view, any
+other in `editor.ron`'s view (2D without one), and every scene after in
+the view it was last shown in. Chapter 13 has the rest of 3D, chapter 4
+its physics.
+
 ## Coming from 0.4
 
 0.5 adds 3D beside 2D, and a 2D type whose 3D twin arrives is named for its

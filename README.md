@@ -62,6 +62,7 @@ cargo run -p fanalor-player -- assets/scenes/lights.ron    # 2D lights and shado
 cargo xtask dist                # package build.ron into dist/<name>/ to hand out
 cargo xtask dist --manifest platformer.build.ron   # a game with its own code
 cargo xtask new-game my-game                      # start a game of your own: games/my-game
+cargo xtask new-game my-3d-game --3d              # the same from 3D defaults: a character, a camera, a sun
 cargo xtask dist --web          # the same build for the browser (docs/WEB.md)
 cargo xtask guide               # run the guide's checked commands, as CI does
 cargo xtask pack-atlas <folder>                   # its PNGs into one sheet + .atlas.ron (--trim, --out)
@@ -509,6 +510,7 @@ a row is added below as each stage lands.
 | 156 | 3D networking: `replicate_as::<T, Wire>()` per-type wire forms; `Transform3D` as `Transform3DWire` — translation 3×f32, rotation smallest-three in 6 bytes (canonical, ≤ 1.5·10⁻⁴ rad), scale one f32 when uniform: 23 bytes where postcard took 40 (wire version 6); `PoseHistory3D` over `LagCompensated` `Collider3D`s, compounds included, and `Rewound3D` rays, shape casts and overlaps at the client's view time (`Net::rewound_3d`), held to `max_rewind`; a predicted character's contact re-derived before the replay, both dimensions (`refresh_contact`); the editor's Network window maps and counts 3D entities; `replication3d` bench | done |
 | 157 | 2.5D: `Sprite3D` — texture or atlas frame, `pixel_size`, billboards `Full`/`YAxis`, alpha mask or blend, shaded or unlit — instanced through a generated surface material, depth-sorted when blended, casting a cut-out shadow and picked by its pixels, animated as `Sprite2D`; a `.rendertexture.ron` as a surface's image, so a `Camera2D` shows a 2D scene on a mesh, drawn before the 3D camera showing it, and a camera leaves out what shows its own texture; `UiFollow` keeps a `UiRect` over a projected entity; `Camera3D::world_to_viewport`/`viewport_to_ray` public | done |
 | 158 | 3D audio: `AudioSource`/`AudioListener` shared — a source on a `Transform3D` is heard by the 3D listener through `fanalor_audio::spatial3d`, 2D's falloff over the 3D distance and an equal-power pan from its direction in the listener's frame (right +X, forward −Z), behind panned by its side; a 2D source ignores a 3D listener and the reverse, a source with no listener of its dimension plays unpositioned, one with no transform is 2D at the origin as a listener with none is; the 3D view's listener icon and facing | done |
+| 159 | `cargo xtask new-game --3d`: the same crate from 3D defaults — a `CharacterBody3D` player with a capsule model walked where its `CameraFollow3D` camera looks (the `AudioListener` on the camera), a static floor, a shadowed `DirectionalLight3D`, an `Environment3D` sky and `RigidBody3D` crates; look actions on the mouse's motion and the right stick; the cursor held on a click; `physics_interpolation` on and `editor.ron` in the 3D view; nothing records the dimension, and the 2D template is unchanged (pinned by digest) | done |
 
 ## Contributing
 

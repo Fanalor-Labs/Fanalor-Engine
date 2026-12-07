@@ -269,6 +269,20 @@ stages land, for the 0.5 entry.
   dimension sounds. No scene or file format changes.
 
 ### Added
+- **`cargo xtask new-game --3d`** (stage 159): the same game crate from
+  3D defaults — a first scene with a `CharacterBody3D` player (a capsule
+  mesh as its model) on a floor with a static collider, a `Camera3D` on
+  its shoulder through `CameraFollow3D` carrying the `AudioListener`, a
+  `DirectionalLight3D` with shadows, an `Environment3D` sky and three
+  `RigidBody3D` crates; an input map with `look_*` actions on the mouse's
+  motion and the right stick (and `jump` off W and Up); a `lib.rs` walking
+  the character where the camera looks, holding the cursor on a click and
+  letting it go on `pause`; `default.render.ron` with
+  `physics_interpolation`, and `editor.ron` opening the 3D view. Nothing
+  records the dimension: `build.ron` is the 2D game's, and either game
+  adds scenes of the other. The 2D template is unchanged. CI makes and
+  tests a `--3d` game beside the 2D one, and the guide builds it for the
+  web.
 - **3D audio** (stage 158): an `AudioSource` on a `Transform3D` entity
   is heard by the active `AudioListener` on a `Transform3D` entity —
   attenuated by 2D's curve over the 3D distance (silent at `range`) and
