@@ -7,7 +7,7 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use fanalor_core::net::{Conditioned, LinkConditions, MemoryNetwork, NetConfig, NetEvent, PeerId};
-use fanalor_core::replication::{NetOwner, Prediction, ReplicationConfig};
+use fanalor_core::replication::{NetOwner, Pass, Prediction, ReplicationConfig};
 use fanalor_core::{App, Headless, Net};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
@@ -219,4 +219,65 @@ fn a_misprediction_is_corrected_to_the_servers_state() {
         .y;
     assert_eq!(y, 2.0, "the server wins");
     assert!(prediction.borrow().stats().max_error >= 2.0 - 1e-4);
+}
+
+#[test]
+fn a_replay_is_told_apart_from_the_steps_first_pass() {
+    // Under 150 ms each way every correction replays a round trip of
+    // inputs: each run of `simulate` says whether it is the step's own
+    // input or one again, and each step has exactly one first pass.
+    let network = MemoryNetwork::new();
+    let server_transport = slow(5, &network);
+    let address = server_transport.inner().address();
+    let mut server = Headless::new(server_game());
+    server
+        .net_mut()
+        .host_on(server_transport, NetConfig::default());
+    let prediction = Rc::new(RefCell::new(Prediction::<Stick>::new()));
+    // (first passes, replays) of the last fixed step, and in all.
+    let counts = Rc::new(Cell::new(((0u32, 0u32), (0u64, 0u64))));
+    let (predicted, seen) = (prediction.clone(), counts.clone());
+    let mut client = Headless::new(
+        App::default()
+            .with_replication(ReplicationConfig::default())
+            .with_fixed_update(move |tick| {
+                let mut step = (0u32, 0u32);
+                tick.predict_with_pass(
+                    &mut predicted.borrow_mut(),
+                    Stick { x: 1, y: 0 },
+                    |world, entity, stick, delta, pass| {
+                        match pass {
+                            Pass::First => step.0 += 1,
+                            Pass::Replay => step.1 += 1,
+                        }
+                        walk(world, entity, stick, delta);
+                    },
+                );
+                let (_, (first, replays)) = seen.get();
+                seen.set((
+                    step,
+                    (first + u64::from(step.0), replays + u64::from(step.1)),
+                ));
+            }),
+    );
+    client
+        .net_mut()
+        .join_on(slow(6, &network), address, NetConfig::default());
+    let mut steps_predicted = 0u64;
+    for _ in 0..180 {
+        server.step(1, FRAME);
+        client.step(1, FRAME);
+        let ((first, _), _) = counts.get();
+        assert!(first <= 1, "one first pass a step, not {first}");
+        steps_predicted += u64::from(first);
+    }
+    let (_, (first, replays)) = counts.get();
+    let stats = prediction.borrow().stats();
+    assert!(steps_predicted > 60, "{steps_predicted} steps predicted");
+    assert_eq!(first, steps_predicted);
+    assert_eq!(replays, stats.replayed, "every replay was told it is one");
+    assert!(
+        replays > first,
+        "a round trip replayed each correction: {stats:?}"
+    );
 }

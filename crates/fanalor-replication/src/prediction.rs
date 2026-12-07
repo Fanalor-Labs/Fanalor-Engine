@@ -44,6 +44,32 @@ use crate::ReplicationClient;
 /// any round trip a game is playable over.
 const MAX_HISTORY: usize = 256;
 
+/// Whether an input is simulated for the first time or replayed on top of
+/// a correction: what `simulate` is told when it runs through
+/// [`Prediction::step_with_pass`].
+///
+/// A replay repeats steps the player already saw, so it must change only
+/// what the server will correct — the predicted entity's own state. What
+/// a step does to the rest of the world (a push given to a body, a sound,
+/// a particle) belongs to its first pass alone: replayed, a push would be
+/// given once per correction. Unity Netcode's
+/// `IsFirstTimeFullyPredictingTick` answers the same question.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pass {
+    /// The step's own input, simulated as it is read.
+    First,
+    /// An input already simulated once, run again after the entity was
+    /// put back to the server's state.
+    Replay,
+}
+
+impl Pass {
+    /// Whether this is a replay.
+    pub fn is_replay(self) -> bool {
+        self == Self::Replay
+    }
+}
+
 /// What prediction has done, for a test or a stats overlay.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct PredictionStats {
@@ -144,8 +170,35 @@ impl<I: Serialize> Prediction<I> {
         registry: &ComponentRegistry,
         input: I,
         step: f32,
-        mut settle: impl FnMut(&mut World, Entity),
+        settle: impl FnMut(&mut World, Entity),
         mut simulate: impl FnMut(&mut World, Entity, &I, f32),
+    ) -> Option<Entity> {
+        self.step_with_pass(
+            world,
+            client,
+            registry,
+            input,
+            step,
+            settle,
+            |world, entity, input, step, _| simulate(world, entity, input, step),
+        )
+    }
+
+    /// [`step_with`](Self::step_with), with `simulate` told each time
+    /// whether it runs the step's own input ([`Pass::First`]) or replays
+    /// one after a correction ([`Pass::Replay`]): what a step does beyond
+    /// the predicted entity — a push given to a body, a sound — is done on
+    /// its first pass alone.
+    #[allow(clippy::too_many_arguments)]
+    pub fn step_with_pass(
+        &mut self,
+        world: &mut World,
+        client: &mut ReplicationClient,
+        registry: &ComponentRegistry,
+        input: I,
+        step: f32,
+        mut settle: impl FnMut(&mut World, Entity),
+        mut simulate: impl FnMut(&mut World, Entity, &I, f32, Pass),
     ) -> Option<Entity> {
         let Some((id, entity)) = client.owned() else {
             self.entity = None;
@@ -173,7 +226,7 @@ impl<I: Serialize> Prediction<I> {
             }
             settle(world, entity);
             for (_, input) in &self.history {
-                simulate(world, entity, input, step);
+                simulate(world, entity, input, step, Pass::Replay);
             }
             self.stats.corrections += 1;
             self.stats.replayed += self.history.len() as u64;
@@ -189,7 +242,7 @@ impl<I: Serialize> Prediction<I> {
         }
 
         self.tick = self.tick.wrapping_add(1).max(1);
-        simulate(world, entity, &input, step);
+        simulate(world, entity, &input, step, Pass::First);
         match fanalor_net::encode(&input) {
             Ok(bytes) => client.queue_input(self.tick, bytes),
             Err(error) => log::warn!("an input would not encode: {error}"),
