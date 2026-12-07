@@ -30,6 +30,9 @@ serde.workspace = true
 # (the same workspace features), so `tests/plugin.rs` still finds the
 # library cargo built for its run.
 [dev-dependencies]
+# What the footsteps test reads the mixer's commands back with, and the
+# sounds' generator decodes what it wrote with.
+fanalor-audio.workspace = true
 fanalor-testkit.workspace = true
 image.workspace = true
 # The scene generator's ids, made from paths (`tests/assets/scene/ids.rs`).

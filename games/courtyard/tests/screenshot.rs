@@ -15,10 +15,8 @@
 
 use std::path::Path;
 
-use courtyard::{Courtyard, FIRST_SCENE};
-use fanalor_assets::AssetPath;
-use fanalor_core::{App, Headless, ScreenshotError, WindowConfig};
-use fanalor_render::glam::Vec2;
+#[path = "support/session.rs"]
+mod session;
 
 const WIDTH: u32 = 640;
 const HEIGHT: u32 = 360;
@@ -28,36 +26,13 @@ const REFERENCE: &str = "first_frame";
 const TOLERATED: f32 = 0.01;
 /// How far apart two channels may be and still match.
 const CHANNEL: u8 = 48;
-/// Set to `1`, a machine with no GPU adapter fails the test instead of
-/// skipping it: what CI's lavapipe step sets.
-const REQUIRE_GPU: &str = "FANALOR_REQUIRE_GPU";
-
-/// Whether [`REQUIRE_GPU`] is set to `1`.
-fn gpu_required() -> bool {
-    std::env::var(REQUIRE_GPU).is_ok_and(|value| value == "1")
-}
 
 #[test]
 fn the_first_frame_matches_its_reference() {
-    let app = App::new(WindowConfig::default())
-        .with_asset_root(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"))
-        .with_game(Courtyard);
-    let scene = AssetPath::new(FIRST_SCENE).expect("a valid path");
-    let mut session = Headless::open(app, &scene)
-        .expect("the courtyard loads")
-        .with_screen(Vec2::new(WIDTH as f32, HEIGHT as f32));
-    session.step(1, 1.0 / 60.0);
-    let shot = match session.screenshot(WIDTH, HEIGHT) {
-        Ok(shot) => shot,
-        Err(ScreenshotError::NoDevice) => {
-            assert!(
-                !gpu_required(),
-                "no GPU adapter, and {REQUIRE_GPU} asks for one"
-            );
-            eprintln!("no GPU adapter; skipping");
-            return;
-        }
-        Err(e) => panic!("{e}"),
+    let mut session = session::open(session::app(), WIDTH, HEIGHT);
+    session.step(1, session::FRAME);
+    let Some(shot) = session::screenshot(&mut session, WIDTH, HEIGHT) else {
+        return;
     };
     matches_reference(REFERENCE, &shot.rgba, WIDTH, HEIGHT);
 }

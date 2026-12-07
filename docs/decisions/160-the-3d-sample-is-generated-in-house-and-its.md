@@ -177,6 +177,17 @@ into this one:
   before the driver is installed; a step of its own after the install
   runs it with `FANALOR_REQUIRE_GPU=1`, under which no adapter fails it.
   `FANALOR_BLESS=1` draws it again.
+- **The TV** (`tests/tv.rs`): the yard's camera stood 2.4 m before the
+  screen, the middle of the picture is the court's green the TV's
+  `Camera2D` draws into its render texture (96 % of an 80 × 80 square on
+  lavapipe), and moves as the game plays; it draws, so it skips with no
+  adapter and runs in CI's lavapipe step beside the first frame.
+- **The footsteps** (`tests/footsteps.rs`): played headless into an
+  `Audio::feeding` (through `App::with_audio`, added for it), standing a
+  second sends no footstep and walking two seconds sends three plays of
+  `sounds/footstep.wav`, once each, at the feet's volume or less.
+- **The cursor** (`tests/look.rs`): a click through the headless input
+  holds and hides it, Escape lets it go and shows it.
 - **The web** (`crates/fanalor-player/web/test/courtyard.mjs`, in CI's
   web job): `cargo xtask dist --web` of `games/courtyard/build.ron`
   opened on WebGPU and WebGL2; the minimap — a `Camera3D`'s render

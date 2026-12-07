@@ -621,6 +621,7 @@ name = "courtyard"
 version = "0.4.0"
 dependencies = [
  "fanalor-assets",
+ "fanalor-audio",
  "fanalor-core",
  "fanalor-ecs",
  "fanalor-render",
