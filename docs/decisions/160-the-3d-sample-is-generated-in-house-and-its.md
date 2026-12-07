@@ -166,7 +166,10 @@ into this one:
   at most 1 % of pixels may differ by more than 48 in a channel (the
   rule of `fanalor-scene`'s text shots, with a wider share for a lit 3D
   frame); 0 differ on lavapipe. With no adapter it passes saying so, as
-  the engine's GPU tests do. `FANALOR_BLESS=1` draws it again.
+  the engine's GPU tests do — which is what CI's workspace tests see, run
+  before the driver is installed; a step of its own after the install
+  runs it with `FANALOR_REQUIRE_GPU=1`, under which no adapter fails it.
+  `FANALOR_BLESS=1` draws it again.
 - **The web** (`crates/fanalor-player/web/test/courtyard.mjs`, in CI's
   web job): `cargo xtask dist --web` of `games/courtyard/build.ron`
   opened on WebGPU and WebGL2; the minimap — a `Camera3D`'s render

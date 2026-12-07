@@ -2,10 +2,13 @@
 //! reference image: the level, the sky, the shadows, Mira and her tag, the
 //! minimap's render texture and the HUD all have to come out as they did.
 //!
-//! The reference is drawn by the software Vulkan driver (lavapipe), as CI
-//! has; a small share of differing pixels is allowed for a rasterizer that
-//! rounds an edge the other way. With no GPU adapter the test says so and
-//! passes, as the engine's other GPU tests do.
+//! The reference is drawn by the software Vulkan driver (lavapipe); a
+//! small share of differing pixels is allowed for a rasterizer that rounds
+//! an edge the other way. With no GPU adapter the test says so and passes,
+//! as the engine's other GPU tests do — unless `FANALOR_REQUIRE_GPU=1` is
+//! set, when no adapter fails it. CI's workspace tests run before lavapipe
+//! is installed, so there it skips; a step of its own after the install
+//! runs it again with the variable set, where it must draw.
 //!
 //! `FANALOR_BLESS=1` writes the reference instead of comparing; a failed
 //! comparison writes what was drawn into the system's temp dir, to look at.
@@ -25,6 +28,14 @@ const REFERENCE: &str = "first_frame";
 const TOLERATED: f32 = 0.01;
 /// How far apart two channels may be and still match.
 const CHANNEL: u8 = 48;
+/// Set to `1`, a machine with no GPU adapter fails the test instead of
+/// skipping it: what CI's lavapipe step sets.
+const REQUIRE_GPU: &str = "FANALOR_REQUIRE_GPU";
+
+/// Whether [`REQUIRE_GPU`] is set to `1`.
+fn gpu_required() -> bool {
+    std::env::var(REQUIRE_GPU).is_ok_and(|value| value == "1")
+}
 
 #[test]
 fn the_first_frame_matches_its_reference() {
@@ -39,6 +50,10 @@ fn the_first_frame_matches_its_reference() {
     let shot = match session.screenshot(WIDTH, HEIGHT) {
         Ok(shot) => shot,
         Err(ScreenshotError::NoDevice) => {
+            assert!(
+                !gpu_required(),
+                "no GPU adapter, and {REQUIRE_GPU} asks for one"
+            );
             eprintln!("no GPU adapter; skipping");
             return;
         }

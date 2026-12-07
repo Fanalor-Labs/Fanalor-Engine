@@ -195,6 +195,17 @@ jobs:
           xvfb-run -a cargo test -p fanalor-editor --test netplay -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test particle_preview -- --ignored
 
+      # The courtyard's first frame against its lavapipe reference (stage
+      # 160, games/courtyard/tests/screenshot.rs). The workspace tests above
+      # ran before the driver was installed, so there it skipped; here it
+      # draws, and FANALOR_REQUIRE_GPU turns a missing adapter into a
+      # failure instead of a skip.
+      - name: The courtyard's first frame on lavapipe
+        if: runner.os == 'Linux'
+        env:
+          FANALOR_REQUIRE_GPU: "1"
+        run: cargo test -p courtyard --test screenshot -- --nocapture
+
       # The authoring windows through the same bridge: the texture packer,
       # the Atlas Editor slicing, renaming and saving a sheet (diffed against
       # the file expected), and the tilemap tools
