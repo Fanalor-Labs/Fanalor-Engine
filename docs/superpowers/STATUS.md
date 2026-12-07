@@ -5,7 +5,7 @@ spec once 0.5 lands.
 
 ## Done (reviewed, merged to `main`)
 
-Stages 132–158 are built, cold-reviewed, fixed and merged. Each stage has
+Stages 132–160 are built, cold-reviewed, fixed and merged. Each stage has
 its README roadmap row, its CHANGELOG notes under Unreleased and its
 decision in `docs/decisions/` (indexed in `docs/ARCHITECTURE.md`); the
 guide's 3D chapters are `docs/guide/13-3d.md` and `14-models.md`, and
@@ -24,45 +24,72 @@ guide's 3D chapters are `docs/guide/13-3d.md` and `14-models.md`, and
 | 156 | 3D networking: wire form, lag compensation | #182 |
 | 157 | 2.5D: `Sprite3D`, 2D on 3D surfaces, `UiFollow` | #183 |
 | 158 | 3D audio: one listener per dimension, `spatial3d` | #184 |
+| 159 | `cargo xtask new-game --3d` | #186 |
+| 160 | `games/courtyard` I: the 3D sample, `TickAudio::play_at` | #187 |
 
 PR #181 fixed CI on the way: the 3D physics gate and the benchmarks
 now compare the PR against its base on the same runner, and the head is
 really rebuilt after the base (decisions 148, "The gate", and d150).
 
-## Next: stage 159, then 160–163
+## Next: stage 161, then 162–163
 
 Nothing is in flight: no branch or agent holds unmerged work. Pick up
-at the spec's "### 159" (`cargo xtask new-game --3d`), then 160–161
-(`games/courtyard`), 162 (dogfood) and 163 (release 0.5.0), in order.
+at the spec's "### 161" (`games/courtyard` II: networked), then 162
+(dogfood) and 163 (release 0.5.0), in order.
 
 Per stage, as the spec's "## Execution" says: implementer → cold
 reviewer → fixes → docs (the decision, CHANGELOG, the README and website
 roadmap rows, this file, the guide chapter the stage names) → PR.
 
-Notes from the 157 and 158 reviews that land in later stages (also
-under "### 159" and "### 160" in the spec):
+Notes from the 160 review for 161 (also under "### 161" in the spec):
 
-- **A listener in the 3D template and courtyard** (159, 160). With no
-  `AudioListener` placed in 3D, every 3D source plays unpositioned (one
-  warning). Put one on the `Camera3D` — or, the alternative to weigh in
-  159, fall back to the active `Camera3D` when no 3D listener exists, as
-  Godot does.
-- **Positional one-shots** (160). Courtyard's footsteps need one:
-  `TickAudio` one-shots are unpositioned, and a non-looping
-  `play_on_spawn` `AudioSource` cannot be retriggered. Build a "play at
-  an entity's place" call in 160, or record it as Not yet; a game can
-  compute the gains itself meanwhile (`audio_listener::ears_3d`,
-  `Ears3D::local`, `spatial3d`).
-- **Sprite crowds** (160, 162). A `Sprite3D`'s atlas frame UV is part of
-  its surface key, so sprites on different frames are separate draws;
-  fine for courtyard's NPC, not for a crowd (UV per instance would be).
-- **`UiFollow`'s camera** follows the screen shot covering the most of
-  the screen; a minimap drawn into a render texture is not a screen shot,
-  so courtyard's minimap does not steal name tags.
+- **Pushes repeat on replay.** `walk` is not free of side effects:
+  `move_and_slide` pushes dynamic bodies (an impulse into their
+  `RigidBody3D`), so a client replaying N ticks while reconciling would
+  push its non-authoritative crates and door N times. Suppress pushes
+  during a replay (for example `push_force` at 0 while replaying).
+- **Gem authority.** `gems::collect` despawns gems where it runs; gate it
+  so only the server takes a pickup.
+- Already ready for 161: `Player.velocity` and `Player.gems` are saved
+  (so replicable), and the footstep counter is per player.
+
+Known issues seen on the way (not stage work; see "0.5.1" below):
+
+- **Flaky arena test on Windows.** Once, after #184 merged:
+  `games/arena` `a_server_and_two_clients_play_a_round_to_its_winner`
+  (`match.rs:330`, "the slowed client is rewound further: 0.0 (up to
+  0.0) against 3.7 ticks"). The next run passed. Not root-caused; 161
+  leans on the same lag compensation, so look before building on it.
+- **`new-game` takes a name the workspace already uses.** It refuses
+  reserved names (`new_game/reserved.rs`) but not an existing package's
+  (`new-game courtyard` would clash at build time, not at once).
+- **Benchmarks move with code layout.** Linking courtyard into
+  `fanalor-bench` (160) moved `replication3d/encode-diff-postcard` by
+  25–37 % with fewer instructions counted (callgrind); its threshold is
+  40 % now (d150). Stage 155 saw a 51 % move from a CGU split.
 
 Open question for the user (not done): `codegen-units = 1` or LTO in
-the workspace `[profile.release]`, raised when a CGU split moved a
-benchmark by 51% in stage 155 (fixed in code, 5deb0fc).
+the workspace `[profile.release]`. Both layout moves above would shrink;
+release builds get slower.
+
+## After 0.5.0: the plan the user agreed
+
+Specs are written before each release, after a look at Godot, Unity,
+Unreal and Bevy, and shown to the user for approval before any stage
+starts.
+
+- **0.5.1 — debt.** The flaky arena test; touch controls and a jump in
+  the 3D template; `new-game` refusing an existing package name; mesh
+  colliders from a model working headless; the release-profile decision
+  above.
+- **0.6 — cleanup, animation, 3D editor, 2.5D interaction** (~9 stages):
+  remove 0.4's deprecated aliases and review the public API; IK, ragdolls,
+  events on clips; 3D snapping, 3D prefab editing, asset thumbnails;
+  clicks on 3D surfaces and world-space UI.
+- **0.7 — visual quality** (~5 stages): post-processing (bloom, AO,
+  tonemapping), decals, 3D particles.
+- **0.8 — big worlds** (~7 stages): 3D navmesh, LOD, occlusion culling,
+  terrain.
 
 ## Building in the container
 
