@@ -168,11 +168,15 @@ into this one:
   Thresholds 65 %, the other frame benchmarks' noise. CI's bench job
   compares each pull request with its base, so the next change to touch
   the frame is checked against this one. Measured here (release,
-  lavapipe on a shared container): 108 ms and 96 ms on the wall clock in
-  two runs, 97.6 ms and 98.4 ms on the GPU — lavapipe rasterizes on the
-  CPU, so the two are close; on a real GPU the wall clock is the CPU's
-  recording and the GPU time the shaders'. `--compare` of the two runs:
-  no regressions.
+  lavapipe on a shared 4-core container, the character in): 34.0 ms and
+  35.3 ms on the wall clock in two runs, 40.5 ms and 33.4 ms on the GPU,
+  beside `frame/headless/mixed3d-640x360` at 11.3 ms and the 2D sandbox
+  at 2.3 ms; lavapipe rasterizes on the CPU, so the two numbers are
+  close, where on a real GPU the wall clock is the CPU's recording and
+  the GPU time the shaders'. `--compare` of the two runs: no
+  regressions. A first run while the machine was busy building read
+  108 ms and 98 ms (the sandbox 5.3 ms): the 65 % thresholds are for
+  this noise.
 
 ## What the engines do
 
