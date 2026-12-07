@@ -56,7 +56,13 @@ pub fn plan(plan: &Plan, out: &Path) -> WebPlan {
             } else {
                 PathBuf::from(file)
             };
-            (game.cargo_args(), wasm)
+            let mut cargo_args = game.cargo_args();
+            if !game.is_example() && game.bin.is_none() {
+                // The package's own binary alone: its other bins — a
+                // dedicated server, native only — have no web build.
+                cargo_args.extend(["--bin".to_owned(), game.target_name().to_owned()]);
+            }
+            (cargo_args, wasm)
         }
         None => (
             ["--package", "fanalor-player"].map(String::from).to_vec(),
@@ -209,8 +215,31 @@ mod tests {
         let native =
             dist::plan(&workspace().join("platformer.build.ron"), Path::new("out")).expect("plans");
         let web = plan(&native, Path::new("out"));
-        assert_eq!(web.cargo_args, ["--package", "fanalor-platformer"]);
+        assert_eq!(
+            web.cargo_args,
+            [
+                "--package",
+                "fanalor-platformer",
+                "--bin",
+                "fanalor-platformer"
+            ]
+        );
         assert_eq!(web.wasm, PathBuf::from("fanalor-platformer.wasm"));
+    }
+
+    #[test]
+    fn a_game_with_a_server_builds_only_the_game_for_the_web() {
+        let native = dist::plan(
+            &workspace().join("games/courtyard/build.ron"),
+            Path::new("out"),
+        )
+        .expect("plans");
+        let web = plan(&native, Path::new("out"));
+        assert_eq!(
+            web.cargo_args,
+            ["--package", "courtyard", "--bin", "courtyard"]
+        );
+        assert_eq!(web.wasm, PathBuf::from("courtyard.wasm"));
     }
 
     #[test]

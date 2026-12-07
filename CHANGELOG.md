@@ -292,7 +292,8 @@ stages land, for the 0.5 entry.
   `game: (…, server: "BIN")` names a dedicated-server bin of the game's
   package, and `cargo xtask dist` (and `--web`) build it natively in
   release into `dist/<name>-server/` with its assets. `courtyard` and
-  `arena` name theirs.
+  `arena` name theirs. `dist --web` builds only the game's bin to wasm
+  (`--bin`, the package's name when the manifest names none).
 - **`games/courtyard`** (stage 160), the 3D sample: walk a walled
   courtyard in the third person (`CameraFollow3D`, mouse look with cursor
   grab), push crates and swing a hinged door with a `CharacterBody3D`,

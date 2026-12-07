@@ -140,6 +140,9 @@ and `dist --web` then build it natively in release into
 `dist/<name>-server/` with its own copy of the assets, where it finds them
 with no arguments. Its own folder, because a server is deployed to
 another machine; beside a web build too, because a browser cannot host.
+The web build itself names the game's own bin (`--bin courtyard`) when
+the manifest leaves it to the package: with `--package` alone cargo built
+every bin of it to wasm, the server too, which has no web build.
 
 ## Tests
 
