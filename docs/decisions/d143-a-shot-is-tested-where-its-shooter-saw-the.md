@@ -24,7 +24,9 @@ shot and tests each shot there.
 - **The view time travels with each input** (`ViewTime`: the server tick
   and 256ths of the next, a few bytes; `ReplicationClient::queue_input`
   takes it from the `Timeline`'s drawn moment when the input is made —
-  the frame the player was looking at). Per input, not per message or from
+  the frame the player was looking at; never past the newest snapshot the
+  client holds, so an honest client never claims a tick the server has not
+  reached, d138). Per input, not per message or from
   an RTT estimate: the server's input queue keeps each input's moment and
   `ReplicationServer::view_time(peer)` is the one of the input this step
   simulates. Valve computes the target from `cl_interp` and the latency
@@ -110,8 +112,9 @@ shot and tests each shot there.
   keys' `zap` action (Space) or the bot always, a second's cooldown on the server); a
   zap that lands is worth a point. The server fires it from where the
   shooter stood before the step's walk, as its client aimed, into
-  `tick.net.rewound`, and logs how many ticks back and whether the same
-  ray at the live world would have missed. Players gained a `Collider` and
+  `tick.net.rewound`, and logs how many ticks back, how many its measured
+  lag allowed, and whether the same ray at the live world would have
+  missed. Players gained a `Collider` and
   `LagCompensated` in their prefab (no body: statics never pair).
 
 Measured in release (`fanalor-bench`, `lag/…`, 100 lag-compensated boxes
@@ -146,10 +149,13 @@ holding every rewind to three ticks; no history, every query live; a
 far target and a far unmarked collider out of interest both hidden.
 `games/arena/tests/match.rs`: one of the two bots, its sends 60 ms
 slower, lands zaps the server tested further back than the other's
-(four ticks and more, the other's two or so), none past twelve (its
-measured lag allows about ten); an
-input made before its client drew anything carries no moment and is
-tested at the present. Unit
+(four ticks and more, the other's two or so), none past what the lag the
+server measured for it allowed, which each zap's line logs (about ten
+ticks on a quiet machine; more after a stalled server grew the client's
+jitter buffer and the measured round trip with it — a fixed twelve was
+first asserted, and failed honest rewinds there), and that allowance short
+of the 500 ms cap; an input made before its client drew anything carries
+no moment and is tested at the present. Unit
 tests of the ring (`rewind/tests.rs`: past pose hit and present missed
 and the reverse, interpolation between two ticks, spawned after,
 despawned, wraparound and the oldest clamp, newest-or-later and empty =

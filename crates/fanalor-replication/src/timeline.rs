@@ -19,6 +19,8 @@
 //! up to 10 % fast or slow until it is where it should be, so a change in
 //! the network is a slight change of pace on screen, not a skip. Only a
 //! gap of more than a quarter second (the first snapshot, a stall) snaps.
+//! Nor does it run past the newest snapshot in hand: through a stall, or
+//! behind a server slower than the clock, it waits there.
 
 use std::collections::VecDeque;
 use std::time::Duration;
@@ -141,6 +143,13 @@ impl Timeline {
             }
             _ => target,
         };
+        // Never past the newest snapshot in hand. The target is always an
+        // interval behind it, but a pace no slower than 90 % outruns a
+        // target that stands still (a stall) or crawls (a server behind the
+        // clock): there is nothing past it to draw, and the moment each
+        // input reports would claim one the server has not reached — its
+        // shot tested at the present, unrewound.
+        let drawn = drawn.min(f64::from(self.newest) * self.step);
         self.drawn = Some(drawn);
         Some(drawn / self.step)
     }
@@ -217,5 +226,50 @@ mod tests {
             assert!((0.89..=1.11).contains(&pace), "pace {pace} at tick {tick}");
             last = drawn;
         }
+    }
+
+    /// A second of snapshots every tick, then `frames` frames while the
+    /// server sends `pace` ticks a frame (`0.0`: stalled): answers the most
+    /// the drawn moment got past the newest tick in hand, in ticks.
+    fn past_the_newest(pace: f64, frames: u32) -> f64 {
+        let mut timeline = Timeline::new(STEP, 1, 1.0);
+        let mut now = 1.0;
+        for tick in 1..=60u32 {
+            timeline.arrived(tick, Duration::from_secs_f64(now));
+            timeline.advance(Duration::from_secs_f64(now), STEP);
+            now += 1.0 / 60.0;
+        }
+        let mut sent = 60.0;
+        let mut newest = 60;
+        let mut worst = f64::NEG_INFINITY;
+        for _ in 0..frames {
+            sent += pace;
+            if sent as u32 > newest {
+                newest = sent as u32;
+                timeline.arrived(newest, Duration::from_secs_f64(now));
+            }
+            let drawn = timeline
+                .advance(Duration::from_secs_f64(now), STEP)
+                .expect("snapshots in");
+            worst = worst.max(drawn - f64::from(newest));
+            now += 1.0 / 60.0;
+        }
+        worst
+    }
+
+    #[test]
+    fn the_drawn_moment_waits_at_the_newest_snapshot_through_a_stall() {
+        // A tenth of a second with nothing: at no less than 90 % of the
+        // clock's pace, the moment would run past anything received.
+        let past = past_the_newest(0.0, 6);
+        assert!(past <= 0.0, "drawn {past} ticks past the newest snapshot");
+    }
+
+    #[test]
+    fn a_server_slower_than_the_clock_is_never_drawn_ahead_of() {
+        // Ticks coming at three quarters of real time: the drawn moment's
+        // 10 % of slack cannot follow them down, and must not overtake.
+        let past = past_the_newest(0.75, 600);
+        assert!(past <= 0.0, "drawn {past} ticks past the newest snapshot");
     }
 }

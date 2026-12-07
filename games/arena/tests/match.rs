@@ -144,15 +144,29 @@ fn slow_client(port: u16, latency: Duration) -> Headless {
     game
 }
 
-/// The server's zap lines: who zapped, and how many ticks back.
-fn zaps(log: &str) -> Vec<(String, f64)> {
+/// One of the server's zap lines.
+struct Zap {
+    shooter: String,
+    /// Ticks back it was tested.
+    back: f64,
+    /// Ticks back the lag the server measured for the shooter allowed.
+    allowed: f64,
+}
+
+/// The server's zap lines.
+fn zaps(log: &str) -> Vec<Zap> {
     log.lines()
         .filter_map(|line| {
             let (_, rest) = line.split_once("arena: ")?;
             let (shooter, rest) = rest.split_once(" zaps ")?;
             let (_, rest) = rest.split_once(", ")?;
-            let back = rest.split_once(" ticks back")?.0.parse().ok()?;
-            Some((shooter.to_owned(), back))
+            let (back, rest) = rest.split_once(" ticks back of ")?;
+            let allowed = rest.split_once(" allowed")?.0;
+            Some(Zap {
+                shooter: shooter.to_owned(),
+                back: back.parse().ok()?,
+                allowed: allowed.parse().ok()?,
+            })
         })
         .collect()
 }
@@ -304,22 +318,35 @@ fn a_server_and_two_clients_play_a_round_to_its_winner() {
     // The slowed client's zaps landed where it saw its target, rewound by
     // its longer round trip (60 ms more, four ticks at 60 a second) and its
     // interpolation delay: further back than the other client's, and within
-    // what the lag the server measured for it allows — about ten ticks,
-    // far short of the 500 ms cap. An input made before its client drew
+    // what the lag the server measured for it allows — about ten ticks on
+    // a quiet machine, more once a stalled server has grown the client's
+    // jitter buffer and the measured round trip with it — which is itself
+    // short of the 500 ms cap. An input made before its client drew
     // anything carries no moment, and is tested at the present.
     let log = server.log();
+    let cap = replication_config()
+        .lag_compensation
+        .expect("lag compensation is on")
+        .max_rewind
+        .as_secs_f64()
+        * 60.0;
     let mean = |peer: &Headless| {
         let id = peer.net().local_id().expect("joined").to_string();
-        let backs: Vec<f64> = zaps(&log)
+        let mine: Vec<Zap> = zaps(&log)
             .into_iter()
-            .filter(|(shooter, _)| *shooter == id)
-            .map(|(_, back)| back)
+            .filter(|zap| zap.shooter == id)
             .collect();
-        assert!(!backs.is_empty(), "{id} landed a zap:\n{log}");
-        assert!(
-            backs.iter().all(|back| *back <= 12.0 + 1e-3),
-            "{id}'s zaps rewound {backs:?}"
-        );
+        assert!(!mine.is_empty(), "{id} landed a zap:\n{log}");
+        for zap in &mine {
+            assert!(
+                zap.back <= zap.allowed + 1e-3 && zap.allowed < cap,
+                "{id}'s zap rewound {:.1} ticks, its measured lag allowing {:.1} \
+                 (the cap {cap:.1})\n{log}",
+                zap.back,
+                zap.allowed
+            );
+        }
+        let backs: Vec<f64> = mine.iter().map(|zap| zap.back).collect();
         (
             backs.iter().sum::<f64>() / backs.len() as f64,
             backs.iter().copied().fold(0.0, f64::max),
