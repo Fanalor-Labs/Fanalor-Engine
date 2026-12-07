@@ -66,7 +66,8 @@ succession overlap instead of cutting each other off; to restart a sound
 instead, `tick.audio.stop(step)` before playing it again. If the entity
 is despawned while its sound plays, the sound finishes where the entity
 last was. It plays once: a sound that loops at an entity is an
-`AudioSource` on it, which stops when the entity goes.
+`AudioSource` on it, which stops when the entity goes. A pitch of zero or
+less plays nothing (the log says so once): such a voice would never end.
 
 ## Music
 

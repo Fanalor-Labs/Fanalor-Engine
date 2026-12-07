@@ -18,6 +18,7 @@
 //! at its start, and not followed.
 
 use std::collections::HashSet;
+use std::time::Duration;
 
 use fanalor_audio::{Audio, Clip, PlayParams, VoiceId};
 use fanalor_ecs::{Entity, World};
@@ -38,6 +39,9 @@ pub(in crate::app) struct Shots {
     /// Whether a `play_at` naming an entity that is not alive has been
     /// said to play unpositioned.
     said_gone: bool,
+    /// Whether a `play_at` at a pitch of zero or less has been said to
+    /// play nothing.
+    said_pitch: bool,
 }
 
 /// One one-shot, where it is heard from and how long it has left.
@@ -51,8 +55,8 @@ struct Shot {
     at: Place,
     /// Whether `at` still follows the entity: `false` once it despawned.
     following: bool,
-    /// Seconds of the clip still to play; infinite for a pitch of zero,
-    /// which holds the voice where it is until something stops it.
+    /// Seconds of the clip still to play: finite, since a pitch of zero
+    /// or less — which would hold the voice for ever — is refused.
     left: f32,
 }
 
@@ -63,7 +67,9 @@ impl Shots {
     ///
     /// `params.pan` is ignored, decided by the place; `params.looping` is
     /// turned off and said once — a sound that loops at an entity is an
-    /// `AudioSource` on it, which the scene stops when the entity goes.
+    /// `AudioSource` on it, which the scene stops when the entity goes. A
+    /// pitch of zero or less plays nothing, said once, still issuing an
+    /// id: such a voice would never end, and neither would following it.
     pub(in crate::app) fn play(
         &mut self,
         audio: &mut Audio,
@@ -73,6 +79,16 @@ impl Shots {
         range: f32,
         mut params: PlayParams,
     ) -> VoiceId {
+        if params.pitch.is_finite() && params.pitch <= 0.0 {
+            if !self.said_pitch {
+                log::warn!(
+                    "play_at at a pitch of {} plays nothing: it would hold for ever",
+                    params.pitch
+                );
+                self.said_pitch = true;
+            }
+            return audio.play(&Clip::silent(), params);
+        }
         if params.looping {
             if !self.said_looping {
                 log::warn!(
@@ -158,6 +174,15 @@ impl Shots {
         }
     }
 
+    /// Follows `voice` no longer than `over`: a tick is fading it out, and
+    /// it ends there — placed by its entity while it fades.
+    pub(in crate::app) fn fade_out(&mut self, voice: VoiceId, over: Duration) {
+        let over = over.as_secs_f32();
+        for shot in self.playing.iter_mut().filter(|shot| shot.voice == voice) {
+            shot.left = shot.left.min(over);
+        }
+    }
+
     /// Stops following `voice`: a tick stopped it.
     pub(in crate::app) fn forget(&mut self, voice: VoiceId) {
         self.playing.retain(|shot| shot.voice != voice);
@@ -179,6 +204,12 @@ impl Shots {
     #[cfg(test)]
     pub(super) fn len(&self) -> usize {
         self.playing.len()
+    }
+
+    /// Whether a pitch of zero or less has been said, for a test.
+    #[cfg(test)]
+    pub(super) fn said_pitch(&self) -> bool {
+        self.said_pitch
     }
 
     /// The entities said to be at no finite place, for a test.

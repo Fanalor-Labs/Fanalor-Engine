@@ -2,7 +2,9 @@
 //! how long it follows them, what stops following them, and the places it
 //! cannot hear them from.
 
-use fanalor_audio::PlayParams;
+use std::time::Duration;
+
+use fanalor_audio::{Command, PlayParams};
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{Transform2D, Transform3D};
 
@@ -176,4 +178,55 @@ fn a_shot_at_no_finite_place_is_silent_and_said_once_in_either_dimension() {
     let lost = spawn_at(&mut app.world, Vec3::NAN);
     play_at(&mut app, lost, hum, 0.0, PlayParams::default());
     assert!(app.scene_audio.shots.said_not_finite().is_empty());
+}
+
+#[test]
+fn a_pitch_of_zero_or_less_plays_nothing_and_is_said_once() {
+    let (mut app, commands, hum) = live_app();
+    spawn_listener_3d(&mut app.world, Transform3D::default());
+    let entity = spawn_at(&mut app.world, Vec3::X);
+    let held = |pitch: f32| PlayParams {
+        pitch,
+        ..PlayParams::default()
+    };
+    let zero = play_at(&mut app, entity, hum, 10.0, held(0.0));
+    let below = play_at(&mut app, entity, hum, 10.0, held(-1.0));
+    assert_ne!(zero, below, "each still issues an id");
+    assert_eq!(app.scene_audio.shots.len(), 0, "nothing to follow");
+    assert!(app.scene_audio.shots.said_pitch());
+    let played: Vec<usize> = commands
+        .try_iter()
+        .filter_map(|command| match command {
+            Command::Play { clip, .. } => Some(clip.frames()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(played, vec![0, 0], "silence, ended at once");
+
+    // A pitch that is not a number plays at the clip's own speed, as
+    // `PlayParams::speed` reads it.
+    play_at(&mut app, entity, hum, 10.0, held(f32::NAN));
+    assert_eq!(app.scene_audio.shots.len(), 1);
+}
+
+#[test]
+fn a_shot_faded_out_is_followed_only_while_it_fades() {
+    let (mut app, _commands, hum) = live_app();
+    let entity = spawn_at(&mut app.world, Vec3::ZERO);
+    let fading = play_at(&mut app, entity, hum, 10.0, PlayParams::default());
+    play_at(&mut app, entity, hum, 10.0, PlayParams::default());
+    let mut tick = TickAudio::new(
+        &mut app.audio,
+        app.clips.as_ref(),
+        &mut app.scene_audio.shots,
+    );
+    tick.fade_out(fading, Duration::from_millis(250));
+    for _ in 0..10 {
+        app.update_audio(FRAME);
+    }
+    assert_eq!(app.scene_audio.shots.len(), 2, "still fading");
+    for _ in 0..7 {
+        app.update_audio(FRAME);
+    }
+    assert_eq!(app.scene_audio.shots.len(), 1, "the faded one is forgotten");
 }

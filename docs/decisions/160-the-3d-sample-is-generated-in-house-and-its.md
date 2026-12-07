@@ -127,7 +127,10 @@ into this one:
   at its last place; one already dead at the call plays unpositioned,
   said once; a range of zero or less is not positional; a place that is
   not finite is silent, said once; `looping` is turned off, said once (a
-  looping sound at an entity is an `AudioSource` on it). It takes the
+  looping sound at an entity is an `AudioSource` on it); a pitch of zero
+  or less plays nothing, said once, still issuing an id — its voice would
+  hold its first frame for ever and be followed for ever. `fade_out` of
+  one follows it to the end of the fade, then forgets it. It takes the
   `&World` so the voice starts at its real gains instead of sliding there
   over the mixer's 15 ms gain smoothing, which would soften a footstep's
   attack. The shape is Unity's `AudioSource.PlayClipAtPoint` lifetime —

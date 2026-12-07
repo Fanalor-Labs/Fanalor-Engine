@@ -83,6 +83,9 @@ impl<'a> TickAudio<'a> {
     /// - `params.pan` is decided by the place and ignored; `looping` is
     ///   turned off, said once: a sound looping at an entity is an
     ///   `AudioSource` on it, which the scene stops when the entity goes.
+    /// - A `pitch` of zero or less plays nothing, said once, and still
+    ///   issues an id: the voice would hold its first frame for ever, and
+    ///   be followed for ever.
     ///
     /// The voice is followed for its clip's length at its pitch; the id can
     /// [`stop`](Self::stop) or [`fade_out`](Self::fade_out) it as any other.
@@ -162,9 +165,11 @@ impl<'a> TickAudio<'a> {
     }
 
     /// Fades a voice to silence over `over` and ends it: the outgoing half of
-    /// a cross-fade.
+    /// a cross-fade. A [`play_at`](Self::play_at) voice is followed while it
+    /// fades and forgotten when the fade ends.
     pub fn fade_out(&mut self, voice: VoiceId, over: Duration) {
         self.audio.fade_out(voice, over);
+        self.shots.fade_out(voice, over);
     }
 
     /// Slides a voice's fader to `volume` over `over` without ending it.
