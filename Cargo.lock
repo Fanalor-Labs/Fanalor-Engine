@@ -1101,6 +1101,7 @@ dependencies = [
 name = "fanalor-bench"
 version = "0.4.0"
 dependencies = [
+ "courtyard",
  "env_logger",
  "fanalor-assets",
  "fanalor-core",
