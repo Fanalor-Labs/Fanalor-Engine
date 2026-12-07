@@ -1,0 +1,7 @@
+(
+    looping: [
+        "Idle",
+        "Run",
+        "Walk",
+    ],
+)

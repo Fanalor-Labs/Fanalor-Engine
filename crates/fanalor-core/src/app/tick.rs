@@ -217,7 +217,11 @@ impl App {
                 events_3d,
                 broken_joints,
                 broken_joints_3d,
-                audio: TickAudio::new(&mut self.audio, self.clips.as_ref()),
+                audio: TickAudio::new(
+                    &mut self.audio,
+                    self.clips.as_ref(),
+                    &mut self.scene_audio.shots,
+                ),
                 prefabs: super::spawning::prefab_store(
                     &mut self.prefabs,
                     &self.asset_root,
