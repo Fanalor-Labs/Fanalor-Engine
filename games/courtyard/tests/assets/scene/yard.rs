@@ -9,6 +9,7 @@ use fanalor_scene::{
 use super::{path, v, Build};
 use crate::layout::*;
 use crate::level::solids;
+use crate::tower::flights;
 
 impl Build<'_> {
     pub(super) fn sun(&mut self) {
@@ -29,7 +30,8 @@ impl Build<'_> {
         );
     }
 
-    /// The level's model, and a static collider for each of its solids.
+    /// The level's model, and a static collider for each of its solids and
+    /// each of the tower's flights.
     pub(super) fn level(&mut self) {
         self.model("models/level.glb", "Level", Transform3D::default());
         let colliders = self.entity("Colliders", Transform3D::default());
@@ -42,6 +44,17 @@ impl Build<'_> {
             self.app
                 .world
                 .insert(solid, Collider3D::cuboid((max - min) / 2.0));
+            self.child(solid, colliders);
+        }
+        for (i, flight) in flights().into_iter().enumerate() {
+            let solid = self.entity(
+                &format!("Flight {}", i + 1),
+                Transform3D::from_translation(v(flight.centre()))
+                    .with_rotation(Quat::from_rotation_z(flight.angle())),
+            );
+            self.app
+                .world
+                .insert(solid, Collider3D::cuboid(v(flight.half_extents())));
             self.child(solid, colliders);
         }
         let [fx, fz] = FOUNTAIN;

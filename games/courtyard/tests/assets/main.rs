@@ -7,7 +7,8 @@
 //! and is `#[ignore]`d — a test run must not rewrite the working tree:
 //! `cargo test -p courtyard --test assets -- --ignored`. The other tests
 //! check that what is shipped is what the generator writes, byte for byte
-//! — the scene too, its ids made from its entities' paths
+//! — the scene and the player prefab too, their ids made from their
+//! entities' paths
 //! (`scene/ids.rs`): a scene edited in the editor and saved is caught
 //! here, and goes back into the generator.
 
@@ -19,6 +20,7 @@ mod pictures;
 mod props;
 mod scene;
 mod sounds;
+mod tower;
 
 use std::path::{Path, PathBuf};
 
@@ -54,22 +56,26 @@ fn regenerate_the_courtyard() {
         std::fs::create_dir_all(file.parent().expect("a folder")).expect("the folder");
         std::fs::write(&file, bytes).expect("written");
     }
-    std::fs::write(root.join(SCENE), scene::scene(&root)).expect("the scene is written");
+    for (path, text) in scene::files(&root) {
+        let file = root.join(path);
+        std::fs::create_dir_all(file.parent().expect("a folder")).expect("the folder");
+        std::fs::write(&file, text).expect("written");
+    }
 }
 
-/// The scene, under the asset root.
-const SCENE: &str = "scenes/main.ron";
-
 #[test]
-fn the_shipped_scene_is_what_the_generator_writes() {
-    let shipped = std::fs::read_to_string(assets().join(SCENE))
-        .unwrap_or_else(|e| panic!("{SCENE}: {e}; run regenerate_the_courtyard"));
-    let generated = scene::scene(&assets());
-    assert!(
-        shipped == generated,
-        "{SCENE} differs: run regenerate_the_courtyard"
-    );
-    assert_eq!(generated, scene::scene(&assets()), "the same every time");
+fn the_shipped_scene_and_player_are_what_the_generator_writes() {
+    let generated = scene::files(&assets());
+    for (path, text) in &generated {
+        let shipped = std::fs::read_to_string(assets().join(path))
+            .unwrap_or_else(|e| panic!("{path}: {e}; run regenerate_the_courtyard"));
+        assert!(
+            &shipped == text,
+            "{path} differs: run regenerate_the_courtyard"
+        );
+    }
+    assert_eq!(generated, scene::files(&assets()), "the same every time");
+    assert!(generated.iter().any(|(path, _)| path == scene::SCENE));
 }
 
 #[test]
@@ -101,4 +107,61 @@ fn every_solid_is_a_box_with_room_inside() {
             assert!(max[k] > min[k], "{min:?}..{max:?}");
         }
     }
+}
+
+#[test]
+fn every_flight_is_walkable_and_meets_its_landings() {
+    let walkable = 45f32.to_radians();
+    let flights = tower::flights();
+    assert_eq!(flights.len(), layout::FLIGHTS);
+    for (i, flight) in flights.iter().enumerate() {
+        assert!(flight.angle().abs() < walkable * 0.8, "{flight:?}");
+        assert_eq!(flight.from[1], layout::FLIGHT_RISE * i as f32);
+        assert_eq!(flight.to[1], flight.from[1] + layout::FLIGHT_RISE);
+        // Its top's ends are where it was asked to run.
+        let [cx, cy, _] = flight.centre();
+        let [h, t, _] = flight.half_extents();
+        let a = flight.angle();
+        // Along the slab half its length, up through it half its thickness.
+        let top = |s: f32| {
+            [
+                cx + s * h * a.cos() - t * a.sin(),
+                cy + s * h * a.sin() + t * a.cos(),
+            ]
+        };
+        let ends = [top(-1.0), top(1.0)];
+        for end in [flight.from, flight.to] {
+            assert!(
+                ends.iter()
+                    .any(|e| (e[0] - end[0]).abs() < 1e-4 && (e[1] - end[1]).abs() < 1e-4),
+                "{flight:?}: {ends:?}"
+            );
+        }
+    }
+}
+
+#[test]
+fn the_tower_s_top_floor_is_out_of_interest_of_the_yard_below() {
+    // Two capsules at the same height above their floors: the one on top
+    // is the tower's height above the one below, wherever both stand. A
+    // client leaves interest past the radius and a tenth.
+    let leaves = courtyard::INTEREST_RADIUS * 1.1;
+    assert!(
+        layout::tower_top() > leaves + 0.5,
+        "{} m up, left at {leaves} m",
+        layout::tower_top()
+    );
+    // And the gem up there is on the top floor.
+    let [x, y, z] = layout::GEMS[1];
+    assert!(y > layout::tower_top() && y < layout::tower_top() + 1.0);
+    assert!(x > layout::TOWER_X[0] && x < layout::TOWER_X[1]);
+    assert!(z > layout::TOWER_LANES[1][0] && z < layout::TOWER_LANES[1][1]);
+}
+
+#[test]
+fn the_first_spawn_point_is_where_the_camera_is_placed_behind() {
+    assert_eq!(
+        courtyard::SPAWN_POINTS[0],
+        fanalor_render::glam::Vec3::from(layout::START)
+    );
 }

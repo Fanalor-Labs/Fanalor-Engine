@@ -36,6 +36,8 @@ fn walking_plays_a_footstep_at_the_feet_each_step_and_standing_none() {
     let (sender, commands) = channel();
     let app = session::app().with_audio(Audio::feeding(sender));
     let mut session = session::open(app, 640, 360);
+    // The game spawns its player on its first turn.
+    session.step(1, session::FRAME);
     let player = session::named(session.world(), "Player");
     let feet = session::named(session.world(), courtyard::footsteps::FEET);
     let loudest = session

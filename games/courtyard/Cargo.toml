@@ -7,13 +7,19 @@ license.workspace = true
 publish = false
 
 # A `cdylib` for the editor to load, play and reload; an `rlib` for the
-# binary that ships (and, from stage 161, the server that runs its tick).
+# binary that ships and the dedicated server that runs its tick.
 [lib]
 crate-type = ["cdylib", "rlib"]
 
 [[bin]]
 name = "courtyard"
 path = "src/main.rs"
+
+# The dedicated server: the match headless, hosted (`fanalor-server`'s
+# command line). Native only; on the web it builds to nothing.
+[[bin]]
+name = "courtyard-server"
+path = "src/bin/server.rs"
 
 [dependencies]
 fanalor-assets.workspace = true
@@ -23,6 +29,14 @@ fanalor-render.workspace = true
 fanalor-scene.workspace = true
 log.workspace = true
 serde.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+fanalor-server.workspace = true
+
+# The page's `?join=`, `?lobby` and `?bot`.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+js-sys.workspace = true
+web-sys = { workspace = true, features = ["Window", "Location"] }
 
 # The asset generator (`tests/assets/`) writes glTF with the builder the
 # engine's own fixtures use, and sounds with its synthesis; the screenshot

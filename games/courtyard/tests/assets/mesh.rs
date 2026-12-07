@@ -51,6 +51,26 @@ impl Mesh {
         );
     }
 
+    /// A box of `half` extents about `centre`, turned `angle` radians
+    /// about z (counter-clockwise seen from +z), all six faces.
+    pub fn tilted(&mut self, centre: [f32; 3], half: [f32; 3], angle: f32) {
+        let (sin, cos) = angle.sin_cos();
+        let turn = |[x, y, z]: [f32; 3]| [x * cos - y * sin, x * sin + y * cos, z];
+        let at = |p: [f32; 3]| {
+            let [x, y, z] = turn(p);
+            [centre[0] + x, centre[1] + y, centre[2] + z]
+        };
+        let [hx, hy, hz] = half;
+        let start = self.positions.len();
+        self.cuboid([-hx, -hy, -hz], [hx, hy, hz]);
+        for position in &mut self.positions[start..] {
+            *position = at(*position);
+        }
+        for normal in &mut self.normals[start..] {
+            *normal = turn(*normal);
+        }
+    }
+
     /// An upright ring of `sides` panels about `centre` (x, z) from `y0`
     /// to `y1`, between radii `inner` and `outer`, with its top; an
     /// `inner` of zero is a solid prism, capped on top.

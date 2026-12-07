@@ -7,15 +7,15 @@ Nothing is downloaded at build or test time.
 
 The generated files are written by `games/courtyard/tests/assets/` —
 `cargo test -p courtyard --test assets -- --ignored` writes them again, and
-`the_shipped_assets_are_what_the_generator_writes` (and, for the scene,
-`the_shipped_scene_is_what_the_generator_writes`) fails when a shipped file
+`the_shipped_assets_are_what_the_generator_writes` (and, for the scene and
+the player, `the_shipped_scene_and_player_are_what_the_generator_writes`) fails when a shipped file
 is not byte for byte what the generator makes. They are built from
 `fanalor-testkit`'s generic pieces: its `GltfBuilder`, and its seeded noise,
 sine and WAV writer.
 
 | File | What | Made by | Licence |
 | --- | --- | --- | --- |
-| `models/level.glb` | ground, walls, fountain, TV casing | generator (`level.rs`) | CC0 |
+| `models/level.glb` | ground, walls, the tower and its flights, fountain, TV casing | generator (`level.rs`) | CC0 |
 | `models/crate.glb` | a banded wooden crate | generator (`props.rs`) | CC0 |
 | `models/door.glb` | a door slab hinged at its origin, with a handle | generator (`props.rs`) | CC0 |
 | `skies/courtyard.hdr` | a 64×32 equirectangular sky with a sun | generator (`pictures.rs`) | CC0 |
@@ -24,6 +24,8 @@ sine and WAV writer.
 | `sounds/footstep.wav` | a 0.2 s footstep | synthesized by the generator (`sounds.rs`) | CC0 |
 | `sounds/fountain.wav` | a 2 s seamless fountain loop | synthesized by the generator (`sounds.rs`) | CC0 |
 | `scenes/main.ron` | the courtyard scene | generator (`scene.rs`) | CC0 |
+| `prefabs/player.prefab.ron` | a player, spawned per peer | generator (`scene.rs`, cut out of the scene) | CC0 |
+| `prefabs/lobby.prefab.ron` | the lobby screen | the engine's `assets/prefabs/lobby.prefab.ron`, as arena ships it | CC0 |
 | `animations/character.animator.ron` | idle / walk / run blend tree | hand-written | CC0 |
 | `materials/*.material.ron` | gem and TV screen materials | hand-written | CC0 |
 | `textures/*.rendertexture.ron` | minimap and TV render targets | hand-written | CC0 |

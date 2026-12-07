@@ -28,6 +28,10 @@ pub fn spin(world: &mut World, delta: f32) {
 /// Takes every gem a player began touching in `events`: the gem is
 /// despawned and counted on that player. Answers how many were taken.
 ///
+/// Only where the match is decided — the server, or a run alone: a gem is
+/// the server's to give, and a client's predicted player brushing one is
+/// not a pickup. Replication despawns it on every client.
+///
 /// A gem is a sensor, so its touch is an event and never a push; one
 /// taken twice in a frame (two events naming it) counts once, as it is
 /// gone after the first.

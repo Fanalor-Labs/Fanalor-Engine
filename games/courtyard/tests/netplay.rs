@@ -1,0 +1,118 @@
+//! The courtyard networked: a dedicated server and two clients in one
+//! process, over a link that waits 60 ms, jitters and loses one datagram
+//! in twenty (`support/netplay.rs`). The lobby readies and starts the
+//! match; a crate one player pushes is where the server put it on both
+//! clients; and a player out of reach — on the tower's top floor, over
+//! the other's head — is gone from the other's world and back as it comes
+//! down.
+
+use fanalor_core::net::{LobbyEvent, LobbyPhase};
+use fanalor_core::Net;
+use fanalor_render::glam::Vec3;
+
+#[path = "support/session.rs"]
+mod session;
+
+#[path = "support/netplay.rs"]
+mod netplay;
+
+use netplay::{at, Match};
+
+#[test]
+fn the_lobby_readies_both_players_and_starts_the_match() {
+    let mut game = Match::new();
+    let frames = game.start();
+    eprintln!("started in {frames} frames");
+    let peers = game.peers();
+    for (i, client) in game.clients.iter().enumerate() {
+        let lobby = client.net().lobby().expect("a lobby");
+        assert_eq!(lobby.lobby().phase(), LobbyPhase::Playing);
+        assert_eq!(lobby.lobby().entries().len(), 2);
+        assert!(lobby.lobby().entries().iter().all(|entry| entry.ready));
+        assert!(
+            game.lobby_events[i].contains(&LobbyEvent::Started),
+            "{:?}",
+            game.lobby_events[i]
+        );
+    }
+    let server = game.server.net().lobby().expect("the server's lobby");
+    assert_eq!(server.lobby().phase(), LobbyPhase::Playing);
+    // A player each, where its spawn point is, on the server.
+    for peer in peers {
+        let player = game.on_server(peer);
+        let spawn = courtyard::spawn_point(peer);
+        let stands = at(&game.server, player);
+        assert!(
+            stands.distance(spawn) < 0.2,
+            "{peer} stands at {stands}, spawned at {spawn}"
+        );
+    }
+}
+
+#[test]
+fn both_clients_see_the_same_crate_pushed() {
+    let mut game = Match::new();
+    game.start();
+    let pusher = game.peer(0);
+    let crate_on = |end: &fanalor_core::Headless| session::named(end.world(), "Crate 1");
+    let from = at(&game.server, crate_on(&game.server));
+
+    // Behind the first crate, walking into it: the server's physics pushes
+    // it, and each client is sent where it went.
+    game.put(pusher, Vec3::new(from.x, 0.92, from.z + 1.5));
+    game.step(30);
+    game.clients[0].press("move_forward");
+    game.step(150);
+    game.clients[0].release("move_forward");
+    // Settled, and the last snapshots through the link.
+    game.step(90);
+
+    let there = at(&game.server, crate_on(&game.server));
+    assert!(there.z < from.z - 0.5, "pushed: {from} to {there}");
+    for (i, client) in game.clients.iter().enumerate() {
+        let seen = at(client, crate_on(client));
+        assert!(
+            seen.distance(there) < 0.02,
+            "client {i} sees the crate at {seen}, the server has it at {there}"
+        );
+    }
+    eprintln!("the crate went from {from} to {there} on every end");
+}
+
+#[test]
+fn a_far_player_leaves_a_client_and_comes_back_on_approach() {
+    let mut game = Match::new();
+    game.start();
+    let (watcher, climber) = (game.peer(0), game.peer(1));
+    let seen = |game: &Match| Net::owned_by(game.clients[0].world(), climber).is_some();
+    assert!(seen(&game), "near at the start");
+
+    // The watcher in the garden by the tower; the climber on its top
+    // floor, the last flight's landing: over the watcher, 16 m up.
+    game.put(watcher, Vec3::new(-9.0, 0.92, -13.5));
+    game.put(climber, Vec3::new(-3.75, 17.12, -17.25));
+    assert!(
+        game.until(3.0, |game| !seen(game)),
+        "the climber is out of interest on the tower"
+    );
+    // Still there for itself, and on the server.
+    assert!(Net::owned_by(game.clients[1].world(), climber).is_some());
+
+    // Down the last flight: back in reach before its foot.
+    game.clients[1].press("move_left");
+    let back = game.until(8.0, seen);
+    game.clients[1].release("move_left");
+    let came = at(&game.server, game.on_server(climber));
+    assert!(back, "never came back; the climber got to {came}");
+    assert!(
+        came.y > 12.15 && came.x < -4.5,
+        "came back on the flight, by height: {came}"
+    );
+    let drawn = Net::owned_by(game.clients[0].world(), climber).expect("back");
+    assert!(
+        at(&game.clients[0], drawn).distance(came) < 1.5,
+        "drawn near where it is: {} and {came}",
+        at(&game.clients[0], drawn)
+    );
+    eprintln!("the climber came back at {came}");
+}

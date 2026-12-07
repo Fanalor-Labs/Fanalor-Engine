@@ -77,8 +77,9 @@ impl Build<'_> {
         self.app.world.insert(
             controls,
             Text {
-                content: "WASD walk   Shift run   click: mouse look   Esc: let the cursor go"
-                    .to_owned(),
+                content:
+                    "WASD walk   Shift run   E tag   click: mouse look   Esc: let the cursor go"
+                        .to_owned(),
                 size: 17.0,
                 color: [0.85, 0.87, 0.92, 1.0],
                 ..Text::default()
