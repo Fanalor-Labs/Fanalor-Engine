@@ -139,7 +139,9 @@ another machine; beside a web build too, because a browser cannot host.
 A dedicated server and two clients in one process, over an in-memory
 network whose every send waits 60 ms ± 10 and loses one in twenty
 (`tests/support/netplay.rs`): the lobby's ready and start; a crate one
-player pushes where the server put it on both clients; a tag that met the
+player pushes where the server put it on both clients; a gem a client's
+player is predicted through, its inputs cut off, still there until the
+server takes it; a tag that met the
 runner on the shooter's screen hitting on the server within `max_rewind`
 (13–15 ticks back; at a run, each would have missed tested now); the
 climber despawned on the other client on the tower's top and back on the
