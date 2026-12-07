@@ -269,6 +269,15 @@ stages land, for the 0.5 entry.
   dimension sounds. No scene or file format changes.
 
 ### Added
+- **One-shots at an entity** (stage 160): `TickAudio::play_at(world,
+  entity, clip, range, params)` plays a clip once where an entity is,
+  heard by its dimension's listener at the gains an `AudioSource` of that
+  volume and range would get there (2D's or 3D's falloff and pan), and
+  follows the entity while it sounds. Each call is its own voice, so a
+  retrigger overlaps the last (stop its id to restart); an entity
+  despawned mid-sound leaves it at its last place until the clip ends. No
+  listener plays it unpositioned; a place that is not finite is silent,
+  warned once per entity. A looping request plays once, warned.
 - **3D audio** (stage 158): an `AudioSource` on a `Transform3D` entity
   is heard by the active `AudioListener` on a `Transform3D` entity —
   attenuated by 2D's curve over the 3D distance (silent at `range`) and

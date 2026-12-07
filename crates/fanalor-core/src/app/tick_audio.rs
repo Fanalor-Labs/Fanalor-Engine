@@ -4,6 +4,9 @@ use std::time::Duration;
 
 use fanalor_assets::{Clips, Handle};
 use fanalor_audio::{Audio, BusId, Clip, EffectDesc, Param, PlayParams, VoiceId};
+use fanalor_ecs::{Entity, World};
+
+use super::audio::Shots;
 
 /// The sound half of a [`Tick`](super::Tick).
 ///
@@ -12,7 +15,8 @@ use fanalor_audio::{Audio, BusId, Clip, EffectDesc, Param, PlayParams, VoiceId};
 /// event and plays a sound, without spawning anything to carry it. A sound
 /// that has to *follow* something is an
 /// [`AudioSource`](fanalor_scene::AudioSource) on that something instead, and
-/// the loop moves it every frame.
+/// the loop moves it every frame — or a one-shot placed at it with
+/// [`play_at`](Self::play_at), which follows it while it sounds.
 ///
 /// Handles, not paths: loading decodes a file, and a tick is not the place to
 /// read a disk. A game gets its handles from the components already in the
@@ -23,11 +27,21 @@ pub struct TickAudio<'a> {
     /// `None` before the window exists, which is every headless test and the
     /// first frames of a real run. Everything below still issues ids.
     clips: Option<&'a Clips>,
+    /// The one-shots placed at entities, which the frame's audio follows.
+    shots: &'a mut Shots,
 }
 
 impl<'a> TickAudio<'a> {
-    pub(super) fn new(audio: &'a mut Audio, clips: Option<&'a Clips>) -> Self {
-        Self { audio, clips }
+    pub(super) fn new(
+        audio: &'a mut Audio,
+        clips: Option<&'a Clips>,
+        shots: &'a mut Shots,
+    ) -> Self {
+        Self {
+            audio,
+            clips,
+            shots,
+        }
     }
 
     /// Plays `clip` once, centred, as recorded.
@@ -43,6 +57,46 @@ impl<'a> TickAudio<'a> {
     /// id must behave the same either way.
     pub fn play_with(&mut self, clip: Handle<Clip>, params: PlayParams) -> VoiceId {
         self.play_fading_in(clip, params, Duration::ZERO)
+    }
+
+    /// Plays `clip` once at `entity`'s place, heard by the listener of the
+    /// entity's dimension as an [`AudioSource`](fanalor_scene::AudioSource)
+    /// of `params.volume` and `range` would be there — 2D's falloff and pan
+    /// from the 2D listener, 3D's from the 3D one — and following the
+    /// entity while it sounds: a footstep at a walking character, a crash
+    /// at a crate. `world` is where the entity and the listener are read,
+    /// at the call, so the sound starts at its gains rather than sliding
+    /// there; pass the tick's own (`tick.audio.play_at(tick.world, …)`).
+    ///
+    /// - **Each call is a voice of its own**: playing again at the same
+    ///   entity overlaps the sound still playing, as Unity's
+    ///   `PlayOneShot` does; to restart instead, [`stop`](Self::stop) the
+    ///   id the last call returned first.
+    /// - **An entity despawned mid-sound leaves it where it last was**,
+    ///   still heard against a listener that moves, until the clip ends.
+    ///   An entity already gone at the call plays unpositioned, said once.
+    /// - `range` is in the entity's dimension's units (2D world units,
+    ///   metres in 3D); zero or less is not positional — full volume,
+    ///   centred. With no listener of its dimension the sound plays
+    ///   unpositioned; at a place that is not finite it is silent, said
+    ///   once per entity — both as for an `AudioSource`.
+    /// - `params.pan` is decided by the place and ignored; `looping` is
+    ///   turned off, said once: a sound looping at an entity is an
+    ///   `AudioSource` on it, which the scene stops when the entity goes.
+    ///
+    /// The voice is followed for its clip's length at its pitch; the id can
+    /// [`stop`](Self::stop) or [`fade_out`](Self::fade_out) it as any other.
+    pub fn play_at(
+        &mut self,
+        world: &World,
+        entity: Entity,
+        clip: Handle<Clip>,
+        range: f32,
+        params: PlayParams,
+    ) -> VoiceId {
+        let clip = self.clips.and_then(|clips| clips.try_get(clip));
+        self.shots
+            .play(self.audio, world, entity, clip, range, params)
     }
 
     /// As [`play_with`](Self::play_with), rising from silence over `fade_in`
@@ -104,6 +158,7 @@ impl<'a> TickAudio<'a> {
     /// Ends one voice now — how a looping sound a tick started is stopped.
     pub fn stop(&mut self, voice: VoiceId) {
         self.audio.stop(voice);
+        self.shots.forget(voice);
     }
 
     /// Fades a voice to silence over `over` and ends it: the outgoing half of
@@ -172,6 +227,7 @@ impl<'a> TickAudio<'a> {
     /// Ends every voice, including the ones the scene's own sources started.
     pub fn stop_all(&mut self) {
         self.audio.stop_all();
+        self.shots.clear();
     }
 
     /// Whether anything can actually be heard this run.

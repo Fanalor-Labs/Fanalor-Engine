@@ -8,7 +8,8 @@ use fanalor_testkit::scratch_root;
 fn a_tick_with_no_store_behind_it_still_issues_ids() {
     // Every headless test, and the frames before the window exists.
     let mut audio = Audio::silent();
-    let mut tick = TickAudio::new(&mut audio, None);
+    let mut shots = Shots::default();
+    let mut tick = TickAudio::new(&mut audio, None, &mut shots);
 
     let first = tick.play(Handle::forge(0, 0));
     let second = tick.play(Handle::forge(0, 0));
@@ -26,7 +27,8 @@ fn a_handle_that_resolves_to_nothing_plays_silence_rather_than_panicking() {
     let root = scratch_root();
     let clips = Clips::new(&root);
     let mut audio = Audio::silent();
-    let mut tick = TickAudio::new(&mut audio, Some(&clips));
+    let mut shots = Shots::default();
+    let mut tick = TickAudio::new(&mut audio, Some(&clips), &mut shots);
 
     let voice = tick.play(Handle::forge(9, 3));
 
@@ -39,7 +41,8 @@ fn a_loaded_clip_is_what_gets_played() {
     let mut clips = Clips::new(&root);
     let handle = clips.load(&AssetPath::new("missing.wav").expect("valid"));
     let mut audio = Audio::silent();
-    let mut tick = TickAudio::new(&mut audio, Some(&clips));
+    let mut shots = Shots::default();
+    let mut tick = TickAudio::new(&mut audio, Some(&clips), &mut shots);
 
     let voice = tick.play_with(
         handle,
@@ -55,7 +58,8 @@ fn a_loaded_clip_is_what_gets_played() {
 #[test]
 fn a_tick_can_duck_a_bus_and_read_it_back() {
     let mut audio = Audio::silent();
-    let mut tick = TickAudio::new(&mut audio, None);
+    let mut shots = Shots::default();
+    let mut tick = TickAudio::new(&mut audio, None, &mut shots);
     let music = tick.bus("music");
 
     tick.set_bus_volume(music, 0.3, Duration::from_millis(250));
@@ -66,7 +70,8 @@ fn a_tick_can_duck_a_bus_and_read_it_back() {
 #[test]
 fn a_cross_fade_is_two_calls() {
     let mut audio = Audio::silent();
-    let mut tick = TickAudio::new(&mut audio, None);
+    let mut shots = Shots::default();
+    let mut tick = TickAudio::new(&mut audio, None, &mut shots);
     let over = Duration::from_secs(1);
 
     let old = tick.play(Handle::forge(0, 0));
@@ -83,7 +88,8 @@ fn music_named_every_frame_starts_once_and_another_track_replaces_it() {
     let calm = clips.load(&AssetPath::new("calm.wav").expect("valid"));
     let storm = clips.load(&AssetPath::new("storm.wav").expect("valid"));
     let mut audio = Audio::silent();
-    let mut tick = TickAudio::new(&mut audio, Some(&clips));
+    let mut shots = Shots::default();
+    let mut tick = TickAudio::new(&mut audio, Some(&clips), &mut shots);
     let fade = Duration::from_secs(2);
 
     let first = tick.play_music(calm, fade);
