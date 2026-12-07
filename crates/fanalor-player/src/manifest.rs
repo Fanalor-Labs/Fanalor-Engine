@@ -12,6 +12,11 @@ use std::path::{Component, Path, PathBuf};
 
 use fanalor_assets::AssetPath;
 
+mod game_binary;
+
+use game_binary::is_cargo_name;
+pub use game_binary::GameBinary;
+
 /// The manifest's file name, beside the player executable in a build and at
 /// the workspace root in the source tree.
 pub const MANIFEST_FILE: &str = "build.ron";
@@ -41,74 +46,6 @@ pub struct Manifest {
     /// builds and ships in place of the player.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game: Option<GameBinary>,
-}
-
-/// Which cargo target is the game: `bin` or `example` of `package`, or the
-/// package's own binary when both are left out.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GameBinary {
-    /// The cargo package holding the game.
-    pub package: String,
-    /// The binary target of `package`, if it is not the package's own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bin: Option<String>,
-    /// The example target of `package`, in place of a binary.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub example: Option<String>,
-    /// The binary target of `package` that is the game's dedicated server,
-    /// if it has one: `cargo xtask dist` packages it beside the game, with
-    /// the same assets — natively, and beside a web build too, as the
-    /// browsers' players need a server to join.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub server: Option<String>,
-}
-
-impl GameBinary {
-    /// The name cargo gives the built executable, without its suffix.
-    pub fn target_name(&self) -> &str {
-        self.example
-            .as_deref()
-            .or(self.bin.as_deref())
-            .unwrap_or(&self.package)
-    }
-
-    /// Whether it builds under `target/<profile>/examples` rather than
-    /// beside the other binaries.
-    pub fn is_example(&self) -> bool {
-        self.example.is_some()
-    }
-
-    /// The `cargo build` arguments that select it.
-    pub fn cargo_args(&self) -> Vec<String> {
-        let mut args = vec!["--package".to_owned(), self.package.clone()];
-        if let Some(example) = &self.example {
-            args.extend(["--example".to_owned(), example.clone()]);
-        } else if let Some(bin) = &self.bin {
-            args.extend(["--bin".to_owned(), bin.clone()]);
-        }
-        args
-    }
-
-    /// The `cargo build` arguments that select its dedicated server, if it
-    /// has one.
-    pub fn server_cargo_args(&self) -> Option<Vec<String>> {
-        let server = self.server.as_ref()?;
-        Some(vec![
-            "--package".to_owned(),
-            self.package.clone(),
-            "--bin".to_owned(),
-            server.clone(),
-        ])
-    }
-}
-
-/// What every name handed to cargo may hold: a typo'd shell character in a
-/// manifest must not become part of a command line.
-fn is_cargo_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// RON with `Some` implied, so `scene: "a.ron"` reads as it did when the
