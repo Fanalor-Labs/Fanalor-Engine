@@ -123,6 +123,10 @@ jobs:
       # The arena's web build joining a native arena-server over WebSocket.
       - name: The arena in a browser, joined to its server
         run: node crates/fanalor-player/web/test/arena.mjs
+      # The 3D sample's web build: its minimap, a Camera3D's render texture
+      # on the HUD, drawn as natively.
+      - name: The courtyard in a browser, its minimap on the HUD
+        run: node crates/fanalor-player/web/test/courtyard.mjs
       # The guide's checked blocks (docs/guide): a game made, tested and
       # built for the web, as a reader following it would.
       - name: The guide, followed
