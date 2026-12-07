@@ -34,15 +34,27 @@ pub(super) fn benches() -> Vec<Bench> {
                 Ok(session) => session,
                 Err(skip) => return skip,
             };
-            measure(
+            // A frame that would not draw mid-run fails the run, rather
+            // than timing the error.
+            let mut broke = None;
+            let stats = measure(
                 config,
                 1,
                 iter(|| {
                     session.step(1, FRAME);
-                    session.screenshot(WIDTH, HEIGHT).map(|shot| shot.width)
+                    match session.screenshot(WIDTH, HEIGHT) {
+                        Ok(shot) => Some(shot.width),
+                        Err(e) => {
+                            broke.get_or_insert(e);
+                            None
+                        }
+                    }
                 }),
-            )
-            .into()
+            );
+            match broke {
+                Some(e) => drawing_failed(e),
+                None => stats.into(),
+            }
         }),
         Bench::new("courtyard_frame/gpu/640x360", 65.0, |config| {
             let mut session = match open() {
@@ -60,6 +72,10 @@ pub(super) fn benches() -> Vec<Bench> {
 
 /// The courtyard loaded with its game, one frame drawn: the device made
 /// and the textures uploaded, a one-off kept off the clock.
+///
+/// Only a machine with no GPU adapter skips. A scene that will not load
+/// or a frame that will not draw is the sample broken, and fails: a skip
+/// would pass CI's comparison silently.
 fn open() -> Result<Headless, Outcome> {
     let root = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
@@ -70,12 +86,20 @@ fn open() -> Result<Headless, Outcome> {
         .with_game(Courtyard);
     let scene = AssetPath::new(FIRST_SCENE).expect("a valid asset path");
     let mut session = Headless::open(app, &scene)
-        .map_err(|e| Outcome::Skipped(format!("{scene:?} would not load: {e}")))?
+        .map_err(|e| Outcome::Failed(format!("{scene:?} would not load: {e}")))?
         .with_screen(Vec2::new(WIDTH as f32, HEIGHT as f32));
     match session.screenshot(WIDTH, HEIGHT) {
         Ok(_) => Ok(session),
-        Err(ScreenshotError::NoDevice) => Err(Outcome::Skipped("no GPU adapter".to_owned())),
-        Err(e) => Err(Outcome::Skipped(e.to_string())),
+        Err(e) => Err(drawing_failed(e)),
+    }
+}
+
+/// What a frame that would not draw comes to: a skip with no adapter, a
+/// failure otherwise.
+fn drawing_failed(error: ScreenshotError) -> Outcome {
+    match error {
+        ScreenshotError::NoDevice => Outcome::Skipped("no GPU adapter".to_owned()),
+        other => Outcome::Failed(format!("a frame would not draw: {other}")),
     }
 }
 
@@ -89,7 +113,7 @@ fn gpu_frames(session: &mut Headless, config: &Config) -> Outcome {
     while started.elapsed() < config.warm_up {
         session.step(1, FRAME);
         if let Err(e) = session.screenshot(WIDTH, HEIGHT) {
-            return Outcome::Skipped(e.to_string());
+            return drawing_failed(e);
         }
     }
     // Drop what the warm-up timed.
@@ -99,7 +123,7 @@ fn gpu_frames(session: &mut Headless, config: &Config) -> Outcome {
     for _ in 0..samples {
         session.step(1, FRAME);
         if let Err(e) = session.screenshot(WIDTH, HEIGHT) {
-            return Outcome::Skipped(e.to_string());
+            return drawing_failed(e);
         }
         let passes = session.gpu_timings();
         if passes.is_empty() {
@@ -109,4 +133,21 @@ fn gpu_frames(session: &mut Headless, config: &Config) -> Outcome {
         times.push(ms * 1_000_000.0);
     }
     Stats::of(&times, 1).into()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_a_missing_adapter_skips() {
+        assert!(matches!(
+            drawing_failed(ScreenshotError::NoDevice),
+            Outcome::Skipped(_)
+        ));
+        assert!(matches!(
+            drawing_failed(ScreenshotError::Write("disk full".to_owned())),
+            Outcome::Failed(_)
+        ));
+    }
 }
