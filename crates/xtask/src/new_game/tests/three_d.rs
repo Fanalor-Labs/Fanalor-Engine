@@ -36,46 +36,65 @@ fn the_3d_input_map_is_the_engine_s_with_look_actions() {
         assert_eq!(deep.bindings(name), expected.as_slice(), "{name}");
     }
 
-    // And four looks, each on the right stick and the mouse's motion, up
-    // being up for both.
+    // And four looks on the right stick, which the camera's rig names, and
+    // four on the mouse's motion, which the game reads while the cursor is
+    // held — up being up for both.
     let mut looks: Vec<&str> = deep.names().filter(|name| !engine.contains(name)).collect();
     looks.sort_unstable();
-    assert_eq!(looks, ["look_down", "look_left", "look_right", "look_up"]);
-    for (look, stick, mouse, direction) in [
-        (
+    assert_eq!(
+        looks,
+        [
+            "look_down",
             "look_left",
+            "look_right",
+            "look_up",
+            "mouse_look_down",
+            "mouse_look_left",
+            "mouse_look_right",
+            "mouse_look_up",
+        ]
+    );
+    for (way, stick, mouse, direction) in [
+        (
+            "left",
             PadAxis::RightStickX,
             MouseAxis::X,
             Direction::Negative,
         ),
         (
-            "look_right",
+            "right",
             PadAxis::RightStickX,
             MouseAxis::X,
             Direction::Positive,
         ),
         (
-            "look_down",
+            "down",
             PadAxis::RightStickY,
             MouseAxis::Y,
             Direction::Negative,
         ),
         (
-            "look_up",
+            "up",
             PadAxis::RightStickY,
             MouseAxis::Y,
             Direction::Positive,
         ),
     ] {
-        let bindings = deep.bindings(look);
-        assert_eq!(bindings[0], Binding::PadAxis(stick, direction), "{look}");
+        let look = format!("look_{way}");
+        assert_eq!(
+            deep.bindings(&look),
+            [Binding::PadAxis(stick, direction)],
+            "{look}"
+        );
+        let mouse_look = format!("mouse_look_{way}");
+        let bindings = deep.bindings(&mouse_look);
         assert!(
             matches!(
-                bindings[1],
-                Binding::MouseMotion { axis, direction: way, scale }
-                    if axis == mouse && way == direction && scale == 0.002
+                bindings,
+                [Binding::MouseMotion { axis, direction: towards, scale }]
+                    if *axis == mouse && *towards == direction && *scale == 0.002
             ),
-            "{look}: {bindings:?}"
+            "{mouse_look}: {bindings:?}"
         );
     }
 }

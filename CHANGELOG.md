@@ -274,10 +274,11 @@ stages land, for the 0.5 entry.
   mesh as its model) on a floor with a static collider, a `Camera3D` on
   its shoulder through `CameraFollow3D` carrying the `AudioListener`, a
   `DirectionalLight3D` with shadows, an `Environment3D` sky and three
-  `RigidBody3D` crates; an input map with `look_*` actions on the mouse's
-  motion and the right stick (and `jump` off W and Up); a `lib.rs` walking
-  the character where the camera looks, holding the cursor on a click and
-  letting it go on `pause`; `default.render.ron` with
+  `RigidBody3D` crates; an input map with `look_*` actions on the right
+  stick, which the camera reads, and `mouse_look_*` on the mouse's motion
+  (and `jump` off W and Up); a `lib.rs` walking the character where the
+  camera looks, holding the cursor on a click and letting it go on
+  `pause`, and turning the camera by the mouse only while it is held; `default.render.ron` with
   `physics_interpolation`, and `editor.ron` opening the 3D view. Nothing
   records the dimension: `build.ron` is the 2D game's, and either game
   adds scenes of the other. The 2D template is unchanged. CI makes and

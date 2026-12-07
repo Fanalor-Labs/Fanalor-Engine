@@ -102,26 +102,33 @@ The crate is the same shape — the same `Cargo.toml`, `build.ron`,
   heard from the camera, chapter 6), a `DirectionalLight3D` casting shadows,
   an `Environment3D` sky, and three `RigidBody3D` crates to push over.
 - **`assets/default.input.ron`** adds `look_left`, `look_right`, `look_up`
-  and `look_down`, each on the right stick and the mouse's motion
-  (chapter 5, *Mouse look*); `jump` leaves W and Up to walking forward.
+  and `look_down` on the right stick, and `mouse_look_left`,
+  `mouse_look_right`, `mouse_look_up` and `mouse_look_down` on the mouse's
+  motion (chapter 5, *Mouse look*); `jump` leaves W and Up to walking
+  forward.
 - **`src/lib.rs`** walks the character where the camera looks: the move
   actions on the camera's level forward and right, and gravity, through
-  `move_and_slide`. A click holds and hides the cursor for the mouse look,
-  and `pause` (Escape) lets it go. The camera turns itself by the look
-  actions its `CameraFollow3D` names; the game reads its turn, and faces
-  the model under the capsule the same way once a frame.
+  `move_and_slide`. The camera turns itself by the stick's look actions,
+  which its `CameraFollow3D` names. A click holds and hides the cursor,
+  and `pause` (Escape) lets it go; only while it is held does the game
+  turn the camera by the mouse's look actions too, so a free cursor
+  points at things without turning the view. The game reads the camera's
+  turn, and faces the model under the capsule the same way once a frame.
 - **`assets/default.render.ron`** turns on `physics_interpolation`, so the
   character and the crates are drawn between their physics steps and the
   following camera does not judder (chapter 4, *Smooth motion*).
 - **`editor.ron`**, beside `build.ron`, opens a scene the editor has not
   shown before in the 3D view (`default_view: D3`).
 - **`tests/plugin.rs`** turns the camera with the right stick, holds W,
-  and checks the character walked within 2° of where the camera looks.
+  and checks the character walked within 2° of where the camera looks;
+  then checks the mouse turns the camera only while a click holds the
+  cursor, and the stick turns it either way.
 
 The walk, from `fixed_update`:
 
 ```rust
 let (forward, right) = rig_following(tick.world, entity)
+    .and_then(|rig| tick.world.get::<CameraFollow3D>(rig))
     .map_or((Vec3::NEG_Z, Vec3::X), CameraFollow3D::flat_basis);
 let walk = (forward * stick.y + right * stick.x) * player.speed;
 let mut velocity = Vec3::new(walk.x, player.velocity.y, walk.z);

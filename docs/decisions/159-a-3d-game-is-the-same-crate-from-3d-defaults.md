@@ -17,15 +17,15 @@ with six files of its own where the 2D game has three (`src/lib.rs`,
   character pushes (`push_force` 30 N, 5 kg each). Written as an editor
   save writes it, so `migrate --check` passes over a game just made.
 - **`assets/default.input.ron`**: the engine's map, with `look_left`,
-  `look_right`, `look_up` and `look_down` — each the right stick first and
-  the mouse's motion second (`scale` 0.002, Y up as the stick's) — and
-  `jump` without W and Up, which walk forward in 3D.
+  `look_right`, `look_up` and `look_down` on the right stick, the four
+  `mouse_look_*` on the mouse's motion (`scale` 0.002, Y up as the
+  stick's), and `jump` without W and Up, which walk forward in 3D.
 - **`src/lib.rs`**: in `fixed_update`, the move actions on the following
   rig's `flat_basis()` (down −Z with no rig), times `Player::speed`, with
   gravity, through `move_and_slide`; the velocity kept on `Player`
-  (`#[serde(skip)]`). In `update`, a left click locks and hides the
-  cursor, the `pause` action lets it go, and the meshes under the
-  character face the rig's `yaw()`. `start` says once of each `Player`
+  (`#[serde(skip)]`). In `update`, a left click locks and hides the cursor, the `pause`
+  action lets it go, the mouse looks turn the rig while the cursor is
+  held, and the meshes under the character face the rig's `yaw()`. `start` says once of each `Player`
   with no `CharacterBody3D` that it cannot walk.
 - **`assets/default.render.ron`**: `physics_interpolation: true`, so the
   character and the crates are drawn between their steps under a
@@ -33,7 +33,8 @@ with six files of its own where the 2D game has three (`src/lib.rs`,
 - **`editor.ron`**: `default_view: D3` (decision 145).
 - **`tests/plugin.rs`**: loads the library as the editor does, turns the
   camera with the right stick, holds W, and checks where the character
-  went.
+  went; and checks the mouse turns the camera only while a click holds
+  the cursor, the stick either way.
 
 A 3D game copies none of the engine's `sprites/checker.png` (it has no
 sprite) and none of its input map (its own replaces it); it copies the
@@ -60,19 +61,46 @@ engine would branch on is what all three avoid, and what CLAUDE.md's
 "2D and 3D are parallel subsystems" rules out: the two share the crate,
 the loop and the editor.
 
-## The camera turns itself; the game reads it
+## The stick turns the camera itself; the game adds the mouse while it holds the cursor
 
 Decision 152 offers a game two ways to turn a `CameraFollow3D`: the rig
 reads the look actions it names, once a frame after the pose blend, or
-the game leaves `look` empty and calls `turn` from `update`. The template
-names the actions in the scene: the inspector then tunes look speed and
-pitch limits with no code, and the camera turns in the editor's play
-without the game. The game drives the rest from the rig — the walk from
-`flat_basis()` in the fixed tick, the model's facing from `yaw()` once a
-frame (a frame behind a mouse turn, decision 152's *Facing*). The other
-way is worse for a template: `turn` before the rig's first frame starts
-from looking down −Z, so a game calling it every frame would throw away
-the camera's aim as the author placed it in the editor.
+the game calls `turn` from `update`. The template uses both, one per
+device, because they are not alike in when they may look.
+
+The right stick may turn the camera at any time, so the rig reads it:
+the scene names `look_left`, `look_right`, `look_up` and `look_down` —
+the stick alone — and the inspector tunes look speed and pitch limits
+with no code, and the camera turns in the editor's play without the game.
+
+The mouse may turn it only while the cursor is held. Stage 151 hands the
+mouse's raw motion to the input whenever a game's own window has the
+focus, held cursor or not (in the editor, only while the game view holds
+it): a game may want the motion with the cursor free — a strategy game's
+camera dragged by the mouse — so the engine does not gate it, and the
+template does. Bound beside the stick on the rig's actions, the motion
+turned the camera while a free cursor crossed the window. So the mouse
+has actions of its own (`mouse_look_*`), which no rig names; the game
+reads them in `update` while `cursor_grab()` holds the cursor and
+`cursor_grab_wanted()` has not let go of it this frame, and passes them
+to `turn` scaled by the rig's own `look_speed` — one setting for both
+devices. The frame of the click itself does not turn (the grab is
+carried out at the frame's end), nor does the frame `pause` lets go in.
+
+`turn` before the rig's first frame starts from looking down −z, which
+would throw away the camera's aim as the author placed it — after a
+scene change or a reload with the cursor still held. The game turns a
+rig only once its `state` is no longer the default one (the first frame
+has taken the aim). Separate actions read by the game beat the other
+shapes: swapping the rig's `look` field as the cursor is held and let go
+would edit what the scene saved; `look: None` with the game turning by
+both devices would lose the stick in the editor's inspector and need the
+same first-frame guard for the stick too; and a binding cannot be
+conditional on the cursor without a change to the engine, which stage
+151 deliberately left to the game. The game drives the rest from the rig
+— the walk from `flat_basis()` in the fixed tick, the model's facing
+from `yaw()` once a frame (a frame behind a stick turn, decision 152's
+*Facing*; a mouse turn, made in `update`, is faced the same frame).
 
 The rig is found by its `target`: the camera following the player's
 `SceneId`, not the first camera in the world, so a second camera (a
@@ -113,8 +141,9 @@ same way.
   and packages it.
 - `the_3d_input_map_is_the_engine_s_with_look_actions`: read by
   `ActionMap::from_ron`, every engine action bound alike but `jump`
-  (without W and Up), and exactly four looks, each the right stick and the
-  mouse's motion at 0.002, Y up.
+  (without W and Up), and exactly eight looks: each `look_*` the right
+  stick alone, each `mouse_look_*` the mouse's motion alone at 0.002, Y
+  up.
 - `a_3d_game_draws_bodies_between_steps_and_opens_in_the_3d_view`: the
   engine's `parse_render_settings` reads `physics_interpolation` on;
   `editor.ron` reads as the editor's `(version: 1, default_view: D3)`; the
@@ -130,7 +159,11 @@ run in CI as `ci-game-3d` beside `ci-game` (tests and clippy), and by
 - 10 frames of the right stick turn the camera more than 10° (28.65°
   measured);
 - 60 frames of W at 60 Hz walk the character more than 2 m (4.00 m) within
-  2° of the camera's level forward (0.0000° measured).
+  2° of the camera's level forward (0.0000° measured);
+- 10 frames of the mouse moving 5 counts a frame turn the camera less than
+  0.01° with the cursor free, more than 10° once a click holds it (17.19°
+  measured), and less than 0.01° again after `pause`; the right stick
+  turns it more than 10° free and held.
 
 ## Not yet
 

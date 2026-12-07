@@ -6,9 +6,9 @@
 //! edited in the editor — by asking the world for its components.
 //!
 //! The scene is 3D: a character the move actions walk where the camera
-//! looks, a camera on its shoulder (`CameraFollow3D`) turned by the look
-//! actions — the right stick, or the mouse once a click has held the
-//! cursor — and crates the character pushes.
+//! looks, a camera on its shoulder (`CameraFollow3D`) turned by the right
+//! stick at any time and by the mouse while a click holds the cursor, and
+//! crates the character pushes.
 
 #![warn(missing_docs)]
 
@@ -16,6 +16,7 @@ use fanalor_core::physics3d::move_and_slide;
 use fanalor_core::{CursorGrab, Game, MouseButton, Tick};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec2, Vec3};
+use fanalor_scene::camera_rig::Follow3DState;
 use fanalor_scene::hierarchy::children_of;
 use fanalor_scene::{
     CameraFollow3D, CharacterBody3D, ComponentRegistry, MeshInstance3D, SceneId, Transform3D,
@@ -84,11 +85,33 @@ impl Game for {{type}} {
             tick.window.set_cursor_grab(CursorGrab::None);
             tick.window.set_cursor_visible(true);
         }
-        // The capsule never turns: the model under it faces where the
-        // camera looks, once a frame, as the camera turns.
+        // The right stick turns the camera by itself: its `CameraFollow3D`
+        // names the look actions. The mouse turns it here, and only while
+        // the cursor is held — held now, and not let go this frame. The
+        // mouse's motion reaches the input either way, and a free cursor is
+        // pointing at something, not looking.
+        let window = &tick.window;
+        let held = window.cursor_grab() != CursorGrab::None
+            && window.cursor_grab_wanted() != CursorGrab::None;
+        let mouse = if held {
+            Vec2::new(
+                tick.input.action_axis("mouse_look_right", "mouse_look_left"),
+                tick.input.action_axis("mouse_look_down", "mouse_look_up"),
+            )
+        } else {
+            Vec2::ZERO
+        };
         let players: Vec<Entity> = tick.world.query::<Player>().map(|(e, _)| e).collect();
         for player in players {
-            let Some(yaw) = rig_following(tick.world, player).map(CameraFollow3D::yaw) else {
+            let Some(rig) = rig_following(tick.world, player) else {
+                continue;
+            };
+            if let Some(follow) = tick.world.get_mut::<CameraFollow3D>(rig) {
+                turn_by_mouse(follow, mouse, tick.delta);
+            }
+            // The capsule never turns: the model under it faces where the
+            // camera looks, once a frame, as the camera turns.
+            let Some(yaw) = tick.world.get::<CameraFollow3D>(rig).map(CameraFollow3D::yaw) else {
                 continue;
             };
             for child in children_of(tick.world, player) {
@@ -115,6 +138,7 @@ impl Game for {{type}} {
             // Forward is where the camera looks, levelled; with no camera
             // following it, down -z.
             let (forward, right) = rig_following(tick.world, entity)
+                .and_then(|rig| tick.world.get::<CameraFollow3D>(rig))
                 .map_or((Vec3::NEG_Z, Vec3::X), CameraFollow3D::flat_basis);
             let walk = (forward * stick.y + right * stick.x) * player.speed;
             let mut velocity = Vec3::new(walk.x, player.velocity.y, walk.z);
@@ -131,13 +155,28 @@ impl Game for {{type}} {
     }
 }
 
-/// The camera rig following `player`, if one does.
-fn rig_following(world: &World, player: Entity) -> Option<&CameraFollow3D> {
+/// Turns `rig` by the mouse look's `rate` (left and up above zero) for
+/// `delta` seconds, at its own look speed — what the inspector tunes for
+/// the stick tunes the mouse too. Not before the rig's first frame, which
+/// takes its aim from where the camera was put in the editor: turned
+/// before it, it would start from looking down -z instead.
+fn turn_by_mouse(rig: &mut CameraFollow3D, rate: Vec2, delta: f32) {
+    let aimed = rig.state != Follow3DState::default();
+    if !aimed || rate == Vec2::ZERO || !rig.look_speed.is_finite() {
+        return;
+    }
+    let turn = rate * rig.look_speed * delta;
+    rig.turn(turn.x, turn.y);
+}
+
+/// The camera rig following `player`, if one does: the camera whose
+/// `CameraFollow3D` targets it, not the first camera in the world.
+fn rig_following(world: &World, player: Entity) -> Option<Entity> {
     let id = *world.get::<SceneId>(player)?;
     world
         .query::<CameraFollow3D>()
-        .map(|(_, rig)| rig)
-        .find(|rig| rig.target == Some(id))
+        .find(|(_, rig)| rig.target == Some(id))
+        .map(|(rig, _)| rig)
 }
 
 fanalor_core::export_game!({{type}});

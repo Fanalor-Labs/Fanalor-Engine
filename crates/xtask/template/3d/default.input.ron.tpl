@@ -11,14 +11,20 @@
         // Forward and back, where the camera looks.
         "move_up": (bindings: [Key(KeyW), Key(ArrowUp), Pad(DPadUp), PadAxis(LeftStickY, Positive)]),
         "move_down": (bindings: [Key(KeyS), Key(ArrowDown), Pad(DPadDown), PadAxis(LeftStickY, Negative)]),
-        // Turning the camera: the right stick, and the mouse's motion — a
-        // rate in the stick's unit, `scale` the sensitivity (500 counts a
-        // second turns at full speed). Y is up, as the stick's; an inverted
-        // look swaps the mouse's directions.
-        "look_left": (bindings: [PadAxis(RightStickX, Negative), MouseMotion(axis: X, direction: Negative, scale: 0.002)]),
-        "look_right": (bindings: [PadAxis(RightStickX, Positive), MouseMotion(axis: X, direction: Positive, scale: 0.002)]),
-        "look_up": (bindings: [PadAxis(RightStickY, Positive), MouseMotion(axis: Y, direction: Positive, scale: 0.002)]),
-        "look_down": (bindings: [PadAxis(RightStickY, Negative), MouseMotion(axis: Y, direction: Negative, scale: 0.002)]),
+        // Turning the camera with the right stick: the actions the camera's
+        // `CameraFollow3D` names, read by the camera itself every frame.
+        "look_left": (bindings: [PadAxis(RightStickX, Negative)]),
+        "look_right": (bindings: [PadAxis(RightStickX, Positive)]),
+        "look_up": (bindings: [PadAxis(RightStickY, Positive)]),
+        "look_down": (bindings: [PadAxis(RightStickY, Negative)]),
+        // Turning it with the mouse's motion: read by the game, only while a
+        // click holds the cursor. A rate in the stick's unit, `scale` the
+        // sensitivity (500 counts a second turns at full speed). Y is up,
+        // as the stick's; an inverted look swaps the directions.
+        "mouse_look_left": (bindings: [MouseMotion(axis: X, direction: Negative, scale: 0.002)]),
+        "mouse_look_right": (bindings: [MouseMotion(axis: X, direction: Positive, scale: 0.002)]),
+        "mouse_look_up": (bindings: [MouseMotion(axis: Y, direction: Positive, scale: 0.002)]),
+        "mouse_look_down": (bindings: [MouseMotion(axis: Y, direction: Negative, scale: 0.002)]),
         // Menu navigation: what `UiButton`s focus and press with. Accept is
         // not Space, which a game is likely to want for itself.
         "ui_up": (bindings: [Key(ArrowUp), Pad(DPadUp)]),
