@@ -170,6 +170,36 @@ fn a_screenshot_draws_the_scene_through_its_camera() {
 }
 
 #[test]
+fn screenshots_time_their_passes_on_the_gpu_when_asked() {
+    let mut session = sandbox();
+    // Asked before the device exists: kept for when the first shot makes it.
+    session.set_gpu_timing(true);
+    assert_eq!(session.gpu_timing_supported(), None);
+    assert!(session.gpu_timings().is_empty(), "no device, no timings");
+    if let Err(e) = session.screenshot(64, 64) {
+        assert!(matches!(e, ScreenshotError::NoDevice), "{e}");
+        eprintln!("no adapter: skipping");
+        return;
+    }
+    let supported = session.gpu_timing_supported().expect("a device now");
+    let timings = session.gpu_timings();
+    if !supported {
+        assert!(timings.is_empty(), "{timings:?}");
+        eprintln!("the adapter has no timestamp queries: nothing timed");
+        return;
+    }
+    assert!(!timings.is_empty(), "the shot's passes were timed");
+    assert!(
+        timings.iter().all(|(_, ms)| ms.is_finite() && *ms >= 0.0),
+        "{timings:?}"
+    );
+    // Off: the next shot is not timed.
+    session.set_gpu_timing(false);
+    session.screenshot(64, 64).expect("a second shot");
+    assert!(session.gpu_timings().is_empty());
+}
+
+#[test]
 fn a_session_hands_back_what_the_engine_logged_while_it_ran() {
     crate::logging::init(false);
     let app = App::new(crate::WindowConfig::default()).with_asset_root(assets());
