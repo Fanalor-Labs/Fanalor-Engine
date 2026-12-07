@@ -55,6 +55,12 @@ pub struct GameBinary {
     /// The example target of `package`, in place of a binary.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub example: Option<String>,
+    /// The binary target of `package` that is the game's dedicated server,
+    /// if it has one: `cargo xtask dist` packages it beside the game, with
+    /// the same assets — natively, and beside a web build too, as the
+    /// browsers' players need a server to join.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server: Option<String>,
 }
 
 impl GameBinary {
@@ -81,6 +87,18 @@ impl GameBinary {
             args.extend(["--bin".to_owned(), bin.clone()]);
         }
         args
+    }
+
+    /// The `cargo build` arguments that select its dedicated server, if it
+    /// has one.
+    pub fn server_cargo_args(&self) -> Option<Vec<String>> {
+        let server = self.server.as_ref()?;
+        Some(vec![
+            "--package".to_owned(),
+            self.package.clone(),
+            "--bin".to_owned(),
+            server.clone(),
+        ])
     }
 }
 
@@ -236,9 +254,13 @@ impl Manifest {
             if game.bin.is_some() && game.example.is_some() {
                 return Err("the game names both a bin and an example; pick one".to_owned());
             }
+            if game.server.is_some() && game.server.as_deref() == Some(game.target_name()) {
+                return Err("the game's server is the game itself; name its server bin".to_owned());
+            }
             let names = std::iter::once(&game.package)
                 .chain(game.bin.as_ref())
-                .chain(game.example.as_ref());
+                .chain(game.example.as_ref())
+                .chain(game.server.as_ref());
             for name in names {
                 if !is_cargo_name(name) {
                     return Err(format!(

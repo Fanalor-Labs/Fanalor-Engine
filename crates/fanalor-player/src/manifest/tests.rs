@@ -113,9 +113,39 @@ fn a_package_binary_is_named_after_the_package() {
         package: "my-game".to_owned(),
         bin: None,
         example: None,
+        server: None,
     };
     assert_eq!(game.target_name(), "my-game");
     assert_eq!(game.cargo_args(), vec!["--package", "my-game"]);
+    assert_eq!(game.server_cargo_args(), None);
+}
+
+#[test]
+fn a_game_s_server_is_a_bin_of_its_package() {
+    let text = r#"(version: 1, name: "G", game: (package: "my-game", server: "my-game-server"))"#;
+    let manifest = parsed(text).expect("parses");
+    let game = manifest.game.expect("a game");
+    assert_eq!(game.target_name(), "my-game");
+    assert_eq!(
+        game.server_cargo_args(),
+        Some(
+            ["--package", "my-game", "--bin", "my-game-server"]
+                .map(String::from)
+                .to_vec()
+        )
+    );
+}
+
+#[test]
+fn a_server_that_is_no_cargo_name_or_the_game_itself_is_refused() {
+    for server in ["\"a b\"", "\"my-game\""] {
+        let text =
+            format!(r#"(version: 1, name: "G", game: (package: "my-game", server: {server}))"#);
+        assert!(
+            matches!(parsed(&text), Err(ManifestError::Invalid { .. })),
+            "{server}"
+        );
+    }
 }
 
 #[test]
