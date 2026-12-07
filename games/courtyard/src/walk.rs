@@ -63,18 +63,28 @@ pub fn walk(
     Some(velocity)
 }
 
-/// `from` moved towards `to` by at most `step`.
+/// `from` moved towards `to` by at most `step`. A step below zero is no
+/// step (never away from `to`); one that is not finite arrives.
 fn approach(from: Vec2, to: Vec2, step: f32) -> Vec2 {
+    if !step.is_finite() {
+        return to;
+    }
+    let step = step.max(0.0);
     let gap = to - from;
-    if !step.is_finite() || gap.length() <= step {
-        to
-    } else {
-        from + gap.normalize() * step.max(0.0)
+    if gap.length() <= step {
+        return to;
+    }
+    match gap.try_normalize() {
+        Some(towards) => from + towards * step,
+        // A gap too small to have a direction is no gap.
+        None => to,
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use fanalor_scene::{Collider3D, Transform3D};
+
     use super::*;
 
     #[test]
@@ -84,6 +94,46 @@ mod tests {
         let there = approach(Vec2::new(1.9, 0.0), Vec2::new(2.0, 0.0), 0.5);
         assert_eq!(there, Vec2::new(2.0, 0.0));
         assert_eq!(approach(Vec2::ONE, Vec2::ZERO, f32::INFINITY), Vec2::ZERO);
+    }
+
+    #[test]
+    fn a_negative_step_stays_put_and_never_makes_nan() {
+        // There already: no zero vector is normalized.
+        let here = Vec2::new(2.0, -1.0);
+        assert_eq!(approach(here, here, -0.5), here);
+        assert_eq!(approach(Vec2::ZERO, Vec2::ZERO, -1.0), Vec2::ZERO);
+        // Not there: a negative step moves nowhere, not backwards.
+        assert_eq!(approach(Vec2::ZERO, Vec2::X, -0.5), Vec2::ZERO);
+        // A gap too small to normalize arrives.
+        let tiny = Vec2::new(f32::MIN_POSITIVE, 0.0);
+        assert!(approach(Vec2::ZERO, tiny, 0.0).is_finite());
+    }
+
+    #[test]
+    fn a_tick_with_negative_acceleration_does_not_poison_the_velocity() {
+        let mut world = World::new();
+        let player = world.spawn();
+        world.insert(
+            player,
+            Player {
+                acceleration: -14.0,
+                ..Player::default()
+            },
+        );
+        world.insert(player, CharacterBody3D::default());
+        world.insert(player, Transform3D::default());
+        world.insert(player, Collider3D::sphere(0.3));
+        let physics = PhysicsWorld3D::default();
+        let still = Steer {
+            direction: Vec2::ZERO,
+            run: false,
+        };
+        for _ in 0..3 {
+            let kept = walk(&mut world, &physics, player, still, Vec3::ZERO, 0.1);
+            assert!(kept.is_some(), "a player with a body moves");
+        }
+        let velocity = world.get::<Player>(player).expect("kept").velocity;
+        assert!(velocity.is_finite(), "{velocity}");
     }
 
     #[test]
