@@ -269,6 +269,29 @@ stages land, for the 0.5 entry.
   dimension sounds. No scene or file format changes.
 
 ### Added
+- **The courtyard networked** (stage 161): the lobby screen
+  (`cargo run -p courtyard -- --lobby`), LAN discovery, join by address,
+  a listen server (`-- --host`), the `courtyard-server` dedicated server
+  on `fanalor-server`, and web clients over WebSocket (`?join=`,
+  `?lobby`); alone by default. The server owns the crates, the door and
+  the gems; players spawn per peer from `prefabs/player.prefab.ron`; a
+  client predicts only its own `CharacterBody3D` and interpolates the
+  rest, holding replicated dynamic bodies kinematic. A lag-compensated
+  tag (`E`) — a ray tested over the 3D colliders at the shooter's view
+  time — stuns a player for a moment. Interest at 14 m in space, and a
+  switchback tower whose top floor is out of it from the yard by height.
+  Tested by a headless server and two clients over a 60 ms, jittered,
+  5 % lossy link, and by the server process over UDP.
+- **Prediction tells a replay from a first pass** (stage 161):
+  `fanalor_replication::Pass`, `Prediction::step_with_pass` and
+  `Tick::predict_with_pass`, whose simulate closure is told which it is,
+  so a replay can skip a side effect its first pass had (the courtyard's
+  pushes). `step_with` and `predict` are unchanged.
+- **`dist` packages a game's server** (stage 161): `build.ron`'s
+  `game: (…, server: "BIN")` names a dedicated-server bin of the game's
+  package, and `cargo xtask dist` (and `--web`) build it natively in
+  release into `dist/<name>-server/` with its assets. `courtyard` and
+  `arena` name theirs.
 - **`games/courtyard`** (stage 160), the 3D sample: walk a walled
   courtyard in the third person (`CameraFollow3D`, mouse look with cursor
   grab), push crates and swing a hinged door with a `CharacterBody3D`,

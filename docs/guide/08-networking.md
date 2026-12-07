@@ -3,7 +3,8 @@
 A networked Fanalor game has one authority — a server — and clients that
 send it their inputs and draw what it sends back. The sample `games/arena`
 is the whole shape in a few hundred lines: two to four players race for a
-coin, first to five.
+coin, first to five. `games/courtyard` is the same shape in 3D
+([below](#a-3d-match-the-courtyard)).
 
 ## A session
 
@@ -223,6 +224,90 @@ if let Some(aim) = tick.net.input::<Aim>(peer) {
 With clients on Play, the editor's Network window draws a second map for
 3D entities. It shows them from above, with −z up the map.
 
+### A 3D match: the courtyard
+
+`games/courtyard` is the 3D example: a third-person yard where two to four
+players push crates, open a hinged door, climb a tower, race for gems and
+tag each other. It is arena's shape with 3D types, and four choices worth
+copying.
+
+**The server owns the physics.** The crates and the door are dynamic
+bodies on the server and are `Replicated`; a client is sent where they
+are. Left dynamic on a client, its own physics would move them between
+snapshots and fight what it is sent, so the client holds them still and
+lets the snapshots place them:
+
+```rust
+// Every frame, on a client: replicated dynamic bodies are drawn where the
+// server put them, and collide there.
+for (entity, _) in world.query::<Replicated>().collect::<Vec<_>>() {
+    if let Some(body) = world.get_mut::<RigidBody3D>(entity) {
+        if body.body_type == BodyType::Dynamic {
+            body.body_type = BodyType::Kinematic;
+            body.velocity = Vec3::ZERO;
+            body.angular_velocity = Vec3::ZERO;
+        }
+    }
+}
+```
+
+Pickups are the server's too: the courtyard takes a gem only where the
+match is decided (`!tick.net.is_active() || tick.net.is_server()`), so a
+predicted player brushing one on a client takes nothing until the server
+says so.
+
+**A replay pushes nothing.** A client predicts its own `CharacterBody3D`
+with the function the server moves it by. After a correction the
+prediction replays the inputs the server has not seen yet; a push in a
+replay would push again what the first pass already pushed. Ask which
+pass it is with `predict_with_pass`:
+
+```rust
+tick.predict_with_pass(&mut self.prediction, steer, |world, me, steer, step, pass| {
+    // On Pass::Replay the courtyard's walk sets push_force to 0 around
+    // move_and_slide, and puts it back after.
+    walk(world, physics, me, steer, gravity, step, pass);
+});
+```
+
+`predict` is `predict_with_pass` with the pass ignored. Skip a footstep
+or a sound in a replay the same way.
+
+**Hold the trigger in the input; fire in the simulation.** The tag's
+input says the button is held and where it aims; the step that reads it
+fires only if the player is ready, on the server and in the client's
+prediction alike. A client that decided to fire from its own world before
+the step would fire on a state a correction is about to replace, and the
+server would refuse the shot. The server tests the ray where the shooter
+saw it, with `rewound_3d`; the courtyard logs each verdict with how many
+ticks back it tested (13–15 over a 60 ms link), and `(where it is now, a
+miss)` when the target has run on since.
+
+**Interest is in space.** The courtyard's interest radius is 14 m:
+`Interest::new(14.0)` grids 3D entities over the ground and then measures
+the real distance, and a client keeps what it is sent until it is 10 %
+further (15.4 m). Its tower's top floor is 16.2 m up, so a player up
+there is out of interest of the yard below by height alone, gone from the
+others' worlds, and back as it comes down the stairs.
+
+Players are spawned per peer from a prefab
+(`prefabs/player.prefab.ron`) the server and every client spawn alike;
+the scene's camera follows nothing until the game points it at this
+run's own player. The courtyard is alone by default: `-- --lobby` opens
+the lobby screen, `-- --host` and `-- --join ADDR` skip it, and
+`cargo run -p courtyard --bin courtyard-server` is its dedicated server.
+
+Its match plays in one process over an in-memory network whose every send
+waits 60 ms, give or take 10, and loses one in twenty: the lobby, a crate
+pushed alike on both clients, a tag that hit on the shooter's screen
+hitting on the server within `max_rewind`, a player gone on the tower
+and back:
+
+<!-- ci -->
+```sh
+cargo test -p courtyard --test netplay --test tag
+```
+
 ## Before the match: a lobby
 
 A match rarely starts the moment someone connects. Turn the lobby on — on
@@ -370,6 +455,22 @@ traffic, frame by frame.
 
 A web build of the arena joins a server from its page's address:
 `index.html?join=ws://HOST:7778` (a page cannot search the LAN, nor host).
+
+The courtyard's server, the same way, and its match against that process
+over UDP with two bots:
+
+<!-- ci -->
+```sh
+cargo run -p courtyard --bin courtyard-server -- --asset-root games/courtyard/assets --udp 0 --ws 0 --seconds 2
+cargo test -p courtyard --test server
+```
+
+A game whose `build.ron` names its server — `game: (package:
+"courtyard", server: "courtyard-server")` — ships it with `cargo xtask
+dist`, natively or `--web`, in `dist/<name>-server/` beside its own copy
+of the assets, where it runs with no arguments. A web build's players
+join it with `index.html?join=ws://HOST:7778` (and `?lobby` for the
+courtyard's lobby screen).
 
 A server can stream a big world around every player it hosts, and its
 clients stream the same scenery: [chapter 10](10-big-worlds.md).

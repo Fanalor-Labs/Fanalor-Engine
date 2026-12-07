@@ -73,6 +73,8 @@ cargo run -p arena -- --host                      # ... or skip it: host a match
 cargo run -p arena -- --join udp://127.0.0.1:7777 # ... and join it from another terminal
 cargo run -p arena --bin arena-server -- --asset-root games/arena/assets  # its dedicated server
 cargo run -p courtyard                            # the 3D sample: third person, click for mouse look
+cargo run -p courtyard -- --lobby                 # ... networked: its lobby (or --host, --join ADDR)
+cargo run -p courtyard --bin courtyard-server -- --asset-root games/courtyard/assets  # its server
 cargo run -p fanalor-server -- scenes/sandbox.ron  # serve any scene headless to clients (--help)
 cargo run -p fanalor-mcp -- --project .             # MCP server for an AI client (docs/MCP.md)
 cargo run -p fanalor-editor -- --bridge             # editor an MCP client can drive live
@@ -301,7 +303,7 @@ Fanalor-Engine/
 │   ├── platformer/       # sample game crate: the editor loads it, its binary ships it
 │   ├── breakout/, dodge/ # two more: physics events; timers, tweens, sensors
 │   ├── arena/            # networked sample: a listen or dedicated server, native and web
-│   └── courtyard/        # 3D sample: third person, crates, a hinged door, a minimap, native and web
+│   └── courtyard/        # 3D sample: third person, crates, a hinged door, a tower, networked, native and web
 └── docs/
     ├── ARCHITECTURE.md   # layering, crate graph, planned crates, the index
     ├── decisions/        # one design decision per file; 3d-overview.md
@@ -514,6 +516,7 @@ a row is added below as each stage lands.
 | 158 | 3D audio: `AudioSource`/`AudioListener` shared — a source on a `Transform3D` is heard by the 3D listener through `fanalor_audio::spatial3d`, 2D's falloff over the 3D distance and an equal-power pan from its direction in the listener's frame (right +X, forward −Z), behind panned by its side; a 2D source ignores a 3D listener and the reverse, a source with no listener of its dimension plays unpositioned, one with no transform is 2D at the origin as a listener with none is; the 3D view's listener icon and facing | done |
 | 159 | `cargo xtask new-game --3d`: the same crate from 3D defaults — a `CharacterBody3D` player with a capsule model walked where its `CameraFollow3D` camera looks (the `AudioListener` on the camera), a static floor, a shadowed `DirectionalLight3D`, an `Environment3D` sky and `RigidBody3D` crates; the right stick turning the camera at any time, the mouse only once a click holds the cursor; `physics_interpolation` on and `editor.ron` in the 3D view; nothing records the dimension, and the 2D template is unchanged (pinned by digest) | done |
 | 160 | `games/courtyard`, the 3D sample: a third-person `CharacterBody3D` pushing crates and swinging a hinged `Joint3D` door, sensor gems, a skinned character's idle/walk/run `Blend1D` tree, a `Sprite3D` NPC with a `UiFollow` tag, a top-down `Camera3D` minimap and a TV's 2D game through render textures, footsteps by `TickAudio::play_at` (a one-shot at an entity's place, 2D and 3D) and a fountain, shadows, an HDR sky, mouse look; every asset generated in-house (CC0) and checked; a plugin test, a first-frame reference, a web test; `courtyard_frame` benchmark with `Headless` GPU timing | done |
+| 161 | `games/courtyard` networked: the lobby screen, LAN discovery, join by address, a listen server and the `courtyard-server` dedicated server, web clients over WebSocket; the server owns the crates, the door and the gems, a client predicts only its own `CharacterBody3D` (`Pass`: a replay pushes nothing) and interpolates the rest; a lag-compensated tag ray over 3D colliders at the shooter's view time that stuns; interest in space, a tower whose top floor is out of it from the yard by height; `dist` packages a game's server; tested by a headless server and two clients over a 60 ms, jittered, 5 % lossy link | done |
 
 ## Contributing
 
