@@ -8,38 +8,127 @@
 //! (`fanalor_core::game::stamp`). `games/*` is a member glob, so the new
 //! crate builds at once.
 
+mod reserved;
+
 use std::path::{Path, PathBuf};
 
-/// The template's text files, and where each goes in the new crate.
-const TEMPLATE: [(&str, &str); 8] = [
+/// Which defaults a new game starts from: a 2D scene and a game moving a
+/// sprite, or a 3D scene and a game walking a character under a camera
+/// rig. Only the defaults: nothing in the game records which it was made
+/// with, so a 2D game may add 3D scenes and a 3D game 2D ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Dimension {
+    /// `cargo xtask new-game NAME`.
+    #[default]
+    D2,
+    /// `cargo xtask new-game NAME --3d`.
+    D3,
+}
+
+/// The template's text files both dimensions share, and where each goes in
+/// the new crate.
+const SHARED: [(&str, &str); 5] = [
     ("Cargo.toml", include_str!("../template/Cargo.toml.tpl")),
-    ("src/lib.rs", include_str!("../template/lib.rs.tpl")),
     ("src/main.rs", include_str!("../template/main.rs.tpl")),
-    ("tests/plugin.rs", include_str!("../template/plugin.rs.tpl")),
     ("tests/lobby.rs", include_str!("../template/lobby.rs.tpl")),
     ("build.ron", include_str!("../template/build.ron.tpl")),
     ("README.md", include_str!("../template/README.md.tpl")),
+];
+
+/// The 2D defaults: a game moving a sprite, its scene, and its test.
+const TEMPLATE_2D: [(&str, &str); 3] = [
+    ("src/lib.rs", include_str!("../template/lib.rs.tpl")),
+    ("tests/plugin.rs", include_str!("../template/plugin.rs.tpl")),
     (
         "assets/scenes/main.ron",
         include_str!("../template/main.ron.tpl"),
     ),
 ];
 
-/// The engine's own assets a game starts with: the input map, sorting
-/// layers and audio buses the loop reads by convention, the default font and
-/// its licence, a texture for the player, and the options and lobby
-/// screens (`fanalor_core::options`, `fanalor_core::lobby`) to open from a
-/// menu.
-const COPIED: [&str; 8] = [
-    "default.input.ron",
+/// The 3D defaults: a game walking a character where the camera looks, its
+/// scene and its test; the input map with the look actions, the render
+/// settings drawing bodies between their steps, and the editor opening in
+/// the 3D view.
+const TEMPLATE_3D: [(&str, &str); 6] = [
+    ("src/lib.rs", include_str!("../template/3d/lib.rs.tpl")),
+    (
+        "tests/plugin.rs",
+        include_str!("../template/3d/plugin.rs.tpl"),
+    ),
+    (
+        "assets/scenes/main.ron",
+        include_str!("../template/3d/main.ron.tpl"),
+    ),
+    (
+        "assets/default.input.ron",
+        include_str!("../template/3d/default.input.ron.tpl"),
+    ),
+    (
+        "assets/default.render.ron",
+        include_str!("../template/3d/default.render.ron.tpl"),
+    ),
+    ("editor.ron", include_str!("../template/3d/editor.ron.tpl")),
+];
+
+/// The engine's own assets every game starts with: the sorting layers and
+/// audio buses the loop reads by convention, the default font and its
+/// licence, and the options and lobby screens (`fanalor_core::options`,
+/// `fanalor_core::lobby`) to open from a menu.
+const COPIED: [&str; 6] = [
     "default.layers.ron",
     "default.buses.ron",
     "fonts/Ubuntu-Light.ttf",
     "fonts/UFL.txt",
-    "sprites/checker.png",
     "prefabs/options.prefab.ron",
     "prefabs/lobby.prefab.ron",
 ];
+
+/// The engine's assets a 2D game adds: its input map, and a texture for the
+/// player. (A 3D game's input map is the template's, with look actions.)
+const COPIED_2D: [&str; 2] = ["default.input.ron", "sprites/checker.png"];
+
+/// The engine's assets a 3D game adds: the 2D game's texture, unused by the
+/// 3D scene, so a 2D scene made from the 2D game's — its first scene as it
+/// is, a menu — finds its sprite in a 3D game too. 710 bytes.
+const COPIED_3D: [&str; 1] = ["sprites/checker.png"];
+
+impl Dimension {
+    /// The text files a game of this dimension is made of.
+    fn files(self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        let own: &[(&str, &str)] = match self {
+            Self::D2 => &TEMPLATE_2D,
+            Self::D3 => &TEMPLATE_3D,
+        };
+        SHARED.into_iter().chain(own.iter().copied())
+    }
+
+    /// Refuses a game whose type would collide with a name the code beside
+    /// it spells — an import, the template's own `Player`, the prelude's
+    /// `Default` ([`reserved`]).
+    fn refuses(self, names: &Names) -> Result<(), String> {
+        let reserved = reserved::reserved(self.files().map(|(_, text)| text));
+        if !reserved.contains(names.type_name.as_str()) {
+            return Ok(());
+        }
+        let (package, type_name) = (&names.package, &names.type_name);
+        let dimension = match self {
+            Self::D2 => "2D",
+            Self::D3 => "3D",
+        };
+        Err(format!(
+            "`{package}` would call the game's type `{type_name}`, a name the {dimension} template's code already uses; choose another name"
+        ))
+    }
+
+    /// The engine's assets copied into a game of this dimension.
+    fn copied(self) -> impl Iterator<Item = &'static str> {
+        let own: &[&str] = match self {
+            Self::D2 => &COPIED_2D,
+            Self::D3 => &COPIED_3D,
+        };
+        COPIED.into_iter().chain(own.iter().copied())
+    }
+}
 
 /// What a new game is called, three ways.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -77,14 +166,9 @@ impl Names {
                 first.to_ascii_uppercase().to_string() + chars.as_str()
             })
         };
+        // Whether the template's code already uses it is the dimension's
+        // to say (`Dimension::refuses`, from `create`).
         let type_name: String = words.iter().map(|w| capital(w)).collect();
-        // The game's type sits beside `Game` and `Tick`; a game called
-        // `game` would shadow the trait.
-        if matches!(type_name.as_str(), "Game" | "Tick" | "Player" | "App") {
-            return Err(format!(
-                "`{package}` names a type the template already uses"
-            ));
-        }
         Ok(Self {
             krate: package.replace('-', "_"),
             title: title.map_or_else(
@@ -116,19 +200,22 @@ fn escape(title: &str) -> String {
     title.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-/// Writes the game `names` describes into `workspace/games/<package>`, with
-/// the engine's starting assets copied from `workspace/assets`. Refuses a
-/// folder that is there already, rather than writing over a game.
-pub fn create(workspace: &Path, names: &Names) -> Result<PathBuf, String> {
+/// Writes the game `names` describes into `workspace/games/<package>`, from
+/// `dimension`'s defaults, with the engine's starting assets copied from
+/// `workspace/assets`. Refuses a folder that is there already, rather than
+/// writing over a game, and a name whose type the template's code already
+/// uses, rather than writing a game that does not compile.
+pub fn create(workspace: &Path, names: &Names, dimension: Dimension) -> Result<PathBuf, String> {
+    dimension.refuses(names)?;
     let dir = workspace.join("games").join(&names.package);
     if dir.exists() {
         return Err(format!("{} is there already", dir.display()));
     }
-    for (path, template) in TEMPLATE {
+    for (path, template) in dimension.files() {
         write(&dir.join(path), &names.fill(template))?;
     }
     let assets = workspace.join("assets");
-    for path in COPIED {
+    for path in dimension.copied() {
         let to = dir.join("assets").join(path);
         create_parent(&to)?;
         std::fs::copy(assets.join(path), &to)
@@ -159,99 +246,4 @@ pub fn next_steps(names: &Names) -> String {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn scratch() -> fanalor_testkit::Scratch {
-        fanalor_testkit::Scratch::new("fanalor-new-game")
-    }
-
-    fn workspace() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-    }
-
-    #[test]
-    fn a_name_becomes_a_package_a_crate_a_type_and_a_title() {
-        let names = Names::new("space-trader-2", None).expect("a good name");
-        assert_eq!(names.krate, "space_trader_2");
-        assert_eq!(names.type_name, "SpaceTrader2");
-        assert_eq!(names.title, "Space Trader 2");
-        let titled = Names::new("st", Some("Space \"Trader\"")).expect("titled");
-        assert_eq!(titled.title, "Space \"Trader\"");
-        assert_eq!(escape(&titled.title), "Space \\\"Trader\\\"");
-    }
-
-    #[test]
-    fn names_cargo_or_the_template_would_refuse_are_refused() {
-        for bad in [
-            "",
-            "My-Game",
-            "2fast",
-            "a--b",
-            "trailing-",
-            "with space",
-            "game",
-            "tick",
-        ] {
-            assert!(Names::new(bad, None).is_err(), "{bad:?}");
-        }
-    }
-
-    #[test]
-    fn a_new_game_has_every_file_filled_in_and_packages_as_it_is() {
-        let root = scratch();
-        let assets = root.join("assets");
-        for path in COPIED {
-            let from = workspace().join("assets").join(path);
-            let to = assets.join(path);
-            std::fs::create_dir_all(to.parent().expect("a folder")).expect("dir");
-            std::fs::copy(from, to).expect("the engine's asset");
-        }
-        let names = Names::new("my-game", None).expect("a name");
-
-        let dir = create(&root, &names).expect("made");
-
-        for (path, _) in TEMPLATE {
-            let text = std::fs::read_to_string(dir.join(path)).expect("written");
-            assert!(
-                !text.contains("{{"),
-                "{path} still has a placeholder:\n{text}"
-            );
-        }
-        for path in COPIED {
-            assert!(dir.join("assets").join(path).is_file(), "{path}");
-        }
-        let lib = std::fs::read_to_string(dir.join("src/lib.rs")).expect("lib");
-        assert!(lib.contains("pub struct MyGame;") && lib.contains("export_game!(MyGame)"));
-
-        // The manifest is a build `dist` and `dist --web` plan as they are.
-        let plan = crate::dist::plan(&dir.join("build.ron"), &root.join("dist")).expect("plans");
-        assert_eq!(plan.manifest.name, "My Game");
-        let web = crate::web::plan(&plan, &root.join("dist"));
-        assert_eq!(web.cargo_args, ["--package", "my-game"]);
-
-        assert!(create(&root, &names).is_err(), "never over a game");
-    }
-
-    #[test]
-    fn a_new_game_s_scenes_are_as_an_editor_saves_them() {
-        // `cargo xtask migrate --check` passes over a game just made — its
-        // scene and the prefabs it copies — with a title that needs
-        // escaping too.
-        let root = scratch();
-        for path in COPIED {
-            let to = root.join("assets").join(path);
-            std::fs::create_dir_all(to.parent().expect("a folder")).expect("dir");
-            std::fs::copy(workspace().join("assets").join(path), to).expect("the engine's asset");
-        }
-        let registry = fanalor_scene::ComponentRegistry::with_defaults();
-        for (package, title) in [("my-game", None), ("quoted", Some("A \"Quoted\" Game"))] {
-            let names = Names::new(package, title).expect("a name");
-            let dir = create(&root, &names).expect("made");
-            let (seen, outdated) =
-                crate::migrate::survey(&dir.join("assets"), &registry).expect("reads");
-            assert_eq!(seen, 3, "the scene and the two prefabs");
-            assert!(outdated.is_empty(), "{outdated:#?}");
-        }
-    }
-}
+mod tests;

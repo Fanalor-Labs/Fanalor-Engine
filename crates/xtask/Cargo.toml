@@ -20,3 +20,6 @@ ron.workspace = true
 
 [dev-dependencies]
 fanalor-testkit.workspace = true
+# The new-game tests read a 3D game's input map and render settings as the
+# engine does.
+fanalor-core.workspace = true

@@ -35,3 +35,12 @@ python3 -m http.server 8000      # then open http://localhost:8000
 It runs on WebGPU where the browser has it and WebGL2 everywhere else;
 keys, pads, touch and sound all work. Upload the folder to itch.io, GitHub
 Pages or any host, and the game is shipped.
+
+The 3D game of chapter 3 packages the same way, natively and for the web:
+
+<!-- ci -->
+```sh
+cargo xtask dist --web --manifest games/my-3d-game/build.ron --out target/guide-dist
+test -f "target/guide-dist/My 3D Game-web/game_bg.wasm"
+test -f "target/guide-dist/My 3D Game-web/game.pak"
+```

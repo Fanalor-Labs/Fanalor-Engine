@@ -196,5 +196,7 @@ mod tests {
             .join("\n");
         assert!(all.contains("cargo xtask new-game"), "{all}");
         assert!(all.contains("dist --web"), "{all}");
+        // And a 3D one, made with `--3d` (stage 159).
+        assert!(all.contains("--3d"), "{all}");
     }
 }
