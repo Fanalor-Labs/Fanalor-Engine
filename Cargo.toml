@@ -29,6 +29,8 @@ fanalor-replication = { path = "crates/fanalor-replication" }
 fanalor-scene = { path = "crates/fanalor-scene" }
 fanalor-server = { path = "crates/fanalor-server" }
 fanalor-testkit = { path = "crates/fanalor-testkit" }
+# A sample game a benchmark plays (`fanalor-bench`'s `courtyard_frame`).
+courtyard = { path = "games/courtyard" }
 
 wgpu = "30.0.0"
 # wgpu's own shader translator, named for its GLSL writer: a custom

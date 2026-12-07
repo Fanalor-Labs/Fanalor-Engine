@@ -8,6 +8,9 @@
 - **One-shots** from a tick, with no entity: `tick.audio.play(handle)` —
   a coin, a jump. Take the handle from a source already in the scene
   (`AudioSource::clip_handle`) so the path stays in the scene file.
+- **One-shots at an entity**: `tick.audio.play_at(tick.world, entity,
+  handle, range, params)` — a footstep at a character, a crash at a crate
+  (below).
 - **Buses** group sounds (`music`, `sfx`, `ui`) so a settings slider can
   turn one down: `tick.audio.set_bus_volume(bus, 0.5,
   Duration::from_millis(300))`, faded over the given time;
@@ -45,6 +48,26 @@ and a listener shows an ear icon and an arrow for where it faces. Sound
 files drop into the 2D view; in 3D, give an entity an `AudioSource` with
 Add Component. Head-related filtering (telling front from back on
 headphones) and Doppler are not in 0.5.
+
+## One-shots at an entity
+
+A sound that should come from somewhere without an `AudioSource` of its
+own — a footstep, a crate breaking — is played at the entity:
+
+```rust
+let step = tick.audio.play_at(tick.world, hero, footstep, 8.0, PlayParams::default());
+```
+
+It is heard exactly as an `AudioSource` with that volume and `range`
+would be on the entity — by the 2D listener for a `Transform2D` entity,
+by the 3D one for a `Transform3D` entity — and it follows the entity
+while it plays. Each call is a voice of its own, so steps in quick
+succession overlap instead of cutting each other off; to restart a sound
+instead, `tick.audio.stop(step)` before playing it again. If the entity
+is despawned while its sound plays, the sound finishes where the entity
+last was. It plays once: a sound that loops at an entity is an
+`AudioSource` on it, which stops when the entity goes. A pitch of zero or
+less plays nothing (the log says so once): such a voice would never end.
 
 ## Music
 

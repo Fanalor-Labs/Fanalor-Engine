@@ -16,3 +16,7 @@
 # LF everywhere, the Rust, TOML and Markdown ones too. (All text: no binary
 # lives in the template.)
 crates/xtask/template/** text eol=lf
+
+# Synthesized sounds are compared byte for byte with what their generator
+# writes (`the_shipped_sounds_are_what_the_generator_writes`): binary.
+*.wav binary

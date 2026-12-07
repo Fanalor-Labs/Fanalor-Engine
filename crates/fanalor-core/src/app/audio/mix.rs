@@ -95,40 +95,65 @@ pub(super) fn place_of(world: &World, entity: Entity) -> Place {
     }
 }
 
-/// The gain and pan `source`, at `at`, should be heard at through `ears`.
-///
-/// With no listener of its dimension a source plays flat: its own volume,
-/// centred, rather than falling silent. A scene where every sound vanished
-/// because nobody added a component would be a worse answer than one that
-/// plays them all, and it is the same call the missing-camera path already
-/// makes. A listener or a source at no finite place is heard silent and
-/// centred, and said once (`not_finite.rs`).
-pub(super) fn mix_for(source: &AudioSource, at: Place, ears: &Ears) -> (f32, f32) {
-    match (at, ears.plane, ears.space) {
-        (Place::Plane(at), Some(listener), _) => {
-            let offset = at - listener;
-            let volume = source.volume * spatial::attenuation(offset.length(), source.range);
-            (volume, spatial::pan(offset.x, source.range))
+/// What a sound brings to its mix before where it is: its own volume and
+/// how far it carries. An [`AudioSource`]'s two fields, or a one-shot's
+/// placed by `TickAudio::play_at` (`shots.rs`), heard by one rule.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Loudness {
+    /// Linear gain before the distance falloff.
+    pub(super) volume: f32,
+    /// Where it reaches silence, in its dimension's units; zero or less
+    /// (or not a number) is not positional.
+    pub(super) range: f32,
+}
+
+impl From<&AudioSource> for Loudness {
+    fn from(source: &AudioSource) -> Self {
+        Self {
+            volume: source.volume,
+            range: source.range,
         }
-        (Place::Space(at), _, Some(listener)) => {
-            let local = listener.local(at).to_array();
-            let volume = source.volume * spatial3d::attenuation(local, source.range);
-            (volume, spatial3d::pan(local, source.range))
-        }
-        _ => (source.volume, 0.0),
     }
 }
 
-/// The dimension whose missing listener leaves `source`, at `at`,
-/// unpositioned — `None` when it is heard positioned, or would not be
-/// anyway (a range of zero: not positional).
-pub(super) fn unheard(source: &AudioSource, at: Place, ears: &Ears) -> Option<Dimension> {
-    let dimension = at.dimension();
-    (positional(source) && !ears.has(dimension)).then_some(dimension)
+/// The gain and pan a sound of `loudness`, at `at`, should be heard at
+/// through `ears`.
+///
+/// With no listener of its dimension a sound plays flat: its own volume,
+/// centred, rather than falling silent. A scene where every sound vanished
+/// because nobody added a component would be a worse answer than one that
+/// plays them all, and it is the same call the missing-camera path already
+/// makes. A listener or a sound at no finite place is heard silent and
+/// centred, and said once (`not_finite.rs`).
+pub(super) fn mix_for(loudness: impl Into<Loudness>, at: Place, ears: &Ears) -> (f32, f32) {
+    let Loudness { volume, range } = loudness.into();
+    match (at, ears.plane, ears.space) {
+        (Place::Plane(at), Some(listener), _) => {
+            let offset = at - listener;
+            let volume = volume * spatial::attenuation(offset.length(), range);
+            (volume, spatial::pan(offset.x, range))
+        }
+        (Place::Space(at), _, Some(listener)) => {
+            let local = listener.local(at).to_array();
+            let volume = volume * spatial3d::attenuation(local, range);
+            (volume, spatial3d::pan(local, range))
+        }
+        _ => (volume, 0.0),
+    }
 }
 
-/// Whether where `source` is changes how it is heard: a range of zero (or
-/// one that is not a number) is heard everywhere, at full volume, centred.
-pub(super) fn positional(source: &AudioSource) -> bool {
-    source.range.is_finite() && source.range > 0.0
+/// The dimension whose missing listener leaves a sound of `loudness`, at
+/// `at`, unpositioned — `None` when it is heard positioned, or would not
+/// be anyway (a range of zero: not positional).
+pub(super) fn unheard(loudness: impl Into<Loudness>, at: Place, ears: &Ears) -> Option<Dimension> {
+    let dimension = at.dimension();
+    (positional(loudness) && !ears.has(dimension)).then_some(dimension)
+}
+
+/// Whether where a sound of `loudness` is changes how it is heard: a range
+/// of zero (or one that is not a number) is heard everywhere, at full
+/// volume, centred.
+pub(super) fn positional(loudness: impl Into<Loudness>) -> bool {
+    let range = loudness.into().range;
+    range.is_finite() && range > 0.0
 }

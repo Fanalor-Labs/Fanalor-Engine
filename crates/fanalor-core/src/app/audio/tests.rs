@@ -219,7 +219,7 @@ fn an_app_that_is_not_simulating_starts_nothing() {
         .expect("it is there")
         .clip_handle = Some(handle);
 
-    app.update_audio();
+    app.update_audio(1.0 / 60.0);
 
     assert_eq!(app.scene_audio.len(), 0, "the scene is being authored");
 }
@@ -240,7 +240,7 @@ fn a_live_app_starts_the_scene_s_sources() {
         },
     );
 
-    app.update_audio();
+    app.update_audio(1.0 / 60.0);
 
     assert_eq!(app.scene_audio.len(), 1);
 }
@@ -261,11 +261,11 @@ fn stopping_the_simulation_silences_the_scene() {
             ..Default::default()
         },
     );
-    app.update_audio();
+    app.update_audio(1.0 / 60.0);
     assert_eq!(app.scene_audio.len(), 1);
 
     app.set_simulating(false);
-    app.update_audio();
+    app.update_audio(1.0 / 60.0);
 
     assert_eq!(app.scene_audio.len(), 0);
 }

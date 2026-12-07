@@ -14,6 +14,8 @@ name = "fanalor-bench"
 path = "src/main.rs"
 
 [dependencies]
+# The 3D sample whose whole frame `courtyard_frame` times, its game included.
+courtyard.workspace = true
 fanalor-assets.workspace = true
 fanalor-core.workspace = true
 fanalor-ecs.workspace = true

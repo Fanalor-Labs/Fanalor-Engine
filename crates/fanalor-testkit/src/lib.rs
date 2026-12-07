@@ -20,6 +20,7 @@ pub mod gltf;
 mod image_bytes;
 mod rotation;
 mod scratch;
+pub mod synth;
 
 pub use image_bytes::{jpeg_bytes, png_bytes, png_bytes_with, ring_png};
 pub use rotation::rotation_apart;

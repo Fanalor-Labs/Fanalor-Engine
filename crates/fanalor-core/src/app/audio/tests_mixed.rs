@@ -13,7 +13,7 @@ use super::tests3d::{spawn_listener_3d, spawn_source_3d};
 use super::*;
 
 /// A mono 16-bit WAV of `frames` frames, every sample `value`, at 48 kHz.
-fn dc_wav(value: i16, frames: u32) -> Vec<u8> {
+pub(super) fn dc_wav(value: i16, frames: u32) -> Vec<u8> {
     let data = frames * 2;
     let mut file = Vec::new();
     file.extend_from_slice(b"RIFF");
@@ -36,7 +36,7 @@ fn dc_wav(value: i16, frames: u32) -> Vec<u8> {
 
 /// Applies what `commands` holds to `mixer`, renders `frames` frames and
 /// answers the last one's left and right.
-fn render(mixer: &mut Mixer, commands: &Receiver<Command>, frames: usize) -> (f32, f32) {
+pub(super) fn render(mixer: &mut Mixer, commands: &Receiver<Command>, frames: usize) -> (f32, f32) {
     for command in commands.try_iter() {
         mixer.apply(command);
     }
@@ -74,7 +74,7 @@ fn a_3d_scene_s_source_is_mixed_at_its_gains() {
         },
         turn * Vec3::new(5.0 * s, 0.0, -5.0 * c),
     );
-    app.update_audio();
+    app.update_audio(1.0 / 60.0);
 
     // A quarter of the volume (half the range), panned half right: the
     // gains of an angle of 3/8 of a quarter turn... times the clip's 0.5.
@@ -97,7 +97,7 @@ fn a_3d_scene_s_source_is_mixed_at_its_gains() {
         listener,
         Transform3D::default().with_rotation(Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)),
     );
-    app.update_audio();
+    app.update_audio(1.0 / 60.0);
     let (left, right) = render(&mut mixer, &commands, 4_800);
     assert!(
         (left - want_right).abs() <= 0.01 * want_right,

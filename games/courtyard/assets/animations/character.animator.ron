@@ -1,0 +1,19 @@
+// The player's state machine. The game sets `speed` (metres a second over
+// the ground) every frame; one state plays a blend tree mixing the
+// character's own Idle, Walk and Run clips by it, synced so the stride
+// keeps its phase as it speeds up. Walk's threshold is the player's walk
+// speed and Run's its run speed (src/components.rs).
+(
+    parameters: [
+        (name: "speed", value: Float(0.0)),
+    ],
+    start: "move",
+    states: [
+        (name: "move", tree: Blend1D(parameter: "speed", children: [
+            (threshold: 0.0, clip: Path("models/character.gltf#Animation/Idle")),
+            (threshold: 2.0, clip: Path("models/character.gltf#Animation/Walk")),
+            (threshold: 5.0, clip: Path("models/character.gltf#Animation/Run")),
+        ])),
+    ],
+    transitions: [],
+)

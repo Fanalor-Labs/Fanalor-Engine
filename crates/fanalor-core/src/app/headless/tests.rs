@@ -170,6 +170,36 @@ fn a_screenshot_draws_the_scene_through_its_camera() {
 }
 
 #[test]
+fn screenshots_time_their_passes_on_the_gpu_when_asked() {
+    let mut session = sandbox();
+    // Asked before the device exists: kept for when the first shot makes it.
+    session.set_gpu_timing(true);
+    assert_eq!(session.gpu_timing_supported(), None);
+    assert!(session.gpu_timings().is_empty(), "no device, no timings");
+    if let Err(e) = session.screenshot(64, 64) {
+        assert!(matches!(e, ScreenshotError::NoDevice), "{e}");
+        eprintln!("no adapter: skipping");
+        return;
+    }
+    let supported = session.gpu_timing_supported().expect("a device now");
+    let timings = session.gpu_timings();
+    if !supported {
+        assert!(timings.is_empty(), "{timings:?}");
+        eprintln!("the adapter has no timestamp queries: nothing timed");
+        return;
+    }
+    assert!(!timings.is_empty(), "the shot's passes were timed");
+    assert!(
+        timings.iter().all(|(_, ms)| ms.is_finite() && *ms >= 0.0),
+        "{timings:?}"
+    );
+    // Off: the next shot is not timed.
+    session.set_gpu_timing(false);
+    session.screenshot(64, 64).expect("a second shot");
+    assert!(session.gpu_timings().is_empty());
+}
+
+#[test]
 fn a_session_hands_back_what_the_engine_logged_while_it_ran() {
     crate::logging::init(false);
     let app = App::new(crate::WindowConfig::default()).with_asset_root(assets());
@@ -227,4 +257,33 @@ fn a_profiled_session_says_where_its_frames_went() {
         .expect("counted");
     assert!(entities.last > 0.0);
     assert!(summary.counters.iter().any(|c| c.name == "contacts"));
+}
+
+#[test]
+fn a_run_plays_into_the_audio_it_was_given_on_the_app_s_buses() {
+    let (sender, commands) = std::sync::mpsc::channel();
+    let app = App::new(crate::WindowConfig::default())
+        .with_asset_root(assets())
+        .with_buses(fanalor_audio::Buses::new(["master", "voices"]))
+        .with_audio(fanalor_audio::Audio::feeding(sender))
+        .with_update(|tick| {
+            let voices = tick.audio.bus("voices");
+            tick.audio.play_with(
+                fanalor_assets::Handle::forge(0, 0),
+                fanalor_audio::PlayParams {
+                    bus: voices,
+                    ..fanalor_audio::PlayParams::default()
+                },
+            );
+        });
+    let mut session = Headless::new(app);
+    // The app's table first, then what the project's layout adds by name.
+    let names: Vec<&str> = session.app.audio.buses().names().take(2).collect();
+    assert_eq!(names, ["master", "voices"], "the app's buses are kept");
+    session.step(2, 1.0 / 60.0);
+    let played = commands
+        .try_iter()
+        .filter(|command| matches!(command, fanalor_audio::Command::Play { .. }))
+        .count();
+    assert_eq!(played, 2, "a sound a frame, read back");
 }

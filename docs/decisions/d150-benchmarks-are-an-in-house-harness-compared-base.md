@@ -128,6 +128,16 @@ rounded up to 5 (`noise::suggest`):
 | `scene/load/250-entities` | 15–23 % | 3–5 % | 15 % |
 | `frame/headless/sandbox-640x360` | 105–111 % | 29–30 % | 65 % |
 
+`replication3d/encode-diff-postcard/1k-transforms` runs at 40 %, not
+15 %. It times the postcard form stage 156 replaced, a yardstick beside
+the wire form (`encode-diff`, still 15 %), and is nearly all `malloc` and
+`realloc`. In stage 160 it read 25 % slower on CI and 27–37 % here with
+no change to the code it runs: adding the `courtyard` suite to the bench
+binary moved where its callers land. Callgrind counted 9 % *fewer*
+instructions for the slower build (34.2 M against 37.7 M), and without
+the courtyard suite the time came back. A threshold that layout alone
+crosses measures the linker, not the engine.
+
 A hosted runner is another machine; its noise is in every run's artifact,
 and a threshold that proves too tight or too loose there is re-set from
 `fanalor-bench noise` over those files, not guessed.

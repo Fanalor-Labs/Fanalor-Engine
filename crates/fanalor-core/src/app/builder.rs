@@ -129,6 +129,19 @@ impl App {
         self
     }
 
+    /// Plays into `audio` instead of the device the window opens, keeping
+    /// the bus table the app has so far: an
+    /// [`Audio::feeding`](fanalor_audio::Audio::feeding) whose commands a
+    /// test reads back — what a [`Headless`](crate::Headless) run plays,
+    /// one-shots and positions included, with no sound card. An `audio`
+    /// that already has somewhere to send is kept when a window starts;
+    /// a silent one is connected to the device then, as the default is.
+    pub fn with_audio(mut self, audio: fanalor_audio::Audio) -> Self {
+        let buses = self.audio.buses().clone();
+        self.audio = audio.with_buses(buses);
+        self
+    }
+
     /// Starts with the world live: physics steps, and the game's ticks run.
     ///
     /// Off by default: a scene with no `RigidBody2D` pays nothing either way, but

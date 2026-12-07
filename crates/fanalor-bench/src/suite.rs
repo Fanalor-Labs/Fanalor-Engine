@@ -12,6 +12,7 @@ use crate::report::{BenchResult, Report};
 use crate::stats::Stats;
 
 mod batch;
+mod courtyard;
 mod draw3d;
 mod frame;
 mod interest;
@@ -111,6 +112,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(replication3d::benches());
     benches.extend(lag::benches());
     benches.extend(frame::benches());
+    benches.extend(courtyard::benches());
     benches
 }
 
@@ -183,7 +185,9 @@ mod tests {
         };
         for bench in all() {
             let result = bench.run(&config);
-            let gpu = bench.name.starts_with("frame/") || bench.name.contains("upload");
+            let gpu = bench.name.starts_with("frame/")
+                || bench.name.starts_with("courtyard_frame/")
+                || bench.name.contains("upload");
             assert!(
                 result.stats.is_some() || gpu,
                 "{} skipped: {:?}",

@@ -360,6 +360,7 @@ its line here, in order.
 - [A 3D sprite is a quad through a generated surface; 2D reaches 3D by render textures and a followed rect (stage 157)](decisions/157-a-3d-sprite-is-a-quad-through-a-generated.md)
 - [A sound is heard by the listener of its own dimension, panned in 3D by its direction at equal power (stage 158)](decisions/158-a-sound-is-heard-by-the-listener-of-its-own.md)
 - [A 3D game is the same crate from 3D defaults, and records nothing of it (stage 159)](decisions/159-a-3d-game-is-the-same-crate-from-3d-defaults.md)
+- [The 3D sample is generated in-house, and its tick is one function a server can run (stage 160)](decisions/160-the-3d-sample-is-generated-in-house-and-its.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)
