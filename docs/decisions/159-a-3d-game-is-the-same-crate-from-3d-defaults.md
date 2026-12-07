@@ -23,7 +23,10 @@ with six files of its own where the 2D game has three (`src/lib.rs`,
 - **`src/lib.rs`**: in `fixed_update`, the move actions on the following
   rig's `flat_basis()` (down −Z with no rig), times `Player::speed`, with
   gravity, through `move_and_slide`; the velocity kept on `Player`
-  (`#[serde(skip)]`). In `update`, a left click locks and hides the cursor, the `pause`
+  (`#[serde(skip)]`), only from a move that happened: when
+  `move_and_slide` moves nothing (no `CharacterBody3D`, no convex
+  collider) the stored velocity is left as it was, rather than gravity
+  piling up in it for a fall the character never takes. In `update`, a left click locks and hides the cursor, the `pause`
   action lets it go, the mouse looks turn the rig while the cursor is
   held, and the meshes under the character face the rig's `yaw()`. `start` says once of each `Player`
   with no `CharacterBody3D` that it cannot walk.

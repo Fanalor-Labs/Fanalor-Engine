@@ -133,8 +133,12 @@ let (forward, right) = rig_following(tick.world, entity)
 let walk = (forward * stick.y + right * stick.x) * player.speed;
 let mut velocity = Vec3::new(walk.x, player.velocity.y, walk.z);
 velocity += tick.gravity_3d * tick.delta;
-if let Some(slide) = move_and_slide(tick.world, tick.physics_3d, entity, velocity, tick.delta) {
-    velocity = slide.velocity;
+// Kept only from a move that happened.
+let Some(slide) = move_and_slide(tick.world, tick.physics_3d, entity, velocity, tick.delta) else {
+    continue;
+};
+if let Some(player) = tick.world.get_mut::<Player>(entity) {
+    player.velocity = slide.velocity;
 }
 ```
 

@@ -38,8 +38,8 @@ pub const FIRST_SCENE: &str = "scenes/main.ron";
 pub struct Player {
     /// Metres a second.
     pub speed: f32,
-    /// How fast it moves now, falling included: what the last step left.
-    /// Never saved.
+    /// How fast it moves now, falling included: what the last step that
+    /// moved it left. Never saved.
     #[serde(skip)]
     pub velocity: Vec3,
 }
@@ -143,13 +143,16 @@ impl Game for {{type}} {
             let walk = (forward * stick.y + right * stick.x) * player.speed;
             let mut velocity = Vec3::new(walk.x, player.velocity.y, walk.z);
             velocity += tick.gravity_3d * tick.delta;
-            if let Some(slide) =
+            // Kept only from a move that happened: a character that cannot
+            // move (no body, no collider) keeps the velocity it had, rather
+            // than falling faster every step without going anywhere.
+            let Some(slide) =
                 move_and_slide(tick.world, tick.physics_3d, entity, velocity, tick.delta)
-            {
-                velocity = slide.velocity;
-            }
+            else {
+                continue;
+            };
             if let Some(player) = tick.world.get_mut::<Player>(entity) {
-                player.velocity = velocity;
+                player.velocity = slide.velocity;
             }
         }
     }
