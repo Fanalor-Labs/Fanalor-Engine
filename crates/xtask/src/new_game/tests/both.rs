@@ -53,11 +53,34 @@ fn a_new_game_has_every_file_filled_in_and_packages_as_it_is() {
     }
 }
 
+/// The asset files `scene` refers to: every `AssetPath` (written
+/// `Path("…")`) and every mesh that is a file, not one the engine makes.
+fn referenced_assets(scene: &str) -> Vec<String> {
+    let quoted_after = |marker: &str| -> Vec<String> {
+        scene
+            .match_indices(marker)
+            .filter_map(|(at, _)| {
+                let rest = &scene[at + marker.len()..];
+                rest.find('"').map(|end| rest[..end].to_owned())
+            })
+            .collect()
+    };
+    let mut files = quoted_after("Path(\"");
+    files.extend(quoted_after("mesh:\"").into_iter().filter(|mesh| {
+        matches!(
+            fanalor_assets::MeshPath::parse(mesh).expect("a mesh path"),
+            fanalor_assets::MeshPath::File(_)
+        )
+    }));
+    files
+}
+
 #[test]
 fn nothing_records_the_dimension_a_game_was_made_with() {
     // The same name both ways: the files they share are the same bytes —
     // the manifest above all, so a build never knows — and each takes the
-    // other's first scene as a scene of its own, packaged as its own.
+    // other's first scene as a scene of its own: every asset it names is
+    // there, it reads as an editor saves it, and it is packaged.
     let root_2d = scratch_workspace();
     let root_3d = scratch_workspace();
     let names = Names::new("either", None).expect("a name");
@@ -66,6 +89,8 @@ fn nothing_records_the_dimension_a_game_was_made_with() {
     for (path, _) in SHARED {
         assert_eq!(read(&flat, path), read(&deep, path), "{path}");
     }
+    let sprite = referenced_assets(&read(&flat, "assets/scenes/main.ron"));
+    assert_eq!(sprite, ["sprites/checker.png"], "the 2D scene's texture");
 
     let registry = fanalor_scene::ComponentRegistry::with_defaults();
     for (game, other, added) in [
@@ -73,6 +98,14 @@ fn nothing_records_the_dimension_a_game_was_made_with() {
         (&deep, &flat, "scenes/menu2d.ron"),
     ] {
         let scene = read(other, "assets/scenes/main.ron");
+        for asset in referenced_assets(&scene) {
+            let at = game.join("assets").join(&asset);
+            assert!(
+                at.is_file(),
+                "{added} names {asset}, missing at {}",
+                at.display()
+            );
+        }
         std::fs::write(game.join("assets").join(added), scene).expect("added");
         let (seen, outdated) =
             crate::migrate::survey(&game.join("assets"), &registry).expect("reads");

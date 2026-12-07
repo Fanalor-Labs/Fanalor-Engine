@@ -36,10 +36,11 @@ with six files of its own where the 2D game has three (`src/lib.rs`,
   went; and checks the mouse turns the camera only while a click holds
   the cursor, the stick either way.
 
-A 3D game copies none of the engine's `sprites/checker.png` (it has no
-sprite) and none of its input map (its own replaces it); it copies the
-rest the 2D game does — the options and lobby screens unchanged (neither
-template has a HUD prefab of its own). The stage adds no component, file
+A 3D game copies none of the engine's input map (its own replaces it);
+it copies the rest the 2D game does — the options and lobby screens
+unchanged (neither template has a HUD prefab of its own) — and the 2D
+game's `sprites/checker.png` too, which its own scene does not use (see
+below). The stage adds no component, file
 format or hot path: nothing for the inspector, the registry, `migrate`
 or the benchmarks.
 
@@ -60,6 +61,18 @@ Scroller) are starting content in one project format. A `mode` field the
 engine would branch on is what all three avoid, and what CLAUDE.md's
 "2D and 3D are parallel subsystems" rules out: the two share the crate,
 the loop and the editor.
+
+Either game takes the other's first scene as it is, assets included. The
+3D scene names no file (its meshes are `builtin:`); the 2D scene's sprite
+is `sprites/checker.png`, so a 3D game copies that texture too — 710
+bytes — rather than a guide telling a person which files to bring with a
+scene. Copying it beats the note because a note is read after the scene
+shows a missing texture, and a 3D game's first 2D menu is likely to start
+from the 2D game's scene. What a scene's code reads is the game's, not
+the scene's: the 3D scene's camera names the stick's look actions, which
+a 2D game's input map lacks until it adds them (the camera holds its aim
+until then), and the 2D game's `Player` is the 2D game's component, not
+the 3D one's.
 
 ## The stick turns the camera itself; the game adds the mouse while it holds the cursor
 
@@ -163,8 +176,9 @@ in each.
   no render settings in a 2D game.
 - `nothing_records_the_dimension_a_game_was_made_with`: the shared files
   of a 2D and a 3D game of one name are the same bytes; each game takes
-  the other's first scene as a scene of its own, as an editor saves it,
-  and packages it.
+  the other's first scene as a scene of its own — every asset file it
+  names (each `AssetPath`, each mesh that is a file) is under the game's
+  assets, it reads as an editor saves it, and it is packaged.
 - `the_3d_input_map_is_the_engine_s_with_look_actions`: read by
   `ActionMap::from_ron`, every engine action bound alike but `jump`
   (without W and Up), and exactly eight looks: each `look_*` the right
