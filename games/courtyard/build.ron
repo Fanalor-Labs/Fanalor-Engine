@@ -1,9 +1,10 @@
 // Courtyard: what `cargo xtask dist --manifest games/courtyard/build.ron`
-// packages, and what the editor opens with `--game` this file.
+// packages — the game, and beside it its dedicated server — and what the
+// editor opens with `--game` this file.
 (
     version: 1,
     name: "Courtyard",
     window: (width: 1280, height: 720),
     assets: "assets",
-    game: (package: "courtyard"),
+    game: (package: "courtyard", server: "courtyard-server"),
 )
