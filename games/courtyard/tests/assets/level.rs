@@ -1,0 +1,101 @@
+//! `models/level.glb`: the yard's paving, the garden's grass, the walls
+//! with the doorway, the fountain and its water, the TV's body. Its
+//! colliders are plain boxes the scene places beside it (`boxes`), so the
+//! level collides with no GPU to load its meshes.
+
+use fanalor_testkit::gltf::GltfBuilder;
+
+use crate::layout::*;
+use crate::mesh::{material, node, Mesh};
+
+/// A solid box of the level: its least and greatest corners.
+pub type Solid = ([f32; 3], [f32; 3]);
+
+/// The walls, as boxes: drawn, and each a collider.
+pub fn walls() -> Vec<Solid> {
+    let (h, t) = (WALL_HEIGHT, WALL_THICKNESS);
+    let [x, z] = YARD;
+    let north = (NORTH_WALL - t / 2.0, NORTH_WALL + t / 2.0);
+    vec![
+        // South, east, west and the garden's far wall.
+        ([-x - t, 0.0, z], [x + t, h, z + t]),
+        ([x, 0.0, GARDEN_END - t], [x + t, h, z]),
+        ([-x - t, 0.0, GARDEN_END - t], [-x, h, z]),
+        ([-x - t, 0.0, GARDEN_END - t], [x + t, h, GARDEN_END]),
+        // The north wall either side of the doorway, and over it.
+        ([-x, 0.0, north.0], [DOORWAY[0], h, north.1]),
+        ([DOORWAY[1], 0.0, north.0], [x, h, north.1]),
+        (
+            [DOORWAY[0], DOORWAY_HEIGHT, north.0],
+            [DOORWAY[1], h, north.1],
+        ),
+    ]
+}
+
+/// The floor under the yard and the garden, one box: its top is y = 0.
+pub fn floor() -> Solid {
+    let [x, z] = YARD;
+    (
+        [-x - WALL_THICKNESS, -0.5, GARDEN_END - WALL_THICKNESS],
+        [x + WALL_THICKNESS, 0.0, z + WALL_THICKNESS],
+    )
+}
+
+/// Every solid box of the level the scene gives a collider: the floor,
+/// the walls, the TV's body. The fountain's basin is a cylinder, placed
+/// by the scene from [`FOUNTAIN`] and [`BASIN`].
+pub fn solids() -> Vec<Solid> {
+    let mut solids = vec![floor()];
+    solids.extend(walls());
+    solids.push(TV_BODY);
+    solids
+}
+
+/// The level's file.
+pub fn glb() -> Vec<u8> {
+    let mut builder = GltfBuilder::new();
+    let paving = material(&mut builder, "Paving", [0.3, 0.26, 0.2], 0.9);
+    let grass = material(&mut builder, "Grass", [0.12, 0.26, 0.07], 1.0);
+    let stone = material(&mut builder, "Stone", [0.3, 0.28, 0.26], 0.85);
+    let water = material(&mut builder, "Water", [0.05, 0.18, 0.32], 0.08);
+    let dark = material(&mut builder, "Casing", [0.02, 0.02, 0.025], 0.4);
+
+    let [x, z] = YARD;
+    let mut yard = Mesh::default();
+    yard.cuboid([-x, -0.5, NORTH_WALL], [x, 0.0, z]);
+    let mut garden = Mesh::default();
+    garden.cuboid([-x, -0.5, GARDEN_END], [x, 0.0, NORTH_WALL]);
+    node(
+        &mut builder,
+        "Ground",
+        &[(paving, &yard), (grass, &garden)],
+        [0.0; 3],
+    );
+
+    let mut walls_mesh = Mesh::default();
+    for (min, max) in walls() {
+        walls_mesh.cuboid(min, max);
+    }
+    node(&mut builder, "Walls", &[(stone, &walls_mesh)], [0.0; 3]);
+
+    // The fountain about its own origin, placed at its centre.
+    let [inner, outer, height] = BASIN;
+    let mut basin = Mesh::default();
+    basin.ring([0.0, 0.0], inner, outer, [0.0, height], 16);
+    basin.ring([0.0, 0.0], 0.0, COLUMN[0], [0.0, COLUMN[1]], 8);
+    basin.ring([0.0, 0.0], 0.25, 0.5, [COLUMN[1] - 0.15, COLUMN[1]], 12);
+    let mut pool = Mesh::default();
+    pool.ring([0.0, 0.0], 0.0, inner, [0.0, height - 0.15], 16);
+    let [fx, fz] = FOUNTAIN;
+    node(
+        &mut builder,
+        "Fountain",
+        &[(stone, &basin), (water, &pool)],
+        [fx, 0.0, fz],
+    );
+
+    let mut tv = Mesh::default();
+    tv.cuboid(TV_BODY.0, TV_BODY.1);
+    node(&mut builder, "TV", &[(dark, &tv)], [0.0; 3]);
+    builder.to_glb()
+}

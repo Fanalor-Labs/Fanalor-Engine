@@ -1,0 +1,10 @@
+// The TV's screen: the mini-game its 2D camera draws, unlit, so it glows
+// the colours it was drawn in whatever the sun does.
+(
+    version: 1,
+    domain: Surface,
+    standard: (
+        unlit: true,
+        base_color_texture: "textures/tv.rendertexture.ron",
+    ),
+)

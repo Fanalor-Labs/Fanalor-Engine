@@ -1,0 +1,3 @@
+// What the minimap camera (scenes/main.ron) sees of the yard from above,
+// shown in the HUD's top-right corner.
+(version: 1, width: 256, height: 256)
