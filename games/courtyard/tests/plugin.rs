@@ -107,4 +107,8 @@ fn the_editor_can_load_and_play_the_game() {
         through.z < hinge.z,
         "the character walked through the doorway: {through}"
     );
+    eprintln!(
+        "walked {start} to {walked}; crate {crate_from} to {crate_to}; \
+         door swung {swung:.1}°; through to {through}"
+    );
 }
