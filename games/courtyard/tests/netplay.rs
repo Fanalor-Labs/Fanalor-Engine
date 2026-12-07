@@ -2,11 +2,12 @@
 //! process, over a link that waits 60 ms, jitters and loses one datagram
 //! in twenty (`support/netplay.rs`). The lobby readies and starts the
 //! match; a crate one player pushes is where the server put it on both
-//! clients; and a player out of reach — on the tower's top floor, over
+//! clients; a gem a client's player walks through is not taken until the
+//! server takes it; and a player out of reach — on the tower's top floor, over
 //! the other's head — is gone from the other's world and back as it comes
 //! down.
 
-use fanalor_core::net::{LobbyEvent, LobbyPhase};
+use fanalor_core::net::{LinkConditions, LobbyEvent, LobbyPhase};
 use fanalor_core::Net;
 use fanalor_render::glam::Vec3;
 
@@ -115,4 +116,54 @@ fn a_far_player_leaves_a_client_and_comes_back_on_approach() {
         at(&game.clients[0], drawn)
     );
     eprintln!("the climber came back at {came}");
+}
+
+#[test]
+fn a_gem_is_taken_by_the_server_not_by_a_client_s_prediction() {
+    let mut game = Match::new();
+    game.start();
+    let walker = game.peer(0);
+    let gem = |end: &fanalor_core::Headless| {
+        end.world()
+            .query::<fanalor_scene::Name>()
+            .any(|(_, name)| name.as_str() == "Gem 1")
+    };
+    let gem_at = at(&game.server, session::named(game.server.world(), "Gem 1"));
+    // Behind the first gem; the server, then the client, put it there.
+    game.put(walker, Vec3::new(gem_at.x, 0.92, gem_at.z + 1.5));
+    game.step(30);
+    // The server hears nothing more from it: its player stays put there,
+    // while the client predicts its own walking on through the gem.
+    game.links[0].set(LinkConditions {
+        loss: 1.0,
+        ..netplay::link()
+    });
+    game.clients[0].press("move_forward");
+    game.step(90);
+    let mine = Net::owned_by(game.clients[0].world(), walker).expect("its own player");
+    let walked = at(&game.clients[0], mine);
+    assert!(
+        walked.z < gem_at.z - 0.5,
+        "predicted through the gem: {walked}"
+    );
+    assert!(gem(&game.clients[0]), "the client took nothing itself");
+    assert!(gem(&game.server), "nor did the server, which never saw it");
+    // Heard again: the server walks it there, takes the gem, and both
+    // clients are told.
+    game.links[0].set(netplay::link());
+    game.step(90);
+    game.clients[0].release("move_forward");
+    game.step(60);
+    assert!(!gem(&game.server), "the server took it");
+    for client in &game.clients {
+        assert!(!gem(client), "gone on every client");
+    }
+    let player = game.on_server(walker);
+    let gems = game
+        .server
+        .world()
+        .get::<courtyard::Player>(player)
+        .expect("a player")
+        .gems;
+    assert_eq!(gems, 1);
 }

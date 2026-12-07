@@ -15,7 +15,7 @@ use courtyard::{
 };
 use fanalor_assets::AssetPath;
 use fanalor_core::net::{
-    Conditioned, LinkConditions, LobbyEvent, LobbyPhase, MemoryNetwork, PeerId,
+    Conditioned, LinkConditions, LinkControl, LobbyEvent, LobbyPhase, MemoryNetwork, PeerId,
 };
 use fanalor_core::{App, Headless, Net, WindowConfig};
 use fanalor_ecs::Entity;
@@ -52,6 +52,8 @@ pub struct Match {
     pub clients: [Headless; 2],
     /// Every lobby event each client saw, in order.
     pub lobby_events: [Vec<LobbyEvent>; 2],
+    /// Each client's sends: its link, to turn worse while it runs.
+    pub links: [LinkControl; 2],
 }
 
 impl Match {
@@ -63,19 +65,19 @@ impl Match {
         let address = transport.inner().address();
         let mut server = end(Pilot::Bot);
         server.net_mut().host_on(transport, net_config());
-        let clients = [2, 3].map(|seed| {
+        let joined = [2, 3].map(|seed| {
             let mut client = end(Pilot::Keys);
-            client.net_mut().join_on(
-                Conditioned::new(network.endpoint(), link(), seed),
-                address,
-                net_config(),
-            );
-            client
+            let transport = Conditioned::new(network.endpoint(), link(), seed);
+            let control = transport.control();
+            client.net_mut().join_on(transport, address, net_config());
+            (client, control)
         });
+        let [(a, a_link), (b, b_link)] = joined;
         Self {
             server,
-            clients,
+            clients: [a, b],
             lobby_events: Default::default(),
+            links: [a_link, b_link],
         }
     }
 
