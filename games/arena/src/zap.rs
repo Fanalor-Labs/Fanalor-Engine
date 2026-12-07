@@ -90,12 +90,17 @@ pub(crate) fn fire(
         (Some(newest), Some(then)) => newest - then,
         _ => 0.0,
     };
+    // How far back the lag this server measured for `peer` let it go, in
+    // the same ticks: none for a peer that is not a client (the host).
+    let allowed = tick.net.rewind_allowed(peer).map_or(0.0, |allowed| {
+        allowed.as_secs_f64() / f64::from(tick.delta.max(1e-4))
+    });
     let now = Rewound2D::live(world).ray(from, direction, ZAP_RANGE, filter);
     let target = world
         .get::<NetOwner>(hit.entity)
         .map_or_else(|| "a player".to_owned(), |owner| owner.0.to_string());
     log::info!(
-        "arena: {peer} zaps {target}, {back:.1} ticks back{}",
+        "arena: {peer} zaps {target}, {back:.1} ticks back of {allowed:.1} allowed{}",
         if now.map(|h| h.entity) == Some(hit.entity) {
             ""
         } else {
