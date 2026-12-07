@@ -8,6 +8,9 @@
 //! 3D rewind), never further back than `max_rewind` — and at a run, where
 //! the runner is by then a tag would miss.
 //!
+//! Each hit stuns the runner on the server; and a tag held down every
+//! tick fires no more often than the cooldown lets.
+//!
 //! Both ends' words come from the game's log — the shooter's "meets … on
 //! its screen", the server's "hits …, N ticks back" — matched by the tag's
 //! number. Alone in its binary: the log is the process's.
@@ -23,9 +26,14 @@ mod netplay;
 
 use netplay::Match;
 
-/// The longest the server rewinds, in ticks: the engine's default
-/// `max_rewind`, 500 ms, at 60 ticks a second.
-const MAX_REWIND_TICKS: f32 = 30.0;
+/// The longest the server rewinds, in ticks: the courtyard's
+/// `max_rewind` at its tick rate.
+fn max_rewind_ticks() -> f32 {
+    let lag = courtyard::replication_config()
+        .lag_compensation
+        .expect("the courtyard compensates lag");
+    lag.max_rewind.as_secs_f32() / netplay::FRAME
+}
 
 /// What each end said of a tag, by its number.
 #[derive(Debug, Default)]
@@ -82,6 +90,7 @@ fn a_tag_that_hit_on_the_shooter_s_screen_hits_on_the_server_within_max_rewind()
     game.step(60);
     capture.drain();
     let mut said = Said::default();
+    let mut stunned_after_hits = 0;
     game.clients[1].press("run");
     let mut going = "move_right";
     game.clients[1].press(going);
@@ -105,8 +114,21 @@ fn a_tag_that_hit_on_the_shooter_s_screen_hits_on_the_server_within_max_rewind()
         } else {
             game.clients[0].release("tag");
         }
+        let hits_before = server_hits(&said);
         game.step(1);
         read(&mut capture, &shooter_name, &runner_name, &mut said);
+        // A hit the server judged this frame stunned the runner there.
+        if server_hits(&said) > hits_before {
+            stunned_after_hits += 1;
+            let target = game.on_server(runner);
+            let stunned = game
+                .server
+                .world()
+                .get::<courtyard::Player>(target)
+                .expect("the runner")
+                .stunned;
+            assert!(stunned > 0.0, "a hit stuns: {stunned}");
+        }
     }
     game.clients[0].release("tag");
     game.clients[1].release(going);
@@ -138,7 +160,7 @@ fn a_tag_that_hit_on_the_shooter_s_screen_hits_on_the_server_within_max_rewind()
         judged += 1;
         let back = verdict.unwrap_or_else(|| panic!("tag {n} hit on screen, missed on the server"));
         assert!(
-            back > 0.0 && back <= MAX_REWIND_TICKS,
+            back > 0.0 && back <= max_rewind_ticks(),
             "tag {n} tested {back} ticks back"
         );
     }
@@ -147,6 +169,39 @@ fn a_tag_that_hit_on_the_shooter_s_screen_hits_on_the_server_within_max_rewind()
         said.gone_by_then >= 1,
         "at a run, some hit only where the shooter saw the runner: {said:?}"
     );
+    assert!(
+        stunned_after_hits >= 2,
+        "the server's hits stunned the runner"
+    );
+
+    // Held every tick, aimed anywhere: the server fires it no more often
+    // than its cooldown lets, whatever the client sends.
+    let judged_before = said.server.len();
+    let holding = 5.0;
+    game.clients[0].press("tag");
+    for _ in 0..(holding / netplay::FRAME) as u32 {
+        game.step(1);
+        read(&mut capture, &shooter_name, &runner_name, &mut said);
+    }
+    game.clients[0].release("tag");
+    for _ in 0..30 {
+        game.step(1);
+        read(&mut capture, &shooter_name, &runner_name, &mut said);
+    }
+    let fired = said.server.len() - judged_before;
+    let most = (holding / courtyard::TAG_COOLDOWN).ceil() as usize + 1;
+    assert!(
+        (2..=most).contains(&fired),
+        "{fired} tags fired in {holding} s held, at most {most}: {said:?}"
+    );
+}
+
+/// How many of the shooter's tags the server said hit.
+fn server_hits(said: &Said) -> usize {
+    said.server
+        .values()
+        .filter(|verdict| verdict.is_some())
+        .count()
 }
 
 /// Whether `shooter`'s client draws `runner` within a narrow cone of its

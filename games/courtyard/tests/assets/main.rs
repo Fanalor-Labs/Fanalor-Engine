@@ -144,8 +144,13 @@ fn every_flight_is_walkable_and_meets_its_landings() {
 fn the_tower_s_top_floor_is_out_of_interest_of_the_yard_below() {
     // Two capsules at the same height above their floors: the one on top
     // is the tower's height above the one below, wherever both stand. A
-    // client leaves interest past the radius and a tenth.
-    let leaves = courtyard::INTEREST_RADIUS * 1.1;
+    // client keeps an entity until it is past the interest's leaving
+    // distance (the radius and its hysteresis).
+    let interest = courtyard::replication_config()
+        .interest
+        .expect("the courtyard sends by interest");
+    assert_eq!(interest.radius, courtyard::INTEREST_RADIUS);
+    let leaves = interest.leave_radius(interest.radius);
     assert!(
         layout::tower_top() > leaves + 0.5,
         "{} m up, left at {leaves} m",
