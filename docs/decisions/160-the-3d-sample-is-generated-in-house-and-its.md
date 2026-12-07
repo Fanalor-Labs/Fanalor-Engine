@@ -225,7 +225,31 @@ into this one:
   the GPU time the shaders'. `--compare` of the two runs: no
   regressions. A first run while the machine was busy building read
   108 ms and 98 ms (the sandbox 5.3 ms): the 65 % thresholds are for
-  this noise.
+  this noise. Only a machine with no adapter (or, for the GPU number,
+  no timestamp queries) skips: a scene that will not load or a frame
+  that will not draw fails, so a broken asset cannot pass CI as a skip.
+  After the review's fixes (footsteps by cadence, the player's state
+  saved), `cargo xtask bench --filter courtyard_frame`: 38.2 ms on the
+  wall clock and 34.1 ms on the GPU, a second run 32.9 ms and 33.5 ms.
+- **A layering exception: `fanalor-bench` depends on a game.**
+  `courtyard_frame` lives in `fanalor-bench`, which takes `courtyard`
+  as a root workspace dependency (`courtyard = { path =
+  "games/courtyard" }`) — the one engine crate that names a game. The
+  cost, measured here in release: a bench build compiles the game and
+  links its `cdylib` too (cargo builds every crate type of a library a
+  binary depends on; a 4.6 MB `.so`), which a rebuild after touching the
+  game's code shows as 7.8 s against 6.2 s for touching the bench alone;
+  a run of both benchmarks takes 3.2 s, about 19 s over CI's three rounds
+  on each side. Moving the benchmark into the game — a binary of the
+  game's built on `fanalor-bench` as a library — was weighed and not
+  done: CI would still build the game, `cdylib` and all, to run it, so
+  nothing is saved; CI's bench job and `cargo xtask bench` would build,
+  run and compare two suites a side, the reports of a side merged, with
+  the base before the move holding the benchmark in the other suite.
+  That is a change to the benchmark harness's shape, larger than the one
+  benchmark it moves. When a second game wants a benchmark, a games
+  suite beside the engine's is the shape to build, and `courtyard_frame`
+  moves into it.
 
 ## What the engines do
 
