@@ -258,3 +258,32 @@ fn a_profiled_session_says_where_its_frames_went() {
     assert!(entities.last > 0.0);
     assert!(summary.counters.iter().any(|c| c.name == "contacts"));
 }
+
+#[test]
+fn a_run_plays_into_the_audio_it_was_given_on_the_app_s_buses() {
+    let (sender, commands) = std::sync::mpsc::channel();
+    let app = App::new(crate::WindowConfig::default())
+        .with_asset_root(assets())
+        .with_buses(fanalor_audio::Buses::new(["master", "voices"]))
+        .with_audio(fanalor_audio::Audio::feeding(sender))
+        .with_update(|tick| {
+            let voices = tick.audio.bus("voices");
+            tick.audio.play_with(
+                fanalor_assets::Handle::forge(0, 0),
+                fanalor_audio::PlayParams {
+                    bus: voices,
+                    ..fanalor_audio::PlayParams::default()
+                },
+            );
+        });
+    let mut session = Headless::new(app);
+    // The app's table first, then what the project's layout adds by name.
+    let names: Vec<&str> = session.app.audio.buses().names().take(2).collect();
+    assert_eq!(names, ["master", "voices"], "the app's buses are kept");
+    session.step(2, 1.0 / 60.0);
+    let played = commands
+        .try_iter()
+        .filter(|command| matches!(command, fanalor_audio::Command::Play { .. }))
+        .count();
+    assert_eq!(played, 2, "a sound a frame, read back");
+}
