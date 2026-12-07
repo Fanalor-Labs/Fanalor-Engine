@@ -6,8 +6,9 @@
 //! and is `#[ignore]`d — a test run must not rewrite the working tree:
 //! `cargo test -p courtyard --test assets -- --ignored`. The other tests
 //! check that what is shipped is what the generator writes, byte for byte
-//! (the scene is not compared: its ids are new each time, and the editor
-//! may have changed it since).
+//! — the scene too, its ids made from its entities' paths
+//! (`scene/ids.rs`): a scene edited in the editor and saved is caught
+//! here, and goes back into the generator.
 
 mod layout;
 mod level;
@@ -42,8 +43,22 @@ fn regenerate_the_courtyard() {
         std::fs::create_dir_all(file.parent().expect("a folder")).expect("the folder");
         std::fs::write(&file, bytes).expect("written");
     }
-    let scene = scene::scene(&root);
-    std::fs::write(root.join("scenes/main.ron"), scene).expect("the scene is written");
+    std::fs::write(root.join(SCENE), scene::scene(&root)).expect("the scene is written");
+}
+
+/// The scene, under the asset root.
+const SCENE: &str = "scenes/main.ron";
+
+#[test]
+fn the_shipped_scene_is_what_the_generator_writes() {
+    let shipped = std::fs::read_to_string(assets().join(SCENE))
+        .unwrap_or_else(|e| panic!("{SCENE}: {e}; run regenerate_the_courtyard"));
+    let generated = scene::scene(&assets());
+    assert!(
+        shipped == generated,
+        "{SCENE} differs: run regenerate_the_courtyard"
+    );
+    assert_eq!(generated, scene::scene(&assets()), "the same every time");
 }
 
 #[test]

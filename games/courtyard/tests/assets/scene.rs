@@ -17,6 +17,7 @@ use fanalor_scene::{ComponentRegistry, Name, SceneId, Transform2D, Transform3D, 
 
 mod bodies;
 mod hud;
+mod ids;
 mod mira;
 mod player;
 mod tv;
@@ -63,6 +64,7 @@ pub fn scene(assets: &Path) -> String {
     b.minimap();
     b.tv();
     b.hud();
+    ids::settle(&mut app.world, &registry);
     resolve_parents(&mut app.world);
     let file = fanalor_scene::format::to_scene_file(&app.world, &registry).expect("saves");
     let text = fanalor_scene::format::to_text(&file).expect("as text");

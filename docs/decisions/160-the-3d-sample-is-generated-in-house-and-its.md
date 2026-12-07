@@ -100,7 +100,14 @@ on the paths. Model mesh colliders are built when a model loads with a
 device, so a headless run without one would fall through the floor;
 boxes placed in the scene collide everywhere, and a test checks every
 solid is a box with room inside it. The scene is saved through
-`fanalor_scene::format`, so it is the format the editor writes and opens.
+`fanalor_scene::format`, so it is the format the editor writes and opens,
+and compared byte for byte as the rest are: its ids are made from each
+entity's path of names (a UUID v7 at time zero over a 128-bit FNV-1a of
+the path), a model instance's parts `SceneId::derived` from their root as
+the engine's spawn makes them, and the links between them carried over
+(`tests/assets/scene/ids.rs`), where `SceneId::new` would differ each
+run. A scene saved from the editor fails the comparison until the change
+goes into the generator.
 
 Why not a downloaded CC0 pack (Kenney): nothing may be fetched at build
 or test time, a pack's files would be a licence ledger of their own, and

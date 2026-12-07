@@ -32,3 +32,5 @@ serde.workspace = true
 [dev-dependencies]
 fanalor-testkit.workspace = true
 image.workspace = true
+# The scene generator's ids, made from paths (`tests/assets/scene/ids.rs`).
+uuid.workspace = true

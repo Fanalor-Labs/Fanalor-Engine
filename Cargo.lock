@@ -629,6 +629,7 @@ dependencies = [
  "image",
  "log",
  "serde",
+ "uuid",
 ]
 
 [[package]]
