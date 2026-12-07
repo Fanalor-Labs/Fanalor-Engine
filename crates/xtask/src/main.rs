@@ -13,6 +13,7 @@ mod migrate;
 mod new_game;
 mod pack;
 mod pack_atlas;
+mod packaging;
 mod server;
 mod web;
 
@@ -110,17 +111,7 @@ fn dist_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
         }
     }
-    let plan = dist::plan(&manifest, &out)?;
-    if for_web {
-        let web = web::plan(&plan, &out);
-        web::run(&plan, &web, &workspace)?;
-    } else {
-        dist::run(&plan, &workspace)?;
-    }
-    match server::plan(&plan, &out) {
-        Some(server) => server::run(&plan, &server, &workspace),
-        None => Ok(()),
-    }
+    packaging::plan(&manifest, &out, for_web)?.run(&workspace)
 }
 
 fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
