@@ -121,9 +121,35 @@ scene does what this template does — the Main Camera carries the
 missing-listener line does. Stage 160's courtyard places its own the
 same way.
 
+## A name whose type the template's code uses is refused, per dimension
+
+The game's type (`MyGame` from `my-game`) is declared at its crate's root
+and imported into `src/main.rs`, so it shares a namespace with what
+those files import, declare and read from the prelude. `new-game world
+--3d` wrote a `pub struct World;` beside `use fanalor_ecs::World` and did
+not compile (E0255); 0.4 refused only `Game`, `Tick`, `Player` and `App`.
+`create` now refuses, before writing anything, a name whose type the
+dimension's code spells — read from the template's own text
+(`new_game/reserved.rs`): every capitalised identifier in the files that
+hold `{{type}}`, outside comments and strings and not after a path's
+`::` but in a `use` (`Vec3::ZERO` brings no `ZERO` into scope), and
+`Self`. Read, not listed, so a name the template starts using is refused
+the day it does; the error names the type and the dimension, and a 2D
+game may still be called `world`.
+
+Qualified paths in the 3D template (`fanalor_ecs::World` at each use)
+were the other way, and would refuse fewer names. They were not taken:
+the 2D template must stay 0.4's bytes (its pin), so 2D needs the refusal
+anyway; the prelude's names the code reads (`Default`, `Some`, `Vec`,
+`String`) and the template's own `Player` collide whatever the imports
+are, so 3D would need it too; and a template is the first code a person
+reads, where `Vec3` reads better than `fanalor_render::glam::Vec3` six
+times over. One rule for both dimensions, at the cost of a dozen names
+in each.
+
 ## Pinned by
 
-`crates/xtask/src/new_game/tests.rs`:
+`crates/xtask/src/new_game/tests/` (`names.rs`, `both.rs`, `two_d.rs`, `three_d.rs`):
 
 - `a_new_game_has_every_file_filled_in_and_packages_as_it_is`, for both
   dimensions: no placeholder left, every asset copied, `dist::plan` and
@@ -149,6 +175,13 @@ same way.
   `editor.ron` reads as the editor's `(version: 1, default_view: D3)`; the
   scene holds what the checklist names, by each type's `NAME`.
 - `a_new_game_s_scenes_are_as_an_editor_saves_them`, for both dimensions.
+- `a_name_whose_type_the_template_uses_is_refused_in_that_dimension`
+  (`tests/names.rs`): the names the review found colliding (`World`,
+  `Entity`, `Quat`, `Vec3`, `SceneId`, `CursorGrab`, `MouseButton` in 3D;
+  `Vec2`, `Serialize`, `Deserialize`, `ComponentRegistry` in 2D) and the
+  prelude's are read as reserved, comment words and path tails are not;
+  every reserved name a package can spell is refused with the type named,
+  writing nothing; `world` and `vec3` still make 2D games.
 
 The generated game's own `tests/plugin.rs` (`crates/xtask/template/3d/`),
 run in CI as `ci-game-3d` beside `ci-game` (tests and clippy), and by

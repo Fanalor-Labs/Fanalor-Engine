@@ -8,6 +8,8 @@
 //! (`fanalor_core::game::stamp`). `games/*` is a member glob, so the new
 //! crate builds at once.
 
+mod reserved;
+
 use std::path::{Path, PathBuf};
 
 /// Which defaults a new game starts from: a 2D scene and a game moving a
@@ -95,6 +97,24 @@ impl Dimension {
         SHARED.into_iter().chain(own.iter().copied())
     }
 
+    /// Refuses a game whose type would collide with a name the code beside
+    /// it spells — an import, the template's own `Player`, the prelude's
+    /// `Default` ([`reserved`]).
+    fn refuses(self, names: &Names) -> Result<(), String> {
+        let reserved = reserved::reserved(self.files().map(|(_, text)| text));
+        if !reserved.contains(names.type_name.as_str()) {
+            return Ok(());
+        }
+        let (package, type_name) = (&names.package, &names.type_name);
+        let dimension = match self {
+            Self::D2 => "2D",
+            Self::D3 => "3D",
+        };
+        Err(format!(
+            "`{package}` would call the game's type `{type_name}`, a name the {dimension} template's code already uses; choose another name"
+        ))
+    }
+
     /// The engine's assets copied into a game of this dimension.
     fn copied(self) -> impl Iterator<Item = &'static str> {
         let own: &[&str] = match self {
@@ -141,14 +161,9 @@ impl Names {
                 first.to_ascii_uppercase().to_string() + chars.as_str()
             })
         };
+        // Whether the template's code already uses it is the dimension's
+        // to say (`Dimension::refuses`, from `create`).
         let type_name: String = words.iter().map(|w| capital(w)).collect();
-        // The game's type sits beside `Game` and `Tick`; a game called
-        // `game` would shadow the trait.
-        if matches!(type_name.as_str(), "Game" | "Tick" | "Player" | "App") {
-            return Err(format!(
-                "`{package}` names a type the template already uses"
-            ));
-        }
         Ok(Self {
             krate: package.replace('-', "_"),
             title: title.map_or_else(
@@ -183,8 +198,10 @@ fn escape(title: &str) -> String {
 /// Writes the game `names` describes into `workspace/games/<package>`, from
 /// `dimension`'s defaults, with the engine's starting assets copied from
 /// `workspace/assets`. Refuses a folder that is there already, rather than
-/// writing over a game.
+/// writing over a game, and a name whose type the template's code already
+/// uses, rather than writing a game that does not compile.
 pub fn create(workspace: &Path, names: &Names, dimension: Dimension) -> Result<PathBuf, String> {
+    dimension.refuses(names)?;
     let dir = workspace.join("games").join(&names.package);
     if dir.exists() {
         return Err(format!("{} is there already", dir.display()));
