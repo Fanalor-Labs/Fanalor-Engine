@@ -37,7 +37,7 @@ fn v(a: [f32; 3]) -> Vec3 {
 /// The registry the scene is saved through: the engine's and the game's.
 pub fn registry() -> ComponentRegistry {
     let mut registry = ComponentRegistry::with_defaults();
-    Courtyard::default().register(&mut registry);
+    Courtyard.register(&mut registry);
     registry
 }
 

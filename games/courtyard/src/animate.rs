@@ -14,6 +14,22 @@ pub const MODEL: &str = "Model";
 /// ground (`animations/character.animator.ron`).
 pub const SPEED: &str = "speed";
 
+/// The speed the character's `Walk` clip is drawn at, metres a second: its
+/// threshold in the blend tree (`animations/character.animator.ron`), and
+/// the player's walk speed unless a scene says otherwise.
+pub const WALK_SPEED: f32 = 2.0;
+
+/// The speed the `Run` clip is drawn at, metres a second: its threshold in
+/// the blend tree, and the player's run speed unless a scene says
+/// otherwise.
+pub const RUN_SPEED: f32 = 5.0;
+
+/// How long `Walk` lasts, seconds: one stride, a footfall each half.
+pub const WALK_SECONDS: f32 = 1.0;
+
+/// How long `Run` lasts, seconds: one stride, a footfall each half.
+pub const RUN_SECONDS: f32 = 0.6;
+
 /// Below this, in metres a second, the player stands still: its model
 /// keeps the way it last faced.
 const STILL: f32 = 0.05;
@@ -105,6 +121,57 @@ mod tests {
         assert_eq!(
             world.get::<Animator>(rig).expect("kept").parameter(SPEED),
             Some(ParamValue::Float(0.0))
+        );
+    }
+
+    /// The shipped animator's blend tree and the character's clips are
+    /// drawn at the speeds and lengths the game counts its footfalls by.
+    #[test]
+    fn the_blend_tree_and_the_clips_are_what_the_constants_say() {
+        use fanalor_assets::AssetPath;
+        use fanalor_scene::animator::BlendTree;
+        use fanalor_scene::animator::StateMachines;
+        use fanalor_scene::keyframes::AnimationClips;
+
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+        let path = |text: &str| AssetPath::new(text).expect("a valid path");
+        let mut machines = StateMachines::new(&root);
+        let machine = machines.load(&path("animations/character.animator.ron"));
+        let tree = machines
+            .get(machine)
+            .start_state()
+            .and_then(|state| state.tree.clone())
+            .expect("the start state plays a tree");
+        let BlendTree::Blend1D {
+            parameter,
+            children,
+        } = tree
+        else {
+            panic!("a 1D tree: {tree:?}");
+        };
+        assert_eq!(parameter, SPEED);
+        let mut clips = AnimationClips::new(&root);
+        let mut seen = Vec::new();
+        for child in children {
+            let clip = clips.load(&child.clip);
+            let name = child.clip.as_str().rsplit('/').next().unwrap_or_default();
+            seen.push((name.to_owned(), child.threshold, clips.get(clip).duration()));
+        }
+        let near = |a: f32, b: f32| (a - b).abs() < 1e-4;
+        let find = |name: &str| {
+            seen.iter()
+                .find(|(n, _, _)| n == name)
+                .unwrap_or_else(|| panic!("{name} in {seen:?}"))
+        };
+        let (_, walk_at, walk_for) = find("Walk");
+        let (_, run_at, run_for) = find("Run");
+        assert!(
+            near(*walk_at, WALK_SPEED) && near(*walk_for, WALK_SECONDS),
+            "{seen:?}"
+        );
+        assert!(
+            near(*run_at, RUN_SPEED) && near(*run_for, RUN_SECONDS),
+            "{seen:?}"
         );
     }
 

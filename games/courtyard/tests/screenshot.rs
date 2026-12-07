@@ -30,7 +30,7 @@ const CHANNEL: u8 = 48;
 fn the_first_frame_matches_its_reference() {
     let app = App::new(WindowConfig::default())
         .with_asset_root(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"))
-        .with_game(Courtyard::default());
+        .with_game(Courtyard);
     let scene = AssetPath::new(FIRST_SCENE).expect("a valid path");
     let mut session = Headless::open(app, &scene)
         .expect("the courtyard loads")

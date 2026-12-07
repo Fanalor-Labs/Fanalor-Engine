@@ -28,7 +28,7 @@ fn start() -> Result<(), String> {
         ..Default::default()
     })
     .with_game_name("Courtyard")
-    .with_game(Courtyard::default());
+    .with_game(Courtyard);
     app.load_scene(&scene);
     app.with_simulation().run();
     Ok(())

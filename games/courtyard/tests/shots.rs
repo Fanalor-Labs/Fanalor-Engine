@@ -26,7 +26,7 @@ fn shot(session: &mut Headless, name: &str) {
 fn capture() {
     let app = App::new(WindowConfig::default())
         .with_asset_root(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"))
-        .with_game(Courtyard::default());
+        .with_game(Courtyard);
     let scene = AssetPath::new(FIRST_SCENE).expect("a path");
     let mut session = Headless::open(app, &scene)
         .expect("the scene loads")

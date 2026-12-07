@@ -67,7 +67,7 @@ fn open() -> Result<Headless, Outcome> {
     ));
     let app = App::new(WindowConfig::default())
         .with_asset_root(root)
-        .with_game(Courtyard::default());
+        .with_game(Courtyard);
     let scene = AssetPath::new(FIRST_SCENE).expect("a valid asset path");
     let mut session = Headless::open(app, &scene)
         .map_err(|e| Outcome::Skipped(format!("{scene:?} would not load: {e}")))?

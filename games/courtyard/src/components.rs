@@ -4,14 +4,18 @@
 use fanalor_render::glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
+use crate::animate::{RUN_SPEED, WALK_SPEED};
+
 /// The character the keys walk: a `CharacterBody3D` this game moves
 /// relative to the camera, and the gems it has picked up.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Player {
-    /// Metres a second, walking.
+    /// Metres a second, walking: by default the speed the character's
+    /// walk is drawn at.
     pub walk_speed: f32,
-    /// Metres a second, running (the `run` action held).
+    /// Metres a second, running (the `run` action held): by default the
+    /// speed its run is drawn at.
     pub run_speed: f32,
     /// Metres a second gained or lost each second towards the speed the
     /// keys ask for.
@@ -32,13 +36,19 @@ pub struct Player {
 impl Player {
     /// The registered name a scene file stores it under.
     pub const NAME: &'static str = "Player";
+
+    /// The velocity it keeps over the ground, world `x` and `z`, metres a
+    /// second: what its animation shows and its footsteps follow.
+    pub fn ground_velocity(&self) -> Vec2 {
+        Vec2::new(self.velocity.x, self.velocity.z)
+    }
 }
 
 impl Default for Player {
     fn default() -> Self {
         Self {
-            walk_speed: 2.0,
-            run_speed: 5.0,
+            walk_speed: WALK_SPEED,
+            run_speed: RUN_SPEED,
             acceleration: 14.0,
             gems: 0,
             velocity: Vec3::ZERO,

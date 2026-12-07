@@ -37,18 +37,17 @@ pub use walk::walk;
 use fanalor_core::{Game, Tick};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{CharacterBody3D, ComponentRegistry};
+use fanalor_scene::ComponentRegistry;
 
 use footsteps::Footsteps;
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
 
-/// The game. Made afresh for every play in the editor.
+/// The game. Made afresh for every play in the editor; what it keeps
+/// between ticks is on the entities, each player's footsteps among it.
 #[derive(Debug, Default)]
-pub struct Courtyard {
-    footsteps: Footsteps,
-}
+pub struct Courtyard;
 
 /// The player the keys walk: the first entity carrying [`Player`].
 pub fn player(world: &World) -> Option<Entity> {
@@ -63,6 +62,8 @@ impl Game for Courtyard {
         registry
             .register::<TvPaddle>(TvPaddle::NAME)
             .with_template();
+        // Put on each player as it walks, not authored: no template.
+        registry.register::<Footsteps>(Footsteps::NAME);
     }
 
     fn update(&mut self, tick: &mut Tick<'_>) {
@@ -73,7 +74,7 @@ impl Game for Courtyard {
             let velocity = tick
                 .world
                 .get::<Player>(me)
-                .map_or(Vec2::ZERO, |p| Vec2::new(p.velocity.x, p.velocity.z));
+                .map_or(Vec2::ZERO, Player::ground_velocity);
             animate::show(tick.world, me, velocity, tick.delta);
         }
         hud::draw(tick.world);
@@ -84,7 +85,7 @@ impl Game for Courtyard {
             return;
         };
         let steer = Steer::read(tick.input, tick.world);
-        let speed = walk(
+        walk(
             tick.world,
             tick.physics_3d,
             me,
@@ -93,19 +94,8 @@ impl Game for Courtyard {
             tick.delta,
         );
         gems::collect(tick.world, tick.events_3d);
-        let on_floor = tick
-            .world
-            .get::<CharacterBody3D>(me)
-            .is_some_and(|body| body.is_on_floor());
-        if self
-            .footsteps
-            .advance(speed.unwrap_or(0.0), on_floor, tick.delta)
-        {
-            if let Some(feet) = footsteps::feet_of(tick.world, me) {
-                footsteps::play_footstep(tick, feet);
-            }
-        }
+        footsteps::step(tick);
     }
 }
 
-fanalor_core::export_game!(Courtyard::default());
+fanalor_core::export_game!(Courtyard);
