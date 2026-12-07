@@ -28,7 +28,7 @@ use fanalor_scene::{
 use crate::layout::*;
 use crate::level::solids;
 
-/// The character model and its state machine, once the model is there.
+/// The character model and its state machine.
 pub const CHARACTER: &str = "models/character.gltf";
 pub const ANIMATOR: &str = "animations/character.animator.ron";
 
@@ -61,7 +61,7 @@ pub fn scene(assets: &Path) -> String {
         prefabs: &mut prefabs,
     };
     b.sun();
-    let player = b.player(assets);
+    let player = b.player();
     b.camera(player);
     b.level();
     b.crates();
@@ -154,9 +154,9 @@ impl Build<'_> {
         );
     }
 
-    /// The player: a capsule character, its model (the character, or a
-    /// stand-in capsule until the model is in the project) and its feet.
-    fn player(&mut self, assets: &Path) -> Entity {
+    /// The player: a capsule character, its model (the skinned character,
+    /// playing its blend tree) and its feet.
+    fn player(&mut self) -> Entity {
         let player = self.entity("Player", Transform3D::from_translation(v(START)));
         let world = &mut self.app.world;
         world.insert(player, Player::default());
@@ -180,26 +180,17 @@ impl Build<'_> {
             Transform3D::from_translation(Vec3::new(0.0, -START[1], 0.0)),
         );
         self.child(model, player);
-        if assets.join(CHARACTER).exists() {
-            let figure = self.model(CHARACTER, "Character", Transform3D::default());
-            self.app.world.insert(figure, Animator::new(path(ANIMATOR)));
-            self.keep(figure);
-            self.child(figure, model);
-        } else {
-            let stand_in = self.entity(
-                "Stand-in",
-                Transform3D::from_translation(Vec3::new(0.0, START[1], 0.0))
-                    .with_scale(Vec3::new(0.6, 0.9, 0.6)),
-            );
-            self.app.world.insert(
-                stand_in,
-                MeshInstance3D {
-                    color: [0.85, 0.35, 0.2, 1.0],
-                    ..MeshInstance3D::new(MeshPath::Builtin(BuiltinMesh::Capsule))
-                },
-            );
-            self.child(stand_in, model);
-        }
+        // The character faces +Z as glTF draws it; turned to face −Z
+        // within the model, as cameras and lights do, so the game turns the
+        // model by the world's convention.
+        let figure = self.model(
+            CHARACTER,
+            "Character",
+            Transform3D::default().with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
+        );
+        self.app.world.insert(figure, Animator::new(path(ANIMATOR)));
+        self.keep(figure);
+        self.child(figure, model);
         let feet = self.entity(
             FEET,
             Transform3D::from_translation(Vec3::new(0.0, -START[1], 0.0)),

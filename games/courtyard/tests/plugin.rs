@@ -12,7 +12,8 @@ use fanalor_core::game::library::GameLibrary;
 use fanalor_core::{App, Headless, WindowConfig};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
-use fanalor_scene::{Name, Transform3D};
+use fanalor_scene::animator::ParamValue;
+use fanalor_scene::{Animator, Name, Transform3D};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -34,6 +35,20 @@ fn named(world: &World, name: &str) -> Entity {
 
 fn at(session: &Headless, entity: Entity) -> Transform3D {
     *session.world().get::<Transform3D>(entity).expect("placed")
+}
+
+/// The speed the character's animator was last told, which its blend
+/// tree mixes idle, walk and run by.
+fn animated_speed(session: &Headless) -> f32 {
+    let world = session.world();
+    let character = named(world, "Character");
+    match world
+        .get::<Animator>(character)
+        .and_then(|animator| animator.parameter(courtyard::animate::SPEED))
+    {
+        Some(ParamValue::Float(speed)) => speed,
+        other => panic!("the character's animator has no speed: {other:?}"),
+    }
 }
 
 fn gems(session: &Headless) -> u32 {
@@ -68,6 +83,7 @@ fn the_editor_can_load_and_play_the_game() {
         "the input map binds move_forward"
     );
     session.step(240, FRAME);
+    let walking = animated_speed(&session);
     session.release("move_forward");
     let walked = at(&session, player).translation;
     let crate_to = at(&session, crate_1).translation;
@@ -76,6 +92,10 @@ fn the_editor_can_load_and_play_the_game() {
         "the character walked forward: {walked}"
     );
     assert_eq!(gems(&session), 1, "the gem in its way was taken");
+    assert!(
+        walking > 1.0,
+        "the blend tree was told the character walks: {walking} m/s"
+    );
     assert!(
         crate_to.z < crate_from.z - 0.5,
         "the crate was pushed: {crate_from} to {crate_to}"
@@ -108,7 +128,7 @@ fn the_editor_can_load_and_play_the_game() {
         "the character walked through the doorway: {through}"
     );
     eprintln!(
-        "walked {start} to {walked}; crate {crate_from} to {crate_to}; \
+        "walked {start} to {walked} (animated at {walking:.2} m/s); crate {crate_from} to {crate_to}; \
          door swung {swung:.1}°; through to {through}"
     );
 }

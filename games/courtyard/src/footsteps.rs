@@ -45,12 +45,11 @@ pub fn feet_of(world: &World, player: Entity) -> Option<Entity> {
         .find(|&child| world.get::<Name>(child).is_some_and(|n| n.as_str() == FEET))
 }
 
-/// Plays the footstep the `feet` entity's `AudioSource` names, at its
-/// volume and on its bus.
+/// Plays the footstep the `feet` entity's `AudioSource` names at the feet:
+/// its clip, volume, pitch and bus, heard over its range from where the
+/// feet are and following them while it sounds (`TickAudio::play_at`).
+/// Each step is a voice of its own, so a step's tail overlaps the next.
 ///
-/// Unpositioned for now — centred, at the source's volume — until the
-/// engine's positional one-shot ("play at an entity's place", built on
-/// another branch of stage 160) lands; this is the one call to switch.
 /// Feet with no source, or a clip not loaded (headless, or before the
 /// window), play nothing; a missing file was already said by the clip
 /// store.
@@ -61,18 +60,14 @@ pub fn play_footstep(tick: &mut Tick<'_>, feet: Entity) {
     let Some(clip) = source.clip_handle else {
         return;
     };
-    let volume = source.volume;
-    let pitch = source.pitch;
-    let bus = tick.audio.bus(&source.bus);
-    tick.audio.play_with(
-        clip,
-        PlayParams {
-            volume,
-            pitch,
-            bus,
-            ..PlayParams::default()
-        },
-    );
+    let range = source.range;
+    let params = PlayParams {
+        volume: source.volume,
+        pitch: source.pitch,
+        bus: tick.audio.bus(&source.bus),
+        ..PlayParams::default()
+    };
+    tick.audio.play_at(tick.world, feet, clip, range, params);
 }
 
 #[cfg(test)]
