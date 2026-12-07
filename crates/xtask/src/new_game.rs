@@ -10,36 +10,100 @@
 
 use std::path::{Path, PathBuf};
 
-/// The template's text files, and where each goes in the new crate.
-const TEMPLATE: [(&str, &str); 8] = [
+/// Which defaults a new game starts from: a 2D scene and a game moving a
+/// sprite, or a 3D scene and a game walking a character under a camera
+/// rig. Only the defaults: nothing in the game records which it was made
+/// with, so a 2D game may add 3D scenes and a 3D game 2D ones.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Dimension {
+    /// `cargo xtask new-game NAME`.
+    #[default]
+    D2,
+    /// `cargo xtask new-game NAME --3d`.
+    D3,
+}
+
+/// The template's text files both dimensions share, and where each goes in
+/// the new crate.
+const SHARED: [(&str, &str); 5] = [
     ("Cargo.toml", include_str!("../template/Cargo.toml.tpl")),
-    ("src/lib.rs", include_str!("../template/lib.rs.tpl")),
     ("src/main.rs", include_str!("../template/main.rs.tpl")),
-    ("tests/plugin.rs", include_str!("../template/plugin.rs.tpl")),
     ("tests/lobby.rs", include_str!("../template/lobby.rs.tpl")),
     ("build.ron", include_str!("../template/build.ron.tpl")),
     ("README.md", include_str!("../template/README.md.tpl")),
+];
+
+/// The 2D defaults: a game moving a sprite, its scene, and its test.
+const TEMPLATE_2D: [(&str, &str); 3] = [
+    ("src/lib.rs", include_str!("../template/lib.rs.tpl")),
+    ("tests/plugin.rs", include_str!("../template/plugin.rs.tpl")),
     (
         "assets/scenes/main.ron",
         include_str!("../template/main.ron.tpl"),
     ),
 ];
 
-/// The engine's own assets a game starts with: the input map, sorting
-/// layers and audio buses the loop reads by convention, the default font and
-/// its licence, a texture for the player, and the options and lobby
-/// screens (`fanalor_core::options`, `fanalor_core::lobby`) to open from a
-/// menu.
-const COPIED: [&str; 8] = [
-    "default.input.ron",
+/// The 3D defaults: a game walking a character where the camera looks, its
+/// scene and its test; the input map with the look actions, the render
+/// settings drawing bodies between their steps, and the editor opening in
+/// the 3D view.
+const TEMPLATE_3D: [(&str, &str); 6] = [
+    ("src/lib.rs", include_str!("../template/3d/lib.rs.tpl")),
+    (
+        "tests/plugin.rs",
+        include_str!("../template/3d/plugin.rs.tpl"),
+    ),
+    (
+        "assets/scenes/main.ron",
+        include_str!("../template/3d/main.ron.tpl"),
+    ),
+    (
+        "assets/default.input.ron",
+        include_str!("../template/3d/default.input.ron.tpl"),
+    ),
+    (
+        "assets/default.render.ron",
+        include_str!("../template/3d/default.render.ron.tpl"),
+    ),
+    ("editor.ron", include_str!("../template/3d/editor.ron.tpl")),
+];
+
+/// The engine's own assets every game starts with: the sorting layers and
+/// audio buses the loop reads by convention, the default font and its
+/// licence, and the options and lobby screens (`fanalor_core::options`,
+/// `fanalor_core::lobby`) to open from a menu.
+const COPIED: [&str; 6] = [
     "default.layers.ron",
     "default.buses.ron",
     "fonts/Ubuntu-Light.ttf",
     "fonts/UFL.txt",
-    "sprites/checker.png",
     "prefabs/options.prefab.ron",
     "prefabs/lobby.prefab.ron",
 ];
+
+/// The engine's assets a 2D game adds: its input map, and a texture for the
+/// player. (A 3D game's input map is the template's, with look actions.)
+const COPIED_2D: [&str; 2] = ["default.input.ron", "sprites/checker.png"];
+
+impl Dimension {
+    /// The text files a game of this dimension is made of.
+    fn files(self) -> impl Iterator<Item = (&'static str, &'static str)> {
+        let own: &[(&str, &str)] = match self {
+            Self::D2 => &TEMPLATE_2D,
+            Self::D3 => &TEMPLATE_3D,
+        };
+        SHARED.into_iter().chain(own.iter().copied())
+    }
+
+    /// The engine's assets copied into a game of this dimension.
+    fn copied(self) -> impl Iterator<Item = &'static str> {
+        let own: &[&str] = match self {
+            Self::D2 => &COPIED_2D,
+            Self::D3 => &[],
+        };
+        COPIED.into_iter().chain(own.iter().copied())
+    }
+}
 
 /// What a new game is called, three ways.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -116,19 +180,20 @@ fn escape(title: &str) -> String {
     title.replace('\\', "\\\\").replace('"', "\\\"")
 }
 
-/// Writes the game `names` describes into `workspace/games/<package>`, with
-/// the engine's starting assets copied from `workspace/assets`. Refuses a
-/// folder that is there already, rather than writing over a game.
-pub fn create(workspace: &Path, names: &Names) -> Result<PathBuf, String> {
+/// Writes the game `names` describes into `workspace/games/<package>`, from
+/// `dimension`'s defaults, with the engine's starting assets copied from
+/// `workspace/assets`. Refuses a folder that is there already, rather than
+/// writing over a game.
+pub fn create(workspace: &Path, names: &Names, dimension: Dimension) -> Result<PathBuf, String> {
     let dir = workspace.join("games").join(&names.package);
     if dir.exists() {
         return Err(format!("{} is there already", dir.display()));
     }
-    for (path, template) in TEMPLATE {
+    for (path, template) in dimension.files() {
         write(&dir.join(path), &names.fill(template))?;
     }
     let assets = workspace.join("assets");
-    for path in COPIED {
+    for path in dimension.copied() {
         let to = dir.join("assets").join(path);
         create_parent(&to)?;
         std::fs::copy(assets.join(path), &to)
