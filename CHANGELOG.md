@@ -278,7 +278,8 @@ stages land, for the 0.5 entry.
   client predicts only its own `CharacterBody3D` and interpolates the
   rest, holding replicated dynamic bodies kinematic. A lag-compensated
   tag (`E`) — a ray tested over the 3D colliders at the shooter's view
-  time — stuns a player for a moment. Interest at 14 m in space, and a
+  time — stuns a player for a moment, after every player's walk, so a
+  player tagged as it fires still reloads. Interest at 14 m in space, and a
   switchback tower whose top floor is out of it from the yard by height.
   Tested by a headless server and two clients over a 60 ms, jittered,
   5 % lossy link, and by the server process over UDP.

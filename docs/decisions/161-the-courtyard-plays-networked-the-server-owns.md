@@ -109,6 +109,13 @@ tagged player is moving again before the next tag can come.
   screen`, said in the prediction's first pass) name the same one.
 - `Player` carries `stunned` and `reload`: a stunned player asks for no
   ground speed, so it stands, and cannot tag.
+- **Every player walks, then the step's tags stun.** The walk is where a
+  player that fires starts its reload, and it reads `can_tag` from the
+  state before the step; stunning first would let a player tagged in the
+  step it fires skip its reload — both sides of a mutual tag would come
+  out of the stun ready to fire again. The client stuns nothing itself —
+  a stun comes in the server's snapshot — so its predicted walk reads the
+  same state the server's does.
 
 ## Interest by height
 
