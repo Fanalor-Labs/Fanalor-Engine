@@ -22,6 +22,11 @@ const NOT_THE_COMPONENT: &[(&str, &str)] = &[
         "crates/xtask/template/plugin.rs.tpl",
         r#"name.as_str() == "Player""#,
     ),
+    // The 3D template's test finds its player by its entity name too.
+    (
+        "crates/xtask/template/3d/plugin.rs.tpl",
+        r#"named(&session, "Player")"#,
+    ),
     // A new text's placeholder content.
     ("crates/fanalor-scene/src/text.rs", r#"content: "Text""#),
     // A field label in the atlas editor.
