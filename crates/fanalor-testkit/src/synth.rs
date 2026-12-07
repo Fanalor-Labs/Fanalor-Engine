@@ -1,14 +1,12 @@
 //! Sounds synthesized in code, the same bytes on every machine: a seeded
 //! noise source, a sine, and a mono 16-bit WAV writer — what the sample
-//! games' in-house sounds are made from ([`courtyard`]).
+//! games' in-house sounds are made from (`games/courtyard/tests/assets/`).
 //!
 //! **Only `+ − × ÷` and rounding**, all exact under IEEE 754, so a shipped
 //! file can be compared byte for byte with what the generator writes on
 //! any platform: `f64::sin` and `f64::exp` go to the platform's maths
 //! library, whose last bit differs between them. The sine here is a
 //! polynomial instead, good to 10⁻⁶.
-
-pub mod courtyard;
 
 /// A xorshift32 noise source: the same sequence from the same seed,
 /// everywhere.

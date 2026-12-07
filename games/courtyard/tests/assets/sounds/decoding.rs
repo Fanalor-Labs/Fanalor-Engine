@@ -1,43 +1,14 @@
-//! The courtyard sample's sounds (stage 160): the files shipped under
-//! `games/courtyard/assets/sounds/` are what `fanalor-testkit`'s
-//! generator writes, and they decode here into the clips they describe —
-//! a short mono thump and a two-second loop.
-//!
-//! `regenerate_the_courtyard_sounds` writes them and is `#[ignore]`d: a
-//! test run must not rewrite the tree.
+//! The shipped sounds decode through `fanalor-audio` into the clips they
+//! describe: a short mono thump and a two-second loop.
 
 use std::path::PathBuf;
 
 use fanalor_audio::decode::decode;
-use fanalor_testkit::synth::courtyard::{
-    footstep_wav, fountain_wav, FOOTSTEP_SAMPLES, FOUNTAIN_SAMPLES, RATE,
-};
+
+use super::{FOOTSTEP_SAMPLES, FOUNTAIN_SAMPLES, RATE};
 
 fn sounds_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../games/courtyard/assets/sounds")
-}
-
-#[test]
-#[ignore = "writes into the working tree; run with --ignored to regenerate"]
-fn regenerate_the_courtyard_sounds() {
-    let dir = sounds_dir();
-    std::fs::create_dir_all(&dir).expect("the folder is made");
-    std::fs::write(dir.join("footstep.wav"), footstep_wav()).expect("written");
-    std::fs::write(dir.join("fountain.wav"), fountain_wav()).expect("written");
-}
-
-#[test]
-fn the_shipped_sounds_are_what_the_generator_writes() {
-    for (name, generated) in [
-        ("footstep.wav", footstep_wav()),
-        ("fountain.wav", fountain_wav()),
-    ] {
-        let shipped = std::fs::read(sounds_dir().join(name)).expect("shipped");
-        assert!(
-            shipped == generated,
-            "{name} differs from its generator: run regenerate_the_courtyard_sounds"
-        );
-    }
+    crate::assets().join("sounds")
 }
 
 #[test]

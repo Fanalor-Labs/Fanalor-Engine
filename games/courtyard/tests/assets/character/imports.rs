@@ -1,27 +1,20 @@
-//! The courtyard sample's character (stage 160): the file shipped under
-//! `games/courtyard/assets/models/` is what `fanalor-testkit`'s generator
-//! writes, and it imports through the engine's model import — a skinned
-//! body on eleven joints, and `Idle`, `Walk` and `Run` as looping clips
-//! reached by `#Animation/Name`, walking and running at different
-//! cadences.
-//!
-//! `regenerate_the_courtyard_character` writes the model and its import
-//! settings and is `#[ignore]`d: a test run must not rewrite the tree.
-
-use std::path::PathBuf;
+//! The character as the engine reads it: the shipped file parses as a
+//! skinned body on eleven joints with `Idle`, `Walk` and `Run`, imports
+//! through the model import as one, and its clips loop — read by
+//! `#Animation/Name` — at the lengths the game counts its footfalls by,
+//! walking and running at different cadences.
 
 use fanalor_assets::fanalor_gltf::{self, Limits};
-use fanalor_assets::{AssetPath, ModelImport};
+use fanalor_assets::AssetPath;
 use fanalor_core::App;
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec3;
 use fanalor_scene::keyframes::{AnimationClip, AnimationClips, Property, Value};
 use fanalor_scene::{AnimationPlayer, Name, Skin3D, Transform3D};
-use fanalor_testkit::gltf::{
-    GltfBuilder, CHARACTER_HEIGHT, CHARACTER_WALK_SECONDS, IDLE_SECONDS, RUN_SECONDS,
-};
 
-const MODEL: &str = "models/character.gltf";
+use super::{CHARACTER_HEIGHT, IDLE_SECONDS, MODEL, RUN_SECONDS, WALK_SECONDS};
+use crate::assets;
+
 const JOINTS: [&str; 11] = [
     "Hips",
     "Spine",
@@ -36,48 +29,13 @@ const JOINTS: [&str; 11] = [
     "ShinR",
 ];
 
-fn assets_dir() -> PathBuf {
-    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../games/courtyard/assets")
-}
-
-fn character_gltf() -> String {
-    let mut builder = GltfBuilder::new();
-    builder.add_character();
-    builder.to_gltf()
-}
-
-/// Its import settings: the three clips loop (glTF says nothing of it).
-fn character_import() -> String {
-    let settings = ModelImport {
-        looping: ["Idle", "Walk", "Run"].map(String::from).into(),
-        ..ModelImport::default()
-    };
-    settings.file_text().expect("valid settings")
-}
-
 fn model() -> AssetPath {
     AssetPath::new(MODEL).expect("a valid path")
 }
 
 #[test]
-#[ignore = "writes into the working tree; run with --ignored to regenerate"]
-fn regenerate_the_courtyard_character() {
-    let assets = assets_dir();
-    std::fs::create_dir_all(assets.join("models")).expect("the folder is made");
-    std::fs::write(assets.join(MODEL), character_gltf()).expect("the model is written");
-    let settings = ModelImport::path_for(&model());
-    std::fs::write(assets.join(settings.as_str()), character_import())
-        .expect("the settings are written");
-}
-
-#[test]
-fn the_shipped_character_is_what_the_generator_writes() {
-    let shipped = std::fs::read_to_string(assets_dir().join(MODEL)).expect("shipped");
-    assert_eq!(
-        shipped,
-        character_gltf(),
-        "run regenerate_the_courtyard_character"
-    );
+fn the_shipped_character_reads_as_a_skinned_body_with_three_clips() {
+    let shipped = std::fs::read_to_string(assets().join(MODEL)).expect("shipped");
     assert!(
         (4 * 1024..64 * 1024).contains(&shipped.len()),
         "small: {} bytes",
@@ -103,14 +61,6 @@ fn the_shipped_character_is_what_the_generator_writes() {
             "every joint and the hips' height"
         );
     }
-
-    let settings = ModelImport::path_for(&model());
-    let shipped = std::fs::read_to_string(assets_dir().join(settings.as_str())).expect("shipped");
-    assert_eq!(
-        shipped,
-        character_import(),
-        "run regenerate_the_courtyard_character"
-    );
 }
 
 fn named(world: &World, name: &str) -> Vec<fanalor_ecs::Entity> {
@@ -123,7 +73,7 @@ fn named(world: &World, name: &str) -> Vec<fanalor_ecs::Entity> {
 
 #[test]
 fn the_character_imports_skinned_on_its_eleven_joints() {
-    let mut app = App::default().with_asset_root(assets_dir());
+    let mut app = App::default().with_asset_root(assets());
     let instance = app
         .spawn(&model(), Transform3D::default())
         .expect("the character spawns");
@@ -185,13 +135,13 @@ fn pitch(clip: &AnimationClip, joint: &str, time: f32) -> f32 {
 
 #[test]
 fn idle_walk_and_run_loop_at_their_cadences() {
-    let mut clips = AnimationClips::new(assets_dir());
+    let mut clips = AnimationClips::new(assets());
     let idle = clip(&mut clips, "Idle");
     let walk = clip(&mut clips, "Walk");
     let run = clip(&mut clips, "Run");
     for (clip, seconds, name) in [
         (&idle, IDLE_SECONDS, "Idle"),
-        (&walk, CHARACTER_WALK_SECONDS, "Walk"),
+        (&walk, WALK_SECONDS, "Walk"),
         (&run, RUN_SECONDS, "Run"),
     ] {
         assert!(!clip.is_empty(), "{name} is read");

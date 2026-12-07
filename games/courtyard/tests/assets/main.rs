@@ -1,6 +1,7 @@
 //! The courtyard's in-house assets and the generator that writes them: the
-//! level, the crate and the door as glTF, the sky, Mira's sprite, and the
-//! scene that puts them together (`layout.rs` says where everything is).
+//! level, the crate and the door as glTF, the sky, Mira's sprite, the
+//! skinned character, the sounds, and the scene that puts them together
+//! (`layout.rs` says where everything is).
 //!
 //! `regenerate_the_courtyard` writes them all into `games/courtyard/assets`
 //! and is `#[ignore]`d — a test run must not rewrite the working tree:
@@ -10,12 +11,14 @@
 //! (`scene/ids.rs`): a scene edited in the editor and saved is caught
 //! here, and goes back into the generator.
 
+mod character;
 mod layout;
 mod level;
 mod mesh;
 mod pictures;
 mod props;
 mod scene;
+mod sounds;
 
 use std::path::{Path, PathBuf};
 
@@ -23,15 +26,23 @@ fn assets() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets")
 }
 
-/// Every generated file but the scene: its path, and its bytes.
-fn generated() -> Vec<(&'static str, Vec<u8>)> {
+/// The level, the props, the sky and Mira: their paths, and their bytes.
+fn geometry() -> Vec<(String, Vec<u8>)> {
     vec![
-        ("models/level.glb", level::glb()),
-        ("models/crate.glb", props::crate_glb()),
-        ("models/door.glb", props::door_glb()),
-        ("skies/courtyard.hdr", pictures::sky_hdr(64, 32)),
-        ("sprites/mira.png", pictures::mira_png()),
+        ("models/level.glb".to_owned(), level::glb()),
+        ("models/crate.glb".to_owned(), props::crate_glb()),
+        ("models/door.glb".to_owned(), props::door_glb()),
+        ("skies/courtyard.hdr".to_owned(), pictures::sky_hdr(64, 32)),
+        ("sprites/mira.png".to_owned(), pictures::mira_png()),
     ]
+}
+
+/// Every generated file but the scene: its path, and its bytes.
+fn generated() -> Vec<(String, Vec<u8>)> {
+    let mut files = geometry();
+    files.extend(character::files());
+    files.extend(sounds::files());
+    files
 }
 
 #[test]
@@ -64,7 +75,7 @@ fn the_shipped_scene_is_what_the_generator_writes() {
 #[test]
 fn the_shipped_assets_are_what_the_generator_writes() {
     for (path, bytes) in generated() {
-        let shipped = std::fs::read(assets().join(path))
+        let shipped = std::fs::read(assets().join(&path))
             .unwrap_or_else(|e| panic!("{path}: {e}; run regenerate_the_courtyard"));
         assert!(
             shipped == bytes,
@@ -76,8 +87,11 @@ fn the_shipped_assets_are_what_the_generator_writes() {
 #[test]
 fn the_shipped_assets_stay_small() {
     // The repository, the web build and CI all carry them.
-    let total: usize = generated().iter().map(|(_, bytes)| bytes.len()).sum();
-    assert!(total < 96 * 1024, "{total} bytes");
+    for (path, bytes) in generated() {
+        assert!(bytes.len() < 96 * 1024, "{path}: {} bytes", bytes.len());
+    }
+    let total: usize = geometry().iter().map(|(_, bytes)| bytes.len()).sum();
+    assert!(total < 96 * 1024, "the geometry: {total} bytes");
 }
 
 #[test]

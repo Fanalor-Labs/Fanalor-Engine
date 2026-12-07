@@ -1,10 +1,10 @@
 //! The character's three clips: every joint's turn at each key, and the
 //! clip written into the document.
 
-use super::super::GltfBuilder;
-use super::{CHARACTER_WALK_SECONDS, RUN_SECONDS};
-use super::{IDLE_SECONDS, JOINTS};
-use crate::synth::sine;
+use fanalor_testkit::gltf::GltfBuilder;
+use fanalor_testkit::synth::sine;
+
+use super::{IDLE_SECONDS, JOINTS, RUN_SECONDS, WALK_SECONDS};
 
 /// A turn of one joint in a clip: about which axis, and by how many
 /// degrees at each of the clip's keys.
@@ -51,7 +51,7 @@ pub(super) const CLIPS: [ClipSpec; 3] = [
     },
     ClipSpec {
         name: "Walk",
-        times: &[0.0, 0.25, 0.5, 0.75, CHARACTER_WALK_SECONDS],
+        times: &[0.0, 0.25, 0.5, 0.75, WALK_SECONDS],
         hips_height: &[0.93, 0.95, 0.93, 0.95, 0.93],
         tracks: [
             (0, Axis::X, &[0.0, 0.0, 0.0, 0.0, 0.0]),
@@ -87,39 +87,37 @@ pub(super) const CLIPS: [ClipSpec; 3] = [
     },
 ];
 
-impl GltfBuilder {
-    /// One clip: a sampler per joint's rotation and one for the hips'
-    /// translation, all on the clip's one set of key times.
-    pub(super) fn add_clip(&mut self, clip: &ClipSpec, joints: &[usize]) -> usize {
-        let times = self.add_scalars(clip.times);
-        let mut samplers = Vec::new();
-        let mut channels = Vec::new();
-        for &(joint, axis, degrees) in &clip.tracks {
-            let turns: Vec<[f32; 4]> = degrees.iter().map(|&d| turn(axis, d)).collect();
-            let values = self.add_vec4(&turns);
-            channels.push(format!(
-                r#"{{"sampler":{},"target":{{"node":{},"path":"rotation"}}}}"#,
-                samplers.len(),
-                joints[joint]
-            ));
-            samplers.push(format!(r#"{{"input":{times},"output":{values}}}"#));
-        }
-        let [x, _, z] = JOINTS[0].2;
-        let heights: Vec<[f32; 3]> = clip.hips_height.iter().map(|&y| [x, y, z]).collect();
-        let values = self.add_vec3(&heights);
+/// One clip added to `builder`: a sampler per joint's rotation and one for
+/// the hips' translation, all on the clip's one set of key times.
+pub(super) fn add_clip(builder: &mut GltfBuilder, clip: &ClipSpec, joints: &[usize]) -> usize {
+    let times = builder.add_scalars(clip.times);
+    let mut samplers = Vec::new();
+    let mut channels = Vec::new();
+    for &(joint, axis, degrees) in &clip.tracks {
+        let turns: Vec<[f32; 4]> = degrees.iter().map(|&d| turn(axis, d)).collect();
+        let values = builder.add_vec4(&turns);
         channels.push(format!(
-            r#"{{"sampler":{},"target":{{"node":{},"path":"translation"}}}}"#,
+            r#"{{"sampler":{},"target":{{"node":{},"path":"rotation"}}}}"#,
             samplers.len(),
-            joints[0]
+            joints[joint]
         ));
         samplers.push(format!(r#"{{"input":{times},"output":{values}}}"#));
-        self.add_animation_json(format!(
-            r#"{{"name":"{}","samplers":[{}],"channels":[{}]}}"#,
-            clip.name,
-            samplers.join(","),
-            channels.join(",")
-        ))
     }
+    let [x, _, z] = JOINTS[0].2;
+    let heights: Vec<[f32; 3]> = clip.hips_height.iter().map(|&y| [x, y, z]).collect();
+    let values = builder.add_vec3(&heights);
+    channels.push(format!(
+        r#"{{"sampler":{},"target":{{"node":{},"path":"translation"}}}}"#,
+        samplers.len(),
+        joints[0]
+    ));
+    samplers.push(format!(r#"{{"input":{times},"output":{values}}}"#));
+    builder.add_animation_json(format!(
+        r#"{{"name":"{}","samplers":[{}],"channels":[{}]}}"#,
+        clip.name,
+        samplers.join(","),
+        channels.join(",")
+    ))
 }
 
 /// A turn of `degrees` about `axis` as a unit quaternion `[x, y, z, w]`,

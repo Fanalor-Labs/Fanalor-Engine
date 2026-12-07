@@ -33,11 +33,13 @@ What shows what:
 - **The minimap** is a top-down orthographic `Camera3D` drawing into a
   render texture the HUD shows; **the TV** is a `Camera2D` drawing a 2D
   scene (`src/tv.rs`) into a render texture on a 3D plane.
-- **Sounds**: footsteps each stride from the player's `Feet`
-  (`src/footsteps.rs`), and the fountain's looping `AudioSource`.
+- **Sounds**: a footstep each footfall of the walk or run the character
+  plays, from the player's `Feet` (`src/footsteps.rs`), and the fountain's
+  looping `AudioSource`.
 - **The look**: a directional sun with shadows, an HDR panorama sky lighting
   the ambient, MSAA and pose interpolation (`default.render.ron`).
 
-Every asset is CC0 and made in this repository: `tests/assets/` generates
-the level, the props, the sky, Mira and the scene itself, and checks the
-shipped files are what it writes (`assets/LICENSE.md`).
+Every asset but the font is CC0 and made in this repository:
+`tests/assets/` generates the level, the props, the sky, Mira, the
+character, the sounds and the scene itself, and checks the shipped files
+are what it writes, byte for byte (`assets/LICENSE.md`).

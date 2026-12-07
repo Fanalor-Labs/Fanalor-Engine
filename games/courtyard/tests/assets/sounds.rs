@@ -1,8 +1,18 @@
-//! The courtyard sample's sounds, made here and committed under
-//! `games/courtyard/assets/sounds/`: CC0 by construction, since nothing
-//! but this code went into them.
+//! The courtyard's sounds, made here from `fanalor-testkit`'s synthesis
+//! and committed under `assets/sounds/`: CC0 by construction, since
+//! nothing but this code went into them.
 
-use super::{normalized, sine, wav_mono16, Noise};
+use fanalor_testkit::synth::{normalized, sine, wav_mono16, Noise};
+
+mod decoding;
+
+/// The sounds' paths, under the asset root, and their bytes.
+pub fn files() -> Vec<(String, Vec<u8>)> {
+    vec![
+        ("sounds/footstep.wav".to_owned(), footstep_wav()),
+        ("sounds/fountain.wav".to_owned(), fountain_wav()),
+    ]
+}
 
 /// The rate both sounds are written at: plenty for a thump and a splash,
 /// half the bytes of 44.1 kHz.
