@@ -232,7 +232,8 @@ jobs:
         run: xvfb-run -a cargo test -p fanalor-editor --test prefab_variant -- --ignored
 
       # A game made from the template builds natively, lints clean, and its
-      # library loads and plays as the editor loads it (its tests/plugin.rs).
+      # library loads and plays as the editor loads it (its tests/plugin.rs);
+      # the --3d one walks its character where its camera looks (stage 159).
       # Linux only, like the lints: the template is the same on both.
       - name: A generated game
         if: runner.os == 'Linux'
@@ -240,6 +241,9 @@ jobs:
           cargo xtask new-game ci-game
           cargo test -p ci-game
           cargo clippy -p ci-game --all-targets -- -D warnings
+          cargo xtask new-game ci-game-3d --3d
+          cargo test -p ci-game-3d
+          cargo clippy -p ci-game-3d --all-targets -- -D warnings
 
   # Stage 148's gate
   # (docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md),

@@ -32,10 +32,13 @@ Tasks:
   pack [--manifest FILE] [--out FILE]
         Write the manifest and its assets as the one file a web build
         fetches (default: build.ron, dist/<name>-web/game.pak)
-  new-game NAME [--title TITLE]
+  new-game NAME [--title TITLE] [--3d]
         Make games/NAME: a game crate the editor loads and plays, with its
         build.ron, a first scene and a test that loads it as the editor
-        does
+        does. With --3d, the first scene is 3D: a character walked where a
+        following camera looks, mouse and stick look, a sun with shadows,
+        a sky and crates. Only the defaults differ: either game can add
+        scenes of the other dimension
   pack-atlas FOLDER [--out FILE.atlas.ron] [--padding N] [--extrude N]
              [--trim] [--max-size N] [--root DIR]
         Pack every PNG under FOLDER into one sheet and the .atlas.ron
@@ -116,9 +119,11 @@ fn dist_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
 fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut name = None;
     let mut title = None;
+    let mut dimension = new_game::Dimension::D2;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--title" => title = Some(args.next().ok_or("`--title` needs a value")?),
+            "--3d" => dimension = new_game::Dimension::D3,
             other if other.starts_with("--") => {
                 return Err(format!("unknown option `{other}`\n\n{USAGE}"))
             }
@@ -128,7 +133,7 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     }
     let name = name.ok_or(format!("new-game needs a name\n\n{USAGE}"))?;
     let names = new_game::Names::new(&name, title.as_deref())?;
-    let dir = new_game::create(&workspace_root(), &names)?;
+    let dir = new_game::create(&workspace_root(), &names, dimension)?;
     // Best effort: a template filled in with a long name may want rewrapping.
     let _ = std::process::Command::new("cargo")
         .args(["fmt", "--package", &names.package])

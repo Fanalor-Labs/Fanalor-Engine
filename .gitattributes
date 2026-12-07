@@ -11,6 +11,12 @@
 # Radiance panoramas are binary: never touch their line endings.
 *.hdr binary
 
+# `new-game`'s templates are written into a game as they are, and the 2D
+# game's files are pinned by digest (`the_2d_template_is_0_4_s_with_132_s_renames`):
+# LF everywhere, the Rust, TOML and Markdown ones too. (All text: no binary
+# lives in the template.)
+crates/xtask/template/** text eol=lf
+
 # Synthesized sounds are compared byte for byte with what their generator
 # writes (`the_shipped_sounds_are_what_the_generator_writes`): binary.
 *.wav binary
