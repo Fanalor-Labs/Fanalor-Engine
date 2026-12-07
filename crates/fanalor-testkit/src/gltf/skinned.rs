@@ -99,7 +99,7 @@ fn identity() -> [f32; 16] {
 }
 
 /// A translation as a column-major 4×4.
-fn translation(t: [f32; 3]) -> [f32; 16] {
+pub(super) fn translation(t: [f32; 3]) -> [f32; 16] {
     let mut m = [0.0; 16];
     m[0] = 1.0;
     m[5] = 1.0;

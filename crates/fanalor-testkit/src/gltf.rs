@@ -7,9 +7,13 @@
 //! no valid document would (an accessor past its buffer, a required
 //! extension nobody reads).
 
+mod character;
 mod skinned;
 mod write;
 
+pub use character::{
+    Character, CHARACTER_HEIGHT, CHARACTER_WALK_SECONDS, IDLE_SECONDS, RUN_SECONDS,
+};
 pub use skinned::{Walker, WALK_SECONDS};
 
 /// A glTF document under construction. Every `add_*` returns the index
