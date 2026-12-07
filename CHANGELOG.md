@@ -598,6 +598,11 @@ stages land, for the 0.5 entry.
 ### Fixed
 - The web player focuses its canvas on a click, and the arrow keys and
   Space no longer scroll the page around it.
+- A client's interpolation clock no longer runs past the newest snapshot
+  it holds when the server stalls or falls behind real time. It drew
+  nothing there, and the view time its inputs carried named a tick the
+  server had not reached, so lag compensation tested those shots at the
+  present, unrewound (the arena match test's rare "rewound 0.0 ticks").
 
 Found by a pass on Windows with a real GPU (stage 131a):
 - A process opening wgpu devices from several threads could deadlock in

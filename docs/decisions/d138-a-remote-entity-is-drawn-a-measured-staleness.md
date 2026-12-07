@@ -27,7 +27,14 @@ not opt in are applied as they arrive.
   land, not where the last one did — the first version ran a frame
   ahead), so a change in the link is a change of pace, not a skip. Only a
   gap over a quarter second (the first snapshot, a stall) snaps. Past the
-  newest sample it holds rather than extrapolates.
+  newest sample it holds rather than extrapolates — and the moment itself
+  never runs past the newest snapshot in hand. The target is always an
+  interval behind it, but a pace that may slow only to 90 % outran a target
+  that stood still (a server stalled for a tenth of a second put it four
+  ticks past) or crawled (a server at three quarters of real time, fourteen):
+  nothing was drawn there, and the view time each input reports for lag
+  compensation (stage 128) claimed a moment the server had not reached, so
+  the shot was tested at the present. Through a stall it waits there.
 - **Resting entities**: a snapshot that held everything due (`complete`)
   is a sample for every entity it left out — unchanged at its tick — so an
   entity that rests and then moves is drawn moving from where it rested,
@@ -44,6 +51,7 @@ delay above it, no frame moving more than 1.12 server steps or less than
 half of one (no jump, no stall), every point on the chord of server
 positions at most five ticks apart. Unit tests of `Timeline` (the delay
 grows with jitter delivered through a sequenced channel; a link 100 ms
-slower is caught up at a pace within 10 %), of the samples (between two;
+slower is caught up at a pace within 10 %; a stall and a server slower than
+the clock never drawn past the newest snapshot), of the samples (between two;
 a held value is a sample) and of `Interpolate` (equal ends exact; the
 short way round).

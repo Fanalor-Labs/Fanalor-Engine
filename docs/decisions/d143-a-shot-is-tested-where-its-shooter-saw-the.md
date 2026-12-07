@@ -24,7 +24,9 @@ shot and tests each shot there.
 - **The view time travels with each input** (`ViewTime`: the server tick
   and 256ths of the next, a few bytes; `ReplicationClient::queue_input`
   takes it from the `Timeline`'s drawn moment when the input is made —
-  the frame the player was looking at). Per input, not per message or from
+  the frame the player was looking at; never past the newest snapshot the
+  client holds, so an honest client never claims a tick the server has not
+  reached, d138). Per input, not per message or from
   an RTT estimate: the server's input queue keeps each input's moment and
   `ReplicationServer::view_time(peer)` is the one of the input this step
   simulates. Valve computes the target from `cl_interp` and the latency
