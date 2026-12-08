@@ -42,7 +42,8 @@ impl FanalorMcp {
                 + Self::asset_router()
                 + Self::run_router()
                 + Self::project_router()
-                + Self::editor_router(),
+                + Self::editor_router()
+                + Self::editor_view_router(),
         }
     }
 
