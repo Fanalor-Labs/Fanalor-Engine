@@ -5,7 +5,8 @@
 //! pointer — and egui counts it as a double-click there: a model was
 //! instantiated, a scene opened, a prefab entered, by a double-click on a
 //! folder. A double-click acts only when both its presses landed on the
-//! listing shown now.
+//! listing shown now — and a click that is the second of a double-click
+//! split so does not open the folder it landed on either.
 
 /// The listing's changes, and the one each of the pointer's last two
 /// presses landed on.
@@ -33,6 +34,14 @@ impl Presses {
     pub(super) fn one_gesture(&self) -> bool {
         self.at == [self.moves, self.moves]
     }
+
+    /// Whether a click now acts — opens a folder. egui reports the second
+    /// press of a double-click as a click too: one on the listing the first
+    /// press opened lands on whatever folder took its place, and opening
+    /// that would take a double-click on a folder two folders deep.
+    pub(super) fn click_holds(&self, double_clicked: bool) -> bool {
+        !double_clicked || self.one_gesture()
+    }
 }
 
 #[cfg(test)]
@@ -56,5 +65,19 @@ mod tests {
         presses.pressed();
         presses.pressed();
         assert!(presses.one_gesture());
+    }
+
+    #[test]
+    fn the_second_click_of_a_double_click_on_a_folder_opens_nothing() {
+        let mut presses = Presses::default();
+        presses.pressed();
+        assert!(presses.click_holds(false), "a single click opens");
+        // It opened a folder; the second press lands in it.
+        presses.moved();
+        presses.pressed();
+        assert!(!presses.click_holds(true), "not the folder under it");
+        // A plain click in the new listing opens again.
+        presses.pressed();
+        assert!(presses.click_holds(false));
     }
 }

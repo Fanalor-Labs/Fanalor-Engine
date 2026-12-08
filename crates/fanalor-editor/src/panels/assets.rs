@@ -100,6 +100,12 @@ impl AssetBrowser {
         self.presses.one_gesture()
     }
 
+    /// Whether a click on a folder opens it: not the second click of a
+    /// double-click that opened the folder before it.
+    fn click_holds(&self, double_clicked: bool) -> bool {
+        self.presses.click_holds(double_clicked)
+    }
+
     /// Puts `text` in the search box, as typing it does.
     pub(crate) fn set_search(&mut self, text: &str) {
         text.clone_into(&mut self.search);

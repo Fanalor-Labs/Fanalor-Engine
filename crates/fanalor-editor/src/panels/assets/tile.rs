@@ -27,7 +27,7 @@ pub(super) fn tile(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
     match entry.kind {
         EntryKind::Directory => {
             paint_block(ui, rect, ui.visuals().widgets.inactive.bg_fill);
-            if response.clicked() {
+            if response.clicked() && editor.assets.click_holds(response.double_clicked()) {
                 editor.assets.go(Some(entry.path.clone()));
             }
             // The texture packer, on the folder of loose sprites it packs.
