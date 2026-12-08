@@ -36,6 +36,10 @@ impl Dropped3D {
     /// not place.
     pub fn of(path: &AssetPath) -> Option<Self> {
         let name = path.as_str();
+        // A `.ron` as a scene is, but it goes on a field.
+        if fanalor_assets::material::is_material(name) {
+            return None;
+        }
         if fanalor_assets::watch::is_scene(name) {
             return Some(Self::Prefab(path.clone()));
         }
@@ -215,6 +219,7 @@ mod tests {
             "sfx/jump.ogg",
             "anim/walk.anim.ron",
             "x.atlas.ron",
+            "flash.material.ron",
         ] {
             assert_eq!(Dropped3D::of(&path(refused)), None, "{refused}");
         }
