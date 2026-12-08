@@ -289,7 +289,11 @@ miss)` when the target has run on since.
 the real distance, and a client keeps what it is sent until it is 10 %
 further (15.4 m). Its tower's top floor is 16.2 m up, so a player up
 there is out of interest of the yard below by height alone, gone from the
-others' worlds, and back as it comes down the stairs.
+others' worlds, and back as it comes down the stairs. What is part of
+the level stays: the crates and the door are
+`Replicated::default().always_relevant()`, as the gems are. Out of
+interest a client takes an entity out of its world, and a door taken out
+leaves its doorway open.
 
 Players are spawned per peer from a prefab
 (`prefabs/player.prefab.ron`) the server and every client spawn alike;

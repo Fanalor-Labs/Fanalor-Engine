@@ -1,8 +1,8 @@
 //! The courtyard networked: a dedicated server and two clients in one
 //! process, over a link that waits 60 ms, jitters and loses one datagram
 //! in twenty (`support/netplay.rs`). The lobby readies and starts the
-//! match, each player's model under it on every client; a crate one
-//! player pushes is where the server put it on both
+//! match, each player's model under it and the door and crates there on
+//! every client; a crate one player pushes is where the server put it on both
 //! clients; a gem a client's player walks through is not taken until the
 //! server takes it; and a player out of reach — on the tower's top floor, over
 //! the other's head — is gone from the other's world and back as it comes
@@ -65,6 +65,18 @@ fn the_lobby_readies_both_players_and_starts_the_match() {
                 let link = client.world().get::<fanalor_scene::Parent>(part);
                 assert_eq!(link.map(|l| l.id), id, "client {i}: {peer}'s part {part:?}");
             }
+        }
+    }
+    // The level's bodies are on every client however far: the door is
+    // 21 m from the spawn, past the interest radius, and was taken out of
+    // a client's world there (stage 162), its doorway standing open.
+    for (i, client) in game.clients.iter().enumerate() {
+        for name in ["Door", "Crate 1", "Crate 2", "Crate 3"] {
+            let there = client
+                .world()
+                .query::<fanalor_scene::Name>()
+                .any(|(_, n)| n.as_str() == name);
+            assert!(there, "client {i} has no {name}");
         }
     }
     let server = game.server.net().lobby().expect("the server's lobby");

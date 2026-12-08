@@ -1,8 +1,12 @@
 //! What the players move or take: the crates, the door on its hinge,
 //! the gems. Each replicated: the server's physics moves the crates and
-//! the door, and its rules take the gems; every client is sent them. The
-//! gems wherever a player is — there are four, and the HUD counts them —
-//! the crates and the door within its interest.
+//! the door, and its rules take the gems; every client is sent them
+//! wherever its player is. The gems because there are four and the HUD
+//! counts them; the crates and the door because they are part of the
+//! level — out of interest a client took them out of its world, and the
+//! doorway stood open from the spawn, 21 m away (stage 162). Five bodies
+//! that sleep most of the time cost next to nothing to send; interest
+//! still leaves the other players out.
 
 use courtyard::Gem;
 use fanalor_assets::{BuiltinMesh, MeshPath};
@@ -27,7 +31,9 @@ impl Build<'_> {
             self.app
                 .world
                 .insert(root, Collider3D::cuboid(Vec3::splat(0.5)));
-            self.app.world.insert(root, Replicated::default());
+            self.app
+                .world
+                .insert(root, Replicated::default().always_relevant());
             self.keep(root);
         }
     }
@@ -74,7 +80,7 @@ impl Build<'_> {
                 ..Joint3D::default()
             },
         );
-        world.insert(root, Replicated::default());
+        world.insert(root, Replicated::default().always_relevant());
         self.keep(root);
     }
 
