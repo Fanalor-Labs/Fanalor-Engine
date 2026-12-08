@@ -56,15 +56,16 @@ fn walk(root: &Path, relative: &Path, found: &mut Vec<PathBuf>) -> io::Result<()
 /// Readies `dir` to receive a build: creates it, or empties one that a
 /// previous build made.
 ///
-/// A directory is only emptied if it is empty already or holds a build
-/// manifest — the mark a previous `dist` left. Anything else is refused: a
-/// mistyped `--out` must not delete someone's documents.
+/// A directory is only emptied if it holds no file at all (folders with
+/// nothing in them, as a CI cache that keeps directories but drops files
+/// leaves a previous build) or holds a build manifest — the mark a
+/// previous `dist` left. Anything else is refused: a mistyped `--out` must
+/// not delete someone's documents.
 pub fn prepare_build_dir(dir: &Path, marker: &str) -> io::Result<()> {
     if !dir.exists() {
         return std::fs::create_dir_all(dir);
     }
-    let is_empty = std::fs::read_dir(dir)?.next().is_none();
-    if !is_empty && !dir.join(marker).is_file() {
+    if !holds_no_file(dir)? && !dir.join(marker).is_file() {
         return Err(io::Error::new(
             io::ErrorKind::AlreadyExists,
             format!(
@@ -76,6 +77,20 @@ pub fn prepare_build_dir(dir: &Path, marker: &str) -> io::Result<()> {
     }
     std::fs::remove_dir_all(dir)?;
     std::fs::create_dir_all(dir)
+}
+
+/// Whether `dir` and every folder under it hold nothing but folders: so
+/// emptying it deletes no file. A link of any kind counts as a file, and
+/// is not followed.
+fn holds_no_file(dir: &Path) -> io::Result<bool> {
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        let kind = entry.file_type()?;
+        if !kind.is_dir() || !holds_no_file(&entry.path())? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 #[cfg(test)]
@@ -147,5 +162,31 @@ mod tests {
 
         assert!(prepare_build_dir(&dir, "build.ron").is_err());
         assert!(dir.join("thesis.docx").exists(), "untouched");
+    }
+
+    #[test]
+    fn a_previous_build_stripped_of_its_files_is_emptied() {
+        // What a CI cache that keeps folders but drops files leaves of a
+        // server build: its asset folders, nothing in them, no manifest.
+        let scratch = scratch();
+        let dir = scratch.join("Game-server");
+        std::fs::create_dir_all(dir.join("assets/sprites")).expect("dirs");
+        std::fs::create_dir_all(dir.join("assets/sounds")).expect("dirs");
+
+        prepare_build_dir(&dir, "build.ron").expect("empties");
+
+        assert!(dir.is_dir());
+        assert!(!dir.join("assets").exists());
+    }
+
+    #[test]
+    fn a_file_deep_in_folders_still_refuses() {
+        let scratch = scratch();
+        let dir = scratch.join("Documents");
+        std::fs::create_dir_all(dir.join("2026/drafts")).expect("dirs");
+        std::fs::write(dir.join("2026/drafts/thesis.docx"), "work").expect("file");
+
+        assert!(prepare_build_dir(&dir, "build.ron").is_err());
+        assert!(dir.join("2026/drafts/thesis.docx").exists(), "untouched");
     }
 }

@@ -5,6 +5,8 @@
 // transition crossfades (`duration`, seconds): leaving the ground quickly,
 // landing more slowly. Over all of it, the `impact` layer adds a squash
 // each time the game triggers `landed`, then goes back to playing nothing.
+// The clips animate the character's `Look` child, never its body, so its
+// collider keeps one size.
 (
     parameters: [
         (name: "speed", value: Float(0.0)),

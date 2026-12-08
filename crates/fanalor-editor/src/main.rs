@@ -71,6 +71,7 @@ fn main() {
     });
 
     let mut editor = Editor::default();
+    let mut asset_root = None;
     // A game's own manifest brings its own assets: its scenes, its input
     // map, its sprites are under the folder it names.
     if let Some(manifest) = args
@@ -79,7 +80,10 @@ fn main() {
         .filter(|p| p.extension().is_some_and(|e| e == "ron"))
     {
         match game::project_assets(manifest) {
-            Ok(root) => app = app.with_asset_root(root),
+            Ok(root) => {
+                asset_root = Some(root.clone());
+                app = app.with_asset_root(root);
+            }
             Err(problem) => log::error!("{problem}"),
         }
     }
@@ -88,13 +92,17 @@ fn main() {
     if let Some(path) = args.game {
         editor.game = game::GameHost::at(path);
     }
+    let asset_root = asset_root.unwrap_or_else(fanalor_assets::default_root);
     match args.scene {
         // Opened on the first frame: opening needs the frame's stores.
         Some(scene) => editor.dialogs.open_at_start(scene),
         // Something to look at on the first run, before anything has been
         // opened. It names the checker this repository ships, so the texture
         // path — and hot reload over it — is visible without opening a scene.
-        None => spawn_demo_scene(&mut app),
+        None if shows_demo(&asset_root) => spawn_demo_scene(&mut app),
+        // A game's own project has no checker: three missing textures in
+        // the 2D view would greet a 3D game. An empty scene in its own view.
+        None => editor.dialogs.start_empty(),
     }
     // `--bridge [port]`: let `fanalor-mcp` drive this editor, on this
     // machine only. Off unless asked for.
@@ -156,6 +164,12 @@ impl Args {
     }
 }
 
+/// Whether the editor starts on the demo scene over `asset_root`: only
+/// where the checker it names is.
+fn shows_demo(asset_root: &std::path::Path) -> bool {
+    asset_root.join(CHECKER).is_file()
+}
+
 fn spawn_demo_scene(app: &mut App) {
     let palette = [
         ([1.0, 0.35, 0.35, 1.0], Vec2::new(-0.6, 0.0), 0.0),
@@ -207,5 +221,13 @@ mod tests {
         assert_eq!(game.game, Some("target/debug/libgame.so".into()));
         assert!(game.scene.is_some());
         assert_eq!(parse("--game"), None, "the flag needs its path");
+    }
+
+    #[test]
+    fn the_demo_is_shown_only_where_its_checker_is() {
+        let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        assert!(shows_demo(&engine), "this repository's assets");
+        let game = fanalor_testkit::Scratch::new("fanalor-editor-demo-test");
+        assert!(!shows_demo(&game), "a game's own: an empty scene instead");
     }
 }

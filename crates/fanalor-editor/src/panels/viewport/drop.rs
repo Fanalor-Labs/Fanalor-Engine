@@ -60,6 +60,23 @@ pub(super) fn drop_asset(
         return;
     }
 
+    // A model is 3D, and a material goes on a sprite's or a mesh's field:
+    // neither is a thing the 2D view can place.
+    if fanalor_assets::watch::is_model(path.as_str()) {
+        log::info!(
+            "{} is a 3D model: drop it into the 3D view, or double-click it to place it at the origin",
+            path.as_str()
+        );
+        return;
+    }
+    if fanalor_assets::material::is_material(path.as_str()) {
+        log::info!(
+            "{} is a material: drop it on a sprite's or a mesh's material field",
+            path.as_str()
+        );
+        return;
+    }
+
     // A scene is a prefab: the drop spawns a copy of everything in it.
     if fanalor_assets::watch::is_scene(path.as_str()) {
         spawn::record_all(editor, frame, "Add prefab", |frame, registry| {

@@ -4,7 +4,7 @@ use fanalor_assets::browse::Entry;
 use fanalor_core::egui::{self, Color32, Rect, Ui};
 use fanalor_core::UiFrame;
 
-use super::{paint_block, picture};
+use super::{drag_source, paint_block, picture};
 use crate::editor::Editor;
 
 /// The model lit and framed whole, drawn offscreen once and again only
@@ -12,8 +12,9 @@ use crate::editor::Editor;
 /// asset root's materials are known or for the frame it is first drawn.
 ///
 /// Double-clicked, or Instantiate in its menu, it is placed at the world
-/// origin as a prefab instance of the file, one undo entry. Not dragged:
-/// a drop onto a surface under the cursor is stage 146's.
+/// origin as a prefab instance of the file, one undo entry; dragged into
+/// the 3D view, it lands on the surface under the pointer
+/// (`view3d/drop.rs`).
 pub(super) fn tile(
     editor: &mut Editor,
     ui: &mut Ui,
@@ -39,7 +40,7 @@ pub(super) fn tile(
                 Color32::WHITE,
             );
         }
-        // Not `badge_tile`, which arms a drag: a model has no drop yet.
+        // Not `badge_tile`: the badge is drawn here, the drag armed below.
         None => {
             paint_block(ui, rect, ui.visuals().widgets.active.bg_fill);
             ui.painter().text(
@@ -52,7 +53,9 @@ pub(super) fn tile(
         }
     }
 
-    if response.double_clicked() {
+    // Into the 3D view, as a prefab drops; the 2D view refuses it.
+    drag_source(ui, entry, response);
+    if super::double_clicked(editor, response) {
         instantiate(editor, frame, entry);
     }
     response.context_menu(|ui| {

@@ -208,6 +208,9 @@ impl App {
         } else {
             None
         };
+        // The game view names itself again this frame, or the pointer is
+        // egui's alone.
+        self.game_pointer.begin_frame();
         let mut frame = UiFrame {
             world: &mut self.world,
             camera: &mut renderer.camera,
@@ -247,6 +250,7 @@ impl App {
             held_actions: &mut self.held_actions,
             window: &mut self.window_requests,
             game_window: &mut self.game_window,
+            game_pointer: &mut self.game_pointer,
             registry: &mut self.registry,
             game: &mut self.game,
             net: &mut self.net,

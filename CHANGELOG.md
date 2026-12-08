@@ -628,6 +628,60 @@ stages land, for the 0.5 entry.
   nothing there, and the view time its inputs carried named a tick the
   server had not reached, so lag compensation tested those shots at the
   present, unrewound (the arena match test's rare "rewound 0.0 ticks").
+- `cargo xtask dist` refused to repackage a game's server over a previous
+  build that a CI cache had stripped of its files (its empty asset
+  folders left, its `build.ron` gone): a folder holding no file at all
+  counts as empty now. A file anywhere in it still refuses.
+
+Found by the dogfood pass on the editor (stage 162):
+- A game played in the editor's game view never got a mouse click or the
+  wheel: egui kept them. Mouse look could not take the cursor and a click
+  to fire did nothing. Presses and the wheel over the game view, and every
+  release of a button the game holds, now reach it — not a click on a
+  menu, popup or window egui draws over the view.
+- Cutting a prefab from a selection that holds an instance (a glTF model
+  on a cart, say) left that instance one in its own right. The next sync,
+  on opening the scene, gave the cart a second copy of the model and
+  warned that "an instance's root names a record its prefab no longer
+  has".
+- A glTF model could not be dragged from the asset browser, only
+  double-clicked; it now drops into the 3D view where the pointer meets
+  the ground. The 2D view refuses a model, and both views a material,
+  with a line saying where it goes, instead of reading it as a prefab.
+- A double-click on a folder in the asset browser acted on the tile that
+  took its place under the pointer: it instantiated a model, opened a
+  scene, entered a prefab or opened the folder under it.
+- The editor opened the engine's 2D demo scene, its sprites without their
+  texture, when started on a game's own project with no scene given. It
+  now opens an empty scene there, in the project's default view.
+- `prefab_instantiate` (MCP) placed every prefab at a 2D point, so a 3D
+  prefab or a model stayed where its file put it. It takes `z` for one
+  now, and refuses a point of the other dimension.
+- The bridge could not place a model or cut a prefab, so the 0.5 editor
+  script could not be driven by a tool: `instantiate` and `prefab_create`
+  now do (MCP: `editor_instantiate`), each one undo entry.
+
+Found by the dogfood pass over the games, the web builds and the
+benchmarks (stage 162):
+- A client's copy of a replicated prefab lost its children: the root
+  took the server's id, its children still named the id the spawn gave
+  it, and the next pass over the parents cut them loose. Every courtyard
+  player's model and feet were drawn under the yard's floor on a client
+  (only the host or a player alone saw them). The prefab's own links now
+  follow the root to the server's id.
+- The courtyard's door and crates were replicated within the 14 m
+  interest, and the door is 21 m from the spawn: every client took it out
+  of its world and the doorway stood open until its player came near.
+  The level's bodies are always relevant now, as the gems are.
+- The `character` example's clips scaled its body, so its collider grew
+  into the crate it pushed: it lost the floor and replayed the landing
+  squash every few steps of a push, sunk 6 cm. The clips squash a `Look`
+  child now, pivoted at its feet, and the body keeps one size.
+- Every game logged a warning at start, `no strings for en`: none ships
+  a string table. The starting language of a game with no `locale/`
+  folder is logged as information now; a language the game sets with
+  `set_language`, a translated game's starting language with no table,
+  and a table that will not read still warn.
 
 Found by a pass on Windows with a real GPU (stage 131a):
 - A process opening wgpu devices from several threads could deadlock in

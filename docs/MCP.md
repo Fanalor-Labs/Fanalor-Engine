@@ -46,7 +46,7 @@ not a compile):
 | `entity_reparent` | An entity under another, or a root |
 | `entity_rename` | An entity's name |
 | `component_set` / `component_remove` | One component, by registered name |
-| `prefab_instantiate` | A prefab placed in a scene, linked to its file |
+| `prefab_instantiate` | A prefab placed in a scene, linked to its file: at `x`, `y` — and `z` for a 3D prefab or a glTF model, refused without one |
 | `prefab_variant` | A new prefab whose root is an instance of a base, following it but for its overrides |
 | `asset_read` / `asset_write` | A RON asset's text; written only once it reads as what its name says (scene, `.anim.ron`, `.animator.ron`, `.input.ron`, `.atlas.ron`, `.layers.ron`, a model's `.glb.import.ron`) |
 | `run_scene` | The scene run headless for some frames, actions held on the frames given; answers where things ended up (or chosen entities in full), the engine's log, a screenshot, and with `profile` where each frame's time went |
@@ -91,6 +91,7 @@ sees each change appear:
 | `editor_read` | The open scene, live: entities with ids, names, parents, components as RON |
 | `editor_spawn` / `editor_delete` / `editor_reparent` / `editor_rename` | As the file tools, on the open scene |
 | `editor_component_set` / `editor_component_remove` | One component, by registered name |
+| `editor_instantiate` | A prefab or a glTF model placed as the asset browser's drop places one, linked to its file: its root at `at` (`[x, y]` for a 2D prefab, `[x, y, z]` metres for a 3D one or a model; where the file put it when left out; in the parent's frame under one), under `parent`; selected |
 | `editor_select` | Select entities (the last the primary); an empty list clears |
 | `editor_history` | `undo` or `redo` — the person's edits or an AI's |
 | `editor_save` | The scene to its file, or to `path` (Save As) |

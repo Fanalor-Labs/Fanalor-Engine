@@ -161,3 +161,46 @@ async fn a_profile_records_until_it_has_the_frames_and_leaves_recording_off() {
         "off again, as it was found"
     );
 }
+
+#[tokio::test]
+async fn an_instance_is_placed_at_a_point_of_either_dimension_or_refused() {
+    let (port, seen) = stand_in_editor();
+    let client = client_of(FanalorMcp::with_editor_port(repo_project(), port)).await;
+    let placed = call(
+        &client,
+        "editor_instantiate",
+        json!({ "path": "models/crate.glb", "at": [1.0, 0.0, -2.0], "parent": "Props" }),
+    )
+    .await;
+    assert_ne!(placed.is_error, Some(true), "{}", text_of(&placed));
+    let flat = call(
+        &client,
+        "editor_instantiate",
+        json!({ "path": "coin.prefab.ron", "at": [3.0, 4.0] }),
+    )
+    .await;
+    assert_ne!(flat.is_error, Some(true), "{}", text_of(&flat));
+    let odd = call(
+        &client,
+        "editor_instantiate",
+        json!({ "path": "coin.prefab.ron", "at": [3.0] }),
+    )
+    .await;
+    assert_eq!(odd.is_error, Some(true), "one number is no point");
+    assert!(text_of(&odd).contains("not 1 numbers"), "{}", text_of(&odd));
+
+    let seen = seen.lock().expect("not poisoned");
+    assert_eq!(seen.len(), 2, "the refusal never reached the editor");
+    assert_eq!(
+        seen[0],
+        Command::Instantiate {
+            path: "models/crate.glb".into(),
+            at: Some(fanalor_bridge::DragPoint::D3([1.0, 0.0, -2.0])),
+            parent: Some("Props".into()),
+        }
+    );
+    assert!(matches!(
+        &seen[1],
+        Command::Instantiate { at: Some(fanalor_bridge::DragPoint::D2([x, y])), .. } if *x == 3.0 && *y == 4.0
+    ));
+}

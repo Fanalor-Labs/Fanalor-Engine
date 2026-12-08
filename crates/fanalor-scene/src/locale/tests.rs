@@ -139,3 +139,27 @@ fn a_newer_table_is_refused() {
         Err(TableError::Version(9))
     ));
 }
+
+#[test]
+fn only_the_starting_language_of_an_untranslated_game_is_no_news() {
+    assert!(
+        !missing_table_is_a_failure(false, false),
+        "a sample's start"
+    );
+    assert!(
+        missing_table_is_a_failure(false, true),
+        "a translated game starting in a language it has no table for"
+    );
+    assert!(
+        missing_table_is_a_failure(true, false),
+        "a language the game chose"
+    );
+    assert!(missing_table_is_a_failure(true, true));
+
+    // Which one a locale is: chosen once the game sets a language.
+    let root = scratch_root();
+    let mut locale = Locale::open(&root, "en");
+    assert!(!locale.chosen);
+    assert!(!locale.set_language("fr"), "no table");
+    assert!(locale.chosen);
+}

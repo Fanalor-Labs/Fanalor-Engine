@@ -126,6 +126,17 @@ out between frames".
   window's visibility from the icon, so the loop does not), and raw
   motion reaches the game's input only while the game view holds the
   cursor — flying the editor's 3D view never turns a playing camera.
+  The click that asks for the hold is the game's too (stage 162,
+  `app/game_pointer.rs`): egui keeps every pointer event over its panels,
+  the game view among them, so a button pressed or the wheel turned over
+  the game view while playing — or anywhere while it holds the cursor —
+  reaches the game's input as well, and so does the release of a button
+  the game holds, wherever it comes up. Over the game view is egui's own
+  test (`rect_contains_pointer`): its topmost layer under the cursor, asked
+  as the event comes, is the one the view is drawn on, so a click on a
+  menu, a popup or a window over the view is egui's alone. Until then a
+  game that holds the cursor on its own click, as the courtyard does,
+  never got it in the editor.
 - **The order at a frame's end**: the window requests are carried out
   before the frame's input ends, which says whether the frame had a
   gesture (`Input::saw_gesture`); natively and headless the order changes
@@ -175,6 +186,12 @@ second click locking again — on WebGPU and WebGL2, in CI.
 - In the editor `Confined` confines to the editor's window, not the
   game view; a game asking only to hide the cursor has it hidden over the
   game view alone.
+- In the editor's game view a playing game reads no cursor position
+  (stage 162): `CursorMoved` stays egui's, and passed on it would be in
+  the window's pixels, not the view's. A game that aims at the cursor,
+  or clicks on what is under it, does not work there; mouse look, which
+  reads raw motion, does. It needs the position mapped into the game
+  view's frame.
 - The options screen has no sensitivity slider or invert-look toggle
   (the API — `assign` with a new scale or direction — is there).
 - Mouse look in a sample game: `games/courtyard` (161) is the first.

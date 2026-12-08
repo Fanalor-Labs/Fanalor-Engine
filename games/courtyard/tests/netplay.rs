@@ -1,7 +1,8 @@
 //! The courtyard networked: a dedicated server and two clients in one
 //! process, over a link that waits 60 ms, jitters and loses one datagram
 //! in twenty (`support/netplay.rs`). The lobby readies and starts the
-//! match; a crate one player pushes is where the server put it on both
+//! match, each player's model under it and the door and crates there on
+//! every client; a crate one player pushes is where the server put it on both
 //! clients; a gem a client's player walks through is not taken until the
 //! server takes it; and a player out of reach — on the tower's top floor, over
 //! the other's head — is gone from the other's world and back as it comes
@@ -35,6 +36,48 @@ fn the_lobby_readies_both_players_and_starts_the_match() {
             "{:?}",
             game.lobby_events[i]
         );
+    }
+    // Each player's model and feet hang under it on every client, through
+    // the snapshots after the spawn: the prefab's children follow its root
+    // to the server's id (stage 162 — they were cut loose, drawn at the
+    // origin).
+    game.step(120);
+    for (i, client) in game.clients.iter().enumerate() {
+        for &peer in &peers {
+            let player = Net::owned_by(client.world(), peer).expect("every player");
+            let parts = fanalor_scene::hierarchy::children_of(client.world(), player);
+            let names: Vec<&str> = parts
+                .iter()
+                .filter_map(|&part| client.world().get::<fanalor_scene::Name>(part))
+                .map(|name| name.as_str())
+                .collect();
+            assert!(
+                names.contains(&"Model") && names.contains(&"Feet"),
+                "client {i}: {peer}'s player has the parts {names:?}"
+            );
+            // By the id it is known by, so the next pass over the parents
+            // (a body back from out of interest) keeps them.
+            let id = client
+                .world()
+                .get::<fanalor_scene::SceneId>(player)
+                .copied();
+            for part in parts {
+                let link = client.world().get::<fanalor_scene::Parent>(part);
+                assert_eq!(link.map(|l| l.id), id, "client {i}: {peer}'s part {part:?}");
+            }
+        }
+    }
+    // The level's bodies are on every client however far: the door is
+    // 21 m from the spawn, past the interest radius, and was taken out of
+    // a client's world there (stage 162), its doorway standing open.
+    for (i, client) in game.clients.iter().enumerate() {
+        for name in ["Door", "Crate 1", "Crate 2", "Crate 3"] {
+            let there = client
+                .world()
+                .query::<fanalor_scene::Name>()
+                .any(|(_, n)| n.as_str() == name);
+            assert!(there, "client {i} has no {name}");
+        }
     }
     let server = game.server.net().lobby().expect("the server's lobby");
     assert_eq!(server.lobby().phase(), LobbyPhase::Playing);

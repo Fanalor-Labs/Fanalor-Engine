@@ -17,7 +17,7 @@ use fanalor_assets::AssetPath;
 use fanalor_ecs::{Entity, World};
 use fanalor_net::PeerId;
 use fanalor_scene::{
-    hierarchy, prefab, ComponentRegistry, Placement, Prefabs, Replicated, SceneId,
+    hierarchy, prefab, ComponentRegistry, Parent, Placement, Prefabs, Replicated, SceneId,
 };
 
 use super::stash::Stash;
@@ -79,7 +79,7 @@ pub(crate) fn create(
     let entity = spawn
         .prefab
         .as_deref()
-        .and_then(|path| from_prefab(world, registry, prefabs, path, made))
+        .and_then(|path| from_prefab(world, registry, prefabs, path, spawn.id, made))
         .unwrap_or_else(|| {
             let entity = world.spawn();
             made.push(entity);
@@ -106,11 +106,22 @@ pub(crate) fn set_owner(world: &mut World, entity: Entity, owner: Option<u32>) {
     }
 }
 
+/// The client's copy of the prefab at `path`, its root under the server's
+/// `id`.
+///
+/// The spawn gives every entity of the copy a fresh id, and the root's is
+/// replaced by the server's here: the links the copy's own entities hold
+/// to its root — a child's [`Parent`](fanalor_scene::Parent), a joint, a
+/// camera's target — are moved to that id with it. Left on the fresh one,
+/// a child named a parent no entity has, and the next
+/// [`hierarchy::resolve_parents`] cut it loose: a player's model drawn at
+/// the world's origin instead of on its capsule (stage 162).
 fn from_prefab(
     world: &mut World,
     registry: &ComponentRegistry,
     prefabs: Option<&mut Prefabs>,
     path: &str,
+    id: SceneId,
     made: &mut Vec<Entity>,
 ) -> Option<Entity> {
     let prefabs = prefabs?;
@@ -131,6 +142,9 @@ fn from_prefab(
         }
     };
     let root = instance.root()?;
+    if let Some(fresh) = world.get::<SceneId>(root).copied() {
+        rename(world, registry, &instance.entities, fresh, id);
+    }
     // A replicated part of the prefab is its own entity on the server, and
     // comes in its own spawn: the local copy would be a second one.
     for &entity in &instance.entities {
@@ -146,6 +160,28 @@ fn from_prefab(
             .filter(|&e| world.is_alive(e)),
     );
     Some(root)
+}
+
+/// Gives the entity with id `from` among `entities` the id `to`, and moves
+/// every link of `entities` that named `from` to `to`.
+fn rename(
+    world: &mut World,
+    registry: &ComponentRegistry,
+    entities: &[Entity],
+    from: SceneId,
+    to: SceneId,
+) {
+    for &entity in entities {
+        if world.get::<SceneId>(entity) == Some(&from) {
+            world.insert(entity, to);
+        }
+        if let Some(link) = world.get_mut::<Parent>(entity) {
+            if link.id == from {
+                link.id = to;
+            }
+        }
+        registry.remap_refs(world, entity, &|named| (named == from).then_some(to));
+    }
 }
 
 #[cfg(test)]
@@ -178,11 +214,59 @@ mod tests {
             &registry,
             Some(&mut prefabs),
             "ship.prefab.ron",
+            SceneId::new(),
             &mut made,
         )
         .expect("spawned");
 
         assert_eq!(world.get::<Transform3D>(entity), Some(&authored));
         assert_eq!(made, vec![entity]);
+    }
+
+    #[test]
+    fn a_prefab_s_children_follow_its_root_to_the_server_s_id() {
+        // A player and its model, a child: the client's copy must keep the
+        // model under the player once the root carries the server's id, and
+        // through any later pass that resolves the world's parents.
+        let root = fanalor_testkit::scratch_root();
+        let mut source = World::new();
+        let player = source.spawn();
+        let player_id = SceneId::new();
+        source.insert(player, player_id);
+        source.insert(player, Transform3D::default());
+        let model = source.spawn();
+        source.insert(model, SceneId::new());
+        source.insert(
+            model,
+            Transform3D::from_translation(Vec3::new(0.0, -0.9, 0.0)),
+        );
+        source.insert(model, Parent::new(player_id));
+        let registry = ComponentRegistry::with_defaults();
+        fanalor_scene::format::save(&source, &registry, &root.join("player.prefab.ron"))
+            .expect("the fixture writes");
+        let mut prefabs = Prefabs::new(&root);
+        let mut world = World::new();
+        let mut made = Vec::new();
+        let server_id = SceneId::new();
+
+        let entity = from_prefab(
+            &mut world,
+            &registry,
+            Some(&mut prefabs),
+            "player.prefab.ron",
+            server_id,
+            &mut made,
+        )
+        .expect("spawned");
+        hierarchy::resolve_parents(&mut world);
+
+        assert_eq!(world.get::<SceneId>(entity), Some(&server_id));
+        let child = made
+            .iter()
+            .copied()
+            .find(|&e| e != entity)
+            .expect("the model was spawned");
+        let link = world.get::<Parent>(child).expect("still parented");
+        assert_eq!((link.id, link.entity), (server_id, Some(entity)));
     }
 }

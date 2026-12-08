@@ -41,9 +41,19 @@ pub(crate) struct SceneDialogs {
     unsaved_error: Option<String>,
     open: Option<OpenDialog>,
     save_as: Option<SaveAsDialog>,
-    /// The scene the command line named, opened on the first frame: opening
-    /// needs the frame's stores.
-    startup: Option<AssetPath>,
+    /// What the first frame starts on: the scene the command line named,
+    /// or an empty one — both need the frame's stores.
+    startup: Option<Startup>,
+}
+
+/// What the editor starts on, when `main` cannot put it in the world.
+#[derive(Debug, Clone, PartialEq)]
+enum Startup {
+    /// The scene the command line named.
+    Open(AssetPath),
+    /// An empty, untitled scene in the project's default view: a project
+    /// with no scene named and none of this repository's samples.
+    Empty,
 }
 
 #[derive(Debug)]
@@ -69,7 +79,13 @@ impl SceneDialogs {
     /// Opens `path` on the first frame, in place of whatever `main` put in
     /// the world.
     pub(crate) fn open_at_start(&mut self, path: AssetPath) {
-        self.startup = Some(path);
+        self.startup = Some(Startup::Open(path));
+    }
+
+    /// Starts on an empty, untitled scene, shown in the project's default
+    /// view (`editor.ron`) — a 3D project's in 3D — from the first frame.
+    pub(crate) fn start_empty(&mut self) {
+        self.startup = Some(Startup::Empty);
     }
 
     /// Whether a scene window is up: what a close request must not stack
@@ -164,10 +180,17 @@ pub(crate) fn show_save_as(editor: &mut Editor, then: Option<Then>) {
 /// The frame's part: the title, a close the person asked for, the scene
 /// keys, and whichever window is up.
 pub(crate) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
-    if let Some(path) = editor.dialogs.startup.take() {
-        if let Err(e) = scene_file::open(editor, frame, &path) {
-            log::error!("{e}");
+    match editor.dialogs.startup.take() {
+        Some(Startup::Open(path)) => {
+            if let Err(e) = scene_file::open(editor, frame, &path) {
+                log::error!("{e}");
+            }
         }
+        Some(Startup::Empty) => {
+            let assets = frame.textures.root().to_path_buf();
+            editor.views.opened(None, frame.world, &assets);
+        }
+        None => {}
     }
     // What a panel asked of prefab mode last frame, before any panel draws
     // the world it replaces.

@@ -1,5 +1,5 @@
-//! Prefab mode over the bridge: into a prefab, back to the scene, and a
-//! variant of one.
+//! Prefab mode over the bridge: into a prefab, back to the scene, a variant
+//! of one, and one cut from the scene.
 
 use fanalor_assets::AssetPath;
 use fanalor_bridge::Command;
@@ -10,7 +10,8 @@ use serde_json::{json, Value};
 use crate::editor::Editor;
 use crate::prefab_mode;
 
-/// Applies `prefab_open`, `prefab_close` or `prefab_variant`.
+/// Applies `prefab_open`, `prefab_close`, `prefab_variant` or
+/// `prefab_create`.
 pub(super) fn apply(
     editor: &mut Editor,
     frame: &mut UiFrame<'_>,
@@ -56,6 +57,20 @@ pub(super) fn apply(
             let base = AssetPath::new(path).map_err(|e| e.to_string())?;
             let variant = crate::prefab::create_variant(editor, frame, &base)?;
             Ok(json!({ "variant": variant.as_str(), "base": base.as_str() }))
+        }
+        Command::PrefabCreate { entity } => {
+            let root = fanalor_scene::edit::find(frame.world, entity).map_err(|e| e.to_string())?;
+            // Create prefab acts on the selection; a refusal leaves the
+            // selection as it was, since only a prefab made is an undo entry.
+            let before = editor.selection.clone();
+            editor.selection.set(Some(root));
+            let prefab = crate::prefab::create_from_selection(editor, frame).inspect_err(|_| {
+                editor.selection = before;
+            })?;
+            Ok(json!({
+                "prefab": prefab.as_str(),
+                "root": fanalor_scene::edit::id_of(frame.world, root),
+            }))
         }
         _ => Err("not a prefab mode command".into()),
     }

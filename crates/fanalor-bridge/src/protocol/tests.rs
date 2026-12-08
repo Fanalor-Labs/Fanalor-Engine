@@ -105,3 +105,31 @@ fn a_drag_point_of_another_length_is_refused_by_name() {
         DragPoint::D2([1.0, 2.0])
     );
 }
+
+#[test]
+fn an_instance_is_placed_by_a_point_of_either_dimension_or_where_its_file_put_it() {
+    let placed: Request = serde_json::from_str(
+        r#"{"id":8,"command":{"op":"instantiate","path":"models/crate.glb","at":[1,0,-2],"parent":"Props"}}"#,
+    )
+    .expect("reads");
+    assert_eq!(
+        placed.command,
+        Command::Instantiate {
+            path: "models/crate.glb".into(),
+            at: Some(DragPoint::D3([1.0, 0.0, -2.0])),
+            parent: Some("Props".into()),
+        }
+    );
+    assert_eq!(placed.command.label(), "AI: instantiate");
+    let bare: Request =
+        serde_json::from_str(r#"{"id":9,"command":{"op":"instantiate","path":"coin.prefab.ron"}}"#)
+            .expect("reads");
+    assert_eq!(
+        bare.command,
+        Command::Instantiate {
+            path: "coin.prefab.ron".into(),
+            at: None,
+            parent: None,
+        }
+    );
+}

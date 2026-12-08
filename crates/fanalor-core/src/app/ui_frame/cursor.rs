@@ -1,5 +1,6 @@
-//! The game's cursor in the editor: what the playing game asks for, and the
-//! game view handing it over while the person has clicked it in.
+//! The game's cursor in the editor: what the playing game asks for, the
+//! game view handing it over while the person has clicked it in, and the
+//! clicks over the game view that are the game's (`app/game_pointer.rs`).
 //!
 //! Unity's play mode: a game that locks the cursor has it once the Game
 //! view is clicked, and Escape gives it back while the game keeps running.
@@ -30,5 +31,22 @@ impl UiFrame<'_> {
     /// is let go of. Hiding it is the caller's, through egui's cursor icon.
     pub fn capture_game_cursor(&mut self) {
         self.game_window.capture_cursor();
+    }
+
+    /// The game view covers `area` — points, at `pixels_per_point` — drawn
+    /// on egui's `layer`, while the game plays: until the next frame, a
+    /// mouse button pressed or the wheel turned over it reaches the game's
+    /// input, which egui would otherwise keep, as anything does while the
+    /// game view holds the cursor. Not where egui draws anything above
+    /// `layer` — a menu, a popup, a window: a click there is egui's alone.
+    /// Asked every frame the game view plays; a frame that does not ask
+    /// gives the game no button.
+    pub fn give_game_pointer(
+        &mut self,
+        area: egui::Rect,
+        layer: egui::LayerId,
+        pixels_per_point: f32,
+    ) {
+        self.game_pointer.give(area, layer, pixels_per_point);
     }
 }

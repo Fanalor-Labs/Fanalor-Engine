@@ -27,7 +27,7 @@ pub(super) fn tile(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
     match entry.kind {
         EntryKind::Directory => {
             paint_block(ui, rect, ui.visuals().widgets.inactive.bg_fill);
-            if response.clicked() {
+            if response.clicked() && editor.assets.click_holds(response.double_clicked()) {
                 editor.assets.go(Some(entry.path.clone()));
             }
             // The texture packer, on the folder of loose sprites it packs.
@@ -57,7 +57,7 @@ pub(super) fn tile(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
         }
         EntryKind::Atlas => {
             atlas_tile(ui, frame, entry, &response);
-            if response.double_clicked() {
+            if double_clicked(editor, &response) {
                 open_in_atlas_editor(editor, frame, entry);
             }
             response.context_menu(|ui| {
@@ -257,6 +257,12 @@ pub(super) fn badge_tile(
         ui.visuals().strong_text_color(),
     );
     drag_source(ui, entry, response);
+}
+
+/// Whether `response`'s tile was double-clicked, both clicks on it — not
+/// the second of a double-click on a folder, landing on what replaced it.
+pub(super) fn double_clicked(editor: &Editor, response: &egui::Response) -> bool {
+    response.double_clicked() && editor.assets.double_click_holds()
 }
 
 /// Takes a tile's worth of room and senses a click and a hover.

@@ -36,6 +36,10 @@ impl Dropped3D {
     /// not place.
     pub fn of(path: &AssetPath) -> Option<Self> {
         let name = path.as_str();
+        // A `.ron` as a scene is, but it goes on a field.
+        if fanalor_assets::material::is_material(name) {
+            return None;
+        }
         if fanalor_assets::watch::is_scene(name) {
             return Some(Self::Prefab(path.clone()));
         }
@@ -65,7 +69,12 @@ pub fn released(editor: &Editor, ui: &Ui, scene: &Response) -> Option<Dropped3D>
     }
     let path = scene.dnd_release_payload::<AssetPath>()?;
     let dropped = Dropped3D::of(&path);
-    if dropped.is_none() {
+    if dropped.is_none() && fanalor_assets::material::is_material(path.as_str()) {
+        log::info!(
+            "{} is a material: drop it on a sprite's or a mesh's material field",
+            path.as_str()
+        );
+    } else if dropped.is_none() {
         log::info!(
             "{} cannot be dropped into the 3D view: a prefab (a scene file) or a glTF model \
              ({}) can; images, sounds and fonts place in the 2D view",
@@ -215,6 +224,7 @@ mod tests {
             "sfx/jump.ogg",
             "anim/walk.anim.ron",
             "x.atlas.ron",
+            "flash.material.ron",
         ] {
             assert_eq!(Dropped3D::of(&path(refused)), None, "{refused}");
         }

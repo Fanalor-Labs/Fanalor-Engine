@@ -147,14 +147,28 @@ fn a_3d_drag_and_the_camera_inset_through_the_bridge() {
         "the camera sees the cube: {share}; the editor logged:\n{}",
         editor.log()
     );
-    let view = decode(&call(&mut client, Command::Screenshot));
-    for (inset, view) in [
-        (inset.width(), view.width()),
-        (inset.height(), view.height()),
-    ] {
-        let quarter = view as f32 * 0.25;
+    // Selecting the camera fills the inspector, which can narrow the view
+    // a few frames after the first inset was drawn; the inset follows. So
+    // a picture of each is taken until the two come from frames of one
+    // size — or `WAIT` passes, and they are compared as they are.
+    let sides = |inset: &image::RgbaImage, view: &image::RgbaImage| {
+        [
+            (inset.width(), view.width()),
+            (inset.height(), view.height()),
+        ]
+    };
+    let quarter = |(inset, view): (u32, u32)| (inset as f32 - view as f32 * 0.25).abs() <= 2.0;
+    let start = Instant::now();
+    let mut pairs = sides(&inset, &decode(&call(&mut client, Command::Screenshot)));
+    while !pairs.into_iter().all(quarter) && start.elapsed() < WAIT {
+        std::thread::sleep(Duration::from_millis(200));
+        let view = decode(&call(&mut client, Command::Screenshot));
+        let inset = decode(&inset_until_drawn(&mut client));
+        pairs = sides(&inset, &view);
+    }
+    for (inset, view) in pairs {
         assert!(
-            (inset as f32 - quarter).abs() <= 2.0,
+            quarter((inset, view)),
             "a quarter of the view: {inset} of {view}"
         );
     }
