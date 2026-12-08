@@ -641,6 +641,26 @@ Found by a pass on Windows with a real GPU (stage 131a):
 - The web page logged a `favicon.ico` 404 in desktop browsers.
 - `cargo xtask guide` ran WSL's bash on Windows.
 
+Found by the dogfood pass over the games, the web builds and the
+benchmarks (stage 162):
+- A client's copy of a replicated prefab lost its children: the root
+  took the server's id, its children still named the id the spawn gave
+  it, and the next pass over the parents cut them loose. Every courtyard
+  player's model and feet were drawn under the yard's floor on a client
+  (only the host or a player alone saw them). The prefab's own links now
+  follow the root to the server's id.
+- The courtyard's door and crates were replicated within the 14 m
+  interest, and the door is 21 m from the spawn: every client took it out
+  of its world and the doorway stood open until its player came near.
+  The level's bodies are always relevant now, as the gems are.
+- The `character` example's clips scaled its body, so its collider grew
+  into the crate it pushed: it lost the floor and replayed the landing
+  squash every few steps of a push, sunk 6 cm. The clips squash a `Look`
+  child now, pivoted at its feet, and the body keeps one size.
+- Every game logged a warning at start, `no strings for en`: none ships
+  a string table. A missing table is logged as information; one that
+  will not read still warns.
+
 ## [0.4.0] — 2026-11-27
 
 0.4 closes, stage by stage (119–131), the gaps the decisions

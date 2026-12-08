@@ -74,6 +74,68 @@ Open question for the user (not done): `codegen-units = 1` or LTO in
 the workspace `[profile.release]`. Both layout moves above would shrink;
 release builds get slower.
 
+## Stage 162 findings (games, web, benches)
+
+Branch `feature/3d-162-games` (one of 162's two halves; the editor
+through the bridge and the 2D screenshots are the other's).
+
+**Played, headless** (lavapipe, `FANALOR_REQUIRE_GPU=1`): `cargo test`
+of `courtyard`, `fanalor-platformer` and `arena` (all green before and
+after); throwaway harnesses, not committed, over `Headless` with the
+logger on: courtyard alone (walk, run, tag, look: half a minute of keys),
+hosted (a listen server through `Session::Host` on real UDP, the lobby
+readied and started, both ends drawn) and a dedicated server with two
+clients (in memory, 20–120 ms; and `tests/server.rs`'s
+`courtyard-server` process over UDP); the platformer's first level for
+30 s of running and jumping, its pause menu; arena's match with the log
+on; the `character` example's level driven by its keys. Screenshots of
+each end looked at.
+
+**Fixed** (each with a test):
+
+- A client's copy of a replicated prefab lost its children — every
+  courtyard player's model was drawn under the floor on a client
+  (`fanalor-replication`'s spawn; `client::spawn` unit test, and
+  courtyard's lobby test checks each player's parts on both clients).
+- The courtyard's door and crates were within interest; the door is 21 m
+  from the spawn, so a client's doorway stood open. Always relevant now
+  (lobby test: door and crates on both clients).
+- The `character` example's clips scaled its body: its collider pushed
+  into the crate, lost the floor and replayed the landing squash. A
+  `Look` child takes the clips (`fanalor-core/tests/character_example.rs`).
+- Every game warned `no strings for en` at start (no game ships a
+  table); a missing table is `info` now. Not tested: a log level.
+
+**The 161 known limit, measured** (decision 161 has the numbers): a
+predicted player pushing a crate is corrected by at most a tick of its
+own speed (3.5 cm walking, 8.8 cm running), always forward, stalling on
+5–14 % of the push's frames; hosted and dedicated alike. Reads as an
+uneven pace, not a bug: smoothing it is **Not yet** (3d-overview).
+
+**Web** (`cargo xtask dist --web`, `wasm-bindgen` 0.2.126): the sandbox
+22 066 449 bytes / 6 556 065 gzipped (`docs/WEB.md` said ~20 / ~6 MB,
+measured at 148: +10.7 % since, stages 149–161), courtyard 22 559 412 /
+6 681 711, platformer 22 577 379 / 6 673 075, arena 22 481 924 /
+6 659 407. All four build; `dist` packs courtyard's and arena's servers
+beside them. WEB.md updated. The Chromium tests were not run (no browser
+here).
+
+**Benchmarks** (the CI job's way: base `19ded7f` and head built in one
+target, head touched, three interleaved rounds, best of each): 47 ok,
+`tilemap/cached` faster, three flagged on a machine at load 8–10 (the
+other half building beside it). Rerun four more interleaved rounds each:
+`shadows3d/fit-cast/10k` +2 % and `batch/upload/100k` −16 % (noise);
+`physics3d/pile/1k-bodies` +19 % best-of, but its per-run medians
+overlap (base 3.97–6.32 ms, head 4.73–5.91 ms) and the head's own spread
+is 19 % against a 15 % threshold — no code it runs changed. CI's quiet
+runner decides. `courtyard_frame` headless 113.1 → 112.8 ms, GPU 116.4
+→ 105.5 ms (lavapipe, 640×360).
+
+**Seen, not changed**: alone, the courtyard logs the player as "the
+server" (`the server's tag 0 misses`) — `PeerId`'s `Display`, every
+game. The commit `fix(replication): keep prefab children on server id`
+has a 51-character subject (one over); not amended, per the rules.
+
 ## After 0.5.0: the plan the user agreed
 
 Specs are written before each release, after a look at Godot, Unity,
