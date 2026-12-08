@@ -74,6 +74,75 @@ Open question for the user (not done): `codegen-units = 1` or LTO in
 the workspace `[profile.release]`. Both layout moves above would shrink;
 release builds get slower.
 
+## Stage 162 findings (editor, 2D)
+
+The editor half of the dogfood pass, on branch `feature/3d-162-editor`
+(the games, web and benchmarks half is a separate branch). Done under
+Xvfb with lavapipe, driven by xdotool and the bridge.
+
+**Exercised**: the spec's editor script on `games/courtyard`'s project
+(`--game games/courtyard/build.ron`) and on a scratch 3D project: open
+a 3D scene (command line and bridge `open`), navigate (middle-drag
+orbit, right-drag + WASD fly), place a glTF model (double-click,
+drag-and-drop into the 3D view, bridge `instantiate`), move it (gizmo X
+arrow), play, grab the cursor with a click (Confined on X11, as
+decision 151 says), mouse look, Escape and a click again, stop, undo.
+Then a save-as-prefab round trip: a 3D cart with a body, a wheel and a
+model instance under it → Create prefab from selection → `cargo xtask
+migrate --check` clean → reopened → instanced back at a 3D point →
+prefab mode in and out → saved → the check clean again.
+`tests/place3d.rs` replays it through the bridge; CI now runs it with
+`view3d` and `gizmo3d`, which no CI step ran before.
+
+**Fixed** (each with a test; see CHANGELOG, "Found by the dogfood pass
+on the editor"):
+
+- A playing game never got a click or the wheel in the editor's game
+  view (egui kept them): no mouse look, no click to fire.
+  `fanalor-core/src/app/game_pointer.rs`; decision 151 says so.
+- Create prefab from selection around a model instance: the next sync
+  gave the cart a second model and warned "an instance's root names a
+  record its prefab no longer has" (`prefab::link`, `tests/own.rs`).
+- A model tile armed no drag, so stage 146's 3D drop never happened;
+  the 2D view now refuses a model, both views a material, by name.
+- A double-click on a folder acted on the tile that replaced it.
+- A game's own project, started with no scene, opened the engine's 2D
+  demo with its texture missing; now an empty scene in its default view.
+- MCP `prefab_instantiate` placed a 3D prefab at a 2D point (`z` now).
+- The bridge could not place a model or cut a prefab: `instantiate`,
+  `prefab_create`, MCP `editor_instantiate`.
+- `tests/gizmo3d.rs` raced the inspector widening after a selection.
+
+**Not yet** (written where they belong):
+
+- The game view passes no cursor position to a playing game (decision
+  151's Not yet): a game that aims at the cursor does not work in the
+  editor; mouse look does.
+
+**2D regressions**: none found. On lavapipe, `cargo test -p
+fanalor-scene -p fanalor-render --tests`: 1684 passed, 0 failed, none
+skipped for want of an adapter (the text and shaping references are
+byte for byte 0.4.0's); `-p fanalor-core -p fanalor-assets --tests`:
+777 passed, 0 failed, none skipped. The 0.4.0 sample scenes (`assets/scenes/*`, dodge, breakout, arena, at
+tag V0.4.0): every one opens in the editor as version 1 files, with the
+same entity count and a pixel-identical 2D view as after `cargo xtask
+migrate` (platformer: 25 pixels of text antialiasing); migrated, they
+pass `--check` and match the shipped files but for later edits. The
+shipped assets: "40 scene, prefab and clip files are up to date".
+
+**Seen, not changed**:
+
+- In edit mode a HUD button shows its `Sprite2D`'s own colour, its
+  face being written only while the game runs: the platformer's white
+  Save and Fullscreen buttons read as blank boxes, white text on white.
+  0.4.0 does the same.
+- The Scene menu's Spawn items are 2D only; 3D entities are under the
+  hierarchy's Create ▸ 3D.
+- During play, debug builds log egui's "widget rect changed id between
+  passes" as hierarchy rows reorder.
+- Two commit subjects are 51 and 52 characters (`dcdb118`, `223912b`);
+  reword them when merging if the limit matters.
+
 ## After 0.5.0: the plan the user agreed
 
 Specs are written before each release, after a look at Godot, Unity,
