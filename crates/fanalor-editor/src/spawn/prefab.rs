@@ -21,19 +21,10 @@ pub(crate) fn prefab(
     at: impl Into<Placement>,
     path: &AssetPath,
 ) -> (Vec<Entity>, Option<Entity>) {
-    let handle = frame.prefabs.load(path);
-    let spawned = prefab::spawn(frame.world, registry, frame.prefabs.get(handle), at);
-    match spawned {
-        Ok(instance) => {
-            frame.resolve_assets_of(&instance.entities);
-            let root = instance.root();
-            (instance.entities, root)
-        }
-        Err(e) => {
-            log::error!("could not drop {}: {e}", path.as_str());
-            (Vec::new(), None)
-        }
-    }
+    instance(frame, registry, at, path).unwrap_or_else(|e| {
+        log::error!("could not drop {e}");
+        (Vec::new(), None)
+    })
 }
 
 /// Instantiates the glTF model at `path` with its root at `at` — the world
@@ -43,27 +34,39 @@ pub(crate) fn prefab(
 ///
 /// A prefab instance of the file ([`fanalor_scene::model`]): it follows
 /// re-imports and its import settings, keeping what it overrides. A model
-/// that will not read is logged by the store and instantiates nothing.
+/// that will not read is logged and instantiates nothing.
 pub(crate) fn model(
     frame: &mut UiFrame<'_>,
     registry: &ComponentRegistry,
     at: impl Into<Placement>,
     path: &AssetPath,
 ) -> (Vec<Entity>, Option<Entity>) {
+    instance(frame, registry, at, path).unwrap_or_else(|e| {
+        log::error!("could not instantiate {e}");
+        (Vec::new(), None)
+    })
+}
+
+/// An instance of the prefab or model at `path`, its roots around `at`:
+/// what it made and its first root, or why nothing — a file that will not
+/// read, holds nothing, or would not spawn — for a caller that answers
+/// rather than logs (the bridge).
+pub(crate) fn instance(
+    frame: &mut UiFrame<'_>,
+    registry: &ComponentRegistry,
+    at: impl Into<Placement>,
+    path: &AssetPath,
+) -> Result<(Vec<Entity>, Option<Entity>), String> {
     let handle = frame.prefabs.load(path);
     if frame.prefabs.get(handle).is_empty() {
-        log::error!("could not instantiate {}: it will not read", path.as_str());
-        return (Vec::new(), None);
+        return Err(format!(
+            "{}: it will not read, or holds nothing",
+            path.as_str()
+        ));
     }
-    match prefab::spawn(frame.world, registry, frame.prefabs.get(handle), at) {
-        Ok(instance) => {
-            frame.resolve_assets_of(&instance.entities);
-            let root = instance.root();
-            (instance.entities, root)
-        }
-        Err(e) => {
-            log::error!("could not instantiate {}: {e}", path.as_str());
-            (Vec::new(), None)
-        }
-    }
+    let instance = prefab::spawn(frame.world, registry, frame.prefabs.get(handle), at)
+        .map_err(|e| format!("{}: {e}", path.as_str()))?;
+    frame.resolve_assets_of(&instance.entities);
+    let root = instance.root();
+    Ok((instance.entities, root))
 }

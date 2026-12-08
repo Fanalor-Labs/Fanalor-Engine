@@ -74,6 +74,21 @@ pub enum Command {
         /// The registered component name.
         component: String,
     },
+    /// Places an instance of the prefab or glTF model at `path`, linked to
+    /// its file as the asset browser's drop places one — its root at `at`,
+    /// under `parent` — as one undo entry that selects it. Answers the
+    /// root's id and how many entities came.
+    Instantiate {
+        /// The asset path of a prefab (a scene file) or a glTF model.
+        path: String,
+        /// Where its root goes: `[x, y]` for a 2D prefab, `[x, y, z]`
+        /// metres for a 3D one or a model; where the file put it when none.
+        #[serde(default)]
+        at: Option<DragPoint>,
+        /// The entity to put it under; none makes it a root.
+        #[serde(default)]
+        parent: Option<String>,
+    },
     /// Selects these entities, the last the primary; none clears it.
     Select {
         /// The entities to select, by id or path.
@@ -409,6 +424,7 @@ impl Command {
             Self::ComponentSet { .. } => "AI: set component",
             Self::ComponentRemove { .. } => "AI: remove component",
             Self::Drag { .. } => "AI: drag",
+            Self::Instantiate { .. } => "AI: instantiate",
             Self::TilePaint { .. } => "AI: paint tiles",
             _ => "AI",
         }
