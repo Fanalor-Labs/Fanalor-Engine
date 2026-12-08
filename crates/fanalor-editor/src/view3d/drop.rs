@@ -69,7 +69,12 @@ pub fn released(editor: &Editor, ui: &Ui, scene: &Response) -> Option<Dropped3D>
     }
     let path = scene.dnd_release_payload::<AssetPath>()?;
     let dropped = Dropped3D::of(&path);
-    if dropped.is_none() {
+    if dropped.is_none() && fanalor_assets::material::is_material(path.as_str()) {
+        log::info!(
+            "{} is a material: drop it on a sprite's or a mesh's material field",
+            path.as_str()
+        );
+    } else if dropped.is_none() {
         log::info!(
             "{} cannot be dropped into the 3D view: a prefab (a scene file) or a glTF model \
              ({}) can; images, sounds and fonts place in the 2D view",
