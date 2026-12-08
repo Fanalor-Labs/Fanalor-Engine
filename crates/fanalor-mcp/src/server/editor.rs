@@ -62,7 +62,7 @@ impl FanalorMcp {
     }
 
     #[tool(
-        description = "Place an instance of a prefab or a glTF model in the running editor's scene, linked to its file as the asset browser's drop places one: its root at `at` ([x, y] for a 2D prefab, [x, y, z] metres for a 3D one or a model; where the file put it when left out), under `parent`. One undo entry, which selects it. Only while editing."
+        description = "Place an instance of a prefab or a glTF model in the running editor's scene, linked to its file as the asset browser's drop places one: its root at `at` ([x, y] for a 2D prefab, [x, y, z] metres for a 3D one or a model; where the file put it when left out; in the parent's frame when under one), under `parent`. One undo entry, which selects it. Only while editing."
     )]
     async fn editor_instantiate(
         &self,

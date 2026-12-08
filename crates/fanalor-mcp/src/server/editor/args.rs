@@ -22,7 +22,8 @@ pub struct EditorInstantiateArgs {
     /// The asset path of a prefab (a scene file) or a glTF model.
     pub path: String,
     /// Where its root goes: [x, y] for a 2D prefab, [x, y, z] metres for a
-    /// 3D one or a model. Absent leaves it where the file put it.
+    /// 3D one or a model; in the parent's frame under a `parent`. Absent
+    /// leaves it where the file put it.
     #[serde(default)]
     pub at: Option<Vec<f32>>,
     /// An id or a path of names; absent makes it a root.

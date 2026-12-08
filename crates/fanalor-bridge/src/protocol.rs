@@ -83,6 +83,8 @@ pub enum Command {
         path: String,
         /// Where its root goes: `[x, y]` for a 2D prefab, `[x, y, z]`
         /// metres for a 3D one or a model; where the file put it when none.
+        /// Under a `parent`, a point in the parent's frame: the root keeps
+        /// it as its local transform.
         #[serde(default)]
         at: Option<DragPoint>,
         /// The entity to put it under; none makes it a root.
