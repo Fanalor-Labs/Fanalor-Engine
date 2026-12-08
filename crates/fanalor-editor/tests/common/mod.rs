@@ -79,11 +79,18 @@ pub fn free_port() -> u16 {
 /// once, with the editor's log, if it exits first, and with the log too if
 /// it never answers.
 pub fn launch(assets: &Path) -> (Editor, BridgeClient) {
+    launch_on(assets, Some("scenes/box.ron"))
+}
+
+/// [`launch`] on `scene`, or on none: the editor's own start.
+pub fn launch_on(assets: &Path, scene: Option<&str>) -> (Editor, BridgeClient) {
     let port = free_port();
     let log = assets.with_file_name("editor.log");
     let stderr = std::fs::File::create(&log).expect("the log file");
+    let port_arg = port.to_string();
+    let args = scene.into_iter().chain(["--bridge", port_arg.as_str()]);
     let child = Process::new(env!("CARGO_BIN_EXE_fanalor-editor"))
-        .args(["scenes/box.ron", "--bridge", &port.to_string()])
+        .args(args)
         .env("FANALOR_ASSET_ROOT", assets)
         .env(
             "RUST_LOG",
