@@ -142,6 +142,9 @@ pub struct UiFrame<'a> {
     /// The game's window, for the cursor it asks for and the game view
     /// hands it; see `ui_frame/cursor.rs`.
     pub(super) game_window: &'a mut crate::window::GameWindow,
+    /// The game view's area, where a playing game has the mouse's buttons
+    /// and wheel; see `ui_frame/cursor.rs`.
+    pub(super) game_pointer: &'a mut super::game_pointer::GamePointer,
     /// The components ticks spawn prefabs and load scenes with. A game the
     /// editor loads registers its own here, as `with_game` does.
     pub registry: &'a mut fanalor_scene::ComponentRegistry,

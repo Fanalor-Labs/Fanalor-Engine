@@ -1,25 +1,54 @@
 //! Placing a prefab in a scene file, and making a variant of one.
 
 use fanalor_ecs::World;
-use fanalor_render::glam::Vec2;
+use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::format::{load, save};
 use fanalor_scene::hierarchy::{resolve_parents, set_parent};
-use fanalor_scene::{prefab, ComponentRegistry, Prefabs, Transform2D};
+use fanalor_scene::{prefab, ComponentRegistry, Placement, Prefabs, Transform2D, Transform3D};
 use serde_json::json;
 
 use super::{ToolError, ToolResult};
 use crate::Project;
 use fanalor_scene::edit::{find, id_of};
 
+/// Where `prefab_instantiate` puts an instance's root: a 2D point, or a 3D
+/// one for a 3D prefab or a glTF model.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum At {
+    /// `(x, y)` in the 2D world.
+    D2(Vec2),
+    /// `(x, y, z)` metres in the 3D world.
+    D3(Vec3),
+}
+
+impl At {
+    /// `(x, y)`, or `(x, y, z)` when `z` is given.
+    pub fn new(x: f32, y: f32, z: Option<f32>) -> Self {
+        match z {
+            Some(z) => Self::D3(Vec3::new(x, y, z)),
+            None => Self::D2(Vec2::new(x, y)),
+        }
+    }
+
+    fn placement(self) -> Placement {
+        match self {
+            Self::D2(at) => Transform2D::from_translation(at).into(),
+            Self::D3(at) => Transform3D::from_translation(at).into(),
+        }
+    }
+}
+
 /// An instance of the prefab at `prefab_path` in the scene at `scene_path`,
 /// its root at `at` (and under `parent`, if one is named) — linked to the
 /// file as the editor's drop links one, so later edits to the prefab reach
-/// it. Answers the new root's id and how many entities it brought.
+/// it. A point of the other dimension than the prefab's root is refused,
+/// the scene untouched. Answers the new root's id and how many entities it
+/// brought.
 pub fn prefab_instantiate(
     project: &Project,
     scene_path: &str,
     prefab_path: &str,
-    at: Vec2,
+    at: At,
     parent: Option<&str>,
 ) -> ToolResult {
     let (scene_asset, scene_full) = project.resolve(scene_path).map_err(ToolError::from_cause)?;
@@ -52,16 +81,26 @@ pub fn prefab_instantiate(
             prefab_asset.as_str()
         )));
     }
-    let instance = prefab::spawn(
-        &mut world,
-        &registry,
-        source,
-        Transform2D::from_translation(at),
-    )
-    .map_err(ToolError::from_cause)?;
+    let instance = prefab::spawn(&mut world, &registry, source, at.placement())
+        .map_err(ToolError::from_cause)?;
     let root = instance
         .root()
         .ok_or_else(|| ToolError(format!("{} has no entities", prefab_asset.as_str())))?;
+    match at {
+        At::D2(_) if world.get::<Transform3D>(root).is_some() => {
+            return Err(ToolError(format!(
+                "{} is 3D: give z as well as x and y",
+                prefab_asset.as_str()
+            )));
+        }
+        At::D3(_) if world.get::<Transform2D>(root).is_some() => {
+            return Err(ToolError(format!(
+                "{} is 2D: leave z out",
+                prefab_asset.as_str()
+            )));
+        }
+        _ => {}
+    }
     if let Some(parent) = parent {
         set_parent(&mut world, root, parent).map_err(ToolError::from_cause)?;
     }

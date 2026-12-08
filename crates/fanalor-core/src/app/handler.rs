@@ -45,7 +45,14 @@ impl ApplicationHandler for App {
             (Some(egui), Some(window)) => egui.on_window_event(window, &event),
             _ => false,
         };
-        if !consumed {
+        // Over the editor's game view, a playing game's buttons and wheel
+        // are its own as well as egui's.
+        self.game_pointer.track(&event);
+        let games = consumed
+            && self
+                .game_pointer
+                .is_games(&event, self.game_window.cursor_captured(), &self.input);
+        if !consumed || games {
             self.input.process_window_event(&event);
         }
         // Before the renderer check: a key pressed while the device is still

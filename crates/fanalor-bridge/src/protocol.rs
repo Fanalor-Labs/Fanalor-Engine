@@ -74,6 +74,23 @@ pub enum Command {
         /// The registered component name.
         component: String,
     },
+    /// Places an instance of the prefab or glTF model at `path`, linked to
+    /// its file as the asset browser's drop places one — its root at `at`,
+    /// under `parent` — as one undo entry that selects it. Answers the
+    /// root's id and how many entities came.
+    Instantiate {
+        /// The asset path of a prefab (a scene file) or a glTF model.
+        path: String,
+        /// Where its root goes: `[x, y]` for a 2D prefab, `[x, y, z]`
+        /// metres for a 3D one or a model; where the file put it when none.
+        /// Under a `parent`, a point in the parent's frame: the root keeps
+        /// it as its local transform.
+        #[serde(default)]
+        at: Option<DragPoint>,
+        /// The entity to put it under; none makes it a root.
+        #[serde(default)]
+        parent: Option<String>,
+    },
     /// Selects these entities, the last the primary; none clears it.
     Select {
         /// The entities to select, by id or path.
@@ -359,6 +376,15 @@ pub enum Command {
         /// The base prefab's asset path.
         path: String,
     },
+    /// Writes `entity` and everything under it to the asset browser's
+    /// folder as a prefab and makes it an instance of the file, as "Create
+    /// prefab from selection" does — one undo entry, selecting it — and
+    /// answers the new file's path (`<name>.prefab.ron`, numbered when
+    /// taken).
+    PrefabCreate {
+        /// The entity to cut the prefab from, by id or path.
+        entity: String,
+    },
     /// Puts `query` in the hierarchy's search box — words a name holds,
     /// `t:Component` for a component every match has — and answers the
     /// entities it matches and the rows kept to show where they are.
@@ -409,6 +435,7 @@ impl Command {
             Self::ComponentSet { .. } => "AI: set component",
             Self::ComponentRemove { .. } => "AI: remove component",
             Self::Drag { .. } => "AI: drag",
+            Self::Instantiate { .. } => "AI: instantiate",
             Self::TilePaint { .. } => "AI: paint tiles",
             _ => "AI",
         }

@@ -24,10 +24,20 @@ use crate::scene_id::SceneId;
 /// [`super::write`] has just cut from them: the root linked, and each entity
 /// told it is the record of its own id — which is the id the file was
 /// written with.
+///
+/// An instance under `root` becomes a nested part of the new one, as it is
+/// in the instances a spawn of the file makes: still linked to its own
+/// file, no longer one in its own right. Left its own, the new instance's
+/// sync took it for one added afterwards — its root naming a record of the
+/// new file, which its own file has not — and spawned the file's copy of it
+/// beside it.
 pub fn link(world: &mut World, root: Entity, source: AssetPath) {
     for entity in std::iter::once(root).chain(hierarchy::descendants(world, root)) {
         if let Some(&id) = world.get::<SceneId>(entity) {
             world.insert(entity, PrefabPart::new(id));
+        }
+        if let Some(link) = world.get_mut::<PrefabInstance>(entity) {
+            link.own = false;
         }
     }
     world.insert(root, PrefabInstance::new(source));

@@ -253,6 +253,64 @@ async fn a_prefab_is_placed_in_a_scene_linked_to_its_file() {
 }
 
 #[tokio::test]
+async fn a_model_is_placed_at_a_3d_point_and_a_2d_one_is_refused() {
+    let (project, root) = scratch_project();
+    let client = client_for(project).await;
+    call(
+        &client,
+        "scene_create",
+        json!({ "path": "scenes/yard.ron" }),
+    )
+    .await;
+    let scene_file = root.join("assets/scenes/yard.ron");
+    let before = std::fs::read(&scene_file).expect("the scene");
+    let flat = call(
+        &client,
+        "prefab_instantiate",
+        json!({ "scene": "scenes/yard.ron", "prefab": "models/pair.gltf", "x": 1.0, "y": 2.0 }),
+    )
+    .await;
+    assert_eq!(flat.is_error, Some(true), "{}", text_of(&flat));
+    assert!(text_of(&flat).contains("give z"), "{}", text_of(&flat));
+    assert_eq!(
+        std::fs::read(&scene_file).expect("the scene"),
+        before,
+        "a refusal leaves the file as it was"
+    );
+    let placed = call(
+        &client,
+        "prefab_instantiate",
+        json!({ "scene": "scenes/yard.ron", "prefab": "models/pair.gltf", "x": 1.0, "y": 0.0, "z": -4.0 }),
+    )
+    .await;
+    assert_ne!(placed.is_error, Some(true), "{}", text_of(&placed));
+    let root_id = parsed(&text_of(&placed))["root"]
+        .as_str()
+        .expect("a root")
+        .to_owned();
+    let scene = parsed(&text_of(
+        &call(&client, "scene_read", json!({ "path": "scenes/yard.ron" })).await,
+    ));
+    let entity = scene["entities"]
+        .as_array()
+        .expect("entities")
+        .iter()
+        .find(|e| e["id"] == root_id)
+        .expect("the root is saved");
+    let transform = entity["components"]["Transform3D"]
+        .as_str()
+        .expect("placed in 3D");
+    assert!(transform.contains("-4.0"), "{transform}");
+    let coin = call(
+        &client,
+        "prefab_instantiate",
+        json!({ "scene": "scenes/yard.ron", "prefab": "prefabs/coin.ron", "x": 1.0, "y": 0.0, "z": -4.0 }),
+    )
+    .await;
+    assert_eq!(coin.is_error, Some(true), "a 2D prefab takes no z");
+}
+
+#[tokio::test]
 async fn a_variant_of_a_prefab_is_written_linked_to_its_base() {
     let (project, _root) = scratch_project();
     let client = client_for(project).await;

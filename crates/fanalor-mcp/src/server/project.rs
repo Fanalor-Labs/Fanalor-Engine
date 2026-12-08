@@ -1,7 +1,6 @@
 //! The tools that build, test and package, and the ones that place a
 //! prefab and make a variant of one.
 
-use fanalor_render::glam::Vec2;
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router, ErrorData};
@@ -56,6 +55,10 @@ pub struct InstantiateArgs {
     pub x: f32,
     #[serde(default)]
     pub y: f32,
+    /// Given for a 3D prefab or a glTF model, whose root goes at
+    /// (x, y, z) metres; left out for a 2D one.
+    #[serde(default)]
+    pub z: Option<f32>,
     /// An entity to put it under: an id or a path of names.
     #[serde(default)]
     pub parent: Option<String>,
@@ -120,7 +123,7 @@ impl FanalorMcp {
     }
 
     #[tool(
-        description = "Place an instance of a prefab in a scene, linked to the prefab file as the editor's drop does, its root at x, y and optionally under a parent. Saves the scene."
+        description = "Place an instance of a prefab or a glTF model in a scene, linked to its file as the editor's drop does, its root at x, y — and z for a 3D prefab or a model, which is refused without one — and optionally under a parent. Saves the scene."
     )]
     fn prefab_instantiate(
         &self,
@@ -130,7 +133,7 @@ impl FanalorMcp {
             &self.project,
             &args.scene,
             &args.prefab,
-            Vec2::new(args.x, args.y),
+            prefab::At::new(args.x, args.y, args.z),
             args.parent.as_deref(),
         ))
     }

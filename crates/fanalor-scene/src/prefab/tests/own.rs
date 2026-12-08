@@ -151,3 +151,36 @@ fn a_file_from_before_reads_its_nested_instance_as_a_part_and_keeps_it_so() {
     let inner = by_name(&again, "coin");
     assert_eq!(instance_root(&again, inner), Some(by_name(&again, "row")));
 }
+
+#[test]
+fn a_prefab_cut_around_an_instance_holds_it_as_a_part_not_a_second_copy() {
+    let root = scratch_root();
+    let mut prefabs = Prefabs::new(&root);
+    let coin = write_coin(&mut prefabs, RED, 1.0);
+    let mut world = World::new();
+    let row_entity = named(&mut world, "row", Vec2::ZERO);
+    let inner = coin_instance(&mut world, &mut prefabs, &coin);
+    set_parent(&mut world, inner, row_entity).expect("a plain reparent");
+    let entities = world.entity_count();
+
+    // Create prefab from selection on the row: written, then linked.
+    let row = path("row.prefab.ron");
+    write(&world, &registry(), &mut prefabs, row_entity, &row).expect("written");
+    link(&mut world, row_entity, row.clone());
+    assert_eq!(
+        instance_root(&world, inner),
+        Some(row_entity),
+        "the coin is a part of the row now, as in the row's other instances"
+    );
+
+    let report = sync_all(&mut world, &registry(), &mut prefabs);
+    assert_eq!(world.entity_count(), entities, "no second coin: {report:?}");
+    assert!(report.is_empty(), "the instance is its file: {report:?}");
+
+    // An edit to the coin still reaches it, through the row.
+    write_coin(&mut prefabs, GREEN, 1.0);
+    let changed = prefabs.reload(&coin);
+    sync_sources(&mut world, &registry(), &mut prefabs, &changed);
+    assert_eq!(color_of(&world, inner), GREEN);
+    assert_eq!(world.entity_count(), entities);
+}

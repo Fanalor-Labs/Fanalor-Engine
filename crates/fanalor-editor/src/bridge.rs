@@ -13,6 +13,7 @@ mod atlas;
 mod comforts;
 mod drag3d;
 mod edits;
+mod instantiate;
 mod prefab_mode;
 mod read;
 mod search;
@@ -83,6 +84,14 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             // the placeholder and a text nothing, with no word why.
             frame.resolve_scene_assets();
             Ok(answer)
+        }
+        Command::Instantiate { .. } => {
+            if !editing {
+                return Err(
+                    "the editor is playing: stop first, edits land in the authored scene".into(),
+                );
+            }
+            instantiate::apply(editor, frame, command)
         }
         Command::Select { entities } => {
             let mut ids = Vec::new();
@@ -211,7 +220,8 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
         }
         Command::PrefabOpen { .. }
         | Command::PrefabClose { .. }
-        | Command::PrefabVariant { .. } => prefab_mode::apply(editor, frame, command),
+        | Command::PrefabVariant { .. }
+        | Command::PrefabCreate { .. } => prefab_mode::apply(editor, frame, command),
         Command::HierarchySearch { .. } | Command::AssetSearch { .. } => {
             search::apply(editor, frame, command)
         }

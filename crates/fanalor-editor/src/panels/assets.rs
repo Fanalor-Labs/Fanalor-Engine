@@ -22,6 +22,7 @@ use fanalor_core::UiFrame;
 use crate::editor::Editor;
 use crate::search::{assets as search, Query};
 
+mod gesture;
 mod tile;
 
 use tile::{allocate, paint_block, paint_name, tile};
@@ -64,6 +65,9 @@ pub struct AssetBrowser {
     everything: Vec<Entry>,
     /// When `everything` was read; `None` forces a walk.
     walked: Option<Instant>,
+    /// Which listing the pointer's last two presses landed on: what says a
+    /// double-click is one gesture on one tile.
+    presses: gesture::Presses,
 }
 
 impl AssetBrowser {
@@ -86,6 +90,14 @@ impl AssetBrowser {
         self.dir = dir;
         self.scanned = None;
         self.search.clear();
+        self.presses.moved();
+    }
+
+    /// Whether a tile's double-click is one gesture on it: not the second
+    /// click of a double-click that opened a folder, landing on the tile
+    /// the new listing put under the pointer.
+    fn double_click_holds(&self) -> bool {
+        self.presses.one_gesture()
     }
 
     /// Puts `text` in the search box, as typing it does.
@@ -135,6 +147,10 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
         .default_size(150.0)
         .show(ui, |ui| {
             editor.assets.rescan(frame.textures.root());
+            // Before any tile reads this frame's clicks.
+            if ui.input(|i| i.pointer.any_pressed()) {
+                editor.assets.presses.pressed();
+            }
 
             ui.horizontal(|ui| {
                 ui.heading("Assets");

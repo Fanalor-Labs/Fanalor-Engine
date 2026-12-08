@@ -629,6 +629,33 @@ stages land, for the 0.5 entry.
   server had not reached, so lag compensation tested those shots at the
   present, unrewound (the arena match test's rare "rewound 0.0 ticks").
 
+Found by the dogfood pass on the editor (stage 162):
+- A game played in the editor's game view never got a mouse click or the
+  wheel: egui kept them. Mouse look could not take the cursor and a click
+  to fire did nothing. Presses and the wheel over the game view, and every
+  release of a button the game holds, now reach it.
+- Cutting a prefab from a selection that holds an instance (a glTF model
+  on a cart, say) left that instance one in its own right. The next sync,
+  on opening the scene, gave the cart a second copy of the model and
+  warned that "an instance's root names a record its prefab no longer
+  has".
+- A glTF model could not be dragged from the asset browser, only
+  double-clicked; it now drops into the 3D view where the pointer meets
+  the ground. The 2D view refuses a model, and both views a material,
+  with a line saying where it goes, instead of reading it as a prefab.
+- A double-click on a folder in the asset browser acted on the tile that
+  took its place under the pointer: it instantiated a model, opened a
+  scene or entered a prefab.
+- The editor opened the engine's 2D demo scene, its sprites without their
+  texture, when started on a game's own project with no scene given. It
+  now opens an empty scene there, in the project's default view.
+- `prefab_instantiate` (MCP) placed every prefab at a 2D point, so a 3D
+  prefab or a model stayed where its file put it. It takes `z` for one
+  now, and refuses a point of the other dimension.
+- The bridge could not place a model or cut a prefab, so the 0.5 editor
+  script could not be driven by a tool: `instantiate` and `prefab_create`
+  now do (MCP: `editor_instantiate`), each one undo entry.
+
 Found by a pass on Windows with a real GPU (stage 131a):
 - A process opening wgpu devices from several threads could deadlock in
   NVIDIA's drivers; devices now open one at a time.
