@@ -633,7 +633,8 @@ Found by the dogfood pass on the editor (stage 162):
 - A game played in the editor's game view never got a mouse click or the
   wheel: egui kept them. Mouse look could not take the cursor and a click
   to fire did nothing. Presses and the wheel over the game view, and every
-  release of a button the game holds, now reach it.
+  release of a button the game holds, now reach it — not a click on a
+  menu, popup or window egui draws over the view.
 - Cutting a prefab from a selection that holds an instance (a glTF model
   on a cart, say) left that instance one in its own right. The next sync,
   on opening the scene, gave the cart a second copy of the model and
@@ -645,7 +646,7 @@ Found by the dogfood pass on the editor (stage 162):
   with a line saying where it goes, instead of reading it as a prefab.
 - A double-click on a folder in the asset browser acted on the tile that
   took its place under the pointer: it instantiated a model, opened a
-  scene or entered a prefab.
+  scene, entered a prefab or opened the folder under it.
 - The editor opened the engine's 2D demo scene, its sprites without their
   texture, when started on a game's own project with no scene given. It
   now opens an empty scene there, in the project's default view.
@@ -673,8 +674,10 @@ benchmarks (stage 162):
   squash every few steps of a push, sunk 6 cm. The clips squash a `Look`
   child now, pivoted at its feet, and the body keeps one size.
 - Every game logged a warning at start, `no strings for en`: none ships
-  a string table. A missing table is logged as information; one that
-  will not read still warns.
+  a string table. The starting language of a game with no `locale/`
+  folder is logged as information now; a language the game sets with
+  `set_language`, a translated game's starting language with no table,
+  and a table that will not read still warn.
 
 Found by a pass on Windows with a real GPU (stage 131a):
 - A process opening wgpu devices from several threads could deadlock in

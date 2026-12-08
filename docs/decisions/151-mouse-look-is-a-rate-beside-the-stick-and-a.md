@@ -131,9 +131,12 @@ out between frames".
   the game view among them, so a button pressed or the wheel turned over
   the game view while playing — or anywhere while it holds the cursor —
   reaches the game's input as well, and so does the release of a button
-  the game holds, wherever it comes up. Until then a game that holds the
-  cursor on its own click, as the courtyard does, never got it in the
-  editor.
+  the game holds, wherever it comes up. Over the game view is egui's own
+  test (`rect_contains_pointer`): its topmost layer under the cursor, asked
+  as the event comes, is the one the view is drawn on, so a click on a
+  menu, a popup or a window over the view is egui's alone. Until then a
+  game that holds the cursor on its own click, as the courtyard does,
+  never got it in the editor.
 - **The order at a frame's end**: the window requests are carried out
   before the frame's input ends, which says whether the frame had a
   gesture (`Input::saw_gesture`); natively and headless the order changes
