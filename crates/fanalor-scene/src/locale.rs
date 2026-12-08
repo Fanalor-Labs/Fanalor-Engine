@@ -109,6 +109,17 @@ impl Locale {
                     .collect();
                 true
             }
+            // No table is a game that is not translated — every sample, and
+            // the language a game never chose — so it is said, not warned
+            // (stage 162: it warned at every start of every game).
+            Err(TableError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
+                log::info!(
+                    "no strings for {} (no {}); texts show their keys",
+                    self.language,
+                    path.as_str()
+                );
+                false
+            }
             Err(error) => {
                 log::warn!(
                     "no strings for {}: {error}; texts show their keys",
