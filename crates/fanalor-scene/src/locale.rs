@@ -37,6 +37,9 @@ pub struct Locale {
     fonts: Vec<AssetPath>,
     /// Keys already warned about in this language.
     missing: RefCell<HashSet<String>>,
+    /// Whether the game chose the language ([`Self::set_language`]) rather
+    /// than starting in it: a chosen language with no table is a failure.
+    chosen: bool,
 }
 
 impl Locale {
@@ -46,7 +49,7 @@ impl Locale {
             root: Some(root.into()),
             ..Self::default()
         };
-        locale.set_language(language);
+        locale.switch(language, false);
         locale
     }
 
@@ -59,6 +62,11 @@ impl Locale {
     /// is still switched to — its texts show their keys — and said so;
     /// `false` then, or for a name no file can have.
     pub fn set_language(&mut self, language: &str) -> bool {
+        self.switch(language, true)
+    }
+
+    fn switch(&mut self, language: &str, chosen: bool) -> bool {
+        self.chosen = chosen;
         self.language = language.to_owned();
         self.strings.clear();
         self.fonts.clear();
@@ -109,15 +117,23 @@ impl Locale {
                     .collect();
                 true
             }
-            // No table is a game that is not translated — every sample, and
-            // the language a game never chose — so it is said, not warned
-            // (stage 162: it warned at every start of every game).
             Err(TableError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
-                log::info!(
-                    "no strings for {} (no {}); texts show their keys",
-                    self.language,
-                    path.as_str()
-                );
+                // On the disk only: a web build's pack has no folders to
+                // ask, and its starting language is said, not warned.
+                let has_tables = root.join(LOCALE_DIR).is_dir();
+                if missing_table_is_a_failure(self.chosen, has_tables) {
+                    log::warn!(
+                        "no strings for {} (no {}); texts show their keys",
+                        self.language,
+                        path.as_str()
+                    );
+                } else {
+                    log::info!(
+                        "no strings for {} (no {}); texts show their keys",
+                        self.language,
+                        path.as_str()
+                    );
+                }
                 false
             }
             Err(error) => {
@@ -178,6 +194,16 @@ impl Locale {
             }
         }
     }
+}
+
+/// Whether a language with no table is a failure, warned about, rather
+/// than a game that is not translated, said: a language the game `chosen`
+/// is one, and so is the language it starts in when it `has_tables` — a
+/// `locale/` folder — for others. Only the starting language of a game
+/// with no tables at all is no news: every sample, at every start (stage
+/// 162 found it warned there).
+fn missing_table_is_a_failure(chosen: bool, has_tables: bool) -> bool {
+    chosen || has_tables
 }
 
 /// Where `language`'s table is, or `None` for a name that is no file name:
