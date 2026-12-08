@@ -20,7 +20,12 @@ uses them.
   is not a pickup (stage 160's review). Gems are `Replicated` and
   `always_relevant` — four of them, and the HUD counts those left — and
   their despawn is replicated; the crates and the door are `Replicated`
-  within interest.
+  and always relevant too. They were within interest until stage 162,
+  which found the door 21 m from the spawn, past the radius: a client
+  took it out of its world and the doorway stood open until its player
+  walked within 14 m. Part of the level, asleep most of the time, five
+  bodies cost next to nothing to send; interest still leaves the other
+  players out (below).
 - **A client predicts only its own `CharacterBody3D`** (stage 116's
   prediction, 134's distance in space as its error) **and interpolates
   everything else** (156's wire form). The crates and the door are
@@ -41,12 +46,28 @@ uses them.
   test); the player's own feel while shoving is what a predicted
   character against server physics costs in every engine that does not
   roll the world back.
+  Measured in stage 162 (the in-memory link of the tests, 5 % loss, 10 ms
+  jitter; 150 frames walking or running into crate 1 or 2): a
+  correction is at most one tick of the player's own speed — 3.3–3.5 cm
+  walking, 8.3–8.8 cm running, a mean of 2.4 and 6.4 cm — and always
+  forward; the player never steps back, and 5–14 % of the push's frames
+  stall under 1 cm before the next correction catches up, hosted (20 or
+  60 ms) and on a dedicated server (60 or 120 ms) alike. The same walk
+  with no crate is corrected by exactly zero. The replay meets the
+  drawn crate too, so the player stays against the crate as drawn: a
+  slight unevenness of pace while shoving, not a snap. Smoothing a
+  correction over a few frames, or predicting the bodies a predicted
+  character touches, is **Not yet** (3d-overview, "Not in 0.5").
 - **Players are a prefab**, cut out of the generated scene by
   `prefab::fragment` as the editor's "save as prefab" cuts one: the
   capsule, its `CharacterBody3D`, `Player`, `Replicated` at priority 4,
   `LagCompensated`, the model and its animator, the feet. A client spawns
   the same file when the server says so (the replication's prefab path).
-  The scene keeps no player, and its camera's `CameraFollow3D` follows
+  A client's copy keeps its model and feet under it once its root takes
+  the server's id: `fanalor-replication`'s spawn moves the prefab's own
+  links to that id (stage 162; before, they were cut loose and every
+  player's model was drawn under the yard's floor on a client). The
+  scene keeps no player, and its camera's `CameraFollow3D` follows
   nothing in the file: the game points it at this run's own player once
   there is one (`follow.rs`) — a target already set to another present
   entity is left alone.
