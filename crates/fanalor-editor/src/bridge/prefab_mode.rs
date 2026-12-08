@@ -60,8 +60,13 @@ pub(super) fn apply(
         }
         Command::PrefabCreate { entity } => {
             let root = fanalor_scene::edit::find(frame.world, entity).map_err(|e| e.to_string())?;
+            // Create prefab acts on the selection; a refusal leaves the
+            // selection as it was, since only a prefab made is an undo entry.
+            let before = editor.selection.clone();
             editor.selection.set(Some(root));
-            let prefab = crate::prefab::create_from_selection(editor, frame)?;
+            let prefab = crate::prefab::create_from_selection(editor, frame).inspect_err(|_| {
+                editor.selection = before;
+            })?;
             Ok(json!({
                 "prefab": prefab.as_str(),
                 "root": fanalor_scene::edit::id_of(frame.world, root),
