@@ -656,18 +656,6 @@ Found by the dogfood pass on the editor (stage 162):
   script could not be driven by a tool: `instantiate` and `prefab_create`
   now do (MCP: `editor_instantiate`), each one undo entry.
 
-Found by a pass on Windows with a real GPU (stage 131a):
-- A process opening wgpu devices from several threads could deadlock in
-  NVIDIA's drivers; devices now open one at a time.
-- `Game::start` in a game's own binary ran before its starting scene was
-  loaded; the scene now opens before the first tick.
-- The editor's hierarchy, and deleting or copying a parent, were quadratic
-  in its children (7 s a frame for a parent of 100k).
-- RON files saved on Windows had CRLF line ends.
-- Seven editor icons showed as empty boxes.
-- The web page logged a `favicon.ico` 404 in desktop browsers.
-- `cargo xtask guide` ran WSL's bash on Windows.
-
 Found by the dogfood pass over the games, the web builds and the
 benchmarks (stage 162):
 - A client's copy of a replicated prefab lost its children: the root
@@ -687,6 +675,18 @@ benchmarks (stage 162):
 - Every game logged a warning at start, `no strings for en`: none ships
   a string table. A missing table is logged as information; one that
   will not read still warns.
+
+Found by a pass on Windows with a real GPU (stage 131a):
+- A process opening wgpu devices from several threads could deadlock in
+  NVIDIA's drivers; devices now open one at a time.
+- `Game::start` in a game's own binary ran before its starting scene was
+  loaded; the scene now opens before the first tick.
+- The editor's hierarchy, and deleting or copying a parent, were quadratic
+  in its children (7 s a frame for a parent of 100k).
+- RON files saved on Windows had CRLF line ends.
+- Seven editor icons showed as empty boxes.
+- The web page logged a `favicon.ico` 404 in desktop browsers.
+- `cargo xtask guide` ran WSL's bash on Windows.
 
 ## [0.4.0] — 2026-11-27
 
