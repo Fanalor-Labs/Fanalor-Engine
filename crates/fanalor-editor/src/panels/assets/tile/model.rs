@@ -52,7 +52,7 @@ pub(super) fn tile(
         }
     }
 
-    if response.double_clicked() {
+    if super::double_clicked(editor, response) {
         instantiate(editor, frame, entry);
     }
     response.context_menu(|ui| {

@@ -37,7 +37,7 @@ pub(super) fn tile(
     };
     badge_tile(ui, entry, response, text, fill);
 
-    if response.double_clicked() {
+    if super::double_clicked(editor, response) {
         if prefab {
             editor.prefab_mode.request_edit(entry.path.clone());
         } else {
