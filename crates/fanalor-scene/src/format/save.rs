@@ -96,8 +96,20 @@ pub fn save(world: &World, registry: &ComponentRegistry, path: &Path) -> Result<
 
 /// `file` as every save writes it: the text [`write`] puts on disk, for a
 /// caller comparing a file with what a save would make of it.
+///
+/// Its entities in id order, whatever order `file` holds them in, as
+/// [`to_scene_file`] orders a world's: a prefab cut from a selection
+/// (`prefab::fragment`, root first) or a variant written from an instance
+/// comes out byte for byte as a scene of the same entities would, so
+/// opening and saving it — or `cargo xtask migrate --check` — changes
+/// nothing. A file already in order is written without a copy.
 pub fn to_text(file: &SceneFile) -> Result<String, SceneError> {
-    ron::ser::to_string_pretty(file, pretty()).map_err(SceneError::Serialize)
+    if file.entities.is_sorted_by_key(|record| record.id) {
+        return ron::ser::to_string_pretty(file, pretty()).map_err(SceneError::Serialize);
+    }
+    let mut sorted = file.clone();
+    sorted.entities.sort_by_key(|record| record.id);
+    ron::ser::to_string_pretty(&sorted, pretty()).map_err(SceneError::Serialize)
 }
 
 /// Writes `file` to `path` with the one formatting every save uses, with the

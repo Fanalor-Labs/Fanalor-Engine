@@ -31,7 +31,7 @@ fn a_new_game_has_every_file_filled_in_and_packages_as_it_is() {
         let plan = crate::dist::plan(&dir.join("build.ron"), &root.join("dist")).expect("plans");
         assert_eq!(plan.manifest.name, title);
         let web = crate::web::plan(&plan, &root.join("dist"));
-        assert_eq!(web.cargo_args, ["--package", package]);
+        assert_eq!(web.cargo_args, ["--package", package, "--bin", package]);
         let packed: Vec<String> = crate::pack::files(&plan)
             .expect("packs")
             .into_iter()

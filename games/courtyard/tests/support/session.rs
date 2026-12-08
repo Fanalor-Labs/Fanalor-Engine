@@ -27,7 +27,7 @@ pub const FRAME: f32 = 1.0 / 60.0;
 pub fn app() -> App {
     App::new(WindowConfig::default())
         .with_asset_root(Path::new(env!("CARGO_MANIFEST_DIR")).join("assets"))
-        .with_game(Courtyard)
+        .with_game(Courtyard::default())
 }
 
 /// `app`'s first scene, headless, laid out on a `width` × `height` screen.

@@ -626,11 +626,14 @@ dependencies = [
  "fanalor-ecs",
  "fanalor-render",
  "fanalor-scene",
+ "fanalor-server",
  "fanalor-testkit",
  "image",
+ "js-sys",
  "log",
  "serde",
  "uuid",
+ "web-sys",
 ]
 
 [[package]]

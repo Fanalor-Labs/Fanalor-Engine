@@ -1,42 +1,75 @@
 //! Courtyard: a third-person walk around a walled yard — push the crates,
-//! open the door on its hinge, pick up the gems, meet Mira by the fountain,
-//! and watch the TV play itself. Fanalor's 3D sample.
+//! open the door on its hinge, climb the tower, pick up the gems, meet Mira
+//! by the fountain, watch the TV play itself, and tag the other players.
+//! Fanalor's 3D sample, alone or networked.
 //!
-//! One game value, its tick split as arena's is so stage 161's server can
-//! run it: the fixed tick moves the player ([`walk`], from a [`Steer`] read
-//! off the keys against the camera) and takes the gems it touches; the
-//! frame turns the gems, plays the TV's 2D mini-game, shows the player
-//! (`animate.rs`: its model turned, its animator's blend tree told its
-//! speed) and writes the HUD. Everything else is the engine's, set up in
-//! the scene: the `CharacterBody3D` that pushes crates, the hinged door
+//! One game value for every end of a match, as arena's is. Where the match
+//! is decided — a dedicated server, a listen server, or a run alone — the
+//! rules run (`authority.rs`): a player per peer from
+//! [`PLAYER_PREFAB`], each tag tested where its shooter saw the world
+//! (`tag.rs`, the engine's 3D lag compensation), each player moved by its
+//! own input ([`walk`]), the gems taken; the physics — the crates, the door
+//! — is the server's. A client predicts only its own player through the
+//! same [`walk`], told when it replays so it pushes nothing twice, and
+//! draws the rest as replication brings it: the players' `Transform3D`
+//! and [`Player`], the crates and the door (kinematic here, `remote.rs`),
+//! the gems. Each client is sent what is within [`INTEREST_RADIUS`] of its
+//! player, in space: the tower's top floor is out of range of the yard
+//! below.
+//!
+//! Every frame, on every end: the gems turn, the TV plays its 2D game, each
+//! player is shown (`animate.rs`: its model turned, its animator's blend
+//! tree told its speed), the camera follows this run's own player and the
+//! HUD counts its gems. Everything else is the engine's, set up in the
+//! scene: the `CharacterBody3D` that pushes crates, the hinged door
 //! (`Joint3D`), the `CameraFollow3D` the mouse turns (with an
 //! `AudioListener` on it), the minimap camera drawing into a render texture
 //! the HUD shows, Mira's `Sprite3D` billboard and her `UiFollow` name tag,
 //! the TV's `Camera2D` drawing into the texture its screen shows, the sun's
 //! shadows and the sky.
 //!
-//! `cargo run -p courtyard` plays it; a click holds the cursor for mouse
-//! look, Escape lets it go.
+//! `cargo run -p courtyard` plays alone; `-- --lobby` opens the lobby
+//! screen (host, find on the LAN, join by address), `-- --host` hosts at
+//! once, `-- --join udp://host:7777` joins; `cargo run -p courtyard --bin
+//! courtyard-server` is a dedicated server. A click holds the cursor for
+//! mouse look, Escape lets it go; `E` tags.
 
 #![warn(missing_docs)]
 
 pub mod animate;
+mod authority;
 mod components;
+pub mod follow;
 pub mod footsteps;
 pub mod gems;
 pub mod hud;
+mod lobby;
 mod look;
+mod pilot;
+pub mod remote;
+mod session;
 mod steer;
+pub mod tag;
 pub mod tv;
 mod walk;
 
+pub use authority::spawn_point;
 pub use components::{Gem, Player, TvBall, TvPaddle};
-pub use steer::Steer;
+pub use lobby::screen_config;
+pub use pilot::Pilot;
+pub use session::{
+    advertise, host_options, lobby_config, net_config, replication_config, Session, GAME_ID,
+    INTEREST_RADIUS, PROTOCOL,
+};
+pub use steer::{Steer, Tag};
+pub use tag::{STUN_SECONDS, TAG_COOLDOWN, TAG_RANGE};
 pub use walk::walk;
 
-use fanalor_core::{Game, Tick};
+use fanalor_core::net::PeerId;
+use fanalor_core::replication::{Pass, Prediction};
+use fanalor_core::{Game, Net, Tick};
 use fanalor_ecs::{Entity, World};
-use fanalor_render::glam::Vec2;
+use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::ComponentRegistry;
 
 use footsteps::Footsteps;
@@ -44,19 +77,83 @@ use footsteps::Footsteps;
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
 
-/// The game. Made afresh for every play in the editor; what it keeps
-/// between ticks is on the entities, each player's footsteps among it.
-#[derive(Debug, Default)]
-pub struct Courtyard;
+/// The prefab every player is spawned from: its capsule, its model, its
+/// feet.
+pub const PLAYER_PREFAB: &str = "prefabs/player.prefab.ron";
 
-/// The player the keys walk: the first entity carrying [`Player`].
-pub fn player(world: &World) -> Option<Entity> {
-    world.query::<Player>().map(|(entity, _)| entity).next()
+/// Where players start, their capsules' centres, by peer number: the
+/// first — the player alone, or a listen server's host — in the middle of
+/// the yard's south side, facing north; the rest beside it.
+pub const SPAWN_POINTS: [Vec3; 4] = [
+    Vec3::new(0.0, 0.9, 8.0),
+    Vec3::new(2.0, 0.9, 8.0),
+    Vec3::new(-2.0, 0.9, 8.0),
+    Vec3::new(0.0, 0.9, 10.0),
+];
+
+/// The game. Made afresh for every play in the editor; what it keeps
+/// between ticks of the match is on the entities.
+#[derive(Default)]
+pub struct Courtyard {
+    session: Session,
+    pilot: Pilot,
+    prediction: Prediction<Steer>,
+    /// The ticks this run's player has held the tag, wrapping: each tag's
+    /// number.
+    held: u16,
+    screen: lobby::Screen,
+    bot: lobby::Bot,
+}
+
+impl Courtyard {
+    /// A run that plays `session`, steered by `pilot`.
+    pub fn new(session: Session, pilot: Pilot) -> Self {
+        Self {
+            session,
+            pilot,
+            ..Self::default()
+        }
+    }
+
+    /// What this run's player has predicted, on a client.
+    pub fn prediction(&self) -> &Prediction<Steer> {
+        &self.prediction
+    }
+}
+
+/// The player this run plays: alone, or a host, the server's peer's; a
+/// client's own once the server has sent it.
+pub fn player(tick: &Tick<'_>) -> Option<Entity> {
+    let local = match tick.net.local_id() {
+        Some(peer) => peer,
+        None if !tick.net.is_active() => PeerId::SERVER,
+        None => return None,
+    };
+    follow::own_player(tick.world, local)
+}
+
+/// Whether this end decides the match: a server, or a run with no session.
+fn decides(tick: &Tick<'_>) -> bool {
+    !tick.net.is_active() || tick.net.is_server()
+}
+
+/// Shows every player moving as its replicated velocity says.
+fn show_players(world: &mut World, delta: f32) {
+    let players: Vec<(Entity, Vec2)> = world
+        .query::<Player>()
+        .map(|(entity, player)| (entity, player.ground_velocity()))
+        .collect();
+    for (player, velocity) in players {
+        animate::show(world, player, velocity, delta);
+    }
 }
 
 impl Game for Courtyard {
     fn register(&self, registry: &mut ComponentRegistry) {
-        registry.register::<Player>(Player::NAME).with_template();
+        registry
+            .register::<Player>(Player::NAME)
+            .with_template()
+            .replicated();
         registry.register::<Gem>(Gem::NAME).with_template();
         registry.register::<TvBall>(TvBall::NAME).with_template();
         registry
@@ -66,36 +163,89 @@ impl Game for Courtyard {
         registry.register::<Footsteps>(Footsteps::NAME);
     }
 
-    fn update(&mut self, tick: &mut Tick<'_>) {
-        look::grab_cursor(tick);
-        gems::spin(tick.world, tick.delta);
-        tv::play(tick.world, tick.delta);
-        if let Some(me) = player(tick.world) {
-            let velocity = tick
-                .world
-                .get::<Player>(me)
-                .map_or(Vec2::ZERO, Player::ground_velocity);
-            animate::show(tick.world, me, velocity, tick.delta);
+    fn start(&mut self, tick: &mut Tick<'_>) {
+        self.session.begin(tick);
+        // Alone, this run is the only player; in a lobby, every player —
+        // the host's too — is spawned when the match starts.
+        if !tick.net.is_active() && self.session == Session::Solo {
+            authority::spawn_once(tick, PeerId::SERVER);
         }
-        hud::draw(tick.world);
+        // A player picks from the lobby screen; a bot finds its own way.
+        if self.session != Session::Solo && self.pilot == Pilot::Keys {
+            self.screen.open(tick);
+        }
+    }
+
+    fn update(&mut self, tick: &mut Tick<'_>) {
+        match self.pilot {
+            Pilot::Keys => self.screen.update(tick),
+            Pilot::Bot => self.bot.update(tick),
+        }
+        if decides(tick) {
+            authority::follow_peers(tick);
+        } else {
+            remote::hold_remote_bodies(tick.world);
+        }
+        look::grab_cursor(tick);
+        // A client draws the gems as the server turns them.
+        if decides(tick) {
+            gems::spin(tick.world, tick.delta);
+        }
+        tv::play(tick.world, tick.delta);
+        show_players(tick.world, tick.delta);
+        let mine = player(tick);
+        if let Some(mine) = mine {
+            follow::follow(tick.world, mine);
+        }
+        hud::draw(tick.world, mine);
     }
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
-        let Some(me) = player(tick.world) else {
-            return;
-        };
-        let steer = Steer::read(tick.input, tick.world);
-        walk(
-            tick.world,
-            tick.physics_3d,
-            me,
-            steer,
-            tick.gravity_3d,
-            tick.delta,
-        );
-        gems::collect(tick.world, tick.events_3d);
+        if decides(tick) {
+            authority::step(tick, self.pilot, &mut self.held);
+        } else {
+            self.predict(tick);
+        }
         footsteps::step(tick);
     }
 }
 
-fanalor_core::export_game!(Courtyard);
+impl Courtyard {
+    /// A client's step: its own player, ahead of the server, with what a
+    /// tag it fires meets on this screen said in the log — in the step's
+    /// first pass, after any correction, so it fires when the server's
+    /// state would let it.
+    fn predict(&mut self, tick: &mut Tick<'_>) {
+        let Some(me) = tick.net.local_id() else {
+            return;
+        };
+        let Some(mine) = self
+            .prediction
+            .entity()
+            .or_else(|| Net::owned_by(tick.world, me))
+        else {
+            return;
+        };
+        let steer = self
+            .pilot
+            .steer(tick.input, tick.world, mine, &mut self.held);
+        let (physics, gravity) = (tick.physics_3d, tick.gravity_3d);
+        let before = self.prediction.entity();
+        tick.predict_with_pass(
+            &mut self.prediction,
+            steer,
+            |world, entity, steer, step, pass: Pass| {
+                let ready = world.get::<Player>(entity).is_some_and(Player::can_tag);
+                if let (Pass::First, Some(fired), true) = (pass, steer.tag, ready) {
+                    tag::seen_on_screen(world, physics, entity, me, fired);
+                }
+                walk(world, physics, entity, steer, gravity, step, pass);
+            },
+        );
+        if before.is_none() && self.prediction.entity().is_some() {
+            log::info!("courtyard: playing as {me}, predicted");
+        }
+    }
+}
+
+fanalor_core::export_game!(Courtyard::default());

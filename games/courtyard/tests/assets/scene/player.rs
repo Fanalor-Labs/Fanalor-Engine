@@ -1,5 +1,6 @@
-//! The player — its capsule, its model and its feet — and the camera
-//! that follows it.
+//! The player — its capsule, its model and its feet — cut out of the
+//! scene as the prefab every peer's player is spawned from, and the
+//! camera that follows whichever is this run's.
 
 use courtyard::footsteps::FEET;
 use courtyard::Player;
@@ -9,7 +10,8 @@ use fanalor_scene::animator::Animator;
 use fanalor_scene::Ambient3D;
 use fanalor_scene::{
     AudioListener, AudioSource, Background3D, Camera3D, CameraFollow3D, CharacterBody3D,
-    Collider3D, ColliderShape3D, Environment3D, FollowMode3D, LookActions, Transform3D,
+    Collider3D, ColliderShape3D, Environment3D, FollowMode3D, LagCompensated, LookActions,
+    Replicated, Transform3D,
 };
 
 use super::{path, v, Build, ANIMATOR, CHARACTER};
@@ -17,11 +19,15 @@ use crate::layout::*;
 
 impl Build<'_> {
     /// The player: a capsule character, its model (the skinned character,
-    /// playing its blend tree) and its feet.
+    /// playing its blend tree) and its feet. Replicated — its transform
+    /// and its [`Player`] — ahead of the crates, and remembered tick by
+    /// tick on the server so a tag is tested where its shooter saw it.
     pub(super) fn player(&mut self) -> Entity {
         let player = self.entity("Player", Transform3D::from_translation(v(START)));
         let world = &mut self.app.world;
         world.insert(player, Player::default());
+        world.insert(player, Replicated::with_priority(4.0));
+        world.insert(player, LagCompensated);
         world.insert(
             player,
             CharacterBody3D {
@@ -73,8 +79,9 @@ impl Build<'_> {
     }
 
     /// The third-person camera on its arm, turned by the look actions; the
-    /// ears, and the sky.
-    pub(super) fn camera(&mut self, player: Entity) {
+    /// ears, and the sky. It follows nothing in the file: the game points
+    /// it at this run's own player once there is one (`follow.rs`).
+    pub(super) fn camera(&mut self) {
         let pivot = v(START) + Vec3::new(0.0, 0.6, 0.0);
         let tilt = Quat::from_rotation_x(-0.25);
         let distance = 4.5;
@@ -82,13 +89,12 @@ impl Build<'_> {
             "Camera",
             Transform3D::from_translation(pivot + tilt * Vec3::Z * distance).with_rotation(tilt),
         );
-        let target = self.id(player);
         let world = &mut self.app.world;
         world.insert(camera, Camera3D::default());
         world.insert(
             camera,
             CameraFollow3D {
-                target: Some(target),
+                target: None,
                 mode: FollowMode3D::ThirdPerson {
                     distance,
                     arm_radius: 0.25,

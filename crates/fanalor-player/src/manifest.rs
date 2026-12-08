@@ -12,6 +12,11 @@ use std::path::{Component, Path, PathBuf};
 
 use fanalor_assets::AssetPath;
 
+mod game_binary;
+
+use game_binary::is_cargo_name;
+pub use game_binary::GameBinary;
+
 /// The manifest's file name, beside the player executable in a build and at
 /// the workspace root in the source tree.
 pub const MANIFEST_FILE: &str = "build.ron";
@@ -41,56 +46,6 @@ pub struct Manifest {
     /// builds and ships in place of the player.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub game: Option<GameBinary>,
-}
-
-/// Which cargo target is the game: `bin` or `example` of `package`, or the
-/// package's own binary when both are left out.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub struct GameBinary {
-    /// The cargo package holding the game.
-    pub package: String,
-    /// The binary target of `package`, if it is not the package's own.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub bin: Option<String>,
-    /// The example target of `package`, in place of a binary.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub example: Option<String>,
-}
-
-impl GameBinary {
-    /// The name cargo gives the built executable, without its suffix.
-    pub fn target_name(&self) -> &str {
-        self.example
-            .as_deref()
-            .or(self.bin.as_deref())
-            .unwrap_or(&self.package)
-    }
-
-    /// Whether it builds under `target/<profile>/examples` rather than
-    /// beside the other binaries.
-    pub fn is_example(&self) -> bool {
-        self.example.is_some()
-    }
-
-    /// The `cargo build` arguments that select it.
-    pub fn cargo_args(&self) -> Vec<String> {
-        let mut args = vec!["--package".to_owned(), self.package.clone()];
-        if let Some(example) = &self.example {
-            args.extend(["--example".to_owned(), example.clone()]);
-        } else if let Some(bin) = &self.bin {
-            args.extend(["--bin".to_owned(), bin.clone()]);
-        }
-        args
-    }
-}
-
-/// What every name handed to cargo may hold: a typo'd shell character in a
-/// manifest must not become part of a command line.
-fn is_cargo_name(name: &str) -> bool {
-    !name.is_empty()
-        && name
-            .chars()
-            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// RON with `Some` implied, so `scene: "a.ron"` reads as it did when the
@@ -236,9 +191,13 @@ impl Manifest {
             if game.bin.is_some() && game.example.is_some() {
                 return Err("the game names both a bin and an example; pick one".to_owned());
             }
+            if game.server.is_some() && game.server.as_deref() == Some(game.target_name()) {
+                return Err("the game's server is the game itself; name its server bin".to_owned());
+            }
             let names = std::iter::once(&game.package)
                 .chain(game.bin.as_ref())
-                .chain(game.example.as_ref());
+                .chain(game.example.as_ref())
+                .chain(game.server.as_ref());
             for name in names {
                 if !is_cargo_name(name) {
                     return Err(format!(
@@ -289,128 +248,4 @@ impl Manifest {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    const FILE: &str = r#"(
-        version: 1,
-        name: "Sandbox",
-        scene: "scenes/sandbox.ron",
-        window: (width: 960, height: 540),
-    )"#;
-
-    fn parsed(text: &str) -> Result<Manifest, ManifestError> {
-        Manifest::from_ron(text, Path::new("build.ron"))
-    }
-
-    #[test]
-    fn a_manifest_reads_with_its_assets_defaulted() {
-        let manifest = parsed(FILE).expect("parses");
-        assert_eq!(manifest.name, "Sandbox");
-        assert_eq!(manifest.assets, PathBuf::from("assets"));
-        assert_eq!(
-            manifest.scene_path(Path::new("game")),
-            Some(Path::new("game").join("assets").join("scenes/sandbox.ron"))
-        );
-    }
-
-    #[test]
-    fn a_manifest_round_trips() {
-        let manifest = parsed(FILE).expect("parses");
-        let text = manifest.to_ron().expect("writes");
-        assert_eq!(parsed(&text).expect("reads back"), manifest);
-    }
-
-    #[test]
-    fn a_scene_outside_the_asset_root_is_refused() {
-        let text = FILE.replace("scenes/sandbox.ron", "../secret.ron");
-        assert!(matches!(parsed(&text), Err(ManifestError::Invalid { .. })));
-    }
-
-    #[test]
-    fn an_absolute_asset_root_is_refused() {
-        let absolute = if cfg!(windows) {
-            r"C:\\assets"
-        } else {
-            "/assets"
-        };
-        let text = FILE.replace("window:", &format!("assets: \"{absolute}\", window:"));
-        assert!(matches!(parsed(&text), Err(ManifestError::Invalid { .. })));
-    }
-
-    #[test]
-    fn a_zero_sized_window_is_refused() {
-        let text = FILE.replace("width: 960", "width: 0");
-        assert!(matches!(parsed(&text), Err(ManifestError::Invalid { .. })));
-    }
-
-    #[test]
-    fn another_version_is_refused() {
-        let text = FILE.replace("version: 1", "version: 2");
-        assert!(matches!(parsed(&text), Err(ManifestError::Invalid { .. })));
-    }
-
-    #[test]
-    fn a_name_becomes_a_safe_file_name() {
-        let mut manifest = parsed(FILE).expect("parses");
-        manifest.name = "  My: Game/2 *final*  ".to_owned();
-        assert_eq!(manifest.file_name(), "My Game 2 final");
-        manifest.name = "???".to_owned();
-        assert_eq!(manifest.file_name(), "");
-    }
-
-    #[test]
-    fn a_game_binary_reads_and_round_trips() {
-        let text = r#"(
-            version: 1,
-            name: "Platformer",
-            game: (package: "fanalor-core", example: "platformer"),
-        )"#;
-        let manifest = parsed(text).expect("parses");
-        let game = manifest.game.clone().expect("a game");
-        assert_eq!(game.target_name(), "platformer");
-        assert!(game.is_example());
-        assert_eq!(
-            game.cargo_args(),
-            vec!["--package", "fanalor-core", "--example", "platformer"]
-        );
-        assert_eq!(manifest.scene, None);
-        let again = parsed(&manifest.to_ron().expect("writes")).expect("reads back");
-        assert_eq!(again, manifest);
-    }
-
-    #[test]
-    fn neither_scene_nor_game_is_refused() {
-        let text = r#"(version: 1, name: "Nothing")"#;
-        assert!(matches!(parsed(text), Err(ManifestError::Invalid { .. })));
-    }
-
-    #[test]
-    fn a_game_naming_both_bin_and_example_is_refused() {
-        let text = r#"(version: 1, name: "G", game: (package: "p", bin: "a", example: "b"))"#;
-        assert!(matches!(parsed(text), Err(ManifestError::Invalid { .. })));
-    }
-
-    #[test]
-    fn a_target_name_that_is_not_a_cargo_name_is_refused() {
-        let text = r#"(version: 1, name: "G", game: (package: "p; rm -rf /"))"#;
-        assert!(matches!(parsed(text), Err(ManifestError::Invalid { .. })));
-    }
-
-    #[test]
-    fn a_package_binary_is_named_after_the_package() {
-        let game = GameBinary {
-            package: "my-game".to_owned(),
-            bin: None,
-            example: None,
-        };
-        assert_eq!(game.target_name(), "my-game");
-        assert_eq!(game.cargo_args(), vec!["--package", "my-game"]);
-    }
-
-    #[test]
-    fn a_name_with_nothing_usable_is_refused() {
-        let text = FILE.replace("\"Sandbox\"", "\"///\"");
-        assert!(matches!(parsed(&text), Err(ManifestError::Invalid { .. })));
-    }
-}
+mod tests;

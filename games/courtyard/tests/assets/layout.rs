@@ -29,15 +29,42 @@ pub const COLUMN: [f32; 2] = [0.22, 1.5];
 pub const TV_BODY: ([f32; 3], [f32; 3]) = ([11.4, 0.9, 3.0], [11.75, 2.3, 5.0]);
 pub const TV_SCREEN: [f32; 3] = [11.39, 1.6, 4.0];
 
-/// Where the player starts, its capsule's centre.
+/// Where the player starts, its capsule's centre: the game's first spawn
+/// point (`courtyard::SPAWN_POINTS`), which the camera is placed behind.
 pub const START: [f32; 3] = [0.0, 0.9, 8.0];
+
+/// The tower in the garden's west end, against the west and far walls:
+/// from x to x, its two lanes' z (the far lane, then the near one), and
+/// how deep its landings are along x. Its flights switch back up the
+/// lanes: the near lane west from the ground, the far lane east, and so
+/// on, four flights to the top floor.
+pub const TOWER_X: [f32; 2] = [-12.0, -3.0];
+pub const TOWER_LANES: [[f32; 2]; 2] = [[-18.0, -16.5], [-16.5, -15.0]];
+pub const LANDING: f32 = 1.5;
+/// How high each flight climbs, and how many there are: the top floor is
+/// their product up, 16.2 m.
+pub const FLIGHT_RISE: f32 = 4.05;
+pub const FLIGHTS: usize = 4;
+/// How thick the tower's floors and flights are, how thick its walls, and
+/// how high its parapets stand over the top floor.
+pub const SLAB: f32 = 0.3;
+pub const TOWER_WALL: f32 = 0.3;
+pub const PARAPET: f32 = 1.0;
+/// The doorway at the tower's foot, in its east wall, under the second
+/// landing: how high.
+pub const TOWER_DOOR: f32 = 2.6;
+
+/// The tower's top floor, its height.
+pub const fn tower_top() -> f32 {
+    FLIGHT_RISE * FLIGHTS as f32
+}
 /// The crates' centres, each a 1 m cube resting on the floor.
 pub const CRATES: [[f32; 3]; 3] = [[0.0, 0.5, 3.5], [3.0, 0.5, 0.5], [4.1, 0.5, 0.5]];
-/// The gems: the first between the start and the first crate, the last
-/// behind the door.
+/// The gems: the first between the start and the first crate, the second
+/// on the tower's top floor, the last behind the door.
 pub const GEMS: [[f32; 3]; 4] = [
     [0.0, 0.8, 6.0],
-    [-9.0, 0.8, 9.0],
+    [-11.0, 17.0, -15.75],
     [9.0, 0.8, -6.0],
     [6.0, 0.8, -15.0],
 ];

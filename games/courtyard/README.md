@@ -1,20 +1,26 @@
 # Courtyard
 
 A walled courtyard to walk around in the third person: push the crates,
-open the hinged door to the garden, take the four gems, meet Mira by the
-fountain and watch the TV play a 2D game by itself — Fanalor's 3D sample.
-It is a game crate as `arena` is, alone for now; stage 161's server runs
-its tick (`src/walk.rs`'s `walk` moves the player wherever it runs).
+open the hinged door to the garden, climb the tower, take the four gems,
+meet Mira by the fountain, watch the TV play a 2D game by itself and tag
+the other players — Fanalor's 3D sample. Alone by default, or networked
+as `arena` is: a lobby, LAN discovery, a listen or dedicated server, web
+clients over WebSocket.
 
 ```sh
-cargo run -p courtyard                                       # play it (click: mouse look, Esc: let the cursor go)
-cargo test -p courtyard                                      # walk to a crate, open the door, take a gem; the first frame's picture
+cargo run -p courtyard                                       # play it (click: mouse look, Esc: let the cursor go, E: tag)
+cargo run -p courtyard -- --lobby                            # networked: host, find on the LAN or join by address
+cargo run -p courtyard -- --host                             # ... or host at once (UDP 7777, WS 7778, LAN probes 7779)
+cargo run -p courtyard -- --join udp://127.0.0.1:7777        # ... and join it
+cargo run -p courtyard --bin courtyard-server -- --asset-root games/courtyard/assets  # the dedicated server
+cargo test -p courtyard                                      # walk, climb, a networked match, the first frame's picture
 cargo test -p courtyard --test assets -- --ignored           # write the generated assets again
 cargo test -p courtyard --test shots -- --ignored            # screenshots of a walk in target/demo-shots/
 FANALOR_BLESS=1 cargo test -p courtyard --test screenshot    # draw the first-frame reference again
 cargo build -p fanalor-editor -p courtyard                   # build the editor with it
 cargo run -p fanalor-editor -- --game games/courtyard/build.ron scenes/main.ron
-cargo xtask dist --web --manifest games/courtyard/build.ron  # for a browser
+cargo xtask dist --manifest games/courtyard/build.ron        # package it, and its server in dist/Courtyard-server
+cargo xtask dist --web --manifest games/courtyard/build.ron  # for a browser (index.html?join=ws://HOST:7778)
 ```
 
 What shows what:
@@ -36,10 +42,21 @@ What shows what:
 - **Sounds**: a footstep each footfall of the walk or run the character
   plays, from the player's `Feet` (`src/footsteps.rs`), and the fountain's
   looping `AudioSource`.
+- **Networked** (`src/session.rs`, `src/authority.rs`): the server moves
+  every player by its input, steps the crates and the door, and takes the
+  gems; a player is spawned per peer from `prefabs/player.prefab.ron`. A
+  client predicts its own player through the same `walk` — a replay
+  pushes nothing — and draws the rest as the server sends it, its
+  crates held kinematic (`src/remote.rs`). Each client is sent what is
+  within 14 m of its player in space: the tower's top floor, 16.2 m up, is
+  out of reach of the yard below.
+- **The tag** (`src/tag.rs`): a ray from the player's eyes at the player
+  the camera faces, tested on the server where the shooter saw it (the
+  engine's 3D lag compensation); it stuns for 0.75 s, once every 1.5 s.
 - **The look**: a directional sun with shadows, an HDR panorama sky lighting
   the ambient, MSAA and pose interpolation (`default.render.ron`).
 
 Every asset but the font is CC0 and made in this repository:
-`tests/assets/` generates the level, the props, the sky, Mira, the
-character, the sounds and the scene itself, and checks the shipped files
+`tests/assets/` generates the level and its tower, the props, the sky,
+Mira, the character, the sounds, the scene and the player prefab, and checks the shipped files
 are what it writes, byte for byte (`assets/LICENSE.md`).

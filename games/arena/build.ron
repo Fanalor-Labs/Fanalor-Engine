@@ -1,9 +1,10 @@
 // Arena: what `cargo xtask dist --manifest games/arena/build.ron`
-// packages, and what the editor opens with `--game` this file.
+// packages — the game, and beside it its dedicated server — and what the
+// editor opens with `--game` this file.
 (
     version: 1,
     name: "Arena",
     window: (width: 1280, height: 720),
     assets: "assets",
-    game: (package: "arena"),
+    game: (package: "arena", server: "arena-server"),
 )

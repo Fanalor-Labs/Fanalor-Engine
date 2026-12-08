@@ -1,7 +1,7 @@
 //! A client's own entity predicted from the fixed tick: `tick.predict`.
 
 use fanalor_ecs::{Entity, World};
-use fanalor_replication::Prediction;
+use fanalor_replication::{Pass, Prediction};
 use serde::Serialize;
 
 use crate::app::Tick;
@@ -25,11 +25,27 @@ impl Tick<'_> {
         &mut self,
         prediction: &mut Prediction<I>,
         input: I,
-        simulate: impl FnMut(&mut World, Entity, &I, f32),
+        mut simulate: impl FnMut(&mut World, Entity, &I, f32),
+    ) -> Option<Entity> {
+        self.predict_with_pass(prediction, input, |world, entity, input, step, _| {
+            simulate(world, entity, input, step)
+        })
+    }
+
+    /// [`predict`](Self::predict), with `simulate` told whether it runs
+    /// this step's input for the first time or replays an earlier one
+    /// after a correction ([`Pass`]): a character that pushes bodies
+    /// pushes on the first pass alone, or a replay of N inputs would push
+    /// them N times more ([`Prediction::step_with_pass`]).
+    pub fn predict_with_pass<I: Serialize>(
+        &mut self,
+        prediction: &mut Prediction<I>,
+        input: I,
+        simulate: impl FnMut(&mut World, Entity, &I, f32, Pass),
     ) -> Option<Entity> {
         let client = self.net.replication_mut()?.client_mut()?;
         let physics_3d = self.physics_3d;
-        prediction.step_with(
+        prediction.step_with_pass(
             self.world,
             client,
             self.registry,

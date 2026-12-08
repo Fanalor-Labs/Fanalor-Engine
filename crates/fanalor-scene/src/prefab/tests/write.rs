@@ -171,3 +171,49 @@ fn a_loop_already_on_disk_that_misses_the_target_ends_rather_than_spinning() {
 
     write(&world, &registry(), &mut prefabs, chest, &path("c.ron")).expect("no cycle through c");
 }
+
+#[test]
+fn a_written_prefab_is_in_save_order_and_a_load_and_save_changes_nothing() {
+    // The child's id before its parent's: a fragment lists the root first,
+    // a save lists by id. The file must be what opening and saving it — or
+    // `cargo xtask migrate --check` — writes.
+    let root = scratch_root();
+    let (mut world, _, chest, coin) = level();
+    let mut ids = [SceneId::new(), SceneId::new()];
+    ids.sort();
+    world.insert(coin, ids[0]);
+    world.insert(chest, ids[1]);
+    // Re-linked to the chest's new id.
+    set_parent(&mut world, coin, chest).expect("a plain reparent");
+    assert_eq!(
+        fragment(&world, &registry(), chest).expect("cut").entities[0].id,
+        ids[1],
+        "a fragment is root first"
+    );
+    let mut prefabs = Prefabs::new(&root);
+
+    write(&world, &registry(), &mut prefabs, chest, &path("chest.ron")).expect("writes");
+
+    let text = std::fs::read_to_string(root.join("chest.ron")).expect("written");
+    let file = crate::format::parse(&text).expect("parses");
+    assert_eq!(
+        file.entities.iter().map(|r| r.id).collect::<Vec<_>>(),
+        ids,
+        "in id order"
+    );
+    let mut loaded = World::new();
+    crate::format::from_scene_file(&file, &registry(), &mut loaded).expect("loads");
+    let saved = to_scene_file(&loaded, &registry()).expect("saves");
+    assert_eq!(crate::format::to_text(&saved).expect("text"), text);
+    // And it spawns with the chest its root, whichever comes first.
+    let handle = prefabs.load(&path("chest.ron"));
+    let mut out = World::new();
+    let instance = spawn(
+        &mut out,
+        &registry(),
+        prefabs.get(handle),
+        Transform2D::default(),
+    )
+    .expect("reads");
+    assert_eq!(name_of(&out, instance.root().expect("one root")), "chest");
+}

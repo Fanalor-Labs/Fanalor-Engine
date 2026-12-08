@@ -9,11 +9,21 @@
         "move_left": (bindings: [Key(KeyA), Key(ArrowLeft), PadAxis(LeftStickX, Negative)]),
         "move_right": (bindings: [Key(KeyD), Key(ArrowRight), PadAxis(LeftStickX, Positive)]),
         "run": (bindings: [Key(ShiftLeft), Key(ShiftRight), Pad(LeftTrigger)]),
+        // A tag at the player nearest where the camera looks (stage 161).
+        "tag": (bindings: [Key(KeyE), Pad(West), Pad(RightTrigger)]),
         // Turning the camera: the mouse's raw motion (once a click holds the
         // cursor) beside the right stick, one rate for both (stage 151).
         "look_left": (bindings: [MouseMotion(axis: X, direction: Negative, scale: 0.0025), PadAxis(RightStickX, Negative)]),
         "look_right": (bindings: [MouseMotion(axis: X, direction: Positive, scale: 0.0025), PadAxis(RightStickX, Positive)]),
         "look_up": (bindings: [MouseMotion(axis: Y, direction: Positive, scale: 0.0025), PadAxis(RightStickY, Positive)]),
         "look_down": (bindings: [MouseMotion(axis: Y, direction: Negative, scale: 0.0025), PadAxis(RightStickY, Negative)]),
+        // The lobby screen's buttons focus and press with these. Accept is
+        // not Space, which a game is likely to want for itself.
+        "ui_up": (bindings: [Key(ArrowUp), Pad(DPadUp)]),
+        "ui_down": (bindings: [Key(ArrowDown), Pad(DPadDown)]),
+        "ui_left": (bindings: [Key(ArrowLeft), Pad(DPadLeft)]),
+        "ui_right": (bindings: [Key(ArrowRight), Pad(DPadRight)]),
+        "ui_accept": (bindings: [Key(Enter), Key(NumpadEnter), Pad(South)]),
+        "ui_cancel": (bindings: [Key(Escape), Pad(East)]),
     },
 )

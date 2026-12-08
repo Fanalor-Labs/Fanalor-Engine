@@ -1,12 +1,15 @@
-//! What the player moves or takes: the crates, the door on its hinge,
-//! the gems.
+//! What the players move or take: the crates, the door on its hinge,
+//! the gems. Each replicated: the server's physics moves the crates and
+//! the door, and its rules take the gems; every client is sent them. The
+//! gems wherever a player is — there are four, and the HUD counts them —
+//! the crates and the door within its interest.
 
 use courtyard::Gem;
 use fanalor_assets::{BuiltinMesh, MeshPath};
 use fanalor_render::glam::{EulerRot, Quat, Vec3};
 use fanalor_scene::joint::{AngleLimit, RestSpring};
 use fanalor_scene::{
-    Collider3D, Joint3D, JointKind3D, MeshInstance3D, RigidBody3D, Sensor, Transform3D,
+    Collider3D, Joint3D, JointKind3D, MeshInstance3D, Replicated, RigidBody3D, Sensor, Transform3D,
 };
 
 use super::{path, v, Build};
@@ -24,6 +27,7 @@ impl Build<'_> {
             self.app
                 .world
                 .insert(root, Collider3D::cuboid(Vec3::splat(0.5)));
+            self.app.world.insert(root, Replicated::default());
             self.keep(root);
         }
     }
@@ -70,6 +74,7 @@ impl Build<'_> {
                 ..Joint3D::default()
             },
         );
+        world.insert(root, Replicated::default());
         self.keep(root);
     }
 
@@ -94,6 +99,7 @@ impl Build<'_> {
             // 0.4 m round whatever its scale: the cube is scaled 0.35.
             world.insert(gem, Collider3D::sphere(0.4 / 0.35));
             world.insert(gem, Sensor);
+            world.insert(gem, Replicated::default().always_relevant());
         }
     }
 }

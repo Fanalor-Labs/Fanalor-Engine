@@ -63,7 +63,12 @@ Decisions; stage 159 — the `--3d` template (`cargo xtask new-game
 listener on the camera), see *A 3D game is the same crate from 3D
 defaults, and records nothing of it* under Decisions; stage 160 — "The sample: `games/courtyard`" and the positional
 one-shot in "3D audio", see *The 3D sample is generated in-house, and its
-tick is one function a server can run* under Decisions. Everything else below is still a plan. Each stage that lands writes
+tick is one function a server can run* under Decisions; stage 161 — the
+courtyard networked (`courtyard-server`, the lobby, prediction told its
+replays, the lag-compensated tag, interest by height) in "The sample:
+`games/courtyard`", see *The courtyard plays networked: the server owns
+its physics, a client predicts only its own character, and a replay
+pushes nothing* under Decisions. Everything else below is still a plan. Each stage that lands writes
 its detail as a Decisions entry of its own and edits this section to say what
 is built; until then, every sentence here about 3D is a plan. It replaces
 the direction recorded in "When 3D arrives: one world, two render paths",
@@ -953,7 +958,7 @@ footsteps use it.
 **Built (stage 160)**, decision 160. 0.5's sample is a game crate as
 `arena` is: a walled courtyard walked in the third person — a
 `CharacterBody3D` moved by one `walk` function stage 161's server and
-client prediction will run, pushing dynamic crates and a door on a hinge
+client prediction run, pushing dynamic crates and a door on a hinge
 `Joint3D` — with sensor gems, a skinned character on an idle/walk/run
 blend tree, a `Sprite3D` NPC with a `UiFollow` tag, a top-down
 `Camera3D` minimap and a TV's 2D game through render textures, an
@@ -964,6 +969,22 @@ and checked byte for byte, CC0. Its tests play it headless, compare its
 first frame with a lavapipe reference and open its web build on both
 backends; `courtyard_frame` benchmarks its whole frame on the wall clock
 and on the GPU timer.
+
+**Built (stage 161)**, decision 161: the courtyard networked as arena
+is — the lobby screen, LAN discovery, join by address, a listen server,
+the `courtyard-server` binary on `fanalor-server`, web clients over
+WebSocket — and alone by default. The server owns the physics (crates,
+door) and the gems; players are spawned per peer from a prefab the
+generator cuts out of the scene; a client predicts only its own
+`CharacterBody3D`, through the same `walk`, holding replicated dynamic
+bodies kinematic and interpolating the rest. The prediction tells a
+replay from a step's first pass (`Pass`, `Tick::predict_with_pass`), and
+a replay pushes nothing. A tag is a ray tested by the server over the 3D
+colliders at the shooter's view time (`rewound_3d`), held in the input
+and fired by the simulation; it stuns. Interest is 14 m in space, and a
+switchback tower's top floor, 16.2 m up, is out of it from the yard by
+height. `cargo xtask dist` (and `--web`) package the server a manifest
+names into `dist/<name>-server`.
 
 ## WebGL2 is the floor
 

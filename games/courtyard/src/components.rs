@@ -1,13 +1,17 @@
 //! What a courtyard is made of besides the engine's own components: the
 //! player, the gems it collects, and the TV's 2D mini-game.
+//!
+//! [`Player`] is replicated whole: [`walk`](crate::walk) reads every field
+//! of it, so a client's prediction moves its player exactly as the server
+//! does and a correction carries all the state a replay starts from.
 
 use fanalor_render::glam::{Vec2, Vec3};
 use serde::{Deserialize, Serialize};
 
 use crate::animate::{RUN_SPEED, WALK_SPEED};
 
-/// The character the keys walk: a `CharacterBody3D` this game moves
-/// relative to the camera, and the gems it has picked up.
+/// A player's character: a `CharacterBody3D` this game moves relative to
+/// its camera, the gems it has picked up, and the state of its tag.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Player {
@@ -31,6 +35,14 @@ pub struct Player {
     /// the fall the last `move_and_slide` left. Saved for the same reason
     /// as `gems`; a scene starts it at rest.
     pub velocity: Vec3,
+    /// Seconds left of a stun: tagged by another player, it stands still
+    /// until this runs out ([`STUN_SECONDS`](crate::STUN_SECONDS)).
+    pub stunned: f32,
+    /// Seconds until it may tag again ([`TAG_COOLDOWN`](crate::TAG_COOLDOWN)).
+    /// Counted down by `walk`, on the server and in the client's
+    /// prediction alike, so the client knows when the server will take
+    /// its next tag.
+    pub reload: f32,
 }
 
 impl Player {
@@ -42,6 +54,11 @@ impl Player {
     pub fn ground_velocity(&self) -> Vec2 {
         Vec2::new(self.velocity.x, self.velocity.z)
     }
+
+    /// Whether a tag it fires now is taken: reloaded, and not stunned.
+    pub fn can_tag(&self) -> bool {
+        self.reload <= 0.0 && self.stunned <= 0.0
+    }
 }
 
 impl Default for Player {
@@ -52,6 +69,8 @@ impl Default for Player {
             acceleration: 14.0,
             gems: 0,
             velocity: Vec3::ZERO,
+            stunned: 0.0,
+            reload: 0.0,
         }
     }
 }
@@ -131,7 +150,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_registry_round_trip_keeps_the_player_s_gems_and_velocity() {
+    fn a_registry_round_trip_keeps_the_player_s_whole_state() {
         let mut registry = ComponentRegistry::with_defaults();
         registry.register::<Player>(Player::NAME);
         let mut world = World::new();
@@ -140,6 +159,8 @@ mod tests {
         let mid_run = Player {
             gems: 3,
             velocity: Vec3::new(1.5, -0.25, -4.0),
+            stunned: 0.4,
+            reload: 0.75,
             ..Player::default()
         };
         world.insert(player, mid_run);
@@ -166,6 +187,8 @@ mod tests {
         from_scene_file(&file, &registry, &mut world).expect("loads");
         let (_, player) = world.query::<Player>().next().expect("a player");
         assert_eq!((player.gems, player.velocity), (0, Vec3::ZERO));
+        assert_eq!((player.stunned, player.reload), (0.0, 0.0));
+        assert!(player.can_tag());
         assert_eq!(player.walk_speed, 3.0);
     }
 }

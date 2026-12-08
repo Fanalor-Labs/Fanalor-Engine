@@ -13,6 +13,8 @@ mod migrate;
 mod new_game;
 mod pack;
 mod pack_atlas;
+mod packaging;
+mod server;
 mod web;
 
 use std::path::PathBuf;
@@ -28,7 +30,9 @@ Tasks:
         Build the player in release and package it with its assets and
         manifest into DIR/<name> (default: build.ron, dist/). With --web,
         build it for the browser into DIR/<name>-web: the page, the wasm
-        and the pack, for any static server
+        and the pack, for any static server. A game whose manifest names
+        its server (`game: (package: …, server: BIN)`) ships it too, either
+        way, natively into DIR/<name>-server with its assets
   pack [--manifest FILE] [--out FILE]
         Write the manifest and its assets as the one file a web build
         fetches (default: build.ron, dist/<name>-web/game.pak)
@@ -107,13 +111,7 @@ fn dist_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
             other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
         }
     }
-    let plan = dist::plan(&manifest, &out)?;
-    if for_web {
-        let web = web::plan(&plan, &out);
-        web::run(&plan, &web, &workspace)
-    } else {
-        dist::run(&plan, &workspace)
-    }
+    packaging::plan(&manifest, &out, for_web)?.run(&workspace)
 }
 
 fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {

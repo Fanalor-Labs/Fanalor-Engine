@@ -1,12 +1,15 @@
 //! `models/level.glb`: the yard's paving, the garden's grass, the walls
-//! with the doorway, the fountain and its water, the TV's body. Its
-//! colliders are plain boxes the scene places beside it (`boxes`), so the
-//! level collides with no GPU to load its meshes.
+//! with the doorway, the tower and its flights (`tower.rs`), the fountain
+//! and its water, the TV's body. Its colliders are plain boxes — the
+//! flights tilted ones — the scene places beside it (`solids`,
+//! `tower::flights`), so the level collides with no GPU to load its
+//! meshes.
 
 use fanalor_testkit::gltf::GltfBuilder;
 
 use crate::layout::*;
 use crate::mesh::{material, node, Mesh};
+use crate::tower;
 
 /// A solid box of the level: its least and greatest corners.
 pub type Solid = ([f32; 3], [f32; 3]);
@@ -42,11 +45,13 @@ pub fn floor() -> Solid {
 }
 
 /// Every solid box of the level the scene gives a collider: the floor,
-/// the walls, the TV's body. The fountain's basin is a cylinder, placed
-/// by the scene from [`FOUNTAIN`] and [`BASIN`].
+/// the walls, the tower's floors and walls, the TV's body. The fountain's
+/// basin is a cylinder, placed by the scene from [`FOUNTAIN`] and
+/// [`BASIN`]; the tower's flights are tilted, [`tower::flights`].
 pub fn solids() -> Vec<Solid> {
     let mut solids = vec![floor()];
     solids.extend(walls());
+    solids.extend(tower::solids());
     solids.push(TV_BODY);
     solids
 }
@@ -77,6 +82,15 @@ pub fn glb() -> Vec<u8> {
         walls_mesh.cuboid(min, max);
     }
     node(&mut builder, "Walls", &[(stone, &walls_mesh)], [0.0; 3]);
+
+    let mut tower_mesh = Mesh::default();
+    for (min, max) in tower::solids() {
+        tower_mesh.cuboid(min, max);
+    }
+    for flight in tower::flights() {
+        tower_mesh.tilted(flight.centre(), flight.half_extents(), flight.angle());
+    }
+    node(&mut builder, "Tower", &[(stone, &tower_mesh)], [0.0; 3]);
 
     // The fountain about its own origin, placed at its centre.
     let [inner, outer, height] = BASIN;
