@@ -628,6 +628,10 @@ stages land, for the 0.5 entry.
   nothing there, and the view time its inputs carried named a tick the
   server had not reached, so lag compensation tested those shots at the
   present, unrewound (the arena match test's rare "rewound 0.0 ticks").
+- `cargo xtask dist` refused to repackage a game's server over a previous
+  build that a CI cache had stripped of its files (its empty asset
+  folders left, its `build.ron` gone): a folder holding no file at all
+  counts as empty now. A file anywhere in it still refuses.
 
 Found by the dogfood pass on the editor (stage 162):
 - A game played in the editor's game view never got a mouse click or the
