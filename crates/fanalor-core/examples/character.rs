@@ -10,8 +10,14 @@
 //! the air a jump or fall clip. An additive layer squashes it on every
 //! landing, over whatever the ground or air state plays.
 //!
+//! The clips squash and stretch the character's look — a child, `Look`,
+//! scaled about its feet — never the body: the collider keeps its size, so
+//! a squash cannot shove it into the crate it pushes or lift it off the
+//! floor (as Godot animates a character's sprite, not its body).
+//!
 //! Run it with `cargo run -p fanalor-core --example character`. `A`/`D` or
-//! the arrow keys walk, `Space` jumps.
+//! the arrow keys walk, `Space` jumps. `tests/character_example.rs` plays it
+//! headless.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -22,7 +28,7 @@ use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
     AnimationPlayer, Animator, Camera2D, CameraFollow2D, CameraShake, CharacterBody2D, Collider2D,
-    FollowBounds, OneWay, RigidBody2D, SceneId, Sprite2D, Transform2D,
+    FollowBounds, Name, OneWay, Parent, RigidBody2D, SceneId, Sprite2D, Transform2D,
 };
 
 /// World units per second at full tilt.
@@ -39,10 +45,17 @@ const HARD_LANDING: f32 = 9.0;
 
 fn main() {
     fanalor_core::logging::init(false);
-    let mut app = App::new(WindowConfig {
+    let app = App::new(WindowConfig {
         title: "Fanalor — character".into(),
         ..Default::default()
     });
+    let (app, _) = game(app);
+    app.with_simulation().run();
+}
+
+/// `app` with the level, the character and its camera in its world and the
+/// game's ticks on it. Answers the character too.
+pub fn game(mut app: App) -> (App, Entity) {
     let me = spawn_level(&mut app);
     let camera = spawn_camera(&mut app, me);
 
@@ -52,7 +65,7 @@ fn main() {
     // The velocity the character keeps between steps.
     let mut velocity = Vec2::ZERO;
 
-    app.with_simulation()
+    let app = app
         .with_update(move |tick| {
             if tick.input.action("jump").pressed() {
                 asked.set(true);
@@ -104,8 +117,8 @@ fn main() {
                 }
                 None => log::error!("the character lost its body or collider"),
             }
-        })
-        .run();
+        });
+    (app, me)
 }
 
 /// A solid, drawn block: `half` either way of `at`, turned by `degrees`.
@@ -207,16 +220,18 @@ fn spawn_level(app: &mut App) -> Entity {
     }
     block(app, Vec2::new(19.5, 2.4), Vec2::new(1.4, 0.1), 0.0, stone);
 
+    // The body: where the character is and what collides, 0.4 wide and
+    // 0.6 tall, never scaled.
     let me = app.world.spawn();
-    app.world.insert(
-        me,
-        Transform2D::from_translation(Vec2::new(-1.0, 1.0)).with_scale(Vec2::new(0.4, 0.6)),
-    );
-    app.world.insert(me, Sprite2D::new([1.0, 0.8, 0.3, 1.0]));
+    let id = SceneId::new();
+    app.world.insert(me, id);
+    app.world.insert(me, Name::new("Character"));
+    app.world
+        .insert(me, Transform2D::from_translation(Vec2::new(-1.0, 1.0)));
     app.world.insert(
         me,
         Collider2D::Box {
-            half_extents: Vec2::splat(0.5),
+            half_extents: Vec2::new(0.2, 0.3),
         },
     );
     app.world.insert(
@@ -228,21 +243,47 @@ fn spawn_level(app: &mut App) -> Entity {
         },
     );
     // Idle, walk, run, jump and fall, each a clip that squashes and tints
-    // it, and a layer that squashes it on landing.
+    // the look, and a layer that squashes it on landing.
     match AssetPath::new("animations/hero.animator.ron") {
         Ok(machine) => {
             app.world.insert(me, Animator::new(machine));
         }
         Err(e) => log::error!("the character's state machine path: {e}"),
     }
+    // The look: a pivot at the body's feet, which the clips scale — `0.4 ×
+    // 0.6` is the body's size — and the sprite on it, a unit square
+    // standing on the pivot, so a squash keeps its feet on the floor.
+    let look = app.world.spawn();
+    let look_id = SceneId::new();
+    app.world.insert(look, look_id);
+    app.world.insert(look, Name::new("Look"));
+    app.world.insert(look, Parent::resolved(id, me));
+    app.world.insert(
+        look,
+        Transform2D::from_translation(Vec2::new(0.0, -0.3)).with_scale(Vec2::new(0.4, 0.6)),
+    );
+    let sprite = app.world.spawn();
+    app.world.insert(sprite, SceneId::new());
+    app.world.insert(sprite, Name::new("Sprite"));
+    app.world.insert(sprite, Parent::resolved(look_id, look));
+    app.world
+        .insert(sprite, Transform2D::from_translation(Vec2::new(0.0, 0.5)));
+    app.world
+        .insert(sprite, Sprite2D::new([1.0, 0.8, 0.3, 1.0]));
     me
 }
 
 /// The camera: following the character with a little slack and a lead,
 /// kept inside the level, and shaken by hard landings.
 fn spawn_camera(app: &mut App, target: Entity) -> Entity {
-    let id = SceneId::new();
-    app.world.insert(target, id);
+    let id = match app.world.get::<SceneId>(target) {
+        Some(id) => *id,
+        None => {
+            let id = SceneId::new();
+            app.world.insert(target, id);
+            id
+        }
+    };
     let camera = app.world.spawn();
     app.world.insert(camera, Transform2D::default());
     app.world.insert(camera, Camera2D::new(4.0));

@@ -5,6 +5,7 @@
     looping: false,
     tracks: [
         (
+            target: "Look",
             property: Scale2D,
             keys: [
                 (

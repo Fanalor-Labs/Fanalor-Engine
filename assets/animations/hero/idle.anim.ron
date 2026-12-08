@@ -3,6 +3,7 @@
     looping: true,
     tracks: [
         (
+            target: "Look",
             property: Scale2D,
             keys: [
                 (
@@ -22,6 +23,7 @@
             ],
         ),
         (
+            target: "Look/Sprite",
             property: SpriteColor,
             keys: [
                 (
