@@ -9,8 +9,6 @@
 //! lets go at the end of that frame: a playing game can never keep the
 //! editor's cursor.
 
-use fanalor_render::glam::Vec2;
-
 use super::UiFrame;
 
 impl UiFrame<'_> {
@@ -35,19 +33,20 @@ impl UiFrame<'_> {
         self.game_window.capture_cursor();
     }
 
-    /// The game view covers `area` — points, at `pixels_per_point` — while
-    /// the game plays: until the next frame, a mouse button pressed or the
-    /// wheel turned over it reaches the game's input, which egui would
-    /// otherwise keep, as anything does while the game view holds the
-    /// cursor. Asked every frame the game view plays; a frame that does not
-    /// ask gives the game no button.
-    pub fn give_game_pointer(&mut self, area: egui::Rect, pixels_per_point: f32) {
-        let scale = if pixels_per_point.is_finite() && pixels_per_point > 0.0 {
-            pixels_per_point
-        } else {
-            1.0
-        };
-        let corner = |at: egui::Pos2| Vec2::new(at.x, at.y) * scale;
-        self.game_pointer.give(corner(area.min), corner(area.max));
+    /// The game view covers `area` — points, at `pixels_per_point` — drawn
+    /// on egui's `layer`, while the game plays: until the next frame, a
+    /// mouse button pressed or the wheel turned over it reaches the game's
+    /// input, which egui would otherwise keep, as anything does while the
+    /// game view holds the cursor. Not where egui draws anything above
+    /// `layer` — a menu, a popup, a window: a click there is egui's alone.
+    /// Asked every frame the game view plays; a frame that does not ask
+    /// gives the game no button.
+    pub fn give_game_pointer(
+        &mut self,
+        area: egui::Rect,
+        layer: egui::LayerId,
+        pixels_per_point: f32,
+    ) {
+        self.game_pointer.give(area, layer, pixels_per_point);
     }
 }

@@ -30,7 +30,7 @@ pub(super) fn show(
     // The view's clicks and wheel are the playing game's too: a click is
     // how a game asks for the cursor below.
     if playing {
-        frame.give_game_pointer(scene.rect, ui.ctx().pixels_per_point());
+        frame.give_game_pointer(scene.rect, ui.layer_id(), ui.ctx().pixels_per_point());
     }
     super::play_cursor::update(playing, ui, frame, scene);
 }

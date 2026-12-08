@@ -46,12 +46,21 @@ impl ApplicationHandler for App {
             _ => false,
         };
         // Over the editor's game view, a playing game's buttons and wheel
-        // are its own as well as egui's.
+        // are its own as well as egui's — unless egui draws something over
+        // the view there, which its topmost layer under the cursor says.
         self.game_pointer.track(&event);
+        let layer_at = self
+            .game_pointer
+            .cursor_in_points()
+            .zip(self.egui.as_ref())
+            .and_then(|(at, egui)| egui.context().layer_id_at(at));
         let games = consumed
-            && self
-                .game_pointer
-                .is_games(&event, self.game_window.cursor_captured(), &self.input);
+            && self.game_pointer.is_games(
+                &event,
+                self.game_window.cursor_captured(),
+                &self.input,
+                layer_at,
+            );
         if !consumed || games {
             self.input.process_window_event(&event);
         }

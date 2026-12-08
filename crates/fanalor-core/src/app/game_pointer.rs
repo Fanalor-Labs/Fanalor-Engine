@@ -5,19 +5,21 @@
 //! a click: a game that holds the cursor on a click (mouse look) could not
 //! get it in the editor, and one that fires on a click could not fire.
 //! Unity's Game view passes them on. The editor names the game view's area
-//! each frame it plays it ([`UiFrame::give_game_pointer`]); until its next
-//! frame, a button pressed or the wheel turned over that area — or
-//! anywhere while the game view holds the cursor — reaches the game's
-//! input as well as egui. A button the game holds reaches it when it comes
-//! up, wherever that is, so a press dragged out of the view is not left
-//! held.
+//! and the egui layer it is drawn on each frame it plays it
+//! ([`UiFrame::give_game_pointer`]); until its next frame, a button pressed
+//! or the wheel turned over that area — or anywhere while the game view
+//! holds the cursor — reaches the game's input as well as egui. Over the
+//! area means what egui's own `rect_contains_pointer` means: egui's topmost
+//! layer under the cursor, asked when the event comes, is the game view's,
+//! so a click on a menu, a popup or a window over the view is egui's alone.
+//! A button the game holds reaches it when it comes up, wherever that is,
+//! so a press dragged out of the view is not left held.
 //!
 //! The cursor's position is not passed on: the game would read it in the
 //! window's pixels, not the view's.
 //!
 //! [`UiFrame::give_game_pointer`]: crate::UiFrame::give_game_pointer
 
-use fanalor_render::glam::Vec2;
 use winit::event::{ElementState, WindowEvent};
 
 use crate::input::Input;
@@ -26,10 +28,21 @@ use crate::input::Input;
 /// cursor is over the window.
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct GamePointer {
-    /// The game view, in the window's physical pixels: its two corners.
-    area: Option<(Vec2, Vec2)>,
+    /// The game view, as the editor named it this frame.
+    area: Option<Area>,
     /// The cursor over the window, physical pixels; `None` outside it.
-    cursor: Option<Vec2>,
+    cursor: Option<egui::Pos2>,
+}
+
+/// The game view: where it is and what draws it.
+#[derive(Debug, Clone, Copy)]
+struct Area {
+    /// Its rectangle, in points.
+    rect: egui::Rect,
+    /// The egui layer it is drawn on.
+    layer: egui::LayerId,
+    /// Physical pixels a point.
+    pixels_per_point: f32,
 }
 
 /// What a pointer event does, as far as the game is concerned.
@@ -50,18 +63,40 @@ impl GamePointer {
         self.area = None;
     }
 
-    /// The game view covers `min`..`max`, physical pixels, until the next
-    /// UI frame. An empty or non-finite area gives the game nothing.
-    pub(crate) fn give(&mut self, min: Vec2, max: Vec2) {
-        let usable = min.is_finite() && max.is_finite() && min.x < max.x && min.y < max.y;
-        self.area = usable.then_some((min, max));
+    /// The game view covers `rect`, points at `pixels_per_point`, drawn on
+    /// `layer`, until the next UI frame. An empty or non-finite area gives
+    /// the game nothing; a scale that is not a positive number is taken as
+    /// one.
+    pub(crate) fn give(&mut self, rect: egui::Rect, layer: egui::LayerId, pixels_per_point: f32) {
+        let usable = rect.min.x.is_finite()
+            && rect.min.y.is_finite()
+            && rect.max.x.is_finite()
+            && rect.max.y.is_finite()
+            && rect.is_positive();
+        let pixels_per_point = if pixels_per_point.is_finite() && pixels_per_point > 0.0 {
+            pixels_per_point
+        } else {
+            1.0
+        };
+        self.area = usable.then_some(Area {
+            rect,
+            layer,
+            pixels_per_point,
+        });
+    }
+
+    /// Where the cursor is in points, for asking egui which layer is
+    /// under it: only while there is a game view to be over.
+    pub(crate) fn cursor_in_points(&self) -> Option<egui::Pos2> {
+        let area = self.area?;
+        self.cursor.map(|at| at / area.pixels_per_point)
     }
 
     /// Follows the cursor over the window, whoever the event goes to.
     pub(crate) fn track(&mut self, event: &WindowEvent) {
         match event {
             WindowEvent::CursorMoved { position, .. } => {
-                self.cursor = Some(Vec2::new(position.x as f32, position.y as f32));
+                self.cursor = Some(egui::pos2(position.x as f32, position.y as f32));
             }
             WindowEvent::CursorLeft { .. } => self.cursor = None,
             _ => {}
@@ -70,8 +105,15 @@ impl GamePointer {
 
     /// Whether `event`, which egui took, is the game's as well: `captured`,
     /// the game view holds the cursor; `input`, the game's, which says
-    /// whether it holds a button coming up.
-    pub(crate) fn is_games(&self, event: &WindowEvent, captured: bool, input: &Input) -> bool {
+    /// whether it holds a button coming up; `layer_at`, egui's topmost
+    /// layer under [`Self::cursor_in_points`].
+    pub(crate) fn is_games(
+        &self,
+        event: &WindowEvent,
+        captured: bool,
+        input: &Input,
+        layer_at: Option<egui::LayerId>,
+    ) -> bool {
         let (edge, held) = match event {
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,
@@ -85,15 +127,14 @@ impl GamePointer {
             WindowEvent::MouseWheel { .. } => (Edge::Wheel, false),
             _ => return false,
         };
-        reaches(edge, self.over(), captured, held)
+        reaches(edge, self.over(layer_at), captured, held)
     }
 
-    /// Whether the cursor is over the game view.
-    fn over(&self) -> bool {
-        match (self.area, self.cursor) {
-            (Some((min, max)), Some(at)) => {
-                at.x >= min.x && at.y >= min.y && at.x < max.x && at.y < max.y
-            }
+    /// Whether the cursor is over the game view and nothing egui draws
+    /// above it: `layer_at` is the topmost layer under the cursor.
+    fn over(&self, layer_at: Option<egui::LayerId>) -> bool {
+        match (self.area, self.cursor_in_points()) {
+            (Some(area), Some(at)) => area.rect.contains(at) && layer_at == Some(area.layer),
             _ => false,
         }
     }
@@ -131,9 +172,20 @@ mod tests {
         }
     }
 
+    /// The layer the game view is drawn on: the central panel's.
+    fn view() -> Option<egui::LayerId> {
+        Some(egui::LayerId::background())
+    }
+
+    /// The game view at 100..500 × 25..300 points, two pixels a point:
+    /// 200..1000 × 50..600 in the window's pixels.
     fn pointer() -> GamePointer {
         let mut pointer = GamePointer::default();
-        pointer.give(Vec2::new(200.0, 50.0), Vec2::new(1000.0, 600.0));
+        pointer.give(
+            egui::Rect::from_min_max(egui::pos2(100.0, 25.0), egui::pos2(500.0, 300.0)),
+            egui::LayerId::background(),
+            2.0,
+        );
         pointer
     }
 
@@ -142,15 +194,37 @@ mod tests {
         let input = Input::default();
         let mut pointer = pointer();
         pointer.track(&moved(500.0, 300.0));
-        assert!(pointer.is_games(&button(ElementState::Pressed), false, &input));
+        assert_eq!(pointer.cursor_in_points(), Some(egui::pos2(250.0, 150.0)));
+        assert!(pointer.is_games(&button(ElementState::Pressed), false, &input, view()));
         pointer.track(&moved(100.0, 300.0));
-        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input));
+        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input, view()));
         // Held by the game view, the cursor's clicks are all the game's.
-        assert!(pointer.is_games(&button(ElementState::Pressed), true, &input));
+        assert!(pointer.is_games(&button(ElementState::Pressed), true, &input, None));
         pointer.track(&WindowEvent::CursorLeft {
             device_id: DeviceId::dummy(),
         });
-        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input));
+        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input, view()));
+    }
+
+    #[test]
+    fn a_press_over_the_game_view_but_on_a_layer_above_it_is_egui_s_alone() {
+        let input = Input::default();
+        let mut pointer = pointer();
+        pointer.track(&moved(500.0, 300.0));
+        // A menu's dropdown, a popup or a window drawn over the view.
+        let menu = Some(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("menu"),
+        ));
+        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input, menu));
+        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input, None));
+        let wheel = WindowEvent::MouseWheel {
+            device_id: DeviceId::dummy(),
+            delta: winit::event::MouseScrollDelta::LineDelta(0.0, 1.0),
+            phase: winit::event::TouchPhase::Moved,
+        };
+        assert!(!pointer.is_games(&wheel, false, &input, menu));
+        assert!(pointer.is_games(&wheel, false, &input, view()));
     }
 
     #[test]
@@ -159,13 +233,17 @@ mod tests {
         let mut pointer = pointer();
         pointer.track(&moved(100.0, 300.0));
         assert!(
-            !pointer.is_games(&button(ElementState::Released), false, &input),
+            !pointer.is_games(&button(ElementState::Released), false, &input, view()),
             "not a button the game holds"
         );
         input.on_mouse_button(MouseButton::Left, true);
+        let menu = Some(egui::LayerId::new(
+            egui::Order::Foreground,
+            egui::Id::new("menu"),
+        ));
         assert!(
-            pointer.is_games(&button(ElementState::Released), false, &input),
-            "dragged out of the view, it is not left held"
+            pointer.is_games(&button(ElementState::Released), false, &input, menu),
+            "dragged out of the view, onto a menu even, it is not left held"
         );
     }
 
@@ -176,13 +254,30 @@ mod tests {
         pointer.track(&moved(500.0, 300.0));
         pointer.begin_frame();
         assert!(
-            !pointer.is_games(&button(ElementState::Pressed), false, &input),
+            !pointer.is_games(&button(ElementState::Pressed), false, &input, view()),
             "a frame that names no game view: not playing, or another view"
         );
-        pointer.give(Vec2::new(10.0, 10.0), Vec2::new(10.0, 900.0));
-        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input));
-        pointer.give(Vec2::splat(f32::NAN), Vec2::splat(900.0));
-        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input));
+        assert_eq!(pointer.cursor_in_points(), None);
+        let layer = egui::LayerId::background();
+        pointer.give(
+            egui::Rect::from_min_max(egui::pos2(10.0, 10.0), egui::pos2(10.0, 900.0)),
+            layer,
+            1.0,
+        );
+        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input, view()));
+        pointer.give(
+            egui::Rect::from_min_max(egui::pos2(f32::NAN, 0.0), egui::pos2(900.0, 900.0)),
+            layer,
+            1.0,
+        );
+        assert!(!pointer.is_games(&button(ElementState::Pressed), false, &input, view()));
+        // A scale that is no scale is taken as one pixel a point.
+        pointer.give(
+            egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(900.0, 900.0)),
+            layer,
+            0.0,
+        );
+        assert_eq!(pointer.cursor_in_points(), Some(egui::pos2(500.0, 300.0)));
     }
 
     #[test]
@@ -190,6 +285,6 @@ mod tests {
         assert!(reaches(Edge::Wheel, true, false, false));
         assert!(!reaches(Edge::Wheel, false, false, false));
         let pointer = pointer();
-        assert!(!pointer.is_games(&moved(500.0, 300.0), true, &Input::default()));
+        assert!(!pointer.is_games(&moved(500.0, 300.0), true, &Input::default(), view()));
     }
 }
