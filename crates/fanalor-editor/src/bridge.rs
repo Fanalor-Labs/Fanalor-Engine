@@ -220,7 +220,8 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
         }
         Command::PrefabOpen { .. }
         | Command::PrefabClose { .. }
-        | Command::PrefabVariant { .. } => prefab_mode::apply(editor, frame, command),
+        | Command::PrefabVariant { .. }
+        | Command::PrefabCreate { .. } => prefab_mode::apply(editor, frame, command),
         Command::HierarchySearch { .. } | Command::AssetSearch { .. } => {
             search::apply(editor, frame, command)
         }

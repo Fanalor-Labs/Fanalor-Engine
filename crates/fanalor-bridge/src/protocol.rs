@@ -376,6 +376,15 @@ pub enum Command {
         /// The base prefab's asset path.
         path: String,
     },
+    /// Writes `entity` and everything under it to the asset browser's
+    /// folder as a prefab and makes it an instance of the file, as "Create
+    /// prefab from selection" does — one undo entry, selecting it — and
+    /// answers the new file's path (`<name>.prefab.ron`, numbered when
+    /// taken).
+    PrefabCreate {
+        /// The entity to cut the prefab from, by id or path.
+        entity: String,
+    },
     /// Puts `query` in the hierarchy's search box — words a name holds,
     /// `t:Component` for a component every match has — and answers the
     /// entities it matches and the rows kept to show where they are.

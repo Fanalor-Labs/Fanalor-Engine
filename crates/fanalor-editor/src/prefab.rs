@@ -55,19 +55,21 @@ const MAX_SUFFIX: u32 = 1000;
 ///
 /// Refused while playing, like every other edit, and with nothing selected.
 /// A prefab that would contain itself is refused by [`prefab::write`] and
-/// nothing is written or linked.
-pub(crate) fn create_from_selection(editor: &mut Editor, frame: &mut UiFrame<'_>) {
+/// nothing is written or linked. Answers the file written, or why none was.
+pub(crate) fn create_from_selection(
+    editor: &mut Editor,
+    frame: &mut UiFrame<'_>,
+) -> Result<AssetPath, String> {
     if editor.play.state() != PlayState::Editing {
-        return;
+        return Err("not while playing".into());
     }
     let Some(root) = editor.selection.live_primary(frame.world) else {
-        return;
+        return Err("nothing is selected".into());
     };
     let Some(&id) = frame.world.get::<SceneId>(root) else {
         // Transient: it is not part of the scene, so it cannot be part of a
         // prefab cut from it either.
-        log::warn!("the selection is not part of the scene; no prefab made");
-        return;
+        return Err("the selection is not part of the scene; no prefab made".into());
     };
 
     let name = frame.world.get::<Name>(root).map_or(FALLBACK, Name::as_str);
@@ -75,14 +77,13 @@ pub(crate) fn create_from_selection(editor: &mut Editor, frame: &mut UiFrame<'_>
     let Some(target) = free_path(editor.assets.dir(), name, |path| {
         on_disk.join(path.as_str()).exists()
     }) else {
-        log::error!("no free file name for a prefab called {name:?}; nothing written");
-        return;
+        return Err(format!(
+            "no free file name for a prefab called {name:?}; nothing written"
+        ));
     };
 
-    if let Err(e) = prefab::write(frame.world, &editor.registry, frame.prefabs, root, &target) {
-        log::error!("could not create the prefab: {e}");
-        return;
-    }
+    prefab::write(frame.world, &editor.registry, frame.prefabs, root, &target)
+        .map_err(|e| format!("could not create the prefab: {e}"))?;
     log::info!("created prefab {}", target.as_str());
     editor.assets.refresh();
 
@@ -97,13 +98,14 @@ pub(crate) fn create_from_selection(editor: &mut Editor, frame: &mut UiFrame<'_>
         selected: vec![id],
     };
     editor.history.begin("Create prefab", view, linked);
-    prefab::link(frame.world, root, target);
+    prefab::link(frame.world, root, target.clone());
     let view = SceneView {
         world: frame.world,
         registry: &editor.registry,
         selected: vec![id],
     };
     editor.history.commit(view);
+    Ok(target)
 }
 
 /// The first of `dir/name.prefab.ron`, `dir/name 1.prefab.ron`, … that

@@ -29,7 +29,9 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                     .on_disabled_hover_text("select an entity first")
                     .clicked()
                 {
-                    crate::prefab::create_from_selection(editor, frame);
+                    if let Err(e) = crate::prefab::create_from_selection(editor, frame) {
+                        log::error!("{e}");
+                    }
                     ui.close();
                 }
                 if ui.button("Clear").clicked() {
