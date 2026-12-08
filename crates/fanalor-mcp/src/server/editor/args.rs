@@ -18,6 +18,19 @@ pub struct EditorSpawnArgs {
 }
 
 #[derive(Debug, Deserialize, schemars::JsonSchema)]
+pub struct EditorInstantiateArgs {
+    /// The asset path of a prefab (a scene file) or a glTF model.
+    pub path: String,
+    /// Where its root goes: [x, y] for a 2D prefab, [x, y, z] metres for a
+    /// 3D one or a model. Absent leaves it where the file put it.
+    #[serde(default)]
+    pub at: Option<Vec<f32>>,
+    /// An id or a path of names; absent makes it a root.
+    #[serde(default)]
+    pub parent: Option<String>,
+}
+
+#[derive(Debug, Deserialize, schemars::JsonSchema)]
 pub struct EditorEntityArgs {
     /// An id, or a path of names from a root ("Player/Arm").
     pub entity: String,

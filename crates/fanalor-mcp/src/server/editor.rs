@@ -4,7 +4,7 @@
 mod args;
 mod view;
 
-use fanalor_bridge::Command;
+use fanalor_bridge::{Command, DragPoint};
 use rmcp::handler::server::wrapper::Parameters;
 use rmcp::model::CallToolResult;
 use rmcp::{tool, tool_router, ErrorData};
@@ -12,7 +12,7 @@ use rmcp::{tool, tool_router, ErrorData};
 pub use args::*;
 
 use super::{answer, FanalorMcp};
-use crate::tools::{editor, ToolResult};
+use crate::tools::{editor, ToolError, ToolResult};
 
 impl FanalorMcp {
     /// `command` to the editor, off the async runtime.
@@ -56,6 +56,34 @@ impl FanalorMcp {
                 name: args.name,
                 parent: args.parent,
                 components: args.components,
+            })
+            .await,
+        )
+    }
+
+    #[tool(
+        description = "Place an instance of a prefab or a glTF model in the running editor's scene, linked to its file as the asset browser's drop places one: its root at `at` ([x, y] for a 2D prefab, [x, y, z] metres for a 3D one or a model; where the file put it when left out), under `parent`. One undo entry, which selects it. Only while editing."
+    )]
+    async fn editor_instantiate(
+        &self,
+        Parameters(args): Parameters<EditorInstantiateArgs>,
+    ) -> Result<CallToolResult, ErrorData> {
+        let at = match args.at.as_deref() {
+            None => None,
+            Some(&[x, y]) => Some(DragPoint::D2([x, y])),
+            Some(&[x, y, z]) => Some(DragPoint::D3([x, y, z])),
+            Some(other) => {
+                return answer(Err(ToolError(format!(
+                    "`at` is [x, y] in 2D or [x, y, z] in 3D, not {} numbers",
+                    other.len()
+                ))))
+            }
+        };
+        answer(
+            self.bridge(Command::Instantiate {
+                path: args.path,
+                at,
+                parent: args.parent,
             })
             .await,
         )

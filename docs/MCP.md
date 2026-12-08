@@ -91,6 +91,7 @@ sees each change appear:
 | `editor_read` | The open scene, live: entities with ids, names, parents, components as RON |
 | `editor_spawn` / `editor_delete` / `editor_reparent` / `editor_rename` | As the file tools, on the open scene |
 | `editor_component_set` / `editor_component_remove` | One component, by registered name |
+| `editor_instantiate` | A prefab or a glTF model placed as the asset browser's drop places one, linked to its file: its root at `at` (`[x, y]` for a 2D prefab, `[x, y, z]` metres for a 3D one or a model; where the file put it when left out), under `parent`; selected |
 | `editor_select` | Select entities (the last the primary); an empty list clears |
 | `editor_history` | `undo` or `redo` — the person's edits or an AI's |
 | `editor_save` | The scene to its file, or to `path` (Save As) |
