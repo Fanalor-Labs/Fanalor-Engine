@@ -7,15 +7,62 @@ break the API.
 
 ## [Unreleased]
 
-0.5 adds 3D beside 2D (`docs/superpowers/specs/0.5-3d.md`). Notes kept as
-stages land, for the 0.5 entry.
+## [0.5.0] — 2026-12-09
+
+0.5 adds 3D, stage by stage (132–162), as a second subsystem beside 2D in
+the same engine and the same `World` — Godot's shape: its own transform,
+cameras, depth-tested pass, materials, lights and physics, with the ECS,
+scenes and prefabs, assets, the editor shell, audio, input, networking and
+UI shared. With it a game is started with `cargo xtask new-game --3d`,
+given glTF models, physics, mouse look and a third-person camera, lit,
+animated, heard in 3D, played over a LAN or a dedicated server and shipped
+to the web; `games/courtyard` does all of it. 2D draws as it did, but its
+types are now named for their dimension and scene files are format
+version 2 (see "Migrating from 0.4"). Every stage is a row in the README's
+roadmap and a decision in `docs/decisions/` (the design is
+`docs/decisions/3d-overview.md`); the guide (`docs/guide/`) covers each
+from a user's side.
+
+### Migrating from 0.4
+
+0.5 renames the 2D types that now have a 3D twin. Old scene files keep
+loading and old code keeps compiling, with warnings, until 0.6:
+
+1. **Dependencies.** A manifest naming `fanalor-physics` names
+   `fanalor-physics2d`, and `fanalor_physics::` paths become
+   `fanalor_physics2d::`.
+2. **Code.** Build with warnings on and follow each deprecation note:
+
+   | 0.4 | 0.5 |
+   | --- | --- |
+   | `Transform`, `Camera`, `Sprite`, `RigidBody`, `Collider` (`fanalor-scene`) | `Transform2D`, `Camera2D`, `Sprite2D`, `RigidBody2D`, `Collider2D` |
+   | `WorldTransforms`, `world_matrix`, `world_transform`, `set_world_transform`, `parent_matrix` | `WorldTransforms2D`, `world_matrix_2d`, `world_transform_2d`, `set_world_transform_2d`, `parent_matrix_2d` |
+   | `Camera2D`, `Vertex`, `Mesh` (`fanalor-render`) | `View2D` (no alias: it would collide with the scene's `Camera2D`), `Vertex2D`, `Mesh2D` |
+   | `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide`, `JointBroken` (`fanalor-physics2d`, and `fanalor-core`'s re-exports) | the same names ending in `2D` |
+   | `CharacterContact` | `CharacterContact2D` |
+   | Clip properties `Translation`, `Rotation`, `Scale`, `LightColor`, `LightIntensity`, `LightRadius` | `Translation2D`, `Rotation2D`, `Scale2D`, `PointLight2DColor`, `PointLight2DIntensity`, `PointLight2DRadius` (the old names still read) |
+
+3. **Files.** A version 1 scene, prefab or clip loads, renamed as it is
+   read (`Transform` → `Transform2D`, `Camera` → `Camera2D`, `Sprite` →
+   `Sprite2D`, `RigidBody` → `RigidBody2D`, `Collider` → `Collider2D`,
+   overrides and variants included; the table is
+   `crates/fanalor-scene/src/format/migrate.rs`), and the editor says once
+   that the next save writes version 2. `cargo xtask migrate [FOLDER]...`
+   rewrites every scene, prefab and clip under the given folders (by
+   default each `build.ron`'s asset root) as an editor save would, and
+   `cargo xtask migrate --check` lists what is out of date and fails — a
+   line for CI. A 0.4 file holding a game's own component under a name 0.5
+   gives the engine (`Sprite2D`, …) is refused with a message to rename it
+   first.
+4. **Networking.** The replication wire is version 6: every end of a game
+   is rebuilt with 0.5, and a 0.4 peer is refused at the handshake.
+5. **Next.** The deprecated Rust aliases are removed in 0.6, as each
+   note says; a game that builds without deprecation warnings and passes
+   `cargo xtask migrate --check` is ready for it.
+
+The other breaking changes are below, each with what a caller changes.
 
 ### Breaking
-- **3D exposure API** (stage 142): `Camera3D::look` takes the project's
-  `LightUnits`; `Look3D` gains `exposure` and `eye` (a struct literal
-  needs `..Look3D::NEUTRAL`); `PostPass::record_as` and `BloomPass::add`
-  take an `Exposed` (`Exposed::SIMPLE` for what they did). No scene or
-  file format changes.
 - **Paired names** (stage 132): `Transform`, the scene's `Camera`,
   `Sprite`, `RigidBody`, `Collider` and `WorldTransforms` are
   `Transform2D`, `Camera2D`, `Sprite2D`, `RigidBody2D`, `Collider2D` and
@@ -79,7 +126,6 @@ stages land, for the 0.5 entry.
   error** after logging it (stage 138 re-review), so an engine bug fails
   its test; windowed and release, it is logged and counted. Distinct
   messages said are capped at 64.
-
 - **Point and spot lights, several suns, sky and fog** (stage 139):
   every `DirectionalLight3D` now lights (up to four a view), not only the
   lowest entity's; `PointLight3D` and `SpotLight3D` are new, each mesh lit
@@ -121,7 +167,11 @@ stages land, for the 0.5 entry.
   the cube, the BRDF table and their sampler, the light block the SH
   (6 784 bytes). `fanalor-assets` gains `Panoramas`; `Gathered3D` gains
   `sky_ambient`. The workspace `image` gains `hdr`.
-
+- **3D exposure API** (stage 142): `Camera3D::look` takes the project's
+  `LightUnits`; `Look3D` gains `exposure` and `eye` (a struct literal
+  needs `..Look3D::NEUTRAL`); `PostPass::record_as` and `BloomPass::add`
+  take an `Exposed` (`Exposed::SIMPLE` for what they did). No scene or
+  file format changes.
 - **Physical light units and exposure** (stage 142): `default.render.ron`
   gains `light_units: Simple | Physical` (Simple by default). It changes
   only how lights are shown and typed — a light, environment or material
@@ -184,7 +234,6 @@ stages land, for the 0.5 entry.
   `recompose_drawn_seen_from` and composes the drawn pose; `seen_from`
   and `from_world` stay the stored one. `camera::placement`, and so a
   camera's view, place a camera where it is drawn.
-
 - **Mouse look** (stage 151): `Binding` gains `MouseMotion { axis,
   direction, scale }` and `BindingKind` `MouseMotion` (an exhaustive
   match names them); `Binding`'s `PartialEq`/`Eq`/`Hash` are written by
@@ -197,34 +246,6 @@ stages land, for the 0.5 entry.
   `drive_action` and `UiFrame::hold_action`
   drive an action's first binding that can be held, skipping the mouse's
   motion. Input map files are otherwise unchanged (still version 1).
-- **Replication wire version 6** (stage 156): `Transform3D` travels as
-  `Transform3DWire` (23 bytes where it was 40), so a peer of version 5 is
-  refused at the handshake. A rotation arrives within 1.5 × 10⁻⁴ rad of
-  the one sent, not bit for bit; translation and a uniform scale are
-  exact. `Prediction::step` is `step_with` with no settle step;
-  `tick.predict` now re-derives a predicted `CharacterBody2D`'s or
-  `CharacterBody3D`'s contact after a correction and before the replay
-  (`refresh_contact`), so a game predicting a character moved by
-  `move_and_slide` snaps on a slope as the server did. No scene or file
-  format changes.
-- **3D animation** (stage 154): `Property` gains `Light3DColor`,
-  `Light3DEnergy`, `Light3DRange` and `MeshColor` (an exhaustive match
-  names them; clip files are unchanged). `RonAsset` gains `type Importer`
-  (`NoImport` for a type read only from its own files), and
-  `RonAssetError` gains `Imported` and `Import`. In `fanalor-gltf`,
-  `Outline` gains `animations` and `Limits` `animations` and
-  `animation_keys` (a struct literal names them), and `Ignored::Animations`
-  is gone: a file's animations are read. `ModelImport` gains `looping`
-  (files load unchanged).
-
-- **3D joints** (stage 153): `fanalor_physics2d::JointBroken` is
-  `JointBroken2D`; the old name compiles for 0.5, deprecated, and
-  `fanalor_core` re-exports both. `Tick` gains `broken_joints_3d` and
-  `UiFrame` `physics_3d()`. `fanalor_physics3d::step::Stepped` gains
-  `broken`, `Settle` `driven` and `joints`, and `SolverParams` (3D)
-  `joint_damping_ratio` (a struct literal names them). No scene or file
-  format changes.
-
 - **3D characters and queries** (stage 152): `CharacterContact` is
   `CharacterContact2D` (the old name compiles, deprecated). The 2D
   queries' `QueryFilter` is `fanalor_scene::QueryFilter`, shared with 3D
@@ -243,6 +264,22 @@ stages land, for the 0.5 entry.
   to low hold as written low to high. `continuous::predict` answers a
   `Predicted` and `Collided` gains `reaching`. No scene or file format
   changes.
+- **3D joints** (stage 153): `fanalor_physics2d::JointBroken` is
+  `JointBroken2D`; the old name compiles for 0.5, deprecated, and
+  `fanalor_core` re-exports both. `Tick` gains `broken_joints_3d` and
+  `UiFrame` `physics_3d()`. `fanalor_physics3d::step::Stepped` gains
+  `broken`, `Settle` `driven` and `joints`, and `SolverParams` (3D)
+  `joint_damping_ratio` (a struct literal names them). No scene or file
+  format changes.
+- **3D animation** (stage 154): `Property` gains `Light3DColor`,
+  `Light3DEnergy`, `Light3DRange` and `MeshColor` (an exhaustive match
+  names them; clip files are unchanged). `RonAsset` gains `type Importer`
+  (`NoImport` for a type read only from its own files), and
+  `RonAssetError` gains `Imported` and `Import`. In `fanalor-gltf`,
+  `Outline` gains `animations` and `Limits` `animations` and
+  `animation_keys` (a struct literal names them), and `Ignored::Animations`
+  is gone: a file's animations are read. `ModelImport` gains `looping`
+  (files load unchanged).
 - **Skeletal skinning** (stage 155): in `fanalor-render`, `MeshData3D`
   gains `skin` (`Vec::new()` for a rigid mesh), `MeshDraw3D` `skin` and
   `Scene3D`/`IdScene3D` `skins` (`None` and `&[]` draw as before), and
@@ -253,6 +290,16 @@ stages land, for the 0.5 entry.
   `model::scene_file` takes the model's skins. A struct literal names
   the new fields; scene files are unchanged (`Skin3D` is new, nothing is
   renamed).
+- **Replication wire version 6** (stage 156): `Transform3D` travels as
+  `Transform3DWire` (23 bytes where it was 40), so a peer of version 5 is
+  refused at the handshake. A rotation arrives within 1.5 × 10⁻⁴ rad of
+  the one sent, not bit for bit; translation and a uniform scale are
+  exact. `Prediction::step` is `step_with` with no settle step;
+  `tick.predict` now re-derives a predicted `CharacterBody2D`'s or
+  `CharacterBody3D`'s contact after a correction and before the replay
+  (`refresh_contact`), so a game predicting a character moved by
+  `move_and_slide` snaps on a slope as the server did. No scene or file
+  format changes.
 - **2.5D** (stage 157): `Draw3D::material` is a `DrawSurface3D`
   (`Default`, `Material(handle)` or `Sprite(SpriteSurface3D)`; `.material()`
   gives the handle it held). `DrawList3D::rebuild_from` takes `Stores3D`
@@ -268,343 +315,195 @@ stages land, for the 0.5 entry.
   is said per dimension, and only when a positional source of that
   dimension sounds. No scene or file format changes.
 
-### Added
-- **The courtyard networked** (stage 161): the lobby screen
-  (`cargo run -p courtyard -- --lobby`), LAN discovery, join by address,
-  a listen server (`-- --host`), the `courtyard-server` dedicated server
-  on `fanalor-server`, and web clients over WebSocket (`?join=`,
-  `?lobby`); alone by default. The server owns the crates, the door and
-  the gems; players spawn per peer from `prefabs/player.prefab.ron`; a
-  client predicts only its own `CharacterBody3D` and interpolates the
-  rest, holding replicated dynamic bodies kinematic. A lag-compensated
-  tag (`E`) — a ray tested over the 3D colliders at the shooter's view
-  time — stuns a player for a moment, after every player's walk, so a
-  player tagged as it fires still reloads. Interest at 14 m in space, and a
-  switchback tower whose top floor is out of it from the yard by height.
-  Tested by a headless server and two clients over a 60 ms, jittered,
-  5 % lossy link, and by the server process over UDP.
-- **Prediction tells a replay from a first pass** (stage 161):
-  `fanalor_replication::Pass`, `Prediction::step_with_pass` and
-  `Tick::predict_with_pass`, whose simulate closure is told which it is,
-  so a replay can skip a side effect its first pass had (the courtyard's
-  pushes). `step_with` and `predict` are unchanged.
-- **`dist` packages a game's server** (stage 161): `build.ron`'s
-  `game: (…, server: "BIN")` names a dedicated-server bin of the game's
-  package, and `cargo xtask dist` (and `--web`) build it natively in
-  release into `dist/<name>-server/` with its assets. `courtyard` and
-  `arena` name theirs. `dist --web` builds only the game's bin to wasm
-  (`--bin`, the package's name when the manifest names none).
-- **`games/courtyard`** (stage 160), the 3D sample: walk a walled
-  courtyard in the third person (`CameraFollow3D`, mouse look with cursor
-  grab), push crates and swing a hinged door with a `CharacterBody3D`,
-  take sensor gems, meet a `Sprite3D` NPC under a `UiFollow` name tag,
-  read a top-down `Camera3D` minimap on the HUD and watch a TV play a 2D
-  game, both through render textures; a skinned character blends idle,
-  walk and run by speed; footsteps at the feet through `play_at`, a
-  looping fountain, sun shadows and an HDR sky. Every asset is CC0 and
-  generated by committed code, checked byte for byte. The plugin test
-  walks it, a first frame is compared with a lavapipe reference, and
-  `crates/fanalor-player/web/test/courtyard.mjs` opens its web build on
-  WebGPU and WebGL2 in CI.
-- **Headless GPU timing** (stage 160): `Headless::set_gpu_timing`,
-  `gpu_timing_supported` and `gpu_timings` — the renderer's GPU timer
-  for a run with no window, how long a screenshot's passes took on the
-  GPU.
-- **`courtyard_frame` benchmarks** (stage 160): a whole frame of the
-  courtyard, tick and draw, on the wall clock
-  (`courtyard_frame/headless/640x360`) and on the GPU timer
-  (`courtyard_frame/gpu/640x360`).
-- **One-shots at an entity** (stage 160): `TickAudio::play_at(world,
-  entity, clip, range, params)` plays a clip once where an entity is,
-  heard by its dimension's listener at the gains an `AudioSource` of that
-  volume and range would get there (2D's or 3D's falloff and pan), and
-  follows the entity while it sounds. Each call is its own voice, so a
-  retrigger overlaps the last (stop its id to restart); an entity
-  despawned mid-sound leaves it at its last place until the clip ends. No
-  listener plays it unpositioned; a place that is not finite is silent,
-  warned once per entity. A looping request plays once, warned.
-- **`cargo xtask new-game --3d`** (stage 159): the same game crate from
-  3D defaults — a first scene with a `CharacterBody3D` player (a capsule
-  mesh as its model) on a floor with a static collider, a `Camera3D` on
-  its shoulder through `CameraFollow3D` carrying the `AudioListener`, a
-  `DirectionalLight3D` with shadows, an `Environment3D` sky and three
-  `RigidBody3D` crates; an input map with `look_*` actions on the right
-  stick, which the camera reads, and `mouse_look_*` on the mouse's motion
-  (and `jump` off W and Up); a `lib.rs` walking the character where the
-  camera looks, holding the cursor on a click and letting it go on
-  `pause`, and turning the camera by the mouse only while it is held; `default.render.ron` with
-  `physics_interpolation`, and `editor.ron` opening the 3D view. Nothing
-  records the dimension: `build.ron` is the 2D game's, and either game
-  adds scenes of the other. The 2D template is unchanged. CI makes and
-  tests a `--3d` game beside the 2D one, and the guide builds it for the
-  web.
-- **3D audio** (stage 158): an `AudioSource` on a `Transform3D` entity
-  is heard by the active `AudioListener` on a `Transform3D` entity —
-  attenuated by 2D's curve over the 3D distance (silent at `range`) and
-  panned at equal power from its direction in the listener's frame (right
-  +X, forward −Z); a source behind is panned by its side. A 2D source
-  ignores a 3D listener and the reverse; a source with no listener of its
-  dimension plays unpositioned, and one with no transform is 2D at the
-  origin, as a listener with none is. A listener or a positional source
-  whose transform is not finite is heard silent and warned about once, in
-  either dimension. `fanalor_audio::spatial3d`
-  holds the arithmetic, `hierarchy::placed_in` names an entity's
-  dimension, `audio_listener::{active_in, heard_in, ears_3d, Ears3D}` the
-  listeners, and `Audio::feeding` hands an `Audio`'s commands to a mixer
-  the caller runs (for tests). The 3D view gives a listener an ear icon
-  and draws a selected one's facing.
-- **2.5D** (stage 157): `Sprite3D`, a texture or atlas frame drawn as a
-  quad in the 3D pass — `pixel_size` (0.01 m a texel), `billboard: None |
-  Full | YAxis`, `alpha: Mask(cutoff) | Blend`, `shaded`, `double_sided`,
-  `cast_shadows` — instanced through a surface material generated from
-  its texture, frame and modes, so it is sorted by depth with the meshes,
-  casts a cut-out shadow when masked, and picks by its opaque pixels;
-  `SpriteAnimation` and the `SpriteColor`/`SpriteFrame` clip properties
-  drive it. A surface material may name a `.rendertexture.ron`: a
-  `Camera2D` drawing into it shows a 2D scene on a mesh, drawn before the
-  3D camera showing it (`shown_by_3d`, `frame_shots_showing`); a camera
-  leaves out the meshes and sprites showing its own texture. `UiFollow {
-  target, offset, hide_offscreen }` keeps a `UiRect` over an entity's
-  projected place, through the screen camera of its dimension, hidden
-  behind the camera. `Camera3D::world_to_viewport` and `viewport_to_ray`
-  (and `Ray3D`) are public. The inspector edits both components, the 3D
-  create menu makes a sprite, and `scenes/sprites3d.ron` shows all three
-  bridges.
-- **Skeletal skinning** (stage 155): a glTF character's skin is imported
-  — `JOINTS_0`/`WEIGHTS_0` and the inverse bind matrices — and its mesh
-  bent on the GPU by up to 256 joints, four a vertex, on WebGPU and on
-  WebGL2. Joints are entities: the model's own node entities, moved by
-  its animation clips, the gizmo or a game. `Skin3D` on the mesh's entity
-  names them by path from an ancestor (`root` parents up), so every
-  instance binds its own; a joint path that names nothing holds its
-  vertices with the mesh, said once, and more than 256 joints is refused
-  with the reason and drawn unbent. Skinned meshes are drawn each on its
-  own, culled by their posed joints, in the shadow, the ID pass (a click
-  picks the posed mesh) and the outline. The inspector edits a skin's
-  root and joint paths, found or not, and adds and removes joints with
-  their inverse binds (a joint added binds at the identity); the 3D view
-  draws the selected skin's bones. The
-  `scenes/skinned3d.ron` sample walks `models/walker.gltf`'s leg.
-- **3D joints** (stage 153): `Joint3D`, the component for a joint
-  between 3D bodies. Kinds: `Fixed`, `Hinge` (limit, motor, spring),
-  `Ball` (cone and twist limits), `Prismatic` (limit, `LinearMotor`,
-  spring), `Distance` (`min`/`max`, a spring softening them) and `Mouse`.
-  They are solved in every sub-step with the contacts.
-  - `break_force` and `break_torque` remove the joint, and
-    `Tick::broken_joints_3d` reports `JointBroken3D` once.
-  - Joined bodies do not collide unless `collide_connected` is set.
-  - Joints link sleeping islands; a motor or mouse keeps its bodies
-    awake.
-  - `query3d::mass` gives what a body weighs.
-  - Editor: a Joint 3D inspector section per kind, gizmos for anchors,
-    axes and limits in the 3D view, and a mouse-joint drag of a dynamic
-    body while playing.
-  - A world with no joints pays one empty query.
-- **3D queries, fast bodies, characters and a third-person camera**
-  (stage 152): `fanalor_physics3d::query3d::{ray, shape_cast, overlap}`
-  answer `RayHit3D` / `ShapeHit3D` (collider, body, point, normal,
-  distance) through the shared `QueryFilter`. Fast 3D bodies are caught
-  before thin walls (on by default: a ball at 300 m/s stops at 5 cm).
-  `CharacterBody3D` and `move_and_slide(world, physics, entity,
-  velocity, delta)`: a convex collider cast and slid, with steps, snap,
-  slopes (stop on, slide off, constant speed), pushing crates
-  (`push_force`), carried and turned by a moving floor; a model's
-  colliders under it are its own. `CameraFollow3D`: third person on a
-  spring arm that comes in front of walls (`SpringArm`, the `ArmCast`
-  trait) or first person, turned by look actions read per frame within
-  pitch and yaw limits; `yaw()`, `flat_basis()` and `turn()` for the
-  game. `Tick::physics_3d` and `Tick::gravity_3d`; `fanalor_core`
-  re-exports `physics3d`, `query3d` and the 3D hit and slide types. The
-  inspector edits
-  both and offers "Make character" on a 3D collider and "Add follow" on
-  a `Camera3D`.
-- **3D networking** (stage 156):
-  - `ComponentRegistry::replicate_as::<T, Wire>()` and
-    `replicate_interpolated_as` (and `Registration::replicated_as` /
-    `replicated_interpolated_as`) send a component as a smaller wire
-    form made `From` it; the delta compares the wire bytes.
-  - `Transform3DWire`: translation as three `f32`s, rotation as the
-    smallest three in 6 bytes (`SmallestThree`, canonical, so `q` and
-    `-q` encode alike and an unchanged rotation is not resent), scale as
-    one `f32` when uniform. Interpolated values are inserted as they are,
-    so a rotation is quantised once.
-  - `fanalor_physics3d::PoseHistory3D` records every `Collider3D` on or
-    under a `LagCompensated` entity (a body's compound pieces included);
-    `Rewound3D` answers `ray`, `shape_cast` and `overlap` at a past tick.
-    `tick.net.rewound_3d(world, physics, peer)`, `rewound_to_3d` and
-    `pose_history_3d` are the 2D calls' twins, held to the same
-    `max_rewind`; interest hides a compound with its replicated root.
-    `ReplicationServer::replicated` names every entity with a net id.
-  - `refresh_contact` in both physics crates: a character's contact
-    re-derived where it stands, without moving it (Godot's
-    `apply_floor_snap`); only a floor is cast for, so a crate, a wall or
-    a ceiling in the skin does not hide it.
-  - The editor's Network window draws a 3D map (from above) with 3D
-    interest points, and counts each client's 2D and 3D entities; the
-    bridge's `NetPlay` answer gains `replicated_2d` and `replicated_3d`.
-  - Benchmarks `replication3d/encode-diff/1k-transforms` and
-    `replication3d/encode-diff-postcard/1k-transforms`.
-- **3D animation: authoring and imported clips** (stage 154): a glTF
-  model's animations play as clips — `hero.glb#Animation0` by index or
-  `hero.glb#Animation/Walk` by name, named by any `AnimationPlayer` or
-  animator state, loaded by `AnimationClips` beside `.anim.ron` files —
-  each node's translation, rotation and scale a track over its entity by
-  path from the model's root, so every instance plays one clip and layer
-  masks work as in 2D. `STEP` and `LINEAR` map key for key; `CUBICSPLINE`
-  is cut into linear keys until within 10⁻⁴ of the spline. A model with
-  animations gets a stopped player naming its first; looping is
-  `looping: ["Walk"]` in its import settings (a box per animation in the
-  inspector); its clips are read-only and reload with the model, a
-  buffer it reads or its settings. A channel the engine cannot read
-  (morph weights, an unknown target, times going back) is left out and
-  said once per file. New clip properties `Light3DColor`,
-  `Light3DEnergy`, `Light3DRange` (any 3D light) and `MeshColor`. The
-  Timeline's record mode keys a 3D gizmo drag, and a rotation key is
-  edited as Euler degrees kept as typed, stored as a quaternion; a
-  model's clip is shown read-only. *Add animation player* on a 3D
-  entity, and a menu of a model instance's animations.
-- **Fixed-step pose interpolation, both dimensions** (stage 150):
-  `physics_interpolation: true` in `default.render.ron` draws every
-  body, character and `InterpolatedPose`-marked entity, 2D and 3D,
-  between its last two fixed ticks by the frame's leftover fraction, so
-  a 60 Hz simulation moves smoothly on a 144 Hz display. The transform
-  keeps the tick's pose — game code, physics, picking and the network
-  read it; what draws reads `WorldTransforms2D::drawn`,
-  `WorldTransforms3D::drawn` or `hierarchy::drawn_matrix_2d`/`_3d`.
-  Children, a camera riding a body and `CameraFollow2D`'s targets follow
-  the drawn pose. `reset_interpolation(world, entity)` keeps a teleport
-  from sliding; a spawn starts unblended; anything written since the
-  last step is drawn where it was written. `App::set_physics_interpolation`,
-  `PhysicsClock::fraction` / `PhysicsWorld2D::fraction`; the inspector's
-  "interpolated pose" checkbox. Off by default: 0.4's draw, bit for bit.
-- **Mouse look** (stage 151): `Input::mouse_motion` is the mouse's raw
-  `DeviceEvent::MouseMotion` over the frame, apart from the cursor's
-  `mouse_delta`. `Binding::MouseMotion { axis, direction, scale }` binds
-  it to a look action beside the right stick, read as a rate in a stick's
-  unit — one turn line runs alike from either at any frame rate — past no
-  dead zone and uncapped; rebound with `assign` and kept by
-  `save_controls`. `tick.window.set_cursor_grab(CursorGrab::Locked |
-  Confined | None)` and `set_cursor_visible` are carried out between
-  frames (X11's lock confines; macOS and the web have no confinement),
-  let go of on focus loss and held again on focus; `cursor_grab()` and
-  `cursor_grab_wanted()` read them back. On the web the lock is the
-  canvas's pointer lock, asked for at the end of a frame with a gesture,
-  and the browser letting go (Escape) is read back. In the editor's play
-  mode the game view holds the cursor after a click and Escape gives it
-  back while the game runs (`UiFrame::capture_game_cursor`,
-  `game_wants_cursor`; Stop forgets the game's wish). `fanalor-core`'s `mouse_look` example and
-  `mouse_look.build.ron`; `pointerlock.mjs` in the web tests.
-- **3D compounds, sleeping, layers, sensors and events** (stage 149): a
-  `Collider3D` on a body's descendant is part of that body — mass and
-  inertia summed — and one with no body above it is static where the
-  hierarchy puts it. Bodies at rest sleep by island (`can_sleep`,
-  `SleepParams`) and wake when disturbed. `CollisionLayers` and `Sensor`
-  filter 3D pairs as they do 2D's. `Tick::events_3d` hands games
-  `CollisionEvent3D`s, once per begin and end, naming bodies, static
-  colliders and sensors. A model's `colliders: Convex | Mesh` import
-  setting gives each of its meshes a collider, loaded before the step
-  that needs it. The editor inspects it all, draws the selection's
-  colliders as wireframes in the 3D view, and play mode's Stop restores
-  a simulated 3D compound.
-- **glTF models** (stage 143): a new crate, `fanalor-gltf`, reads `.gltf`
-  and `.glb` from bytes into engine-neutral model data — every accessor
-  range checked, counts capped and every vertex, index, buffer byte and
-  embedded image charged against a running total, URIs confined to the
-  asset root, a file
-  requiring Draco, meshopt, KTX2/BasisU or WebP refused by name, flat
-  normals and MikkTSpace tangents made when missing. `fanalor-assets`
-  gains `Models`: a model's primitives go into `Meshes`, its materials
-  into `Materials` as surface materials and its images into `Textures`,
-  each under a sub-asset path (`models/crate.glb#Mesh0/Primitive0`,
-  `#Material0`, `#Image0`) a `MeshInstance3D` names; loaded on demand,
-  natively and from the web build's pack, and hot reloaded under the
-  handles they had (`.gltf`, `.glb` and `.bin` are watched).
-  `Meshes::insert_file`/`remove_file`, `Materials::insert_surface`,
-  `Textures::provide`; textures read JPEG as well as PNG
-  (`fanalor_render::texture::decode_image`; the workspace `image` gains
-  `jpeg`, and `TEXTURE_EXTENSIONS` lists `jpg` and `jpeg`). An image is
-  refused from its header when a side is 0 or over the device's limit
-  (`decode_image_within`, `TextureError::Size`), before its pixels are
-  decoded. `fs::read_at_most` reads a file refused from its size first;
-  `AssetWatcher::also_watch` passes on a file a model names whatever its
-  extension. Guide chapter 14.
-- **Models in scenes** (stage 144): a `.gltf`/`.glb` is a prefab the
-  store generates from the file (`fanalor_scene::model`): a root named
-  after the file, one entity per node with its `Name`, `Transform3D`,
-  `MeshInstance3D` (a child per further primitive), `KHR_lights_punctual`
-  light (through K) and camera (inactive); record ids from node paths
-  (`Car/Wheel[1]`), instance ids `SceneId::derived` from the root. An
-  instance follows re-imports keeping its overrides; a renamed node's
-  lost overrides are reported (`SyncReport::lost`, `LostOverride`).
-  Import settings beside the model (`fanalor_assets::ModelImport`,
-  `crate.glb.import.ron`: `scale`, `materials` by name, `colliders`
-  stored for stage 149) re-sync every instance when saved;
-  `watch::is_model_import`. `fanalor_gltf::outline` reads a file's tree
-  without its buffers; `fanalor_assets::read_outline`; `Models::unload`
-  and `paths`, and a scene change lets go of models no instance names.
-  `prefab::apply`/`write` refuse a model (`WriteError::Model`). Editor:
-  `EntryKind::Model` and `ModelImport` in the asset browser, a model's
-  tile drawn whole (`UiFrame::model_preview`), Instantiate at the
-  origin, `t:model`, import settings in the inspector on an instance's
-  root. `GltfBuilder::add_top_level_json` in the testkit. Hardened after
-  review: record ids hash the parent's id and the segment
-  (`record_path::child_id`, `root_id`, `import_id`), an empty name is
-  `Node`, colliding records refuse the file; the import scale lives on
-  an `Import` record (`model::IMPORT_NAME`) and scales light ranges and
-  camera planes; `Limits::node_depth` (512) and `node_name_bytes` (1024);
-  rotations made unit; `glb_json_range`, `GLB_HEAD_BYTES` and
-  `fs::read_range`, so an outline reads a GLB's JSON chunk only;
-  `model::write_import` (atomic) replaces `ModelImport::write`
-  (`ModelImport::file_text`); `Models::dependencies_of`; a sync reports
-  every lost override; thumbnails two a frame, redrawn per file, their
-  models let go; the inspector's draft follows the disk, and a Save of
-  import settings is not an undo entry.
-- **The editor's 3D view** (stage 145): a `2D | 3D` switch in the
-  toolbar, remembered per scene in `.fanalor/editor-state.ron` (with
-  `editor.ron`'s `default_view`); a camera that flies, orbits, pans,
-  dollies, frames with F, looks along an axis (numpad or the axis
-  widget) and turns orthographic; a ground grid; a preview sun and sky
-  where the scene has none, never saved; View ▸ Cascade debug view. The
-  bridge gains `view_camera_3d` (MCP `editor_view_camera_3d`) and
-  `status` a `view`. In `fanalor-render`, `Scene3D` gains `overlay`
-  (`Overlay3D::NONE` for none: a grid, the cascade tint); in
-  `fanalor-scene`, `lighting3d::gather_for` takes an optional camera and
-  `Gathered3D::with_preview` adds the preview light; in `fanalor-core`,
-  `UiFrame::show_view_3d` asks for the editor's view (`EditorView3D`).
-- **Picking and placing in the 3D view** (stage 146): a click selects
-  what is drawn under the pointer through a GPU ID pass (Ctrl toggles,
-  Shift adds), lights, cameras and sound sources have clickable icons, a
-  left drag draws a box that takes in what lies wholly inside it, a
-  prefab or a glTF model (an instance, as 144's Instantiate makes) dropped
-  from the browser lands on the surface under the pointer (or the ground), and the selection is outlined. In `fanalor-render`,
-  `SurfacePass` gains `Id`, composed surface shaders `vs_id`, `fs_id` and
-  `fs_id_cutout` (`SURFACE_ENTRIES` is seven), and `Renderer` gains
-  `pick_3d`, `picked_3d` (a `PickLost` when a readback fails) and
-  `outline_3d` (`render3d::pick`; `SurfaceBank::id` takes the target
-  format); in `fanalor-scene`, `DrawList3D` gains `entities`; in
-  `fanalor-assets`, `Meshes::bounds_of`; in `fanalor-core`,
-  `EditorView3D` gains `picks` and `selection` (and is no longer
-  `Copy`), and `UiFrame` `take_picked_3d` (every answer come back) and
-  `mesh_bounds`.
-- **Gizmos in the 3D view** (stage 147): move (an arrow per axis, a
-  square per plane, a screen-plane centre), rotate (a ring per axis, a
-  view ring, a free trackball inside) and scale (an arm per axis, a
-  uniform centre), the same size on screen at any distance; an axis seen
-  end-on fades and cannot be grabbed. Global/Local and Pivot/Centre in
-  the toolbar; snapping as in 2D, Ctrl flipping it; a multi-selection
-  moves as a group, children through their local values, one undo a
-  drag; Escape mid-drag puts everything back (in the 2D view too). Selected cameras show their frustum, lights their range, cone or
-  direction, sound sources their range; a selected `Camera3D` shows its
-  picture in an inset. A turn shows its angles in the inspector as it
-  goes, and the 3D lights' fields show a mixed selection. The bridge's
-  `drag` takes 3D points with an `axis` and a `space`
-  (`fanalor-bridge::DragPoint`), and `camera_inset` answers the inset's
-  picture. In `fanalor-core`, `EditorView3D` gains `inset`
-  (`CameraInset3D`) and `UiFrame` `view_3d_inset` and
-  `capture_view_3d_inset`.
-- The public site (`website/`): guide, changelog, roadmap, contributing, in
-  English and Spanish, with `platformer`, `breakout` and `dodge` playable
-  in the page; deployed to GitHub Pages at `fanalor.dev/Fanalor-Engine/`.
+### 3D rendering
+- **The depth pass** (135): `Camera3D` and `MeshInstance3D` draw through a
+  reversed-Z `Depth32Float` pass with an infinite far plane, culled on the
+  CPU and instanced by mesh and material; built-in meshes (`builtin:cube`,
+  `sphere`, `plane`, `capsule`, `cylinder`), a missing mesh drawn as a
+  magenta cube and warned once.
+- **One frame, both worlds** (136): 2D and 3D cameras draw by priority,
+  3D before 2D at a tie; a shot over one of the other dimension is an
+  overlay that clears transparent; the HUD once, last. A 3D shot is HDR
+  (`Rgba16Float`), multisampled (`msaa` in `default.render.ron`, 4 by
+  default) and tone mapped (AgX, or `Reinhard`, `Aces`, `None`); a 3D
+  camera can draw into a render texture.
+- **Surface materials** (137–138): one `.material.ron` format with a
+  `domain`; `Surface` is glTF's metallic-roughness standard — base colour,
+  metallic, roughness, normal, occlusion and emissive maps, alpha mask or
+  blend, double-sided, unlit, a UV transform — lit by Filament's BRDF. A
+  custom surface writes a WGSL `surface()` that may start from the
+  standard, with its uniforms and up to four named textures, lit or
+  unlit; checked with naga when it loads, drawn as its standard block
+  with the error shown when broken, and hot reloaded with its `.wgsl`.
+  Every pass — main, shadow, ID — runs the material, so a cut-out casts
+  and picks as it is drawn. The inspector edits a material's file, with
+  a live lit preview.
+- **Lights and the environment** (137, 139): `DirectionalLight3D` (up to
+  four a view), `PointLight3D` and `SpotLight3D` with light layers, each
+  mesh lit by the eight that matter most to it — the forward model WebGL2
+  can run; `Environment3D` with an ambient, a colour or gradient sky and
+  height fog.
+- **Cascaded shadows** (140): one sun a view casts shadows through 1–4
+  cascades, fitted to spheres and snapped to texels, filtered by PCF;
+  `cast_shadows`/`receive_shadows` per mesh, cut-out shadows, the
+  project's `shadow_resolution`.
+- **Image-based light** (141): an equirectangular `.hdr` panorama drawn as
+  the sky and, with `ambient: FromSky`, lighting by nine SH coefficients
+  and a GGX-prefiltered cube, so metals reflect the sky; made by fragment
+  passes (no compute), reloaded with the file.
+- **Physical light units and exposure** (142): `light_units: Simple |
+  Physical` changes how lights are shown and typed — lux, lumens and
+  candela, nits — never what a file stores; `Camera3D::exposure` by EV100,
+  manual or adapted on the GPU; the editor's switch, unit fields and EV100
+  readout.
+
+### Models
+- **glTF** (143): the new `fanalor-gltf` reads `.gltf` and `.glb` from
+  bytes — every accessor checked, counts and bytes capped, URIs confined to
+  the asset root, Draco, meshopt, KTX2 and WebP refused by name, MikkTSpace
+  tangents made when missing. `fanalor-assets`' `Models` stores a model's
+  primitives, surface materials and PNG or JPEG images under sub-asset
+  paths (`models/crate.glb#Mesh0/Primitive0`), loaded on demand, natively
+  and from the web pack, and hot reloaded under the handles they had.
+- **A model is a prefab its file generates** (144): one entity per node
+  (`Transform3D`, a `MeshInstance3D` per primitive, `KHR_lights_punctual`
+  lights, inactive cameras), its records named by node paths so an
+  instance follows a re-export keeping its overrides, and a lost override
+  is reported. Import settings beside the file (`crate.glb.import.ron`:
+  `scale`, materials by name, `colliders`, `looping`) re-sync every
+  instance when saved. The asset browser draws a model's tile and
+  instantiates it.
+- **Animations** (154): a model's animations play as clips
+  (`hero.glb#Animation0`, `hero.glb#Animation/Walk`) over its entities by
+  path, through any `AnimationPlayer` or animator state — `CUBICSPLINE`
+  cut into linear keys within 10⁻⁴ —, read-only and reloaded with the
+  model; a channel the engine cannot read is said once.
+- **Skeletal skinning** (155): a glTF skin is imported and its mesh bent
+  on the GPU by up to 256 joints, four a vertex, on WebGPU and WebGL2.
+  Joints are the model's own entities, named by `Skin3D` by path, so every
+  instance binds its own and clips, the gizmo or a game move them; a
+  skinned mesh is culled by its posed joints, casts its shadow and picks as
+  drawn, and the 3D view shows the selected skin's bones.
+
+### Physics
+- **3D rigid bodies** (148–149): the new `fanalor-physics3d` over `parry3d`
+  geometry steps `RigidBody3D` and `Collider3D` (sphere, box, capsule,
+  cylinder, convex hull, triangle mesh) with 2D's TGS Soft solver, after
+  2D in core's fixed tick and only while a 3D body exists. A `Collider3D`
+  under a body joins its compound, one under none is static; bodies sleep
+  by island; `CollisionLayers` and `Sensor` work as in 2D;
+  `Tick::events_3d` hands out `CollisionEvent3D`s once per begin and end.
+  A model's import settings give its meshes colliders. CI's
+  `physics3d-gate` holds a ten-box stack and a 1000-body pile to their
+  numbers.
+- **Queries, characters and the camera rig** (152): `query3d::{ray,
+  shape_cast, overlap}` through the `QueryFilter` 2D shares; fast bodies
+  stopped before thin walls; `CharacterBody3D` cast and slid by
+  `move_and_slide` — steps, snap, slopes at constant speed, pushing crates,
+  carried by a moving floor; `CameraFollow3D` in the third person on a
+  spring arm that comes in front of walls, or the first person, turned by
+  look actions.
+- **Joints** (153): `Joint3D` — fixed, hinge, ball (cone and twist),
+  prismatic, distance and mouse — solved in every sub-step with limits,
+  motors and springs, a hinge's limit held with its anchors so a door stops
+  dead; breaking raises `JointBroken3D` once (`Tick::broken_joints_3d`).
+  The editor has an inspector per kind, gizmos for anchors, axes and
+  limits, and a play-mode drag.
+- **Both dimensions**: a 2D or 3D body may have children that take no part
+  in physics (148); with `physics_interpolation: true` in
+  `default.render.ron` (150) every body, character and `InterpolatedPose`
+  entity is drawn between its last two ticks, so a 60 Hz simulation moves
+  smoothly on a 144 Hz display, while game code, physics and the network
+  read the tick's pose (`reset_interpolation` for a teleport); camera rigs
+  of both dimensions aim at this frame's drawn pose (152).
+
+### Input, animation and 2.5D
+- **`Transform3D`** (133): translation, a quaternion and a scale, shown as
+  Euler degrees kept as typed; the hierarchy composes either transform,
+  and a prefab instance is placed by whichever its root has (`Placement`).
+- **Mouse look** (151): `Input::mouse_motion`, the mouse's raw motion,
+  bound as `Binding::MouseMotion` to look actions beside the right stick
+  and read at the stick's rate at any frame rate; `set_cursor_grab`
+  (`Locked`, `Confined`) and `set_cursor_visible` from a tick, let go of on
+  focus loss; the browser's pointer lock after a click; in the editor the
+  game view holds the cursor after a click and Escape gives it back.
+- **3D animation** (134, 154): `Translation3D`, `Rotation3D` and
+  `Scale3D` keys, mixed the short way in crossfades, trees and layers;
+  `Light3DColor`, `Light3DEnergy`, `Light3DRange` and `MeshColor`; the
+  Timeline's record mode keys a 3D gizmo drag.
+- **2.5D** (157): `Sprite3D` — a texture or atlas frame as a quad in the 3D
+  pass, billboarded `Full` or `YAxis`, alpha mask or blend, shaded or
+  unlit, casting a cut-out shadow, picked by its pixels, animated as
+  `Sprite2D`; a surface material showing a `.rendertexture.ron`, so a 2D
+  scene plays on a 3D screen; `UiFollow` keeping a `UiRect` over an
+  entity, a name tag hidden behind the camera;
+  `Camera3D::world_to_viewport` and `viewport_to_ray`.
+
+### The editor in 3D
+- **The 3D view** (145–147): a `2D | 3D` switch remembered per scene
+  (`editor.ron`'s `default_view` for a new one); a camera that flies,
+  orbits, pans, frames with F, looks along an axis and turns orthographic;
+  a fading ground grid; a preview sun and sky where the scene has none,
+  never saved; a click picks what is drawn through a GPU ID pass, a box
+  selects what lies inside it, a prefab or model dropped from the browser
+  lands on the surface under the pointer, the selection outlined; move,
+  rotate and scale gizmos at a constant screen size with Local/Global,
+  Pivot/Centre and snapping; frustum, light, cone and sound overlays, and
+  a selected camera's picture in an inset.
+- **Every 3D component** is inspected, saved and reachable through the
+  registry, so the MCP server and the bridge see it; Project Settings ▸
+  Render edits `default.render.ron`. The bridge gains `view_camera_3d`, a
+  3D `drag`, `camera_inset`, `instantiate` and `prefab_create` (MCP
+  `editor_view_camera_3d`, `editor_instantiate`), and CI drives the
+  editor's 3D view through it (`tests/place3d.rs`).
+
+### Audio and networking
+- **3D audio** (158): an `AudioSource` on a 3D entity is heard by the 3D
+  listener — 2D's falloff over the distance in metres and an equal-power
+  pan from its direction, so a sound on the right stays in the right ear
+  however the camera turns; 2D and 3D each have their own listener.
+  `TickAudio::play_at` (160) plays a one-shot where an entity is, in either
+  dimension.
+- **3D replication** (134, 156): `Transform3D` replicates, interpolated,
+  by default; interest places a 3D entity on the ground plane and tests a
+  3D distance (`InterestPoint`). `replicate_as::<T, Wire>()` gives a
+  component a smaller wire form: `Transform3DWire` takes 23 bytes where it
+  took 40, its rotation as the smallest three within 1.5 × 10⁻⁴ rad.
+  `PoseHistory3D` and `tick.net.rewound_3d` test a shot where its shooter
+  saw the target, a body's compound included. A predicted character's
+  contact is re-derived before a replay, in both dimensions
+  (`refresh_contact`), and the prediction tells a replay from a first pass
+  (`Pass`, `Tick::predict_with_pass`, 161).
+
+### Games and tools
+- **`cargo xtask migrate [FOLDER]... [--check]`** (132): scenes, prefabs
+  and clips rewritten in the current format, or listed and failed; CI runs
+  the check over `assets/` and `games/`.
+- **`cargo xtask new-game --3d`** (159): the same game crate from 3D
+  defaults — a `CharacterBody3D` walked where its `CameraFollow3D` camera
+  looks, the listener on the camera, a shadowed sun, a sky, crates, mouse
+  look while a click holds the cursor, `physics_interpolation` on and the
+  editor in its 3D view. Nothing records the dimension; the 2D template is
+  unchanged.
+- **`games/courtyard`** (160–161), the 3D sample: walk a walled courtyard
+  in the third person with mouse look, push crates, swing a hinged door,
+  take gems; a skinned character blends idle, walk and run, a `Sprite3D`
+  NPC wears a `UiFollow` tag, a minimap and a TV's 2D game draw through
+  render textures, footsteps and a fountain are heard in 3D. Every asset is
+  generated by committed code (CC0). It plays alone, hosted, through its
+  lobby with LAN discovery, on its `courtyard-server` and in the browser
+  over WebSocket; the server owns the crates, door and gems, a client
+  predicts its own character, and a lag-compensated tag stuns.
+- **`dist` packages a game's server** (161): `build.ron`'s `game: (…,
+  server: "BIN")` builds a dedicated server into `dist/<name>-server/`;
+  courtyard and arena name theirs.
+- **Benchmarks**: `courtyard_frame` (a whole frame, on the wall clock and
+  the GPU timer, through `Headless::set_gpu_timing`), `draw3d`,
+  `lights3d`, `shadows3d`, `skinning3d`, `physics3d` and `replication3d`.
+- **The public site** (`website/`): guide, changelog, roadmap and
+  contributing, in English and Spanish, with `platformer`, `breakout` and
+  `dodge` playable in the page, at
+  [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/).
 - The sample games restart: `R` in `platformer` (and a respawn after a
   fall), a new round in `dodge`, a new level in `breakout`, whose ball now
   waits on the paddle until launched.
@@ -612,7 +511,7 @@ stages land, for the 0.5 entry.
 ### Changed
 - Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
   binaries follow them, and the public site is
-  <https://fanalor-labs.github.io/Fanalor-Engine/>. Environment variables
+  <https://fanalor.dev/Fanalor-Engine/>. Environment variables
   are `FANALOR_ASSET_ROOT`, `FANALOR_SAVE_DIR`, `FANALOR_KEEP_SCRATCH` and
   `FANALOR_BLESS`. The git tag `v0-cpp-final` is unchanged, and LAN
   discovery packets still start with the magic `VLDS`.
@@ -883,7 +782,8 @@ ship a game with. The README's roadmap lists every stage; in short:
 - A user guide (`docs/guide/`), checked by CI; three sample games:
   `platformer`, `breakout` and `dodge`; every public item documented.
 
-[Unreleased]: https://github.com/Fanalor-Labs/Fanalor-Engine/compare/V0.4.0...HEAD
+[Unreleased]: https://github.com/Fanalor-Labs/Fanalor-Engine/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0
 [0.3.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.3.0
 [0.1.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.1.0
