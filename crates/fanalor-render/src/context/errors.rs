@@ -6,8 +6,12 @@
 //! refuses — would take the whole game down. The engine's own draws are
 //! pinned by tests; what reaches here is said, each distinct message once
 //! (up to [`MAX_SAID`] of them), and counted. A lost device is not an error
-//! here: it goes to the device's lost callback, which says so loudly
-//! ([`GpuContext`](super::GpuContext)).
+//! here: it goes to the device's lost callback (`lost`).
+//!
+//! **After a loss, every error is counted and nothing else**: not said, and
+//! never a panic, on any device. Each call on a lost device can fail (an
+//! invalid buffer, a pass over it), and the loss itself is the one thing to
+//! say — which the frame's caller does, once (stage 165).
 //!
 //! **Headless and debug, an uncaptured error still panics** after it is
 //! said: a headless device is a test's or a tool's, and an engine bug —
@@ -18,6 +22,8 @@
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
+
+use super::lost::Lost;
 
 /// How many distinct messages are said; past it they are counted only, so
 /// a stream of new ones (an id in each) cannot grow the set without end.
@@ -34,14 +40,18 @@ pub(crate) struct UncapturedErrors {
     /// Whether one is a panic once said: a headless device in a debug
     /// build.
     strict: bool,
+    /// The device's loss, past which errors are only counted.
+    lost: Arc<Lost>,
 }
 
 impl UncapturedErrors {
     /// Makes `device` log its uncaptured errors into a new tally — and,
-    /// `strict`, panic after saying one — and answers the tally.
-    pub(crate) fn install(device: &wgpu::Device, strict: bool) -> Arc<Self> {
+    /// `strict`, panic after saying one — until `lost` says the device is
+    /// gone, and answers the tally.
+    pub(crate) fn install(device: &wgpu::Device, strict: bool, lost: &Arc<Lost>) -> Arc<Self> {
         let errors = Arc::new(Self {
             strict,
+            lost: Arc::clone(lost),
             ..Self::default()
         });
         let tally = Arc::clone(&errors);
@@ -73,9 +83,13 @@ impl UncapturedErrors {
     }
 
     /// Counts one, logs `message` the first time it is seen (up to
-    /// [`MAX_SAID`] messages), and panics if strict.
+    /// [`MAX_SAID`] messages), and panics if strict — only counts, once the
+    /// device is lost.
     fn say(&self, kind: &str, message: String) {
         self.count.fetch_add(1, Ordering::Relaxed);
+        if self.lost.is_lost() {
+            return;
+        }
         let key = said_key(&message);
         let (first, full) = self
             .said
@@ -157,6 +171,30 @@ mod tests {
         }));
         assert!(made.is_err(), "a test must fail on it, not count it");
         assert_eq!(gpu.uncaptured_errors(), 1, "said and counted first");
+    }
+
+    #[test]
+    fn after_a_loss_errors_are_counted_and_never_panic_even_strict() {
+        let errors = UncapturedErrors {
+            strict: true,
+            ..UncapturedErrors::default()
+        };
+        errors.lost.record(super::super::DeviceLoss {
+            reason: wgpu::DeviceLostReason::Unknown,
+            message: String::new(),
+        });
+        let said = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            for i in 0..100 {
+                errors.say("test", format!("Buffer ({i}, 1) is invalid"));
+            }
+        }));
+        assert!(said.is_ok(), "0 panics after the loss");
+        assert_eq!(errors.count(), 100, "every one counted");
+        assert_eq!(
+            errors.said.lock().map(|s| s.len()).unwrap_or(usize::MAX),
+            0,
+            "none said: the loss is what is said"
+        );
     }
 
     #[test]
