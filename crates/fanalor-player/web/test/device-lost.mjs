@@ -36,6 +36,8 @@ try {
     url: server.url,
     name: "device-lost",
     backends: BACKENDS.filter((backend) => backend.name === "WebGPU"),
+    // WebGPU is the only backend: skipping it must not pass.
+    mustRun: true,
     // Every device the page asks for, kept where the test can reach it.
     initScript: () => {
       window.__fanalorDevices = [];
