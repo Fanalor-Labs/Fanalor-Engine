@@ -16,12 +16,14 @@ use std::path::Path;
 
 use fanalor_render::wgpu;
 
+mod evidence;
 pub mod gltf;
 mod image_bytes;
 mod rotation;
 mod scratch;
 pub mod synth;
 
+pub use evidence::{adapter_line, artifacts_root, Evidence, Report, ARTIFACTS_VAR, REPORT_FILE};
 pub use image_bytes::{jpeg_bytes, png_bytes, png_bytes_with, ring_png};
 pub use rotation::rotation_apart;
 pub use scratch::{scratch_root, Scratch, KEEP_SCRATCH_VAR};
