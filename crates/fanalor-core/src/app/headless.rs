@@ -265,6 +265,7 @@ impl Headless {
     }
 }
 
+mod adapter;
 mod gpu_timing;
 mod records;
 mod reload;
