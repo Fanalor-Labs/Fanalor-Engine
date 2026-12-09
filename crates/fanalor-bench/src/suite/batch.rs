@@ -4,7 +4,7 @@
 use fanalor_assets::Handle;
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
-use fanalor_render::MeshBuffers;
+use fanalor_render::{GpuContext, MeshBuffers};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::{Sprite2D, SpriteBatch, TileMeshCache, Transform2D};
 
@@ -41,6 +41,7 @@ pub(super) fn benches() -> Vec<Bench> {
         })
         .collect();
     benches.push(Bench::new("batch/upload/100k", 20.0, upload));
+    benches.push(Bench::new("batch/upload-fresh/100k", 20.0, upload_fresh));
     benches
 }
 
@@ -72,31 +73,67 @@ fn sprites(count: usize) -> World {
 /// buffers kept from the frame before (`SpriteBatch::upload_into`), then
 /// submitted, as a frame's submission carries the writes. Stage 107 timed
 /// fresh buffers made every frame (`SpriteBatch::upload`), which the draw
-/// path no longer does (stage 108).
+/// path no longer does (stage 108); `upload_fresh` times that path.
 fn upload(config: &crate::harness::Config) -> Outcome {
-    let Some((device, queue)) = fanalor_testkit::headless_device() else {
-        return Outcome::Skipped("no GPU adapter".to_owned());
+    let (gpu, batch) = match upload_setup() {
+        Ok(setup) => setup,
+        Err(skipped) => return skipped,
     };
-    let mut batch = SpriteBatch::default();
-    batch.rebuild(
-        &sprites(100_000),
-        Sheets::default(),
-        &mut TileMeshCache::default(),
-    );
     let mut buffers = MeshBuffers::default();
     measure(
         config,
         1,
         iter(|| {
             let drawn = batch
-                .upload_into(&device, &queue, &mut buffers)
+                .upload_into(gpu.device(), gpu.queue(), &mut buffers)
                 .map(|mesh| mesh.quad_count());
-            queue.submit([]);
-            // Lets the device free the writes' staging, as a frame's
-            // submission would; without it they pile up unfreed.
-            let _ = device.poll(fanalor_render::wgpu::PollType::Poll);
+            submit(&gpu);
             drawn
         }),
     )
     .into()
+}
+
+/// 100k quads into buffers made for them, every iteration: the one-off
+/// path a screenshot or a test takes (`SpriteBatch::upload`), which since
+/// stage 165 makes each buffer unmapped and writes it through the queue
+/// (`fanalor_render::upload_buffer`) rather than mapping it at creation.
+fn upload_fresh(config: &crate::harness::Config) -> Outcome {
+    let (gpu, batch) = match upload_setup() {
+        Ok(setup) => setup,
+        Err(skipped) => return skipped,
+    };
+    measure(
+        config,
+        1,
+        iter(|| {
+            let drawn = batch
+                .upload(gpu.device(), gpu.queue())
+                .map(|mesh| mesh.quad_count());
+            submit(&gpu);
+            drawn
+        }),
+    )
+    .into()
+}
+
+/// A device, and the batch of 100k sprites the upload benches hand it; a
+/// skipped outcome without an adapter.
+fn upload_setup() -> Result<(GpuContext, SpriteBatch), Outcome> {
+    let gpu = GpuContext::headless(1, 1).ok_or(Outcome::Skipped("no GPU adapter".to_owned()))?;
+    let mut batch = SpriteBatch::default();
+    batch.rebuild(
+        &sprites(100_000),
+        Sheets::default(),
+        &mut TileMeshCache::default(),
+    );
+    Ok((gpu, batch))
+}
+
+/// Submits the iteration's writes, as a frame's submission carries them,
+/// and lets the device free their staging; without the poll they pile up
+/// unfreed.
+fn submit(gpu: &GpuContext) {
+    gpu.queue().submit([]);
+    let _ = gpu.poll(fanalor_render::wgpu::PollType::Poll);
 }
