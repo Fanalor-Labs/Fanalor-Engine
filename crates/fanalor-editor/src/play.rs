@@ -104,6 +104,12 @@ impl Play {
         self.state
     }
 
+    /// The scene as it was authored, while play runs over a copy of it:
+    /// what Stop will put back. `None` while editing.
+    pub fn authored(&self) -> Option<&SceneFile> {
+        self.snapshot.as_ref().map(|snapshot| &snapshot.scene)
+    }
+
     /// Enters `Playing`, snapshotting the scene if there is not one already.
     ///
     /// From `Paused` this must **not** re-snapshot: that would silently make

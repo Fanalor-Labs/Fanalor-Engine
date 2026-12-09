@@ -29,6 +29,7 @@ mod play;
 mod prefab;
 mod prefab_mode;
 mod project_settings;
+mod recovery;
 mod scene_dialogs;
 mod scene_file;
 mod search;
@@ -43,6 +44,9 @@ mod undo;
 mod view;
 mod view3d;
 mod weight_paint;
+
+use std::cell::RefCell;
+use std::rc::Rc;
 
 use editor::Editor;
 use fanalor_assets::AssetPath;
@@ -112,7 +116,16 @@ fn main() {
             Err(e) => log::error!("could not start the editor bridge on port {port}: {e}"),
         }
     }
-    app.with_ui(move |ui, frame| editor.ui(ui, frame))
+    // Shared with the hook a lost GPU device runs: the UI no longer runs
+    // then, and the two are never called inside each other.
+    let editor = Rc::new(RefCell::new(editor));
+    let recovering = Rc::clone(&editor);
+    app.with_ui(move |ui, frame| editor.borrow_mut().ui(ui, frame))
+        // The unsaved scene, written to a recovery file (`recovery.rs`).
+        .with_device_lost(move |world| match recovering.try_borrow() {
+            Ok(editor) => editor.recover(world, &asset_root),
+            Err(_) => log::error!("the GPU device was lost mid-frame; the scene was not recovered"),
+        })
         .with_hot_reload()
         // The close button asks "save changes?" when there are some.
         .with_close_guard()
