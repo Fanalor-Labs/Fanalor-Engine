@@ -14,6 +14,7 @@ mod new_game;
 mod pack;
 mod pack_atlas;
 mod packaging;
+mod profile;
 mod server;
 mod web;
 
@@ -27,8 +28,9 @@ Usage: cargo xtask <TASK>
 
 Tasks:
   dist [--web] [--manifest FILE] [--out DIR]
-        Build the player in release and package it with its assets and
-        manifest into DIR/<name> (default: build.ron, dist/). With --web,
+        Build the player with the `dist` profile (release, fat LTO, one
+        codegen unit) and package it with its assets and manifest into
+        DIR/<name> (default: build.ron, dist/). With --web,
         build it for the browser into DIR/<name>-web: the page, the wasm
         and the pack, for any static server. A game whose manifest names
         its server (`game: (package: …, server: BIN)`) ships it too, either

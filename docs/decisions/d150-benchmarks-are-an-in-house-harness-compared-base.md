@@ -164,10 +164,12 @@ cores), relinking after a change to `fanalor-bench` alone 2–8 s →
 sharing dependency artifacts with one without, so a target building both
 builds them twice (the player after the bench: 6 s → 574 s).
 `lto = "fat"`: wasm −15.2 % raw, −7.4 % gzipped, 7 % faster, a clean
-build as thin's (601 s), a relink 158 s. Not adopted: the one
-benchmark's layout effect goes, the noise it sits in does not, so its
-threshold stays 40 %; size and speed alone are the user's call
-(`docs/superpowers/STATUS.md`).
+build as thin's (601 s), a relink 158 s. Not adopted for `--release`:
+the one benchmark's layout effect goes, the noise it sits in does not,
+so its threshold stays 40 % and the bench builds keep the defaults.
+Adopted for what ships: fat LTO with one codegen unit is the `dist`
+profile `cargo xtask dist` builds with
+(d154-shipped-builds-use-a-dist-profile-and-release.md).
 
 A hosted runner is another machine; its noise is in every run's artifact,
 and a threshold that proves too tight or too loose there is re-set from

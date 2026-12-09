@@ -73,7 +73,11 @@ a bucket behind a CDN. What the server should do:
   22 066 449 bytes, 6 556 065 gzipped (stage 162, +10.7 % and +10.9 %
   since 148). A game with its own code is a little larger: at stage 162
   the courtyard was 22 559 412 bytes (6 681 711 gzipped), the platformer
-  22 577 379 (6 673 075) and the arena 22 481 924 (6 659 407).
+  22 577 379 (6 673 075) and the arena 22 481 924 (6 659 407). Those are
+  `--release` builds; since d154 `dist` builds with its own profile (fat
+  LTO, one codegen unit), which took dodge from 22 177 288 to 18 813 343
+  bytes (−15.2 %) and 6 566 170 to 6 084 450 gzipped (−7.3 %), for a
+  link of a couple of minutes per game.
 - **HTTPS**, or `localhost`: WebGPU is only offered to secure pages. Over
   plain HTTP elsewhere the game falls back to WebGL2.
 
@@ -116,9 +120,9 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   courtyard's `?lobby` for its lobby screen. A game whose `build.ron`
   names its server (`game: (package: "courtyard", server:
   "courtyard-server")`) gets that server from `cargo xtask dist --web`
-  too, built natively in release into `dist/<name>-server/` beside the
-  web folder with its own copy of the assets: deploy it to a machine the
-  players can reach, and the page joins it.
+  too, built natively with the `dist` profile into `dist/<name>-server/`
+  beside the web folder with its own copy of the assets: deploy it to a
+  machine the players can reach, and the page joins it.
 - **3D depth is less precise on WebGL2.** The 3D pass uses reversed Z in a
   32-bit float depth buffer, which natively tells two surfaces 1 cm apart
   at 500 m. On WebGL2 (a browser without WebGPU) the GL backend remaps

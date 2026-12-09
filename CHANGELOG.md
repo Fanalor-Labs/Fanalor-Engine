@@ -14,6 +14,13 @@ break the API.
   It needs a keyboard and mouse; its networked game needs a server, so
   only the solo game is hosted.
 
+### Changed
+- **`cargo xtask dist` builds with the `dist` profile**: fat LTO, one
+  codegen unit. The shipped wasm is ~7 % smaller gzipped and ~7 % faster,
+  the native binary ~16 % smaller; a shipped build's link takes minutes.
+  `--release` (benchmarks, everyday builds) is unchanged
+  (docs/decisions/d154-shipped-builds-use-a-dist-profile-and-release.md).
+
 ## [0.5.0] — 2026-12-09
 
 0.5 adds 3D, stage by stage (132–162), as a second subsystem beside 2D in

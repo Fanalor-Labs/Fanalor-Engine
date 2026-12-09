@@ -2,7 +2,7 @@
 //! game's native or web build, and its dedicated server beside either.
 //!
 //! Planned whole first so a manifest that cannot ship fails before the
-//! first (long) release build, and so the choice of builds is testable
+//! first (long) `dist` build, and so the choice of builds is testable
 //! without running cargo.
 
 use std::path::Path;

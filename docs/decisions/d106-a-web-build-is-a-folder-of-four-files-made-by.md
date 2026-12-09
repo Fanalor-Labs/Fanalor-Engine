@@ -19,7 +19,8 @@ The last web stage; how to use it is [WEB.md](../WEB.md).
 - **No wasm-opt, no size profile.** The release wasm is about 13 MB, 4 MB
   gzipped, which hosts compress on the fly. Shrinking it (`opt-level = "z"`,
   LTO, `wasm-opt`) would change the native release too or add a tool; it waits
-  for a game that needs a smaller download.
+  for a game that needs a smaller download. (d154 later added LTO in a
+  `dist` profile that only shipped builds use; `wasm-opt` still waits.)
 - **No threads**, so no `COOP`/`COEP` headers: any static host serves it.
   Threads on the web wait for a game that needs them.
 - The web tests build through `dist --web`, so CI runs the command a person

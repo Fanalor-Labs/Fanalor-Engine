@@ -6,7 +6,8 @@ with code builds its own start.
 
 - **`cargo xtask dist`** builds that target in release (`--package p
   --example e`, or `--bin b`, or the package's own binary) and ships it as
-  `<name>.exe`, from `target/release[/examples]`. A scene build still ships
+  `<name>.exe`, from `target/release[/examples]` (`target/dist[/examples]`,
+  the `dist` profile, since d154). A scene build still ships
   the player with `windowed`. Cargo names in the manifest are checked as
   `[A-Za-z0-9_-]` so a typo cannot become part of a command line; naming both
   `bin` and `example`, or neither scene nor game, is refused before the build.

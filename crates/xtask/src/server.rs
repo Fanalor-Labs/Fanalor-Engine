@@ -1,6 +1,6 @@
 //! The dedicated server half of `dist`: a game whose manifest names its
-//! server (`game: (…, server: "…")`) ships it too, built natively in
-//! release, beside its own copy of the assets.
+//! server (`game: (…, server: "…")`) ships it too, built natively with
+//! the `dist` profile, beside its own copy of the assets.
 //!
 //! ```text
 //! dist/<name>-server/
@@ -15,12 +15,12 @@
 //! and the player's folder stays what someone double-clicks.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use fanalor_player::MANIFEST_FILE;
 
 use crate::dist::{shipped, Plan, SHIPPED_ASSETS};
 use crate::files::{copy_tree, prepare_build_dir};
+use crate::profile::{self, PROFILE};
 
 /// Where the server lands and what it is built from.
 #[derive(Debug, PartialEq)]
@@ -29,9 +29,9 @@ pub struct ServerPlan {
     pub folder: PathBuf,
     /// `<folder>/<name>-server<exe suffix>`.
     pub executable: PathBuf,
-    /// What `cargo build --release` is given: the game's server bin.
+    /// What `cargo build --profile dist` is given: the game's server bin.
     pub cargo_args: Vec<String>,
-    /// Where that build leaves it, under `target/release`.
+    /// Where that build leaves it, under `target/dist`.
     pub built: PathBuf,
 }
 
@@ -58,23 +58,17 @@ pub fn run(plan: &Plan, server: &ServerPlan, workspace: &Path) -> Result<(), Str
     package(plan, server, &built)
 }
 
-/// Builds the server in release; where cargo left it.
+/// Builds the server with the `dist` profile; where cargo left it.
 fn build(server: &ServerPlan, workspace: &Path) -> Result<PathBuf, String> {
-    println!("building {} (release)…", server.built.display());
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let status = Command::new(cargo)
-        .current_dir(workspace)
-        .args(["build", "--release"])
+    println!("building {} ({PROFILE} profile)…", server.built.display());
+    let status = profile::cargo_build(workspace)
         .args(&server.cargo_args)
         .status()
         .map_err(|e| format!("could not run cargo: {e}"))?;
     if !status.success() {
-        return Err(format!("the server's release build failed ({status})"));
+        return Err(format!("the server's {PROFILE} build failed ({status})"));
     }
-    let target = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| workspace.join("target"));
-    Ok(target.join("release").join(&server.built))
+    Ok(profile::artifact_dir(workspace, None).join(&server.built))
 }
 
 /// Writes the folder `server` describes around the binary at `built`:
