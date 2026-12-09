@@ -4,8 +4,9 @@
 #   website/assemble.sh <dest>
 #   website/assemble.sh <dest> --with-demos <dir>
 #
-# <dir> is the --out directory of `cargo xtask dist --web` for the three
-# single-player samples, which writes "<Name>-web" folders beside each other.
+# <dir> is the --out directory of `cargo xtask dist --web` for the four
+# samples played alone, which writes "<Name>-web" folders beside each other
+# (courtyard's "Courtyard-server" beside them is not copied).
 set -euo pipefail
 
 here=$(cd "$(dirname "$0")" && pwd)
@@ -68,6 +69,7 @@ if [[ -n "$demos" ]]; then
   copy_demo "$demos/Fanalor Platformer-web" "$dest/demos/platformer"
   copy_demo "$demos/Breakout-web" "$dest/demos/breakout"
   copy_demo "$demos/Dodge-web" "$dest/demos/dodge"
+  copy_demo "$demos/Courtyard-web" "$dest/demos/courtyard"
 fi
 
 echo "assembled $dest"

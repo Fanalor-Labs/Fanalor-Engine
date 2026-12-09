@@ -172,7 +172,7 @@ def main() -> int:
             errors.append(f"{where}: {tag} {ref} -> missing {target.relative_to(root)}")
 
     if args.require_demos:
-        for name in ("platformer", "breakout", "dodge"):
+        for name in ("platformer", "breakout", "dodge", "courtyard"):
             demo = root / "demos" / name
             for filename in ("index.html", "game.js", "game_bg.wasm", "game.pak"):
                 if not (demo / filename).is_file():

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Play the samples — Fanalor Engine</title>
-  <meta name="description" content="Play Fanalor’s sample games in the browser: platformer, breakout, and dodge. Arena needs a game server, so it is not hosted here.">
+  <meta name="description" content="Play Fanalor’s sample games in the browser: platformer, breakout, dodge, and the 3D courtyard. Arena needs a game server, so it is not hosted here.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/play.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Play the samples — Fanalor Engine">
-  <meta property="og:description" content="Play Fanalor’s sample games in the browser: platformer, breakout, and dodge. Arena needs a game server, so it is not hosted here.">
+  <meta property="og:description" content="Play Fanalor’s sample games in the browser: platformer, breakout, dodge, and the 3D courtyard. Arena needs a game server, so it is not hosted here.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/play.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Play the samples — Fanalor Engine">
-  <meta name="twitter:description" content="Play Fanalor’s sample games in the browser: platformer, breakout, and dodge. Arena needs a game server, so it is not hosted here.">
+  <meta name="twitter:description" content="Play Fanalor’s sample games in the browser: platformer, breakout, dodge, and the 3D courtyard. Arena needs a game server, so it is not hosted here.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Samples</p>
         <h1>Play in the browser</h1>
-        <p class="lede">Three games export with <code>cargo xtask dist --web</code> to a static folder: a page, a loader, wasm, and an asset pack. Click the game to give it the keyboard. Sound starts on the first click, key, or tap. WebGPU where the browser has it, WebGL2 otherwise.</p>
+        <p class="lede">Four games export with <code>cargo xtask dist --web</code> to a static folder: a page, a loader, wasm, and an asset pack. Click the game to give it the keyboard. Sound starts on the first click, key, or tap. WebGPU where the browser has it, WebGL2 otherwise.</p>
       </div>
     </section>
     <section class="section">
@@ -84,6 +84,13 @@
             <p>Stay off the falling rocks for as long as you can.</p>
             <p class="keys">WASD or arrows · Space retries</p>
             <a class="btn primary" href="dodge.html">Play dodge</a>
+          </li>
+          <li>
+            <p class="kicker">games/courtyard</p>
+            <h3>Courtyard</h3>
+            <p>The 3D sample, alone: walk a walled courtyard in the third person, push crates, climb the tower, take the gems. Needs a keyboard and mouse; no touch controls.</p>
+            <p class="keys">WASD or arrows · Shift runs · click for mouse look · Escape frees the cursor</p>
+            <a class="btn primary" href="courtyard.html">Play courtyard</a>
           </li>
         </ul>
         <aside class="note" id="arena">

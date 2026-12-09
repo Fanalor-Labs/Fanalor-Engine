@@ -62,6 +62,18 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/dodge.html"/>
   </url>
   <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/courtyard.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/courtyard.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/courtyard.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/courtyard.html"/>
+  </url>
+  <url>
+    <loc>https://fanalor.dev/Fanalor-Engine/es/courtyard.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/courtyard.html"/>
+    <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/courtyard.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://fanalor.dev/Fanalor-Engine/courtyard.html"/>
+  </url>
+  <url>
     <loc>https://fanalor.dev/Fanalor-Engine/guide.html</loc>
     <xhtml:link rel="alternate" hreflang="en" href="https://fanalor.dev/Fanalor-Engine/guide.html"/>
     <xhtml:link rel="alternate" hreflang="es" href="https://fanalor.dev/Fanalor-Engine/es/guide.html"/>
