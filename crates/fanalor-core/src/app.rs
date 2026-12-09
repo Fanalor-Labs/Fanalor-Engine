@@ -20,6 +20,8 @@ mod loading;
 mod native;
 mod net_counters;
 mod open;
+#[cfg(not(target_arch = "wasm32"))]
+mod pacer;
 mod particles;
 mod pending_physics;
 mod pose_interpolation;
@@ -289,4 +291,7 @@ pub struct App {
     /// see `app/web.rs`.
     #[cfg(target_arch = "wasm32")]
     web: web::WebState,
+    /// When the next frame that draws nothing is due; see `app/pacer.rs`.
+    #[cfg(not(target_arch = "wasm32"))]
+    pacer: pacer::Pacer,
 }

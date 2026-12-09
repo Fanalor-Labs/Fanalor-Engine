@@ -4,13 +4,18 @@
 use std::sync::Arc;
 
 use winit::application::ApplicationHandler;
-use winit::event::{DeviceEvent, DeviceId, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowId;
 
 use super::{platform, App};
 
 impl ApplicationHandler for App {
+    fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
+        // An undrawn frame's wait ran out (`pacer.rs`).
+        platform::resume_time_reached(self, cause);
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         // Android and iOS resume more than once; only the first pass builds.
         if self.window.is_some() {
@@ -102,8 +107,9 @@ impl ApplicationHandler for App {
                 self.update();
 
                 // A lost device draws nothing more; the game keeps ticking
-                // (`device_lost`).
-                if self.gpu_usable() {
+                // (`device_lost`), paced by `next_frame`.
+                let drew = self.gpu_usable();
+                if drew {
                     if self.ui.is_some() {
                         self.redraw_with_ui();
                     } else {
@@ -127,9 +133,7 @@ impl ApplicationHandler for App {
                     return;
                 }
 
-                if let Some(window) = self.window.as_ref() {
-                    window.request_redraw();
-                }
+                platform::next_frame(self, event_loop, drew);
             }
             _ => {}
         }
