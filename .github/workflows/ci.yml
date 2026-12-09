@@ -96,6 +96,11 @@ jobs:
         run: cargo xtask web-size --budget crates/fanalor-player/web/size-budget.txt target/web-test/*-web/game_bg.wasm
       - name: A game played, with sound
         run: node crates/fanalor-player/web/test/play.mjs
+      # The platformer's WebGPU device destroyed after its first frame, as
+      # Chromium's ANGLE GL path does: no panic in 5 s, and the page's
+      # status line says so (stage 165). The last step's build, reused.
+      - name: A lost GPU device
+        run: node crates/fanalor-player/web/test/device-lost.mjs --skip-build
       - name: Sprite materials on both backends
         run: node crates/fanalor-player/web/test/materials.mjs
       - name: A 3D scene and WebGL2's depth precision on both backends

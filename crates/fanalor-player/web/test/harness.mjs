@@ -109,14 +109,18 @@ export const BACKENDS = [
   },
 ];
 
-/// Runs `check(page, backend)` on every backend the machine can show and
-/// exits: non-zero, with each page's console, when one failed. `check`
-/// returns what went wrong, or null. A page that logs an error, or whose
-/// adapter is not the backend's, fails too.
-export async function onEveryBackend({ site, url, name, initScript, check, pageOptions = {} }) {
+/// Runs `check(page, backend, consoleLines)` on every backend the machine
+/// can show — or on `backends`, a subset of them — and exits: non-zero,
+/// with each page's console, when one failed. `check` returns what went
+/// wrong, or null; `consoleLines` is the page's console so far, each line
+/// `[type] text`. A page that logs an error `allowError(line)` does not
+/// expect, or whose adapter is not the backend's, fails too.
+export async function onEveryBackend({
+  site, url, name, initScript, check, pageOptions = {}, backends = BACKENDS, allowError = () => false,
+}) {
   const pw = playwright();
   const failures = [];
-  for (const backend of BACKENDS) {
+  for (const backend of backends) {
     if (backend.probe && !(await canPresentWebGpu(pw, backend, url))) {
       console.log(`\n== ${backend.name}: SKIPPED — this Chromium cannot present a WebGPU canvas headless`);
       continue;
@@ -133,7 +137,7 @@ export async function onEveryBackend({ site, url, name, initScript, check, pageO
     try {
       await page.goto(url);
       await page.waitForSelector("canvas", { timeout: 60_000 });
-      failure = await check(page, backend);
+      failure = await check(page, backend, consoleLines);
     } catch (error) {
       failure = String(error);
     }
@@ -143,7 +147,9 @@ export async function onEveryBackend({ site, url, name, initScript, check, pageO
     console.log(`page console:\n  ${consoleLines.join("\n  ")}`);
     console.log(`screenshot: ${shot}`);
 
-    const errors = consoleLines.filter((l) => l.startsWith("[error]") || l.startsWith("[pageerror]"));
+    const errors = consoleLines.filter(
+      (l) => (l.startsWith("[error]") || l.startsWith("[pageerror]")) && !allowError(l),
+    );
     if (!failure && errors.length > 0) failure = `the page logged ${errors.length} error(s)`;
     if (!failure && !consoleLines.some((line) => line.includes(backend.expect))) {
       failure = `the adapter is not on ${backend.name} (no "${backend.expect}" in the log)`;
