@@ -146,7 +146,11 @@ fn contents(
         // `dnd_set_drag_payload` deliberately withholds its `Grab` icon from a
         // clickable widget, which is why hovering no longer reads as "move me".
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-        drag::ghost(ui, &label(world, entity));
+        // What is held, not what this row shows: rows are keyed by place, so
+        // a tree that reorders mid-drag hands the drag to whichever row now
+        // stands there, while the payload stays the entity picked up.
+        let held = egui::DragAndDrop::payload::<Entity>(ui.ctx()).map_or(entity, |held| *held);
+        drag::ghost(ui, &label(world, held));
     }
 
     // What the drop would do, drawn while the pointer is still moving. A drag
