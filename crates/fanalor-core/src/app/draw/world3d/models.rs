@@ -65,14 +65,9 @@ impl World3D {
         }
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         let scene = &mut self.models;
-        let paths: Box<dyn Iterator<Item = &AssetPath>> = if drawn {
-            Box::new(named(world))
-        } else {
-            Box::new(collided(world))
-        };
-        for path in paths {
+        let mut load = |path: &AssetPath| {
             if scene.seen.contains(path) {
-                continue;
+                return;
             }
             scene.seen.insert(path.clone());
             let models = scene
@@ -84,6 +79,11 @@ impl World3D {
                 images: images.as_mut().map(ImageSink::reborrow),
             };
             models.load_part(path, &mut sinks);
+        };
+        if drawn {
+            named(world).for_each(&mut load);
+        } else {
+            collided(world).for_each(&mut load);
         }
     }
 
