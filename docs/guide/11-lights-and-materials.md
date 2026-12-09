@@ -9,7 +9,9 @@ cargo run -p fanalor-player -- assets/scenes/materials.ron   # plain, hit-flashe
 
 Everything here is a component or a field on one, edited in the inspector
 and saved in the scene. Lighting multiplies what was drawn; it does not
-change the painter's order.
+change the painter's order. This chapter is the 2D world's light; the 3D
+world's — suns, lamps, surface materials, shadows, skies, exposure — is
+in [chapter 13](13-3d.md).
 
 ## Lit or unlit
 

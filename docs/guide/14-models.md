@@ -3,10 +3,12 @@
 0.5 reads glTF 2.0 — the format Blender, Maya, 3ds Max, Substance and
 most asset stores export — as `.gltf` (JSON, its buffers inside as
 `data:` URIs or beside it as `.bin` files) or `.glb` (one binary file).
-This chapter grows with the stages: since stage 143 a model's meshes,
-materials and images load and can be drawn by naming them; since stage
-144 a whole model is placed in a scene as an instance of its file,
-following it on every re-export.
+A model's meshes, materials and images can be drawn by naming them; a
+whole model is placed in a scene as an instance of its file — a prefab
+made from it — that follows it on every re-export; its animations play as
+clips, and a character bends by its skeleton. Its colliders are in
+chapter 4 ("Models with colliders"), the courtyard's walking character in
+chapter 13.
 
 ## Naming a model's parts
 

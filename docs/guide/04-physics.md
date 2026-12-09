@@ -10,7 +10,9 @@ Three components make a body:
 - **`PhysicsMaterial`** — `friction` and `restitution` (bounce).
 
 A collider with no body is static. `Sensor` makes a collider detect
-without pushing: pickups, triggers.
+without pushing: pickups, triggers. The 3D world has its own pair,
+`Collider3D` and `RigidBody3D`, with the same ideas (*3D bodies*, below);
+`PhysicsMaterial`, `CollisionLayers` and `Sensor` are shared.
 
 ## Contacts
 

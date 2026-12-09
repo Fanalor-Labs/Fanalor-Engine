@@ -51,6 +51,16 @@ you watch each change appear. Every AI edit is one undo entry, labelled
 play, pause, step, hold input actions, profile and take a screenshot of the
 viewport. Edits and saves are refused while playing.
 
+In 3D the same tools work on `Transform3D` and the 3D components, and
+three more help: `editor_instantiate` places a prefab or a glTF model
+linked to its file, as a drop from the asset browser does, at a point of
+three numbers in metres; `editor_view_camera_3d` shows the 3D view and
+puts its camera at a position looking at a target, so the next
+`editor_screenshot` shows the scene from there; and on the files,
+`prefab_instantiate` takes a `z` beside `x` and `y` for a 3D prefab or a
+model. Ask for "the crate model at (2, 0, -3), then a screenshot from
+above" and the client places it, looks and shows you.
+
 With an editor open on a scene, edit that scene through the `editor_*`
 tools, not the file tools: the editor's next save would overwrite a file
 written underneath it.

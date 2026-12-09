@@ -157,12 +157,18 @@ its physics.
 0.5 adds 3D beside 2D, and a 2D type whose 3D twin arrives is named for its
 dimension: `Transform` is `Transform2D`, the scene's `Camera` is `Camera2D`,
 `Sprite` is `Sprite2D`, `RigidBody` and `Collider` are `RigidBody2D` and
-`Collider2D`, `WorldTransforms` is `WorldTransforms2D`, and the hierarchy's
+`Collider2D`, `CharacterContact` is `CharacterContact2D`,
+`WorldTransforms` is `WorldTransforms2D`, and the hierarchy's
 `world_matrix`, `world_transform`, `set_world_transform` and
 `parent_matrix` end in `_2d`. In `fanalor-render`, `Camera2D` is `View2D`,
-`Vertex` is `Vertex2D` and `Mesh` is `Mesh2D`. The old names still compile
-for 0.5, with a warning naming the new one (except `View2D`'s, which would
-clash with the scene's `Camera2D`).
+`Vertex` is `Vertex2D` and `Mesh` is `Mesh2D`. The 2D physics crate is
+`fanalor-physics2d` (it was `fanalor-physics`; a crate naming it in its
+`Cargo.toml` changes that line), and its types carry `2D` too:
+`PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`, `JointBroken2D`,
+`RayHit2D`, `ShapeHit2D`, `Slide2D`, `PoseHistory2D`, `Rewound2D`. The old
+names still compile for 0.5, with a warning naming the new one (except
+`View2D`'s, which would clash with the scene's `Camera2D`); 0.6 removes
+them.
 
 Scene files are version 2: the same file with the components under their
 new names. A 0.4 scene, prefab or clip still loads — renamed as it is read,
@@ -177,7 +183,21 @@ cargo xtask migrate --check      # list what is out of date, change nothing
 
 A file is rewritten as an editor save writes it: its leading comments are
 kept, any comment inside it is dropped, and `--check` lists a version 2
-file written by hand that a save would write differently, too.
+file written by hand that a save would write differently, too. A
+component the engine does not know — a game's own — is written back as it
+was. The engine keeps a few 0.4 files among its tests; migrated in a copy,
+they come out as version 2 under the new names, and `--check` is then
+clean:
+
+<!-- ci -->
+```sh
+rm -rf target/guide-0.4 && mkdir -p target
+cp -r crates/fanalor-scene/tests/fixtures/v1 target/guide-0.4
+cargo xtask migrate target/guide-0.4
+cargo xtask migrate target/guide-0.4 --check
+grep -q '"Transform2D"' target/guide-0.4/scene.ron
+grep -q '"Sprite2D"' target/guide-0.4/scene.ron
+```
 
 Clip properties follow (`Translation2D`, `Rotation2D`, `Scale2D`,
 `PointLight2DColor`/`Intensity`/`Radius`); the old names still read.
