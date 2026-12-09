@@ -12,7 +12,7 @@ impl Models {
     /// Puts `prepared`'s parts into the stores — under the handles a
     /// `previous` load of the same file gave them — and answers the asset.
     /// Without an image sink its images wait ([`Models::install_images`]),
-    /// a `previous` load's kept meanwhile.
+    /// a `previous` load's kept meanwhile — none when the file has none.
     pub(super) fn install(
         &mut self,
         path: &AssetPath,
@@ -42,12 +42,15 @@ impl Models {
                 self.awaiting_images.remove(path);
                 upload(&self.root, images, sink)
             }
+            // A file with no images has nothing to wait for, and none of
+            // an earlier load's to keep; one with images keeps what an
+            // earlier load with a device uploaded until they are installed.
+            None if images.is_empty() => {
+                self.awaiting_images.remove(path);
+                Vec::new()
+            }
             None => {
-                if images.is_empty() {
-                    self.awaiting_images.remove(path);
-                } else {
-                    self.awaiting_images.insert(path.clone());
-                }
+                self.awaiting_images.insert(path.clone());
                 previous
                     .map(|asset| asset.images.clone())
                     .unwrap_or_default()

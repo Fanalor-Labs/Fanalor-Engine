@@ -93,3 +93,47 @@ fn a_model_loads_without_a_device_and_takes_its_images_when_one_arrives() {
         "the images leave the meshes alone"
     );
 }
+
+#[test]
+fn a_reload_with_no_device_drops_the_images_a_file_no_longer_has() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("no GPU adapter; skipping");
+        return;
+    };
+    let root = scratch_root();
+    std::fs::create_dir_all(root.join("models")).expect("folder");
+    std::fs::write(root.join("models/quad.glb"), painted_quad()).expect("written");
+    let model = path("models/quad.glb");
+    let layout = fanalor_render::texture::bind_group_layout(&device);
+    let mut textures = fanalor_assets::Textures::new(&device, &queue, &layout, root.path());
+    let mut meshes = Meshes::new();
+    let mut materials = Materials::new(root.path());
+    let mut models = Models::new(root.path());
+    let handle = models.load(
+        &model,
+        &mut ModelSinks {
+            meshes: &mut meshes,
+            materials: &mut materials,
+            images: Some(ImageSink {
+                textures: &mut textures,
+                device: &device,
+                queue: &queue,
+            }),
+        },
+    );
+    assert_eq!(models.get(handle).expect("current").images.len(), 1);
+
+    // Saved again without its image, and read with no device: nothing to
+    // wait for, and no handle to an image the file no longer has.
+    let mut bare = GltfBuilder::new();
+    bare.add_quad(None);
+    std::fs::write(root.join("models/quad.glb"), bare.to_glb()).expect("written");
+    let mut sinks = ModelSinks {
+        meshes: &mut meshes,
+        materials: &mut materials,
+        images: None,
+    };
+    assert_eq!(models.reload(&model, &mut sinks), vec![handle]);
+    assert!(models.get(handle).expect("current").images.is_empty());
+    assert!(!models.awaits_images(&model));
+}

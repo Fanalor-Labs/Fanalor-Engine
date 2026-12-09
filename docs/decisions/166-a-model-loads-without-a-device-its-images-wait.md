@@ -15,7 +15,8 @@ seconds) and the step said "does not collide yet" once per mesh.
   store the triangles and the surface materials as before and leave
   `ModelAsset::images` empty; a model whose file has images is then
   marked waiting (`Models::awaits_images`). A reload with no sink keeps
-  the images a previous load uploaded.
+  the images a previous load uploaded while the file still has images
+  (they wait to be replaced), and drops them when it has none.
 - **Without a renderer only what collides loads.** Core's
   `World3D::resolve_models` takes the image sink when there is a
   renderer and `None` when there is not; with `None` it walks only the

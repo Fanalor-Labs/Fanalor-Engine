@@ -21,8 +21,10 @@ pub struct ModelAsset {
     pub meshes: Vec<ModelMesh>,
     /// Each material, in the file's order.
     pub materials: Vec<ModelMaterial>,
-    /// Each image's texture, in the file's order; empty while they wait
-    /// for a device ([`Models::awaits_images`](crate::Models::awaits_images)).
+    /// Each image's texture, in the file's order. While they wait for a
+    /// device ([`Models::awaits_images`](crate::Models::awaits_images)),
+    /// what an earlier load with one uploaded, or none; empty for a file
+    /// with no images.
     pub images: Vec<Handle<Texture>>,
     /// The node tree.
     pub nodes: Vec<fanalor_gltf::Node>,
