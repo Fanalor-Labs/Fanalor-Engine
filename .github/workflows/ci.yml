@@ -204,15 +204,26 @@ jobs:
 
       # The courtyard's first frame against its lavapipe reference, and its
       # TV showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
-      # and tv.rs). The workspace tests above ran before the driver was
-      # installed, so there they skipped; here they draw, and
+      # and tv.rs), and the witness that reports them (stage 164,
+      # tests/witness.rs). The workspace tests above ran before the driver
+      # was installed, so there they skipped; here they draw, and
       # FANALOR_REQUIRE_GPU turns a missing adapter into a failure instead
-      # of a skip.
+      # of a skip. A failed test prints its adapter and log and writes its
+      # shots under FANALOR_TEST_ARTIFACTS, uploaded below.
       - name: The courtyard's frames on lavapipe
         if: runner.os == 'Linux'
         env:
           FANALOR_REQUIRE_GPU: "1"
-        run: cargo test -p courtyard --test screenshot --test tv -- --nocapture
+          FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
+        run: cargo test -p courtyard --test screenshot --test tv --test witness --no-fail-fast -- --nocapture
+
+      - name: The failed GPU tests' shots and reports
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-test-artifacts
+          path: test-artifacts/
+          if-no-files-found: ignore
 
       # The authoring windows through the same bridge: the texture packer,
       # the Atlas Editor slicing, renaming and saving a sheet (diffed against
