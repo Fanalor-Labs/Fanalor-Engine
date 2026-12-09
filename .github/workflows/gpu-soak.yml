@@ -95,6 +95,7 @@ jobs:
           if [ "$runs_failed" -gt 0 ]; then exit 1; fi
       - name: Backtraces of crashed runs
         if: failure()
+        timeout-minutes: 45
         run: .github/scripts/backtraces.sh soak-out/cores
       - name: Keep the failed runs
         if: always()

@@ -44,7 +44,7 @@ else
   for arch in amd64v3 amd64; do
     ddeb="${RUNNER_TEMP:-/tmp}/mesa-vulkan-drivers-dbgsym.ddeb"
     url="https://launchpad.net/ubuntu/+archive/primary/+files/mesa-vulkan-drivers-dbgsym_${version}_${arch}.ddeb"
-    curl -fsSL --retry 3 -o "$ddeb" "$url" || continue
+    curl -fsSL --retry 3 --connect-timeout 20 --max-time 600 -o "$ddeb" "$url" || continue
     rm -rf "$symbols"
     dpkg-deb -x "$ddeb" "$symbols" || continue
     if [ -f "$symbols/usr/lib/debug/.build-id/${id:0:2}/${id:2}.debug" ]; then
@@ -65,8 +65,13 @@ for core in "${cores[@]}"; do
   name=${core##*/core.}
   exe=$(echo "${name%.*}" | tr '!' '/')
   echo "::group::$exe, core $core"
-  gdb -batch -iex "set debuginfod enabled on" -iex "set debug-file-directory $debug_dirs" \
-    -ex "info threads" -ex "thread apply all bt" "$exe" "$core"
+  # Nothing a downloaded package holds may run (`auto-load off`: no
+  # Python or gdb scripts beside the symbols); a stuck download of
+  # symbols through debuginfod ends with the step instead of the job.
+  timeout 1200 gdb -batch -iex "set auto-load off" -iex "set debuginfod enabled on" \
+    -iex "set debug-file-directory $debug_dirs" \
+    -ex "info threads" -ex "thread apply all bt" "$exe" "$core" \
+    || echo "::warning::gdb on $core stopped: exit $?"
   echo "::endgroup::"
 done
 exit 0

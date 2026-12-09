@@ -472,6 +472,7 @@ jobs:
       # The job has failed already; this only says where.
       - name: Backtrace of a crashed run
         if: failure()
+        timeout-minutes: 45
         run: .github/scripts/backtraces.sh bench-out
       - name: Compare
         run: |
