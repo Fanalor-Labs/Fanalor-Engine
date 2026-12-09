@@ -42,8 +42,32 @@ Not specified yet: write its spec first, as for every release (below).
     hierarchy's Create ▸ 3D.
   - Debug builds log egui's "widget rect changed id between passes" as
     hierarchy rows reorder during play.
+- **A lost GPU device panics on the web.** On the live courtyard page,
+  Chromium with WebGPU on SwiftShader through ANGLE, no Vulkan, lost its
+  device ("the GPU device was lost (Destroyed)"). The next frame's
+  `create_buffer_init` (`Mesh2D::batch` from `SpriteBatch::upload`) then
+  panicked inside wgpu's WebGPU backend, which unwraps. A real tab can
+  lose its device the same way: a driver reset, or a backgrounded tab on
+  mobile. After a loss the engine should stop drawing and say so, or
+  recreate the device, instead of panicking. With the harness's flags
+  (Vulkan SwiftShader) the same page drew without error.
+- **The courtyard's TV test failed once in CI.** On PR #195's first
+  ubuntu run (run 48321398486), `games/courtyard/tests/tv.rs` read the
+  screen's middle as `0% court green, then 0%; 0 of 6400 pixels
+  changed`, in 0.42 s. Every other run (main, #196, the re-run, locally
+  on lavapipe) reads `96%, then 98%; 70 changed`. The same job's
+  `screenshot.rs` matched its reference exactly, so the GPU was there:
+  the TV's render texture, or the camera moved onto it, was not drawn
+  that once. Find out why before trusting the test's green.
+- **The bench job's segfault** (main, run 48276877168): the base binary
+  crashed mid `courtyard_frame/gpu` and did not reproduce locally (Mesa
+  25.2 vs CI's 26.2.4). The job now keeps a core and prints every
+  thread's backtrace on a crash (#193); read it if it happens again.
 - **The release profile**: decided — shipped builds use a `dist` profile
   (fat LTO, one codegen unit), `--release` keeps the defaults (d154).
+- **Pages rebuilds only what changed**: each hosted game's web build is
+  cached under a hash of its inputs (#196). Check the first push that
+  changes only the site: no game should build.
 
 ## Open questions for the user
 
