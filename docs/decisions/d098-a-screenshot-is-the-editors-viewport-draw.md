@@ -17,7 +17,8 @@ target and reads it back as RGBA (`Screenshot`, with `pixel`, `save_png`,
   pictures carries on.
 - **`fanalor_render::read_rgba8`** is the readback, out of the tests:
   padded rows stepped over, BGRA swapped to RGBA, sRGB bytes as a screen
-  shows them; a map that fails logs and answers black rather than panicking.
+  shows them; a map that fails logs and answers black rather than panicking
+  (since stage 164 it is a `ReadbackError`, never black: decision 164).
 - The device and the texture store are made on the first shot and reused;
   the targets resize to each shot's size.
 - **The HUD's controls need a screen.** A session without one
