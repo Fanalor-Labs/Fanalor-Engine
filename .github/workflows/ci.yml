@@ -103,6 +103,8 @@ jobs:
         run: node crates/fanalor-player/web/test/sky3d.mjs
       - name: Automatic exposure metered and adapted on both backends
         run: node crates/fanalor-player/web/test/exposure3d.mjs
+      - name: A glTF model's meshes from the pack on both backends
+        run: node crates/fanalor-player/web/test/models3d.mjs
       - name: A skinned character's walk on both backends
         run: node crates/fanalor-player/web/test/skinned3d.mjs
       - name: Sprites in 3D, 2D on a 3D screen, a tag over a point

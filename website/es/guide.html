@@ -21,7 +21,7 @@
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Primeros pasos — Fanalor Engine">
   <meta name="twitter:description" content="Instala Fanalor, abre el editor y sigue la guía desde la primera escena hasta un juego en el navegador.">
@@ -90,21 +90,21 @@ cargo run -p fanalor-editor -- --game games/my-game/build.ron</code></pre>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/10-big-worlds.md">Mundos grandes</a> — regiones que se transmiten alrededor del jugador.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/11-lights-and-materials.md">Luces, posprocesado y materiales</a> — luces y sombras, bloom, materiales de sprite en WGSL.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/12-ai-tools.md">Trabajar con un cliente de IA</a> — el servidor MCP, sobre los archivos y en el editor.</li>
-          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> — empezado en la 0.5: el mundo 3D, cámaras y mallas, materiales, luces, cielo y niebla.</li>
-          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/14-models.md">Modelos</a> — empezado en la 0.5: archivos glTF, qué se lee y qué se rechaza.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> — las coordenadas y transformaciones del mundo 3D, cámaras y mallas, materiales de superficie estándar y propios, luces y exposición, sombras, cielos y luz basada en imagen, un fotograma de los dos mundos, 2D dentro de 3D, la vista 3D del editor, una cámara en tercera persona y la muestra courtyard.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/14-models.md">Modelos</a> — archivos glTF: nombrar las partes de un modelo, qué se lee y qué se rechaza, instancias que siguen a su archivo, ajustes de importación, las animaciones de un modelo, personajes con esqueleto.</li>
         </ol>
-        <p>Junto al motor hay cuatro juegos de ejemplo: <a href="platformer.html">platformer</a>, <a href="breakout.html">breakout</a>, <a href="dodge.html">dodge</a> y el <a href="play.html#arena">arena</a> en red.</p>
+        <p>Junto al motor hay cinco juegos de ejemplo: <a href="platformer.html">platformer</a>, <a href="breakout.html">breakout</a>, <a href="dodge.html">dodge</a>, el <a href="play.html#arena">arena</a> en red y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/tree/main/games/courtyard">courtyard</a>, el de 3D. Para empezar un juego 3D propio, <code>cargo xtask new-game mi-juego --3d</code>.</p>
       </div>
     </article>
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>Fanalor Engine 0.5 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
-        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Versión</a>
       </p>
     </div>
   </footer>

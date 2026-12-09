@@ -158,8 +158,7 @@ share them with.
   all about the primary's axis, not each about its own; no MCP tool for
   `drag` or `camera_inset` (the MCP server's editor tools file is at its
   size limit — split first); Blender's modal G/R/S keys and typed
-  values; a surface material's live lit preview in the inspector (the
-  last bullet's second half); vertex or surface snapping (Unity's V,
+  values; vertex or surface snapping (Unity's V,
   Godot's snap to floor); the gizmo occluded by nothing (drawn over
   everything, as the 2D one is); the 2D gizmo still writes a parented
   entity through its world transform, so under an unevenly scaled 2D

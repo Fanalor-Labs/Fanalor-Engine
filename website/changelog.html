@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Changelog — Fanalor Engine</title>
-  <meta name="description" content="What shipped in Fanalor 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
+  <meta name="description" content="What shipped in Fanalor 0.5, 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
@@ -16,15 +16,15 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Changelog — Fanalor Engine">
-  <meta property="og:description" content="What shipped in Fanalor 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
+  <meta property="og:description" content="What shipped in Fanalor 0.5, 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D game engine in Rust">
+  <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog — Fanalor Engine">
-  <meta name="twitter:description" content="What shipped in Fanalor 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
+  <meta name="twitter:description" content="What shipped in Fanalor 0.5, 0.4, 0.3, and 0.1. The full notes live in CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -64,6 +64,19 @@
     <article class="section prose">
       <div class="wrap">
         <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.0">0.5.0</a> — 2026-12-09</h2>
+          <p>Adds 3D as a second subsystem beside 2D, in the same engine and the same world. 2D draws as it did; its types are renamed for their dimension, and <code>cargo xtask migrate</code> updates a 0.4 project’s files. It is also the first release named Fanalor: 0.4 was Voltra, and its <code>voltra-*</code> crates, binaries and <code>VOLTRA_*</code> environment variables are <code>fanalor-*</code> and <code>FANALOR_*</code> now, with no aliases.</p>
+          <ul>
+            <li><strong>Rendering.</strong> A depth-tested 3D pass drawn in one frame with 2D, HDR and multisampled; glTF metallic-roughness and custom WGSL surface materials; point, spot and sun lights, cascaded shadows, image-based light from an HDR sky, and simple or physical light units.</li>
+            <li><strong>Models.</strong> glTF files read by an in-house crate, used as prefabs that follow their file, with their animations as clips and their skins bent on the GPU.</li>
+            <li><strong>Physics.</strong> A 3D engine on <code>parry3d</code>’s geometry and our solver: compounds, sleeping, events, queries, fast bodies, characters, a third-person camera and joints. Bodies of both dimensions can be drawn between fixed steps.</li>
+            <li><strong>Editor.</strong> A 3D view with its own camera, picking through an ID pass, gizmos, overlays and a camera inset.</li>
+            <li><strong>Input, sound, 2.5D.</strong> Mouse look with cursor grab and pointer lock, 3D sound, sprites standing in the 3D world, 2D scenes on 3D surfaces and HUD tags over 3D entities.</li>
+            <li><strong>Networking.</strong> 3D replication in 23 bytes a transform and 3D lag compensation. The replication wire is version 6; a 0.4 peer is refused.</li>
+            <li><strong>Games.</strong> <code>cargo xtask new-game --3d</code>, and <code>games/courtyard</code>, a 3D sample played alone, over a LAN, on a dedicated server or in the browser.</li>
+          </ul>
+        </section>
+        <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">0.4.0</a> — 2026-11-27</h2>
           <p>Closes the 2D and networking gaps a game author hits first. 3D is not part of this release.</p>
           <ul>
@@ -94,12 +107,12 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>Fanalor Engine 0.5 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">License</a>
-        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Release</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Release</a>
       </p>
     </div>
   </footer>

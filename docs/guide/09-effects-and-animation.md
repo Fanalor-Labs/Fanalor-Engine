@@ -4,7 +4,9 @@ Particles, drawn lines and shapes, state machines that crossfade clips
 and blend them in trees, and characters made of bones. Every one
 of them is a component, edited in the inspector, saved in the scene file and
 drawn in painter's order with the sprites (`sort_order`, sorting layers,
-lights).
+lights). Clips, state machines, blend trees and layers animate 3D entities
+too (*3D properties*, below); a glTF model's animations and skinned
+characters are in [chapter 14](14-models.md).
 
 ## Particles
 

@@ -1,8 +1,10 @@
 # Publishing a game on the web
 
 A Fanalor game runs in a browser tab: on WebGPU where the browser has it and
-WebGL2 where it does not, with its sprites, 3D meshes, lights, physics,
-sound, keyboard and gamepads. The editor stays native. How it works is in
+WebGL2 where it does not, with its sprites, 3D meshes, materials, lights,
+shadows and skies, glTF models and skinned characters, 2D and 3D physics,
+sound in both worlds, networking over WebSockets, keyboard, mouse look,
+touch and gamepads. The editor stays native. How it works is in
 the decisions starting at ["The engine builds for the web"](decisions/d103-the-engine-builds-for-the-web-every-asset-read.md)
 (in order in [ARCHITECTURE.md](ARCHITECTURE.md)'s index).
 
@@ -69,7 +71,9 @@ a bucket behind a CDN. What the server should do:
   after the stage. The rest of 0.5 (3D physics II–IV, 3D animation and
   skinning, 2.5D, 3D audio and networking, stages 149–161) took it to
   22 066 449 bytes, 6 556 065 gzipped (stage 162, +10.7 % and +10.9 %
-  since 148); the courtyard's own build is 22 559 412 and 6 681 711.
+  since 148). A game with its own code is a little larger: at stage 162
+  the courtyard was 22 559 412 bytes (6 681 711 gzipped), the platformer
+  22 577 379 (6 673 075) and the arena 22 481 924 (6 659 407).
 - **HTTPS**, or `localhost`: WebGPU is only offered to secure pages. Over
   plain HTTP elsewhere the game falls back to WebGL2.
 
@@ -107,7 +111,14 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   games on the LAN — a browser has no UDP, let alone broadcast. The lobby
   screen greys Host and Find on LAN there, and `tick.net.discover` answers
   `DiscoveryError::Unsupported`; the lobby itself works as natively, over
-  the WebSocket (docs/guide/08-networking.md).
+  the WebSocket (docs/guide/08-networking.md). The networked samples join
+  from the page's address — `index.html?join=ws://HOST:7778`, and the
+  courtyard's `?lobby` for its lobby screen. A game whose `build.ron`
+  names its server (`game: (package: "courtyard", server:
+  "courtyard-server")`) gets that server from `cargo xtask dist --web`
+  too, built natively in release into `dist/<name>-server/` beside the
+  web folder with its own copy of the assets: deploy it to a machine the
+  players can reach, and the page joins it.
 - **3D depth is less precise on WebGL2.** The 3D pass uses reversed Z in a
   32-bit float depth buffer, which natively tells two surfaces 1 cm apart
   at 500 m. On WebGL2 (a browser without WebGPU) the GL backend remaps
@@ -234,6 +245,12 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   be 15 000), the 2D camera's red square on the 3D screen, and the HUD
   tag over the coin, each within a few pixels of the native frame's
   place.
+- **A whole 3D game runs on both.** `courtyard.mjs` builds
+  `games/courtyard` as `cargo xtask dist --web` ships it and opens it on
+  WebGPU and WebGL2: the whole frame — shadows, the HDR sky, the
+  billboard, the HUD — and in it the minimap, a top-down `Camera3D`
+  drawn into a render texture the HUD shows, where the native frame
+  draws it.
 
 ## Checking a web build
 
@@ -256,6 +273,13 @@ node crates/fanalor-player/web/test/skinned3d.mjs     # a skinned leg bent by it
 node crates/fanalor-player/web/test/sprites3d.mjs     # sprites, 2D on a 3D screen, a tag, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 node crates/fanalor-player/web/test/pointerlock.mjs   # pointer lock after a click, its release read back
+node crates/fanalor-player/web/test/courtyard.mjs     # the 3D sample's frame and minimap, on both
+node crates/fanalor-player/web/test/materials.mjs     # sprite materials compiled by each backend
+node crates/fanalor-player/web/test/fullscreen.mjs    # fullscreen from a tick, after a click
+node crates/fanalor-player/web/test/rebind.mjs        # rebound controls kept in localStorage
+node crates/fanalor-player/web/test/touch.mjs         # the on-screen stick held by a finger
+node crates/fanalor-player/web/test/net.mjs           # the browser's WebSocket reaching a native server
+node crates/fanalor-player/web/test/arena.mjs         # the arena's web build joining a native server
 ```
 
 Each builds through `cargo xtask dist --web` into `target/`, serves it and
