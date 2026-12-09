@@ -30,8 +30,12 @@ break the API.
 - **A GPU soak workflow** (`.github/workflows/gpu-soak.yml`, by hand or on
   a push to `ci/gpu-soak*`): the courtyard's frame tests 30 times with
   lavapipe's defaults and 30 with `LP_NUM_THREADS=1`, every failure
-  counted. A crash in it or in the bench job is backtraced with Mesa's
-  debug symbols for the installed build.
+  counted. A crash in it or in the bench job is backtraced, with Mesa's
+  debug symbols when a package carrying the driver's build ID is found
+  (none was for the runner's build yet). Three soaks on Mesa 26.2.4 put
+  lavapipe's corrupted frames at 7 of 90 runs by default and 1 of 90
+  with one rasterizer thread, so CI's courtyard frame step now sets
+  `LP_NUM_THREADS=1`, a mitigation of a driver fault (decision 164).
 
 ### Changed
 - **A readback that fails is an error, not a black picture.**

@@ -15,12 +15,12 @@ lavapipe — Mesa 26.2.4 on `ubuntu-26.04`, the archive's `amd64v3` build
   pixels change in 0.42 s (run 48321398486; its re-run passed). An
   all-zero picture both times would be what `read_rgba8` returned when a
   map failed — it logged, and the tests installed no logger, so nothing
-  said so. The soak below shows that was not this failure: the frame
+  said so. The soaks below show that was not this failure: the frame
   was drawn wrong, not lost.
 
-None of the three can be explained from what CI kept. This stage makes CI
-keep enough to explain the next one, and measures how often each happens;
-the mitigation waits for those numbers.
+None of the three could be explained from what CI kept. This stage makes
+CI keep enough to explain the next one, measured how often each happens,
+and mitigates by those numbers.
 
 - **A readback is a `Result`.** `fanalor_render::read_rgba8` returns
   `Result<Vec<u8>, ReadbackError>`: `Wait` (the poll failed), `Map` (the
@@ -88,9 +88,15 @@ the mitigation waits for those numbers.
   25.2.8 the `amd64v3` URL is a 404 and the script goes on to `amd64`,
   whose package lays its files out as
   `usr/lib/debug/.build-id/<2 hex>/<rest>.debug`, where the script
-  looks. The container's proxy cut every whole download short, so a
-  build-ID match was not seen end to end: the first crash on CI is its
-  test, and a mismatch says so in a warning.
+  looks. On CI it found none: the soak's two crashes were in a
+  `libvulkan_lvp.so` of build ID
+  `ff17fe156e38b148af8a187822cf767640e7d10b`, which no Launchpad debug
+  package the script tried for `26.2.4-1ubuntu1~26.04.1` carries. The
+  likely cause, not a confirmed one, is the `amd64v3`/`amd64` split: the
+  runner installs the `amd64v3` build, and the symbols that answered are
+  the generic `amd64` build's. Lavapipe's frames stay unnamed for now
+  (**Not yet**); the script says so in a warning and names the rest of
+  the stack.
 - **The web build has a size budget** (decided with the user). `cargo
   xtask web-size --budget FILE WASM` compresses the wasm at gzip's level
   9 (`flate2`, already in the tree through `png`; a pure-Rust encoder, so
@@ -112,27 +118,44 @@ the mitigation waits for those numbers.
   witness's shots as an artifact, a crash its core and backtrace, and each
   variant ends with one line, "N of 30 failed". It runs by hand
   (`workflow_dispatch`) or on a push to a `ci/gpu-soak*` branch, so a
-  change can soak before it merges; it is not a required check. CI's GPU
-  steps run lavapipe's defaults until the soak has run: if one rasterizer
-  thread takes the failures to 0 of 30, those steps set `LP_NUM_THREADS=1`
-  — a mitigation of a driver fault, said as one here with both failure
-  rates — and the crash goes to Mesa with its symbolised backtrace. If it
-  does not, the numbers and the evidence above decide what next.
-- **The first soak** (branch `ci/gpu-soak`, Mesa
-  `26.2.4-1ubuntu1~26.04.1`, LLVM 22.1.2): defaults 2 of 30 failed (`tv`
-  2, `screenshot` 0, 0 crashed); `LP_NUM_THREADS=1` 0 of 30. Both
-  failures are `tv.rs`'s "0 % court green, then 0 %", and the witness's
-  shots show why: a corrupted frame — washed out to near white, striped
-  vertically, the HUD ghosted — with no readback error and no engine
-  warning in the captured log. Lavapipe drew it wrong with several
-  rasterizer threads; the readback was right. Two more soaks of 30 + 30
-  are running before the setting is chosen.
+  change can soak before it merges; it is not a required check.
+- **What the soaks found** (runs 48392153094, 48393843329 and
+  48393853220, `ubuntu-26.04`, Mesa `26.2.4-1ubuntu1~26.04.1`, LLVM
+  22.1.2; 30 runs of each variant a soak):
+
+  | Soak | Defaults failed | `LP_NUM_THREADS=1` failed |
+  | --- | --- | --- |
+  | 1 | 2 of 30 (`tv` 2) | 0 of 30 |
+  | 2 | 1 of 30 (1 crash) | 0 of 30 |
+  | 3 | 4 of 30 (`tv` 3, `screenshot` 1; 1 crash) | 1 of 30 (`tv`, the crash) |
+  | All | 7 of 90 | 1 of 90 |
+
+  Every failed frame the witness kept is corrupted — washed out to near
+  white, striped vertically, the HUD ghosted — and none came with a
+  readback error or an engine warning: lavapipe's rasterizer drew it
+  wrong, and the readback read what was there. Both crashes of soak 3,
+  one in each variant, are a SIGSEGV inside `libvulkan_lvp.so` at the
+  same address in the library (low bits `0x7e40b`), in the same build:
+  one crash site, with or without rasterizer threads.
+- **CI runs lavapipe single-threaded, as a mitigation.** One rasterizer
+  thread cuts the failures from 7 of 90 to 1 of 90 but does not remove
+  them, and the crash is the same either way, so it works around a
+  driver fault rather than fixing anything of ours. `ci.yml` sets
+  `LP_NUM_THREADS=1` on the step the soaks measured, the courtyard's
+  frames on lavapipe; the editor's bridge steps and the bench job keep
+  the driver's defaults (neither was soaked; the bench compares base and
+  head under the same setting either way). A failure that remains there
+  is read as a lavapipe flake until its evidence artifact — the shots,
+  the report, a backtrace — says otherwise.
 
 **Not yet**:
-- The CI setting the soaks decide: `LP_NUM_THREADS=1` stays out of
-  `ci.yml` until the two soaks after the first (above) are in.
-- The report to Mesa: it needs a symbolised backtrace of the crash, which
-  the next crash in the bench job or the soak gives.
+- The report to Mesa: the corrupted frames (shots and soak counts in
+  hand) and the crash at one address in both variants. Named frames for
+  the crash are blocked by the debug-symbol gap: no package found carries
+  the runner's build ID (the `amd64v3` build, the likely cause above;
+  Launchpad does list an `amd64v3` debug package of the version, 124 MB,
+  whose build IDs are the next thing to check), so the report goes with
+  the build ID and the offset unless a matching package turns up.
 - The witness in `fanalor-render`'s and `fanalor-core`'s headless tests:
   in CI they run before lavapipe is installed and skip, so the courtyard's
   are the only headless GPU tests that draw there (the editor's bridge
