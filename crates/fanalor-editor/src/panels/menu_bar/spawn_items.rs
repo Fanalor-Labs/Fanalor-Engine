@@ -9,6 +9,7 @@ use fanalor_render::glam::Vec2;
 use crate::editor::Editor;
 use crate::panels::create3d;
 use crate::spawn;
+use crate::spawn::items3d::Item3D;
 
 pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     if ui.button("Spawn sprite").clicked() {
@@ -138,5 +139,77 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
         });
         ui.close();
     }
-    ui.menu_button("Spawn 3D", |ui| create3d::show(editor, ui, frame));
+    if let Some(item) = spawn_3d(ui) {
+        create3d::record(editor, frame, item);
+    }
+}
+
+/// The Spawn 3D submenu: the hierarchy's Create ▸ 3D list; the item
+/// picked.
+fn spawn_3d(ui: &mut Ui) -> Option<Item3D> {
+    ui.menu_button("Spawn 3D", create3d::buttons)
+        .inner
+        .flatten()
+}
+
+#[cfg(test)]
+mod tests {
+    use fanalor_core::egui::epaint::Shape;
+    use fanalor_core::egui::{
+        Context, Event, Modifiers, PointerButton, Pos2, RawInput, Rect, Vec2,
+    };
+
+    use super::*;
+
+    /// The texts a frame painted, and where.
+    fn texts(shapes: impl IntoIterator<Item = Shape>, out: &mut Vec<(String, Pos2)>) {
+        for shape in shapes {
+            match shape {
+                Shape::Text(text) => out.push((text.galley.text().to_owned(), text.pos)),
+                Shape::Vec(inner) => texts(inner, out),
+                _ => {}
+            }
+        }
+    }
+
+    fn frame(ctx: &Context, events: Vec<Event>) -> Vec<(String, Pos2)> {
+        let input = RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, Vec2::new(800.0, 600.0))),
+            events,
+            ..RawInput::default()
+        };
+        let output = ctx.run_ui(input, |ui| {
+            assert_eq!(spawn_3d(ui), None, "nothing was picked");
+        });
+        let mut out = Vec::new();
+        texts(output.shapes.into_iter().map(|s| s.shape), &mut out);
+        out
+    }
+
+    #[test]
+    fn spawn_3d_opens_the_create_3d_list() {
+        let ctx = Context::default();
+        let closed = frame(&ctx, Vec::new());
+        let labels: Vec<&str> = closed.iter().map(|(text, _)| text.as_str()).collect();
+        assert_eq!(labels, ["Spawn 3D"], "closed, only the submenu's button");
+
+        // A click on it, pressed and released a frame apart.
+        let at = closed[0].1 + Vec2::new(4.0, 4.0);
+        let press = |pressed| Event::PointerButton {
+            pos: at,
+            button: PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        frame(&ctx, vec![Event::PointerMoved(at), press(true)]);
+        frame(&ctx, vec![press(false)]);
+        let open = frame(&ctx, Vec::new());
+
+        let drawn: Vec<&str> = open.iter().map(|(text, _)| text.as_str()).collect();
+        let table: Vec<&str> = Item3D::all().map(Item3D::label).collect();
+        assert_eq!(table.len(), 12);
+        for label in &table {
+            assert!(drawn.contains(label), "{label} in {drawn:?}");
+        }
+    }
 }

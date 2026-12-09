@@ -8,18 +8,16 @@ use crate::editor::Editor;
 use crate::spawn;
 use crate::spawn::items3d::Item3D;
 
-/// The list, and the spawn it was asked for as one undo entry.
-pub(crate) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
-    if let Some(item) = buttons(ui) {
-        spawn::record(editor, frame, item.undo_label(), |frame| {
-            item.spawn(frame.world)
-        });
-        ui.close();
-    }
+/// Spawns `item`, as one undo entry.
+pub(crate) fn record(editor: &mut Editor, frame: &mut UiFrame<'_>, item: Item3D) {
+    spawn::record(editor, frame, item.undo_label(), |frame| {
+        item.spawn(frame.world)
+    });
 }
 
-/// One button per item, the meshes after a separator; the item clicked.
-fn buttons(ui: &mut Ui) -> Option<Item3D> {
+/// One button per item, the meshes after a separator; the item clicked,
+/// which closes the menu the list is in.
+pub(crate) fn buttons(ui: &mut Ui) -> Option<Item3D> {
     let mut clicked = None;
     let mut meshes = false;
     for item in Item3D::all() {
@@ -33,6 +31,7 @@ fn buttons(ui: &mut Ui) -> Option<Item3D> {
             .clicked()
         {
             clicked = Some(item);
+            ui.close();
         }
     }
     clicked
