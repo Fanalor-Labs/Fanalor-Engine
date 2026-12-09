@@ -12,8 +12,8 @@ On demand (do not preload every task):
 
 3D is a second subsystem **beside** 2D in the same engine and the same
 `World` — Godot's shape (docs/decisions/3d-overview.md, "3D: a parallel subsystem";
-the plan is docs/superpowers/specs/0.5-3d.md). The user decided it; do not
-reopen it.
+built in 0.5, each stage's detail in the decision its table names). The
+user decided it; do not reopen it.
 
 - **Shared** (one of each): the ECS and `World`, `SceneId`/`Name`/`Parent`,
   assets and hot reload, scenes, prefabs and the component registry, the
