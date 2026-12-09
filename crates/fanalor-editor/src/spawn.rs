@@ -6,9 +6,11 @@
 //! and the same single history entry. A second copy of "spawn, select, commit"
 //! would drift.
 
+pub(crate) mod entities3d;
 mod hud;
 mod hud_controls;
 mod hud_menus;
+pub(crate) mod items3d;
 mod light;
 mod prefab;
 mod shapes;

@@ -51,6 +51,10 @@ break the API.
   the open scene's unsaved changes to `<scene>.recovered.ron` beside it.
 - **`Headless::gpu()`**, the run's `GpuContext` once a screenshot made
   it.
+- **The Scene menu spawns 3D too**: Scene ▸ Spawn 3D is the hierarchy's
+  Create ▸ 3D list — an empty, a camera, the three lights, the
+  environment, a sprite and the five built-in meshes — read from one
+  table, so the two menus cannot drift apart.
 
 ### Changed
 - **Breaking, `fanalor-render`:** constructors that made a buffer with
@@ -101,6 +105,10 @@ break the API.
   destroy-style loss is tested; the poll that first meets a driver's own
   loss can still panic inside wgpu, and a lost WebGL2 context is not
   handled (docs/decisions/165-a-lost-device-stops-the-drawing.md).
+- The editor's hierarchy no longer makes egui warn "changed id between
+  passes" (and outline a row in red in a debug build) after a spawn, a
+  despawn or a reparent: a row's ids follow its place in the tree, not
+  the entity it shows.
 
 ## [0.5.0] — 2026-12-09
 
