@@ -123,17 +123,21 @@ impl World3D {
     /// After a scene change: forgets which paths were judged, and lets go
     /// of every loaded model no mesh instance or mesh collider in `world`
     /// names a part of any more ([`Models::unload`]: its triangles leave
-    /// the meshes). One a later scene names is read again. Answers how many
-    /// went.
-    pub fn forget_unused_models(&mut self, world: &World) -> usize {
+    /// the meshes). Not `drawn` — no renderer — only a mesh collider
+    /// keeps one, as only a mesh collider loads one there. One a later
+    /// scene names is read again. Answers how many went.
+    pub fn forget_unused_models(&mut self, world: &World, drawn: bool) -> usize {
         self.models.seen.clear();
         let (Some(models), Some(meshes)) = (self.models.models.as_mut(), self.meshes.as_mut())
         else {
             return 0;
         };
-        let named: HashSet<AssetPath> = named(world)
-            .filter_map(|path| ModelLabel::split(path).map(|(file, _)| file))
-            .collect();
+        let file = |path: &AssetPath| ModelLabel::split(path).map(|(file, _)| file);
+        let named: HashSet<AssetPath> = if drawn {
+            named(world).filter_map(file).collect()
+        } else {
+            collided(world).filter_map(file).collect()
+        };
         let unused: Vec<AssetPath> = models
             .paths()
             .filter(|path| !named.contains(*path))
