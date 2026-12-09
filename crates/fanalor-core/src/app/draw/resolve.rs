@@ -42,23 +42,22 @@ impl App {
     }
 
     /// Loads every model a 3D mesh, surface material or mesh collider names
-    /// a part of. Only with a renderer: a model's images need its device,
-    /// so a headless server's model mesh colliders wait, said once by the
-    /// step (`fanalor-physics3d`'s `ShapeError::NotLoaded`).
+    /// a part of. Without a renderer — a headless server, a window not up
+    /// yet — only the models mesh colliders name, without their images;
+    /// the renderer's first frame uploads those images.
     pub(in crate::app) fn resolve_models(&mut self) {
-        if let (Some(materials), Some(textures), Some(renderer)) = (
-            self.materials.as_mut(),
-            self.textures.as_mut(),
-            self.renderer.as_ref(),
-        ) {
-            let images = ImageSink {
+        let Some(materials) = self.materials.as_mut() else {
+            return;
+        };
+        let images = match (self.textures.as_mut(), self.renderer.as_ref()) {
+            (Some(textures), Some(renderer)) => Some(ImageSink {
                 textures,
                 device: renderer.context().device(),
                 queue: renderer.context().queue(),
-            };
-            self.world3d
-                .resolve_models(&self.world, materials, Some(images));
-        }
+            }),
+            _ => None,
+        };
+        self.world3d.resolve_models(&self.world, materials, images);
     }
 
     /// Loads the atlases and textures rich texts' `[icon=…]` tags name —

@@ -266,6 +266,7 @@ impl Headless {
 }
 
 mod gpu_timing;
+mod loaded;
 mod records;
 mod reload;
 mod screenshot;

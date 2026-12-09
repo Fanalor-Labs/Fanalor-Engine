@@ -145,6 +145,11 @@ impl World3D {
         unused.len()
     }
 
+    /// The models loaded, once one is.
+    pub fn models(&self) -> Option<&Models> {
+        self.models.models.as_ref()
+    }
+
     /// Whether the model at `path` is loaded.
     #[cfg(test)]
     pub fn has_model(&self, path: &AssetPath) -> bool {
