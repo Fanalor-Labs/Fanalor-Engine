@@ -88,6 +88,12 @@ jobs:
         run: sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
       - name: The player's first frame
         run: node crates/fanalor-player/web/test/first-frame.mjs
+      # The sandbox player's wasm that step built (plain `release`, the
+      # job's FANALOR_DIST_PROFILE), gzipped at level 9, held to the budget
+      # in the tree: past it the job fails naming both (stage 164;
+      # docs/WEB.md, "The size budget", says how to raise it on purpose).
+      - name: The player's wasm within its size budget
+        run: cargo xtask web-size --budget crates/fanalor-player/web/size-budget.txt target/web-test/*-web/game_bg.wasm
       - name: A game played, with sound
         run: node crates/fanalor-player/web/test/play.mjs
       - name: Sprite materials on both backends
@@ -204,15 +210,28 @@ jobs:
 
       # The courtyard's first frame against its lavapipe reference, and its
       # TV showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
-      # and tv.rs). The workspace tests above ran before the driver was
-      # installed, so there they skipped; here they draw, and
+      # and tv.rs), and the witness that reports them (stage 164,
+      # tests/witness.rs). The workspace tests above ran before the driver
+      # was installed, so there they skipped; here they draw, and
       # FANALOR_REQUIRE_GPU turns a missing adapter into a failure instead
-      # of a skip.
+      # of a skip. A failed test prints its adapter and log and writes its
+      # shots under FANALOR_TEST_ARTIFACTS, uploaded below.
       - name: The courtyard's frames on lavapipe
         if: runner.os == 'Linux'
         env:
           FANALOR_REQUIRE_GPU: "1"
-        run: cargo test -p courtyard --test screenshot --test tv -- --nocapture
+          FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
+          # One rasterizer thread: lavapipe's corrupted frames 7/90 -> 1/90, a mitigation (decision 164).
+          LP_NUM_THREADS: "1"
+        run: cargo test -p courtyard --test screenshot --test tv --test witness --no-fail-fast -- --nocapture
+
+      - name: The failed GPU tests' shots and reports
+        if: failure() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-test-artifacts
+          path: test-artifacts/
+          if-no-files-found: ignore
 
       # The authoring windows through the same bridge: the texture packer,
       # the Atlas Editor slicing, renaming and saving a sheet (diffed against
@@ -450,28 +469,13 @@ jobs:
             fi
             bench-out/fanalor-bench-head run --out "bench-out/head-$round.json"
           done
-      # Every thread's stack, the driver's frames named through Ubuntu's
-      # debuginfod. The job has failed already; this only says where.
+      # Every thread's stack, lavapipe's frames named by Mesa's debug
+      # symbols for the installed build (stage 164, the script's header).
+      # The job has failed already; this only says where.
       - name: Backtrace of a crashed run
         if: failure()
-        env:
-          DEBUGINFOD_URLS: https://debuginfod.ubuntu.com
-        run: |
-          shopt -s nullglob
-          cores=(bench-out/core.*)
-          if [ ${#cores[@]} -eq 0 ]; then
-            echo "no core dump in bench-out/: the run failed without crashing"
-            exit 0
-          fi
-          sudo apt-get install -y gdb
-          for core in "${cores[@]}"; do
-            name=${core#bench-out/core.}
-            exe=$(echo "${name%.*}" | tr '!' '/')
-            echo "::group::$exe, core $core"
-            gdb -batch -iex "set debuginfod enabled on" \
-              -ex "info threads" -ex "thread apply all bt" "$exe" "$core"
-            echo "::endgroup::"
-          done
+        timeout-minutes: 45
+        run: .github/scripts/backtraces.sh bench-out
       - name: Compare
         run: |
           # The head's own run-to-run spread, for reading the verdict.

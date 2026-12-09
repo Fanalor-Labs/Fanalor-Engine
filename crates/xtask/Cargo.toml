@@ -17,6 +17,8 @@ fanalor-scene.workspace = true
 fanalor-ecs.workspace = true
 serde.workspace = true
 ron.workspace = true
+# `web-size`: the wasm gzipped, as a host sends it.
+flate2.workspace = true
 
 [dev-dependencies]
 fanalor-testkit.workspace = true

@@ -60,7 +60,7 @@ pub use pass::{MaterialDraw, MeshDraw};
 pub use pipeline::SpritePipeline;
 pub use post::{Grade, PictureAlpha, PostPass, PostSettings};
 pub use quad::QuadInstance;
-pub use readback::read_rgba8;
+pub use readback::{read_rgba8, ReadbackError};
 pub use renderer::{Layer, Placed, Renderer};
 pub use scene_draw::SceneDraw;
 pub use skinning::{SkinPipeline, SkinVertex, SkinnedMesh};

@@ -124,7 +124,8 @@ fn the_depth_target_follows_the_colour_target_size() {
             let target = RenderTarget::new(&gpu.device, "t", format, width, height, Filter::Linear);
             gpu.renderer
                 .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-            let pixels = read_rgba8(&gpu.device, &gpu.queue, target.texture(), width, height);
+            let pixels = read_rgba8(&gpu.device, &gpu.queue, target.texture(), width, height)
+                .expect("the GPU hands the copy back");
             let at = |x: u32, y: u32| {
                 let i = ((y * width + x) * 4) as usize;
                 [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]

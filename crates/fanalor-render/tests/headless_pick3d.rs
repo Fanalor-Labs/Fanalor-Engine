@@ -198,6 +198,7 @@ fn picture(
         fanalor_render::Layer::EMPTY,
     );
     read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+        .expect("the GPU hands the copy back")
 }
 
 /// The colour at `(x, y)` of a `SIZE`² picture.
@@ -283,7 +284,8 @@ fn the_outline_of_the_rest_of_the_selection_shows_through_what_hides_it() {
             width: width as f32,
         },
     );
-    let outlined = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE);
+    let outlined = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+        .expect("the GPU hands the copy back");
     let (mut edge, mut over_green) = (0, 0);
     for y in 0..SIZE as i32 {
         for x in 0..SIZE as i32 {
@@ -353,7 +355,8 @@ fn the_outline_borders_the_selected_mesh_only() {
         &fanalor_render::render3d::Look3D::NEUTRAL,
         fanalor_render::Layer::EMPTY,
     );
-    let plain = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE);
+    let plain = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+        .expect("the GPU hands the copy back");
     // The outline's own scene: the selected instance alone.
     let selected = [instances[0]];
     let ids = [Outline3D::PRIMARY];
@@ -375,7 +378,8 @@ fn the_outline_borders_the_selected_mesh_only() {
             width: width as f32,
         },
     );
-    let outlined = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE);
+    let outlined = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+        .expect("the GPU hands the copy back");
     let at = |pixels: &[u8], x: i32, y: i32| -> [u8; 4] {
         let i = (y as usize * SIZE as usize + x as usize) * 4;
         [pixels[i], pixels[i + 1], pixels[i + 2], pixels[i + 3]]

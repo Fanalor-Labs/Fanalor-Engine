@@ -97,7 +97,8 @@ fn a_model_preview_is_drawn_once_framed_and_again_when_its_file_changes() {
     let device = renderer.context().device().clone();
     let queue = renderer.context().queue().clone();
     let target = &previews.shown[&("quad".to_owned(), size)].target;
-    let pixels = read_rgba8(&device, &queue, target.texture(), size, size);
+    let pixels = read_rgba8(&device, &queue, target.texture(), size, size)
+        .expect("the GPU hands the copy back");
     let alpha = |x: u32, y: u32| pixels[((y * size + x) * 4 + 3) as usize];
     assert!(
         alpha(size / 2, size / 2) >= 250,

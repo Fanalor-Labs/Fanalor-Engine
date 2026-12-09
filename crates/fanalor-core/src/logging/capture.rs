@@ -41,8 +41,8 @@ fn ring() -> &'static Mutex<Ring> {
 ///
 /// Every line the installed logger lets through goes in the ring, from
 /// whatever thread; a capture sees all of them, not only its own thread's.
-/// Nothing is captured unless [`super::init`] installed the logger — a game
-/// that installed its own sees nothing here.
+/// Nothing is captured unless [`super::init`] or [`super::init_captured`]
+/// installed the logger — a game that installed its own sees nothing here.
 #[derive(Debug, Clone)]
 pub struct LogCapture {
     next: u64,

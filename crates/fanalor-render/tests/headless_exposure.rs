@@ -76,7 +76,8 @@ fn frame(
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &look, Layer::EMPTY);
-    let pixels = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE);
+    let pixels = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+        .expect("the GPU hands the copy back");
     let at = ((SIZE / 2 * SIZE + SIZE / 4) * 4) as usize;
     [pixels[at], pixels[at + 1], pixels[at + 2], pixels[at + 3]]
 }

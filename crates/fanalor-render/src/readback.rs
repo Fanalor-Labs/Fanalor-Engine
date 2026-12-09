@@ -1,4 +1,40 @@
-//! Copying a rendered texture back to the CPU.
+//! Copying a rendered texture back to the CPU, and why a copy can fail.
+
+use std::fmt;
+use std::time::Duration;
+
+/// How long the map's answer is waited for once the GPU's wait is over:
+/// far longer than a callback another thread is running takes, short
+/// enough that a lost answer fails a frame rather than hangs it.
+const MAP_ANSWER: Duration = Duration::from_secs(5);
+
+/// Why [`read_rgba8`] has no pixels to give: the GPU never handed the copy
+/// back. A lost device is the usual cause — every step after the loss
+/// fails — so a caller says so rather than showing a black picture.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ReadbackError {
+    /// Waiting for the GPU to finish the copy failed; the reason as `wgpu`
+    /// gave it.
+    Wait(String),
+    /// The buffer the copy landed in would not map for reading; the reason
+    /// as `wgpu` gave it.
+    Map(String),
+    /// The buffer's map was neither done nor refused within a few seconds
+    /// of the GPU's wait ending.
+    NotMapped,
+}
+
+impl fmt::Display for ReadbackError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Wait(e) => write!(f, "waiting for the GPU's copy failed: {e}"),
+            Self::Map(e) => write!(f, "the copy's buffer would not map: {e}"),
+            Self::NotMapped => write!(f, "the GPU's copy was never handed back"),
+        }
+    }
+}
+
+impl std::error::Error for ReadbackError {}
 
 /// The pixels of `texture`, `width` by `height`, as tightly packed RGBA
 /// bytes, top row first.
@@ -8,13 +44,16 @@
 /// are swapped into RGBA order; the bytes are otherwise as stored, so an
 /// sRGB target reads back as the sRGB values a screen would show. Blocks
 /// until the copy is done.
+///
+/// A copy the GPU does not hand back — a lost device, a buffer that will
+/// not map — is a [`ReadbackError`], never a picture of zeros.
 pub fn read_rgba8(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     texture: &wgpu::Texture,
     width: u32,
     height: u32,
-) -> Vec<u8> {
+) -> Result<Vec<u8>, ReadbackError> {
     // Rows of a copy are padded to 256 bytes; the padding is stepped over.
     let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
     let padded = (width * 4).div_ceil(align) * align;
@@ -54,20 +93,17 @@ pub fn read_rgba8(
     buffer.map_async(wgpu::MapMode::Read, .., move |result| {
         let _ = sent.send(result);
     });
-    if let Err(e) = device.poll(wgpu::PollType::wait_indefinitely()) {
-        log::error!("waiting for a readback failed: {e}");
-        return vec![0; (width * height * 4) as usize];
-    }
-    match mapped.recv() {
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .map_err(|e| ReadbackError::Wait(e.to_string()))?;
+    // Another thread polling the same device can take the map's callback
+    // off the queue during our wait and run it a moment after the wait
+    // returns, so the answer is waited for, briefly — never forever: a
+    // callback that never runs is `NotMapped`, not a hang.
+    match mapped.recv_timeout(MAP_ANSWER) {
         Ok(Ok(())) => {}
-        Ok(Err(e)) => {
-            log::error!("a readback buffer would not map: {e}");
-            return vec![0; (width * height * 4) as usize];
-        }
-        Err(_) => {
-            log::error!("a readback was dropped before it mapped");
-            return vec![0; (width * height * 4) as usize];
-        }
+        Ok(Err(e)) => return Err(ReadbackError::Map(e.to_string())),
+        Err(_) => return Err(ReadbackError::NotMapped),
     }
 
     let bgra = matches!(
@@ -76,10 +112,9 @@ pub fn read_rgba8(
     );
     let mut out = Vec::with_capacity((width * height * 4) as usize);
     {
-        let Ok(view) = buffer.get_mapped_range(..) else {
-            log::error!("a readback buffer's range was not mapped");
-            return vec![0; (width * height * 4) as usize];
-        };
+        let view = buffer
+            .get_mapped_range(..)
+            .map_err(|e| ReadbackError::Map(e.to_string()))?;
         for y in 0..height {
             let row = &view[(y * padded) as usize..][..(width * 4) as usize];
             for pixel in row.as_chunks::<4>().0 {
@@ -92,5 +127,5 @@ pub fn read_rgba8(
         }
     }
     buffer.unmap();
-    out
+    Ok(out)
 }

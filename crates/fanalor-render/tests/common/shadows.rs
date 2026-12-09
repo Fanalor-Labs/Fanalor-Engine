@@ -130,6 +130,7 @@ pub fn shot(
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
     read_rgba8(&gpu.device, &gpu.queue, target.texture(), size, size)
+        .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0
         .to_vec()
