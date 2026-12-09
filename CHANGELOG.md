@@ -392,13 +392,16 @@ The other breaking changes are below, each with what a caller changes.
   (`hero.glb#Animation0`, `hero.glb#Animation/Walk`) over its entities by
   path, through any `AnimationPlayer` or animator state — `CUBICSPLINE`
   cut into linear keys within 10⁻⁴ —, read-only and reloaded with the
-  model; a channel the engine cannot read is said once.
+  model; a channel the engine cannot read is said once. The inspector's
+  *Add animation player* on a 3D entity, and a menu of a model instance's
+  animations.
 - **Skeletal skinning** (155): a glTF skin is imported and its mesh bent
   on the GPU by up to 256 joints, four a vertex, on WebGPU and WebGL2.
   Joints are the model's own entities, named by `Skin3D` by path, so every
   instance binds its own and clips, the gizmo or a game move them; a
   skinned mesh is culled by its posed joints, casts its shadow and picks as
-  drawn, and the 3D view shows the selected skin's bones.
+  drawn, and the 3D view shows the selected skin's bones;
+  `scenes/skinned3d.ron` walks `models/walker.gltf`'s leg.
 
 ### Physics
 - **3D rigid bodies** (148–149): the new `fanalor-physics3d` over `parry3d`
@@ -408,7 +411,8 @@ The other breaking changes are below, each with what a caller changes.
   under a body joins its compound, one under none is static; bodies sleep
   by island; `CollisionLayers` and `Sensor` work as in 2D;
   `Tick::events_3d` hands out `CollisionEvent3D`s once per begin and end.
-  A model's import settings give its meshes colliders. CI's
+  A model's import settings give its meshes colliders, and play mode's
+  Stop restores a simulated 3D compound. CI's
   `physics3d-gate` holds a ten-box stack and a 1000-body pile to their
   numbers.
 - **Queries, characters and the camera rig** (152): `query3d::{ray,
@@ -417,11 +421,16 @@ The other breaking changes are below, each with what a caller changes.
   `move_and_slide` — steps, snap, slopes at constant speed, pushing crates,
   carried by a moving floor; `CameraFollow3D` in the third person on a
   spring arm that comes in front of walls, or the first person, turned by
-  look actions.
+  look actions (`yaw()`, `flat_basis()` and `turn()` for a game).
+  `Tick::physics_3d` and `Tick::gravity_3d`; `fanalor_core` re-exports
+  `physics3d` and `query3d`. The inspector offers "Make character" on a 3D
+  collider and "Add follow" on a `Camera3D`.
 - **Joints** (153): `Joint3D` — fixed, hinge, ball (cone and twist),
   prismatic, distance and mouse — solved in every sub-step with limits,
   motors and springs, a hinge's limit held with its anchors so a door stops
-  dead; breaking raises `JointBroken3D` once (`Tick::broken_joints_3d`).
+  dead; breaking raises `JointBroken3D` once (`Tick::broken_joints_3d`);
+  joined bodies collide only with `collide_connected`; `query3d::mass`
+  gives what a body weighs.
   The editor has an inspector per kind, gizmos for anchors, axes and
   limits, and a play-mode drag.
 - **Both dimensions**: a 2D or 3D body may have children that take no part
@@ -429,8 +438,11 @@ The other breaking changes are below, each with what a caller changes.
   `default.render.ron` (150) every body, character and `InterpolatedPose`
   entity is drawn between its last two ticks, so a 60 Hz simulation moves
   smoothly on a 144 Hz display, while game code, physics and the network
-  read the tick's pose (`reset_interpolation` for a teleport); camera rigs
-  of both dimensions aim at this frame's drawn pose (152).
+  read the tick's pose (`reset_interpolation` for a teleport); what draws
+  reads `WorldTransforms2D::drawn` or `WorldTransforms3D::drawn`;
+  `App::set_physics_interpolation` and the inspector's "interpolated pose"
+  checkbox; camera rigs of both dimensions aim at this frame's drawn pose
+  (152).
 
 ### Input, animation and 2.5D
 - **`Transform3D`** (133): translation, a quaternion and a scale, shown as
@@ -442,6 +454,7 @@ The other breaking changes are below, each with what a caller changes.
   (`Locked`, `Confined`) and `set_cursor_visible` from a tick, let go of on
   focus loss; the browser's pointer lock after a click; in the editor the
   game view holds the cursor after a click and Escape gives it back.
+  `fanalor-core`'s `mouse_look` example (`mouse_look.build.ron`).
 - **3D animation** (134, 154): `Translation3D`, `Rotation3D` and
   `Scale3D` keys, mixed the short way in crossfades, trees and layers;
   `Light3DColor`, `Light3DEnergy`, `Light3DRange` and `MeshColor`; the
@@ -452,19 +465,21 @@ The other breaking changes are below, each with what a caller changes.
   `Sprite2D`; a surface material showing a `.rendertexture.ron`, so a 2D
   scene plays on a 3D screen; `UiFollow` keeping a `UiRect` over an
   entity, a name tag hidden behind the camera;
-  `Camera3D::world_to_viewport` and `viewport_to_ray`.
+  `Camera3D::world_to_viewport` and `viewport_to_ray`;
+  `scenes/sprites3d.ron` shows all three.
 
 ### The editor in 3D
 - **The 3D view** (145–147): a `2D | 3D` switch remembered per scene
   (`editor.ron`'s `default_view` for a new one); a camera that flies,
   orbits, pans, frames with F, looks along an axis and turns orthographic;
   a fading ground grid; a preview sun and sky where the scene has none,
-  never saved; a click picks what is drawn through a GPU ID pass, a box
-  selects what lies inside it, a prefab or model dropped from the browser
-  lands on the surface under the pointer, the selection outlined; move,
-  rotate and scale gizmos at a constant screen size with Local/Global,
-  Pivot/Centre and snapping; frustum, light, cone and sound overlays, and
-  a selected camera's picture in an inset.
+  never saved; View ▸ Cascade debug view; a click picks what is drawn
+  through a GPU ID pass, a box selects what lies inside it, a prefab or
+  model dropped from the browser lands on the surface under the pointer,
+  the selection outlined; move, rotate and scale gizmos at a constant
+  screen size with Local/Global, Pivot/Centre and snapping, Escape
+  mid-drag putting everything back (in the 2D view too); frustum, light,
+  cone and sound overlays, and a selected camera's picture in an inset.
 - **Every 3D component** is inspected, saved and reachable through the
   registry, so the MCP server and the bridge see it; Project Settings ▸
   Render edits `default.render.ron`. The bridge gains `view_camera_3d`, a
@@ -488,7 +503,11 @@ The other breaking changes are below, each with what a caller changes.
   saw the target, a body's compound included. A predicted character's
   contact is re-derived before a replay, in both dimensions
   (`refresh_contact`), and the prediction tells a replay from a first pass
-  (`Pass`, `Tick::predict_with_pass`, 161).
+  (`Pass`, `Tick::predict_with_pass`, 161). `ReplicationServer::replicated`
+  names every entity with a net id. The editor's Network window draws a 3D
+  map from above with 3D interest points and counts each client's 2D and
+  3D entities; the bridge's `net_play` answer gains `replicated_2d` and
+  `replicated_3d`.
 
 ### Games and tools
 - **`cargo xtask migrate [FOLDER]... [--check]`** (132): scenes, prefabs
@@ -511,10 +530,13 @@ The other breaking changes are below, each with what a caller changes.
   predicts its own character, and a lag-compensated tag stuns.
 - **`dist` packages a game's server** (161): `build.ron`'s `game: (…,
   server: "BIN")` builds a dedicated server into `dist/<name>-server/`;
-  courtyard and arena name theirs.
+  courtyard and arena name theirs. `dist --web` builds only the game's
+  bin to wasm (`--bin`).
 - **Benchmarks**: `courtyard_frame` (a whole frame, on the wall clock and
-  the GPU timer, through `Headless::set_gpu_timing`), `draw3d`,
+  the GPU timer), `draw3d`,
   `lights3d`, `shadows3d`, `skinning3d`, `physics3d` and `replication3d`.
+  `Headless::set_gpu_timing`, `gpu_timing_supported` and `gpu_timings`
+  time a windowless run's passes on the GPU (160).
 - **The public site** (`website/`): guide, changelog, roadmap and
   contributing, in English and Spanish, with `platformer`, `breakout` and
   `dodge` playable in the page, at
