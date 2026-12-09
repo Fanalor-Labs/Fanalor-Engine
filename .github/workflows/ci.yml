@@ -433,11 +433,39 @@ jobs:
           cp target/release/fanalor-bench bench-out/fanalor-bench-head
       - name: Base and head, interleaved
         run: |
+          # A run that crashes leaves its core in bench-out/, named for the
+          # binary's path (%E: its slashes as `!`), for the step below to
+          # read a backtrace from: a crash under lavapipe (run 48276877168)
+          # left only "Segmentation fault" to go on.
+          ulimit -c unlimited
+          sudo sysctl -w kernel.core_pattern="$PWD/bench-out/core.%E.%p"
           for round in 1 2 3; do
             if [ -x bench-out/fanalor-bench-base ]; then
               bench-out/fanalor-bench-base run --out "bench-out/base-$round.json"
             fi
             bench-out/fanalor-bench-head run --out "bench-out/head-$round.json"
+          done
+      # Every thread's stack, the driver's frames named through Ubuntu's
+      # debuginfod. The job has failed already; this only says where.
+      - name: Backtrace of a crashed run
+        if: failure()
+        env:
+          DEBUGINFOD_URLS: https://debuginfod.ubuntu.com
+        run: |
+          shopt -s nullglob
+          cores=(bench-out/core.*)
+          if [ ${#cores[@]} -eq 0 ]; then
+            echo "no core dump in bench-out/: the run failed without crashing"
+            exit 0
+          fi
+          sudo apt-get install -y gdb
+          for core in "${cores[@]}"; do
+            name=${core#bench-out/core.}
+            exe=$(echo "${name%.*}" | tr '!' '/')
+            echo "::group::$exe, core $core"
+            gdb -batch -iex "set debuginfod enabled on" \
+              -ex "info threads" -ex "thread apply all bt" "$exe" "$core"
+            echo "::endgroup::"
           done
       - name: Compare
         run: |
