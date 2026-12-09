@@ -1,6 +1,6 @@
 use fanalor_core::egui::epaint::{ClippedShape, Shape};
 use fanalor_core::egui::{Color32, Context, Rect};
-use fanalor_scene::{Name, Transform2D};
+use fanalor_scene::{Name, Transform3D};
 
 use super::*;
 
@@ -64,7 +64,7 @@ fn cube(world: &mut World) -> Entity {
     let entity = world.spawn();
     world.insert(entity, SceneId::new());
     world.insert(entity, Name::new("Cube"));
-    world.insert(entity, Transform2D::default());
+    world.insert(entity, Transform3D::default());
     entity
 }
 
@@ -78,7 +78,7 @@ fn rows_keep_their_ids_over_spawn_despawn_and_reparent() {
     let d = cube(&mut world);
     for _ in 0..2 {
         let child = cube(&mut world);
-        hierarchy::set_parent(&mut world, child, a).expect("2D under 2D");
+        hierarchy::set_parent(&mut world, child, a).expect("3D under 3D");
     }
     assert_eq!(settle(&ctx, &world), 0, "a still tree");
 
@@ -88,16 +88,16 @@ fn rows_keep_their_ids_over_spawn_despawn_and_reparent() {
     warned.push(settle(&ctx, &world));
     // Spawn a child under a root that had none.
     let b1 = cube(&mut world);
-    hierarchy::set_parent(&mut world, b1, b).expect("2D under 2D");
+    hierarchy::set_parent(&mut world, b1, b).expect("3D under 3D");
     warned.push(settle(&ctx, &world));
     // Despawn it.
     world.despawn(b1);
     warned.push(settle(&ctx, &world));
     // Reparent a root under one above it.
-    hierarchy::set_parent(&mut world, c, a).expect("2D under 2D");
+    hierarchy::set_parent(&mut world, c, a).expect("3D under 3D");
     warned.push(settle(&ctx, &world));
     // Reparent that tree under a root below it.
-    hierarchy::set_parent(&mut world, a, d).expect("2D under 2D");
+    hierarchy::set_parent(&mut world, a, d).expect("3D under 3D");
     warned.push(settle(&ctx, &world));
 
     assert_eq!(warned, [0; 5], "rects whose id changed, per change");

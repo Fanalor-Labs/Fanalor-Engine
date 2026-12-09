@@ -213,5 +213,7 @@ fn unreachable(world: &World, drawn: &HashSet<Entity>) -> Vec<Entity> {
     left
 }
 
-#[cfg(test)]
+// egui compares widget rects between passes only under `debug_assertions`;
+// in a release build there is no warning to count.
+#[cfg(all(test, debug_assertions))]
 mod tests;
