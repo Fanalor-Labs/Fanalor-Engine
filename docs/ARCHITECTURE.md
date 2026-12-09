@@ -394,7 +394,7 @@ its line here, in order.
 - [The courtyard plays networked: the server owns its physics, a client predicts only its own character, and a replay pushes nothing (stage 161)](decisions/161-the-courtyard-plays-networked-the-server-owns.md)
 - [The 0.5 stages played together (stage 162)](decisions/162-the-0-5-stages-played-together.md)
 - [CI's software GPU, trusted: a readback fails loudly, a failed frame leaves its evidence (stage 164)](decisions/164-ci-s-software-gpu-trusted-a-readback-fails.md)
-- [A lost device stops the drawing and says so; nothing panics (stage 165)](decisions/165-a-lost-device-stops-the-drawing.md)
+- [A lost device stops the drawing and says so (stage 165)](decisions/165-a-lost-device-stops-the-drawing.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

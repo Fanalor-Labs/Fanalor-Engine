@@ -36,27 +36,34 @@ break the API.
   lavapipe's corrupted frames at 7 of 90 runs by default and 1 of 90
   with one rasterizer thread, so CI's courtyard frame step now sets
   `LP_NUM_THREADS=1`, a mitigation of a driver fault (decision 164).
-
-### Fixed
-- **A lost GPU device stops the drawing instead of panicking**, natively
-  and on the web (where Chromium's ANGLE GL path destroys the device
-  itself). The game keeps running; the loss is logged once and, in the
-  browser, the page's status line says "the GPU stopped; reload the
-  page". `GpuContext::is_lost`/`loss`/`take_unsaid_loss` record it, after
-  it uncaptured errors are counted and never panic, and
-  `Headless::screenshot` answers the new `ScreenshotError::DeviceLost`
-  (docs/decisions/165-a-lost-device-stops-the-drawing.md).
+- **`fanalor_render::upload_buffer`** makes a buffer with its contents
+  unmapped and writes them through the queue, padded to 4 bytes; it
+  replaces `create_buffer_init`, which a workspace `clippy.toml` now
+  disallows (stage 165).
+- **`GpuContext::poll`** polls the device, or answers
+  `PollError::DeviceLost` without polling once it is lost; `clippy.toml`
+  disallows `wgpu::Device::poll` elsewhere, and
+  `fanalor_testkit::wait_idle` polls a test's bare device.
+- **`fanalor_render::DeviceLoss`** (`reason`, `message`), from
+  `GpuContext::loss`, with `is_lost` and `take_unsaid_loss`.
+- **`App::with_device_lost(hook)`** runs once on the frame the GPU
+  device's loss is noticed, with the world. The editor uses it to write
+  the open scene's unsaved changes to `<scene>.recovered.ron` beside it.
+- **`Headless::gpu()`**, the run's `GpuContext` once a screenshot made
+  it.
 
 ### Changed
-- **Buffers made with contents are written through the queue.**
-  `fanalor_render::upload_buffer` replaces `create_buffer_init`, which
-  maps at creation and panicked on a lost device; a workspace
-  `clippy.toml` disallows the old method. `Mesh2D::new`/`indexed`/`batch`,
-  `Mesh3D::new`, `SkinnedMesh::new`, `SurfaceMaterial3D::new`,
+- **Breaking, `fanalor-render`:** constructors that made a buffer with
+  contents take the queue after the device — `Mesh2D::new`/`indexed`/
+  `batch`, `Mesh3D::new`, `SkinnedMesh::new`, `SurfaceMaterial3D::new`,
   `PostPass::new`, `BloomPass::new`, `AutoExposurePass::new`,
-  `LineBatch::upload`, `SpriteBatch::upload`, `Meshes::upload`,
-  `LayerPass::record`, `LightPass::add` and `FrameBuffers::create` take
-  the queue after the device.
+  `LineBatch::upload`, `LayerPass::record`, `LightPass::add` and
+  `FrameBuffers::create`, and in other crates `SpriteBatch::upload` and
+  `Meshes::upload`. `read_rgba8`, `GpuTimer::collect`,
+  `AdaptedExposure3D::readout`/`read_now` and `PickPass3D::collect` take
+  the `GpuContext` in place of the device (and queue). `ReadbackError`
+  and `ScreenshotError` have a new `DeviceLost` variant: code matching
+  either exhaustively needs the arm.
 - **A readback that fails is an error, not a black picture.**
   `fanalor_render::read_rgba8` returns `Result<Vec<u8>, ReadbackError>`;
   `Headless::screenshot` answers the new `ScreenshotError::Readback`;
@@ -70,6 +77,19 @@ break the API.
   `FANALOR_DIST_PROFILE=release` makes `dist` build with it (CI's web
   tests do)
   (docs/decisions/d154-shipped-builds-use-a-dist-profile-and-release.md).
+
+### Fixed
+- **A lost GPU device stops the drawing**, natively and on WebGPU (where
+  Chromium's ANGLE GL path destroys the device itself), instead of
+  panicking in the paths stage 165's tests run: a buffer made with its
+  contents, the next frame's uploads and passes, a poll. The game keeps
+  running, its undrawn frames paced at 60 a second natively; the loss is
+  logged once and, in the browser, the page's status line says "the GPU
+  stopped; reload the page". A guarded close (the editor's "save
+  changes?") goes at once, since the UI no longer runs. Only a
+  destroy-style loss is tested; the poll that first meets a driver's own
+  loss can still panic inside wgpu, and a lost WebGL2 context is not
+  handled (docs/decisions/165-a-lost-device-stops-the-drawing.md).
 
 ## [0.5.0] — 2026-12-09
 
