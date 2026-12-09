@@ -61,7 +61,7 @@ fn a_pick_names_the_front_of_two_cubes_and_the_point_on_its_face() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let material = unlit(&mut gpu.renderer);
     let view = looking_down_minus_z(60.0, None);
     // A 1 m cube 3 m ahead (its face at z = −2.5) in front of a 4 m one
@@ -119,8 +119,8 @@ fn a_masked_quad_is_picked_only_where_it_is_opaque() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
-    let cube_mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
+    let cube_mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     // Its own `surface()` keeps the left half of u (x < 0 in the world).
     let half = "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.alpha = select(0.0, 1.0, in.uv.x < 0.5);\n    return s;\n}\n";
     let shading = common::custom::shading(half, &[], &[], SurfaceLighting::Unlit);
@@ -233,7 +233,7 @@ fn the_outline_of_the_rest_of_the_selection_shows_through_what_hides_it() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let material = unlit(&mut gpu.renderer);
     let view = looking_down_minus_z(60.0, None);
     // Red, selected but not the primary, 6 m ahead; green, unselected,
@@ -326,7 +326,7 @@ fn the_outline_borders_the_selected_mesh_only() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let material = unlit(&mut gpu.renderer);
     let view = looking_down_minus_z(60.0, None);
     // Red on the left, selected; green on the right, not.

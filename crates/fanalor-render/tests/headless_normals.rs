@@ -34,7 +34,7 @@ enum Surface {
 
 /// The quad covering the camera's -1..1, its UVs mirrored left to right when
 /// `mirrored` — a flipped sprite.
-fn quad(device: &wgpu::Device, mirrored: bool) -> Mesh2D {
+fn quad(device: &wgpu::Device, queue: &wgpu::Queue, mirrored: bool) -> Mesh2D {
     let (u0, u1) = if mirrored { (1.0, 0.0) } else { (0.0, 1.0) };
     let white = [1.0; 4];
     let vertices = [
@@ -43,7 +43,13 @@ fn quad(device: &wgpu::Device, mirrored: bool) -> Mesh2D {
         Vertex2D::new([1.0, -1.0], white, [u1, 1.0]),
         Vertex2D::new([1.0, 1.0], white, [u1, 0.0]),
     ];
-    Mesh2D::indexed(device, "normals-quad", &vertices, &[0, 1, 2, 2, 3, 0])
+    Mesh2D::indexed(
+        device,
+        queue,
+        "normals-quad",
+        &vertices,
+        &[0, 1, 2, 2, 3, 0],
+    )
 }
 
 /// The frame, lit by `lamp` with no ambient, the quad drawn with `surface`.
@@ -81,7 +87,7 @@ fn frame(surface: Surface, mirrored: bool, lamp: PointLight) -> Option<Vec<Rgba>
             Some(texture.create_raw_bind_group(&device, &layout))
         }
     };
-    let mesh = quad(&device, mirrored);
+    let mesh = quad(&device, &queue, mirrored);
     let draws = [SceneDraw::Mesh(MeshDraw {
         texture: &white,
         normal: map.as_ref(),
@@ -124,7 +130,7 @@ fn frame(surface: Surface, mirrored: bool, lamp: PointLight) -> Option<Vec<Rgba>
         ..Lighting::default()
     };
     let lights = LightPass::new(&device, camera.layout(), &layout);
-    let grade = PostPass::new(&device, FORMAT);
+    let grade = PostPass::new(&device, &queue, FORMAT);
     let mut pool = TexturePool::default();
     let mut graph = RenderGraph::new();
     let drawn = graph.import(scene.view());
@@ -133,6 +139,7 @@ fn frame(surface: Surface, mirrored: bool, lamp: PointLight) -> Option<Vec<Rgba>
         .add(
             &mut graph,
             &device,
+            &queue,
             &fanalor_render::FrameBuffers::default(),
             camera.bind_group(),
             drawn,

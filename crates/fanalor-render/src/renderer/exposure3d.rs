@@ -106,7 +106,7 @@ impl Renderer {
         let seconds = state.seconds;
         let pass = state
             .pass
-            .get_or_insert_with(|| AutoExposurePass::new(device));
+            .get_or_insert_with(|| AutoExposurePass::new(device, queue));
         let (adapted, used) = state
             .eyes
             .entry(eye)

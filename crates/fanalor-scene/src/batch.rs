@@ -312,12 +312,17 @@ impl SpriteBatch {
     /// nothing to draw. For a one-off draw — a screenshot, a test; a draw
     /// path building a batch every frame writes it into kept buffers with
     /// [`upload_into`](Self::upload_into) instead.
-    pub fn upload(&self, device: &fanalor_render::wgpu::Device) -> Option<fanalor_render::Mesh2D> {
+    pub fn upload(
+        &self,
+        device: &fanalor_render::wgpu::Device,
+        queue: &fanalor_render::wgpu::Queue,
+    ) -> Option<fanalor_render::Mesh2D> {
         if self.is_empty() {
             return None;
         }
         Some(fanalor_render::Mesh2D::batch(
             device,
+            queue,
             "sprite-batch",
             &self.vertices,
             &self.indices,

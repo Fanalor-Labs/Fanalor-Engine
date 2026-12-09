@@ -141,6 +141,7 @@ fn an_instance_draws_what_its_two_triangles_draw() {
     let quad = turned(Vec2::ZERO, 0.7, 0.4, [1.0; 4]);
     let instanced = Mesh2D::batch(
         &scene.device,
+        &scene.queue,
         "quads",
         &[] as &[fanalor_render::Vertex2D],
         &[],
@@ -149,6 +150,7 @@ fn an_instance_draws_what_its_two_triangles_draw() {
     let by_quads = scene.draw(Some(&instanced), &[Primitives::Quads(0..1)]);
     let triangles = Mesh2D::indexed(
         &scene.device,
+        &scene.queue,
         "triangles",
         &quad.corners(),
         &[0, 1, 2, 0, 2, 3],
@@ -188,6 +190,7 @@ fn quads_and_triangles_keep_painters_order_between_them() {
     let green = turned(Vec2::ZERO, 0.25, 0.0, [0.0, 1.0, 0.0, 1.0]).corners();
     let mesh = Mesh2D::batch(
         &scene.device,
+        &scene.queue,
         "mixed",
         &green,
         &[0, 1, 2, 0, 2, 3],

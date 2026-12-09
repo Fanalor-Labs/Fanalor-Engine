@@ -62,7 +62,7 @@ impl Renderer {
         pictures: &[Placed<'_>],
         ui: Layer<'_>,
     ) -> Option<Mesh2D> {
-        let device = self.ctx.device();
+        let (device, queue) = (self.ctx.device(), self.ctx.queue());
         let mut vertices = Vec::with_capacity(pictures.len() * 4);
         let mut indices = Vec::with_capacity(pictures.len() * 6);
         for (i, placed) in pictures.iter().enumerate() {
@@ -82,7 +82,7 @@ impl Renderer {
             indices.extend([base, base + 1, base + 2, base, base + 2, base + 3]);
         }
         let mesh = (!vertices.is_empty())
-            .then(|| Mesh2D::indexed(device, "composite", &vertices, &indices));
+            .then(|| Mesh2D::indexed(device, queue, "composite", &vertices, &indices));
         // The sRGB view: sampled as linear and written back encoded, as the
         // sprite pipeline writes everything else.
         let groups: Vec<wgpu::BindGroup> = pictures

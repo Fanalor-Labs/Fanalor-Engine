@@ -23,7 +23,7 @@ fn a_white_unlit_material_reads_back_white() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let unlit = unlit(&mut gpu.renderer);
     let pixels = picture(
         &mut gpu,
@@ -48,7 +48,7 @@ fn a_rough_dielectric_and_a_smooth_metal_match_the_cpu_brdf() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let rough_dielectric = StandardSurface {
         base_color: [0.8, 0.3, 0.2, 1.0],
         metallic: 0.0,
@@ -108,7 +108,7 @@ fn a_double_sided_plane_is_lit_from_behind_as_its_front_turned_round() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let surface = StandardSurface {
         base_color: [0.6, 0.6, 0.6, 1.0],
         ..StandardSurface::DEFAULT
@@ -162,7 +162,7 @@ fn a_mirrored_wall_is_lit_as_the_unmirrored_one() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let surface = StandardSurface {
         base_color: [0.5, 0.7, 0.9, 1.0],
         roughness: 0.4,

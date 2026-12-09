@@ -1,8 +1,6 @@
 //! The automatic exposure's passes: meter the picture, reduce the meter to
 //! one texel, adapt the eye's exposure towards it.
 
-use wgpu::util::DeviceExt;
-
 use super::adapted::{AdaptedExposure3D, EXPOSURE_FORMAT};
 use super::uniform::ExposureUniform;
 use super::AutoSettings;
@@ -33,7 +31,7 @@ pub struct AutoExposurePass {
 
 impl AutoExposurePass {
     /// Builds the passes and the meter's levels on `device`.
-    pub fn new(device: &wgpu::Device) -> Self {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let module = shader::create_module(device, "exposure3d", shader::EXPOSURE_3D);
         let texture = |binding| wgpu::BindGroupLayoutEntry {
             binding,
@@ -100,11 +98,19 @@ impl AutoExposurePass {
                 cache: None,
             })
         };
-        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("exposure-uniform"),
-            contents: bytemuck::bytes_of(&ExposureUniform::new(&AutoSettings::DEFAULT, 0.0, true)),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let uniform = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("exposure-uniform"),
+                contents: bytemuck::bytes_of(&ExposureUniform::new(
+                    &AutoSettings::DEFAULT,
+                    0.0,
+                    true,
+                )),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            },
+        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("exposure-sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,

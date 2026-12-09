@@ -25,8 +25,8 @@ fn a_mirrored_square_and_cube_draw_their_fronts_and_test_depth() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
-    let cube = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
+    let cube = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let view = looking_down_minus_z(45.0, None);
     let turned = Quat::from_rotation_y(0.6) * Quat::from_rotation_x(0.3);
     let left = Vec3::new(-0.9, 0.0, -4.0);
@@ -112,7 +112,7 @@ fn a_model_flattened_along_a_turned_axis_draws_at_every_angle() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let view = looking_down_minus_z(45.0, None);
     // A one-sided square turned about X, flattened along Z, spun in the
     // screen's plane: a rectangle facing the camera, its front towards it or

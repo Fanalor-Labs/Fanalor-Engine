@@ -12,8 +12,6 @@
 use std::collections::HashMap;
 use std::sync::{Mutex, PoisonError};
 
-use wgpu::util::DeviceExt;
-
 use crate::mesh::Mesh2D;
 use crate::particles::ParticlePipelines;
 use crate::pipeline::{SpritePipeline, SpritePipelineDescriptor};
@@ -110,9 +108,11 @@ impl LayerPass {
     /// Clears `target` to "on every layer" and draws every mesh range and
     /// GPU emitter of `draws` into it, in order — emitters only when the
     /// pass was made with particle pipelines, as the scene pass draws them.
+    #[allow(clippy::too_many_arguments)]
     pub fn record(
         &self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::TextureView,
         camera: &wgpu::BindGroup,
@@ -123,11 +123,15 @@ impl LayerPass {
         for draw in draws {
             let layers = layers_of(draw);
             groups.entry(layers).or_insert_with(|| {
-                let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                    label: Some("sprite-layers-range"),
-                    contents: bytemuck::cast_slice(&[layers, 0, 0, 0]),
-                    usage: wgpu::BufferUsages::UNIFORM,
-                });
+                let buffer = crate::upload_buffer(
+                    device,
+                    queue,
+                    &wgpu::util::BufferInitDescriptor {
+                        label: Some("sprite-layers-range"),
+                        contents: bytemuck::cast_slice(&[layers, 0, 0, 0]),
+                        usage: wgpu::BufferUsages::UNIFORM,
+                    },
+                );
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("sprite-layers-range"),
                     layout: &self.layout,

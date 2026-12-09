@@ -26,7 +26,7 @@ fn a_mirror_rim_lit_from_behind_stays_finite_through_bloom_and_every_curve() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let ball = Mesh3D::new(&gpu.device, "sphere", &sphere(48, 96)).expect("a sphere");
+    let ball = Mesh3D::new(&gpu.device, &gpu.queue, "sphere", &sphere(48, 96)).expect("a sphere");
     let mirror = gpu.renderer.surface_material(
         &StandardSurface {
             metallic: 1.0,

@@ -56,6 +56,7 @@ pub(super) fn record_post(
         .add(
             &mut graph,
             device,
+            queue,
             ctx.frame_buffers(),
             chain.camera,
             drawn,

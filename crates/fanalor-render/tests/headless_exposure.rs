@@ -38,7 +38,7 @@ fn frame(
     exposure: Exposure3D,
     eye: u64,
 ) -> [u8; 4] {
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let view = View3D::orthographic(Affine3A::IDENTITY, 0.5, 1.0, 0.1, 10.0);
     let instances = [scaled(
         Vec3::new(-0.5 + covered * 0.5, 0.0, -5.0),

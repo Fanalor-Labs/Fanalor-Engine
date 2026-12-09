@@ -115,7 +115,7 @@ fn a_billboard_is_picked_by_its_opaque_pixels() {
             },
             None,
         );
-        meshes.upload(&device);
+        meshes.upload(&device, &queue);
         let materials: Vec<SurfaceMaterial3D> = list
             .draws
             .iter()

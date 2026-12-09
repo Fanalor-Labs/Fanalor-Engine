@@ -96,7 +96,7 @@ fn the_cube_s_mirror_level_is_the_panorama_and_its_roughest_the_irradiance() {
 
 /// A chrome ball, two metres across, three metres ahead.
 fn chrome_ball(gpu: &mut Gpu, sky: Panorama, roughness: f32) -> Vec<[u8; 4]> {
-    let ball = Mesh3D::new(&gpu.device, "sphere", &sphere(32, 64)).expect("a sphere");
+    let ball = Mesh3D::new(&gpu.device, &gpu.queue, "sphere", &sphere(32, 64)).expect("a sphere");
     let chrome = gpu.renderer.surface_material(
         &StandardSurface {
             base_color: [1.0; 4],
@@ -188,7 +188,7 @@ fn a_rough_metal_blurs_the_split_and_a_white_sky_reflects_the_table() {
     // rather than the height-correlated one the table and the lights use.
     let white = panorama(64, 32, |_| [1.0; 3]);
     let lit = chrome_ball(&mut gpu, white, 0.5);
-    let ball = Mesh3D::new(&gpu.device, "sphere", &sphere(32, 64)).expect("a sphere");
+    let ball = Mesh3D::new(&gpu.device, &gpu.queue, "sphere", &sphere(32, 64)).expect("a sphere");
     let metal = gpu.renderer.surface_material(
         &StandardSurface {
             base_color: [1.0; 4],

@@ -35,6 +35,7 @@ mod shader_check;
 pub mod skinning;
 pub mod target;
 pub mod texture;
+pub mod upload;
 #[cfg(target_arch = "wasm32")]
 mod webgpu_errors;
 
@@ -66,6 +67,7 @@ pub use scene_draw::SceneDraw;
 pub use skinning::{SkinPipeline, SkinVertex, SkinnedMesh};
 pub use target::RenderTarget;
 pub use texture::{Filter, Texture, TextureError};
+pub use upload::upload_buffer;
 
 // The names 0.4 used, for out-of-tree code moving to 0.5 (`mesh.rs`).
 // `Camera2D` has none: it is `fanalor_scene::Camera2D` now, and an alias

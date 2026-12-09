@@ -147,12 +147,14 @@ impl ShadowPass {
     pub(in crate::lights) fn upload(
         &self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         buffers: &FrameBuffers,
         plan: &ShadowPlan,
     ) -> Option<wgpu::Buffer> {
         (!plan.instances.is_empty()).then(|| {
             buffers.create(
                 device,
+                queue,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some("light-shadow-edges"),
                     contents: bytemuck::cast_slice(&plan.instances),

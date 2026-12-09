@@ -89,7 +89,7 @@ fn render_batch(
     let render_pipeline =
         pipeline::create_flat_color(device, FORMAT, camera_binding.layout(), &layout);
 
-    let mesh = batch.upload(device);
+    let mesh = batch.upload(device, queue);
     let draws: Vec<MeshDraw> = batch
         .ranges
         .iter()

@@ -279,7 +279,7 @@ impl App {
         // After the UI, because the UI is what produced the segments, and
         // before `present_with`, because that is when egui samples the target.
         // The overlay therefore lands in the same frame as the scene under it.
-        let lines = self.lines.upload(&device);
+        let lines = self.lines.upload(&device, &queue);
         renderer.render_lines(graded, lines.as_ref());
 
         let _present = fanalor_profile::scope("present");

@@ -131,7 +131,7 @@ impl Headless {
             }
             .draw(&frame_shots, (width, height));
             let hud = shots::hud(&app.world, atlases, textures, fonts, (width, height), 1.0);
-            let hud_mesh = hud.upload(&device);
+            let hud_mesh = hud.upload(&device, &queue);
             let white = renderer.white_bind_group().clone();
             let hud_draws = hud_draws(&hud, textures, &white);
             let placed = shots::placed(&app.camera_pool, &rects);

@@ -16,8 +16,8 @@ fn a_cube_s_shadow_falls_where_its_geometry_says() {
         eprintln!("skipped: no adapter");
         return;
     };
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
-    let cube = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a mesh");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
+    let cube = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a mesh");
     let white = white(&mut gpu.renderer);
     // A unit cube 3 m up; the sun half a metre across for every metre
     // down, along −X. Its shadow: x from −0.5 − 0.5·3.5 to 0.5 − 0.5·2.5,
@@ -79,7 +79,7 @@ fn a_plane_lit_at_80_degrees_does_not_shadow_itself() {
         eprintln!("skipped: no adapter");
         return;
     };
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
     let white = white(&mut gpu.renderer);
     // Toward the light 80° from the plane's normal.
     let angle = 80f32.to_radians();
@@ -131,8 +131,8 @@ fn a_plane_lit_at_80_degrees_does_not_shadow_itself() {
 /// box `back` metres back along the light from where it hangs over the
 /// camera's shoulder: its shadow falls in view, the box does not.
 fn behind(gpu: &mut Gpu, back: f32) -> (usize, usize) {
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
-    let cube = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a mesh");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
+    let cube = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a mesh");
     let white = white(&mut gpu.renderer);
     let view = View3D::perspective(
         Affine3A::from_rotation_translation(

@@ -47,7 +47,13 @@ fn half_alpha_red_over_black_is_half_red() {
         Vertex2D::new([1.0, -1.0], red, [1.0, 1.0]),
         Vertex2D::new([1.0, 1.0], red, [1.0, 0.0]),
     ];
-    let mesh = Mesh2D::indexed(&device, "alpha-quad", &vertices, &[0, 1, 2, 0, 2, 3]);
+    let mesh = Mesh2D::indexed(
+        &device,
+        &queue,
+        "alpha-quad",
+        &vertices,
+        &[0, 1, 2, 0, 2, 3],
+    );
     let draws = [MeshDraw {
         texture: &white,
         normal: None,

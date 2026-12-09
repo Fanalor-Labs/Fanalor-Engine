@@ -115,7 +115,7 @@ impl SurfacePreviews {
         let device = renderer.context().device().clone();
         let queue = renderer.context().queue().clone();
         let format = renderer.context().format();
-        meshes.upload(&device);
+        meshes.upload(&device, &queue);
         for request in std::mem::take(&mut self.requests) {
             for path in request.source.textures.iter() {
                 textures.load(&device, &queue, path);

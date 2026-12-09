@@ -53,7 +53,7 @@ fn render(device: &wgpu::Device, queue: &wgpu::Queue, batch: &LineBatch, zoom: f
     let line_pipeline =
         pipeline::create_lines(device, FORMAT, camera_binding.layout(), viewport.layout());
 
-    let mesh = batch.upload(device);
+    let mesh = batch.upload(device, queue);
 
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("headless-lines-encoder"),

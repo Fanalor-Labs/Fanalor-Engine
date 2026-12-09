@@ -21,7 +21,7 @@ fn a_normal_map_tilts_the_shading_and_is_read_as_data() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let surface = StandardSurface {
         base_color: [0.7, 0.7, 0.7, 1.0],
         roughness: 0.6,

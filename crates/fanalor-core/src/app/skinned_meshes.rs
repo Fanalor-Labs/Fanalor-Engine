@@ -52,7 +52,7 @@ impl App {
             });
             if stale {
                 let (vertices, indices) = skinned.gpu_mesh();
-                match SkinnedMesh::new(device, pipeline, &vertices, &indices) {
+                match SkinnedMesh::new(device, queue, pipeline, &vertices, &indices) {
                     Some(mesh) => {
                         skins
                             .meshes

@@ -21,7 +21,7 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
 /// Two quads filling the left and right of -1..1, a gap of nothing at the
 /// top for the background.
-fn quads(device: &wgpu::Device) -> Mesh2D {
+fn quads(device: &wgpu::Device, queue: &wgpu::Queue) -> Mesh2D {
     let white = [1.0; 4];
     let quad = |x0: f32, x1: f32| {
         [
@@ -34,6 +34,7 @@ fn quads(device: &wgpu::Device) -> Mesh2D {
     let vertices: Vec<Vertex2D> = quad(-1.0, 0.0).into_iter().chain(quad(0.0, 1.0)).collect();
     Mesh2D::indexed(
         device,
+        queue,
         "layer-quads",
         &vertices,
         &[0, 1, 2, 2, 3, 0, 4, 5, 6, 6, 7, 4],
@@ -59,7 +60,7 @@ fn lit_by(lamp: Option<u32>, globals: Vec<GlobalLight>, left: u32) -> Option<Vec
     let layout = texture::bind_group_layout(&device);
     let sprites = pipeline::create_flat_color(&device, FORMAT, camera.layout(), &layout);
     let white = Texture::white(&device, &queue).create_bind_group(&device, &layout);
-    let mesh = quads(&device);
+    let mesh = quads(&device, &queue);
     let range = |indices, light_layers| MeshDraw {
         texture: &white,
         normal: None,
@@ -87,6 +88,7 @@ fn lit_by(lamp: Option<u32>, globals: Vec<GlobalLight>, left: u32) -> Option<Vec
     );
     LayerPass::new(&device, camera.layout(), &layout, None).record(
         &device,
+        &queue,
         &mut encoder,
         layer_target.view(),
         camera.bind_group(),
@@ -115,7 +117,7 @@ fn lit_by(lamp: Option<u32>, globals: Vec<GlobalLight>, left: u32) -> Option<Vec
         ..Lighting::default()
     };
     let lights = LightPass::new(&device, camera.layout(), &layout);
-    let grade = PostPass::new(&device, FORMAT);
+    let grade = PostPass::new(&device, &queue, FORMAT);
     let mut pool = TexturePool::default();
     let mut graph = RenderGraph::new();
     let drawn = graph.import(scene.view());
@@ -124,6 +126,7 @@ fn lit_by(lamp: Option<u32>, globals: Vec<GlobalLight>, left: u32) -> Option<Vec
         .add(
             &mut graph,
             &device,
+            &queue,
             &fanalor_render::FrameBuffers::default(),
             camera.bind_group(),
             drawn,

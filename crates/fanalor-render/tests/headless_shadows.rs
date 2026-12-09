@@ -37,7 +37,7 @@ fn frame(lighting: &Lighting) -> Option<(Vec<Rgba>, usize)> {
         camera.layout(),
         &fanalor_render::texture::bind_group_layout(&device),
     );
-    let grade = PostPass::new(&device, FORMAT);
+    let grade = PostPass::new(&device, &queue, FORMAT);
     let mut pool = TexturePool::default();
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("shadows-test"),
@@ -60,6 +60,7 @@ fn frame(lighting: &Lighting) -> Option<(Vec<Rgba>, usize)> {
         .add(
             &mut graph,
             &device,
+            &queue,
             &fanalor_render::FrameBuffers::default(),
             camera.bind_group(),
             drawn,

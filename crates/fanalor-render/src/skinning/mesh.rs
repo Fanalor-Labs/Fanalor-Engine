@@ -3,7 +3,6 @@
 
 use bytemuck::{Pod, Zeroable};
 use glam::Mat3;
-use wgpu::util::DeviceExt;
 
 use super::pipeline::SkinPipeline;
 use super::{MAX_BONES, RIGID_SLOT};
@@ -105,6 +104,7 @@ impl SkinnedMesh {
     /// past the last vertex.
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         pipeline: &SkinPipeline,
         vertices: &[SkinVertex],
         indices: &[u32],
@@ -117,22 +117,34 @@ impl SkinnedMesh {
             return None;
         }
         let clean: Vec<SkinVertex> = vertices.iter().map(|v| v.sanitized()).collect();
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("skinned-vertices"),
-            contents: bytemuck::cast_slice(&clean),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
+        let vertices = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("skinned-vertices"),
+                contents: bytemuck::cast_slice(&clean),
+                usage: wgpu::BufferUsages::VERTEX,
+            },
+        );
         let index_count = u32::try_from(indices.len()).ok()?;
-        let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("skinned-indices"),
-            contents: bytemuck::cast_slice(indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
-        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("skinned-pose"),
-            contents: bytemuck::bytes_of(&pose(&[], Mat3::IDENTITY, [1.0; 4])),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let indices = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("skinned-indices"),
+                contents: bytemuck::cast_slice(indices),
+                usage: wgpu::BufferUsages::INDEX,
+            },
+        );
+        let uniform = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("skinned-pose"),
+                contents: bytemuck::bytes_of(&pose(&[], Mat3::IDENTITY, [1.0; 4])),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            },
+        );
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("skinned-pose"),
             layout: &pipeline.layout,

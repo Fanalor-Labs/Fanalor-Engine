@@ -83,7 +83,7 @@ fn the_scene_ends_up_in_the_target_texture() {
     let white = Texture::white(&device, &queue).create_bind_group(&device, &texture_layout);
     let render_pipeline =
         pipeline::create_flat_color(&device, FORMAT, camera_binding.layout(), &texture_layout);
-    let quad = Mesh2D::indexed(&device, "quad", &mesh::QUAD, &mesh::QUAD_INDICES);
+    let quad = Mesh2D::indexed(&device, &queue, "quad", &mesh::QUAD, &mesh::QUAD_INDICES);
 
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("target-encoder"),

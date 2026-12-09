@@ -1,7 +1,5 @@
 //! A 3D mesh on the GPU.
 
-use wgpu::util::DeviceExt;
-
 use super::bounds::Aabb3;
 use super::mesh_data::{MeshData3D, MeshDataError};
 use super::skin::SkinVertex3D;
@@ -23,6 +21,7 @@ impl Mesh3D {
     /// ([`MeshData3D::check`]).
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         label: &str,
         data: &MeshData3D,
     ) -> Result<Self, MeshDataError> {
@@ -33,24 +32,36 @@ impl Mesh3D {
                 index: u32::MAX,
                 vertices: data.vertices.len(),
             })?;
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some(label),
-            contents: bytemuck::cast_slice(&data.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some(label),
-            contents: bytemuck::cast_slice(&data.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
+        let vertices = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents: bytemuck::cast_slice(&data.vertices),
+                usage: wgpu::BufferUsages::VERTEX,
+            },
+        );
+        let indices = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some(label),
+                contents: bytemuck::cast_slice(&data.indices),
+                usage: wgpu::BufferUsages::INDEX,
+            },
+        );
         // As the GPU blends it: a joint past a palette gives no weight.
         let skin = data.is_skinned().then(|| {
             let sanitized: Vec<SkinVertex3D> = data.skin.iter().map(|s| s.sanitized()).collect();
-            device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                label: Some(label),
-                contents: bytemuck::cast_slice(&sanitized),
-                usage: wgpu::BufferUsages::VERTEX,
-            })
+            crate::upload_buffer(
+                device,
+                queue,
+                &wgpu::util::BufferInitDescriptor {
+                    label: Some(label),
+                    contents: bytemuck::cast_slice(&sanitized),
+                    usage: wgpu::BufferUsages::VERTEX,
+                },
+            )
         });
         Ok(Self {
             vertices,

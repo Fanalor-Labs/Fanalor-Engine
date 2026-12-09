@@ -20,7 +20,7 @@ fn a_sphere_grid_sweeps_metallic_and_roughness() {
         return;
     };
     gpu.renderer.set_msaa(4);
-    let ball = Mesh3D::new(&gpu.device, "sphere", &sphere(32, 64)).expect("a sphere");
+    let ball = Mesh3D::new(&gpu.device, &gpu.queue, "sphere", &sphere(32, 64)).expect("a sphere");
     const STEPS: usize = 5;
     let mut materials = Vec::new();
     for row in 0..2 {

@@ -101,7 +101,7 @@ pub fn wall_under(
     lighting: Lighting3D,
     list: LightList3D,
 ) -> Vec<[u8; 4]> {
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let mut wall = wall();
     wall.set_lights(&list);
     picture(

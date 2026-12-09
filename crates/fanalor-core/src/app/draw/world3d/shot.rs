@@ -161,7 +161,7 @@ impl World3D {
             gathered.fit_shadow(&view, renderer.shadow_resolution(asked));
         }
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
-        meshes.upload(renderer.context().device());
+        meshes.upload(renderer.context().device(), renderer.context().queue());
         // Sprites are candidates as meshes are: both count toward the
         // cull and the light picking going parallel.
         let count = world

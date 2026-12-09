@@ -2,8 +2,6 @@
 //! shapes it collides with and the bind groups the pipelines read them
 //! through.
 
-use wgpu::util::DeviceExt;
-
 use super::colliders::{ColliderGpu, ParticleCollider, COLLIDER_SIZE};
 use super::pipelines::ParticlePipelines;
 use super::tables::{ParticleTables, TABLE_ROWS, TABLE_SAMPLES};
@@ -48,16 +46,24 @@ impl GpuParticles {
             usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_SRC,
             mapped_at_creation: false,
         });
-        let sim = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("particles-sim"),
-            contents: bytemuck::bytes_of(&SimUniform::new(&SimStep::default(), capacity, 0, 0)),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
-        let look = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("particles-look"),
-            contents: bytemuck::bytes_of(&LookUniform::new(&ParticleLook::default(), 0)),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let sim = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("particles-sim"),
+                contents: bytemuck::bytes_of(&SimUniform::new(&SimStep::default(), capacity, 0, 0)),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            },
+        );
+        let look = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("particles-look"),
+                contents: bytemuck::bytes_of(&LookUniform::new(&ParticleLook::default(), 0)),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            },
+        );
         // A binding cannot be empty: room for one shape, none of it live.
         let colliders = collider_buffer(device, 1);
         let tables = device.create_texture(&wgpu::TextureDescriptor {

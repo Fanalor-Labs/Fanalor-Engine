@@ -18,8 +18,8 @@ fn a_surface_that_does_not_receive_shows_no_shadow() {
         eprintln!("skipped: no adapter");
         return;
     };
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
-    let cube = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a mesh");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
+    let cube = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a mesh");
     let white = white(&mut gpu.renderer);
     let direction = Vec3::new(-0.5, -1.0, 0.0).normalize();
     let view = top_down(CENTER_X, 0.0, 10.0, HALF);
@@ -73,7 +73,7 @@ fn a_masked_surface_casts_only_what_it_keeps() {
         eprintln!("skipped: no adapter");
         return;
     };
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
     let white = white(&mut gpu.renderer);
     // The first half of u kept, the second cut.
     let cut = Texture::from_rgba8(
@@ -162,7 +162,7 @@ fn a_custom_surface_cut_out_casts_as_it_is_drawn() {
         eprintln!("skipped: no adapter");
         return;
     };
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
     let white = white(&mut gpu.renderer);
     // Its own `surface()` keeps the first half of u: the shadow pass runs
     // it through `fs_cutout`, as the main pass draws it.

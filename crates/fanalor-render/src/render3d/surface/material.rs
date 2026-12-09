@@ -3,8 +3,6 @@
 
 use std::sync::Arc;
 
-use wgpu::util::DeviceExt;
-
 use super::compose::CUSTOM_TEXTURES;
 use super::custom::{CustomImage, CustomShading};
 use super::key::AlphaClass;
@@ -104,23 +102,32 @@ impl SurfaceMaterial3D {
     /// for `None`), bound against `layouts`.
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         layouts: &SurfaceLayouts,
         surface: &StandardSurface,
         textures: &SurfaceTextures<'_>,
         custom: Option<&CustomShading>,
     ) -> Self {
         let block = SurfaceUniform::new(surface, textures.normal.is_some());
-        let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("surface"),
-            contents: bytemuck::bytes_of(&block),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
+        let buffer = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("surface"),
+                contents: bytemuck::bytes_of(&block),
+                usage: wgpu::BufferUsages::UNIFORM,
+            },
+        );
         let custom_block = custom.map_or([0; BLOCK_SIZE], |c| c.block);
-        let custom_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("surface-custom"),
-            contents: &custom_block,
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
+        let custom_buffer = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("surface-custom"),
+                contents: &custom_block,
+                usage: wgpu::BufferUsages::UNIFORM,
+            },
+        );
         let views = textures.views(&layouts.white);
         let mut entries = vec![
             wgpu::BindGroupEntry {

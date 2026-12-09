@@ -25,6 +25,7 @@ impl LightPass {
         &'a self,
         graph: &mut RenderGraph<'a>,
         device: &'a wgpu::Device,
+        queue: &wgpu::Queue,
         buffers: &FrameBuffers,
         camera: &'a wgpu::BindGroup,
         scene: Slot,
@@ -73,6 +74,7 @@ impl LightPass {
         let buffer = (!instances.is_empty()).then(|| {
             buffers.create(
                 device,
+                queue,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some("lights"),
                     contents: bytemuck::cast_slice(&instances),
@@ -89,6 +91,7 @@ impl LightPass {
         let global_buffer = (!globals.is_empty()).then(|| {
             buffers.create(
                 device,
+                queue,
                 &wgpu::util::BufferInitDescriptor {
                     label: Some("global-lights"),
                     contents: bytemuck::cast_slice(&globals),
@@ -105,7 +108,7 @@ impl LightPass {
         let map = graph.create(desc("light-map"));
         let lit = graph.create(desc("lit-frame"));
 
-        let edges = self.shadows.upload(device, buffers, &plan);
+        let edges = self.shadows.upload(device, queue, buffers, &plan);
         let shadow_map = edges.map(|edges| {
             let slot = graph.create(TextureDesc {
                 label: "light-shadows",
