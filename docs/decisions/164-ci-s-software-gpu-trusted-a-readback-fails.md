@@ -13,9 +13,10 @@ lavapipe — Mesa 26.2.4 on `ubuntu-26.04`, the archive's `amd64v3` build
   (run 48326261984);
 - `games/courtyard/tests/tv.rs` saw 0 % court green twice and 0 of 6400
   pixels change in 0.42 s (run 48321398486; its re-run passed). An
-  all-zero picture both times is what `read_rgba8` returned when a map
-  failed — it logged, and the tests installed no logger, so nothing said
-  so.
+  all-zero picture both times would be what `read_rgba8` returned when a
+  map failed — it logged, and the tests installed no logger, so nothing
+  said so. The soak below shows that was not this failure: the frame
+  was drawn wrong, not lost.
 
 None of the three can be explained from what CI kept. This stage makes CI
 keep enough to explain the next one, and measures how often each happens;
@@ -117,10 +118,19 @@ the mitigation waits for those numbers.
   — a mitigation of a driver fault, said as one here with both failure
   rates — and the crash goes to Mesa with its symbolised backtrace. If it
   does not, the numbers and the evidence above decide what next.
+- **The first soak** (branch `ci/gpu-soak`, Mesa
+  `26.2.4-1ubuntu1~26.04.1`, LLVM 22.1.2): defaults 2 of 30 failed (`tv`
+  2, `screenshot` 0, 0 crashed); `LP_NUM_THREADS=1` 0 of 30. Both
+  failures are `tv.rs`'s "0 % court green, then 0 %", and the witness's
+  shots show why: a corrupted frame — washed out to near white, striped
+  vertically, the HUD ghosted — with no readback error and no engine
+  warning in the captured log. Lavapipe drew it wrong with several
+  rasterizer threads; the readback was right. Two more soaks of 30 + 30
+  are running before the setting is chosen.
 
 **Not yet**:
-- The soak's numbers and the CI setting they decide (above): recorded
-  here once the soak has run.
+- The CI setting the soaks decide: `LP_NUM_THREADS=1` stays out of
+  `ci.yml` until the two soaks after the first (above) are in.
 - The report to Mesa: it needs a symbolised backtrace of the crash, which
   the next crash in the bench job or the soak gives.
 - The witness in `fanalor-render`'s and `fanalor-core`'s headless tests:
