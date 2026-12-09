@@ -48,6 +48,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 160 | "The sample: `games/courtyard`", the one-shot in "3D audio" | [The 3D sample is generated in-house](160-the-3d-sample-is-generated-in-house-and-its.md) |
 | 161 | The courtyard networked ("The sample") | [The courtyard plays networked](161-the-courtyard-plays-networked-the-server-owns.md) |
 | 162 | Everything, played together | [The 0.5 stages played together](162-the-0-5-stages-played-together.md) |
+| 166 (0.5.1) | A model's mesh colliders on a headless server ("Models: glTF") | [A model loads without a device; its images wait for one](166-a-model-loads-without-a-device-its-images-wait.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -245,7 +246,7 @@ that makes a scene file complete lives there.
 | --- | --- | --- |
 | `fanalor-scene` | `Transform3D`, `WorldTransforms3D`, `Placement`, `Camera3D`, `MeshInstance3D`, `Sprite3D`, `DirectionalLight3D`, `PointLight3D`, `SpotLight3D`, `Environment3D`, `RigidBody3D`, `Collider3D`, `CharacterBody3D`, `Joint3D`, `CameraFollow3D`, `Skin3D`, `UiFollow`; the draw list a 3D view turns the world into (`draw3d/`, the twin of `batch/`); model instancing (`model/`) | 133–157 |
 | `fanalor-render` | `render3d/`: `View3D`, `Vertex3D`, `Mesh3D` (GPU buffers), the depth pass, the PBR shader and its composer, lights, shadow maps, environment and image-based light, exposure, the ID pass for picking, 3D skinning. No 2D file moves | 135–155 |
-| `fanalor-assets` | `Meshes` (built-in primitives and glTF meshes under handles), `Models` (resolving a glTF's buffers and images through the asset funnel), surface materials in the existing `Materials`, environment maps | 135–144 |
+| `fanalor-assets` | `Meshes` (built-in primitives and glTF meshes under handles), `Models` (resolving a glTF's buffers and images through the asset funnel; its images an optional sink, 166), surface materials in the existing `Materials`, environment maps | 135–144, 166 |
 | **`fanalor-gltf`** (new) | Parses `.gltf`/`.glb` bytes it is handed into engine-neutral data — meshes as arrays, materials as numbers and image references, the node tree, skins, animation channels. No file system, no GPU, no ECS. **Only crate that names `gltf` and `bevy_mikktspace`** | 143 |
 | **`fanalor-physics3d`** (new) | Bodies, colliders, the solver, sleeping, events, queries, CCD, characters, joints, rewind — over `parry3d` geometry. **Only crate that names `parry3d`** | 148–156 |
 | `voltra-physics` (0.4) → **`fanalor-physics2d`** | Renamed when its twin was created; its game-facing types carry `2D` (deprecated aliases for 0.5), and what 3D shares moved to `fanalor-scene`: `Touch`, `SleepParams`, `QueryFilter` (re-exported where they were) | 148, 149, 152 |
@@ -539,7 +540,11 @@ its file, a cubic curve cut into linear keys within a tolerance*.
 **Built (stage 155)** for skins — `JOINTS_0`/`WEIGHTS_0` and inverse
 binds imported, `Skin3D` naming the joint entities by path from the
 model's root — see *A skinned mesh is bent by joint entities named by
-path, through a palette of 256 joints*.
+path, through a palette of 256 joints*. **Built (stage 166, 0.5.1)**
+for a world with no device — its meshes and materials load, only for
+the models mesh colliders name, its images wait for a renderer and leave
+the meshes alone when one arrives — see *A model loads without a device;
+its images wait for one*.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -1005,8 +1010,6 @@ Planned for 0.5 and not built, each a **Not yet** of its stage:
 - The cursor's position passed to a game playing in the editor's game
   view, so a game that aims at the cursor works there; mouse look does
   (decisions 151 and 162).
-- A model's mesh colliders in a headless run: built with a device, they
-  are refused, said once, on a headless server (decisions 149 and 160).
 - Touch controls for looking and walking forward, and a jump, in the
   `--3d` template (decision 159).
 

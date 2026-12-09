@@ -268,6 +268,7 @@ impl Headless {
 
 mod adapter;
 mod gpu_timing;
+mod loaded;
 mod records;
 mod reload;
 mod screenshot;

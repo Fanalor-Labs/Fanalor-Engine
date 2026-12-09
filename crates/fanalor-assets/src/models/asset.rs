@@ -21,7 +21,10 @@ pub struct ModelAsset {
     pub meshes: Vec<ModelMesh>,
     /// Each material, in the file's order.
     pub materials: Vec<ModelMaterial>,
-    /// Each image's texture, in the file's order.
+    /// Each image's texture, in the file's order. While they wait for a
+    /// device ([`Models::awaits_images`](crate::Models::awaits_images)),
+    /// what an earlier load with one uploaded, or none; empty for a file
+    /// with no images.
     pub images: Vec<Handle<Texture>>,
     /// The node tree.
     pub nodes: Vec<fanalor_gltf::Node>,
@@ -66,17 +69,39 @@ pub struct ModelMaterial {
     pub handle: Handle<Material>,
 }
 
-/// The stores a model's parts go into, and the device its images upload
-/// to.
+/// The stores a model's parts go into. Its meshes and materials are CPU
+/// data; its images need a device, so they go only where there is one.
 pub struct ModelSinks<'a> {
     /// Where its primitives go.
     pub meshes: &'a mut Meshes,
     /// Where its materials go.
     pub materials: &'a mut Materials,
-    /// Where its images go.
+    /// Where its images go, or `None` with no device — a headless server's
+    /// mesh colliders. A model loaded without them waits for
+    /// [`Models::install_images`](crate::Models::install_images); its
+    /// meshes are stored all the same.
+    pub images: Option<ImageSink<'a>>,
+}
+
+/// Where a model's images go: the texture store and the device they
+/// upload to.
+pub struct ImageSink<'a> {
+    /// The store each image is provided to, under its sub-asset path.
     pub textures: &'a mut Textures,
     /// The device images upload to.
     pub device: &'a Device,
     /// The queue images upload through.
     pub queue: &'a Queue,
+}
+
+impl ImageSink<'_> {
+    /// The same sink, borrowed for a shorter call: one per model loaded
+    /// in a loop.
+    pub fn reborrow(&mut self) -> ImageSink<'_> {
+        ImageSink {
+            textures: &mut *self.textures,
+            device: self.device,
+            queue: self.queue,
+        }
+    }
 }

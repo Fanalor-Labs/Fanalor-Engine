@@ -55,8 +55,19 @@ break the API.
   `FANALOR_DIST_PROFILE=release` makes `dist` build with it (CI's web
   tests do)
   (docs/decisions/d154-shipped-builds-use-a-dist-profile-and-release.md).
+- **Breaking, `fanalor-assets`: `ModelSinks`'s `textures`, `device` and
+  `queue` moved into `images: Option<ImageSink>`**, so a model can load
+  without a device (`None`: its images wait for
+  `Models::install_images`). Code building a `ModelSinks` wraps the three
+  in `Some(ImageSink { textures, device, queue })`.
 
 ### Fixed
+- **A model's mesh colliders collide on a headless server.** A world
+  with no renderer loads the models its mesh colliders name, without
+  their images, so a ball on a `colliders: Mesh` floor rests on it
+  instead of falling through; a renderer arriving later uploads the
+  images and leaves the meshes alone
+  (docs/decisions/166-a-model-loads-without-a-device-its-images-wait.md).
 - The editor's hierarchy no longer makes egui warn "changed id between
   passes" (and outline a row in red in a debug build) after a spawn, a
   despawn or a reparent: a row's ids follow its place in the tree, not

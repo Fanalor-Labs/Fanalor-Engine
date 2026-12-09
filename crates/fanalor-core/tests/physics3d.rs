@@ -69,8 +69,8 @@ fn a_3d_collider_with_no_body_is_not_stepped() {
 /// `colliders: Convex` lands on a floor. Its prefab gives the cube's
 /// primitive a convex `Collider3D` naming the model's mesh; a body on the
 /// instance's root makes it a compound; the app loads the model before the
-/// first step that builds the collider — through a renderer, as models
-/// need one — and the hull of the mesh lands.
+/// first step that builds the collider — headless, with no renderer and no
+/// adapter (stage 166) — and the hull of the mesh lands.
 #[test]
 fn acceptance_7_a_model_with_convex_colliders_lands_on_a_floor() {
     use fanalor_assets::fanalor_gltf::Limits;
@@ -135,12 +135,6 @@ fn acceptance_7_a_model_with_convex_colliders_lands_on_a_floor() {
     headless
         .world_mut()
         .insert(crate_root, RigidBody3D::new_dynamic(1.0));
-    // A renderer, which loads models: none where there is no adapter.
-    if let Err(fanalor_core::ScreenshotError::NoDevice) = headless.screenshot(8, 8) {
-        eprintln!("no adapter: skipping");
-        return;
-    }
-
     headless.step(120, FRAME);
 
     let at = headless

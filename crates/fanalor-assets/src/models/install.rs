@@ -3,17 +3,16 @@
 
 use std::collections::HashSet;
 
-use fanalor_render::texture::{decode_image_within, Texture, MAX_DECODE_SIDE};
-
+use super::images::upload;
 use super::prepare::Prepared;
 use super::{ModelAsset, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks, Models};
-use crate::error::AssetError;
-use crate::handle::Handle;
 use crate::path::AssetPath;
 
 impl Models {
     /// Puts `prepared`'s parts into the stores — under the handles a
     /// `previous` load of the same file gave them — and answers the asset.
+    /// Without an image sink its images wait ([`Models::install_images`]),
+    /// a `previous` load's kept meanwhile — none when the file has none.
     pub(super) fn install(
         &mut self,
         path: &AssetPath,
@@ -36,32 +35,27 @@ impl Models {
         }
         self.record_dependencies(path, dependencies, false);
 
-        // One image decoded, uploaded and dropped at a time, each held to
-        // the device's largest texture: a model's images are never all in
-        // memory as pixels at once.
-        let max_side = sinks
-            .device
-            .limits()
-            .max_texture_dimension_2d
-            .min(MAX_DECODE_SIDE);
-        let images = images
-            .into_iter()
-            .map(|(at, encoded)| match encoded {
-                Some(bytes) => {
-                    let decoded = decode_image_within(&bytes, max_side).map_err(|source| {
-                        AssetError::Decode {
-                            path: self.root.join(at.as_str()),
-                            source,
-                        }
-                    });
-                    drop(bytes);
-                    sinks
-                        .textures
-                        .provide(sinks.device, sinks.queue, &at, decoded)
-                }
-                None => sinks.textures.load(sinks.device, sinks.queue, &at),
-            })
-            .collect::<Vec<Handle<Texture>>>();
+        // With no device the images wait, and the triangles do not: a
+        // headless server's mesh colliders need only those.
+        let images = match sinks.images.as_mut() {
+            Some(sink) => {
+                self.awaiting_images.remove(path);
+                upload(&self.root, images, sink)
+            }
+            // A file with no images has nothing to wait for, and none of
+            // an earlier load's to keep; one with images keeps what an
+            // earlier load with a device uploaded until they are installed.
+            None if images.is_empty() => {
+                self.awaiting_images.remove(path);
+                Vec::new()
+            }
+            None => {
+                self.awaiting_images.insert(path.clone(), images.len());
+                previous
+                    .map(|asset| asset.images.clone())
+                    .unwrap_or_default()
+            }
+        };
         let materials = materials
             .into_iter()
             .map(|(name, at, file)| ModelMaterial {

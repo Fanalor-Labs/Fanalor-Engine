@@ -23,9 +23,9 @@ pub enum ShapeError {
     Degenerate,
     /// A convex hull of points that enclose no volume.
     FlatHull,
-    /// A model's primitive that is not loaded: the model is read when a
-    /// world with a renderer first draws or steps it, and a world with
-    /// none — a headless server — reads no model yet.
+    /// A model's primitive that is not loaded: the model is missing or
+    /// refused, or not read yet — a world reads it before the first step
+    /// that builds its collider, a headless server's included (stage 166).
     NotLoaded(AssetPath),
     /// A mesh whose triangles parry would not take.
     BadMesh(String),
@@ -42,8 +42,8 @@ impl std::fmt::Display for ShapeError {
             ),
             Self::NotLoaded(path) => write!(
                 f,
-                "mesh {} is no loaded model's primitive (a world with no renderer reads no \
-                 model yet)",
+                "mesh {} is no loaded model's primitive (its model is missing, refused or \
+                 not read yet)",
                 path.as_str()
             ),
             Self::BadMesh(why) => write!(f, "its mesh is not a usable triangle mesh: {why}"),

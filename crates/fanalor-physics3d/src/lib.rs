@@ -37,8 +37,7 @@
 //! collider; a character pushing a kinematic body or another character;
 //! a character's capsule turning with it (face its model instead); gyroscopic
 //! torque (a long body spun about an unstable axis does not tumble as it
-//! should); rolling resistance; a model's mesh colliders where no renderer
-//! loads models (a headless server refuses them, said once).
+//! should); rolling resistance.
 
 #![warn(missing_docs)]
 

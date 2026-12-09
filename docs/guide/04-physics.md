@@ -280,8 +280,9 @@ Convex` gives each of its meshes a convex `Mesh` collider, `colliders:
 Mesh` the exact triangles. With no body, a model is static level
 geometry; add a `RigidBody3D` to an instance's root and it is a compound
 of its meshes' hulls — a crate that lands and tumbles. A dedicated
-server has no renderer to load models with, so there a model's mesh
-colliders do not collide yet, and say so once.
+server, which has no renderer, loads the models a mesh collider names
+— their triangles, not their images — so a level's mesh floor holds
+there as it does in the game.
 
 ### Layers, sensors and events
 

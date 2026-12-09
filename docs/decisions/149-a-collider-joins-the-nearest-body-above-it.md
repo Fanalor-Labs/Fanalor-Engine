@@ -80,9 +80,9 @@ it.
   from the store at runtime. `Meshes` revisions each file mesh, so a
   re-import rebuilds the shape. A model's mesh not in the store is
   `ShapeError::NotLoaded`, said once per mesh; core loads every model a
-  mesh collider names before the first step that builds it (with a
-  renderer — models need its device), and keeps it while a collider
-  names it.
+  mesh collider names before the first step that builds it, and keeps
+  it while a collider names it. (With a renderer only, until stage 166
+  let a world with none load them without their images.)
 - **The editor**: the inspector gains `can sleep`, a mesh collider's
   `convex`, a line under each collider naming the compound it is part of
   (or "static"), its problem line checked against that body, and the
@@ -126,8 +126,8 @@ that counts.
 
 **Not yet**:
 
-- A headless server loading models: there, a model's mesh colliders are
-  refused, said once.
+- ~~A headless server loading models~~: built in stage 166 (*A model
+  loads without a device; its images wait for one*).
 - 2D compounds (the overview's decision).
 - A `CharacterBody3D`, queries, continuous collision (152); joints
   (153); rewind for lag compensation. When the character lands, the
