@@ -1,21 +1,21 @@
 //! `cargo xtask dist`: a folder someone without Rust can run.
 //!
-//! Godot's export, reduced to what this engine has: the player built in
-//! release, renamed after the game, beside its loose assets and the manifest
-//! that tells it what to start. Loose files rather than an archive — the
-//! asset root already resolves beside the executable — and every asset
-//! copied, since pruning the unused ones needs a dependency graph that does
-//! not exist yet.
+//! Godot's export, reduced to what this engine has: the player built with
+//! the `dist` profile (`profile.rs`), renamed after the game, beside its
+//! loose assets and the manifest that tells it what to start. Loose files
+//! rather than an archive — the asset root already resolves beside the
+//! executable — and every asset copied, since pruning the unused ones needs
+//! a dependency graph that does not exist yet.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 
 use fanalor_player::{Manifest, MANIFEST_FILE};
 
 use crate::files::{copy_tree, prepare_build_dir};
+use crate::profile;
 
 /// Where the build lands and what is in it, worked out before anything is
-/// written — so a bad manifest fails before a long release build.
+/// written — so a bad manifest fails before a long `dist` build.
 #[derive(Debug, PartialEq)]
 pub struct Plan {
     pub manifest: Manifest,
@@ -25,10 +25,10 @@ pub struct Plan {
     pub folder: PathBuf,
     /// `<folder>/<name><exe suffix>`.
     pub executable: PathBuf,
-    /// What `cargo build --release` is given: the player with `windowed`, or
-    /// the game's own target.
+    /// What `cargo build --profile dist` is given: the player with
+    /// `windowed`, or the game's own target.
     pub cargo_args: Vec<String>,
-    /// Where that build leaves the executable, under `target/release`.
+    /// Where that build leaves the executable, under `target/dist`.
     pub built: PathBuf,
 }
 
@@ -80,22 +80,16 @@ pub fn plan(manifest_path: &Path, out: &Path) -> Result<Plan, String> {
 
 /// Builds the executable and writes the build `plan` describes.
 pub fn run(plan: &Plan, workspace: &Path) -> Result<(), String> {
-    println!("building {} (release)…", plan.built.display());
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let status = Command::new(cargo)
-        .current_dir(workspace)
-        .args(["build", "--release"])
+    let chosen = profile::chosen()?;
+    println!("building {} ({chosen} profile)…", plan.built.display());
+    let status = profile::cargo_build(workspace, chosen)
         .args(&plan.cargo_args)
         .status()
         .map_err(|e| format!("could not run cargo: {e}"))?;
     if !status.success() {
-        return Err(format!("the release build failed ({status})"));
+        return Err(format!("the {chosen} build failed ({status})"));
     }
-
-    let target = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| workspace.join("target"));
-    let built = target.join("release").join(&plan.built);
+    let built = profile::artifact_dir(workspace, chosen, None).join(&plan.built);
 
     prepare_build_dir(&plan.folder, MANIFEST_FILE).map_err(|e| e.to_string())?;
     std::fs::copy(&built, &plan.executable)

@@ -10,8 +10,11 @@ game made in chapter 3 has its own, `games/my-game/build.ron`.
 cargo xtask dist --manifest games/my-game/build.ron
 ```
 
-`dist/My Game/` holds the release binary, `build.ron` and the assets: zip
-it and ship it. On Windows the binary opens no console, and the log goes
+`dist/My Game/` holds the binary, `build.ron` and the assets: zip it and
+ship it. The binary is built with the `dist` profile — release with fat
+LTO and one codegen unit, smaller and faster than `--release` for a link
+of a few minutes — so run `cargo run --release` while you work and `dist`
+when you ship. On Windows the binary opens no console, and the log goes
 to `log.txt` beside it.
 
 ## The web
@@ -47,7 +50,7 @@ test -f "target/guide-dist/My 3D Game-web/game.pak"
 
 A networked game whose `build.ron` names its dedicated server — `game:
 (package: "courtyard", server: "courtyard-server")` — ships the server
-too, built in release into `dist/<name>-server/` beside the game's
-folder with its own copy of the assets, natively and with `--web` alike:
-a browser cannot host, so a web build's players join a server like that
-one over WebSocket (chapter 8, *Trying it*).
+too, built with the same profile into `dist/<name>-server/` beside the
+game's folder with its own copy of the assets, natively and with `--web`
+alike: a browser cannot host, so a web build's players join a server like
+that one over WebSocket (chapter 8, *Trying it*).

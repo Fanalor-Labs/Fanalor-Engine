@@ -21,6 +21,7 @@ use fanalor_player::PACK_FILE;
 
 use crate::dist::Plan;
 use crate::files::prepare_build_dir;
+use crate::profile;
 
 /// The page every web build ships; its `<title>` becomes the game's name.
 const PAGE: &str = include_str!("../../fanalor-player/web/index.html");
@@ -37,9 +38,10 @@ const TARGET: &str = "wasm32-unknown-unknown";
 pub struct WebPlan {
     /// `<out>/<name>-web`.
     pub folder: PathBuf,
-    /// What `cargo build --release --target wasm32-unknown-unknown` is given.
+    /// What `cargo build --profile dist --target wasm32-unknown-unknown` is
+    /// given.
     pub cargo_args: Vec<String>,
-    /// The built `.wasm`, under `target/wasm32-unknown-unknown/release`.
+    /// The built `.wasm`, under `target/wasm32-unknown-unknown/dist`.
     pub wasm: PathBuf,
 }
 
@@ -81,12 +83,14 @@ pub fn run(plan: &Plan, web: &WebPlan, workspace: &Path) -> Result<(), String> {
     // Before the long build: a missing or mismatched CLI is the one failure
     // that is cheap to report first.
     check_wasm_bindgen(workspace)?;
+    let chosen = profile::chosen()?;
 
-    println!("building {} for the web (release)…", web.wasm.display());
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
-    let status = Command::new(cargo)
-        .current_dir(workspace)
-        .args(["build", "--release", "--target", TARGET])
+    println!(
+        "building {} for the web ({chosen} profile)…",
+        web.wasm.display()
+    );
+    let status = profile::cargo_build(workspace, chosen)
+        .args(["--target", TARGET])
         .args(&web.cargo_args)
         .status()
         .map_err(|e| format!("could not run cargo: {e}"))?;
@@ -96,10 +100,7 @@ pub fn run(plan: &Plan, web: &WebPlan, workspace: &Path) -> Result<(), String> {
              `rustup target add {TARGET}`"
         ));
     }
-    let target = std::env::var_os("CARGO_TARGET_DIR")
-        .map(PathBuf::from)
-        .unwrap_or_else(|| workspace.join("target"));
-    let built = target.join(TARGET).join("release").join(&web.wasm);
+    let built = profile::artifact_dir(workspace, chosen, Some(TARGET)).join(&web.wasm);
 
     // A web build's mark is its pack, as a native one's is its manifest.
     prepare_build_dir(&web.folder, PACK_FILE).map_err(|e| e.to_string())?;

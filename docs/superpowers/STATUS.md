@@ -42,7 +42,8 @@ Not specified yet: write its spec first, as for every release (below).
     hierarchy's Create ▸ 3D.
   - Debug builds log egui's "widget rect changed id between passes" as
     hierarchy rows reorder during play.
-- **The release profile**, if the user decides (the open question below).
+- **The release profile**: decided — shipped builds use a `dist` profile
+  (fat LTO, one codegen unit), `--release` keeps the defaults (d154).
 
 ## Open questions for the user
 
@@ -50,12 +51,12 @@ Not specified yet: write its spec first, as for every release (below).
   `docs/WEB.md` recorded; stages 149–161 grew the sandbox build +10.7 %
   raw and +10.9 % gzipped since stage 148 (22 066 449 / 6 556 065 bytes
   at 162). `docs/WEB.md` records the new size. Accept it, or set a budget.
-- **`codegen-units = 1` or LTO** in the workspace `[profile.release]`.
-  Either would cut some of the wasm size and steady the benchmarks that
-  move with code layout (`replication3d/encode-diff-postcard` moved
-  25–37 % when courtyard was linked into `fanalor-bench`, now at a 40 %
-  threshold, d150; stage 155 saw a 51 % move from a CGU split); release
-  builds get slower.
+- **`codegen-units = 1` or LTO** — answered (d154): fat LTO with one
+  codegen unit in a `dist` profile, which `cargo xtask dist` builds with
+  (wasm −7.4 % gzipped, the player −16.5 % stripped, about 7 % faster);
+  `[profile.release]` and the benchmarks keep the defaults, and the 40 %
+  threshold stays, since the suite's noise did not go (d150, "The release
+  profile, measured").
 
 ## After 0.5.1: the plan the user agreed
 

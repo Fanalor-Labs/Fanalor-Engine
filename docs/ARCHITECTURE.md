@@ -402,6 +402,7 @@ its line here, in order.
 - [A big world is regions streamed around anchors, loaded over frames within a budget](decisions/d151-a-big-world-is-regions-streamed-around-anchors.md)
 - [Sprites are drawn as instanced quads, and every speed-up is a measured one](decisions/d152-sprites-are-drawn-as-instanced-quads-and-every.md)
 - [A hardware pass: what Windows and a real GPU found](decisions/d153-a-hardware-pass-what-windows-and-a-real-gpu.md)
+- [Shipped builds use a `dist` profile, and `--release` keeps the defaults](decisions/d154-shipped-builds-use-a-dist-profile-and-release.md)
 
 ### API notes
 
