@@ -111,6 +111,49 @@ open on a scene, edit it through `editor_*` — a file written underneath it
 would be overwritten by the editor's next save. No editor listening is an
 answer that says how to start one.
 
+## The bridge on its own
+
+The `editor_*` tools are a front for the editor bridge, which a script or
+a test can speak directly: one JSON object a line over TCP on
+`127.0.0.1`, at the port `--bridge` was given (47810 by default). A
+request carries an `id` and a `command` tagged by `op`; the answer carries
+the same `id` and either `ok` or `error`:
+
+```json
+{"id": 1, "command": {"op": "instantiate", "path": "models/crate.glb", "at": [1, 0, -2]}}
+{"id": 1, "ok": {"root": "…", "entities": 3, "path": "models/crate.glb"}}
+```
+
+A connection's requests are applied one at a time, in order, each in an
+editor frame, so an edit lands in the undo history as the person's do. In
+Rust, `fanalor_bridge::BridgeClient` sends a `fanalor_bridge::Command` and
+waits for its answer; the editor's `tests/place3d.rs` replays 0.5's 3D
+script that way (open, place a model, move it, play, stop, undo, cut a
+prefab and instance it back).
+
+The tools above send `status`, `read`, `spawn`, `delete`, `reparent`,
+`rename`, `component_set`, `component_remove`, `instantiate`, `select`,
+`undo`, `redo`, `save`, `open`, `new`, `play`, `pause`, `step`, `stop`,
+`input`, `profile`, `view_camera_3d` and `screenshot`. The bridge also
+takes what no tool sends yet:
+
+| `op` | What it does |
+| --- | --- |
+| `drag` | What a gizmo drag of `entity` with `tool` (`move`, `rotate`, `scale`) from `from` to `to` does, snapped as the viewport's would be, one undo entry: `[x, y]` points for a 2D entity, `[x, y, z]` for a 3D one, by the handle `axis` names (`x`, `y`, `z`, `xy`, `yz`, `xz`, `view`) in `space` `global` or `local` |
+| `camera_inset` | The selected `Camera3D`'s picture, as the 3D view's inset shows it, as PNG |
+| `snap` | The grid and snapping: `enabled`, `step`, `angle`, `scale` set when given, all answered |
+| `prefab_create` | `entity` and everything under it written to the asset browser's folder as a prefab, and made an instance of it, as **Create prefab from selection** does; answers the new file's path |
+| `prefab_open` / `prefab_close` | A prefab opened on its own (by `path`, or the instance `entity` is part of) and back, as prefab mode does |
+| `prefab_variant` | A variant of the prefab at `path` written beside it |
+| `console` | The Console's lines at `level` or louder holding `filter`, the `last` few |
+| `settings` | A project settings file — `input`, `layers`, `buses`, `render` or `build` — read, or with `text` checked and saved |
+| `hierarchy_search` / `asset_search` | The hierarchy's or the asset browser's search box, and what it matches |
+| `net_play` | Network play: the clients Play starts, the link's latency, jitter, loss and bandwidth, live; answers each end's replicated entities, of each dimension too |
+| `pack_atlas`, `atlas_open`, `atlas_read`, `atlas_slice`, `atlas_region`, `atlas_undo`, `atlas_redo`, `atlas_save` | The asset browser's **Pack into atlas** and the Atlas Editor |
+| `tile_pick`, `tile_stamp`, `tile_paint`, `tile_read` | The Tile Palette and a paint stroke on a tilemap layer |
+
+Each command's fields are documented on `fanalor_bridge::Command`.
+
 ## Safety
 
 Local only: stdio to the client that started it; the editor bridge is off

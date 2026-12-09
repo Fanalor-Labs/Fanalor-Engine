@@ -44,3 +44,10 @@ cargo xtask dist --web --manifest games/my-3d-game/build.ron --out target/guide-
 test -f "target/guide-dist/My 3D Game-web/game_bg.wasm"
 test -f "target/guide-dist/My 3D Game-web/game.pak"
 ```
+
+A networked game whose `build.ron` names its dedicated server — `game:
+(package: "courtyard", server: "courtyard-server")` — ships the server
+too, built in release into `dist/<name>-server/` beside the game's
+folder with its own copy of the assets, natively and with `--web` alike:
+a browser cannot host, so a web build's players join a server like that
+one over WebSocket (chapter 8, *Trying it*).
