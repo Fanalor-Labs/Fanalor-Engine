@@ -17,7 +17,9 @@
 # Launchpad, which keeps every build's. The runner installs amd64v3 builds
 # where the archive has them; the package whose symbols carry the
 # installed driver's build ID is the one used. Other libraries' frames
-# are named through debuginfod.
+# are named through debuginfod. Where no package matches (or Launchpad is
+# down), `info sharedlibrary` prints each library's load address, so an
+# unnamed frame's offset into libvulkan_lvp.so can be named later, offline.
 
 set -uo pipefail
 dir=${1:?usage: backtraces.sh DIR}
@@ -70,7 +72,7 @@ for core in "${cores[@]}"; do
   # symbols through debuginfod ends with the step instead of the job.
   timeout 1200 gdb -batch -iex "set auto-load off" -iex "set debuginfod enabled on" \
     -iex "set debug-file-directory $debug_dirs" \
-    -ex "info threads" -ex "thread apply all bt" "$exe" "$core" \
+    -ex "info threads" -ex "thread apply all bt" -ex "info sharedlibrary" "$exe" "$core" \
     || echo "::warning::gdb on $core stopped: exit $?"
   echo "::endgroup::"
 done
