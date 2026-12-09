@@ -18,8 +18,13 @@ const HEIGHT: u32 = 36;
 fn a_failed_test_leaves_its_two_shots_and_names_its_adapter() {
     let root = fanalor_testkit::scratch_root();
     let folder = root.join("forced");
+    // The forced failure is the test's intent: the panic's message and
+    // the witness's report stay off a passing run's output (the report is
+    // read back from its folder below).
+    let hook = std::panic::take_hook();
+    std::panic::set_hook(Box::new(|_| {}));
     let ran = std::panic::catch_unwind(AssertUnwindSafe(|| {
-        let mut witness = session::Witness::in_root("forced", &root);
+        let mut witness = session::Witness::silent_in("forced", &root);
         let mut session = session::open(session::app(), WIDTH, HEIGHT);
         session.step(1, session::FRAME);
         if session::screenshot(&mut session, &mut witness, "first", WIDTH, HEIGHT).is_none() {
@@ -29,6 +34,7 @@ fn a_failed_test_leaves_its_two_shots_and_names_its_adapter() {
         session::screenshot(&mut session, &mut witness, "later", WIDTH, HEIGHT);
         panic!("a failure forced to test the witness (expected)");
     }));
+    std::panic::set_hook(hook);
     if ran.is_ok() {
         // Skipped: no GPU adapter, said by `session::screenshot`.
         return;

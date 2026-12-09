@@ -20,22 +20,31 @@ pub struct Witness {
     folder: PathBuf,
     evidence: Evidence,
     logs: LogCapture,
+    /// Whether a failure's report is printed as well as written.
+    printed: bool,
 }
 
 impl Witness {
     /// A witness for the test called `test`, writing into its folder under
     /// the artifacts root.
     pub fn new(test: &str) -> Self {
-        Self::in_root(test, &fanalor_testkit::artifacts_root())
+        Self::with(test, &fanalor_testkit::artifacts_root(), true)
     }
 
-    /// [`new`](Self::new), writing under `root` instead.
-    pub fn in_root(test: &str, root: &Path) -> Self {
+    /// A witness writing under `root` and printing nothing: for the
+    /// witness's own test, whose failure is meant and reads its report
+    /// back from the folder.
+    pub fn silent_in(test: &str, root: &Path) -> Self {
+        Self::with(test, root, false)
+    }
+
+    fn with(test: &str, root: &Path, printed: bool) -> Self {
         logging::init_captured();
         Self {
             folder: root.join(test),
             evidence: Evidence::new(),
             logs: logging::capture(),
+            printed,
         }
     }
 
@@ -74,6 +83,9 @@ impl Drop for Witness {
             lines.insert(0, format!("({missed} earlier lines fell out of the ring)"));
         }
         let report = self.evidence.write(&self.folder, &lines);
+        if !self.printed {
+            return;
+        }
         eprintln!(
             "--- what the failed test saw ({}) ---\n{}--- end ---",
             self.folder.display(),
