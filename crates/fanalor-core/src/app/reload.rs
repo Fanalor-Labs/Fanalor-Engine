@@ -148,9 +148,11 @@ impl App {
                 if let Some(images) = self.world3d.reload_model(
                     &path,
                     materials,
-                    textures,
-                    device,
-                    renderer.context().queue(),
+                    Some(fanalor_assets::ImageSink {
+                        textures: &mut *textures,
+                        device,
+                        queue: renderer.context().queue(),
+                    }),
                 ) {
                     // Each embedded image's view was swapped like a
                     // texture's: a thumbnail of it must follow.

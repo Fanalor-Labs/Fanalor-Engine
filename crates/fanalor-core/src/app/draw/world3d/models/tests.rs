@@ -1,3 +1,4 @@
+use fanalor_assets::Textures;
 use fanalor_ecs::World;
 use fanalor_render::Renderer;
 use fanalor_scene::MeshInstance3D;
@@ -34,7 +35,15 @@ fn a_scene_change_lets_go_of_models_no_instance_names() {
         world.insert(entity, MeshInstance3D::new(MeshPath::File(part)));
         instances.push(entity);
     }
-    world3d.resolve_models(&world, &mut materials, &mut textures, &device, &queue);
+    world3d.resolve_models(
+        &world,
+        &mut materials,
+        Some(ImageSink {
+            textures: &mut textures,
+            device: &device,
+            queue: &queue,
+        }),
+    );
     assert!(world3d.has_model(&kept) && world3d.has_model(&gone));
     let gone_part = AssetPath::new("models/gone.gltf#Mesh0/Primitive0").expect("valid");
     let meshes = world3d.meshes.as_mut().expect("made");
@@ -62,6 +71,14 @@ fn a_scene_change_lets_go_of_models_no_instance_names() {
             AssetPath::new("models/gone.gltf#Mesh0/Primitive0").expect("valid"),
         )),
     );
-    world3d.resolve_models(&world, &mut materials, &mut textures, &device, &queue);
+    world3d.resolve_models(
+        &world,
+        &mut materials,
+        Some(ImageSink {
+            textures: &mut textures,
+            device: &device,
+            queue: &queue,
+        }),
+    );
     assert!(world3d.has_model(&gone));
 }

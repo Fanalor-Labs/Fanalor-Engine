@@ -160,9 +160,11 @@ fn thumbnails_are_spread_over_frames_and_let_their_models_go() {
     let mut sinks = ModelSinks {
         meshes: &mut stores.meshes,
         materials: &mut stores.materials,
-        textures: &mut stores.textures,
-        device: renderer.context().device(),
-        queue: renderer.context().queue(),
+        images: Some(ImageSink {
+            textures: &mut stores.textures,
+            device: renderer.context().device(),
+            queue: renderer.context().queue(),
+        }),
     };
     stores.models.load(&models[0], &mut sinks);
     previews.file_changed(&models[0]);

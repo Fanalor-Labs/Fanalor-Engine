@@ -12,6 +12,7 @@ mod animation_label;
 mod animations;
 mod asset;
 mod beside;
+mod images;
 mod import;
 mod install;
 mod label;
@@ -28,7 +29,7 @@ use fanalor_gltf::Limits;
 
 pub use animation_label::AnimationLabel;
 pub use animations::{read_animations, AnimationsRead};
-pub use asset::{ModelAsset, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks};
+pub use asset::{ImageSink, ModelAsset, ModelMaterial, ModelMesh, ModelPrimitive, ModelSinks};
 pub use import::{ModelColliders, ModelImport, MAX_IMPORT_BYTES};
 pub use label::ModelLabel;
 pub use outline::read_outline;
@@ -60,6 +61,9 @@ pub struct Models {
     new_dependencies: Vec<AssetPath>,
     /// Each model's warnings already said: a reload says only new ones.
     warned: HashMap<AssetPath, HashSet<String>>,
+    /// The models loaded without a device whose images wait for one
+    /// ([`install_images`](Self::install_images)).
+    awaiting_images: HashSet<AssetPath>,
 }
 
 impl Models {
@@ -74,6 +78,7 @@ impl Models {
             dependencies: HashMap::new(),
             new_dependencies: Vec::new(),
             warned: HashMap::new(),
+            awaiting_images: HashSet::new(),
         }
     }
 
@@ -222,6 +227,7 @@ impl Models {
         }
         self.dependencies.remove(path);
         self.warned.remove(path);
+        self.awaiting_images.remove(path);
         true
     }
 
@@ -229,6 +235,12 @@ impl Models {
     /// buffers, read or missing — or none when it is not loaded.
     pub fn dependencies_of(&self, path: &AssetPath) -> &[AssetPath] {
         self.dependencies.get(path).map_or(&[], Vec::as_slice)
+    }
+
+    /// Whether the model loaded from `path` has images that wait for a
+    /// device: it was loaded with no [`ModelSinks::images`].
+    pub fn awaits_images(&self, path: &AssetPath) -> bool {
+        self.awaiting_images.contains(path)
     }
 
     /// The path of every model loaded, refused ones included.

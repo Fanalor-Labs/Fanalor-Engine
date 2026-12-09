@@ -1,6 +1,8 @@
 //! The assets a draw reads looked up first: materials, and the icons rich
 //! texts name.
 
+use fanalor_assets::ImageSink;
+
 use super::super::App;
 
 impl App {
@@ -49,13 +51,13 @@ impl App {
             self.textures.as_mut(),
             self.renderer.as_ref(),
         ) {
-            self.world3d.resolve_models(
-                &self.world,
-                materials,
+            let images = ImageSink {
                 textures,
-                renderer.context().device(),
-                renderer.context().queue(),
-            );
+                device: renderer.context().device(),
+                queue: renderer.context().queue(),
+            };
+            self.world3d
+                .resolve_models(&self.world, materials, Some(images));
         }
     }
 

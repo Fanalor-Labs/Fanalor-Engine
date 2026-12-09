@@ -11,11 +11,10 @@
 use std::collections::HashSet;
 
 use fanalor_assets::{
-    AssetPath, Handle, Materials, MeshPath, Meshes, ModelLabel, ModelSinks, Models, Textures,
+    AssetPath, Handle, ImageSink, Materials, MeshPath, Meshes, ModelLabel, ModelSinks, Models,
 };
 use fanalor_ecs::World;
 use fanalor_render::texture::Texture;
-use fanalor_render::wgpu;
 use fanalor_scene::{Collider3D, ColliderShape3D, MeshInstance3D};
 
 use super::World3D;
@@ -38,22 +37,35 @@ impl World3D {
     /// so its primitives are in the meshes and its materials and images in
     /// their stores before the surfaces are resolved and the frame culls —
     /// and before a 3D step builds the colliders.
+    ///
+    /// With no `images` (no device: a headless server) only the models a
+    /// mesh collider names load, their triangles and materials without
+    /// their images; nothing draws there. With them, the images of every
+    /// model loaded without them go in first ([`Models::install_images`]),
+    /// leaving its meshes, and so its colliders, as they were.
     pub fn resolve_models(
         &mut self,
         world: &World,
         materials: &mut Materials,
-        textures: &mut Textures,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        mut images: Option<ImageSink<'_>>,
     ) {
-        if world.components::<MeshInstance3D>().is_none()
+        if let (Some(models), Some(sink)) = (self.models.models.as_mut(), images.as_mut()) {
+            models.install_images(sink);
+        }
+        let drawn = images.is_some();
+        if (!drawn || world.components::<MeshInstance3D>().is_none())
             && world.components::<Collider3D>().is_none()
         {
             return;
         }
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         let scene = &mut self.models;
-        for path in named(world) {
+        let paths: Box<dyn Iterator<Item = &AssetPath>> = if drawn {
+            Box::new(named(world))
+        } else {
+            Box::new(collided(world))
+        };
+        for path in paths {
             if scene.seen.contains(path) {
                 continue;
             }
@@ -64,9 +76,11 @@ impl World3D {
             let mut sinks = ModelSinks {
                 meshes: &mut *meshes,
                 materials: &mut *materials,
-                textures: &mut *textures,
-                device,
-                queue,
+                images: images.as_mut().map(|sink| ImageSink {
+                    textures: &mut *sink.textures,
+                    device: sink.device,
+                    queue: sink.queue,
+                }),
             };
             models.load_part(path, &mut sinks);
         }
@@ -74,14 +88,14 @@ impl World3D {
 
     /// Reloads every loaded model `path` is the file or a buffer of:
     /// `None` when it is no model's, else the textures of every model it
-    /// is — each `#ImageN` handle, whose pixels may be new.
+    /// is — each `#ImageN` handle, whose pixels may be new. With no
+    /// `images` (no device) its triangles and materials are read again
+    /// and its images wait, as at its load.
     pub fn reload_model(
         &mut self,
         path: &AssetPath,
         materials: &mut Materials,
-        textures: &mut Textures,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
+        images: Option<ImageSink<'_>>,
     ) -> Option<Vec<Handle<Texture>>> {
         let (Some(models), Some(meshes)) = (self.models.models.as_mut(), self.meshes.as_mut())
         else {
@@ -90,9 +104,7 @@ impl World3D {
         let mut sinks = ModelSinks {
             meshes,
             materials,
-            textures,
-            device,
-            queue,
+            images,
         };
         let reloaded = models.reload(path, &mut sinks);
         if reloaded.is_empty() {
@@ -161,13 +173,18 @@ fn named(world: &World) -> impl Iterator<Item = &AssetPath> {
             .into_iter()
             .chain(instance.material.as_ref())
     });
-    let colliders = world
+    instances.chain(collided(world))
+}
+
+/// Every file path the world's mesh colliders name: the models a world
+/// that draws nothing still needs.
+fn collided(world: &World) -> impl Iterator<Item = &AssetPath> {
+    world
         .query::<Collider3D>()
         .filter_map(|(_, collider)| match &collider.shape {
             ColliderShape3D::Mesh { mesh, .. } => file(mesh),
             _ => None,
-        });
-    instances.chain(colliders)
+        })
 }
 
 /// The file `mesh` names, if it names one.
