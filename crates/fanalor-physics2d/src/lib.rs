@@ -74,23 +74,23 @@ pub use world::PhysicsWorld2D;
 mod renamed {
     #![allow(missing_docs)]
 
-    #[deprecated(since = "0.5.0", note = "renamed `CollisionEvent2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `CollisionEvent2D`; removed in 0.6")]
     pub type CollisionEvent = crate::CollisionEvent2D;
-    #[deprecated(since = "0.5.0", note = "renamed `Contact2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `Contact2D`; removed in 0.6")]
     pub type Contact = crate::Contact2D;
-    #[deprecated(since = "0.5.0", note = "renamed `JointBroken2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `JointBroken2D`; removed in 0.6")]
     pub type JointBroken = crate::JointBroken2D;
-    #[deprecated(since = "0.5.0", note = "renamed `PhysicsWorld2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `PhysicsWorld2D`; removed in 0.6")]
     pub type PhysicsWorld = crate::PhysicsWorld2D;
-    #[deprecated(since = "0.5.0", note = "renamed `PoseHistory2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `PoseHistory2D`; removed in 0.6")]
     pub type PoseHistory = crate::PoseHistory2D;
-    #[deprecated(since = "0.5.0", note = "renamed `RayHit2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `RayHit2D`; removed in 0.6")]
     pub type RayHit = crate::RayHit2D;
-    #[deprecated(since = "0.5.0", note = "renamed `Rewound2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `Rewound2D`; removed in 0.6")]
     pub type Rewound<'w> = crate::Rewound2D<'w>;
-    #[deprecated(since = "0.5.0", note = "renamed `ShapeHit2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `ShapeHit2D`; removed in 0.6")]
     pub type ShapeHit = crate::ShapeHit2D;
-    #[deprecated(since = "0.5.0", note = "renamed `Slide2D`")]
+    #[deprecated(since = "0.5.0", note = "renamed `Slide2D`; removed in 0.6")]
     pub type Slide = crate::Slide2D;
 }
 #[allow(deprecated)]
