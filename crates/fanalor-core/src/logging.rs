@@ -1,9 +1,9 @@
 //! Where a game's log goes.
 //!
 //! To the terminal or a file through `env_logger` natively, to the browser's
-//! console on the web — and, whatever else, into a ring of recent lines a
-//! caller can read back ([`capture`]): what a headless run hands a tool as
-//! "what the engine said while it ran".
+//! console on the web, or nowhere ([`init_captured`]) — and, whatever else,
+//! into a ring of recent lines a caller can read back ([`capture`]): what a
+//! headless run hands a tool as "what the engine said while it ran".
 
 mod capture;
 #[cfg(not(target_arch = "wasm32"))]
@@ -40,6 +40,21 @@ pub fn init(to_file: bool) {
     // A second call — a test harness, a game that also initialises — keeps
     // the first logger rather than panicking.
     // Through the ring as well: `capture` reads what passed.
+    if log::set_boxed_logger(Box::new(capture::Tee::new(logger))).is_ok() {
+        log::set_max_level(level);
+    }
+}
+
+/// Starts the logger capturing only: every line at `info` (or `RUST_LOG`)
+/// goes into the ring [`capture`] reads, none to the terminal or a file.
+///
+/// For a test that shows what the engine said only when it fails — a
+/// passing run stays quiet, a failing one prints the lines it captured
+/// (the GPU tests' witness, stage 164). As with [`init`], whichever logger
+/// is installed first stays.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn init_captured() {
+    let (logger, level) = native::silent_logger();
     if log::set_boxed_logger(Box::new(capture::Tee::new(logger))).is_ok() {
         log::set_max_level(level);
     }

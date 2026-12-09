@@ -51,6 +51,9 @@ tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std"]
 schemars = "1.2.3"
 serde_json = "1.0.154"
 base64 = "0.23.1"
+# `cargo xtask web-size`: the web build's wasm measured as a host sends it,
+# gzipped (stage 164). Already in the tree through `png`.
+flate2 = "1.1.9"
 # glTF 2.0 documents, parsed from bytes the asset funnel read: no `import`
 # (it reads the file system, decodes images with its own `image` and an old
 # base64), and no `utils` (its accessor reader does unchecked arithmetic), so

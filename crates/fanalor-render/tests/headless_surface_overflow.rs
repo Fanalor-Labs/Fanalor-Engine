@@ -112,6 +112,7 @@ fn a_mirror_rim_lit_from_behind_stays_finite_through_bloom_and_every_curve() {
             .render_3d_into(&target, &scene, &look, Layer::EMPTY);
         let pixels: Vec<[u8; 4]> =
             read_rgba8(&gpu.device, &gpu.queue, target.texture(), size, size)
+                .expect("the GPU hands the copy back")
                 .as_chunks::<4>()
                 .0
                 .to_vec();

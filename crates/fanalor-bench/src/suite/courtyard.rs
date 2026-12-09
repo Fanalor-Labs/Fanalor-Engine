@@ -149,5 +149,13 @@ mod tests {
             drawing_failed(ScreenshotError::Write("disk full".to_owned())),
             Outcome::Failed(_)
         ));
+        // A frame the GPU never handed back is a failure, not a skip and
+        // not a black frame timed as if drawn.
+        assert!(matches!(
+            drawing_failed(ScreenshotError::Readback(
+                fanalor_render::ReadbackError::NotMapped
+            )),
+            Outcome::Failed(_)
+        ));
     }
 }

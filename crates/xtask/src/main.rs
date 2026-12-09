@@ -17,6 +17,7 @@ mod packaging;
 mod profile;
 mod server;
 mod web;
+mod web_size;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -72,7 +73,12 @@ Tasks:
         With --compare, compare it with an earlier run (several files:
         the best of them) and fail if a benchmark slowed past its
         threshold, or past P percent for all of them. --runs keeps the
-        best of N runs; --quick only checks that the suite runs";
+        best of N runs; --quick only checks that the suite runs
+  web-size --budget FILE WASM
+        Gzip WASM at level 9 and fail if it is larger than the number of
+        bytes FILE holds, naming both. CI holds the sandbox player's
+        release wasm to crates/fanalor-player/web/size-budget.txt
+        (docs/WEB.md, \"The size budget\")";
 
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
@@ -84,6 +90,7 @@ fn main() -> ExitCode {
         Some("guide") => guide::run(&workspace_root()),
         Some("migrate") => migrate::run(args, &workspace_root()),
         Some("bench") => bench::run(args, &workspace_root()),
+        Some("web-size") => web_size::run(args),
         Some("-h" | "--help") | None => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

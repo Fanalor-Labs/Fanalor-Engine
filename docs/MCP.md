@@ -152,6 +152,10 @@ takes what no tool sends yet:
 | `pack_atlas`, `atlas_open`, `atlas_read`, `atlas_slice`, `atlas_region`, `atlas_undo`, `atlas_redo`, `atlas_save` | The asset browser's **Pack into atlas** and the Atlas Editor |
 | `tile_pick`, `tile_stamp`, `tile_paint`, `tile_read` | The Tile Palette and a paint stroke on a tilemap layer |
 
+A picture the GPU does not hand back — `screenshot`, `camera_inset`,
+`run_scene`'s screenshot — answers an error saying why, never a black
+image (stage 164).
+
 Each command's fields are documented on `fanalor_bridge::Command`.
 
 ## Safety

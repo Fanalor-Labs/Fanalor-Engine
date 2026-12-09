@@ -288,3 +288,27 @@ node crates/fanalor-player/web/test/arena.mjs         # the arena's web build jo
 
 Each builds through `cargo xtask dist --web` into `target/`, serves it and
 drives it headless; `--skip-build` reuses the last build.
+
+## The size budget
+
+CI holds the sandbox player's wasm to a size kept in the tree,
+`crates/fanalor-player/web/size-budget.txt`: the `release` build of
+`build.ron` (the web job sets `FANALOR_DIST_PROFILE=release`), compressed
+at gzip's level 9, as a host serving it gzipped sends it. Past it the web
+job fails, naming the size, the budget and how far over. Stage 164 set it
+at 6 863 507 bytes, 5 % above the 6 536 673 measured then (22 061 677 raw);
+the check's encoder is `flate2`'s, which comes out 0.2 % under `gzip -9`.
+The same check by hand, after a build:
+
+```sh
+FANALOR_DIST_PROFILE=release cargo xtask dist --web --out target/web-test
+cargo xtask web-size --budget crates/fanalor-player/web/size-budget.txt target/web-test/*-web/game_bg.wasm
+```
+
+**Raising it on purpose**: a change that is worth the bytes edits the
+number in the budget file, in the same pull request, and says in its
+commit what grew and why — the size the job printed, the new budget (the
+new size plus 5 % keeps the same room). A growth nobody meant shows up as
+the job failing instead. A `dist` build (what `cargo xtask dist` ships)
+is smaller than the `release` one the job measures, so it fits whenever
+the job passes.

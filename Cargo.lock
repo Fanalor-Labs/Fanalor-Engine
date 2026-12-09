@@ -5346,6 +5346,7 @@ dependencies = [
  "fanalor-player",
  "fanalor-scene",
  "fanalor-testkit",
+ "flate2",
  "ron",
  "serde",
 ]

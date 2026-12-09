@@ -20,7 +20,8 @@ impl Headless {
     /// The first call makes a device (a software one in CI) and uploads the
     /// world's textures; later calls reuse them, resizing the targets if the
     /// size changed. [`ScreenshotError::NoDevice`] where there is no adapter
-    /// at all.
+    /// at all, [`ScreenshotError::Readback`] where the GPU never handed the
+    /// picture back.
     pub fn screenshot(&mut self, width: u32, height: u32) -> Result<Screenshot, ScreenshotError> {
         let (width, height) = (width.max(1), height.max(1));
         self.ensure_renderer(width, height)?;
@@ -101,7 +102,8 @@ impl Headless {
                 scale: 1.0,
             }
             .draw(&frame, plan, Some(&*graded), (width, height));
-            let rgba = fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height);
+            let rgba =
+                fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height)?;
             return Ok(Screenshot {
                 width,
                 height,
@@ -141,7 +143,8 @@ impl Headless {
                     draws: &hud_draws,
                 },
             );
-            let rgba = fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height);
+            let rgba =
+                fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height)?;
             return Ok(Screenshot {
                 width,
                 height,
@@ -167,7 +170,7 @@ impl Headless {
             scale: 1.0,
         }
         .into_targets(target, graded);
-        let rgba = fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height);
+        let rgba = fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height)?;
         Ok(Screenshot {
             width,
             height,

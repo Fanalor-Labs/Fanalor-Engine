@@ -10,10 +10,14 @@
 //! is installed, so there it skips; a step of its own after the install
 //! runs it again with the variable set, where it must draw.
 //!
-//! `FANALOR_BLESS=1` writes the reference instead of comparing; a failed
-//! comparison writes what was drawn into the system's temp dir, to look at.
+//! `FANALOR_BLESS=1` writes the reference instead of comparing. A failure
+//! prints the adapter and the log, and writes what was drawn beside the
+//! reference, both as PNGs, into the test's folder under
+//! `FANALOR_TEST_ARTIFACTS` (`support/witness.rs`), to look at.
 
 use std::path::Path;
+
+use fanalor_core::Screenshot;
 
 #[path = "support/session.rs"]
 mod session;
@@ -29,17 +33,20 @@ const CHANNEL: u8 = 48;
 
 #[test]
 fn the_first_frame_matches_its_reference() {
+    let mut witness = session::Witness::new("screenshot");
     let mut session = session::open(session::app(), WIDTH, HEIGHT);
     session.step(1, session::FRAME);
-    let Some(shot) = session::screenshot(&mut session, WIDTH, HEIGHT) else {
+    let Some(shot) = session::screenshot(&mut session, &mut witness, "drawn", WIDTH, HEIGHT) else {
         return;
     };
-    matches_reference(REFERENCE, &shot.rgba, WIDTH, HEIGHT);
+    matches_reference(&mut witness, REFERENCE, &shot);
 }
 
-/// Compares `rgba` with `tests/references/<name>.png`, or writes it there
-/// under `FANALOR_BLESS=1`.
-fn matches_reference(name: &str, rgba: &[u8], width: u32, height: u32) {
+/// Compares `shot` with `tests/references/<name>.png`, or writes it there
+/// under `FANALOR_BLESS=1`. The reference is kept by `witness` beside what
+/// was drawn.
+fn matches_reference(witness: &mut session::Witness, name: &str, shot: &Screenshot) {
+    let (rgba, width, height) = (&shot.rgba, shot.width, shot.height);
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("tests/references")
         .join(format!("{name}.png"));
@@ -56,6 +63,14 @@ fn matches_reference(name: &str, rgba: &[u8], width: u32, height: u32) {
             )
         })
         .to_rgba8();
+    witness.keep(
+        "reference",
+        &Screenshot {
+            width: reference.width(),
+            height: reference.height(),
+            rgba: reference.as_raw().clone(),
+        },
+    );
     assert_eq!(
         (reference.width(), reference.height()),
         (width, height),
@@ -73,16 +88,13 @@ fn matches_reference(name: &str, rgba: &[u8], width: u32, height: u32) {
         .count();
     let share = differing as f32 / (width * height) as f32;
     eprintln!("{name}: {differing} pixels ({:.3}%) differ", share * 100.0);
-    if share > TOLERATED {
-        let actual = std::env::temp_dir().join(format!("courtyard-{name}.actual.png"));
-        save(&actual, rgba, width, height);
-        panic!(
-            "{name}: {differing} pixels ({:.2}%) differ from {}; drawn: {}",
-            share * 100.0,
-            path.display(),
-            actual.display()
-        );
-    }
+    assert!(
+        share <= TOLERATED,
+        "{name}: {differing} pixels ({:.2}%) differ from {}; drawn and reference: {}",
+        share * 100.0,
+        path.display(),
+        witness.folder().display()
+    );
 }
 
 fn save(path: &Path, rgba: &[u8], width: u32, height: u32) {

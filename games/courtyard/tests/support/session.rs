@@ -1,7 +1,8 @@
 //! What the courtyard's whole-game tests share: the first scene opened
 //! headless with the game, and a frame drawn — or skipped, said on stderr,
 //! on a machine with no GPU adapter, unless `FANALOR_REQUIRE_GPU=1` asks
-//! for one, as CI's lavapipe step does.
+//! for one, as CI's lavapipe step does. Each frame drawn is shown to the
+//! test's [`Witness`], which reports it if the test fails.
 //!
 //! Each test file includes it with `#[path = "support/session.rs"]`; not
 //! every one uses every part.
@@ -15,6 +16,11 @@ use fanalor_core::{App, Headless, Screenshot, ScreenshotError, WindowConfig};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::Name;
+
+#[path = "witness.rs"]
+mod witness;
+
+pub use witness::Witness;
 
 /// Set to `1`, a machine with no GPU adapter fails a test that draws
 /// instead of skipping it.
@@ -54,9 +60,21 @@ pub fn gpu_required() -> bool {
 
 /// `session` drawn at `width` × `height`, or `None` with no GPU adapter,
 /// said — a failure instead under [`REQUIRE_GPU`]. Any other error fails.
-pub fn screenshot(session: &mut Headless, width: u32, height: u32) -> Option<Screenshot> {
-    match session.screenshot(width, height) {
-        Ok(shot) => Some(shot),
+/// The shot is kept by `witness` as `name`, with the adapter that drew it.
+pub fn screenshot(
+    session: &mut Headless,
+    witness: &mut Witness,
+    name: &str,
+    width: u32,
+    height: u32,
+) -> Option<Screenshot> {
+    let shot = session.screenshot(width, height);
+    witness.saw(session);
+    match shot {
+        Ok(shot) => {
+            witness.keep(name, &shot);
+            Some(shot)
+        }
         Err(ScreenshotError::NoDevice) => {
             assert!(
                 !gpu_required(),
@@ -65,6 +83,6 @@ pub fn screenshot(session: &mut Headless, width: u32, height: u32) -> Option<Scr
             eprintln!("no GPU adapter; skipping");
             None
         }
-        Err(e) => panic!("{e}"),
+        Err(e) => panic!("{name}: {e}"),
     }
 }

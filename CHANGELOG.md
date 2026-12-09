@@ -13,8 +13,37 @@ break the API.
   ([fanalor.dev/Fanalor-Engine/courtyard.html](https://fanalor.dev/Fanalor-Engine/courtyard.html)).
   It needs a keyboard and mouse; its networked game needs a server, so
   only the solo game is hosted.
+- **The web build has a size budget.** CI's web job holds the sandbox
+  player's `release` wasm, gzipped at level 9, to
+  `crates/fanalor-player/web/size-budget.txt` (6 863 507 bytes, today's
+  size plus 5 %) and fails past it naming both; `cargo xtask web-size
+  --budget FILE WASM` is the check, and `docs/WEB.md` says how to raise
+  it on purpose
+  (docs/decisions/164-ci-s-software-gpu-trusted-a-readback-fails.md).
+- **A failed GPU test leaves its evidence**: the courtyard's frame tests
+  print the adapter and driver that drew them and the engine's log, and
+  write their shots as PNGs under `FANALOR_TEST_ARTIFACTS`, which CI
+  uploads from a failed job. `fanalor_core::logging::init_captured` (the
+  engine's logger writing only into the ring `logging::capture` reads),
+  `Headless::adapter` and `fanalor_testkit::Evidence` are what they are
+  made of.
+- **A GPU soak workflow** (`.github/workflows/gpu-soak.yml`, by hand or on
+  a push to `ci/gpu-soak*`): the courtyard's frame tests 30 times with
+  lavapipe's defaults and 30 with `LP_NUM_THREADS=1`, every failure
+  counted. A crash in it or in the bench job is backtraced, with Mesa's
+  debug symbols when a package carrying the driver's build ID is found
+  (none was for the runner's build yet). Three soaks on Mesa 26.2.4 put
+  lavapipe's corrupted frames at 7 of 90 runs by default and 1 of 90
+  with one rasterizer thread, so CI's courtyard frame step now sets
+  `LP_NUM_THREADS=1`, a mitigation of a driver fault (decision 164).
 
 ### Changed
+- **A readback that fails is an error, not a black picture.**
+  `fanalor_render::read_rgba8` returns `Result<Vec<u8>, ReadbackError>`;
+  `Headless::screenshot` answers the new `ScreenshotError::Readback`;
+  `UiFrame::capture_viewport` returns a `Result` and
+  `capture_view_3d_inset` an `Option<Result<…>>`. Code matching
+  `ScreenshotError` exhaustively needs the new arm.
 - **`cargo xtask dist` builds with the `dist` profile**: fat LTO, one
   codegen unit. The shipped wasm is ~7 % smaller gzipped and ~7 % faster,
   the native binary ~16 % smaller; a shipped build's link takes minutes.

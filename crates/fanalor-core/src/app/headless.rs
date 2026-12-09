@@ -111,7 +111,8 @@ impl Headless {
 
     /// Every line logged since the session started, or since this was last
     /// asked — the engine's own account of what it did while it ran. Empty
-    /// unless [`crate::logging::init`] installed the logger.
+    /// unless [`crate::logging::init`] (or, natively,
+    /// `logging::init_captured`) installed the logger.
     pub fn take_logs(&mut self) -> Vec<crate::logging::LogLine> {
         self.logs.drain()
     }
@@ -265,6 +266,7 @@ impl Headless {
     }
 }
 
+mod adapter;
 mod gpu_timing;
 mod records;
 mod reload;
