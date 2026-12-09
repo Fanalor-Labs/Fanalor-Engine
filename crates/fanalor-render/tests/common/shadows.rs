@@ -129,7 +129,7 @@ pub fn shot(
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-    read_rgba8(&gpu.device, &gpu.queue, target.texture(), size, size)
+    read_rgba8(gpu.renderer.context(), target.texture(), size, size)
         .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0
@@ -181,7 +181,8 @@ pub fn shadow_layer(gpu: &Gpu, layer: u32) -> Vec<u32> {
     buffer.map_async(wgpu::MapMode::Read, .., move |result| {
         let _ = sent.send(result);
     });
-    gpu.device
+    gpu.renderer
+        .context()
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("the readback is waited for");
     mapped.recv().expect("answered").expect("mapped");

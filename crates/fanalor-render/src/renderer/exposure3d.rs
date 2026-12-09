@@ -57,9 +57,8 @@ impl Renderer {
     /// until the first copy arrives, or for an eye not exposed
     /// automatically.
     pub fn exposure_readout(&mut self, eye: u64) -> Option<f32> {
-        let (device, queue) = (self.ctx.device(), self.ctx.queue());
         let (adapted, _) = self.exposure3d.eyes.get_mut(&eye)?;
-        adapted.readout(device, queue)
+        adapted.readout(&self.ctx)
     }
 
     /// Whether an automatic exposure cannot adapt here: the 3D target is
@@ -73,7 +72,7 @@ impl Renderer {
     /// waiting for the GPU: for tests and tools, not a frame.
     pub fn read_exposure_now(&self, eye: u64) -> Option<f32> {
         let (adapted, _) = self.exposure3d.eyes.get(&eye)?;
-        adapted.read_now(self.ctx.device(), self.ctx.queue())
+        adapted.read_now(&self.ctx)
     }
 
     /// Meters and adapts `eye`'s exposure over `picture` when `exposure`
@@ -106,7 +105,7 @@ impl Renderer {
         let seconds = state.seconds;
         let pass = state
             .pass
-            .get_or_insert_with(|| AutoExposurePass::new(device));
+            .get_or_insert_with(|| AutoExposurePass::new(device, queue));
         let (adapted, used) = state
             .eyes
             .entry(eye)

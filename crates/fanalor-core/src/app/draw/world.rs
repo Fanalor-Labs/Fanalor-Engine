@@ -90,7 +90,7 @@ impl WorldDraw<'_> {
             target.height(),
             self.scale,
         );
-        let hud_mesh = hud.upload(&device);
+        let hud_mesh = hud.upload(&device, &queue);
         let hud_draws = mesh_draws(&hud, self.textures, &white);
         let layer = Layer {
             mesh: hud_mesh.as_ref(),

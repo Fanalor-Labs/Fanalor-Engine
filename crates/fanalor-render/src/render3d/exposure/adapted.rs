@@ -4,6 +4,7 @@
 use std::sync::{Arc, Mutex};
 
 use crate::render3d::half::from_f16;
+use crate::GpuContext;
 
 /// The adapted exposure's format: EV100 split into a coarse eighth (red)
 /// and the rest (green), alpha 1 once written. Half floats, drawable
@@ -83,10 +84,15 @@ impl AdaptedExposure3D {
 
     /// The EV100 last read back, without waiting: each call collects a copy
     /// that has arrived and starts the next — a readout a frame or two
-    /// behind, for a display. `None` until the first arrives.
-    pub fn readout(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) -> Option<f32> {
+    /// behind, for a display. `None` until the first arrives. Once the
+    /// device is lost, the last one, and no copy is started.
+    pub fn readout(&mut self, gpu: &GpuContext) -> Option<f32> {
+        let (device, queue) = (gpu.device(), gpu.queue());
+        if gpu.is_lost() {
+            return self.readout.last;
+        }
         if let Some(buffer) = &self.readout.pending {
-            let _ = device.poll(wgpu::PollType::Poll);
+            let _ = gpu.poll(wgpu::PollType::Poll);
             let state = *self
                 .readout
                 .mapped
@@ -117,13 +123,13 @@ impl AdaptedExposure3D {
 
     /// The latest EV100, waiting for the GPU: for tests and tools, never a
     /// frame. `None` when the wait fails, said in the log.
-    pub fn read_now(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Option<f32> {
-        let buffer = self.copy(device, queue);
+    pub fn read_now(&self, gpu: &GpuContext) -> Option<f32> {
+        let buffer = self.copy(gpu.device(), gpu.queue());
         let (sent, mapped) = std::sync::mpsc::channel();
         buffer.map_async(wgpu::MapMode::Read, .., move |result| {
             let _ = sent.send(result);
         });
-        if let Err(e) = device.poll(wgpu::PollType::wait_indefinitely()) {
+        if let Err(e) = gpu.poll(wgpu::PollType::wait_indefinitely()) {
             log::error!("waiting for the exposure's readback failed: {e}");
             return None;
         }

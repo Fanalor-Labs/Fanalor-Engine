@@ -98,7 +98,7 @@ fn picture(
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-    read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0
@@ -116,7 +116,7 @@ fn a_skinned_strip_is_drawn_where_the_cpu_reference_bends_it() {
         return;
     };
     let data = strip();
-    let mesh = Mesh3D::new(&gpu.device, "strip", &data).expect("a skinned mesh");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "strip", &data).expect("a skinned mesh");
     assert!(mesh.skin().is_some());
     let material = unlit(&mut gpu.renderer);
     let view = looking_down_minus_z(60.0, None);
@@ -159,7 +159,7 @@ fn each_skin_binds_its_own_palette_in_one_frame() {
         return;
     };
     let data = strip();
-    let mesh = Mesh3D::new(&gpu.device, "strip", &data).expect("a skinned mesh");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "strip", &data).expect("a skinned mesh");
     let material = unlit(&mut gpu.renderer);
     let view = looking_down_minus_z(60.0, None);
     // One strip bent up on the left, a copy bent down on the right.
@@ -202,7 +202,8 @@ fn pick(gpu: &mut Gpu, scene: &IdScene3D<'_>, pointer: Vec2) -> PickPixels {
     let window = PickWindow::new(pointer, UVec2::splat(SIZE)).expect("inside");
     assert!(gpu.renderer.pick_3d(scene, window, 5));
     for _ in 0..100 {
-        gpu.device
+        gpu.renderer
+            .context()
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("the device answers");
         if let Some(answer) = gpu.renderer.picked_3d() {
@@ -219,7 +220,7 @@ fn the_id_pass_picks_a_skinned_mesh_by_its_posed_pixels() {
         return;
     };
     let data = strip();
-    let mesh = Mesh3D::new(&gpu.device, "strip", &data).expect("a skinned mesh");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "strip", &data).expect("a skinned mesh");
     let material = unlit(&mut gpu.renderer);
     let view = looking_down_minus_z(60.0, None);
     let place = Vec3::new(-1.0, -0.5, -4.0);
@@ -264,7 +265,7 @@ fn a_skinned_mesh_casts_its_shadow_posed() {
         return;
     };
     let data = strip();
-    let mesh = Mesh3D::new(&gpu.device, "strip", &data).expect("a skinned mesh");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "strip", &data).expect("a skinned mesh");
     let material = unlit(&mut gpu.renderer);
     let view = looking_down_minus_z(60.0, Some(20.0));
     // A sun straight down the view (−z): the strip's shadow in the map is

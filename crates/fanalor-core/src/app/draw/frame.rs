@@ -131,7 +131,8 @@ impl FrameDraw<'_> {
             scale,
         );
         let device = draw.renderer.context().device().clone();
-        let hud_mesh = hud.upload(&device);
+        let queue = draw.renderer.context().queue().clone();
+        let hud_mesh = hud.upload(&device, &queue);
         let white = draw.renderer.white_bind_group().clone();
         let hud_draws = mesh_draws(&hud, draw.textures, &white);
         let hud = Layer {

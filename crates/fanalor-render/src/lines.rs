@@ -210,12 +210,13 @@ impl LineBatch {
     ///
     /// `None` rather than an empty [`Mesh2D`]: wgpu rejects a zero-sized buffer,
     /// and the passes already treat `None` as "draw nothing".
-    pub fn upload(&self, device: &wgpu::Device) -> Option<Mesh2D> {
+    pub fn upload(&self, device: &wgpu::Device, queue: &wgpu::Queue) -> Option<Mesh2D> {
         if self.is_empty() {
             return None;
         }
         Some(Mesh2D::indexed(
             device,
+            queue,
             "lines",
             &self.vertices,
             &self.indices,

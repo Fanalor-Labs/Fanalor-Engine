@@ -86,7 +86,8 @@ pub fn read_halves(
     gpu.queue.submit([encoder.finish()]);
     let slice = buffer.slice(..);
     slice.map_async(wgpu::MapMode::Read, |r| r.expect("mapped"));
-    gpu.device
+    gpu.renderer
+        .context()
         .poll(wgpu::PollType::wait_indefinitely())
         .expect("polled");
     let bytes = slice.get_mapped_range().expect("the range was mapped");

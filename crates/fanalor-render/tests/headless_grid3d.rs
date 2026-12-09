@@ -60,7 +60,7 @@ fn shot(
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-    read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0
@@ -126,7 +126,7 @@ fn the_grid_s_lines_fall_where_its_spacing_says_and_hide_behind_a_cube() {
 
     // A green cube 1.5 m wide standing over x = 1, z = −2 (columns and
     // rows 34–46 and 10–22): the line under it is hidden.
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let material = unlit(&mut gpu.renderer);
     let block = [instance(
         Vec3::new(1.0, 0.75, -2.0),
@@ -157,7 +157,7 @@ fn the_cascade_debug_view_tints_the_first_cascade_red() {
     };
     let view = over_the_origin();
     let lighting = || sun(Vec3::new(0.3, -1.0, 0.2), &view, Some(one_cascade()), 256);
-    let mesh = Mesh3D::new(&gpu.device, "square", &square(1.0)).expect("a square");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(1.0)).expect("a square");
     let material = white(&mut gpu.renderer);
     let floor = [shadows::ground(Vec3::ZERO, 8.0)];
     let plain = shot(

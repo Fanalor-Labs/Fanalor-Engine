@@ -89,7 +89,15 @@ impl Renderer {
         custom: Option<&CustomShading>,
     ) -> SurfaceMaterial3D {
         let device = self.ctx.device().clone();
-        SurfaceMaterial3D::new(&device, self.surface_layouts(), surface, textures, custom)
+        let queue = self.ctx.queue().clone();
+        SurfaceMaterial3D::new(
+            &device,
+            &queue,
+            self.surface_layouts(),
+            surface,
+            textures,
+            custom,
+        )
     }
 
     /// Draws `scene` to the window as `look` says, then `ui` over it in the

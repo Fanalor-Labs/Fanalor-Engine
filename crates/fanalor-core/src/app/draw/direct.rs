@@ -107,7 +107,7 @@ impl App {
             }
             .draw(&frame_shots, screen);
             let hud = shots::hud(&self.world, atlases, textures, fonts, screen, scale);
-            let hud_mesh = hud.upload(renderer.context().device());
+            let hud_mesh = hud.upload(renderer.context().device(), renderer.context().queue());
             let white = renderer.white_bind_group().clone();
             let hud_draws = mesh_draws(&hud, textures, &white);
             let placed = shots::placed(&self.camera_pool, &rects);
@@ -164,7 +164,7 @@ impl App {
 
         let config = renderer.context().config();
         let hud = ui_batch(&self.world, sheets, config.width, config.height, scale);
-        let hud_mesh = hud.upload(renderer.context().device());
+        let hud_mesh = hud.upload(renderer.context().device(), renderer.context().queue());
         let hud_draws = mesh_draws(&hud, textures, &white);
         let layer = Layer {
             mesh: hud_mesh.as_ref(),

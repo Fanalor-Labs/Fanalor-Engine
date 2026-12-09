@@ -28,7 +28,7 @@ fn a_custom_surface_returning_the_standard_one_draws_as_the_standard_does() {
         roughness: 0.35,
         ..StandardSurface::DEFAULT
     };
-    let plane = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let standard = gpu
         .renderer
         .surface_material(&surface, &SurfaceTextures::NONE);
@@ -150,7 +150,7 @@ fn the_shipped_custom_materials_on_spheres() {
         return;
     };
     let size = 256;
-    let ball = Mesh3D::new(&gpu.device, "sphere", &sphere(32, 64)).expect("a sphere");
+    let ball = Mesh3D::new(&gpu.device, &gpu.queue, "sphere", &sphere(32, 64)).expect("a sphere");
     let noise = shipped(&gpu, "noise.png");
     let stripes = shipped(&gpu, "stripes.png");
     let lit = StandardSurface {

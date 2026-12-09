@@ -94,10 +94,8 @@ fn a_model_preview_is_drawn_once_framed_and_again_when_its_file_changes() {
     assert!(previews.ask("quad", size, &model).is_some());
     assert_eq!(stores.draw(&mut previews, &mut renderer), 0, "unchanged");
 
-    let device = renderer.context().device().clone();
-    let queue = renderer.context().queue().clone();
     let target = &previews.shown[&("quad".to_owned(), size)].target;
-    let pixels = read_rgba8(&device, &queue, target.texture(), size, size)
+    let pixels = read_rgba8(renderer.context(), target.texture(), size, size)
         .expect("the GPU hands the copy back");
     let alpha = |x: u32, y: u32| pixels[((y * size + x) * 4 + 3) as usize];
     assert!(

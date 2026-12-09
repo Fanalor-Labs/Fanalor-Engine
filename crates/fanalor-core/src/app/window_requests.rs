@@ -27,9 +27,10 @@ impl WindowRequests {
     }
 
     /// The person asked to close. Answers whether to close now: unguarded,
-    /// or with no UI to ask, at once; otherwise once the UI agrees.
-    pub(crate) fn on_close_requested(&mut self, has_ui: bool) -> bool {
-        if !self.guarded || !has_ui {
+    /// or with no UI that can answer (none, or one stopped with the lost
+    /// GPU device), at once; otherwise once the UI agrees.
+    pub(crate) fn on_close_requested(&mut self, ui_answers: bool) -> bool {
+        if !self.guarded || !ui_answers {
             return true;
         }
         self.asked = true;
@@ -88,7 +89,8 @@ mod tests {
         guarded.close();
         assert!(guarded.should_exit());
 
-        // Nothing to ask: a guard with no UI must not trap the window.
+        // Nothing to ask: a guard with no UI, or a UI stopped because the
+        // device is lost, must not trap the window.
         let mut headless = WindowRequests::default();
         headless.guard();
         assert!(headless.on_close_requested(false));

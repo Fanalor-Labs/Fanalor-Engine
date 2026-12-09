@@ -409,7 +409,7 @@ fn render(
     let white = Texture::white(device, queue).create_bind_group(device, layout);
     let render_pipeline = pipeline::create_flat_color(device, FORMAT, camera.layout(), layout);
 
-    let mesh = batch.upload(device);
+    let mesh = batch.upload(device, queue);
     let draws: Vec<MeshDraw> = batch
         .ranges
         .iter()

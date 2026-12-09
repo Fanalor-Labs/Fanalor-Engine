@@ -25,7 +25,7 @@ impl Renderer {
         if !needed {
             return false;
         }
-        let device = self.ctx.device();
+        let (device, queue) = (self.ctx.device(), self.ctx.queue());
         let target = self.layer_target.get_or_insert_with(|| {
             RenderTarget::new(
                 device,
@@ -39,6 +39,7 @@ impl Renderer {
         target.resize(device, width, height);
         self.layers.record(
             device,
+            queue,
             encoder,
             target.view(),
             self.camera_binding.bind_group(),

@@ -16,7 +16,7 @@ fn the_map_follows_the_resolution_and_is_let_go_once_unused() {
         eprintln!("skipped: no adapter");
         return;
     };
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
     let white = white(&mut gpu.renderer);
     let bodies = [Body {
         mesh: &plane,
@@ -91,7 +91,7 @@ fn the_map_follows_the_resolution_and_is_let_go_once_unused() {
     assert_eq!(gpu.renderer.shadow_resolution(1 << 20), limit);
     // Cascades fitted past the limit anyway draw no shadow — and the map
     // of the shot before is not read through them.
-    let cube = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a mesh");
+    let cube = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a mesh");
     let with_box = [
         Body {
             mesh: &plane,

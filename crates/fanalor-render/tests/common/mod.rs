@@ -145,7 +145,7 @@ impl Gpu {
         };
         self.renderer
             .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-        read_rgba8(&self.device, &self.queue, target.texture(), width, height)
+        read_rgba8(self.renderer.context(), target.texture(), width, height)
             .expect("the GPU hands the copy back")
             .as_chunks::<4>()
             .0

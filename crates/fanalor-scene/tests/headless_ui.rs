@@ -86,8 +86,8 @@ fn the_hud_lands_in_pixels_over_a_world_it_does_not_clear() {
             .collect()
     };
 
-    let world_mesh = world_batch.upload(&device);
-    let hud_mesh = hud.upload(&device);
+    let world_mesh = world_batch.upload(&device, &queue);
+    let hud_mesh = hud.upload(&device, &queue);
     let world_draws = draws(&world_batch);
     let hud_draws = draws(&hud);
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {

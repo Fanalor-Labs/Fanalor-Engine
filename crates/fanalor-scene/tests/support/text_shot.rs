@@ -125,7 +125,7 @@ fn render(
     camera.upload_matrix(queue, screen_projection(width as f32, height as f32));
     let white = Texture::white(device, queue).create_bind_group(device, layout);
     let render_pipeline = pipeline::create_flat_color(device, FORMAT, camera.layout(), layout);
-    let mesh = batch.upload(device);
+    let mesh = batch.upload(device, queue);
     let draws: Vec<MeshDraw> = batch
         .ranges
         .iter()

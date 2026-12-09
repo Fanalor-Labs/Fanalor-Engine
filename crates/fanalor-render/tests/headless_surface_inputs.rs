@@ -25,7 +25,7 @@ fn a_uv_offset_moves_the_texture_by_a_known_texel() {
         [255, 255, 255, 255],
     ];
     let texture = strip(&gpu, &colours);
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let stretched = Instance3D::new(
         Affine3A::from_scale_rotation_translation(
             Vec3::new(4.0, 1.0, 1.0),
@@ -85,7 +85,7 @@ fn a_mask_cuts_where_alpha_is_under_its_cutoff_with_and_without_msaa() {
             [255, 255, 255, 255],
         ],
     );
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let stretched = Instance3D::new(
         Affine3A::from_scale_rotation_translation(
             Vec3::new(8.0, 1.0, 1.0),
@@ -141,7 +141,7 @@ fn alpha_to_coverage_weighs_an_opaque_edge_by_its_coverage_once() {
     // the white by the samples covered; a colour premultiplied by the
     // coverage as well read coverage² (half coverage: 137, not 188).
     gpu.renderer.set_msaa(4);
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let cutoff = 0.5;
     for coverage in [0.25f32, 0.5, 0.75] {
         let surface = StandardSurface {
@@ -185,7 +185,7 @@ fn a_blend_lays_its_colour_over_what_is_behind_by_its_alpha() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let unlit = unlit(&mut gpu.renderer);
     let glass = gpu.renderer.surface_material(
         &StandardSurface {

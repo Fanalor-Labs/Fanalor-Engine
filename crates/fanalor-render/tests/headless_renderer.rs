@@ -10,7 +10,6 @@ fn a_headless_renderer_clears_a_target_that_reads_back_as_its_clear_colour() {
     };
     assert!(!renderer.context().has_surface());
     let device = renderer.context().device().clone();
-    let queue = renderer.context().queue().clone();
     let format = renderer.context().format();
     let target = RenderTarget::new(&device, "t", format, 32, 16, Filter::Linear);
     let graded = RenderTarget::new(&device, "g", format, 32, 16, Filter::Linear);
@@ -28,8 +27,8 @@ fn a_headless_renderer_clears_a_target_that_reads_back_as_its_clear_colour() {
         Layer::EMPTY,
         &PostSettings::default(),
     );
-    let pixels =
-        read_rgba8(&device, &queue, graded.texture(), 32, 16).expect("the GPU hands the copy back");
+    let pixels = read_rgba8(renderer.context(), graded.texture(), 32, 16)
+        .expect("the GPU hands the copy back");
     assert_eq!(pixels.len(), 32 * 16 * 4);
     for pixel in pixels.as_chunks::<4>().0 {
         assert!(

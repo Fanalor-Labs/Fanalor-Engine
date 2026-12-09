@@ -23,7 +23,7 @@ const SIZE: u32 = 64;
 fn spill(gpu: &mut Gpu, light: f32, exposure: Exposure3D) -> u8 {
     gpu.renderer.begin_frame();
     gpu.renderer.set_exposure_seconds(1.0 / 30.0);
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let view = View3D::orthographic(Affine3A::IDENTITY, 0.5, 1.0, 0.1, 10.0);
     let instances = [scaled(
         Vec3::new(-0.25, 0.0, -5.0),
@@ -69,7 +69,7 @@ fn spill(gpu: &mut Gpu, light: f32, exposure: Exposure3D) -> u8 {
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &look, Layer::EMPTY);
-    let pixels = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    let pixels = read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back");
     // Three texels into the black half, mid-height.
     pixels[((SIZE / 2 * SIZE + SIZE / 2 + 3) * 4) as usize]

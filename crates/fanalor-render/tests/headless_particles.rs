@@ -183,6 +183,7 @@ fn particles_draw_between_the_sprites_around_them() {
     vertices.extend(quad(0.0, 1.0, [0.0, 1.0, 0.0, 1.0]));
     let mesh = Mesh2D::indexed(
         &device,
+        &queue,
         "sprites",
         &vertices,
         &[0, 1, 2, 0, 2, 3, 4, 5, 6, 4, 6, 7],
@@ -288,7 +289,7 @@ fn particles_are_drawn_into_the_light_layers_on_their_emitter_s() {
         Vertex2D::new([1.0, -1.0], opaque, [1.0, 1.0]),
         Vertex2D::new([1.0, 1.0], opaque, [1.0, 0.0]),
     ];
-    let mesh = Mesh2D::indexed(&device, "backdrop", &vertices, &[0, 1, 2, 0, 2, 3]);
+    let mesh = Mesh2D::indexed(&device, &queue, "backdrop", &vertices, &[0, 1, 2, 0, 2, 3]);
 
     // One particle a unit across, over the middle.
     let mut particles = GpuParticles::new(&device, &queue, &pipelines, 4);
@@ -328,6 +329,7 @@ fn particles_are_drawn_into_the_light_layers_on_their_emitter_s() {
     });
     LayerPass::new(&device, camera.layout(), &layout, Some(&pipelines)).record(
         &device,
+        &queue,
         &mut encoder,
         target.view(),
         camera.bind_group(),

@@ -36,10 +36,10 @@ fn frame(post: PostSettings) -> Option<(Vec<Rgba>, usize)> {
         Vertex2D::new([h, -h], c, [1.0, 1.0]),
         Vertex2D::new([h, h], c, [1.0, 0.0]),
     ];
-    let mesh = Mesh2D::indexed(&device, "square", &square, &[0, 1, 2, 0, 2, 3]);
+    let mesh = Mesh2D::indexed(&device, &queue, "square", &square, &[0, 1, 2, 0, 2, 3]);
 
-    let bloom = BloomPass::new(&device);
-    let grade = PostPass::new(&device, FORMAT);
+    let bloom = BloomPass::new(&device, &queue);
+    let grade = PostPass::new(&device, &queue, FORMAT);
     let mut pool = TexturePool::default();
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("bloom-test"),

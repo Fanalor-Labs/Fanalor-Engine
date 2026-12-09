@@ -59,7 +59,7 @@ fn fog_fades_by_distance_and_height_as_the_cpu_says() {
         density: 0.08,
         ..fog
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let depths = [2.0f32, 5.0, 10.0, 20.0];
     let instances: Vec<Instance3D> = depths
         .iter()
@@ -128,7 +128,8 @@ fn the_sky_is_drawn_behind_the_geometry_only_and_under_what_blends() {
             },
             &SurfaceTextures::NONE,
         );
-        let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+        let square =
+            Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
         // A red square in the middle, a half-clear white one lower left.
         let middle = instance(Vec3::new(0.0, 0.0, -DISTANCE), Quat::IDENTITY, 0.8, RED);
         let pane = instance(
@@ -210,7 +211,7 @@ fn fog_tinted_by_the_sky_fades_distant_things_into_it() {
         return;
     };
     let material = white_unlit(&mut gpu);
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let fog = Fog {
         color: [1.0, 0.0, 1.0],
         density: 0.06,

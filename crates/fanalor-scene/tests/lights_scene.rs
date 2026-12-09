@@ -324,7 +324,7 @@ fn render(mut world: World, width: u32, height: u32) -> Option<Vec<Rgba>> {
     }
     let world = &world;
     let batch = SpriteBatch::from_world(world, Sheets::default());
-    let mesh = batch.upload(&device);
+    let mesh = batch.upload(&device, &queue);
     let draws: Vec<MeshDraw> = batch
         .ranges
         .iter()
@@ -393,6 +393,7 @@ fn render(mut world: World, width: u32, height: u32) -> Option<Vec<Rgba>> {
     if drew_layers {
         LayerPass::new(&device, binding.layout(), &layout, None).record(
             &device,
+            &queue,
             &mut encoder,
             layer_target.view(),
             binding.bind_group(),
@@ -411,7 +412,7 @@ fn render(mut world: World, width: u32, height: u32) -> Option<Vec<Rgba>> {
         );
     }
     let lights = LightPass::new(&device, binding.layout(), &layout);
-    let grade = PostPass::new(&device, FORMAT);
+    let grade = PostPass::new(&device, &queue, FORMAT);
     let mut pool = TexturePool::default();
     let mut graph = RenderGraph::new();
     let drawn = graph.import(scene.view());
@@ -420,6 +421,7 @@ fn render(mut world: World, width: u32, height: u32) -> Option<Vec<Rgba>> {
         .add(
             &mut graph,
             &device,
+            &queue,
             &fanalor_render::FrameBuffers::default(),
             binding.bind_group(),
             drawn,

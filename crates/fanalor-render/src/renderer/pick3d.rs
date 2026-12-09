@@ -58,8 +58,7 @@ impl Renderer {
     /// next; never waits for the GPU. `None` while it is on its way and
     /// when none was asked for.
     pub fn picked_3d(&mut self) -> Option<Result<PickPixels, PickLost>> {
-        let device = self.ctx.device().clone();
-        self.pick3d.pick.as_mut()?.collect(&device)
+        self.pick3d.pick.as_mut()?.collect(&self.ctx)
     }
 
     /// Whether a pick is in flight.

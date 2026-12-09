@@ -172,7 +172,7 @@ impl ModelPreviews {
                 }),
             };
             let handle = models.load(&path, &mut sinks);
-            meshes.upload(&device);
+            meshes.upload(&device, &queue);
             shown.files = std::iter::once(path.clone())
                 .chain(models.dependencies_of(&path).iter().cloned())
                 .collect();

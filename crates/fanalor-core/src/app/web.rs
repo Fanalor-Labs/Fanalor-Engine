@@ -16,8 +16,8 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use fanalor_render::Renderer;
-use winit::event::WindowEvent;
-use winit::event_loop::{ControlFlow, EventLoop, EventLoopProxy};
+use winit::event::{StartCause, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::platform::web::EventLoopExtWebSys;
 use winit::window::Window;
 
@@ -61,6 +61,17 @@ pub(super) fn start_renderer(app: &mut App, window: Arc<Window>) {
         }
     });
 }
+
+/// Asks for the next frame. The browser paces it to the display whether
+/// the last one drew or not, so nothing waits here (`pacer.rs` is native).
+pub(super) fn next_frame(app: &mut App, _event_loop: &ActiveEventLoop, _drew: bool) {
+    if let Some(window) = app.window.as_ref() {
+        window.request_redraw();
+    }
+}
+
+/// Nothing: the browser never sets a time to resume at.
+pub(super) fn resume_time_reached(_app: &App, _cause: StartCause) {}
 
 /// Gives the canvas the keyboard once the game can draw: a page's keys go
 /// to whatever has the focus, and a canvas has none until clicked.

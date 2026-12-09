@@ -237,7 +237,7 @@ impl Meshes {
     }
 
     /// Uploads every mesh not on the GPU yet. Cheap when all are.
-    pub fn upload(&mut self, device: &wgpu::Device) {
+    pub fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         for handle in self.builtins.iter().chain(self.files.values()) {
             let Some(entry) = self.store.get_mut(*handle) else {
                 continue;
@@ -245,7 +245,7 @@ impl Meshes {
             if entry.gpu.is_some() {
                 continue;
             }
-            match Mesh3D::new(device, &entry.label, &entry.data) {
+            match Mesh3D::new(device, queue, &entry.label, &entry.data) {
                 Ok(mesh) => entry.gpu = Some(mesh),
                 Err(e) => log::error!("mesh {} cannot be drawn: {e}", entry.label),
             }

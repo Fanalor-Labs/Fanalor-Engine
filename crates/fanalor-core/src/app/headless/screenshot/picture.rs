@@ -59,8 +59,12 @@ impl Screenshot {
 pub enum ScreenshotError {
     /// No usable GPU adapter on this machine.
     NoDevice,
-    /// The frame was drawn but never read back: a lost device, a buffer
-    /// that would not map.
+    /// The device was lost — a driver reset, a browser taking it back —
+    /// and draws nothing more; the run goes on without pictures.
+    DeviceLost,
+    /// The frame was drawn but never read back: the wait for the copy
+    /// failed, or its buffer would not map. A device lost before the copy
+    /// was waited for is [`DeviceLost`](Self::DeviceLost) instead.
     Readback(fanalor_render::ReadbackError),
     /// The PNG would not encode or write.
     Write(String),
@@ -70,6 +74,7 @@ impl fmt::Display for ScreenshotError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoDevice => write!(f, "no GPU adapter to draw with"),
+            Self::DeviceLost => write!(f, "the GPU device was lost"),
             Self::Readback(e) => write!(f, "the frame could not be read back: {e}"),
             Self::Write(e) => write!(f, "could not write the screenshot: {e}"),
         }
@@ -80,6 +85,9 @@ impl std::error::Error for ScreenshotError {}
 
 impl From<fanalor_render::ReadbackError> for ScreenshotError {
     fn from(error: fanalor_render::ReadbackError) -> Self {
-        Self::Readback(error)
+        match error {
+            fanalor_render::ReadbackError::DeviceLost => Self::DeviceLost,
+            error => Self::Readback(error),
+        }
     }
 }

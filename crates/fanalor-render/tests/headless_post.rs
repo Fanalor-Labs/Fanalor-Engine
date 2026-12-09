@@ -15,7 +15,7 @@ fn graded(colour: wgpu::Color, settings: PostSettings) -> Option<Vec<Rgba>> {
     let (device, queue) = headless_device()?;
     let source = RenderTarget::new(&device, "post-source", FORMAT, SIZE, SIZE, Filter::Linear);
     let output = RenderTarget::new(&device, "post-output", FORMAT, SIZE, SIZE, Filter::Linear);
-    let post = PostPass::new(&device, FORMAT);
+    let post = PostPass::new(&device, &queue, FORMAT);
 
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("post-test"),
@@ -151,7 +151,7 @@ fn the_hud_drawn_after_the_grade_is_not_graded() {
     };
     let scene = RenderTarget::new(&device, "scene", FORMAT, SIZE, SIZE, Filter::Linear);
     let graded = RenderTarget::new(&device, "graded", FORMAT, SIZE, SIZE, Filter::Linear);
-    let post = PostPass::new(&device, FORMAT);
+    let post = PostPass::new(&device, &queue, FORMAT);
     let world_camera = CameraBinding::new(&device);
     world_camera.upload(&queue, &View2D::new(Vec2::ZERO, 1.0, 1.0));
     let ui_camera = world_camera.sharing_layout(&device);
@@ -169,7 +169,7 @@ fn the_hud_drawn_after_the_grade_is_not_graded() {
         Vertex2D::new([half, half], red, [1.0, 1.0]),
         Vertex2D::new([half, 0.0], red, [1.0, 0.0]),
     ];
-    let hud_mesh = Mesh2D::indexed(&device, "hud", &hud, &[0, 1, 2, 0, 2, 3]);
+    let hud_mesh = Mesh2D::indexed(&device, &queue, "hud", &hud, &[0, 1, 2, 0, 2, 3]);
     let draws = [MeshDraw {
         texture: &white,
         normal: None,

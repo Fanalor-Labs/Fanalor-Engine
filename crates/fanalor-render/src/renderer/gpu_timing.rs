@@ -20,6 +20,6 @@ impl Renderer {
     /// call, in milliseconds, by pass name. Frames late, and never waited
     /// for.
     pub fn gpu_timings(&mut self) -> Vec<(&'static str, f64)> {
-        self.gpu_timer.collect(self.ctx.device())
+        self.gpu_timer.collect(&self.ctx)
     }
 }

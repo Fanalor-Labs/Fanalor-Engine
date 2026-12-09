@@ -15,8 +15,6 @@
 
 use std::sync::{Mutex, PoisonError};
 
-use wgpu::util::DeviceExt;
-
 /// The frame's own buffers, kept until the frame is submitted.
 #[derive(Default)]
 pub struct FrameBuffers {
@@ -24,13 +22,15 @@ pub struct FrameBuffers {
 }
 
 impl FrameBuffers {
-    /// A buffer holding `desc`'s contents until the next submit.
+    /// A buffer holding `desc`'s contents until the next submit, written
+    /// through `queue` ([`upload_buffer`](crate::upload_buffer)).
     pub fn create(
         &self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         desc: &wgpu::util::BufferInitDescriptor<'_>,
     ) -> wgpu::Buffer {
-        let buffer = device.create_buffer_init(desc);
+        let buffer = crate::upload_buffer(device, queue, desc);
         self.live
             .lock()
             .unwrap_or_else(PoisonError::into_inner)

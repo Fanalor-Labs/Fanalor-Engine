@@ -16,8 +16,8 @@ fn a_quarter_texel_s_move_leaves_the_first_cascade_bit_identical() {
         eprintln!("skipped: no adapter");
         return;
     };
-    let plane = Mesh3D::new(&gpu.device, "plane", &square(1.0)).expect("a mesh");
-    let cube = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a mesh");
+    let plane = Mesh3D::new(&gpu.device, &gpu.queue, "plane", &square(1.0)).expect("a mesh");
+    let cube = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a mesh");
     let white = white(&mut gpu.renderer);
     let direction = Vec3::new(-0.3, -1.0, -0.5).normalize();
     let settings = ShadowSettings3D::default();

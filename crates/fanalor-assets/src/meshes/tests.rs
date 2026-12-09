@@ -75,16 +75,16 @@ fn a_builtin_s_bounds_are_its_own_and_an_unread_file_has_none() {
 
 #[test]
 fn the_builtins_upload_once() {
-    let Some((device, _queue)) = fanalor_testkit::headless_device() else {
+    let Some((device, queue)) = fanalor_testkit::headless_device() else {
         return;
     };
     let mut meshes = Meshes::new();
-    meshes.upload(&device);
+    meshes.upload(&device, &queue);
     for mesh in BuiltinMesh::ALL {
         let gpu = meshes.gpu(meshes.builtin(mesh)).expect("uploaded");
         assert_eq!(gpu.index_count() as usize, mesh.generate().indices.len());
     }
-    meshes.upload(&device);
+    meshes.upload(&device, &queue);
 }
 
 #[test]

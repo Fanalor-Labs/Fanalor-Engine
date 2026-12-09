@@ -211,9 +211,10 @@ impl App {
         // The game view names itself again this frame, or the pointer is
         // egui's alone.
         self.game_pointer.begin_frame();
+        let (camera, gpu) = renderer.camera_and_context();
         let mut frame = UiFrame {
             world: &mut self.world,
-            camera: &mut renderer.camera,
+            camera,
             textures,
             atlases,
             silhouettes: self.silhouettes.as_mut(),
@@ -237,6 +238,7 @@ impl App {
             audio: &mut self.audio,
             device: &device,
             queue: &queue,
+            gpu,
             lines: &mut self.lines,
             contacts: self.physics_world.contacts(),
             physics_3d: &self.physics_world_3d,
@@ -279,7 +281,7 @@ impl App {
         // After the UI, because the UI is what produced the segments, and
         // before `present_with`, because that is when egui samples the target.
         // The overlay therefore lands in the same frame as the scene under it.
-        let lines = self.lines.upload(&device);
+        let lines = self.lines.upload(&device, &queue);
         renderer.render_lines(graded, lines.as_ref());
 
         let _present = fanalor_profile::scope("present");

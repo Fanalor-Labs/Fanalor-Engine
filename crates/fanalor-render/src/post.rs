@@ -5,8 +5,6 @@
 //! frame. What must not be graded — the HUD, the editor's overlay — is drawn
 //! after it.
 
-use wgpu::util::DeviceExt;
-
 use crate::bloom::BloomSettings;
 use crate::shader;
 
@@ -71,7 +69,7 @@ pub struct PostPass {
 
 impl PostPass {
     /// A pass writing `format`, which must be the target's.
-    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> Self {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Self {
         let module = shader::create_module(device, "post", shader::POST);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("post-layout"),
@@ -130,11 +128,15 @@ impl PostPass {
             immediate_size: 0,
         });
         let pipeline = grade::pipeline(device, &pipeline_layout, &module, "fs_main", format);
-        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("post-uniform"),
-            contents: bytemuck::bytes_of(&PostUniform::new(&PostSettings::NEUTRAL, 1.0)),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let uniform = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("post-uniform"),
+                contents: bytemuck::bytes_of(&PostUniform::new(&PostSettings::NEUTRAL, 1.0)),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            },
+        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("post-sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,

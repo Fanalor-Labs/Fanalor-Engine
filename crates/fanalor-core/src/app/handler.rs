@@ -4,13 +4,18 @@
 use std::sync::Arc;
 
 use winit::application::ApplicationHandler;
-use winit::event::{DeviceEvent, DeviceId, WindowEvent};
+use winit::event::{DeviceEvent, DeviceId, StartCause, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 use winit::window::WindowId;
 
 use super::{platform, App};
 
 impl ApplicationHandler for App {
+    fn new_events(&mut self, _event_loop: &ActiveEventLoop, cause: StartCause) {
+        // An undrawn frame's wait ran out (`pacer.rs`).
+        platform::resume_time_reached(self, cause);
+    }
+
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         // Android and iOS resume more than once; only the first pass builds.
         if self.window.is_some() {
@@ -75,7 +80,9 @@ impl ApplicationHandler for App {
 
         match event {
             WindowEvent::CloseRequested => {
-                if self.window_requests.on_close_requested(self.ui.is_some()) {
+                // A UI that no longer runs, the device lost, cannot answer.
+                let ui_answers = self.ui.is_some() && self.gpu_usable();
+                if self.window_requests.on_close_requested(ui_answers) {
                     log::info!("close requested, shutting down");
                     event_loop.exit();
                 }
@@ -101,10 +108,15 @@ impl ApplicationHandler for App {
                 self.refresh_game_window_shown();
                 self.update();
 
-                if self.ui.is_some() {
-                    self.redraw_with_ui();
-                } else {
-                    self.redraw_without_ui();
+                // A lost device draws nothing more; the game keeps ticking
+                // (`device_lost`), paced by `next_frame`.
+                let drew = self.gpu_usable();
+                if drew {
+                    if self.ui.is_some() {
+                        self.redraw_with_ui();
+                    } else {
+                        self.redraw_without_ui();
+                    }
                 }
 
                 // Between this frame and the next, as the scene changes
@@ -123,9 +135,7 @@ impl ApplicationHandler for App {
                     return;
                 }
 
-                if let Some(window) = self.window.as_ref() {
-                    window.request_redraw();
-                }
+                platform::next_frame(self, event_loop, drew);
             }
             _ => {}
         }

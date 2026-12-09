@@ -29,7 +29,7 @@ fn encode(linear: f32) -> u8 {
 /// orthographic view, drawn through `look`; its pixels.
 fn columns(gpu: &mut Gpu, tints: &[[f32; 4]], height: u32, look: &Look3D) -> Vec<[u8; 4]> {
     let width = tints.len() as u32;
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     // One metre a column, the view `width` metres across.
     let view = View3D::orthographic(
         Affine3A::IDENTITY,
@@ -74,7 +74,7 @@ fn columns(gpu: &mut Gpu, tints: &[[f32; 4]], height: u32, look: &Look3D) -> Vec
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);
-    read_rgba8(&gpu.device, &gpu.queue, target.texture(), width, height)
+    read_rgba8(gpu.renderer.context(), target.texture(), width, height)
         .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0
@@ -166,7 +166,7 @@ fn msaa_smooths_an_edge_that_one_sample_leaves_hard() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let square = Mesh3D::new(&gpu.device, "square", &square(0.5)).expect("a square");
+    let square = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(0.5)).expect("a square");
     let view = looking_down_minus_z(45.0, None);
     // A red square turned 20° in the screen's plane, on black: every edge
     // pixel it half covers.

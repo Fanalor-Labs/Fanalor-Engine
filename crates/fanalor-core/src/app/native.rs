@@ -1,9 +1,11 @@
 //! Starting the loop on a desktop: block on the device, run until closed.
 
 use std::sync::Arc;
+use std::time::Instant;
 
 use fanalor_render::Renderer;
-use winit::event_loop::{ControlFlow, EventLoop};
+use winit::event::StartCause;
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 use winit::window::Window;
 
 use super::App;
@@ -19,4 +21,29 @@ pub(super) fn start_renderer(app: &mut App, window: Arc<Window>) {
     let size = window.inner_size();
     let renderer = Renderer::new(window, size.width, size.height);
     app.finish_resume(renderer);
+}
+
+/// Asks for the frame after one that `drew` or not. A drawn frame was paced
+/// by `present`, so the next follows at once; an undrawn one waits for the
+/// next 1/60 s (`pacer.rs`), and [`resume_time_reached`] asks for it then.
+pub(super) fn next_frame(app: &mut App, event_loop: &ActiveEventLoop, drew: bool) {
+    if drew {
+        app.pacer.drawn();
+        event_loop.set_control_flow(ControlFlow::Poll);
+        if let Some(window) = app.window.as_ref() {
+            window.request_redraw();
+        }
+    } else {
+        let due = app.pacer.undrawn(Instant::now());
+        event_loop.set_control_flow(ControlFlow::WaitUntil(due));
+    }
+}
+
+/// The wait an undrawn frame set ran out: the next frame is due.
+pub(super) fn resume_time_reached(app: &App, cause: StartCause) {
+    if let StartCause::ResumeTimeReached { .. } = cause {
+        if let Some(window) = app.window.as_ref() {
+            window.request_redraw();
+        }
+    }
 }

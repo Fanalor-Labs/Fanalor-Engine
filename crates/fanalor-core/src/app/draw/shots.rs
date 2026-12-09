@@ -178,7 +178,8 @@ impl ShotDraw<'_> {
         };
         self.batch.rebuild(self.world, sheets, self.tile_meshes);
         let device = self.renderer.context().device().clone();
-        let mesh = self.batch.upload(&device);
+        let queue = self.renderer.context().queue().clone();
+        let mesh = self.batch.upload(&device, &queue);
         let white = self.renderer.white_bind_group().clone();
         let format = self.renderer.context().format();
         let bank = prepare_materials(

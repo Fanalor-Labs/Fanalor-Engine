@@ -7,9 +7,13 @@ use crate::frame_buffers::FrameBuffers;
 mod adapter;
 mod errors;
 mod formats;
+mod lost;
+mod poll;
 
 use adapter::{optional_features, present_mode, required_limits, srgb_format};
 pub use formats::TargetSupport;
+pub use lost::DeviceLoss;
+pub use poll::PollError;
 
 /// Owns the GPU device and, for a window, the swapchain surface.
 ///
@@ -33,6 +37,8 @@ pub struct GpuContext {
     targets: TargetSupport,
     /// The GPU errors no scope caught: see [`errors`].
     errors: std::sync::Arc<errors::UncapturedErrors>,
+    /// Whether the device was lost: see [`lost`].
+    lost: std::sync::Arc<lost::Lost>,
 }
 
 impl GpuContext {
@@ -90,12 +96,8 @@ impl GpuContext {
             })
             .await
             .expect("failed to request device");
-        // Said once, plainly: everything after a lost device fails on its
-        // own terms (a browser's "createBuffer failed"), far from the cause.
-        device.set_device_lost_callback(|reason, message| {
-            log::error!("the GPU device was lost ({reason:?}): {message}");
-        });
-        let errors = errors::UncapturedErrors::install(&device, false);
+        let lost = lost::Lost::install(&device);
+        let errors = errors::UncapturedErrors::install(&device, false, &lost);
 
         let mut config = surface
             .get_default_config(&adapter, width.max(1), height.max(1))
@@ -119,6 +121,7 @@ impl GpuContext {
             frame_buffers: FrameBuffers::default(),
             targets,
             errors,
+            lost,
         }
     }
 
@@ -143,7 +146,8 @@ impl GpuContext {
         }))
         .ok()?;
         drop(opening);
-        let errors = errors::UncapturedErrors::install(&device, cfg!(debug_assertions));
+        let lost = lost::Lost::install(&device);
+        let errors = errors::UncapturedErrors::install(&device, cfg!(debug_assertions), &lost);
         let config = wgpu::SurfaceConfiguration {
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
             format: wgpu::TextureFormat::Bgra8UnormSrgb,
@@ -167,6 +171,7 @@ impl GpuContext {
             frame_buffers: FrameBuffers::default(),
             targets,
             errors,
+            lost,
         })
     }
 

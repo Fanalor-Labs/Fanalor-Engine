@@ -36,12 +36,38 @@ break the API.
   lavapipe's corrupted frames at 7 of 90 runs by default and 1 of 90
   with one rasterizer thread, so CI's courtyard frame step now sets
   `LP_NUM_THREADS=1`, a mitigation of a driver fault (decision 164).
+- **`fanalor_render::upload_buffer`** makes a buffer with its contents
+  unmapped and writes them through the queue, padded to 4 bytes; it
+  replaces `create_buffer_init`, which a workspace `clippy.toml` now
+  disallows (stage 165).
+- **`GpuContext::poll`** polls the device, or answers
+  `PollError::DeviceLost` without polling once it is lost; `clippy.toml`
+  disallows `wgpu::Device::poll` elsewhere, and
+  `fanalor_testkit::wait_idle` polls a test's bare device.
+- **`fanalor_render::DeviceLoss`** (`reason`, `message`), from
+  `GpuContext::loss`, with `is_lost` and `take_unsaid_loss`.
+- **`App::with_device_lost(hook)`** runs once on the frame the GPU
+  device's loss is noticed, with the world. The editor uses it to write
+  the open scene's unsaved changes to `<scene>.recovered.ron` beside it.
+- **`Headless::gpu()`**, the run's `GpuContext` once a screenshot made
+  it.
 - **The Scene menu spawns 3D too**: Scene ▸ Spawn 3D is the hierarchy's
   Create ▸ 3D list — an empty, a camera, the three lights, the
   environment, a sprite and the five built-in meshes — read from one
   table, so the two menus cannot drift apart.
 
 ### Changed
+- **Breaking, `fanalor-render`:** constructors that made a buffer with
+  contents take the queue after the device — `Mesh2D::new`/`indexed`/
+  `batch`, `Mesh3D::new`, `SkinnedMesh::new`, `SurfaceMaterial3D::new`,
+  `PostPass::new`, `BloomPass::new`, `AutoExposurePass::new`,
+  `LineBatch::upload`, `LayerPass::record`, `LightPass::add` and
+  `FrameBuffers::create`, and in other crates `SpriteBatch::upload` and
+  `Meshes::upload`. `read_rgba8`, `GpuTimer::collect`,
+  `AdaptedExposure3D::readout`/`read_now` and `PickPass3D::collect` take
+  the `GpuContext` in place of the device (and queue). `ReadbackError`
+  and `ScreenshotError` have a new `DeviceLost` variant: code matching
+  either exhaustively needs the arm.
 - **A readback that fails is an error, not a black picture.**
   `fanalor_render::read_rgba8` returns `Result<Vec<u8>, ReadbackError>`;
   `Headless::screenshot` answers the new `ScreenshotError::Readback`;
@@ -68,6 +94,17 @@ break the API.
   instead of falling through; a renderer arriving later uploads the
   images and leaves the meshes alone
   (docs/decisions/166-a-model-loads-without-a-device-its-images-wait.md).
+- **A lost GPU device stops the drawing**, natively and on WebGPU (where
+  Chromium's ANGLE GL path destroys the device itself), instead of
+  panicking in the paths stage 165's tests run: a buffer made with its
+  contents, the next frame's uploads and passes, a poll. The game keeps
+  running, its undrawn frames paced at 60 a second natively; the loss is
+  logged once and, in the browser, the page's status line says "the GPU
+  stopped; reload the page". A guarded close (the editor's "save
+  changes?") goes at once, since the UI no longer runs. Only a
+  destroy-style loss is tested; the poll that first meets a driver's own
+  loss can still panic inside wgpu, and a lost WebGL2 context is not
+  handled (docs/decisions/165-a-lost-device-stops-the-drawing.md).
 - The editor's hierarchy no longer makes egui warn "changed id between
   passes" (and outline a row in red in a debug build) after a spawn, a
   despawn or a reparent: a row's ids follow its place in the tree, not

@@ -6,8 +6,6 @@
 //! level above. The result, at half the frame's size, is what the post pass
 //! adds to the scene. Off — intensity zero — the graph culls every pass.
 
-use wgpu::util::DeviceExt;
-
 use crate::graph::{RenderGraph, Slot, TextureDesc};
 use crate::post::Exposed;
 use crate::shader;
@@ -52,7 +50,7 @@ pub struct BloomPass {
 
 impl BloomPass {
     /// Builds the prefilter, downsample and upsample pipelines on `device`.
-    pub fn new(device: &wgpu::Device) -> Self {
+    pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
         let module = shader::create_module(device, "bloom", shader::BLOOM);
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("bloom-layout"),
@@ -139,11 +137,18 @@ impl BloomPass {
         let prefilter = pipeline("fs_prefilter", None);
         let downsample = pipeline("fs_downsample", None);
         let upsample = pipeline("fs_upsample", Some(additive));
-        let uniform = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("bloom-uniform"),
-            contents: bytemuck::bytes_of(&BloomUniform::new(&BloomSettings::OFF, &Exposed::SIMPLE)),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let uniform = crate::upload_buffer(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("bloom-uniform"),
+                contents: bytemuck::bytes_of(&BloomUniform::new(
+                    &BloomSettings::OFF,
+                    &Exposed::SIMPLE,
+                )),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            },
+        );
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("bloom-sampler"),
             address_mode_u: wgpu::AddressMode::ClampToEdge,

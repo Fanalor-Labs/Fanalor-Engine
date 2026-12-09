@@ -17,7 +17,7 @@ fn depth_decides_what_is_in_front_whatever_the_submission_order() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let turned = Quat::from_rotation_y(0.5) * Quat::from_rotation_x(0.4);
     // Red in front and to the left, green behind and to the right, the two
     // overlapping on screen and interpenetrating in depth.
@@ -47,7 +47,7 @@ fn reversed_z_resolves_two_planes_a_centimetre_apart_at_500_m() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "square", &square(60.0)).expect("a square");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "square", &square(60.0)).expect("a square");
     // Tilted 50° away so the depth varies across every pixel, as a ground
     // plane's does; the green one 1 cm in front of the red along their
     // shared normal.
@@ -72,7 +72,7 @@ fn the_depth_target_follows_the_colour_target_size() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let instances = [instance(
         Vec3::new(0.0, 0.0, -3.0),
         Quat::IDENTITY,
@@ -124,7 +124,7 @@ fn the_depth_target_follows_the_colour_target_size() {
             let target = RenderTarget::new(&gpu.device, "t", format, width, height, Filter::Linear);
             gpu.renderer
                 .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-            let pixels = read_rgba8(&gpu.device, &gpu.queue, target.texture(), width, height)
+            let pixels = read_rgba8(gpu.renderer.context(), target.texture(), width, height)
                 .expect("the GPU hands the copy back");
             let at = |x: u32, y: u32| {
                 let i = ((y * width + x) * 4) as usize;
@@ -145,7 +145,7 @@ fn an_orthographic_view_frames_its_size_in_metres() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     // 2 m above and below the centre on 64 pixels: a 1 m cube face-on is
     // 16 by 16 pixels whatever its distance.
     let view = View3D::orthographic(Affine3A::IDENTITY, 2.0, 1.0, 0.1, 100.0);
@@ -170,7 +170,7 @@ fn nothing_to_draw_clears_and_a_bad_range_is_skipped() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let view = looking_down_minus_z(60.0, None);
     let empty = gpu.draw((16, 16), view, &mesh, &[], &[]);
     assert!(empty.iter().all(|p| p[..3] == [0, 0, 0]));
@@ -192,7 +192,7 @@ fn targets_not_drawn_this_frame_or_the_last_are_let_go() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, "cube", &cube()).expect("a cube");
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let view = looking_down_minus_z(60.0, None);
     gpu.renderer.set_msaa(4);
     let draw = |gpu: &mut Gpu, size: u32| {

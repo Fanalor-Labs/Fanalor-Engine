@@ -30,7 +30,6 @@ fn pick_at(renderer: &mut Renderer, scene: &IdScene3D<'_>, pointer: Vec2) -> u32
     for _ in 0..100 {
         renderer
             .context()
-            .device()
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("the device answers");
         if let Some(answer) = renderer.picked_3d() {
@@ -115,7 +114,7 @@ fn a_billboard_is_picked_by_its_opaque_pixels() {
             },
             None,
         );
-        meshes.upload(&device);
+        meshes.upload(&device, &queue);
         let materials: Vec<SurfaceMaterial3D> = list
             .draws
             .iter()

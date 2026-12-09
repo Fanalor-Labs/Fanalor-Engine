@@ -12,6 +12,8 @@
 use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 
+use crate::{GpuContext, PollError};
+
 /// Timestamps one encoder may hold: two per scope.
 const QUERIES: u32 = 128;
 /// Encoders whose timings can be in flight at once: a few per frame, for
@@ -172,13 +174,16 @@ impl GpuTimer {
     }
 
     /// Every pass timing that has landed since the last call, in
-    /// milliseconds. Never waits for the GPU.
-    pub fn collect(&mut self, device: &wgpu::Device) -> Vec<(&'static str, f64)> {
+    /// milliseconds. Never waits for the GPU; none once its device is lost.
+    pub fn collect(&mut self, gpu: &GpuContext) -> Vec<(&'static str, f64)> {
         let Some(queries) = self.queries.as_mut() else {
             return Vec::new();
         };
-        if let Err(e) = device.poll(wgpu::PollType::Poll) {
-            log::warn!("polling for GPU timings failed: {e}");
+        match gpu.poll(wgpu::PollType::Poll) {
+            Ok(_) => {}
+            // Said once, where the loss is noticed; nothing will land now.
+            Err(PollError::DeviceLost) => return Vec::new(),
+            Err(e) => log::warn!("polling for GPU timings failed: {e}"),
         }
         let mut out = Vec::new();
         for readback in &mut queries.readbacks {

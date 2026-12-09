@@ -92,7 +92,7 @@ fn triangle_rasterises_and_interpolates() {
         return;
     };
 
-    let triangle = Mesh2D::new(&device, "test-triangle", &mesh::TRIANGLE);
+    let triangle = Mesh2D::new(&device, &queue, "test-triangle", &mesh::TRIANGLE);
     let pixels = render_to_pixels(&device, &queue, &triangle, &View2D::default());
 
     // The top-left corner is outside the triangle, so it must still hold the
@@ -131,7 +131,13 @@ fn indexed_quad_covers_every_pixel() {
         return;
     };
 
-    let quad = Mesh2D::indexed(&device, "test-quad", &mesh::QUAD, &mesh::QUAD_INDICES);
+    let quad = Mesh2D::indexed(
+        &device,
+        &queue,
+        "test-quad",
+        &mesh::QUAD,
+        &mesh::QUAD_INDICES,
+    );
     assert!(quad.is_indexed());
     assert_eq!(quad.count(), mesh::QUAD_INDICES.len() as u32);
 
@@ -164,7 +170,7 @@ fn moving_the_camera_moves_the_geometry() {
         return;
     };
 
-    let triangle = Mesh2D::new(&device, "test-triangle", &mesh::TRIANGLE);
+    let triangle = Mesh2D::new(&device, &queue, "test-triangle", &mesh::TRIANGLE);
 
     let centred = render_to_pixels(&device, &queue, &triangle, &View2D::default());
     // Pushing the camera two units right puts the triangle entirely off the
@@ -219,7 +225,13 @@ fn texture_is_sampled_the_right_way_up() {
     let checker = Texture::from_rgba8(&device, &queue, "checker", &texels, 2, 2, Filter::Nearest)
         .expect("2x2 RGBA is 16 bytes");
 
-    let quad = Mesh2D::indexed(&device, "white-quad", &WHITE_QUAD, &mesh::QUAD_INDICES);
+    let quad = Mesh2D::indexed(
+        &device,
+        &queue,
+        "white-quad",
+        &WHITE_QUAD,
+        &mesh::QUAD_INDICES,
+    );
     let pixels = render_textured(&device, &queue, &quad, &View2D::default(), &checker);
 
     // Sample well inside each quadrant to stay clear of the texel boundary.
@@ -259,7 +271,7 @@ fn white_texture_leaves_vertex_colour_alone() {
     let white = Texture::white(&device, &queue);
     assert_eq!((white.width(), white.height()), (1, 1));
 
-    let triangle = Mesh2D::new(&device, "test-triangle", &mesh::TRIANGLE);
+    let triangle = Mesh2D::new(&device, &queue, "test-triangle", &mesh::TRIANGLE);
     let textured = render_textured(
         &device,
         &queue,
@@ -301,7 +313,13 @@ fn zooming_out_shrinks_the_geometry() {
         return;
     };
 
-    let quad = Mesh2D::indexed(&device, "test-quad", &mesh::QUAD, &mesh::QUAD_INDICES);
+    let quad = Mesh2D::indexed(
+        &device,
+        &queue,
+        "test-quad",
+        &mesh::QUAD,
+        &mesh::QUAD_INDICES,
+    );
 
     // At zoom 0.5 the viewport covers four units, so the two-unit quad only
     // fills the middle and the clear colour survives around it.
@@ -373,7 +391,13 @@ fn draw_mesh_batches_binds_a_different_texture_per_range() {
     .expect("1x1 RGBA is 4 bytes")
     .create_bind_group(&device, &texture_layout);
 
-    let mesh = Mesh2D::indexed(&device, "two-halves", &TWO_HALVES, &TWO_HALVES_INDICES);
+    let mesh = Mesh2D::indexed(
+        &device,
+        &queue,
+        "two-halves",
+        &TWO_HALVES,
+        &TWO_HALVES_INDICES,
+    );
     let draws = [
         MeshDraw {
             texture: &white,
@@ -449,7 +473,13 @@ fn draw_mesh_batches_with_no_draws_only_clears() {
     let texture_layout = texture::bind_group_layout(&device);
     let render_pipeline =
         pipeline::create_flat_color(&device, FORMAT, camera_binding.layout(), &texture_layout);
-    let mesh = Mesh2D::indexed(&device, "two-halves", &TWO_HALVES, &TWO_HALVES_INDICES);
+    let mesh = Mesh2D::indexed(
+        &device,
+        &queue,
+        "two-halves",
+        &TWO_HALVES,
+        &TWO_HALVES_INDICES,
+    );
 
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("headless-encoder"),

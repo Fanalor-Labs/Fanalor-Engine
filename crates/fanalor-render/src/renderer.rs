@@ -151,8 +151,8 @@ impl Renderer {
             viewport_binding.layout(),
         );
 
-        let post = PostPass::new(ctx.device(), ctx.format());
-        let bloom = BloomPass::new(ctx.device());
+        let post = PostPass::new(ctx.device(), ctx.queue(), ctx.format());
+        let bloom = BloomPass::new(ctx.device(), ctx.queue());
         let lights = LightPass::new(ctx.device(), camera_binding.layout(), &texture_layout);
         let normals = NormalPass::new(
             ctx.device(),

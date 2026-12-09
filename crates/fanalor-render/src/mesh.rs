@@ -3,7 +3,6 @@
 use std::ops::Range;
 
 use bytemuck::{Pod, Zeroable};
-use wgpu::util::DeviceExt;
 
 // The names 0.4 used, for out-of-tree code moving to 0.5: each compiles with
 // a warning naming its replacement, and goes in 0.6. Nothing in the tree uses
@@ -130,9 +129,20 @@ impl Mesh2D {
     }
 
     /// Uploads vertices for a direct (non-indexed) draw.
-    pub fn new<V: Pod>(device: &wgpu::Device, label: &str, vertices: &[V]) -> Self {
+    pub fn new<V: Pod>(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        label: &str,
+        vertices: &[V],
+    ) -> Self {
         Self {
-            vertices: Some(init(device, label, vertices, wgpu::BufferUsages::VERTEX)),
+            vertices: Some(init(
+                device,
+                queue,
+                label,
+                vertices,
+                wgpu::BufferUsages::VERTEX,
+            )),
             indices: None,
             count: vertices.len() as u32,
             quads: None,
@@ -156,17 +166,19 @@ impl Mesh2D {
     /// justify.
     pub fn indexed<V: Pod>(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         label: &str,
         vertices: &[V],
         indices: &[u32],
     ) -> Self {
-        Self::batch(device, label, vertices, indices, &[])
+        Self::batch(device, queue, label, vertices, indices, &[])
     }
 
     /// Uploads a sprite batch's geometry: indexed triangles and quad
     /// instances, either of which may be empty (and is then not made).
     pub fn batch<V: Pod>(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         label: &str,
         vertices: &[V],
         indices: &[u32],
@@ -174,11 +186,13 @@ impl Mesh2D {
     ) -> Self {
         let triangles = !indices.is_empty();
         Self {
-            vertices: triangles.then(|| init(device, label, vertices, wgpu::BufferUsages::VERTEX)),
-            indices: triangles.then(|| init(device, label, indices, wgpu::BufferUsages::INDEX)),
+            vertices: triangles
+                .then(|| init(device, queue, label, vertices, wgpu::BufferUsages::VERTEX)),
+            indices: triangles
+                .then(|| init(device, queue, label, indices, wgpu::BufferUsages::INDEX)),
             count: indices.len() as u32,
             quads: (!quads.is_empty())
-                .then(|| init(device, label, quads, wgpu::BufferUsages::VERTEX)),
+                .then(|| init(device, queue, label, quads, wgpu::BufferUsages::VERTEX)),
             quad_count: quads.len() as u32,
         }
     }
@@ -262,15 +276,20 @@ impl Mesh2D {
 /// A buffer of `usage` holding `contents`.
 fn init<T: Pod>(
     device: &wgpu::Device,
+    queue: &wgpu::Queue,
     label: &str,
     contents: &[T],
     usage: wgpu::BufferUsages,
 ) -> wgpu::Buffer {
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some(label),
-        contents: bytemuck::cast_slice(contents),
-        usage,
-    })
+    crate::upload_buffer(
+        device,
+        queue,
+        &wgpu::util::BufferInitDescriptor {
+            label: Some(label),
+            contents: bytemuck::cast_slice(contents),
+            usage,
+        },
+    )
 }
 
 /// The built-in triangle, wound counter-clockwise in clip space.

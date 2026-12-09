@@ -26,7 +26,7 @@ fn a_mirror_rim_lit_from_behind_stays_finite_through_bloom_and_every_curve() {
         eprintln!("no adapter: skipping");
         return;
     };
-    let ball = Mesh3D::new(&gpu.device, "sphere", &sphere(48, 96)).expect("a sphere");
+    let ball = Mesh3D::new(&gpu.device, &gpu.queue, "sphere", &sphere(48, 96)).expect("a sphere");
     let mirror = gpu.renderer.surface_material(
         &StandardSurface {
             metallic: 1.0,
@@ -110,12 +110,11 @@ fn a_mirror_rim_lit_from_behind_stays_finite_through_bloom_and_every_curve() {
         };
         gpu.renderer
             .render_3d_into(&target, &scene, &look, Layer::EMPTY);
-        let pixels: Vec<[u8; 4]> =
-            read_rgba8(&gpu.device, &gpu.queue, target.texture(), size, size)
-                .expect("the GPU hands the copy back")
-                .as_chunks::<4>()
-                .0
-                .to_vec();
+        let pixels: Vec<[u8; 4]> = read_rgba8(gpu.renderer.context(), target.texture(), size, size)
+            .expect("the GPU hands the copy back")
+            .as_chunks::<4>()
+            .0
+            .to_vec();
         save(&format!("surface-overflow-{curve:?}"), size, size, &pixels);
         // Lavapipe writes an infinite or NaN texel as 1 into the 8-bit
         // picture (another device may write 0): with the light exposed

@@ -145,7 +145,7 @@ pub fn picture_in(
     };
     gpu.renderer
         .render_3d_into(&target, &scene, look, Layer::EMPTY);
-    read_rgba8(&gpu.device, &gpu.queue, target.texture(), width, height)
+    read_rgba8(gpu.renderer.context(), target.texture(), width, height)
         .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0
