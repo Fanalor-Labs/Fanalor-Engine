@@ -65,7 +65,7 @@
       <div class="wrap">
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.0">0.5.0</a> — 2026-12-09</h2>
-          <p>Añade el 3D como un segundo subsistema junto al 2D, en el mismo motor y el mismo mundo. El 2D se dibuja como antes; sus tipos se renombran según su dimensión, y <code>cargo xtask migrate</code> pone al día un proyecto de la 0.4.</p>
+          <p>Añade el 3D como un segundo subsistema junto al 2D, en el mismo motor y el mismo mundo. El 2D se dibuja como antes; sus tipos se renombran según su dimensión, y <code>cargo xtask migrate</code> pone al día los archivos de un proyecto de la 0.4. Es también la primera versión llamada Fanalor: la 0.4 era Voltra, y sus crates <code>voltra-*</code>, sus binarios y sus variables de entorno <code>VOLTRA_*</code> pasan a ser <code>fanalor-*</code> y <code>FANALOR_*</code>, sin alias.</p>
           <ul>
             <li><strong>Renderizado.</strong> Una pasada 3D con prueba de profundidad dibujada en el mismo fotograma que el 2D, en HDR y con multimuestreo; materiales metálico-rugosidad de glTF y superficies propias en WGSL; luces puntuales, focos y soles, sombras en cascada, luz basada en imagen desde un cielo HDR y unidades de luz simples o físicas.</li>
             <li><strong>Modelos.</strong> Archivos glTF leídos por un crate propio, usados como prefabs que siguen a su archivo, con sus animaciones como clips y sus pieles dobladas en la GPU.</li>

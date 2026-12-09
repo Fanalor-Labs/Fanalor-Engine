@@ -25,15 +25,29 @@ from a user's side.
 
 ### Migrating from 0.4
 
-0.5 renames the 2D types that now have a 3D twin. Old scene files keep
-loading and old code keeps compiling, with warnings, until 0.6:
+0.5 renames the project, then the 2D types that now have a 3D twin. Old
+scene files keep loading, and the renamed 2D types keep compiling with a
+deprecation warning until 0.6; the project's rename has no aliases, and
+the other breaking changes below need edits where a game uses them.
 
-1. **Dependencies.** A manifest naming `fanalor-physics` names
-   `fanalor-physics2d`, and `fanalor_physics::` paths become
-   `fanalor_physics2d::`.
+1. **Voltra is Fanalor.** 0.4 shipped as Voltra; nothing of the old names
+   is kept as an alias.
+   - Every `voltra-*` dependency is `fanalor-*` (`voltra-core` →
+     `fanalor-core`, …), and `voltra_*::` paths are `fanalor_*::`.
+     `voltra-physics` is `fanalor-physics2d` (the 2D crate, renamed for
+     its 3D twin in the same release), so `voltra_physics::` is
+     `fanalor_physics2d::`.
+   - The binaries follow their crates: `fanalor-editor`, `fanalor-player`,
+     `fanalor-server`, `fanalor-mcp` (an MCP client's configuration names
+     the new one).
+   - Environment variables: `VOLTRA_ASSET_ROOT`, `VOLTRA_SAVE_DIR`,
+     `VOLTRA_KEEP_SCRATCH` and `VOLTRA_BLESS` are `FANALOR_ASSET_ROOT`,
+     `FANALOR_SAVE_DIR`, `FANALOR_KEEP_SCRATCH` and `FANALOR_BLESS`; the
+     old ones are no longer read. A game with no name saves under a
+     `Fanalor` folder where it used `Voltra`.
 2. **Code.** Build with warnings on and follow each deprecation note:
 
-   | 0.4 | 0.5 |
+   | 0.4 (crates as renamed in step 1) | 0.5 |
    | --- | --- |
    | `Transform`, `Camera`, `Sprite`, `RigidBody`, `Collider` (`fanalor-scene`) | `Transform2D`, `Camera2D`, `Sprite2D`, `RigidBody2D`, `Collider2D` |
    | `WorldTransforms`, `world_matrix`, `world_transform`, `set_world_transform`, `parent_matrix` | `WorldTransforms2D`, `world_matrix_2d`, `world_transform_2d`, `set_world_transform_2d`, `parent_matrix_2d` |
@@ -192,13 +206,14 @@ The other breaking changes are below, each with what a caller changes.
   `read_render_settings`. Simple units draw every shipped 3D scene byte
   for byte as 141 did. `scenes/lights3d.ron` and `shadows3d.ron` are
   rewritten as `cargo xtask migrate` writes them (numbers only).
-- **`fanalor-physics` is `fanalor-physics2d`** (stage 148): the crate, its
-  path and `fanalor_physics::` are renamed, and its dimensioned types end
-  in `2D` — `PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`,
+- **`voltra-physics` is `fanalor-physics2d`** (stage 148; it was
+  `fanalor-physics` on `main` between the project's rename and 148): the
+  crate, its path and `voltra_physics::` are renamed, and its dimensioned
+  types end in `2D` — `PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`,
   `RayHit2D`, `ShapeHit2D`, `PoseHistory2D`, `Rewound2D`, `Slide2D`. The
   old type names compile for 0.5 with a deprecation warning, in
   `fanalor_physics2d` and in `fanalor_core`'s re-exports; a manifest
-  naming `fanalor-physics` must name `fanalor-physics2d`.
+  naming `voltra-physics` must name `fanalor-physics2d`.
 - **3D rigid bodies** (stage 148): `RigidBody3D` and `Collider3D` (sphere,
   box, capsule, cylinder, convex hull, triangle mesh) in `fanalor-scene`,
   registered, inspected and saved; the new `fanalor-physics3d` steps them
@@ -509,7 +524,8 @@ The other breaking changes are below, each with what a caller changes.
   waits on the paddle until launched.
 
 ### Changed
-- Renamed the project from Voltra to Fanalor. Crates are `fanalor-*`,
+- Renamed the project from Voltra to Fanalor (breaking, with no aliases:
+  "Migrating from 0.4", step 1). Crates are `fanalor-*`,
   binaries follow them, and the public site is
   <https://fanalor.dev/Fanalor-Engine/>. Environment variables
   are `FANALOR_ASSET_ROOT`, `FANALOR_SAVE_DIR`, `FANALOR_KEEP_SCRATCH` and

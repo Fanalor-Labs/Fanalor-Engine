@@ -154,15 +154,24 @@ its physics.
 
 ## Coming from 0.4
 
-0.5 adds 3D beside 2D, and a 2D type whose 3D twin arrives is named for its
-dimension: `Transform` is `Transform2D`, the scene's `Camera` is `Camera2D`,
-`Sprite` is `Sprite2D`, `RigidBody` and `Collider` are `RigidBody2D` and
+First, 0.4 was called Voltra, and 0.5 is the first release named Fanalor,
+with no aliases left behind: every `voltra-*` crate in a game's
+`Cargo.toml` is `fanalor-*` and every `voltra_*::` path `fanalor_*::`; the
+binaries are `fanalor-editor`, `fanalor-player`, `fanalor-server` and
+`fanalor-mcp`; and the environment variables `VOLTRA_ASSET_ROOT`,
+`VOLTRA_SAVE_DIR`, `VOLTRA_KEEP_SCRATCH` and `VOLTRA_BLESS` are
+`FANALOR_ASSET_ROOT`, `FANALOR_SAVE_DIR`, `FANALOR_KEEP_SCRATCH` and
+`FANALOR_BLESS`.
+
+Then, 0.5 adds 3D beside 2D, and a 2D type whose 3D twin arrives is named
+for its dimension: `Transform` is `Transform2D`, the scene's `Camera` is
+`Camera2D`, `Sprite` is `Sprite2D`, `RigidBody` and `Collider` are `RigidBody2D` and
 `Collider2D`, `CharacterContact` is `CharacterContact2D`,
 `WorldTransforms` is `WorldTransforms2D`, and the hierarchy's
 `world_matrix`, `world_transform`, `set_world_transform` and
 `parent_matrix` end in `_2d`. In `fanalor-render`, `Camera2D` is `View2D`,
 `Vertex` is `Vertex2D` and `Mesh` is `Mesh2D`. The 2D physics crate is
-`fanalor-physics2d` (it was `fanalor-physics`; a crate naming it in its
+`fanalor-physics2d` (it was `voltra-physics`; a crate naming it in its
 `Cargo.toml` changes that line), and its types carry `2D` too:
 `PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`, `JointBroken2D`,
 `RayHit2D`, `ShapeHit2D`, `Slide2D`, `PoseHistory2D`, `Rewound2D`. The old
