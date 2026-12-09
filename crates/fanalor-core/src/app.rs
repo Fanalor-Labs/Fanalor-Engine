@@ -291,6 +291,8 @@ pub struct App {
     /// see `app/web.rs`.
     #[cfg(target_arch = "wasm32")]
     web: web::WebState,
+    /// Run once when the GPU device is lost; see `app/device_lost.rs`.
+    device_lost: Option<device_lost::LostFn>,
     /// When the next frame that draws nothing is due; see `app/pacer.rs`.
     #[cfg(not(target_arch = "wasm32"))]
     pacer: pacer::Pacer,

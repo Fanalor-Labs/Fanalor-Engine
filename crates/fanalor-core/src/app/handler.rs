@@ -80,7 +80,9 @@ impl ApplicationHandler for App {
 
         match event {
             WindowEvent::CloseRequested => {
-                if self.window_requests.on_close_requested(self.ui.is_some()) {
+                // A UI that no longer runs, the device lost, cannot answer.
+                let ui_answers = self.ui.is_some() && self.gpu_usable();
+                if self.window_requests.on_close_requested(ui_answers) {
                     log::info!("close requested, shutting down");
                     event_loop.exit();
                 }
