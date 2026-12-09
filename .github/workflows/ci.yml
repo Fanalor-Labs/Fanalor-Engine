@@ -221,6 +221,8 @@ jobs:
         env:
           FANALOR_REQUIRE_GPU: "1"
           FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
+          # One rasterizer thread: lavapipe's corrupted frames 7/90 -> 1/90, a mitigation (decision 164).
+          LP_NUM_THREADS: "1"
         run: cargo test -p courtyard --test screenshot --test tv --test witness --no-fail-fast -- --nocapture
 
       - name: The failed GPU tests' shots and reports
