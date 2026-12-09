@@ -2,7 +2,7 @@
 
 The public site for the engine: a landing page, the guide, the changelog, the roadmap, how to contribute, and the four samples that play alone in the browser. It is static HTML, CSS, and a few lines of JavaScript. Nothing here is a Cargo crate.
 
-The pages live in this folder. GitHub Actions (`.github/workflows/pages.yml`) builds the web demos and publishes the result to GitHub Pages on every push to `main`. `assemble.sh` copies this folder, including `es/`, into the directory Pages serves.
+The pages live in this folder. GitHub Actions (`.github/workflows/pages.yml`) builds the web demos and publishes the result to GitHub Pages on every push to `main`. Each game's web build is cached under a hash of the engine (`crates/`), the workspace manifest and lock, the workflow, the game's own folder and the toolchain: a push that changes only the site rebuilds no game, one that changes a game rebuilds that one, and one that changes the engine rebuilds all four. `assemble.sh` copies this folder, including `es/`, into the directory Pages serves.
 
 Public URL:
 
