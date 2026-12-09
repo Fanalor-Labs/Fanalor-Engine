@@ -154,8 +154,10 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
 6. **Functions follow their types**: the hierarchy's `world_matrix`,
    `world_transform`, `set_world_transform` and `parent_matrix` became
    `…_2d` in stage 132, so their `…_3d` twins are guessable.
-7. **Crates are suffixed when their twin exists**: `fanalor-physics` became
-   `fanalor-physics2d` in stage 148, which created `fanalor-physics3d`.
+7. **Crates are suffixed when their twin exists**: the 2D physics crate
+   (`voltra-physics` in 0.4, `fanalor-physics` after the project's rename)
+   became `fanalor-physics2d` in stage 148, which created
+   `fanalor-physics3d`.
    Game-facing types of a dimension crate carry the suffix too
    (`PhysicsWorld2D`, `RayHit3D`), so one file can import both without
    aliasing.
@@ -183,7 +185,7 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
 | `Property::{LightColor, LightIntensity, LightRadius}` | `PointLight2DColor`, `…Intensity`, `…Radius` | `#[serde(alias)]` |
 | `CharacterContact` | `CharacterContact2D` (stage 152) | Rust only; alias |
 | `JointBroken` | `JointBroken2D` (stage 153) | Rust only; alias |
-| `fanalor-physics` | `fanalor-physics2d` (stage 148) | crate rename, move-only commit |
+| `voltra-physics` | `fanalor-physics2d` (stage 148, after the project's rename) | crate rename, move-only commit; no alias |
 | `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases |
 
 ## The migration: format version 2
@@ -246,7 +248,7 @@ that makes a scene file complete lives there.
 | `fanalor-assets` | `Meshes` (built-in primitives and glTF meshes under handles), `Models` (resolving a glTF's buffers and images through the asset funnel), surface materials in the existing `Materials`, environment maps | 135–144 |
 | **`fanalor-gltf`** (new) | Parses `.gltf`/`.glb` bytes it is handed into engine-neutral data — meshes as arrays, materials as numbers and image references, the node tree, skins, animation channels. No file system, no GPU, no ECS. **Only crate that names `gltf` and `bevy_mikktspace`** | 143 |
 | **`fanalor-physics3d`** (new) | Bodies, colliders, the solver, sleeping, events, queries, CCD, characters, joints, rewind — over `parry3d` geometry. **Only crate that names `parry3d`** | 148–156 |
-| `fanalor-physics` → **`fanalor-physics2d`** | Renamed when its twin is created; its code does not change | 148 |
+| `voltra-physics` (0.4) → **`fanalor-physics2d`** | Renamed when its twin was created; its game-facing types carry `2D` (deprecated aliases for 0.5), and what 3D shares moved to `fanalor-scene`: `Touch`, `SleepParams`, `QueryFilter` (re-exported where they were) | 148, 149, 152 |
 | `fanalor-audio` | `spatial3d.rs`: the pan around a listener's head, the same attenuation curve | 158 |
 | `fanalor-replication` | Interest over either dimension and `InterestPoint` (134); the `Transform3D` wire form (156); prediction over either transform (134) | 134, 156 |
 | `fanalor-editor` | The 3D view (`view3d/`), its camera, ID-pass picking, 3D gizmos | 145–147 |
@@ -367,7 +369,8 @@ light list — see *A view's lights are one array*.
 - **Instanced**: every `MeshInstance3D` sharing a mesh and a material in a
   run is one draw. Per instance: the model matrix as an affine `3×vec4`,
   its normal matrix `3×vec4`, a tint `vec4`, and the draw's light list as
-  8 `u8` indices packed in one `Uint32x2`. **The vertex-attribute budget**
+  one `Uint32x3`: 8 `u8` point and spot light indices in two words, the
+  directional lights' bits and `RECEIVES_SHADOWS` in the third. **The vertex-attribute budget**
   (WebGL2: 16 attributes, 255-byte stride, 15 inter-stage variables) is
   `Vertex3D` 4 + instance 8 + skin 2 = **14**, leaving 2. A skinned mesh
   binds its own joint palette, so skinned meshes do not share an instanced

@@ -112,7 +112,7 @@ version bump is a one-line change.
 | `fanalor-gltf` | glTF 2.0 bytes into engine-neutral model data: checked accessors, caps, URIs judged, refusals with reasons, MikkTSpace tangents. No file system, no GPU. Owns `gltf` and `bevy_mikktspace` | `parse`, `Model`, `Limits`, `GltfError` |
 | `fanalor-assets` | Asset identity, the texture, atlas, clip, mesh and model caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips`, `Meshes`, `Models` |
 | `fanalor-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
-| `fanalor-render` | GPU device, swapchain, frame recording, the 2D painter's-order pass and the 3D depth-tested pass, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `View2D`, `View3D`, `MaterialBank`, `SurfaceBank`, `EguiBackend` |
+| `fanalor-render` | GPU device, swapchain, frame recording, the 2D painter's-order pass and the 3D depth-tested pass, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `View2D`, `render3d::View3D`, `material::MaterialBank`, `render3d::SurfaceBank`, `EguiBackend` |
 | `fanalor-scene` | Scene components of both dimensions and their geometry: the 2D batch, the 3D draw list, models as prefabs | `AudioSource`, `AudioListener`, `Transform2D`, `Transform3D`, `Sprite2D`, `Sprite3D`, `SpriteBatch`, `DrawList3D`, `MeshInstance3D`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody2D`, `Collider2D`, `RigidBody3D`, `Collider3D`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms2D`, `WorldTransforms3D`, `Placement` |
 | `fanalor-physics2d` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld2D`, `PhysicsClock`, `candidate_pairs`, `Contact2D`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent2D`, `query::ray`, `QueryFilter`, `RayHit2D`, `PoseHistory2D`, `Rewound2D` |
 | `fanalor-physics3d` | The 3D simulation over `parry3d` geometry — the only crate naming `parry3d`: shapes from `Collider3D`, compounds, a sweep-and-prune broad phase, parry's manifolds, TGS Soft with two-tangent friction, sleeping islands, continuous collision, characters, joints; stepped after 2D; queries now or as they were | `PhysicsWorld3D`, `SolverParams`, `Contact3D`, `CollisionEvent3D`, `JointBroken3D`, `step::step`, `broad::sweep`, `narrow::Narrow`, `cache::ImpulseCache`, `query3d`, `move_and_slide`, `PoseHistory3D`, `Rewound3D` |
@@ -193,8 +193,8 @@ whole design is [3D: a parallel subsystem](decisions/3d-overview.md).
 - **Crates**: no crate per dimension where the boundary is not real — the
   3D pass lives in `fanalor-render`, 3D components in `fanalor-scene`. Two
   new ones: `fanalor-gltf` (owns `gltf`, `bevy_mikktspace`) and
-  `fanalor-physics3d` (owns `parry3d`); `fanalor-physics` became
-  `fanalor-physics2d`.
+  `fanalor-physics3d` (owns `parry3d`); the 2D physics crate
+  (`voltra-physics` in 0.4) became `fanalor-physics2d`.
 - **One frame**: shots by camera priority, 3D before 2D at a tie; a shot
   over one of the other dimension is an overlay; the HUD last.
 

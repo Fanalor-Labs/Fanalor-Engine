@@ -301,7 +301,7 @@ Fanalor-Engine/
 │   ├── fanalor-server/    # binary: a scene headless at a fixed tick, hosted for clients
 │   ├── fanalor-bench/     # benchmarks of the hot paths and the regression check
 │   ├── fanalor-testkit/   # headless GPU scaffolding for the integration tests
-│   └── xtask/            # `cargo xtask …`: dist, new-game, pack-atlas, bench, guide
+│   └── xtask/            # `cargo xtask …`: dist, new-game, pack-atlas, bench, guide, migrate
 ├── website/              # the project site (fanalor.dev/Fanalor-Engine), English and Spanish
 ├── games/
 │   ├── platformer/       # sample game crate: the editor loads it, its binary ships it
