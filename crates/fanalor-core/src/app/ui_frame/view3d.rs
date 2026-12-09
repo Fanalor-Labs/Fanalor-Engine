@@ -37,17 +37,19 @@ impl<'a> UiFrame<'a> {
 
     /// The camera picture as last drawn, read back to the CPU — what
     /// [`view_3d_inset`](Self::view_3d_inset) shows; `None` when it shows
-    /// nothing.
-    pub fn capture_view_3d_inset(&self) -> Option<crate::Screenshot> {
+    /// nothing, an error when the GPU did not hand the picture back.
+    pub fn capture_view_3d_inset(
+        &self,
+    ) -> Option<Result<crate::Screenshot, crate::ScreenshotError>> {
         let target = self.inset.target()?;
         let (width, height) = (target.width(), target.height());
         let rgba =
             fanalor_render::read_rgba8(self.device, self.queue, target.texture(), width, height);
-        Some(crate::Screenshot {
+        Some(rgba.map_err(Into::into).map(|rgba| crate::Screenshot {
             width,
             height,
             rgba,
-        })
+        }))
     }
 
     /// The 3D meshes as the 3D view draws them — their bounds, their

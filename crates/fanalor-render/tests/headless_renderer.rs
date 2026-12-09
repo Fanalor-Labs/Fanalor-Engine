@@ -28,7 +28,8 @@ fn a_headless_renderer_clears_a_target_that_reads_back_as_its_clear_colour() {
         Layer::EMPTY,
         &PostSettings::default(),
     );
-    let pixels = read_rgba8(&device, &queue, graded.texture(), 32, 16);
+    let pixels =
+        read_rgba8(&device, &queue, graded.texture(), 32, 16).expect("the GPU hands the copy back");
     assert_eq!(pixels.len(), 32 * 16 * 4);
     for pixel in pixels.as_chunks::<4>().0 {
         assert!(

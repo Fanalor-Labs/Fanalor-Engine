@@ -63,7 +63,8 @@ fn a_preview_is_drawn_once_lit_on_a_sphere_and_again_when_it_changes() {
         "unchanged: not drawn again"
     );
     let target = previews.target("gold", size).expect("drawn");
-    let rgba = read_rgba8(&device, &queue, target.texture(), size, size);
+    let rgba = read_rgba8(&device, &queue, target.texture(), size, size)
+        .expect("the GPU hands the copy back");
     if let Some(dir) = std::env::var_os("FANALOR_SHOT_DIR") {
         image::save_buffer(
             std::path::Path::new(&dir).join("surface-preview.png"),

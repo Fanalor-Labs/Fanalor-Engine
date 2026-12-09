@@ -165,8 +165,8 @@ pub struct UiFrame<'a> {
 
 impl<'a> UiFrame<'a> {
     /// The scene as this frame drew it — lit and graded, before the editor's
-    /// overlay — read back to the CPU.
-    pub fn capture_viewport(&self) -> crate::Screenshot {
+    /// overlay — read back to the CPU, or why the GPU did not hand it back.
+    pub fn capture_viewport(&self) -> Result<crate::Screenshot, crate::ScreenshotError> {
         let (width, height) = (self.graded.width(), self.graded.height());
         let rgba = fanalor_render::read_rgba8(
             self.device,
@@ -174,12 +174,12 @@ impl<'a> UiFrame<'a> {
             self.graded.texture(),
             width,
             height,
-        );
-        crate::Screenshot {
+        )?;
+        Ok(crate::Screenshot {
             width,
             height,
             rgba,
-        }
+        })
     }
 
     /// Holds the game's `action` for the next `frames` frames, through its
