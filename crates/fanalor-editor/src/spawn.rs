@@ -10,6 +10,7 @@ pub(crate) mod entities3d;
 mod hud;
 mod hud_controls;
 mod hud_menus;
+pub(crate) mod items3d;
 mod light;
 mod prefab;
 mod shapes;

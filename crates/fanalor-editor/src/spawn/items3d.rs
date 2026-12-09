@@ -1,0 +1,153 @@
+//! What Create ▸ 3D offers: one table, read by the hierarchy's Create menu
+//! and the Scene menu alike, so the two cannot drift apart.
+//!
+//! Godot's "Add Node" dialog and Unity's GameObject ▸ 3D Object menu are
+//! one list each, reached from more than one place; this is that list.
+
+use std::borrow::Cow;
+
+use fanalor_assets::BuiltinMesh;
+use fanalor_ecs::{Entity, World};
+
+use super::entities3d::{
+    camera_3d, empty_3d, environment_3d, light_3d, mesh_3d, point_light_3d, spot_light_3d,
+    sprite_3d, title,
+};
+
+/// One entry of the Create ▸ 3D list.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Item3D {
+    /// An entity with a `Transform3D` and nothing else, to parent under.
+    Empty,
+    /// A `Camera3D` framing the origin.
+    Camera,
+    /// A `DirectionalLight3D`, the sun.
+    DirectionalLight,
+    /// A `PointLight3D` at head height.
+    PointLight,
+    /// A `SpotLight3D` shining straight down.
+    SpotLight,
+    /// The world's `Environment3D`.
+    Environment,
+    /// A `Sprite3D` turning toward the camera.
+    Sprite,
+    /// A `MeshInstance3D` of a built-in mesh, standing on the ground.
+    Mesh(BuiltinMesh),
+}
+
+impl Item3D {
+    /// Every item, in the order the menus show them: the entities that are
+    /// not meshes, then one per built-in mesh.
+    pub(crate) fn all() -> impl Iterator<Item = Self> {
+        [
+            Self::Empty,
+            Self::Camera,
+            Self::DirectionalLight,
+            Self::PointLight,
+            Self::SpotLight,
+            Self::Environment,
+            Self::Sprite,
+        ]
+        .into_iter()
+        .chain(BuiltinMesh::ALL.map(Self::Mesh))
+    }
+
+    /// The button's text.
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Self::Empty => "Empty",
+            Self::Camera => "Camera",
+            Self::DirectionalLight => "Directional Light",
+            Self::PointLight => "Point Light",
+            Self::SpotLight => "Spot Light",
+            Self::Environment => "Environment",
+            Self::Sprite => "Sprite",
+            Self::Mesh(mesh) => title(mesh),
+        }
+    }
+
+    /// What the button makes, and where.
+    pub(crate) fn hover(self) -> Cow<'static, str> {
+        match self {
+            Self::Empty => "an entity with a Transform3D at the origin, to parent 3D under".into(),
+            Self::Camera => "a Camera3D 5 m back and 2 m up, looking at the origin".into(),
+            Self::DirectionalLight => {
+                "a DirectionalLight3D shining down from the upper right, ahead".into()
+            }
+            Self::PointLight => "a PointLight3D 2 m up, its reach 5 m".into(),
+            Self::SpotLight => "a SpotLight3D 3 m up, shining straight down".into(),
+            Self::Environment => {
+                "the world's Environment3D: its ambient, background and fog".into()
+            }
+            Self::Sprite => "a Sprite3D 1 m up, turned about Y toward the camera".into(),
+            Self::Mesh(mesh) => format!("a MeshInstance3D of builtin:{}", mesh.name()).into(),
+        }
+    }
+
+    /// The undo entry the spawn is recorded as.
+    pub(crate) fn undo_label(self) -> &'static str {
+        match self {
+            Self::Empty => "Create 3D empty",
+            Self::Camera => "Create 3D camera",
+            Self::DirectionalLight => "Create 3D light",
+            Self::PointLight => "Create point light",
+            Self::SpotLight => "Create spot light",
+            Self::Environment => "Create environment",
+            Self::Sprite => "Create 3D sprite",
+            Self::Mesh(_) => "Create 3D mesh",
+        }
+    }
+
+    /// Whether the item is a built-in mesh: the menus set those apart.
+    pub(crate) fn is_mesh(self) -> bool {
+        matches!(self, Self::Mesh(_))
+    }
+
+    /// Makes the entity: a `Transform3D`, never a `Transform2D`.
+    pub(crate) fn spawn(self, world: &mut World) -> Entity {
+        match self {
+            Self::Empty => empty_3d(world),
+            Self::Camera => camera_3d(world),
+            Self::DirectionalLight => light_3d(world),
+            Self::PointLight => point_light_3d(world),
+            Self::SpotLight => spot_light_3d(world),
+            Self::Environment => environment_3d(world),
+            Self::Sprite => sprite_3d(world),
+            Self::Mesh(mesh) => mesh_3d(world, mesh),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::HashSet;
+
+    use fanalor_scene::{Name, SceneId, Transform2D, Transform3D};
+
+    use super::*;
+
+    #[test]
+    fn the_table_holds_twelve_items_each_named_once() {
+        let items: Vec<Item3D> = Item3D::all().collect();
+        assert_eq!(items.len(), 12);
+        let labels: HashSet<&str> = items.iter().map(|item| item.label()).collect();
+        assert_eq!(labels.len(), 12, "{labels:?}");
+        for mesh in BuiltinMesh::ALL {
+            assert!(items.contains(&Item3D::Mesh(mesh)), "{mesh:?} is offered");
+        }
+    }
+
+    #[test]
+    fn every_item_spawns_3d_and_never_2d() {
+        let mut world = World::new();
+        for item in Item3D::all() {
+            let entity = item.spawn(&mut world);
+            assert!(world.get::<Transform3D>(entity).is_some(), "{item:?}");
+            assert!(world.get::<Transform2D>(entity).is_none(), "{item:?}");
+            assert!(world.get::<SceneId>(entity).is_some(), "{item:?}");
+            assert!(world.get::<Name>(entity).is_some(), "{item:?}");
+        }
+        assert_eq!(world.query::<Transform3D>().count(), 12);
+        assert_eq!(world.query::<Transform2D>().count(), 0);
+    }
+}

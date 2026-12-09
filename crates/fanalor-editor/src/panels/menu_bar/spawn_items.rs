@@ -1,11 +1,13 @@
 //! The Scene menu's spawn buttons: one per kind of entity, each one undo
-//! entry.
+//! entry. The 2D ones are listed here; the 3D ones are the hierarchy's
+//! Create ▸ 3D list, drawn from the same table ([`crate::panels::create3d`]).
 
 use fanalor_core::egui::Ui;
 use fanalor_core::UiFrame;
 use fanalor_render::glam::Vec2;
 
 use crate::editor::Editor;
+use crate::panels::create3d;
 use crate::spawn;
 
 pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
@@ -136,4 +138,5 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
         });
         ui.close();
     }
+    ui.menu_button("Spawn 3D", |ui| create3d::show(editor, ui, frame));
 }
