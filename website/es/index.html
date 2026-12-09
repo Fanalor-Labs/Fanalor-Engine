@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fanalor Engine — un motor de juegos 2D en Rust</title>
-  <meta name="description" content="Fanalor es un motor de juegos 2D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
+  <title>Fanalor Engine — un motor de juegos 2D y 3D en Rust</title>
+  <meta name="description" content="Fanalor es un motor de juegos 2D y 3D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/">
@@ -15,16 +15,16 @@
   <meta property="og:site_name" content="Fanalor Engine">
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
-  <meta property="og:title" content="Fanalor Engine — un motor de juegos 2D en Rust">
-  <meta property="og:description" content="Fanalor es un motor de juegos 2D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
+  <meta property="og:title" content="Fanalor Engine — un motor de juegos 2D y 3D en Rust">
+  <meta property="og:description" content="Fanalor es un motor de juegos 2D y 3D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Fanalor Engine — un motor de juegos 2D en Rust">
-  <meta name="twitter:description" content="Fanalor es un motor de juegos 2D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
+  <meta name="twitter:title" content="Fanalor Engine — un motor de juegos 2D y 3D en Rust">
+  <meta name="twitter:description" content="Fanalor es un motor de juegos 2D y 3D de código abierto en Rust, sobre wgpu: un editor con recarga en caliente, exportación nativa y web, y multijugador. Licencia MIT.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -35,12 +35,12 @@
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "Fanalor Engine",
-    "description": "Fanalor, un motor de juegos 2D de código abierto en Rust sobre wgpu, con editor, recarga en caliente y exportación nativa y web.",
+    "description": "Fanalor, un motor de juegos 2D y 3D de código abierto en Rust sobre wgpu, con editor, recarga en caliente y exportación nativa y web.",
     "url": "https://fanalor.dev/Fanalor-Engine/es/",
     "codeRepository": "https://github.com/Fanalor-Labs/Fanalor-Engine",
     "programmingLanguage": "Rust",
     "runtimePlatform": "wgpu",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "license": "https://opensource.org/licenses/MIT",
     "isAccessibleForFree": true,
     "inLanguage": "es-ES",
@@ -73,18 +73,18 @@
   <main id="content">
     <section class="hero">
       <div class="wrap">
-        <p class="kicker"><span class="dot" aria-hidden="true"></span> Versión 0.4.0 · MIT · Rust · wgpu</p>
+        <p class="kicker"><span class="dot" aria-hidden="true"></span> Versión 0.5.0 · MIT · Rust · wgpu</p>
         <div class="hero-lockup">
           <img class="hero-logo" src="../assets/logo.png" alt="" width="153" height="208">
           <h1>Fanalor</h1>
         </div>
-        <p class="lede">Fanalor es un motor de juegos 2D de código abierto, escrito en Rust y construido sobre wgpu, con un editor que se recarga en caliente y una compilación que funciona en nativo y en el navegador.</p>
+        <p class="lede">Fanalor es un motor de juegos 2D y 3D de código abierto, escrito en Rust y construido sobre wgpu, con un editor que se recarga en caliente y una compilación que funciona en nativo y en el navegador.</p>
         <div class="cta">
           <a class="btn primary" href="https://github.com/Fanalor-Labs/Fanalor-Engine">Repositorio en GitHub</a>
           <a class="btn" href="guide.html">Leer la guía</a>
-          <a class="btn" href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión 0.4.0</a>
+          <a class="btn" href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Versión 0.5.0</a>
         </div>
-        <p class="statusbar">2D ahora, dibujado en orden del pintor · sin búfer de profundidad · el 3D viene después</p>
+        <p class="statusbar">2D en orden del pintor · 3D con prueba de profundidad a su lado · un solo mundo</p>
       </div>
     </section>
 
@@ -92,48 +92,48 @@
       <div class="wrap">
         <div class="section-head">
           <p class="kicker">01</p>
-          <h2 id="features-title">Qué incluye la 0.4</h2>
+          <h2 id="features-title">Qué incluye la 0.5</h2>
         </div>
         <ul class="features">
           <li>
             <span class="idx">01</span>
-            <h3>Editor con recarga en caliente</h3>
-            <p>El editor carga un crate de juego y lo ejecuta. Al guardar un cambio en el Rust del juego, recompila y sustituye el código mientras la escena sigue en marcha.</p>
+            <h3>3D junto al 2D</h3>
+            <p>Un motor, un mundo, dos subsistemas. El 2D conserva su orden del pintor y sus transformaciones 2D; el 3D tiene su propia transformación, sus cámaras, su pasada con prueba de profundidad y su física. Un juego 3D puede llevar un HUD 2D, y uno 2D un fondo 3D.</p>
           </li>
           <li>
             <span class="idx">02</span>
-            <h3>Exportación nativa y web</h3>
-            <p><code>cargo xtask dist</code> genera una compilación de escritorio. <code>cargo xtask dist --web</code> genera una página estática: WebGPU donde el navegador lo tiene, WebGL2 donde no.</p>
+            <h3>Materiales, luces y sombras</h3>
+            <p>Materiales metálico-rugosidad de glTF o tu propia superficie en WGSL, luces puntuales, focos y soles, sombras en cascada, un cielo HDR que ilumina la escena y luz en unidades simples o físicas.</p>
           </li>
           <li>
             <span class="idx">03</span>
-            <h3>Multijugador por UDP y WebSocket</h3>
-            <p>Los juegos nativos hablan UDP. Los del navegador hablan WebSocket. Instantáneas y deltas, predicción, gestión de interés y pruebas de impacto con compensación de latencia.</p>
+            <h3>Modelos glTF</h3>
+            <p>Suelta un <code>.gltf</code> o un <code>.glb</code> en el editor: es un prefab que sigue a su archivo. Sus animaciones se reproducen como clips y su piel se dobla en la GPU, en WebGPU y en WebGL2.</p>
           </li>
           <li>
             <span class="idx">04</span>
-            <h3>Árboles de mezcla de animación</h3>
-            <p>Las transiciones hacen un fundido cruzado. Los árboles de mezcla direccional en 1D y 2D mantienen los clips sincronizados. Las capas enmascaran, sustituyen o se suman.</p>
+            <h3>Física en las dos dimensiones</h3>
+            <p>Cuerpos 2D y 3D, compuestos, sensores y articulaciones que se rompen, personajes que suben escalones y empujan cajas, y una cámara en tercera persona sobre un brazo, todo a paso fijo y dibujado con suavidad entre pasos.</p>
           </li>
           <li>
             <span class="idx">05</span>
-            <h3>Articulaciones físicas</h3>
-            <p>Articulaciones de revolución, de distancia, de soldadura, de rueda, prismáticas y de ratón, con muelles, motores y una fuerza de rotura que se notifica una vez cuando la articulación cede.</p>
+            <h3>Editor con recarga en caliente</h3>
+            <p>Una vista 2D y una vista 3D con selección y gizmos. El editor carga un crate de juego y lo ejecuta; al guardar un cambio en el Rust del juego, recompila y sustituye el código mientras la escena sigue en marcha.</p>
           </li>
           <li>
             <span class="idx">06</span>
-            <h3>Variantes de prefabs</h3>
-            <p>Una variante es un prefab de otro prefab, con sus propias sobrescrituras. Un cambio en la base llega a la variante y a sus instancias, salvo lo que cada una haya cambiado.</p>
+            <h3>Exportación nativa y web</h3>
+            <p><code>cargo xtask dist</code> genera una compilación de escritorio. <code>cargo xtask dist --web</code> genera una página estática: WebGPU donde el navegador lo tiene, WebGL2 donde no, con el 3D incluido.</p>
           </li>
           <li>
             <span class="idx">07</span>
-            <h3>Sala y descubrimiento en la LAN</h3>
-            <p>Una sala alojada en el servidor: nombres, plazas, listo y un anfitrión que inicia la partida. Las compilaciones nativas encuentran servidores en la LAN. Un navegador se une por dirección.</p>
+            <h3>Multijugador por UDP y WebSocket</h3>
+            <p>Los juegos nativos hablan UDP; los del navegador, WebSocket. Instantáneas y deltas, predicción, gestión de interés, pruebas de impacto con compensación de latencia en 2D y 3D, sala y descubrimiento en la LAN.</p>
           </li>
           <li>
             <span class="idx">08</span>
             <h3>Un núcleo propio</h3>
-            <p>Sin framework de motor, sin ECS de terceros y sin crate de grafo de escena. El mundo, el bucle y el renderizador están escritos en este repositorio.</p>
+            <p>Sin framework de motor, sin ECS de terceros y sin crate de grafo de escena. El mundo, el bucle, los renderizadores y los solvers de física están escritos en este repositorio.</p>
           </li>
           <li>
             <span class="idx">09</span>
@@ -196,13 +196,13 @@
           <li>
             <a href="changelog.html">
               <h3>Registro de cambios</h3>
-              <p>Qué publicaron la 0.4, la 0.3 y la 0.1, y la etiqueta de cada versión.</p>
+              <p>Qué publicaron la 0.5, la 0.4, la 0.3 y la 0.1, y la etiqueta de cada versión.</p>
             </a>
           </li>
           <li>
             <a href="roadmap.html">
               <h3>Hoja de ruta</h3>
-              <p>La 0.4 cerró los huecos 2D con los que se encuentra primero quien escribe un juego. El 3D, junto al 2D, avanza en main para la 0.5.</p>
+              <p>La 0.5 añadió el 3D junto al 2D. Después vienen las correcciones de la 0.5.1 y, en la 0.6, la animación y el editor 3D.</p>
             </a>
           </li>
           <li>
@@ -217,12 +217,12 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>Fanalor Engine 0.5 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
-        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Versión</a>
       </p>
     </div>
   </footer>

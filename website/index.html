@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Fanalor Engine — a 2D game engine in Rust</title>
-  <meta name="description" content="Fanalor is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <title>Fanalor Engine — a 2D and 3D game engine in Rust</title>
+  <meta name="description" content="Fanalor is an open-source 2D and 3D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/">
@@ -15,16 +15,16 @@
   <meta property="og:site_name" content="Fanalor Engine">
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
-  <meta property="og:title" content="Fanalor Engine — a 2D game engine in Rust">
-  <meta property="og:description" content="Fanalor is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <meta property="og:title" content="Fanalor Engine — a 2D and 3D game engine in Rust">
+  <meta property="og:description" content="Fanalor is an open-source 2D and 3D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D game engine in Rust">
+  <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Fanalor Engine — a 2D game engine in Rust">
-  <meta name="twitter:description" content="Fanalor is an open-source 2D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
+  <meta name="twitter:title" content="Fanalor Engine — a 2D and 3D game engine in Rust">
+  <meta name="twitter:description" content="Fanalor is an open-source 2D and 3D game engine in Rust on wgpu: an editor with hot reload, native and web export, and multiplayer. MIT licensed.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -35,12 +35,12 @@
     "@context": "https://schema.org",
     "@type": "SoftwareSourceCode",
     "name": "Fanalor Engine",
-    "description": "Fanalor, an open-source 2D game engine in Rust on wgpu, with an editor, hot reload, and native and web export.",
+    "description": "Fanalor, an open-source 2D and 3D game engine in Rust on wgpu, with an editor, hot reload, and native and web export.",
     "url": "https://fanalor.dev/Fanalor-Engine/",
     "codeRepository": "https://github.com/Fanalor-Labs/Fanalor-Engine",
     "programmingLanguage": "Rust",
     "runtimePlatform": "wgpu",
-    "version": "0.4.0",
+    "version": "0.5.0",
     "license": "https://opensource.org/licenses/MIT",
     "isAccessibleForFree": true,
     "inLanguage": "en",
@@ -73,18 +73,18 @@
   <main id="content">
     <section class="hero">
       <div class="wrap">
-        <p class="kicker"><span class="dot" aria-hidden="true"></span> Version 0.4.0 · MIT · Rust · wgpu</p>
+        <p class="kicker"><span class="dot" aria-hidden="true"></span> Version 0.5.0 · MIT · Rust · wgpu</p>
         <div class="hero-lockup">
           <img class="hero-logo" src="assets/logo.png" alt="" width="153" height="208">
           <h1>Fanalor</h1>
         </div>
-        <p class="lede">Fanalor is an open-source 2D game engine in Rust, built on wgpu, with an editor you can hot reload and a build that runs natively and in the browser.</p>
+        <p class="lede">Fanalor is an open-source 2D and 3D game engine in Rust, built on wgpu, with an editor you can hot reload and a build that runs natively and in the browser.</p>
         <div class="cta">
           <a class="btn primary" href="https://github.com/Fanalor-Labs/Fanalor-Engine">GitHub repo</a>
           <a class="btn" href="guide.html">Read the guide</a>
-          <a class="btn" href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Release 0.4.0</a>
+          <a class="btn" href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Release 0.5.0</a>
         </div>
-        <p class="statusbar">2D now, drawn in painter’s order · no depth buffer · 3D comes next</p>
+        <p class="statusbar">2D in painter’s order · 3D depth-tested beside it · one world</p>
       </div>
     </section>
 
@@ -92,48 +92,48 @@
       <div class="wrap">
         <div class="section-head">
           <p class="kicker">01</p>
-          <h2 id="features-title">What you get in 0.4</h2>
+          <h2 id="features-title">What you get in 0.5</h2>
         </div>
         <ul class="features">
           <li>
             <span class="idx">01</span>
-            <h3>Editor with hot reload</h3>
-            <p>The editor loads a game crate and plays it. Save a change to the game’s Rust and it rebuilds and swaps in while the scene is still running.</p>
+            <h3>3D beside 2D</h3>
+            <p>One engine, one world, two subsystems. 2D keeps its painter’s order and its 2D transforms; 3D has its own transform, cameras, depth-tested pass and physics. A 3D game can have a 2D HUD and a 2D game a 3D backdrop.</p>
           </li>
           <li>
             <span class="idx">02</span>
-            <h3>Native and web export</h3>
-            <p><code>cargo xtask dist</code> writes a desktop build. <code>cargo xtask dist --web</code> writes a static page: WebGPU where the browser has it, WebGL2 where it does not.</p>
+            <h3>Materials, lights and shadows</h3>
+            <p>glTF’s metallic-roughness materials or your own WGSL surface, point, spot and sun lights, cascaded shadows, an HDR sky that lights the scene, and light in simple or physical units.</p>
           </li>
           <li>
             <span class="idx">03</span>
-            <h3>UDP and WebSocket multiplayer</h3>
-            <p>Native games speak UDP. Browser games speak WebSocket. Snapshots and deltas, prediction, interest management, and lag-compensated hit tests.</p>
+            <h3>glTF models</h3>
+            <p>Drop a <code>.gltf</code> or <code>.glb</code> into the editor: it is a prefab that follows its file. Its animations play as clips and its skin bends on the GPU, on WebGPU and WebGL2.</p>
           </li>
           <li>
             <span class="idx">04</span>
-            <h3>Animation blend trees</h3>
-            <p>Transitions crossfade. 1D and 2D directional blend trees keep their clips in step. Layers mask, override, or add.</p>
+            <h3>Physics in both dimensions</h3>
+            <p>2D and 3D bodies, compounds, sensors and joints that break, characters that climb steps and push crates, and a third-person camera on a spring arm, all stepped at a fixed rate and drawn smoothly between steps.</p>
           </li>
           <li>
             <span class="idx">05</span>
-            <h3>Physics joints</h3>
-            <p>Revolute, distance, weld, wheel, prismatic, and mouse joints, with springs, motors, and a break force reported once when a joint gives.</p>
+            <h3>Editor with hot reload</h3>
+            <p>A 2D view and a 3D view with picking and gizmos. The editor loads a game crate and plays it; save a change to the game’s Rust and it rebuilds and swaps in while the scene is still running.</p>
           </li>
           <li>
             <span class="idx">06</span>
-            <h3>Prefab variants</h3>
-            <p>A variant is a prefab of another prefab, with its own overrides. An edit to the base reaches the variant and its instances, except what each has changed.</p>
+            <h3>Native and web export</h3>
+            <p><code>cargo xtask dist</code> writes a desktop build. <code>cargo xtask dist --web</code> writes a static page: WebGPU where the browser has it, WebGL2 where it does not, 3D included.</p>
           </li>
           <li>
             <span class="idx">07</span>
-            <h3>Lobby and LAN discovery</h3>
-            <p>A server-held lobby: names, slots, ready, a host who starts the match. Native builds find servers on the LAN. A browser joins by address.</p>
+            <h3>UDP and WebSocket multiplayer</h3>
+            <p>Native games speak UDP, browser games WebSocket. Snapshots and deltas, prediction, interest management, lag-compensated hit tests in 2D and 3D, a lobby and LAN discovery.</p>
           </li>
           <li>
             <span class="idx">08</span>
             <h3>An in-house core</h3>
-            <p>No engine framework, no third-party ECS, no scene-graph crate. The world, the loop, and the renderer are written in this repository.</p>
+            <p>No engine framework, no third-party ECS, no scene-graph crate. The world, the loop, the renderers and the physics solvers are written in this repository.</p>
           </li>
           <li>
             <span class="idx">09</span>
@@ -196,13 +196,13 @@
           <li>
             <a href="changelog.html">
               <h3>Changelog</h3>
-              <p>What 0.4, 0.3, and 0.1 shipped, and the release each one is tagged with.</p>
+              <p>What 0.5, 0.4, 0.3, and 0.1 shipped, and the release each one is tagged with.</p>
             </a>
           </li>
           <li>
             <a href="roadmap.html">
               <h3>Roadmap</h3>
-              <p>0.4 closed the 2D gaps a game author hits first. 3D, beside 2D, is under way on main for 0.5.</p>
+              <p>0.5 added 3D beside 2D. Next come 0.5.1’s fixes, then animation and the 3D editor in 0.6.</p>
             </a>
           </li>
           <li>
@@ -217,12 +217,12 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.4 · MIT · a 2D engine. 3D comes next.</p>
+      <p>Fanalor Engine 0.5 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">License</a>
-        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Release</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Release</a>
       </p>
     </div>
   </footer>

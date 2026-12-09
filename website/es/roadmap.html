@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hoja de ruta — Fanalor Engine</title>
-  <meta name="description" content="Fanalor 0.4 es un motor 2D terminado. La 0.5 añade el 3D a su lado, y sus primeras etapas ya están en main.">
+  <meta name="description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor. Después: las correcciones de la 0.5.1, y luego la 0.6, la 0.7 y la 0.8.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
@@ -16,15 +16,15 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Hoja de ruta — Fanalor Engine">
-  <meta property="og:description" content="Fanalor 0.4 es un motor 2D terminado. La 0.5 añade el 3D a su lado, y sus primeras etapas ya están en main.">
+  <meta property="og:description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor. Después: las correcciones de la 0.5.1, y luego la 0.6, la 0.7 y la 0.8.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D de código abierto en Rust">
+  <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hoja de ruta — Fanalor Engine">
-  <meta name="twitter:description" content="Fanalor 0.4 es un motor 2D terminado. La 0.5 añade el 3D a su lado, y sus primeras etapas ya están en main.">
+  <meta name="twitter:description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor. Después: las correcciones de la 0.5.1, y luego la 0.6, la 0.7 y la 0.8.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,17 +58,17 @@
       <div class="wrap">
         <p class="kicker">Dónde está</p>
         <h1>Hoja de ruta</h1>
-        <p class="lede">La versión 0.4 es la actual: un motor 2D. La 0.5 añade el 3D a su lado, y las etapas 132 a 162 ya están en main.</p>
+        <p class="lede">La versión 0.5 es la actual: 2D y 3D, uno junto al otro, en un solo motor. Después viene la 0.5.1, y luego la 0.6, la 0.7 y la 0.8.</p>
       </div>
     </section>
     <article class="section prose">
       <div class="wrap">
-        <h2>Ahora — 0.4, 2D</h2>
-        <p>Las etapas 1 a 131 de la <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/README.md#roadmap">hoja de ruta del README</a> están hechas. Eso incluye el editor, el reproductor, la física, la animación, la iluminación, la interfaz, el audio, la exportación nativa y web, y el multijugador por UDP y WebSocket, con sala y descubrimiento en la LAN. La etapa 131a, una pasada en Windows con una GPU real, llegó después de la etiqueta 0.4.0; sus correcciones esperan en la sección Unreleased del registro de cambios. <a href="changelog.html">El registro de cambios</a> dice qué añadieron las dos últimas versiones sobre la base de la 0.1.</p>
-        <p>El motor dibuja en orden del pintor. No hay búfer de profundidad. Una transformación es una posición 2D y la cámara es ortográfica. Eso es el producto, no un hueco a la espera.</p>
-        <h2>Después — 0.5, 3D</h2>
+        <h2>Hasta la 0.4 — 2D</h2>
+        <p>Las etapas 1 a 131 de la <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/README.md#roadmap">hoja de ruta del README</a> están hechas. Eso incluye el editor, el reproductor, la física, la animación, la iluminación, la interfaz, el audio, la exportación nativa y web, y el multijugador por UDP y WebSocket, con sala y descubrimiento en la LAN. La etapa 131a, una pasada en Windows con una GPU real, llegó después de la etiqueta 0.4.0; sus correcciones se publicaron en la 0.5.0. <a href="changelog.html">El registro de cambios</a> dice qué añadió cada versión sobre la base de la 0.1.</p>
+        <p>El 2D dibuja en orden del pintor. No tiene búfer de profundidad. Una transformación 2D es una posición 2D y su cámara es ortográfica. La 0.5 lo dejó así: el 3D llegó a su lado, no a través de él.</p>
+        <h2>Ahora — 0.5, 3D</h2>
         <p>El 3D es un segundo subsistema junto al 2D, en el mismo mundo, y no una opción del renderizador 2D. El 2D conserva su orden del pintor y sus transformaciones 2D; el 3D tiene su propia transformación, sus cámaras, su pasada con prueba de profundidad y su física. La escena, el editor, los recursos, el audio, la entrada y la red son compartidos.</p>
-        <p>Las etapas 132 a 162 están en main, todavía sin publicar: nombres 2D y 3D emparejados con una migración del formato de escena, <code>Transform3D</code>, la pasada de profundidad y un fotograma que dibuja los dos mundos, materiales de superficie, luces y sombras en cascada, luz basada en imagen desde un cielo HDR, unidades físicas de luz, modelos glTF como prefabs, la vista 3D del editor con selección y gizmos, las dos primeras etapas de la física 3D, con compuestos, reposo y eventos, y la interpolación de poses del paso fijo en las dos dimensiones, que dibuja cada cuerpo entre sus dos últimos pasos para que se mueva con suavidad a cualquier frecuencia de imagen. Los capítulos <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/14-models.md">Modelos</a> de la guía describen lo que hay.</p>
+        <p>Las etapas 132 a 162 se publicaron en la 0.5.0: nombres 2D y 3D emparejados con una migración del formato de escena, <code>Transform3D</code>, la pasada de profundidad y un fotograma que dibuja los dos mundos, materiales de superficie, luces y sombras en cascada, luz basada en imagen desde un cielo HDR, unidades físicas de luz, modelos glTF como prefabs, la vista 3D del editor con selección y gizmos, las dos primeras etapas de la física 3D, con compuestos, reposo y eventos, y la interpolación de poses del paso fijo en las dos dimensiones, que dibuja cada cuerpo entre sus dos últimos pasos para que se mueva con suavidad a cualquier frecuencia de imagen. Los capítulos <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/14-models.md">Modelos</a> de la guía describen lo que hay.</p>
         <p>La etapa 151 añade la vista con el ratón: el movimiento en bruto del ratón ligado a acciones de mirar junto al stick derecho, leído a la misma velocidad que el stick con cualquier tasa de fotogramas, y el cursor bloqueado o confinado y oculto desde un tick — liberado cuando la ventana pierde el foco, en la web con el bloqueo del puntero del navegador tras un clic, y en el editor solo tras un clic en la vista de juego, que Escape devuelve.</p>
         <p>La etapa 152 añade la tercera etapa de la física 3D: rayos, barridos de formas y solapamientos, cuerpos rápidos detenidos antes de paredes finas, un personaje 3D que el juego mueve deslizándolo por lo que encuentra — sube escalones y pendientes, empuja cajas, viaja sobre plataformas móviles — y una cámara en tercera persona sobre un brazo que se acerca delante de las paredes, o en primera persona, girada con el ratón o el stick. Las cámaras 2D y 3D apuntan ya a donde su objetivo se dibuja en el mismo fotograma.</p>
         <p>La etapa 153 añade articulaciones a la física 3D. Hay bisagras con límites, motores y muelles; rótulas sujetas dentro de un cono y un giro; correderas; varillas, cuerdas y elásticos; y soldaduras. Una puerta se para en seco en su tope en lugar de rebotar, y una articulación cargada por encima de su resistencia se rompe y se lo dice al juego una vez. En el editor cada tipo tiene su propio inspector, la vista 3D dibuja los anclajes, el eje y los límites de una articulación, y mientras la escena se ejecuta se puede arrastrar un cuerpo con el ratón.</p>
@@ -81,18 +81,25 @@
         <p>La etapa 160 añade un juego 3D de ejemplo, Courtyard: recorre un patio amurallado en tercera persona con el ratón, empuja cajas, abre una puerta sobre su bisagra y recoge gemas, mientras un personaje con esqueleto pasa de estar quieto a andar y a correr según su velocidad. Junto a la fuente espera un personaje dibujado como sprite bajo una etiqueta con su nombre, un minimapa visto desde arriba ocupa una esquina de la pantalla y una tele del patio muestra un pequeño juego 2D. Los pasos siguen al jugador y la fuente se oye desde donde está, bajo un sol que proyecta sombras y un cielo HDR. Todos sus modelos, imágenes y sonidos los genera código del repositorio, funciona en nativo y en el navegador, y su fotograma completo tiene un benchmark.</p>
         <p>La etapa 161 convierte Courtyard en un juego en red, como Arena: una pantalla de sala para crear una partida, encontrar una en la red local o unirse a una por dirección, un servidor dedicado y jugadores en el navegador que se unen por WebSocket. El servidor mueve las cajas y la puerta y reparte las gemas; el personaje de cada jugador responde a sus teclas al instante, mientras los demás se dibujan tal como los envía el servidor. Un toque lanzado a otro jugador lo juzga el servidor donde quien disparó vio a su objetivo, y lo aturde un momento. A cada jugador se le envía solo lo que tiene cerca en el espacio, así que quien está en lo alto de la nueva torre del jardín queda fuera de la vista del patio de abajo. El servidor dedicado se empaqueta junto al juego.</p>
         <p>La etapa 162 lo juega todo antes de la versión. Courtyard se jugó en solitario, alojado y en su servidor dedicado, junto al juego de plataformas, la arena y el ejemplo del personaje; el editor recorrió de verdad su guion 3D —abrir una escena, volar por ella, soltar un modelo, moverlo, jugar con el ratón capturado, parar y deshacer— y convirtió en prefab una selección que contenía un modelo, y de vuelta. Esa pasada encontró y arregló lo que ningún test había visto: jugadores dibujados bajo el suelo en un cliente, una puerta que desaparecía fuera del alcance de un cliente, clics que no llegaban a un juego en marcha dentro del editor y un prefab que duplicaba el modelo que contenía. Todas las escenas de la 0.4 se abren y se dibujan como antes, y se volvieron a medir el tamaño de la versión web y los benchmarks.</p>
+        <p>La etapa 163 es la propia versión: los capítulos de la guía para la 0.5, el registro de cambios con una guía para migrar desde la 0.4 y los documentos de diseño diciendo qué se construyó.</p>
+        <h2>Después — de la 0.5.1 a la 0.8</h2>
+        <p>Planeado, no construido. Cada versión tiene su propia especificación, escrita tras ver cómo lo hacen Godot, Unity, Unreal y Bevy, y sus etapas empiezan cuando se acuerda.</p>
+        <p><strong>La 0.5.1</strong> salda la deuda que dejó la 0.5: que <code>cargo xtask new-game</code> rechace un nombre que ya tiene otro paquete del espacio de trabajo, controles táctiles y un salto en la plantilla 3D, los colisionadores de malla de un modelo en un servidor sin ventana, y los pequeños fallos del editor que vio la última pasada.</p>
+        <p><strong>La 0.6</strong> es limpieza, animación, el editor 3D y la interacción 2.5D: se quitan los nombres de la 0.4, que la 0.5 mantiene como alias obsoletos, y se revisa la API pública; cinemática inversa, ragdolls y eventos en los clips; ajuste a la rejilla en 3D, edición de prefabs 3D y miniaturas de recursos; clics sobre superficies 3D e interfaz en el mundo.</p>
+        <p><strong>La 0.7</strong> es calidad visual: posprocesado (bloom, oclusión ambiental, mapeo de tonos), calcomanías y partículas 3D.</p>
+        <p><strong>La 0.8</strong> es mundos grandes: una malla de navegación 3D, niveles de detalle, descarte por oclusión y terreno.</p>
         <p>Cada etapa se anota, cuando llega, en la hoja de ruta del README y como un archivo en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/tree/main/docs/decisions">docs/decisions</a>, con su índice en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</p>
       </div>
     </article>
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.4 · MIT · un motor 2D. El 3D viene después.</p>
+      <p>Fanalor Engine 0.5 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/LICENSE">Licencia</a>
-        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">Versión</a>
+        <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Versión</a>
       </p>
     </div>
   </footer>
