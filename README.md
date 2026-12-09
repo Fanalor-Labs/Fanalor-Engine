@@ -8,15 +8,18 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.4 — a 2D engine with networking, its gaps closed.** It has an
-> editor, a player, native and web export, multiplayer over UDP and WebSocket,
-> and games written as Rust crates the editor hot reloads. 0.4 adds animation
-> blending (crossfades, blend trees, layers), wheel, slider and mouse joints that
-> can break, characters that push what they walk into, a camera that turns and
-> frames a group, editing many entities at once, prefab variants, and for
-> networked games interest management, lag compensation, a lobby and LAN
-> discovery. 0.5 adds 3D beside 2D; stages 132–149 are on `main`, unreleased
-> (the roadmap below). See [CHANGELOG.md](CHANGELOG.md).
+> **Status: 0.5 — 3D beside 2D.** It has an editor, a player, native and
+> web export, multiplayer over UDP and WebSocket, and games written as Rust
+> crates the editor hot reloads. 0.5 adds 3D as a parallel subsystem in the
+> same engine and the same `World`: its own transform, cameras and
+> depth-tested pass with PBR materials, lights, cascaded shadows and
+> image-based light; its own physics with characters and joints; glTF
+> models with their animations and skins; the editor's 3D view; mouse look,
+> 3D sound and 3D networking; 2D sprites, scenes and HUDs in the 3D world;
+> `cargo xtask new-game --3d` and the networked 3D sample `courtyard`. 2D
+> draws as it did, its types now named for their dimension (`Transform2D`,
+> …; `cargo xtask migrate` updates a project). See
+> [CHANGELOG.md](CHANGELOG.md).
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -284,8 +287,9 @@ Fanalor-Engine/
 │   ├── fanalor-assets/    # handles, paths, the texture cache, models, hot reload
 │   ├── fanalor-render/    # GPU layer: passes, render targets, egui backend  (owns wgpu)
 │   ├── fanalor-audio/     # mixer, buses and effects, streaming, the device  (owns cpal, symphonia)
-│   ├── fanalor-scene/     # Transform2D, Sprite2D, and the geometry they become
-│   ├── fanalor-physics2d/ # rigid bodies, integration, contact detection
+│   ├── fanalor-scene/     # components of both dimensions and the geometry they become
+│   ├── fanalor-physics2d/ # 2D rigid bodies, contacts, characters, joints, queries
+│   ├── fanalor-physics3d/ # 3D bodies, compounds, characters, joints  (owns parry3d)
 │   ├── fanalor-nav/       # navigation grids baked from colliders, A* paths
 │   ├── fanalor-net/       # datagram transports (UDP, WebSocket) and connections
 │   ├── fanalor-replication/ # snapshots and deltas to clients, interpolation, prediction
@@ -320,18 +324,31 @@ privileged and plain `cargo build` covers everything.
 ## Roadmap
 
 Version 0.3 closed the 2D base and added networking (stages 88–118);
-version 0.4 closes the 2D and networking gaps a game author hits first
-(stages 119–131, below). Stage 131a, a pass on Windows with a real GPU, came
-after the 0.4.0 tag; its fixes are under Unreleased in the changelog.
+version 0.4 closed the 2D and networking gaps a game author hits first
+(stages 119–131). Stage 131a, a pass on Windows with a real GPU, came
+after the 0.4.0 tag; its fixes shipped in 0.5.0.
 
 **Version 0.5 is 3D** (stages 132–163): a parallel subsystem beside 2D in
 the same engine — its own transform, camera, physics and depth-tested
 pass; the ECS, assets, scenes, editor, audio, input, networking and UI
 shared — with glTF models, PBR materials, shadows, a 3D editor view,
-2.5D bridges, `cargo xtask new-game --3d` and a networked 3D sample. The design is "3D: a
-parallel subsystem" in [docs/decisions/3d-overview.md](docs/decisions/3d-overview.md), the
-plan [docs/superpowers/specs/0.5-3d.md](docs/superpowers/specs/0.5-3d.md);
-a row is added below as each stage lands.
+2.5D bridges, `cargo xtask new-game --3d` and a networked 3D sample. The
+design is "3D: a parallel subsystem" in
+[docs/decisions/3d-overview.md](docs/decisions/3d-overview.md), each
+stage's detail in its decision.
+
+**What comes next** is planned, not built; each release gets a spec of its
+own, after a look at Godot, Unity, Unreal and Bevy. **0.5.1** pays 0.5's
+debt: `cargo xtask new-game` refusing a package name the workspace already
+uses, touch controls and a jump in the 3D template, a model's mesh
+colliders on a headless server, and the small editor issues the dogfood
+pass saw. **0.6** is cleanup, animation, the 3D editor and 2.5D
+interaction: 0.4's deprecated aliases removed and the public API reviewed;
+inverse kinematics, ragdolls and events on clips; 3D snapping, 3D prefab
+editing and asset thumbnails; clicks on 3D surfaces and world-space UI.
+**0.7** is visual quality: post-processing (bloom, ambient occlusion, tone
+mapping), decals and 3D particles. **0.8** is big worlds: a 3D navigation
+mesh, LOD, occlusion culling and terrain.
 
 | Stage | Scope | State |
 | --- | --- | --- |
@@ -518,6 +535,7 @@ a row is added below as each stage lands.
 | 160 | `games/courtyard`, the 3D sample: a third-person `CharacterBody3D` pushing crates and swinging a hinged `Joint3D` door, sensor gems, a skinned character's idle/walk/run `Blend1D` tree, a `Sprite3D` NPC with a `UiFollow` tag, a top-down `Camera3D` minimap and a TV's 2D game through render textures, footsteps by `TickAudio::play_at` (a one-shot at an entity's place, 2D and 3D) and a fountain, shadows, an HDR sky, mouse look; every asset generated in-house (CC0) and checked; a plugin test, a first-frame reference, a web test; `courtyard_frame` benchmark with `Headless` GPU timing | done |
 | 161 | `games/courtyard` networked: the lobby screen, LAN discovery, join by address, a listen server and the `courtyard-server` dedicated server, web clients over WebSocket; the server owns the crates, the door and the gems, a client predicts only its own `CharacterBody3D` (`Pass`: a replay pushes nothing) and interpolates the rest; a lag-compensated tag ray over 3D colliders at the shooter's view time that stuns; interest in space, a tower whose top floor is out of it from the yard by height; `dist` packages a game's server; tested by a headless server and two clients over a 60 ms, jittered, 5 % lossy link | done |
 | 162 | Dogfood pass: courtyard solo, hosted and on its dedicated server, platformer, arena and the `character` example played headless; the editor's 0.5 script played live on a 3D project under Xvfb (open, navigate, place a glTF model, move it, play, grab and release the cursor, stop, undo; a prefab cut around a model and instanced back), its bridge part — place, move, play, stop, undo, the prefab round trip — replayed by `tests/place3d.rs` in CI; fixed: a client's prefab children, the courtyard's door out of interest, the character example's collider, a playing game's clicks in the editor's game view, a prefab nesting a model instance, model drag-and-drop, the bridge's `instantiate`/`prefab_create`; 0.4.0 scenes open and draw as they did; wasm sizes and benches measured | done |
+| 163 | Version 0.5: guide chapters for 132–161, the changelog with "Migrating from 0.4", the 3D overview and crate tables as built | done |
 
 ## Contributing
 
