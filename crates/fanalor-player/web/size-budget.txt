@@ -1,0 +1,6 @@
+# The sandbox player's wasm (`build.ron`, plain `release`), gzipped at
+# level 9, in bytes: CI's web job fails past it (`cargo xtask web-size`).
+# Stage 164 measured 6536673 (22061677 raw) and set it 5 % above.
+# Raise it on purpose, the reason in the commit (docs/WEB.md, "The size
+# budget").
+6863507

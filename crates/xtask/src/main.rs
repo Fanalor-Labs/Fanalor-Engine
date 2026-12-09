@@ -17,6 +17,7 @@ mod packaging;
 mod profile;
 mod server;
 mod web;
+mod web_size;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
@@ -84,6 +85,7 @@ fn main() -> ExitCode {
         Some("guide") => guide::run(&workspace_root()),
         Some("migrate") => migrate::run(args, &workspace_root()),
         Some("bench") => bench::run(args, &workspace_root()),
+        Some("web-size") => web_size::run(args),
         Some("-h" | "--help") | None => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;
