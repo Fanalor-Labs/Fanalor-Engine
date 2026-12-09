@@ -11,50 +11,22 @@
 //! by component with `t:` (see [`crate::search`]) — keeping each match's
 //! parents, dimmed, so it is shown where it lives.
 
-use std::collections::HashSet;
-
-use fanalor_core::egui::{
-    self, Align2, CursorIcon, Frame, Id, RichText, Sense, TextStyle, Ui, Vec2,
-};
+use fanalor_core::egui::{self, Align2, Frame, RichText, Sense, TextStyle, Ui, Vec2};
 use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::hierarchy::{self, HierarchyError};
+use fanalor_scene::hierarchy;
 use fanalor_scene::SceneId;
 
-use crate::drag;
 use crate::editor::Editor;
-use crate::search::hierarchy::{filter, label, HierarchyFilter};
+use crate::search::hierarchy::filter;
 use crate::search::Query;
-use crate::selection::Click;
 
 mod create;
 mod reparent;
+mod tree;
 
 use reparent::{apply, Reparent};
-
-/// How far one level of nesting is indented, in points.
-///
-/// Enough to read the shape of a deep tree in a 200-point panel, and not so
-/// much that four levels push a name off the edge.
-const INDENT: f32 = 14.0;
-
-/// What a walk over the tree collects, acted on once it is over: a drop
-/// would change the links being walked, and a Shift-click's range needs the
-/// rows below the clicked one too.
-#[derive(Default)]
-struct Walk {
-    /// Every row drawn, so a parent cycle stops rather than recursing.
-    drawn: HashSet<Entity>,
-    /// The rows in the order they are shown, top to bottom.
-    order: Vec<Entity>,
-    request: Option<Reparent>,
-    click: Option<(Entity, Click)>,
-    /// What a search left to show; `None` shows everything.
-    filter: Option<HierarchyFilter>,
-    /// Every row's children, read once for the whole walk: asking the world
-    /// per row made the panel quadratic in the entity count.
-    children: hierarchy::ChildIndex,
-}
+use tree::{row, unreachable, Walk};
 
 pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     egui::Panel::left("hierarchy")
@@ -163,99 +135,6 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 apply(editor, frame, reparent);
             }
         });
-}
-
-/// One entity's row, then its children indented under it.
-fn row(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, entity: Entity, walk: &mut Walk) {
-    // The guard against a cycle: an entity is drawn once, and a link that
-    // points back up the tree stops here instead of recursing forever.
-    if !walk.drawn.insert(entity) {
-        return;
-    }
-    // Under a search, a row is drawn if it matches or holds a match; a
-    // holder alone is dimmed, so the matches are what reads.
-    let text = match &walk.filter {
-        Some(found) if !found.shown.contains(&entity) => return,
-        Some(found) if !found.matched.contains(&entity) => {
-            RichText::new(label(frame.world, entity)).weak()
-        }
-        _ => RichText::new(label(frame.world, entity)),
-    };
-    walk.order.push(entity);
-
-    let selected = editor.selection.contains(entity);
-    // A row is a click target first and a drag source second, which is the
-    // order Unity's hierarchy works in: a click selects, and only a press that
-    // moves past egui's drag threshold picks the row up. `dnd_drag_source`
-    // interacts with `Sense::drag()` alone, which swallows nearly every click —
-    // the entity became almost impossible to select. `dnd_set_drag_payload`
-    // publishes the payload on `drag_started` instead, so both gestures live on
-    // one response and neither has to win a race with the other.
-    let response = ui.selectable_label(selected, text).interact(Sense::drag());
-
-    response.dnd_set_drag_payload(entity);
-    if response.dragged() {
-        // The only cursor feedback left once the row senses click too:
-        // `dnd_set_drag_payload` deliberately withholds its `Grab` icon from a
-        // clickable widget, which is why hovering no longer reads as "move me".
-        ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-        drag::ghost(ui, &label(frame.world, entity));
-    }
-
-    // What the drop would do, drawn while the pointer is still moving. A drag
-    // with no target feedback is the complaint every hierarchy gets: the row
-    // under the cursor has to say "this one becomes my parent" *before* the
-    // release, and a target the rules refuse has to say so too rather than
-    // swallowing the drop silently.
-    if let Some(held) = response.dnd_hover_payload::<Entity>() {
-        match hierarchy::can_parent(frame.world, *held, entity) {
-            Ok(()) => drag::outline(ui, response.rect, ui.visuals().selection.bg_fill),
-            // `Itself` is the row the drag started on, and marking your own row
-            // as rejected reads as a broken panel rather than as a rule.
-            Err(HierarchyError::Itself) => {}
-            Err(_) => {
-                ui.ctx().set_cursor_icon(CursorIcon::NoDrop);
-                drag::outline(ui, response.rect, ui.visuals().error_fg_color);
-            }
-        }
-    }
-
-    if response.clicked() {
-        let click = Click::from_modifiers(ui.input(|i| i.modifiers));
-        walk.click = Some((entity, click));
-    }
-    if let Some(dragged) = response.dnd_release_payload::<Entity>() {
-        walk.request = Some(Reparent {
-            child: *dragged,
-            parent: Some(entity),
-        });
-    }
-
-    // Copied out: the rows below borrow the walk mutably.
-    let children = walk.children.children(entity).to_vec();
-    if children.is_empty() {
-        return;
-    }
-    // `indent` rather than a manual offset: it also draws the vertical line
-    // that makes a deep tree readable. The spacing is set before the call, not
-    // inside it — `indent` reads the spacing of the `Ui` it is called on.
-    ui.spacing_mut().indent = INDENT;
-    ui.indent(Id::new(("hierarchy-children", entity)), |ui| {
-        for child in children {
-            row(editor, ui, frame, child, walk);
-        }
-    });
-}
-
-/// Scene entities the walk from the roots never reached.
-fn unreachable(world: &World, drawn: &HashSet<Entity>) -> Vec<Entity> {
-    let mut left: Vec<Entity> = world
-        .query::<SceneId>()
-        .map(|(entity, _)| entity)
-        .filter(|entity| !drawn.contains(entity))
-        .collect();
-    left.sort_unstable_by_key(Entity::index);
-    left
 }
 
 /// Whether the scene holds nothing at all.
