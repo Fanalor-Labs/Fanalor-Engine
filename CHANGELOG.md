@@ -18,7 +18,9 @@ break the API.
 - **`cargo xtask dist` builds with the `dist` profile**: fat LTO, one
   codegen unit. The shipped wasm is ~7 % smaller gzipped and ~7 % faster,
   the native binary ~16 % smaller; a shipped build's link takes minutes.
-  `--release` (benchmarks, everyday builds) is unchanged
+  `--release` (benchmarks, everyday builds) is unchanged, and
+  `FANALOR_DIST_PROFILE=release` makes `dist` build with it (CI's web
+  tests do)
   (docs/decisions/d154-shipped-builds-use-a-dist-profile-and-release.md).
 
 ## [0.5.0] — 2026-12-09

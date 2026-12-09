@@ -20,7 +20,7 @@ use fanalor_player::MANIFEST_FILE;
 
 use crate::dist::{shipped, Plan, SHIPPED_ASSETS};
 use crate::files::{copy_tree, prepare_build_dir};
-use crate::profile::{self, PROFILE};
+use crate::profile;
 
 /// Where the server lands and what it is built from.
 #[derive(Debug, PartialEq)]
@@ -58,17 +58,19 @@ pub fn run(plan: &Plan, server: &ServerPlan, workspace: &Path) -> Result<(), Str
     package(plan, server, &built)
 }
 
-/// Builds the server with the `dist` profile; where cargo left it.
+/// Builds the server with the chosen profile (`dist` unless overridden,
+/// [`profile::chosen`]); where cargo left it.
 fn build(server: &ServerPlan, workspace: &Path) -> Result<PathBuf, String> {
-    println!("building {} ({PROFILE} profile)…", server.built.display());
-    let status = profile::cargo_build(workspace)
+    let chosen = profile::chosen()?;
+    println!("building {} ({chosen} profile)…", server.built.display());
+    let status = profile::cargo_build(workspace, chosen)
         .args(&server.cargo_args)
         .status()
         .map_err(|e| format!("could not run cargo: {e}"))?;
     if !status.success() {
-        return Err(format!("the server's {PROFILE} build failed ({status})"));
+        return Err(format!("the server's {chosen} build failed ({status})"));
     }
-    Ok(profile::artifact_dir(workspace, None).join(&server.built))
+    Ok(profile::artifact_dir(workspace, chosen, None).join(&server.built))
 }
 
 /// Writes the folder `server` describes around the binary at `built`:

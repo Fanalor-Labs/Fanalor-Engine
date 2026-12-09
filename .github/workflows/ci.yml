@@ -57,6 +57,11 @@ jobs:
   web:
     name: web player (Chromium)
     runs-on: ubuntu-latest
+    # The games these tests build link with plain `release`: `dist`'s fat
+    # LTO would add a multi-minute link per game to every pull request.
+    # The Pages job ships with `dist` (crates/xtask/src/profile.rs).
+    env:
+      FANALOR_DIST_PROFILE: release
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable

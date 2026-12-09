@@ -48,9 +48,16 @@ mean of medians), a clean build about as long, and a relink after an edit
   roughly 10–15 minutes. The web player job builds through `dist --web`
   as people ship (seven distinct wasm binaries — the player, the
   `mouse_look` example, the platformer, the arena, the courtyard and the
-  guide's two games — and the arena's and the courtyard's servers),
-  so it adds about 20–25 minutes and builds the wasm dependencies twice
-  (the player has no `cdylib`, the games do). The bench job is untouched.
+  guide's two games — and the arena's and the courtyard's servers): under
+  `dist` it would add about 20–25 minutes to every pull request (an
+  18-minute job today) and build the wasm dependencies twice (the player
+  has no `cdylib`, the games do). So that job sets
+  `FANALOR_DIST_PROFILE=release`, which `profile.rs` reads to build the
+  same artifacts with plain `release`; only `dist` and `release` are
+  accepted, anything else is an error. What its tests check — the page,
+  the pack, the frame drawn — does not depend on how the binary was
+  linked, and the Pages job, on every push to main, still builds all four
+  hosted games and a server with `dist`. The bench job is untouched.
 
 d106's "no size profile" is answered by this one: LTO no longer changes
 the native release, only what ships. `wasm-opt` is still not run.

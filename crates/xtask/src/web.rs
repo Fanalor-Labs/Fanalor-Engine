@@ -21,7 +21,7 @@ use fanalor_player::PACK_FILE;
 
 use crate::dist::Plan;
 use crate::files::prepare_build_dir;
-use crate::profile::{self, PROFILE};
+use crate::profile;
 
 /// The page every web build ships; its `<title>` becomes the game's name.
 const PAGE: &str = include_str!("../../fanalor-player/web/index.html");
@@ -83,12 +83,13 @@ pub fn run(plan: &Plan, web: &WebPlan, workspace: &Path) -> Result<(), String> {
     // Before the long build: a missing or mismatched CLI is the one failure
     // that is cheap to report first.
     check_wasm_bindgen(workspace)?;
+    let chosen = profile::chosen()?;
 
     println!(
-        "building {} for the web ({PROFILE} profile)…",
+        "building {} for the web ({chosen} profile)…",
         web.wasm.display()
     );
-    let status = profile::cargo_build(workspace)
+    let status = profile::cargo_build(workspace, chosen)
         .args(["--target", TARGET])
         .args(&web.cargo_args)
         .status()
@@ -99,7 +100,7 @@ pub fn run(plan: &Plan, web: &WebPlan, workspace: &Path) -> Result<(), String> {
              `rustup target add {TARGET}`"
         ));
     }
-    let built = profile::artifact_dir(workspace, Some(TARGET)).join(&web.wasm);
+    let built = profile::artifact_dir(workspace, chosen, Some(TARGET)).join(&web.wasm);
 
     // A web build's mark is its pack, as a native one's is its manifest.
     prepare_build_dir(&web.folder, PACK_FILE).map_err(|e| e.to_string())?;
