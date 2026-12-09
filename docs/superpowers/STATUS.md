@@ -55,7 +55,16 @@ Not specified yet: write its spec first, as for every release (below).
   move with code layout (`replication3d/encode-diff-postcard` moved
   25–37 % when courtyard was linked into `fanalor-bench`, now at a 40 %
   threshold, d150; stage 155 saw a 51 % move from a CGU split); release
-  builds get slower.
+  builds get slower. **Measured** (d150, "The release profile,
+  measured"): `codegen-units = 1` + `lto = "thin"` removes that one
+  benchmark's layout effect but not the suite's noise, so its threshold
+  stays 40 %. It is 4 % faster overall (sprite batching 21–34 % slower),
+  the sandbox wasm −10.1 % raw / −3.0 % gzipped, the player −20 %; a
+  clean release build +29 %, a relink after an edit 2–8 s → 67–103 s,
+  and `cdylib` packages (player, games) stop sharing dependency builds
+  with the rest. `lto = "fat"`: wasm −15.2 % / −7.4 %, 7 % faster, a
+  build as long as thin's. Not adopted; worth deciding only for the size
+  or the speed.
 
 ## After 0.5.1: the plan the user agreed
 
