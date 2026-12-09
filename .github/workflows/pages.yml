@@ -31,7 +31,9 @@ jobs:
       - uses: actions/checkout@v4
       - run: python3 website/check.py website
 
-  # Platformer, breakout, and dodge are static web builds (docs/WEB.md).
+  # Platformer, breakout, dodge, and courtyard are static web builds
+  # (docs/WEB.md); courtyard plays alone, and the native courtyard-server
+  # `dist` builds beside it is not published.
   # Arena is not published: a browser cannot host or search the LAN, solo
   # play is a native flag, and Pages has no game server, so the page would
   # open a lobby that cannot start a match. See website/play.html.
@@ -59,6 +61,7 @@ jobs:
           cargo xtask dist --web --manifest platformer.build.ron --out "$out"
           cargo xtask dist --web --manifest games/breakout/build.ron --out "$out"
           cargo xtask dist --web --manifest games/dodge/build.ron --out "$out"
+          cargo xtask dist --web --manifest games/courtyard/build.ron --out "$out"
           website/assemble.sh _site --with-demos "$out"
       - name: Assembled site
         run: python3 website/check.py _site --require-demos

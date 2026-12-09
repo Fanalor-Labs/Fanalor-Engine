@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Jugar a los ejemplos — Fanalor Engine</title>
-  <meta name="description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout y dodge. Arena necesita un servidor de juego, así que no está alojado aquí.">
+  <meta name="description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout, dodge y courtyard, el de 3D. Arena necesita un servidor de juego, así que no está alojado aquí.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/play.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Jugar a los ejemplos — Fanalor Engine">
-  <meta property="og:description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout y dodge. Arena necesita un servidor de juego, así que no está alojado aquí.">
+  <meta property="og:description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout, dodge y courtyard, el de 3D. Arena necesita un servidor de juego, así que no está alojado aquí.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/play.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Jugar a los ejemplos — Fanalor Engine">
-  <meta name="twitter:description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout y dodge. Arena necesita un servidor de juego, así que no está alojado aquí.">
+  <meta name="twitter:description" content="Juega en el navegador a los ejemplos de Fanalor: platformer, breakout, dodge y courtyard, el de 3D. Arena necesita un servidor de juego, así que no está alojado aquí.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Ejemplos</p>
         <h1>Jugar en el navegador</h1>
-        <p class="lede">Tres juegos se exportan con <code>cargo xtask dist --web</code> a una carpeta estática: una página, un cargador, wasm y un paquete de recursos. Haz clic en el juego para darle el teclado. El sonido empieza con el primer clic, tecla o toque. WebGPU donde el navegador lo tiene, WebGL2 en caso contrario.</p>
+        <p class="lede">Cuatro juegos se exportan con <code>cargo xtask dist --web</code> a una carpeta estática: una página, un cargador, wasm y un paquete de recursos. Haz clic en el juego para darle el teclado. El sonido empieza con el primer clic, tecla o toque. WebGPU donde el navegador lo tiene, WebGL2 en caso contrario.</p>
       </div>
     </section>
     <section class="section">
@@ -84,6 +84,13 @@
             <p>Esquiva las rocas que caen todo el tiempo que puedas.</p>
             <p class="keys">WASD o flechas · Espacio reintenta</p>
             <a class="btn primary" href="dodge.html">Jugar a dodge</a>
+          </li>
+          <li>
+            <p class="kicker">games/courtyard</p>
+            <h3>Courtyard</h3>
+            <p>El ejemplo 3D, en solitario: recorre un patio amurallado en tercera persona, empuja cajas, sube a la torre y recoge las gemas. Hace falta teclado y ratón; no tiene controles táctiles.</p>
+            <p class="keys">WASD o flechas · Mayús corre · clic para mirar con el ratón · Escape suelta el cursor</p>
+            <a class="btn primary" href="courtyard.html">Jugar a courtyard</a>
           </li>
         </ul>
         <aside class="note" id="arena">
