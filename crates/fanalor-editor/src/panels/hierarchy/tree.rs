@@ -3,17 +3,17 @@
 
 use std::collections::HashSet;
 
-use fanalor_core::egui::{CursorIcon, Id, RichText, Sense, Ui};
-use fanalor_core::UiFrame;
+use fanalor_core::egui::{
+    self, Align2, CursorIcon, Frame, Id, RichText, Sense, TextStyle, Ui, Vec2,
+};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::{self, HierarchyError};
 use fanalor_scene::SceneId;
 
 use super::reparent::Reparent;
 use crate::drag;
-use crate::editor::Editor;
 use crate::search::hierarchy::{label, HierarchyFilter};
-use crate::selection::Click;
+use crate::selection::{Click, Selection};
 
 /// How far one level of nesting is indented, in points.
 ///
@@ -39,14 +39,60 @@ pub(super) struct Walk {
     pub(super) children: hierarchy::ChildIndex,
 }
 
-/// One entity's row, then its children indented under it.
-pub(super) fn row(
-    editor: &mut Editor,
+/// The tree in a scroll area that is one drop zone: every root and its
+/// rows, then the rows a parent cycle cut off. Answers the entity dropped
+/// below the tree, to unparent.
+pub(super) fn draw(
     ui: &mut Ui,
-    frame: &mut UiFrame<'_>,
-    entity: Entity,
+    world: &World,
+    selection: &Selection,
+    roots: Vec<Entity>,
     walk: &mut Walk,
-) {
+) -> Option<Entity> {
+    // The whole tree is one drop zone, so releasing over the empty
+    // space below the last row unparents. A row that took the payload
+    // first has already consumed it — `dnd_release_payload` takes
+    // rather than peeks — so this only fires for a drop that hit no
+    // row.
+    let (_, dropped) = egui::ScrollArea::vertical()
+        .show(ui, |ui| {
+            ui.dnd_drop_zone::<Entity, _>(Frame::default(), |ui| {
+                for root in roots {
+                    row(ui, world, selection, root, walk);
+                }
+                // A parent cycle in a hand-edited file leaves entities
+                // that are neither roots nor reachable from one. They
+                // are in the scene and they save, so they are drawn —
+                // at the top level, which is the only honest place for
+                // an entity whose parent is itself.
+                for orphan in unreachable(world, &walk.drawn) {
+                    row(ui, world, selection, orphan, walk);
+                }
+                // Fills the panel, so the drop zone covers the empty
+                // space below the tree rather than only the rows — and
+                // says what releasing there does, because an empty
+                // area that is secretly a target is not a target.
+                let free = egui::vec2(ui.available_width(), ui.available_height());
+                if egui::DragAndDrop::has_payload_of_type::<Entity>(ui.ctx()) {
+                    let (rect, _) = ui.allocate_exact_size(free, Sense::hover());
+                    ui.painter().text(
+                        rect.center_top() + Vec2::new(0.0, 8.0),
+                        Align2::CENTER_TOP,
+                        "drop here to unparent",
+                        TextStyle::Small.resolve(ui.style()),
+                        ui.visuals().weak_text_color(),
+                    );
+                } else {
+                    ui.allocate_space(free);
+                }
+            })
+        })
+        .inner;
+    dropped.map(|entity| *entity)
+}
+
+/// One entity's row, then its children indented under it.
+fn row(ui: &mut Ui, world: &World, selection: &Selection, entity: Entity, walk: &mut Walk) {
     // The guard against a cycle: an entity is drawn once, and a link that
     // points back up the tree stops here instead of recursing forever.
     if !walk.drawn.insert(entity) {
@@ -57,13 +103,13 @@ pub(super) fn row(
     let text = match &walk.filter {
         Some(found) if !found.shown.contains(&entity) => return,
         Some(found) if !found.matched.contains(&entity) => {
-            RichText::new(label(frame.world, entity)).weak()
+            RichText::new(label(world, entity)).weak()
         }
-        _ => RichText::new(label(frame.world, entity)),
+        _ => RichText::new(label(world, entity)),
     };
     walk.order.push(entity);
 
-    let selected = editor.selection.contains(entity);
+    let selected = selection.contains(entity);
     // A row is a click target first and a drag source second, which is the
     // order Unity's hierarchy works in: a click selects, and only a press that
     // moves past egui's drag threshold picks the row up. `dnd_drag_source`
@@ -79,7 +125,7 @@ pub(super) fn row(
         // `dnd_set_drag_payload` deliberately withholds its `Grab` icon from a
         // clickable widget, which is why hovering no longer reads as "move me".
         ui.ctx().set_cursor_icon(CursorIcon::Grabbing);
-        drag::ghost(ui, &label(frame.world, entity));
+        drag::ghost(ui, &label(world, entity));
     }
 
     // What the drop would do, drawn while the pointer is still moving. A drag
@@ -88,7 +134,7 @@ pub(super) fn row(
     // release, and a target the rules refuse has to say so too rather than
     // swallowing the drop silently.
     if let Some(held) = response.dnd_hover_payload::<Entity>() {
-        match hierarchy::can_parent(frame.world, *held, entity) {
+        match hierarchy::can_parent(world, *held, entity) {
             Ok(()) => drag::outline(ui, response.rect, ui.visuals().selection.bg_fill),
             // `Itself` is the row the drag started on, and marking your own row
             // as rejected reads as a broken panel rather than as a rule.
@@ -122,13 +168,13 @@ pub(super) fn row(
     ui.spacing_mut().indent = INDENT;
     ui.indent(Id::new(("hierarchy-children", entity)), |ui| {
         for child in children {
-            row(editor, ui, frame, child, walk);
+            row(ui, world, selection, child, walk);
         }
     });
 }
 
 /// Scene entities the walk from the roots never reached.
-pub(super) fn unreachable(world: &World, drawn: &HashSet<Entity>) -> Vec<Entity> {
+fn unreachable(world: &World, drawn: &HashSet<Entity>) -> Vec<Entity> {
     let mut left: Vec<Entity> = world
         .query::<SceneId>()
         .map(|(entity, _)| entity)

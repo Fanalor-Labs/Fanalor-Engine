@@ -11,9 +11,9 @@
 //! by component with `t:` (see [`crate::search`]) — keeping each match's
 //! parents, dimmed, so it is shown where it lives.
 
-use fanalor_core::egui::{self, Align2, Frame, RichText, Sense, TextStyle, Ui, Vec2};
+use fanalor_core::egui::{self, RichText, Ui};
 use fanalor_core::UiFrame;
-use fanalor_ecs::{Entity, World};
+use fanalor_ecs::World;
 use fanalor_scene::hierarchy;
 use fanalor_scene::SceneId;
 
@@ -26,7 +26,7 @@ mod reparent;
 mod tree;
 
 use reparent::{apply, Reparent};
-use tree::{row, unreachable, Walk};
+use tree::Walk;
 
 pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
     egui::Panel::left("hierarchy")
@@ -81,49 +81,11 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 walk.filter = Some(found);
             }
 
-            // The whole tree is one drop zone, so releasing over the empty
-            // space below the last row unparents. A row that took the payload
-            // first has already consumed it — `dnd_release_payload` takes
-            // rather than peeks — so this only fires for a drop that hit no
-            // row.
-            let (_, dropped) = egui::ScrollArea::vertical()
-                .show(ui, |ui| {
-                    ui.dnd_drop_zone::<Entity, _>(Frame::default(), |ui| {
-                        for root in roots {
-                            row(editor, ui, frame, root, &mut walk);
-                        }
-                        // A parent cycle in a hand-edited file leaves entities
-                        // that are neither roots nor reachable from one. They
-                        // are in the scene and they save, so they are drawn —
-                        // at the top level, which is the only honest place for
-                        // an entity whose parent is itself.
-                        for orphan in unreachable(frame.world, &walk.drawn) {
-                            row(editor, ui, frame, orphan, &mut walk);
-                        }
-                        // Fills the panel, so the drop zone covers the empty
-                        // space below the tree rather than only the rows — and
-                        // says what releasing there does, because an empty
-                        // area that is secretly a target is not a target.
-                        let free = egui::vec2(ui.available_width(), ui.available_height());
-                        if egui::DragAndDrop::has_payload_of_type::<Entity>(ui.ctx()) {
-                            let (rect, _) = ui.allocate_exact_size(free, Sense::hover());
-                            ui.painter().text(
-                                rect.center_top() + Vec2::new(0.0, 8.0),
-                                Align2::CENTER_TOP,
-                                "drop here to unparent",
-                                TextStyle::Small.resolve(ui.style()),
-                                ui.visuals().weak_text_color(),
-                            );
-                        } else {
-                            ui.allocate_space(free);
-                        }
-                    })
-                })
-                .inner;
+            let dropped = tree::draw(ui, frame.world, &editor.selection, roots, &mut walk);
 
             if let Some(child) = dropped {
                 walk.request = Some(Reparent {
-                    child: *child,
+                    child,
                     parent: None,
                 });
             }
