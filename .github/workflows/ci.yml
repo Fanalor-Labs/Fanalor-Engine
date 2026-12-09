@@ -461,28 +461,12 @@ jobs:
             fi
             bench-out/fanalor-bench-head run --out "bench-out/head-$round.json"
           done
-      # Every thread's stack, the driver's frames named through Ubuntu's
-      # debuginfod. The job has failed already; this only says where.
+      # Every thread's stack, lavapipe's frames named by Mesa's debug
+      # symbols for the installed build (stage 164, the script's header).
+      # The job has failed already; this only says where.
       - name: Backtrace of a crashed run
         if: failure()
-        env:
-          DEBUGINFOD_URLS: https://debuginfod.ubuntu.com
-        run: |
-          shopt -s nullglob
-          cores=(bench-out/core.*)
-          if [ ${#cores[@]} -eq 0 ]; then
-            echo "no core dump in bench-out/: the run failed without crashing"
-            exit 0
-          fi
-          sudo apt-get install -y gdb
-          for core in "${cores[@]}"; do
-            name=${core#bench-out/core.}
-            exe=$(echo "${name%.*}" | tr '!' '/')
-            echo "::group::$exe, core $core"
-            gdb -batch -iex "set debuginfod enabled on" \
-              -ex "info threads" -ex "thread apply all bt" "$exe" "$core"
-            echo "::endgroup::"
-          done
+        run: .github/scripts/backtraces.sh bench-out
       - name: Compare
         run: |
           # The head's own run-to-run spread, for reading the verdict.
