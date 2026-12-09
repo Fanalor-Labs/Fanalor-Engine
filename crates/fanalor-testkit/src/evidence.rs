@@ -57,6 +57,29 @@ struct Picture {
     rgba: Vec<u8>,
 }
 
+impl Picture {
+    /// Why the bytes cannot be this picture, if they cannot: a size of no
+    /// pixels, or not four bytes for each of its pixels.
+    fn misfit(&self) -> Option<String> {
+        let expected = u64::from(self.width)
+            .checked_mul(u64::from(self.height))
+            .and_then(|pixels| pixels.checked_mul(4));
+        match expected {
+            Some(0) => Some(format!(
+                "a {}×{} picture has no pixels",
+                self.width, self.height
+            )),
+            Some(bytes) if bytes == self.rgba.len() as u64 => None,
+            _ => Some(format!(
+                "{} bytes for {}×{} RGBA",
+                self.rgba.len(),
+                self.width,
+                self.height
+            )),
+        }
+    }
+}
+
 /// What a GPU test has seen so far, to write if it fails.
 #[derive(Debug, Clone, Default)]
 pub struct Evidence {
@@ -109,7 +132,8 @@ impl Evidence {
     /// Writes every picture as `<name>.png` into `folder` — emptied first,
     /// so it holds this failure's files only — and [`REPORT_FILE`] beside
     /// them: the adapter line, what was written, then `logs`. Never
-    /// panics; a file that would not write is a line of the report.
+    /// panics; a file that would not write, or a picture whose bytes are
+    /// not its size, is a line of the report.
     pub fn write(&self, folder: &Path, logs: &[String]) -> Report {
         let mut text = String::new();
         let mut written = Vec::new();
@@ -125,6 +149,12 @@ impl Evidence {
         }
         for picture in &self.pictures {
             let path = folder.join(format!("{}.png", picture.name));
+            // `image`'s encoder asserts the length: a picture that is not
+            // its size would abort the unwinding test, so it is said instead.
+            if let Some(why) = picture.misfit() {
+                let _ = writeln!(text, "picture {} not written: {why}", path.display());
+                continue;
+            }
             match image::save_buffer(
                 &path,
                 &picture.rgba,
@@ -222,6 +252,41 @@ mod tests {
             .contains("log (1 lines):\n  [WARN wgpu_hal] a line"));
         let on_disk = std::fs::read_to_string(folder.join(REPORT_FILE)).expect("written");
         assert_eq!(on_disk, report.text);
+    }
+
+    #[test]
+    fn a_picture_that_is_not_its_size_is_said_not_written() {
+        let root = crate::scratch_root();
+        let folder = root.join("short");
+        let mut evidence = Evidence::new();
+        evidence.keep("short", 2, 2, &[0; 15]);
+        evidence.keep("empty", 0, 3, &[]);
+        evidence.keep("huge", u32::MAX, u32::MAX, &[0; 4]);
+        evidence.keep("fine", 1, 1, &[0, 0, 0, 255]);
+        let report = evidence.write(&folder, &[]);
+        assert!(
+            report
+                .text
+                .contains("short.png not written: 15 bytes for 2×2 RGBA"),
+            "{}",
+            report.text
+        );
+        assert!(
+            report.text.contains("empty.png not written"),
+            "{}",
+            report.text
+        );
+        assert!(
+            report.text.contains("huge.png not written"),
+            "{}",
+            report.text
+        );
+        let pngs = report
+            .written
+            .iter()
+            .filter(|path| path.extension().is_some_and(|e| e == "png"))
+            .count();
+        assert_eq!(pngs, 1, "{}", report.text);
     }
 
     #[test]
