@@ -50,7 +50,7 @@ impl Models {
                 Vec::new()
             }
             None => {
-                self.awaiting_images.insert(path.clone());
+                self.awaiting_images.insert(path.clone(), images.len());
                 previous
                     .map(|asset| asset.images.clone())
                     .unwrap_or_default()

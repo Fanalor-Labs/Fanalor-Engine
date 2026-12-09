@@ -49,8 +49,13 @@ impl World3D {
         materials: &mut Materials,
         mut images: Option<ImageSink<'_>>,
     ) {
-        if let (Some(models), Some(sink)) = (self.models.models.as_mut(), images.as_mut()) {
-            models.install_images(sink);
+        if let (Some(models), true) = (self.models.models.as_mut(), images.is_some()) {
+            let meshes = self.meshes.get_or_insert_with(Meshes::new);
+            models.install_images(&mut ModelSinks {
+                meshes,
+                materials: &mut *materials,
+                images: images.as_mut().map(ImageSink::reborrow),
+            });
         }
         let drawn = images.is_some();
         if (!drawn || world.components::<MeshInstance3D>().is_none())
@@ -76,11 +81,7 @@ impl World3D {
             let mut sinks = ModelSinks {
                 meshes: &mut *meshes,
                 materials: &mut *materials,
-                images: images.as_mut().map(|sink| ImageSink {
-                    textures: &mut *sink.textures,
-                    device: sink.device,
-                    queue: sink.queue,
-                }),
+                images: images.as_mut().map(ImageSink::reborrow),
             };
             models.load_part(path, &mut sinks);
         }

@@ -93,3 +93,15 @@ pub struct ImageSink<'a> {
     /// The queue images upload through.
     pub queue: &'a Queue,
 }
+
+impl ImageSink<'_> {
+    /// The same sink, borrowed for a shorter call: one per model loaded
+    /// in a loop.
+    pub fn reborrow(&mut self) -> ImageSink<'_> {
+        ImageSink {
+            textures: &mut *self.textures,
+            device: self.device,
+            queue: self.queue,
+        }
+    }
+}

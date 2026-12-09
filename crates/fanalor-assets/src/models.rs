@@ -62,8 +62,9 @@ pub struct Models {
     /// Each model's warnings already said: a reload says only new ones.
     warned: HashMap<AssetPath, HashSet<String>>,
     /// The models loaded without a device whose images wait for one
-    /// ([`install_images`](Self::install_images)).
-    awaiting_images: HashSet<AssetPath>,
+    /// ([`install_images`](Self::install_images)), with how many images
+    /// their materials were made against.
+    awaiting_images: HashMap<AssetPath, usize>,
 }
 
 impl Models {
@@ -78,7 +79,7 @@ impl Models {
             dependencies: HashMap::new(),
             new_dependencies: Vec::new(),
             warned: HashMap::new(),
-            awaiting_images: HashSet::new(),
+            awaiting_images: HashMap::new(),
         }
     }
 
@@ -240,7 +241,7 @@ impl Models {
     /// Whether the model loaded from `path` has images that wait for a
     /// device: it was loaded with no [`ModelSinks::images`].
     pub fn awaits_images(&self, path: &AssetPath) -> bool {
-        self.awaiting_images.contains(path)
+        self.awaiting_images.contains_key(path)
     }
 
     /// The path of every model loaded, refused ones included.
