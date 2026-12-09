@@ -28,7 +28,7 @@ asset that shows it is the most useful thing to attach. -->
 
 ## Where
 
-- Commit or version: <!-- `git rev-parse --short HEAD`, or 0.4.0 -->
+- Commit or version: <!-- `git rev-parse --short HEAD`, or 0.5.0 -->
 - OS:
 - GPU and backend: <!-- e.g. NVIDIA RTX 3060, Vulkan; `WGPU_BACKEND` if set -->
 - Native or web (which browser):

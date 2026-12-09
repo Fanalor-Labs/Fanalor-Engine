@@ -29,7 +29,7 @@ releases are not patched.
 | Version | Supported |
 | --- | --- |
 | `main` | yes |
-| latest release (0.4.x) | yes |
+| latest release (0.5.x) | yes |
 | older | no |
 
 ## Scope
