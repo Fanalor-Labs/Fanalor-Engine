@@ -7,6 +7,13 @@ break the API.
 
 ## [Unreleased]
 
+### Added
+- **The public site plays `courtyard`**, the 3D sample, alone in the page
+  beside `platformer`, `breakout` and `dodge`
+  ([fanalor.dev/Fanalor-Engine/courtyard.html](https://fanalor.dev/Fanalor-Engine/courtyard.html)).
+  It needs a keyboard and mouse; its networked game needs a server, so
+  only the solo game is hosted.
+
 ## [0.5.0] — 2026-12-09
 
 0.5 adds 3D, stage by stage (132–162), as a second subsystem beside 2D in
