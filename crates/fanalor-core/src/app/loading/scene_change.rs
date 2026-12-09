@@ -220,7 +220,8 @@ impl App {
                 );
                 loading.status = Some(SceneChangeStatus::Finished);
                 // The old level's models go with it.
-                self.world3d.forget_unused_models(&self.world);
+                self.world3d
+                    .forget_unused_models(&self.world, self.renderer.is_some());
             }
             Step::Failed => {
                 self.take_down(&change.screen);
