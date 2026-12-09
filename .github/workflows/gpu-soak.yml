@@ -61,6 +61,10 @@ jobs:
           THREADS: ${{ matrix.threads }}
           VARIANT: ${{ matrix.variant }}
         run: |
+          if ! [[ "$RUNS" =~ ^[1-9][0-9]*$ ]]; then
+            echo "::error::runs must be a whole number above 0, not \"$RUNS\""
+            exit 1
+          fi
           # Unset is the driver's default; set empty, lavapipe would read 0.
           if [ -n "$THREADS" ]; then export LP_NUM_THREADS="$THREADS"; fi
           ulimit -c unlimited
