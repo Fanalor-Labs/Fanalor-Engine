@@ -1,0 +1,107 @@
+name: GPU soak
+
+# The courtyard's frame tests (games/courtyard/tests/tv.rs, screenshot.rs)
+# on lavapipe, many times over, with the driver's defaults and with one
+# rasterizer thread (LP_NUM_THREADS=1): how often each fails, every run
+# counted, none stopping the loop (stage 164,
+# docs/decisions/164-ci-s-software-gpu-trusted-a-readback-fails.md).
+# Run by hand, or by pushing a branch named ci/gpu-soak*, so a pull
+# request's code can soak before it merges. Not a required check.
+
+on:
+  workflow_dispatch:
+    inputs:
+      runs:
+        description: Runs of each variant
+        default: "30"
+  push:
+    branches: ["ci/gpu-soak*"]
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -D warnings
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
+  # The tests draw or fail: a missing adapter is a failure, not a skip.
+  FANALOR_REQUIRE_GPU: "1"
+
+jobs:
+  soak:
+    name: courtyard frames on lavapipe (${{ matrix.variant }})
+    # The image the failures came from (Mesa 26.2.4), named rather than
+    # `ubuntu-latest`, so the numbers stay about that driver.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 150
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - variant: defaults
+            slug: defaults
+            threads: ""
+          - variant: LP_NUM_THREADS=1
+            slug: one-thread
+            threads: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: gpu-soak
+      # CI's lavapipe, as its GPU steps install it.
+      - name: ALSA, udev and a software Vulkan driver
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config libvulkan1 mesa-vulkan-drivers
+      - name: Build the tests
+        run: cargo test -p courtyard --test tv --test screenshot --no-run
+      # Each run's log and the failed tests' shots are kept for a failed
+      # run only; a crash leaves its core for the next step.
+      - name: Soak
+        env:
+          RUNS: ${{ inputs.runs || '30' }}
+          THREADS: ${{ matrix.threads }}
+          VARIANT: ${{ matrix.variant }}
+        run: |
+          # Unset is the driver's default; set empty, lavapipe would read 0.
+          if [ -n "$THREADS" ]; then export LP_NUM_THREADS="$THREADS"; fi
+          ulimit -c unlimited
+          sudo sysctl -w kernel.core_pattern="$PWD/soak-out/cores/core.%E.%p"
+          mkdir -p soak-out/cores
+          declare -A failed=([tv]=0 [screenshot]=0)
+          runs_failed=0
+          crashes=0
+          for i in $(seq 1 "$RUNS"); do
+            run_failed=no
+            for test in tv screenshot; do
+              out="soak-out/run-$i/$test"
+              mkdir -p "$out"
+              if FANALOR_TEST_ARTIFACTS="$PWD/$out" \
+                cargo test -p courtyard --test "$test" -- --nocapture >"$out/log.txt" 2>&1; then
+                rm -rf "$out"
+              else
+                failed[$test]=$((failed[$test] + 1))
+                run_failed=yes
+                if grep -q "signal: " "$out/log.txt"; then crashes=$((crashes + 1)); fi
+                echo "::group::run $i: $test failed"
+                tail -n 80 "$out/log.txt"
+                echo "::endgroup::"
+              fi
+            done
+            rmdir "soak-out/run-$i" 2>/dev/null || true
+            if [ "$run_failed" = yes ]; then runs_failed=$((runs_failed + 1)); fi
+          done
+          summary="$VARIANT: $runs_failed of $RUNS failed (tv ${failed[tv]}, screenshot ${failed[screenshot]}; $crashes crashed)"
+          echo "$summary" | tee soak-out/summary.txt
+          echo "$summary" >>"$GITHUB_STEP_SUMMARY"
+          if [ "$runs_failed" -gt 0 ]; then exit 1; fi
+      - name: Backtraces of crashed runs
+        if: failure()
+        run: .github/scripts/backtraces.sh soak-out/cores
+      - name: Keep the failed runs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: gpu-soak-${{ matrix.slug }}
+          path: |
+            soak-out/summary.txt
+            soak-out/run-*/
+          if-no-files-found: ignore
