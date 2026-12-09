@@ -1,0 +1,9 @@
+# Clippy's settings for the whole workspace (`cargo clippy --workspace
+# --all-targets -- -D warnings`, as CI runs it).
+
+disallowed-methods = [
+    # Maps the buffer at creation: once the device is lost that panics, an
+    # unwrap on the web and an expect natively (stage 165,
+    # docs/decisions/165-a-lost-device-stops-the-drawing.md).
+    { path = "wgpu::util::DeviceExt::create_buffer_init", reason = "it panics once the device is lost; use fanalor_render::upload_buffer, which writes through the queue" },
+]
