@@ -31,7 +31,7 @@ impl App {
 pub(super) fn usable(renderer: &Renderer) -> bool {
     let gpu = renderer.context();
     if let Some(loss) = gpu.take_unsaid_loss() {
-        log::error!("{loss}: nothing more is drawn; the game goes on");
+        log::error!("{loss} — nothing more is drawn; the game goes on");
         #[cfg(target_arch = "wasm32")]
         crate::start::status(STOPPED);
     }
