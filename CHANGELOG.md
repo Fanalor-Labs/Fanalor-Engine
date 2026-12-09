@@ -36,6 +36,10 @@ break the API.
   lavapipe's corrupted frames at 7 of 90 runs by default and 1 of 90
   with one rasterizer thread, so CI's courtyard frame step now sets
   `LP_NUM_THREADS=1`, a mitigation of a driver fault (decision 164).
+- **The Scene menu spawns 3D too**: Scene ▸ Spawn 3D is the hierarchy's
+  Create ▸ 3D list — an empty, a camera, the three lights, the
+  environment, a sprite and the five built-in meshes — read from one
+  table, so the two menus cannot drift apart.
 
 ### Changed
 - **A readback that fails is an error, not a black picture.**
@@ -51,6 +55,12 @@ break the API.
   `FANALOR_DIST_PROFILE=release` makes `dist` build with it (CI's web
   tests do)
   (docs/decisions/d154-shipped-builds-use-a-dist-profile-and-release.md).
+
+### Fixed
+- The editor's hierarchy no longer makes egui warn "changed id between
+  passes" (and outline a row in red in a debug build) after a spawn, a
+  despawn or a reparent: a row's ids follow its place in the tree, not
+  the entity it shows.
 
 ## [0.5.0] — 2026-12-09
 
