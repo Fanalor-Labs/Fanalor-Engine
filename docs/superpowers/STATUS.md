@@ -16,7 +16,7 @@ and the GitHub release are the user's.
 
 ## Next: 0.5.1, the debt
 
-Not specified yet: write its spec first, as for every release (below).
+Specified: `docs/superpowers/specs/0.5.1-debt.md` (stages 164–172), approved by the user on 2026-12-09.
 
 - **`cargo xtask new-game` takes a name the workspace already uses.** It
   refuses reserved names (`new_game/reserved.rs`) but not an existing
