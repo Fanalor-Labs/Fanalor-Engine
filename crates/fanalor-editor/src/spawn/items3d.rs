@@ -4,10 +4,12 @@
 //! Godot's "Add Node" dialog and Unity's GameObject ▸ 3D Object menu are
 //! one list each, reached from more than one place; this is that list.
 
-use std::borrow::Cow;
-
 use fanalor_assets::BuiltinMesh;
 use fanalor_ecs::{Entity, World};
+use fanalor_scene::{
+    Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, PointLight3D, SpotLight3D,
+    Sprite3D, Transform3D,
+};
 
 use super::entities3d::{
     camera_3d, empty_3d, environment_3d, light_3d, mesh_3d, point_light_3d, spot_light_3d,
@@ -66,21 +68,35 @@ impl Item3D {
         }
     }
 
-    /// What the button makes, and where.
-    pub(crate) fn hover(self) -> Cow<'static, str> {
+    /// What the button makes, and where. Component names are spelled by
+    /// their `NAME`, so a rename reaches the menu too.
+    pub(crate) fn hover(self) -> String {
         match self {
-            Self::Empty => "an entity with a Transform3D at the origin, to parent 3D under".into(),
-            Self::Camera => "a Camera3D 5 m back and 2 m up, looking at the origin".into(),
-            Self::DirectionalLight => {
-                "a DirectionalLight3D shining down from the upper right, ahead".into()
+            Self::Empty => format!(
+                "an entity with a {} at the origin, to parent 3D under",
+                Transform3D::NAME
+            ),
+            Self::Camera => format!(
+                "a {} 5 m back and 2 m up, looking at the origin",
+                Camera3D::NAME
+            ),
+            Self::DirectionalLight => format!(
+                "a {} shining down from the upper right, ahead",
+                DirectionalLight3D::NAME
+            ),
+            Self::PointLight => format!("a {} 2 m up, its reach 5 m", PointLight3D::NAME),
+            Self::SpotLight => format!("a {} 3 m up, shining straight down", SpotLight3D::NAME),
+            Self::Environment => format!(
+                "the world's {}: its ambient, background and fog",
+                Environment3D::NAME
+            ),
+            Self::Sprite => format!(
+                "a {} 1 m up, turned about Y toward the camera",
+                Sprite3D::NAME
+            ),
+            Self::Mesh(mesh) => {
+                format!("a {} of builtin:{}", MeshInstance3D::NAME, mesh.name())
             }
-            Self::PointLight => "a PointLight3D 2 m up, its reach 5 m".into(),
-            Self::SpotLight => "a SpotLight3D 3 m up, shining straight down".into(),
-            Self::Environment => {
-                "the world's Environment3D: its ambient, background and fog".into()
-            }
-            Self::Sprite => "a Sprite3D 1 m up, turned about Y toward the camera".into(),
-            Self::Mesh(mesh) => format!("a MeshInstance3D of builtin:{}", mesh.name()).into(),
         }
     }
 
@@ -122,7 +138,7 @@ impl Item3D {
 mod tests {
     use std::collections::HashSet;
 
-    use fanalor_scene::{Name, SceneId, Transform2D, Transform3D};
+    use fanalor_scene::{Name, SceneId, Transform2D};
 
     use super::*;
 
