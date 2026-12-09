@@ -59,6 +59,9 @@ impl Screenshot {
 pub enum ScreenshotError {
     /// No usable GPU adapter on this machine.
     NoDevice,
+    /// The device was lost — a driver reset, a browser taking it back —
+    /// and draws nothing more; the run goes on without pictures.
+    DeviceLost,
     /// The frame was drawn but never read back: a lost device, a buffer
     /// that would not map.
     Readback(fanalor_render::ReadbackError),
@@ -70,6 +73,7 @@ impl fmt::Display for ScreenshotError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::NoDevice => write!(f, "no GPU adapter to draw with"),
+            Self::DeviceLost => write!(f, "the GPU device was lost"),
             Self::Readback(e) => write!(f, "the frame could not be read back: {e}"),
             Self::Write(e) => write!(f, "could not write the screenshot: {e}"),
         }

@@ -20,11 +20,16 @@ impl Headless {
     /// The first call makes a device (a software one in CI) and uploads the
     /// world's textures; later calls reuse them, resizing the targets if the
     /// size changed. [`ScreenshotError::NoDevice`] where there is no adapter
-    /// at all, [`ScreenshotError::Readback`] where the GPU never handed the
-    /// picture back.
+    /// at all, [`ScreenshotError::DeviceLost`] once the device is lost —
+    /// nothing is drawn, and the first such call logs the loss —
+    /// [`ScreenshotError::Readback`] where the GPU never handed the picture
+    /// back.
     pub fn screenshot(&mut self, width: u32, height: u32) -> Result<Screenshot, ScreenshotError> {
         let (width, height) = (width.max(1), height.max(1));
         self.ensure_renderer(width, height)?;
+        if !self.app.gpu_usable() {
+            return Err(ScreenshotError::DeviceLost);
+        }
         let gpu_timing = self.gpu_timing;
         if let Some(renderer) = self.app.renderer.as_mut() {
             renderer.set_gpu_timing(gpu_timing);

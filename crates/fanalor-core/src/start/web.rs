@@ -69,8 +69,9 @@ async fn fetch(url: &str) -> Result<Vec<u8>, String> {
     Ok(Uint8Array::new(&buffer).to_vec())
 }
 
-/// Shows `text` in the page's status element; empty hides it.
-fn status(text: &str) {
+/// Shows `text` in the page's status element; empty hides it. A page
+/// without one shows nothing (the console still has every line).
+pub(crate) fn status(text: &str) {
     let Some(element) = web_sys::window()
         .and_then(|window| window.document())
         .and_then(|document| document.get_element_by_id(STATUS_ELEMENT))

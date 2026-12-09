@@ -26,4 +26,6 @@ mod web;
 #[cfg(not(target_arch = "wasm32"))]
 pub use native::when_assets_ready;
 #[cfg(target_arch = "wasm32")]
+pub(crate) use web::status;
+#[cfg(target_arch = "wasm32")]
 pub use web::when_assets_ready;

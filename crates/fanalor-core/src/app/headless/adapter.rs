@@ -1,4 +1,5 @@
-//! The GPU a headless run draws with, for a report to name.
+//! The GPU a headless run draws with, for a report to name and a test to
+//! reach.
 
 use super::Headless;
 
@@ -12,5 +13,15 @@ impl Headless {
             .renderer
             .as_ref()
             .map(|renderer| renderer.context().device().adapter_info())
+    }
+
+    /// The device the screenshots are drawn with — whether it was lost
+    /// ([`GpuContext::is_lost`](fanalor_render::GpuContext::is_lost)), its
+    /// errors — or `None` before the first screenshot has made it.
+    pub fn gpu(&self) -> Option<&fanalor_render::GpuContext> {
+        self.app
+            .renderer
+            .as_ref()
+            .map(fanalor_render::Renderer::context)
     }
 }

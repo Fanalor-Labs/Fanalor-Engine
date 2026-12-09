@@ -101,10 +101,14 @@ impl ApplicationHandler for App {
                 self.refresh_game_window_shown();
                 self.update();
 
-                if self.ui.is_some() {
-                    self.redraw_with_ui();
-                } else {
-                    self.redraw_without_ui();
+                // A lost device draws nothing more; the game keeps ticking
+                // (`device_lost`).
+                if self.gpu_usable() {
+                    if self.ui.is_some() {
+                        self.redraw_with_ui();
+                    } else {
+                        self.redraw_without_ui();
+                    }
                 }
 
                 // Between this frame and the next, as the scene changes

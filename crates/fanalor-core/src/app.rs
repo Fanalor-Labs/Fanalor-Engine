@@ -6,6 +6,7 @@ mod builder;
 mod bus_layout;
 mod camera_rig;
 mod cursor;
+mod device_lost;
 pub(crate) mod draw;
 mod framing;
 mod game_pointer;
