@@ -91,7 +91,7 @@ fn a_hundred_frames_after_the_loss_panic_nothing_on_the_strict_device() {
     lines.push(Vec2::ZERO, Vec2::ONE, 0.05, [1.0; 4]);
 
     device.destroy();
-    let _ = device.poll(wgpu::PollType::Poll);
+    let _ = renderer.context().poll(wgpu::PollType::Poll);
     assert!(renderer.context().is_lost(), "lost after one poll");
 
     let white = renderer.white_bind_group().clone();
@@ -136,4 +136,10 @@ fn a_hundred_frames_after_the_loss_panic_nothing_on_the_strict_device() {
     );
     assert_eq!(panics, 0, "0 panics in {FRAMES} frames after the loss");
     assert!(renderer.context().is_lost(), "and still lost");
+    // The frames did reach the device: what they did wrong was counted,
+    // not panicked on, though this headless device is strict.
+    assert!(
+        renderer.context().uncaptured_errors() > 0,
+        "the frames' errors reached the handler"
+    );
 }
