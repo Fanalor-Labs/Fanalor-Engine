@@ -43,25 +43,81 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      # Each hosted game's web build is cached under a hash of what goes
+      # into it: the engine (crates/, xtask and the player's page
+      # included), the workspace manifest and lock, this workflow (the
+      # wasm-bindgen version), the game's own folder, and the toolchain.
+      # A push that changes only the site rebuilds nothing; one that
+      # changes one game rebuilds that game; one that changes the engine
+      # rebuilds all four, as each wasm holds the whole engine.
+      - id: toolchain
+        uses: dtolnay/rust-toolchain@stable
         with:
           targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@v2
+      - name: Cached platformer
+        id: platformer
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/web/Fanalor Platformer-web
+          key: web-demo-platformer-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/pages.yml', 'games/platformer/**', 'platformer.build.ron', 'assets/**') }}
+      - name: Cached breakout
+        id: breakout
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/web/Breakout-web
+          key: web-demo-breakout-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/pages.yml', 'games/breakout/**') }}
+      - name: Cached dodge
+        id: dodge
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/web/Dodge-web
+          key: web-demo-dodge-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/pages.yml', 'games/dodge/**') }}
+      - name: Cached courtyard
+        id: courtyard
+        uses: actions/cache@v4
+        with:
+          path: ${{ runner.temp }}/web/Courtyard-web
+          key: web-demo-courtyard-${{ steps.toolchain.outputs.cachekey }}-${{ hashFiles('crates/**', 'Cargo.toml', 'Cargo.lock', '.github/workflows/pages.yml', 'games/courtyard/**') }}
+      - name: Any game to build
+        id: need
+        run: |
+          if [ "${{ steps.platformer.outputs.cache-hit }}" = true ] &&
+             [ "${{ steps.breakout.outputs.cache-hit }}" = true ] &&
+             [ "${{ steps.dodge.outputs.cache-hit }}" = true ] &&
+             [ "${{ steps.courtyard.outputs.cache-hit }}" = true ]; then
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::every hosted game's web build is cached; none rebuilt"
+          else
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.need.outputs.build == 'true'
+        uses: Swatinem/rust-cache@v2
         with:
           key: pages-web
       - name: ALSA and udev headers
+        if: steps.need.outputs.build == 'true'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
-      - uses: taiki-e/install-action@v2
+      - if: steps.need.outputs.build == 'true'
+        uses: taiki-e/install-action@v2
         with:
           tool: wasm-bindgen@0.2.126
       - name: Web demos
         run: |
           set -euo pipefail
           out="${{ runner.temp }}/web"
-          cargo xtask dist --web --manifest platformer.build.ron --out "$out"
-          cargo xtask dist --web --manifest games/breakout/build.ron --out "$out"
-          cargo xtask dist --web --manifest games/dodge/build.ron --out "$out"
-          cargo xtask dist --web --manifest games/courtyard/build.ron --out "$out"
+          # A game whose cache hit has its folder restored already.
+          build() {
+            local hit=$1 manifest=$2
+            if [ "$hit" = true ]; then
+              echo "cached: $manifest"
+            else
+              cargo xtask dist --web --manifest "$manifest" --out "$out"
+            fi
+          }
+          build "${{ steps.platformer.outputs.cache-hit }}" platformer.build.ron
+          build "${{ steps.breakout.outputs.cache-hit }}" games/breakout/build.ron
+          build "${{ steps.dodge.outputs.cache-hit }}" games/dodge/build.ron
+          build "${{ steps.courtyard.outputs.cache-hit }}" games/courtyard/build.ron
           website/assemble.sh _site --with-demos "$out"
       - name: Assembled site
         run: python3 website/check.py _site --require-demos
