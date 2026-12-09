@@ -14,15 +14,6 @@ break the API.
   It needs a keyboard and mouse; its networked game needs a server, so
   only the solo game is hosted.
 
-### Fixed
-- **A model's mesh colliders collide on a headless server.** A world
-  with no renderer loads the models its mesh colliders name, without
-  their images, so a ball on a `colliders: Mesh` floor rests on it
-  instead of falling through; a renderer arriving later uploads the
-  images and leaves the meshes alone. `ModelSinks::images` is now an
-  `Option<ImageSink>` (the textures, device and queue moved into it)
-  (docs/decisions/166-a-model-loads-without-a-device-its-images-wait.md).
-
 ### Changed
 - **`cargo xtask dist` builds with the `dist` profile**: fat LTO, one
   codegen unit. The shipped wasm is ~7 % smaller gzipped and ~7 % faster,
@@ -31,6 +22,19 @@ break the API.
   `FANALOR_DIST_PROFILE=release` makes `dist` build with it (CI's web
   tests do)
   (docs/decisions/d154-shipped-builds-use-a-dist-profile-and-release.md).
+- **Breaking, `fanalor-assets`: `ModelSinks`'s `textures`, `device` and
+  `queue` moved into `images: Option<ImageSink>`**, so a model can load
+  without a device (`None`: its images wait for
+  `Models::install_images`). Code building a `ModelSinks` wraps the three
+  in `Some(ImageSink { textures, device, queue })`.
+
+### Fixed
+- **A model's mesh colliders collide on a headless server.** A world
+  with no renderer loads the models its mesh colliders name, without
+  their images, so a ball on a `colliders: Mesh` floor rests on it
+  instead of falling through; a renderer arriving later uploads the
+  images and leaves the meshes alone
+  (docs/decisions/166-a-model-loads-without-a-device-its-images-wait.md).
 
 ## [0.5.0] — 2026-12-09
 

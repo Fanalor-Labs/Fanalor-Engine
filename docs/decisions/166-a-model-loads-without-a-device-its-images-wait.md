@@ -31,8 +31,16 @@ seconds) and the step said "does not collide yet" once per mesh.
   name, before the surfaces resolve. `Meshes` is untouched, so no mesh
   revision moves and no collider is rebuilt. The file is re-read rather
   than its encoded images kept since the load: a server that never gets
-  a device holds none of them. A file refused at that point warns and
-  keeps its model, its textures magenta, until its next reload.
+  a device holds none of them. A waiting model remembers how many images
+  its materials were made against; a re-read file with another count was
+  edited while it waited (with no watcher to reload it), and is installed
+  whole — its meshes too, whose revisions then move, as the file's did.
+  A file refused at that point warns and keeps its model, its textures
+  magenta, until its next reload.
+- **A scene change lets go of what no longer collides.** Without a
+  renderer, `forget_unused_models` keeps only the models mesh colliders
+  name: a server whose next scene only draws a model drops its
+  triangles.
 - **Who sees it.** A headless session or a dedicated server
   (`fanalor-server`), any world stepped before its renderer exists, and
   `Headless::screenshot`, which makes its renderer on the first shot. `Headless::meshes` and `Headless::models` read what was loaded.
@@ -48,19 +56,24 @@ client — with the images coming back when a device does.
 
 **Pinned by**:
 
-- `crates/fanalor-core/tests/headless_mesh_colliders.rs`: a 0.5 m ball
+- `crates/fanalor-core/tests/headless_mesh_colliders/`: a 0.5 m ball
   dropped from 2 m on a `colliders: Mesh` floor rests at y = 0.5 ± 0.02
-  after 120 frames with no "does not collide" line; a drawn model and a
-  mesh collider's model load 1 model headless, its image waiting; a
-  renderer arriving later draws the collider's textured quad (9 × 9
-  centre pixels the image's colour ±2, none magenta) with its mesh
-  revision unchanged (GPU; skipped without an adapter unless
+  after 120 frames with no "does not collide" line, and at −0.5 ± 0.02
+  once the floor's file is saved a metre lower and reloaded headless; a
+  drawn model and a mesh collider's model load 1 model headless, its
+  image waiting; a renderer arriving later draws the collider's textured
+  quad (9 × 9 centre pixels the image's colour ±2, none magenta) with
+  its mesh revision unchanged (GPU; skipped without an adapter unless
   `FANALOR_REQUIRE_GPU=1`).
 - `crates/fanalor-core/tests/physics3d.rs`: 149's convex crate lands at
   0.5 ± 0.02 headless, with no adapter asked for.
 - `crates/fanalor-assets/tests/models_without_device.rs`: a load and a
   reload with no device, then `install_images` once, leaving the mesh
-  revision as the reload left it.
+  revision as the reload left it; a no-device reload of a file that lost
+  its image holds no image handle; a file given a second image while it
+  waited is installed whole (2 images, a new mesh revision).
+- `world3d/models/tests.rs` (core): with no renderer, a model scene 1
+  collides with and scene 2 only draws is let go of, and not read again.
 
 ## Not yet
 
@@ -69,5 +82,16 @@ client — with the images coming back when a device does.
 - **A preview of a waiting model**: the editor's asset thumbnails share
   the scene's `Models`; the editor has a renderer before any scene model
   loads, so none waits there today.
-- **The courtyard's level** still collides by boxes (decision 160); it
-  could use its models' mesh colliders now.
+- **A server still copies embedded images**: `fanalor-gltf`'s parse
+  copies each embedded image out of its buffer and charges it to
+  `Limits::image_bytes` before the install drops it, so a heavily
+  textured model can be refused on a server for images it never uses.
+- **A refused `install_images` waits for an edit**: a file that will not
+  read when the device arrives keeps its textures magenta until the file
+  changes and reloads it; nothing retries on its own.
+- **An edit that keeps the image count**: the count is the only sign a
+  waiting file changed, so an edit made while it waited, with no
+  watcher, that keeps as many images mixes the new file's images with
+  the old one's meshes until the file is reloaded.
+- **The courtyard's level** still collides by boxes (decision 160); its
+  models' mesh colliders are 0.6 (0.5.1's spec, Non-goals).
