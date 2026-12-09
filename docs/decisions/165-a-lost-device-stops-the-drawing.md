@@ -123,8 +123,11 @@ server, a headless test still stepping. So the engine takes Bevy's
   has no device to destroy and is not run. CI's web job runs it after
   `play.mjs`, on that test's build.
 - `batch/upload/100k` compared with a baseline taken before the change
-  (`cargo xtask bench --compare`): the suite writes kept buffers
-  (`MeshBuffers`), which this stage does not touch.
+  (`cargo xtask bench --compare`, 20 % limit): 1.130 ms ± 10.6 % before,
+  0.499 ms ± 0.8 % after, "no regressions". The suite writes kept buffers
+  (`MeshBuffers`), which this stage does not touch: the difference is
+  the container's load (the baseline ran beside a build), not the
+  change.
 
 **Not yet**:
 - Recreating the device after a loss, Bevy's `Recover`: every GPU store
