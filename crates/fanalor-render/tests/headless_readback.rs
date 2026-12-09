@@ -37,8 +37,10 @@ fn a_readback_from_a_destroyed_device_is_an_error() {
     device.destroy();
     let read = read_rgba8(&device, &queue, target.texture(), SIZE, SIZE);
     eprintln!("after the device was destroyed: {read:?}");
+    // Lavapipe (Mesa 25.2.8) refuses the map; a driver may fail the wait
+    // instead. Either is an error that says why — never zeros.
     assert!(
-        matches!(read, Err(ReadbackError::Map(_))),
-        "a destroyed device's buffer does not map: {read:?}"
+        matches!(read, Err(ReadbackError::Map(_) | ReadbackError::Wait(_))),
+        "a destroyed device's readback is an error: {read:?}"
     );
 }

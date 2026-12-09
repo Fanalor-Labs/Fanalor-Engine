@@ -1,6 +1,12 @@
 //! Copying a rendered texture back to the CPU, and why a copy can fail.
 
 use std::fmt;
+use std::time::Duration;
+
+/// How long the map's answer is waited for once the GPU's wait is over:
+/// far longer than a callback another thread is running takes, short
+/// enough that a lost answer fails a frame rather than hangs it.
+const MAP_ANSWER: Duration = Duration::from_secs(5);
 
 /// Why [`read_rgba8`] has no pixels to give: the GPU never handed the copy
 /// back. A lost device is the usual cause — every step after the loss
@@ -13,7 +19,8 @@ pub enum ReadbackError {
     /// The buffer the copy landed in would not map for reading; the reason
     /// as `wgpu` gave it.
     Map(String),
-    /// The wait ended with the buffer's map neither done nor refused.
+    /// The buffer's map was neither done nor refused within a few seconds
+    /// of the GPU's wait ending.
     NotMapped,
 }
 
@@ -89,7 +96,11 @@ pub fn read_rgba8(
     device
         .poll(wgpu::PollType::wait_indefinitely())
         .map_err(|e| ReadbackError::Wait(e.to_string()))?;
-    match mapped.try_recv() {
+    // Another thread polling the same device can take the map's callback
+    // off the queue during our wait and run it a moment after the wait
+    // returns, so the answer is waited for, briefly — never forever: a
+    // callback that never runs is `NotMapped`, not a hang.
+    match mapped.recv_timeout(MAP_ANSWER) {
         Ok(Ok(())) => {}
         Ok(Err(e)) => return Err(ReadbackError::Map(e.to_string())),
         Err(_) => return Err(ReadbackError::NotMapped),
