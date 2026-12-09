@@ -19,29 +19,34 @@ decisions behind them (`docs/decisions/`) and of the API notes per library
 ## Layers
 
 ```
-  ┌──────────────┐  ┌──────────────┐  binaries — each wires its own front end
-  │fanalor-editor│  │fanalor-player│
-  └──────────────┘  └──────────────┘
-                  │
-        ┌─────────▼────────┐  platform: event loop, window, input, time
-        │   fanalor-core   │
-        │   (owns winit)   │
-        └──────────────────┘
-                  │
-        ┌─────────▼────────┐  components and the geometry they become
-        │   fanalor-scene  │
-        └──────────────────┘
-                  │
-         ┌────────┴────────┐
-         │                 │
-  ┌──────▼─────┐   ┌───────▼───────┐  identity, texture and clip caches
-  │fanalor-ecs │   │fanalor-assets │
-  │ (no deps)  │   └───────────────┘
-  └────────────┘       │       │
-       ┌───────────────┘       └───────────┐
-┌──────▼────────┐                  ┌───────▼──────┐  owns cpal + symphonia
-│fanalor-render │  owns wgpu       │fanalor-audio │
-└───────────────┘                  └──────────────┘
+  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  binaries — each wires its own front end
+  │fanalor-editor│  │fanalor-player│  │fanalor-server│
+  └──────────────┘  └──────────────┘  └──────────────┘
+                            │
+                  ┌─────────▼────────┐  platform: event loop, window, input, time,
+                  │   fanalor-core   │  both physics worlds in the fixed tick
+                  │   (owns winit)   │
+                  └──────────────────┘
+                            │
+           ┌────────────────┴─────────────────┐
+  ┌────────▼────────┐             ┌───────────▼───────┐  simulation, one crate per dimension
+  │fanalor-physics2d│             │ fanalor-physics3d │
+  │                 │             │  (owns parry3d)   │
+  └─────────────────┘             └───────────────────┘
+           └────────────────┬─────────────────┘
+                  ┌─────────▼────────┐  components of both dimensions and the
+                  │   fanalor-scene  │  geometry they become
+                  └──────────────────┘
+                            │
+                   ┌────────┴────────┐
+            ┌──────▼─────┐   ┌───────▼───────┐  identity, texture, clip, mesh and model caches
+            │fanalor-ecs │   │fanalor-assets │──────────────────┐
+            │ (no deps)  │   └───────────────┘          ┌───────▼──────┐  glTF bytes into model data
+            └────────────┘       │       │              │ fanalor-gltf │  owns gltf + bevy_mikktspace
+                 ┌───────────────┘       └───┐          └──────────────┘
+         ┌───────▼───────┐            ┌──────▼───────┐
+         │fanalor-render │  owns wgpu │fanalor-audio │  owns cpal + symphonia
+         └───────────────┘            └──────────────┘
 ```
 
 `fanalor-scene` is the only crate that knows about both entities and vertices.
@@ -54,7 +59,7 @@ cheap half. It reaches `Device` and `Queue` through `fanalor_render::wgpu` and
 declares no `wgpu` of its own, so the one-crate-per-backend rule holds.
 
 The diagram draws one path per crate, not the full dependency lattice: it omits
-`fanalor-scene`'s own direct reach into `fanalor-render` for `Vertex` and `Mesh`,
+`fanalor-scene`'s own direct reach into `fanalor-render` for `Vertex2D` and `Mesh2D`,
 the same way it already omitted `fanalor-editor`'s direct reach into
 `fanalor-scene`. `fanalor-core` and `fanalor-editor` are two more edges it leaves
 out on purpose — both depend on `fanalor-assets` directly, not only through
@@ -66,6 +71,22 @@ all: it is a dev-only crate, `publish = false` and never anything but a
 `[dev-dependencies]` entry, so it carries no edge a shipped binary's dependency
 graph — which this diagram is — would ever need to show.
 
+The two physics crates sit side by side under `fanalor-core`, which steps
+both in its fixed tick, 2D then 3D; neither knows the other, and both read
+and write the components `fanalor-scene` registers (decisions d021 and
+148). `fanalor-physics3d` is the only crate that names `parry3d`: parry
+answers geometric questions, the bodies, solver, sleeping, characters and
+joints are ours. `fanalor-gltf` turns glTF bytes into engine-neutral model
+data — no file system, no GPU, no entities — and `fanalor-assets` is its
+one caller, fetching the bytes through the asset funnel and storing what
+comes back as meshes, surface materials and textures (decision 143).
+
+Crates the diagram leaves out sit beside the path it draws:
+`fanalor-jobs` and `fanalor-profile` under whatever schedules or times work,
+`fanalor-nav` and `fanalor-replication` (over `fanalor-net`) beside the
+physics crates under `fanalor-core`, `fanalor-bridge` and `fanalor-mcp` on
+the editor's tool side, `fanalor-bench` timing the hot paths from above.
+
 `fanalor-assets` points into `fanalor-audio` for the same reason it points into
 `fanalor-render`: what it caches is a decoded `Clip`, and the crate that knows
 how to make one is the crate that owns the decoder. `Clips` needs no device —
@@ -74,7 +95,9 @@ a machine with no sound card.
 
 **Rule:** exactly one crate may depend on `winit` (`fanalor-core`), exactly one
 on `wgpu` (`fanalor-render`), exactly one on `cpal` and `symphonia`
-(`fanalor-audio`), and exactly one on `tungstenite` (`fanalor-net`, which
+(`fanalor-audio`), exactly one on `parry3d` (`fanalor-physics3d`), exactly
+one on `gltf` and `bevy_mikktspace` (`fanalor-gltf`), and exactly one on
+`tungstenite` (`fanalor-net`, which
 opens every socket a game plays over; the editor bridge's loopback socket
 is a tool's, not a game's). Everything else consumes them through re-exports, so a
 version bump is a one-line change.
@@ -89,10 +112,10 @@ version bump is a one-line change.
 | `fanalor-gltf` | glTF 2.0 bytes into engine-neutral model data: checked accessors, caps, URIs judged, refusals with reasons, MikkTSpace tangents. No file system, no GPU. Owns `gltf` and `bevy_mikktspace` | `parse`, `Model`, `Limits`, `GltfError` |
 | `fanalor-assets` | Asset identity, the texture, atlas, clip, mesh and model caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips`, `Meshes`, `Models` |
 | `fanalor-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
-| `fanalor-render` | GPU device, swapchain, frame recording, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `EguiBackend` |
-| `fanalor-scene` | Scene components and their geometry | `AudioSource`, `AudioListener`, `Transform`, `Sprite`, `SpriteBatch`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody`, `Collider`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms` |
+| `fanalor-render` | GPU device, swapchain, frame recording, the 2D painter's-order pass and the 3D depth-tested pass, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `View2D`, `View3D`, `MaterialBank`, `SurfaceBank`, `EguiBackend` |
+| `fanalor-scene` | Scene components of both dimensions and their geometry: the 2D batch, the 3D draw list, models as prefabs | `AudioSource`, `AudioListener`, `Transform2D`, `Transform3D`, `Sprite2D`, `Sprite3D`, `SpriteBatch`, `DrawList3D`, `MeshInstance3D`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody2D`, `Collider2D`, `RigidBody3D`, `Collider3D`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms2D`, `WorldTransforms3D`, `Placement` |
 | `fanalor-physics2d` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld2D`, `PhysicsClock`, `candidate_pairs`, `Contact2D`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching`, `CollisionEvent2D`, `query::ray`, `QueryFilter`, `RayHit2D`, `PoseHistory2D`, `Rewound2D` |
-| `fanalor-physics3d` | The 3D simulation over `parry3d` geometry — the only crate naming `parry3d`: shapes from `Collider3D`, a sweep-and-prune broad phase, parry's manifolds, TGS Soft with two-tangent friction; stepped after 2D; queries now or as they were | `PhysicsWorld3D`, `SolverParams`, `Contact3D`, `step::step`, `broad::sweep`, `narrow::Narrow`, `cache::ImpulseCache`, `PoseHistory3D`, `Rewound3D` |
+| `fanalor-physics3d` | The 3D simulation over `parry3d` geometry — the only crate naming `parry3d`: shapes from `Collider3D`, compounds, a sweep-and-prune broad phase, parry's manifolds, TGS Soft with two-tangent friction, sleeping islands, continuous collision, characters, joints; stepped after 2D; queries now or as they were | `PhysicsWorld3D`, `SolverParams`, `Contact3D`, `CollisionEvent3D`, `JointBroken3D`, `step::step`, `broad::sweep`, `narrow::Narrow`, `cache::ImpulseCache`, `query3d`, `move_and_slide`, `PoseHistory3D`, `Rewound3D` |
 | `fanalor-nav` | Navigation grids baked from the scene's colliders, A* paths through them | `NavGrid`, `NavSettings`, `Path` |
 | `fanalor-net` | Every socket: datagram transports (UDP, WebSocket native and in the browser, in-memory, conditioned) and the connections over them. Owns `tungstenite` | `Transport`, `Address`, `UdpTransport`, `WebSocketServer`, `WebSocketClient`, `BrowserWebSocket`, `MemoryNetwork`, `Conditioned`, `MultiTransport`, `Endpoint`, `NetConfig`, `ChannelKind`, `ChannelId`, `PeerId`, `NetEvent`, `DisconnectReason`, `Message` |
 | `fanalor-bridge` | The editor bridge: commands to a running editor and their answers, JSON lines over a loopback socket. No MCP, no async runtime | `BridgeServer`, `BridgeClient`, `Command`, `Pending` |
@@ -105,11 +128,18 @@ version bump is a one-line change.
 | `fanalor-bench` | The hot paths timed headless, written as JSON, and the comparer that fails a run past each benchmark's threshold; run through `cargo xtask bench`. Never shipped | `harness::measure`, `compare::compare`, `suite`, `report`, `noise` |
 | `fanalor-testkit` | Headless GPU scaffolding for tests. `publish = false`, and only ever a `[dev-dependencies]` entry | `headless_device`, `read_texture`, `read_buffer`, `scratch_root`, `write_png` |
 
+`xtask` is the repository's own tasks (`cargo xtask dist`, `new-game`,
+`migrate`, `pack-atlas`, `bench`, `guide`), never shipped; `games/*` are
+sample game crates on top of `fanalor-core`.
+
 ### Planned crates
 
-Added only when there is code to put in them. None is planned now: the
-last two, `fanalor-gltf` (stage 143) and `fanalor-physics3d` (stage 148),
-are built.
+Added only when there is code to put in them. None is planned now: 0.5's
+two, `fanalor-gltf` (stage 143) and `fanalor-physics3d` (stage 148), are
+built, and a later spec adds a row here when it names one.
+
+| Crate | For | Stage |
+| --- | --- | --- |
 
 ## Frame flow
 
@@ -168,7 +198,7 @@ whole design is [3D: a parallel subsystem](decisions/3d-overview.md).
 - **One frame**: shots by camera priority, 3D before 2D at a tie; a shot
   over one of the other dimension is an overlay; the HUD last.
 
-Built so far: stages 132–149, each with its decision below.
+Built in 0.5: stages 132–162, each with its decision below.
 
 ## Index
 
@@ -182,7 +212,7 @@ The design record is split by kind. Each entry below is one file; its
 ### Decisions
 
 File names are `NNN-slug.md`: `NNN` is the stage the title names
-(130, 132–149); a decision whose title names no stage is `dNNN-slug.md`,
+(130, 132–162); a decision whose title names no stage is `dNNN-slug.md`,
 d001–d153 in the order this file held them. A new decision takes its
 stage's number, or the next `dNNN` if it belongs to no stage, and gets
 its line here, in order.
@@ -362,6 +392,7 @@ its line here, in order.
 - [A 3D game is the same crate from 3D defaults, and records nothing of it (stage 159)](decisions/159-a-3d-game-is-the-same-crate-from-3d-defaults.md)
 - [The 3D sample is generated in-house, and its tick is one function a server can run (stage 160)](decisions/160-the-3d-sample-is-generated-in-house-and-its.md)
 - [The courtyard plays networked: the server owns its physics, a client predicts only its own character, and a replay pushes nothing (stage 161)](decisions/161-the-courtyard-plays-networked-the-server-owns.md)
+- [The 0.5 stages played together (stage 162)](decisions/162-the-0-5-stages-played-together.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

@@ -1,78 +1,53 @@
 # 3D: a parallel subsystem (stage 132+)
 
-**Designed, being built.** This section is the shape 0.5 builds, stage by
-stage, from `docs/superpowers/specs/0.5-3d.md`. **Built so far**: stage 132 —
-the paired names ("Naming") and format version 2 ("The migration"), see
-*2D types are named for their dimension, and scene files are version 2*
-under Decisions; stage 133 — `Transform3D` ("Conventions of the 3D world"),
-the hierarchy in both dimensions and `Placement` (the prefab part of
-"Animation, prefabs and replication over both transforms"), see
-*`Transform3D` and the hierarchy in two dimensions* under Decisions;
-stage 134 — 3D values in keyframes, interpolation, prediction and
-interest (the rest of that part but the wire form), see *A 3D transform
-is keyed, drawn between snapshots and placed for interest* under
-Decisions; stage 135 — the depth pass, `Camera3D`, meshes, culling and
-unlit instanced drawing (the first part of "The 3D pass" and the camera
-lines of "Conventions of the 3D world"), see *A 3D camera draws meshes
-through a reversed-Z depth pass* under Decisions; stage 136 — one frame of
-both worlds, HDR, MSAA and the tone curves, 3D into render textures ("One
-frame, both worlds" and the MSAA line of "The 3D pass"), see *2D and 3D
-cameras draw one frame by priority* under Decisions; stage 137 — standard
-surface materials, one directional light and the ambient ("Materials",
-the alpha and draw-order lines of "The 3D pass", the directional light,
-`Environment3D`'s ambient and the light units' stored value of "Lights,
-shadows and the environment"), see *A mesh draws through a standard
-surface material, lit by one sun and an ambient* under Decisions; stage
-138 — custom surface materials (the "Custom" and "Every pass runs the
-material" lines of "Materials"), see *A surface material may write its own
-`surface()`, composed around the engine's vertex stage and lighting* under
-Decisions; stage 145 — the editor's 3D view, its camera, grid, preview
-sun and sky and the cascade debug view (the first three bullets of "The
-editor in 3D"), see *The editor's 3D view is a pivot, a turn and a
-distance, drawn through no entity* under Decisions; stage 146 — picking,
-the marquee, the drop and the outline in the 3D view (the "Picking"
-bullet of "The editor in 3D", and the ID pass of "Materials"), see *The
-3D view picks through an ID pass, read back a frame later, and boxes on
-the CPU* under Decisions; stage 148 — the first part of "Physics:
-`parry3d` geometry, our dynamics" (bodies, colliders, the step and the
-solver; the parenting rules but compounds), see *3D bodies step through
-parry's manifolds and our TGS Soft* under Decisions; stage 149 — its
-second part (compounds and static colliders under the hierarchy, as
-"Bodies, children and compounds" below says; sleeping islands, layers,
-sensors and events; colliders from a model's import settings; the
-editor's inspector, wireframes and play-mode restore), see *A collider
-joins the nearest body above it; settled islands sleep, and events name
-bodies, not colliders* under Decisions; stage 150 — "Fixed-step pose
-interpolation, both dimensions", see *A body is
-drawn between its last two ticks, and its transform keeps the tick* under
-Decisions; stage 152 — queries, continuous collision, `CharacterBody3D`
-and `CameraFollow3D` (the rest of "Physics: `parry3d` geometry, our
-dynamics" but joints and rewind, and the 3D camera rig of "Fixed-step pose
-interpolation"), see *A 3D character is cast and slid as 2D's, and camera
-rigs aim at this frame's drawn pose* under Decisions; stage 156 — the
-wire form and 3D lag compensation (the last two bullets of "Animation,
-prefabs and replication over both transforms", and rewind in "Physics"),
-see *A 3D transform travels as its smallest three, and a 3D shot is
-rewound with its compound* under Decisions; stage 157 — "2.5D
-bridges" (`Sprite3D`, 2D on a 3D surface, `UiFollow`), see *A 3D sprite is
-a quad through a generated surface; 2D reaches 3D by render textures and a
-followed rect* under Decisions; stage 158 — "3D
-audio", see *A sound is heard by the listener of its own dimension* under
-Decisions; stage 159 — the `--3d` template (`cargo xtask new-game
---3d`: 3D defaults for the same crate, `physics_interpolation` on, the
-listener on the camera), see *A 3D game is the same crate from 3D
-defaults, and records nothing of it* under Decisions; stage 160 — "The sample: `games/courtyard`" and the positional
-one-shot in "3D audio", see *The 3D sample is generated in-house, and its
-tick is one function a server can run* under Decisions; stage 161 — the
-courtyard networked (`courtyard-server`, the lobby, prediction told its
-replays, the lag-compensated tag, interest by height) in "The sample:
-`games/courtyard`", see *The courtyard plays networked: the server owns
-its physics, a client predicts only its own character, and a replay
-pushes nothing* under Decisions. Everything else below is still a plan. Each stage that lands writes
-its detail as a Decisions entry of its own and edits this section to say what
-is built; until then, every sentence here about 3D is a plan. It replaces
-the direction recorded in "When 3D arrives: one world, two render paths",
-which it keeps and makes concrete. Stage numbers below are the spec's.
+**Built in 0.5** (stages 132–161, played together in 162). This is the
+shape 0.5 built. Each part below says which stage built it, and the
+stage's decision holds the detail and its **Not yet** list; what 0.5
+leaves out is under "Not in 0.5" at the end. It replaces the direction
+recorded in "When 3D arrives: one world, two render paths", which it keeps
+and makes concrete; the user's priorities and the shape's reasons are
+"3D is a parallel subsystem in the one world; names come in pairs".
+
+With 0.5 a user runs `cargo xtask new-game my-game --3d`, drops a glTF
+character and level into the editor's 3D view, lights it in simple or
+physical units, gives it physics, mouse look and a third-person camera,
+animates it, puts a 2D HUD and a billboard over it, hears it in 3D, plays
+it with friends over a LAN or a dedicated server and ships it to the web;
+`games/courtyard` shows all of it.
+
+| Stage | What, and where it is below | Decision |
+| --- | --- | --- |
+| 132 | "Naming", "The migration" | [2D types are named for their dimension, and scene files are version 2](132-2d-types-are-named-for-their-dimension-and-scene.md) |
+| 133 | `Transform3D` ("Conventions of the 3D world"), the hierarchy in both dimensions, `Placement` ("Animation, prefabs and replication") | [`Transform3D` and the hierarchy in two dimensions](133-transform3d-and-the-hierarchy-in-two-dimensions.md) |
+| 134 | 3D keyframes, interpolation, prediction and interest ("Animation, prefabs and replication") | [A 3D transform is keyed, drawn between snapshots and placed for interest](134-a-3d-transform-is-keyed-drawn-between-snapshots.md) |
+| 135 | The depth pass, `Camera3D`, meshes, culling, instancing ("The 3D pass", the camera in "Conventions") | [A 3D camera draws meshes through a reversed-Z depth pass](135-a-3d-camera-draws-meshes-through-a-reversed-z.md) |
+| 136 | "One frame, both worlds"; HDR, MSAA, the tone curves | [2D and 3D cameras draw one frame by priority](136-2d-and-3d-cameras-draw-one-frame-by-priority-a.md) |
+| 137 | Standard surface materials; one sun and the ambient ("Materials", "Lights") | [A mesh draws through a standard surface material](137-a-mesh-draws-through-a-standard-surface-material.md) |
+| 138 | Custom surface materials; every pass runs the material ("Materials") | [A surface material may write its own `surface()`](138-a-surface-material-may-write-its-own-surface.md) |
+| 139 | Point, spot and several suns, the per-object list, sky colours, fog ("Lights") | [A view's lights are one array](139-a-views-lights-are-one-array-each-instance-is.md) |
+| 140 | Cascaded directional shadows ("Lights") | [One sun a view casts shadows, through cascades](140-one-sun-a-view-casts-shadows-through-cascades.md) |
+| 141 | The HDR panorama and image-based light ("Lights") | [A sky lights by nine harmonics and a cube](141-a-sky-lights-by-nine-harmonics-and-a-cube.md) |
+| 142 | Light units and exposure ("Lights") | [Light is authored in simple or physical units](142-light-is-authored-in-simple-or-physical-units.md) |
+| 143 | glTF parsing and assets ("Models: glTF") | [A glTF file is parsed from bytes, refused whole or stored as parts](143-a-gltf-file-is-parsed-from-bytes-refused-whole.md) |
+| 144 | A model as a prefab ("Models: glTF") | [A model is a prefab its file generates](144-a-model-is-a-prefab-its-file-generates-its.md) |
+| 145 | The 3D view, its camera, grid and preview light ("The editor in 3D") | [The editor's 3D view is a pivot, a turn and a distance](145-the-editors-3d-view-is-a-pivot-a-turn-and-a.md) |
+| 146 | Picking, the marquee, the drop, the outline ("The editor in 3D") | [The 3D view picks through an ID pass](146-the-3d-view-picks-through-an-id-pass-read-back-a.md) |
+| 147 | Gizmos, overlays, the camera inset ("The editor in 3D") | [The 3D gizmo is the 2D one's screen-space handles](147-the-3d-gizmo-is-the-2d-ones-screen-space-handles.md) |
+| 148 | Bodies, colliders, the step, the solver, the gate ("Physics") | [3D bodies step through parry's manifolds and our TGS Soft](148-3d-bodies-step-through-parrys-manifolds-and-our.md) |
+| 149 | Compounds, sleeping islands, layers, sensors, events ("Physics") | [A collider joins the nearest body above it](149-a-collider-joins-the-nearest-body-above-it.md) |
+| 150 | "Fixed-step pose interpolation, both dimensions" | [A body is drawn between its last two ticks](150-a-body-is-drawn-between-its-last-two-ticks.md) |
+| 151 | "Mouse look" | [Mouse look is a rate beside the stick](151-mouse-look-is-a-rate-beside-the-stick-and-a.md) |
+| 152 | Queries, continuous collision, `CharacterBody3D`, `CameraFollow3D` ("Physics") | [A 3D character is cast and slid as 2D's](152-characters-and-rigs-in-3d.md) |
+| 153 | Joints ("Physics") | [3D joints are 2D's solver with Jolt's angles](153-3d-joints-are-2ds-solver-with-3d-angles.md) |
+| 154 | 3D authoring in the Timeline, a model's clips ("Models: glTF", "Animation") | [A model's animations are clips read out of its file](154-a-models-animations-are-clips-read-out-of.md) |
+| 155 | Skeletal skinning ("The 3D pass", "Models: glTF", "Animation") | [A skinned mesh is bent by joint entities named by path](155-a-skinned-mesh-is-bent-by-joint-entities-named.md) |
+| 156 | The wire form and 3D lag compensation ("Animation, prefabs and replication") | [A 3D transform travels as its smallest three](156-a-3d-transform-travels-as-its-smallest-three.md) |
+| 157 | "2.5D bridges" | [A 3D sprite is a quad through a generated surface](157-a-3d-sprite-is-a-quad-through-a-generated.md) |
+| 158 | "3D audio" | [A sound is heard by the listener of its own dimension](158-a-sound-is-heard-by-the-listener-of-its-own.md) |
+| 159 | `cargo xtask new-game --3d` | [A 3D game is the same crate from 3D defaults](159-a-3d-game-is-the-same-crate-from-3d-defaults.md) |
+| 160 | "The sample: `games/courtyard`", the one-shot in "3D audio" | [The 3D sample is generated in-house](160-the-3d-sample-is-generated-in-house-and-its.md) |
+| 161 | The courtyard networked ("The sample") | [The courtyard plays networked](161-the-courtyard-plays-networked-the-server-owns.md) |
+| 162 | Everything, played together | [The 0.5 stages played together](162-the-0-5-stages-played-together.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -160,7 +135,7 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
    deprecated alias.
 2. **A 2D component with no twin keeps its name** (`Tilemap`, `Parallax`,
    `ParticleEmitter`, `Text`). When its twin lands, both are renamed
-   through the migration table stage 132 builds — one more entry, not a
+   through the migration table stage 132 built — one more entry, not a
    new mechanism. **A new 3D component always carries `3D`**, twin or not
    (`MeshInstance3D`, `Environment3D`, `Skin3D`, Godot's names): an
    unsuffixed name has meant 2D for four releases.
@@ -173,14 +148,14 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
    `sort_order` — depth decides.
 5. **Render-level twins follow the scene's**: the view maths in
    `fanalor-render` is `View2D` / `View3D` (the scene's `Camera2D` is the
-   component; `fanalor-render`'s old `Camera2D` becomes `View2D`, with **no**
+   component; `fanalor-render`'s old `Camera2D` became `View2D`, with **no**
    deprecated alias — it would collide with `fanalor_scene::Camera2D` in a
    glob import), vertex types are `Vertex2D` / `Vertex3D`.
 6. **Functions follow their types**: the hierarchy's `world_matrix`,
-   `world_transform`, `set_world_transform` and `parent_matrix` become
+   `world_transform`, `set_world_transform` and `parent_matrix` became
    `…_2d` in stage 132, so their `…_3d` twins are guessable.
-7. **Crates are suffixed when their twin exists**: `fanalor-physics` becomes
-   `fanalor-physics2d` in the stage that creates `fanalor-physics3d`.
+7. **Crates are suffixed when their twin exists**: `fanalor-physics` became
+   `fanalor-physics2d` in stage 148, which created `fanalor-physics3d`.
    Game-facing types of a dimension crate carry the suffix too
    (`PhysicsWorld2D`, `RayHit3D`), so one file can import both without
    aliasing.
@@ -195,7 +170,7 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
    `NAME` const (as `Replicated::NAME` already is) and no code spells the
    string — so a rename is one line, and stage 132's is the last big one.
 
-| Today (0.4) | 0.5 | Migration |
+| 0.4 | 0.5 | Migration |
 | --- | --- | --- |
 | `Transform` | `Transform2D` | scene key renamed; `#[deprecated]` Rust alias for 0.5 only |
 | `Camera` (scene) | `Camera2D` | scene key renamed; alias |
@@ -206,11 +181,14 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
 | `WorldTransforms`, `world_matrix`, `world_transform`, `set_world_transform`, `parent_matrix` | `WorldTransforms2D`, `…_2d` | Rust only; aliases |
 | `Property::{Translation, Rotation, Scale}` | `Translation2D`, `Rotation2D`, `Scale2D` | `#[serde(alias)]` on the variants |
 | `Property::{LightColor, LightIntensity, LightRadius}` | `PointLight2DColor`, `…Intensity`, `…Radius` | `#[serde(alias)]` |
+| `CharacterContact` | `CharacterContact2D` (stage 152) | Rust only; alias |
+| `JointBroken` | `JointBroken2D` (stage 153) | Rust only; alias |
 | `fanalor-physics` | `fanalor-physics2d` (stage 148) | crate rename, move-only commit |
+| `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases |
 
 ## The migration: format version 2
 
-**Built (stage 132).** Stage 132 bumps the scene format (`format::VERSION`) from 1 to 2. Version 2
+**Built (stage 132).** Stage 132 bumped the scene format (`format::VERSION`) from 1 to 2. Version 2
 is version 1 with the components renamed; nothing else changes.
 
 - **The loader migrates, the writer writes the current version.** A
@@ -218,7 +196,7 @@ is version 1 with the components renamed; nothing else changes.
   reach the next; a v1 file is renamed in memory — record keys **and every
   place a component name is a value**: `PrefabPart::overridden`, a
   variant's overrides — then read as v2. Old files keep loading in every
-  later release; a file newer than the build is refused, as today.
+  later release; a file newer than the build is refused, as in 0.4.
 - **Nothing is rewritten behind the author's back.** Opening a v1 scene in
   the editor loads it and says once in the Console that the next save
   writes version 2; it does not mark the scene dirty. `cargo xtask migrate
@@ -239,11 +217,11 @@ is version 1 with the components renamed; nothing else changes.
   `default.layers.ron` and `default.buses.ron`, read by the engine by the
   same convention and edited as text in Project Settings: `msaa`, the
   shadow map's `shadow_resolution` (stage 140; cascades and distance are
-  the light's own, `Shadows3D`), image-based-light cube size,
-  `light_units: Simple | Physical`, `physics_interpolation`. Missing means
-  defaults. The options screen exposes the player-facing ones (MSAA,
-  shadow quality), saved through the saves storage as rebound controls
-  are.
+  the light's own, `Shadows3D`), the image-based-light cube's
+  `radiance_size` (141), `light_units: Simple | Physical` (142),
+  `physics_interpolation` (150). Missing means defaults. The options
+  screen does not offer the player-facing ones (MSAA, shadow quality)
+  yet: "Not in 0.5".
 - **`editor.ron`** beside a game's `build.ron`: the editor's project-level
   defaults — `(version: 1, default_view: D3)`, `D2 | D3`, for a scene with
   no remembered view and no 3D content (stage 145). Not in `build.ron`,
@@ -366,8 +344,8 @@ by a lone 3D camera — see *A 3D camera draws meshes through a reversed-Z
 depth pass*; **stage 136** the HDR target, MSAA and the frame shared with
 2D — see *2D and 3D cameras draw one frame by priority*; **stage 137**
 materials, alpha modes, the draw order and alpha to coverage — see *A mesh
-draws through a standard surface material*. The light list is still the
-plan below.
+draws through a standard surface material*; **stage 139** the per-object
+light list — see *A view's lights are one array*.
 
 - **Depth**: `Depth32Float`, **reversed-Z** (`CompareFunction::GreaterEqual`,
   cleared to 0), an infinite far plane by default (`far: None`), Bevy's
@@ -416,7 +394,7 @@ pipeline bank's alpha, sides and winding, and the main pass — see *A mesh
 draws through a standard surface material, lit by one sun and an
 ambient*. **Built (stage 138)** for custom surfaces — the composer, the
 bank's shader revision and vertex layout, the four custom textures, and
-the depth-only cut-out entry the shadow and ID passes will bind — see *A
+the depth-only cut-out entry the shadow and ID passes bind — see *A
 surface material may write its own `surface()`, composed around the
 engine's vertex stage and lighting*. The shadow and ID passes themselves
 are 140's and 146's (both built).
@@ -478,7 +456,7 @@ light — see *A sky lights by nine harmonics and a cube prefiltered per
 roughness, made when its panorama loads*. **Built (stage 142)**: the
 light units and the exposure, as below — see *Light is authored in simple
 or physical units, and a 3D camera is exposed by EV100, fixed or adapted
-on the GPU*, which also decides a sky's units. The rest is the plan.
+on the GPU*, which also decides a sky's units.
 
 - **`DirectionalLight3D`, `PointLight3D`, `SpotLight3D`**: colour,
   `energy`, range, a spot's inner and outer cone angles, layers.
@@ -640,7 +618,7 @@ Before stage 149, `hierarchy::can_parent` refused a physics entity as a
 child *and* as a parent (`HierarchyError::PhysicsBody`, through
 `takes_part_in_physics`). In 3D that would have forbidden a character with
 its model under it, a crate made of several nodes, and every
-import-generated collider. So, for 3D (and now built):
+import-generated collider. So, for 3D:
 
 - **A `RigidBody3D` (or `CharacterBody3D`) is a root.** It may not be
   parented; the solver reads and writes its `Transform3D` as world space,
@@ -666,7 +644,7 @@ import-generated collider. So, for 3D (and now built):
   immovable obstacle to the bodies the step moves, never in its own cast.
 - **2D gains the free half**: a 2D body may have non-physics children too
   (they follow; the solver does not care). 2D compound colliders are **Not
-  yet** — they touch the 2D solver's gather, which this release does not
+  yet** — they touch the 2D solver's gather, which 0.5 did not
   reopen.
 
 **Queries, CCD, characters and the camera rig** — **built (stage 152)**,
@@ -742,7 +720,8 @@ both dimensions, as `Sensor` is.
 
 Bodies move in core's fixed tick and are drawn at their last tick's pose,
 so at a display rate that is not a multiple of the tick a followed body
-judders — in 2D today, and worse under a third-person 3D camera.
+judders without it — in 2D as in 0.4, and worse under a third-person 3D
+camera.
 `physics_interpolation` (`default.render.ron`, off by default, on in the
 `--3d` template) draws every body, character and `InterpolatedPose`-marked
 entity at its pose blended between the last two ticks by the frame's
@@ -761,10 +740,11 @@ stick, and a held cursor is a request the focus can take back* under
 Decisions. The binding is `MouseMotion { axis, direction, scale }`, its
 value a rate in a stick's unit; `Locked` falls back to `Confined` on X11.
 
-A 3D game needs it and `Input` cannot yet give it: `Input::mouse_delta` is
-made from cursor positions, so it stops at the screen edge, `Binding` has no
-mouse-motion variant, and nothing grabs or hides the cursor. So
-`fanalor-core` gains (stage 151, before characters and camera rigs):
+A 3D game needs it, and 0.4's `Input` could not give it:
+`Input::mouse_delta` is made from cursor positions, so it stops at the
+screen edge, `Binding` had no mouse-motion variant, and nothing grabbed or
+hid the cursor. So `fanalor-core` gained (stage 151, before characters and
+camera rigs):
 `DeviceEvent::MouseMotion` deltas as a raw motion; a mouse-axis binding
 (`MouseMotion { axis, scale }`) the action map can bind look actions to,
 beside the right stick; cursor grab (`Locked`, falling back to `Confined`
@@ -784,8 +764,9 @@ outline — the "Picking" bullet — see *The 3D view picks through an ID
 pass, read back a frame later, and boxes on the CPU*.
 **Built** (stage 147): the gizmos, the overlays and the camera inset —
 see *The 3D gizmo is the 2D one's screen-space handles, laid out in
-points and dragged in world space*. A surface material's live preview
-is not built.
+points and dragged in world space*. The surface material inspector's
+live lit preview is stage 137's — see *A mesh draws through a standard
+surface material*.
 
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
@@ -826,11 +807,11 @@ is not built.
 
 ## Animation, prefabs and replication over both transforms
 
-Generic from the stages `Transform3D` appears in (133–134), not
+Generic from the stages `Transform3D` appeared in (133–134), not
 retrofitted:
 
 - **Prefabs** (**built, stage 133**): an instance's placement is its root's transform, whichever
-  it is: `Placement`, `From` both transforms. Every place that today names
+  it is: `Placement`, `From` both transforms. Every place that named
   the root `Transform` takes it — `prefab::spawn`, `sync`, `compare`
   (a root's transform is never an override), `apply` (the file's own root
   transform is kept), `fragment` (a prefab made from a selection is zeroed
@@ -926,13 +907,13 @@ own dimension.
 
 **Built (stage 158)**, decision 158. `AudioSource` and `AudioListener`
 stay one component each. A source is spatialised against the listener of
-its own dimension: a 2D source by today's pan in the plane, a 3D source by
+its own dimension: a 2D source by 2D's pan in the plane, a 3D source by
 `fanalor_audio::spatial3d` — distance attenuation by the same curve, an
 equal-power pan from the source's direction in the listener's frame (its
 world `Transform3D`: right is +X, forward −Z; the unit direction's x, so a
 source behind is panned by its side, not flipped). A source's dimension is
 its nearest transform at or above it (`hierarchy::placed_in`); with no
-listener of its dimension it plays unpositioned, as today with none at
+listener of its dimension it plays unpositioned, as with none at
 all — a 2D source ignores a 3D listener and the reverse. A source or a
 listener with no transform at or above it is 2D, at the origin, as
 before. Both ends are
@@ -995,8 +976,9 @@ stride, 15 inter-stage variables, no `DEPTH_CLIP_CONTROL`, 2048² textures
 guaranteed, and no reversed-Z precision gain. Where WebGPU or native could
 do better (clustered lights, compute prefiltering, histogram exposure), the
 WebGL2-capable path is built first and the better one is a Not-yet.
-`docs/WEB.md` lists what differs. The wasm build's size is measured when
-`gltf` and `parry3d` arrive and recorded there.
+`docs/WEB.md` lists what differs and records the wasm build's size, as
+measured with `gltf` and `parry3d` in it and again at stage 162 (about
+11 % larger than at 148: decision 162).
 
 ## Not in 0.5
 
@@ -1012,6 +994,18 @@ correction, or predicting the server's bodies it touches (a predicted
 player pushing a crate is corrected by up to a tick of its own speed,
 decision 161). Each is a later stage with its own
 spec, not scaffolding in this one.
+
+Planned for 0.5 and not built, each a **Not yet** of its stage:
+
+- MSAA and shadow quality on the options screen ("Where settings live";
+  decisions 136 and 140).
+- The cursor's position passed to a game playing in the editor's game
+  view, so a game that aims at the cursor works there; mouse look does
+  (decisions 151 and 162).
+- A model's mesh colliders in a headless run: built with a device, they
+  are refused, said once, on a headless server (decisions 149 and 160).
+- Touch controls for looking and walking forward, and a jump, in the
+  `--3d` template (decision 159).
 
 ## Rejected
 
