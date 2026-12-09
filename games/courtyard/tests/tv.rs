@@ -4,7 +4,8 @@
 //! play.
 //!
 //! Needs a GPU adapter, as `screenshot.rs` does: skips without one unless
-//! `FANALOR_REQUIRE_GPU=1`.
+//! `FANALOR_REQUIRE_GPU=1`. A failure prints the adapter and the log and
+//! writes both shots (`support/witness.rs`).
 
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_scene::{CameraFollow3D, Transform3D};
@@ -36,6 +37,7 @@ fn middle(shot: &fanalor_core::Screenshot) -> Vec<[u8; 3]> {
 
 #[test]
 fn the_tv_shows_its_2d_game_playing() {
+    let mut witness = session::Witness::new("tv");
     let mut session = session::open(session::app(), WIDTH, HEIGHT);
     // The yard's camera, taken off the player and stood before the screen
     // (which faces the yard, −X), looking at its middle down −Z turned to
@@ -54,11 +56,13 @@ fn the_tv_shows_its_2d_game_playing() {
             .with_rotation(Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2)),
     );
     session.step(1, session::FRAME);
-    let Some(first) = session::screenshot(&mut session, WIDTH, HEIGHT) else {
+    let Some(first) = session::screenshot(&mut session, &mut witness, "first", WIDTH, HEIGHT)
+    else {
         return;
     };
     session.step(45, session::FRAME);
-    let Some(later) = session::screenshot(&mut session, WIDTH, HEIGHT) else {
+    let Some(later) = session::screenshot(&mut session, &mut witness, "later", WIDTH, HEIGHT)
+    else {
         return;
     };
 
