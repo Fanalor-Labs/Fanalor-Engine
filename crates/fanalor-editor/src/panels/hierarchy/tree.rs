@@ -30,7 +30,11 @@ pub(super) struct Walk {
     pub(super) drawn: HashSet<Entity>,
     /// The rows in the order they are shown, top to bottom.
     pub(super) order: Vec<Entity>,
+    /// The drop a row (or the space below the tree) took, applied once the
+    /// walk is over.
     pub(super) request: Option<Reparent>,
+    /// The row clicked and how — replace, toggle or extend — applied once
+    /// the walk is over, when `order` holds every row a Shift-click spans.
     pub(super) click: Option<(Entity, Click)>,
     /// What a search left to show; `None` shows everything.
     pub(super) filter: Option<HierarchyFilter>,
