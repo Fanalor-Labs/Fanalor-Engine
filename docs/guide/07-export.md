@@ -39,6 +39,12 @@ It runs on WebGPU where the browser has it and WebGL2 everywhere else;
 keys, pads, touch and sound all work. Upload the folder to itch.io, GitHub
 Pages or any host, and the game is shipped.
 
+If the browser takes the GPU away mid-game — a driver reset, or Chromium
+when it cannot share the canvas — the game stops drawing rather than
+crashing: the page's status line says "the GPU stopped; reload the page",
+and a reload brings it back. A native game logs the loss once and keeps
+running without pictures.
+
 The 3D game of chapter 3 packages the same way, natively and for the web:
 
 <!-- ci -->

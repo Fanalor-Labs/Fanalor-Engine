@@ -109,6 +109,13 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   slot. Clearing the site's data clears them.
 - **The log** goes to the browser's console (F12), and a game that cannot
   start says why on the page.
+- **A lost GPU device stops the drawing and says so.** A browser can take
+  the device back — Chromium does when its ANGLE GL path cannot share the
+  canvas, a driver can reset. Nothing more is drawn, the game keeps
+  running unseen, the console has the loss once and the page's
+  status line says "the GPU stopped; reload the page". The device is not
+  made again: reloading is the way back
+  (docs/decisions/165-a-lost-device-stops-the-drawing.md).
 - **No hot reload**, and no files outside the pack.
 - **The network is WebSockets only.** A page joins a server by its
   address (`ws://` or `wss://`); it cannot host, and it cannot look for
@@ -264,6 +271,7 @@ Playwright with a Chromium):
 ```sh
 node crates/fanalor-player/web/test/first-frame.mjs   # the sandbox draws, on WebGPU and WebGL2
 node crates/fanalor-player/web/test/play.mjs          # the platformer walks, takes a coin, sounds
+node crates/fanalor-player/web/test/device-lost.mjs   # the platformer's device destroyed: no panic, the status line says so
 node crates/fanalor-player/web/test/shapes3d.mjs      # a 3D scene, and WebGL2's depth at 50 m
 node crates/fanalor-player/web/test/mixed3d.mjs       # 3D through AgX, a 2D overlay and the HUD over it
 node crates/fanalor-player/web/test/materials3d.mjs   # surface materials lit as natively, on both

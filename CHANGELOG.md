@@ -37,7 +37,26 @@ break the API.
   with one rasterizer thread, so CI's courtyard frame step now sets
   `LP_NUM_THREADS=1`, a mitigation of a driver fault (decision 164).
 
+### Fixed
+- **A lost GPU device stops the drawing instead of panicking**, natively
+  and on the web (where Chromium's ANGLE GL path destroys the device
+  itself). The game keeps running; the loss is logged once and, in the
+  browser, the page's status line says "the GPU stopped; reload the
+  page". `GpuContext::is_lost`/`loss`/`take_unsaid_loss` record it, after
+  it uncaptured errors are counted and never panic, and
+  `Headless::screenshot` answers the new `ScreenshotError::DeviceLost`
+  (docs/decisions/165-a-lost-device-stops-the-drawing.md).
+
 ### Changed
+- **Buffers made with contents are written through the queue.**
+  `fanalor_render::upload_buffer` replaces `create_buffer_init`, which
+  maps at creation and panicked on a lost device; a workspace
+  `clippy.toml` disallows the old method. `Mesh2D::new`/`indexed`/`batch`,
+  `Mesh3D::new`, `SkinnedMesh::new`, `SurfaceMaterial3D::new`,
+  `PostPass::new`, `BloomPass::new`, `AutoExposurePass::new`,
+  `LineBatch::upload`, `SpriteBatch::upload`, `Meshes::upload`,
+  `LayerPass::record`, `LightPass::add` and `FrameBuffers::create` take
+  the queue after the device.
 - **A readback that fails is an error, not a black picture.**
   `fanalor_render::read_rgba8` returns `Result<Vec<u8>, ReadbackError>`;
   `Headless::screenshot` answers the new `ScreenshotError::Readback`;
