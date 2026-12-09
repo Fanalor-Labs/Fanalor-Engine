@@ -4,7 +4,7 @@
 use std::collections::HashSet;
 
 use fanalor_core::egui::{
-    self, Align2, CursorIcon, Frame, Id, RichText, Sense, TextStyle, Ui, Vec2,
+    self, Align2, CursorIcon, Frame, RichText, Sense, TextStyle, Ui, UiBuilder, Vec2,
 };
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::{self, HierarchyError};
@@ -107,8 +107,29 @@ fn row(ui: &mut Ui, world: &World, selection: &Selection, entity: Entity, walk: 
         }
         _ => RichText::new(label(world, entity)),
     };
+    // The row's place in the walk keys its ids, not the entity it shows,
+    // and its children's ids hang off its own. egui checks each pass for a
+    // rect a new id claims ("changed id between passes"): keyed by entity
+    // or by egui's running count, a spawn, despawn or reparent handed a
+    // row's rect to another row's id. By place, the row at a rect keeps
+    // its id; what it shows is what changes — a list view's recycled rows.
+    let place = ui.id().with(("hierarchy-row", walk.order.len()));
     walk.order.push(entity);
+    ui.scope_builder(UiBuilder::new().id(place), |ui| {
+        contents(ui, world, selection, entity, text, walk);
+    });
+}
 
+/// A row's own label, its drag and drop, then its children indented under
+/// it.
+fn contents(
+    ui: &mut Ui,
+    world: &World,
+    selection: &Selection,
+    entity: Entity,
+    text: RichText,
+    walk: &mut Walk,
+) {
     let selected = selection.contains(entity);
     // A row is a click target first and a drag source second, which is the
     // order Unity's hierarchy works in: a click selects, and only a press that
@@ -166,7 +187,7 @@ fn row(ui: &mut Ui, world: &World, selection: &Selection, entity: Entity, walk: 
     // that makes a deep tree readable. The spacing is set before the call, not
     // inside it — `indent` reads the spacing of the `Ui` it is called on.
     ui.spacing_mut().indent = INDENT;
-    ui.indent(Id::new(("hierarchy-children", entity)), |ui| {
+    ui.indent("hierarchy-children", |ui| {
         for child in children {
             row(ui, world, selection, child, walk);
         }
@@ -183,3 +204,6 @@ fn unreachable(world: &World, drawn: &HashSet<Entity>) -> Vec<Entity> {
     left.sort_unstable_by_key(Entity::index);
     left
 }
+
+#[cfg(test)]
+mod tests;
