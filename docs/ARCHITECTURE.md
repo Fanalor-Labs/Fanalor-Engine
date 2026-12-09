@@ -393,6 +393,7 @@ its line here, in order.
 - [The 3D sample is generated in-house, and its tick is one function a server can run (stage 160)](decisions/160-the-3d-sample-is-generated-in-house-and-its.md)
 - [The courtyard plays networked: the server owns its physics, a client predicts only its own character, and a replay pushes nothing (stage 161)](decisions/161-the-courtyard-plays-networked-the-server-owns.md)
 - [The 0.5 stages played together (stage 162)](decisions/162-the-0-5-stages-played-together.md)
+- [A model loads without a device; its images wait for one (stage 166)](decisions/166-a-model-loads-without-a-device-its-images-wait.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

@@ -14,6 +14,15 @@ break the API.
   It needs a keyboard and mouse; its networked game needs a server, so
   only the solo game is hosted.
 
+### Fixed
+- **A model's mesh colliders collide on a headless server.** A world
+  with no renderer loads the models its mesh colliders name, without
+  their images, so a ball on a `colliders: Mesh` floor rests on it
+  instead of falling through; a renderer arriving later uploads the
+  images and leaves the meshes alone. `ModelSinks::images` is now an
+  `Option<ImageSink>` (the textures, device and queue moved into it)
+  (docs/decisions/166-a-model-loads-without-a-device-its-images-wait.md).
+
 ### Changed
 - **`cargo xtask dist` builds with the `dist` profile**: fat LTO, one
   codegen unit. The shipped wasm is ~7 % smaller gzipped and ~7 % faster,
