@@ -118,6 +118,15 @@ impl App {
             if self.fonts.as_mut().is_some_and(|fonts| fonts.reload(&path)) {
                 continue;
             }
+            // A model with no renderer — a headless server's mesh
+            // colliders: its triangles now, its images when one arrives.
+            if self.renderer.is_none() {
+                if let Some(materials) = self.materials.as_mut() {
+                    if self.world3d.reload_model(&path, materials, None).is_some() {
+                        continue;
+                    }
+                }
+            }
             images.push(path);
         }
 
@@ -148,9 +157,11 @@ impl App {
                 if let Some(images) = self.world3d.reload_model(
                     &path,
                     materials,
-                    textures,
-                    device,
-                    renderer.context().queue(),
+                    Some(fanalor_assets::ImageSink {
+                        textures: &mut *textures,
+                        device,
+                        queue: renderer.context().queue(),
+                    }),
                 ) {
                     // Each embedded image's view was swapped like a
                     // texture's: a thumbnail of it must follow.

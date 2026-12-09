@@ -21,7 +21,9 @@
 
 use std::collections::HashMap;
 
-use fanalor_assets::{AssetPath, Material, Materials, Meshes, ModelSinks, Models, Textures};
+use fanalor_assets::{
+    AssetPath, ImageSink, Material, Materials, Meshes, ModelSinks, Models, Textures,
+};
 use fanalor_render::glam::{Affine3A, Quat, Vec3};
 use fanalor_render::render3d::{
     Aabb3, Instance3D, Look3D, MeshDraw3D, Scene3D, ShadowCasters3D, StandardSurface,
@@ -163,9 +165,11 @@ impl ModelPreviews {
             let mut sinks = ModelSinks {
                 meshes: &mut *meshes,
                 materials: &mut *materials,
-                textures: &mut *textures,
-                device: &device,
-                queue: &queue,
+                images: Some(ImageSink {
+                    textures: &mut *textures,
+                    device: &device,
+                    queue: &queue,
+                }),
             };
             let handle = models.load(&path, &mut sinks);
             meshes.upload(&device, &queue);

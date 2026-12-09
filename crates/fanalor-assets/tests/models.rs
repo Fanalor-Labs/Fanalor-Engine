@@ -11,7 +11,7 @@
 //! Skips itself when no GPU adapter is available.
 
 use fanalor_assets::{
-    AssetPath, Materials, MeshPath, Meshes, ModelAsset, ModelSinks, Models, Textures,
+    AssetPath, ImageSink, Materials, MeshPath, Meshes, ModelAsset, ModelSinks, Models, Textures,
 };
 use fanalor_render::wgpu;
 use fanalor_testkit::gltf::{primitive, GltfBuilder};
@@ -55,9 +55,11 @@ impl Stores {
         let mut sinks = ModelSinks {
             meshes: &mut self.meshes,
             materials: &mut self.materials,
-            textures: &mut self.textures,
-            device,
-            queue,
+            images: Some(ImageSink {
+                textures: &mut self.textures,
+                device,
+                queue,
+            }),
         };
         let handle = self.models.load(&path(raw), &mut sinks);
         self.models.get(handle).expect("current")
@@ -67,9 +69,11 @@ impl Stores {
         let mut sinks = ModelSinks {
             meshes: &mut self.meshes,
             materials: &mut self.materials,
-            textures: &mut self.textures,
-            device,
-            queue,
+            images: Some(ImageSink {
+                textures: &mut self.textures,
+                device,
+                queue,
+            }),
         };
         !self.models.reload(&path(raw), &mut sinks).is_empty()
     }
