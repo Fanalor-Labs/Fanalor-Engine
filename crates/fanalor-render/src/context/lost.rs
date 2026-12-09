@@ -125,7 +125,7 @@ mod tests {
         gpu.device().destroy();
         // wgpu-core marks the device invalid at once and calls the lost
         // callback from the next poll that finds its queue empty.
-        let _ = gpu.device().poll(wgpu::PollType::Poll);
+        let _ = gpu.poll(wgpu::PollType::Poll);
 
         assert!(gpu.is_lost(), "lost after 1 poll");
         let loss = gpu.loss().expect("a lost device has a loss");

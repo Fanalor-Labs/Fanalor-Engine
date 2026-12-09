@@ -134,10 +134,11 @@ fn crowd(mesh: &MeshPath) -> World {
 /// posed from its joints' world matrices, its posed bounds culled — and
 /// uploads the palettes into the buffer kept from the last.
 fn pose_and_upload(config: &Config) -> Outcome {
-    let Some((device, queue)) = fanalor_testkit::headless_device() else {
+    let Some(gpu) = fanalor_render::GpuContext::headless(1, 1) else {
         return Outcome::Skipped("no GPU adapter".to_owned());
     };
-    let layouts = SurfaceLayouts::new(&device, &queue);
+    let (device, queue) = (gpu.device(), gpu.queue());
+    let layouts = SurfaceLayouts::new(device, queue);
     let mut meshes = Meshes::new();
     let path = AssetPath::new("models/crowd.glb#Mesh0/Primitive0").expect("a valid path");
     if let Err(e) = meshes.insert_file(&path, body()) {
@@ -152,11 +153,11 @@ fn pose_and_upload(config: &Config) -> Outcome {
         1,
         iter(|| {
             list.rebuild(&world, &view, &mut meshes, None, None);
-            palettes.upload(&device, &queue, &layouts.skin, &list.skins);
+            palettes.upload(device, queue, &layouts.skin, &list.skins);
             queue.submit([]);
             // Lets the device free the writes' staging, as a frame's
             // submission would.
-            let _ = device.poll(fanalor_render::wgpu::PollType::Poll);
+            let _ = gpu.poll(fanalor_render::wgpu::PollType::Poll);
             list.skins.len()
         }),
     );

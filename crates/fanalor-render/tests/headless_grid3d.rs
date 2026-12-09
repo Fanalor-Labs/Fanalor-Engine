@@ -60,7 +60,7 @@ fn shot(
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-    read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0

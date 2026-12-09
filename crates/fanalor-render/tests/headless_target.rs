@@ -121,8 +121,6 @@ fn the_target_can_be_sampled_afterwards() {
     let layout = texture::bind_group_layout(&device);
     let _bind_group = target.create_bind_group(&device, &layout);
 
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("device poll failed");
+    fanalor_testkit::wait_idle(&device);
     let _ = &queue;
 }

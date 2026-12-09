@@ -41,7 +41,7 @@ mod webgpu_errors;
 
 pub use bloom::{BloomPass, BloomSettings};
 pub use camera::{screen_projection, CameraBinding, View2D};
-pub use context::{GpuContext, TargetSupport};
+pub use context::{DeviceLoss, GpuContext, PollError, TargetSupport};
 pub use egui_backend::{EguiBackend, ScreenDescriptor};
 pub use frame_buffers::FrameBuffers;
 pub use gpu_timer::{GpuScope, GpuTimer};

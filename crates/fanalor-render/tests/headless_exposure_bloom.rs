@@ -69,7 +69,7 @@ fn spill(gpu: &mut Gpu, light: f32, exposure: Exposure3D) -> u8 {
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &look, Layer::EMPTY);
-    let pixels = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    let pixels = read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back");
     // Three texels into the black half, mid-height.
     pixels[((SIZE / 2 * SIZE + SIZE / 2 + 3) * 4) as usize]

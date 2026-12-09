@@ -57,18 +57,17 @@ fn a_timed_pass_comes_back_by_name() {
 
     if !timer.is_supported() {
         assert!(
-            timer.collect(device).is_empty(),
+            timer.collect(&ctx).is_empty(),
             "an unsupported timer times nothing"
         );
         eprintln!("skipping: the adapter cannot time passes");
         return;
     }
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
+    ctx.poll(wgpu::PollType::wait_indefinitely())
         .expect("the GPU finishes");
-    let timings = timer.collect(device);
+    let timings = timer.collect(&ctx);
     assert_eq!(timings.len(), 1, "{timings:?}");
     assert_eq!(timings[0].0, "clear");
     assert!(timings[0].1 >= 0.0 && timings[0].1 < 1000.0, "{timings:?}");
-    assert!(timer.collect(device).is_empty(), "each timing once");
+    assert!(timer.collect(&ctx).is_empty(), "each timing once");
 }

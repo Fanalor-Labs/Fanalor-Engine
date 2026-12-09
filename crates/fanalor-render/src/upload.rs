@@ -5,11 +5,12 @@
 //! and copies into the mapped range. Once the device is lost that panics:
 //! on the web the browser's `createBuffer` throws on a mapped buffer and
 //! wgpu unwraps it; natively the mapped range is refused and wgpu
-//! `expect`s it. `Queue::write_buffer` on an unmapped buffer never panics
-//! on a lost device — WebGPU makes it a no-op, wgpu-core an error the
-//! device's handler counts — so every buffer the engine makes with
-//! contents goes through [`upload_buffer`], and `clippy.toml` disallows
-//! the old method (stage 165).
+//! `expect`s it. `Queue::write_buffer` into an unmapped buffer does not:
+//! on a lost device WebGPU makes it a no-op, and wgpu-core answers it with
+//! a device-lost error that wgpu drops rather than hands to the error
+//! handler. So every buffer the engine makes with contents goes through
+//! [`upload_buffer`], and `clippy.toml` disallows the old method (stage
+//! 165; what its tests cover is in the decision).
 //!
 //! The write lands before the next submission's commands, which is where
 //! every buffer made here is first read.
@@ -54,7 +55,8 @@ mod tests {
     use super::*;
 
     /// The bytes `buffer` holds once the queue's writes have landed.
-    fn read(device: &wgpu::Device, queue: &wgpu::Queue, buffer: &wgpu::Buffer) -> Vec<u8> {
+    fn read(gpu: &crate::GpuContext, buffer: &wgpu::Buffer) -> Vec<u8> {
+        let (device, queue) = (gpu.device(), gpu.queue());
         let staging = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("upload-test-staging"),
             size: buffer.size(),
@@ -67,8 +69,7 @@ mod tests {
         staging.map_async(wgpu::MapMode::Read, .., |result| {
             result.expect("a live device maps its staging buffer");
         });
-        device
-            .poll(wgpu::PollType::wait_indefinitely())
+        gpu.poll(wgpu::PollType::wait_indefinitely())
             .expect("a live device finishes its copy");
         let bytes = staging
             .get_mapped_range(..)
@@ -96,7 +97,7 @@ mod tests {
         );
         assert_eq!(odd.size(), 8, "5 bytes padded to 2 words");
         assert!(odd.usage().contains(wgpu::BufferUsages::COPY_DST));
-        assert_eq!(read(device, queue, &odd), [1, 2, 3, 4, 5, 0, 0, 0]);
+        assert_eq!(read(&gpu, &odd), [1, 2, 3, 4, 5, 0, 0, 0]);
 
         let empty = upload_buffer(
             device,

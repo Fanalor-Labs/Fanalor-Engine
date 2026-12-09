@@ -11,6 +11,12 @@ impl Renderer {
         &self.ctx
     }
 
+    /// The 2D camera to change and the context to read, at once: what a
+    /// UI frame holds side by side while the renderer is otherwise lent.
+    pub fn camera_and_context(&mut self) -> (&mut crate::View2D, &GpuContext) {
+        (&mut self.camera, &self.ctx)
+    }
+
     /// Whether frames wait for the display's refresh; see
     /// [`GpuContext::vsync`].
     pub fn vsync(&self) -> bool {

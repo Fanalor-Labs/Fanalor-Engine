@@ -3,16 +3,20 @@
 use std::fmt;
 use std::time::Duration;
 
+use crate::{GpuContext, PollError};
+
 /// How long the map's answer is waited for once the GPU's wait is over:
 /// far longer than a callback another thread is running takes, short
 /// enough that a lost answer fails a frame rather than hangs it.
 const MAP_ANSWER: Duration = Duration::from_secs(5);
 
 /// Why [`read_rgba8`] has no pixels to give: the GPU never handed the copy
-/// back. A lost device is the usual cause — every step after the loss
-/// fails — so a caller says so rather than showing a black picture.
+/// back, and a caller says so rather than showing a black picture.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ReadbackError {
+    /// The device is lost: the copy was never waited for
+    /// ([`GpuContext::poll`]).
+    DeviceLost,
     /// Waiting for the GPU to finish the copy failed; the reason as `wgpu`
     /// gave it.
     Wait(String),
@@ -27,6 +31,7 @@ pub enum ReadbackError {
 impl fmt::Display for ReadbackError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::DeviceLost => write!(f, "the GPU device was lost"),
             Self::Wait(e) => write!(f, "waiting for the GPU's copy failed: {e}"),
             Self::Map(e) => write!(f, "the copy's buffer would not map: {e}"),
             Self::NotMapped => write!(f, "the GPU's copy was never handed back"),
@@ -48,12 +53,12 @@ impl std::error::Error for ReadbackError {}
 /// A copy the GPU does not hand back — a lost device, a buffer that will
 /// not map — is a [`ReadbackError`], never a picture of zeros.
 pub fn read_rgba8(
-    device: &wgpu::Device,
-    queue: &wgpu::Queue,
+    gpu: &GpuContext,
     texture: &wgpu::Texture,
     width: u32,
     height: u32,
 ) -> Result<Vec<u8>, ReadbackError> {
+    let (device, queue) = (gpu.device(), gpu.queue());
     // Rows of a copy are padded to 256 bytes; the padding is stepped over.
     let align = wgpu::COPY_BYTES_PER_ROW_ALIGNMENT;
     let padded = (width * 4).div_ceil(align) * align;
@@ -93,9 +98,11 @@ pub fn read_rgba8(
     buffer.map_async(wgpu::MapMode::Read, .., move |result| {
         let _ = sent.send(result);
     });
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .map_err(|e| ReadbackError::Wait(e.to_string()))?;
+    gpu.poll(wgpu::PollType::wait_indefinitely())
+        .map_err(|e| match e {
+            PollError::DeviceLost => ReadbackError::DeviceLost,
+            PollError::Wait(e) => ReadbackError::Wait(e.to_string()),
+        })?;
     // Another thread polling the same device can take the map's callback
     // off the queue during our wait and run it a moment after the wait
     // returns, so the answer is waited for, briefly — never forever: a

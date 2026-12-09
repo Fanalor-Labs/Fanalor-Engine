@@ -10,6 +10,7 @@ use super::window::{PickPixels, PickTexel, PickWindow, PICK_SIDE};
 use super::{PICK_FORMAT, PICK_NONE};
 use crate::render3d::depth::{DepthTarget, DEPTH_CLEAR};
 use crate::render3d::surface::{SurfaceBank, SurfaceLayouts};
+use crate::GpuContext;
 
 /// The readback is free: no pick is in flight.
 const FREE: u8 = 0;
@@ -203,13 +204,14 @@ impl PickPass3D {
     /// A lost pick frees the pass: its readback is made anew, so a map
     /// still pending on the old one can never be mistaken for the next
     /// pick's.
-    pub fn collect(&mut self, device: &wgpu::Device) -> Option<Result<PickPixels, PickLost>> {
+    pub fn collect(&mut self, gpu: &GpuContext) -> Option<Result<PickPixels, PickLost>> {
+        let device = gpu.device();
         let (window, tag) = self.pending?;
         if self.unsubmitted {
             return None;
         }
         if self.state.load(Ordering::Acquire) == WAITING {
-            if let Err(e) = device.poll(wgpu::PollType::Poll) {
+            if let Err(e) = gpu.poll(wgpu::PollType::Poll) {
                 log::warn!("polling for a 3D pick failed ({e}); the click lands on nothing");
                 return Some(Err(self.lose(device, window, tag)));
             }

@@ -85,6 +85,9 @@ pub struct UiFrame<'a> {
     pub device: &'a wgpu::Device,
     /// Needed to upload a texture a panel just named.
     pub queue: &'a wgpu::Queue,
+    /// The context `device` belongs to: readbacks poll through it, so a
+    /// lost device is never polled (`GpuContext::poll`).
+    pub(super) gpu: &'a fanalor_render::GpuContext,
     /// Segments to draw over the scene this frame.
     ///
     /// A panel pushes into this and never sees a device: `App` uploads it and
@@ -168,13 +171,7 @@ impl<'a> UiFrame<'a> {
     /// overlay — read back to the CPU, or why the GPU did not hand it back.
     pub fn capture_viewport(&self) -> Result<crate::Screenshot, crate::ScreenshotError> {
         let (width, height) = (self.graded.width(), self.graded.height());
-        let rgba = fanalor_render::read_rgba8(
-            self.device,
-            self.queue,
-            self.graded.texture(),
-            width,
-            height,
-        )?;
+        let rgba = fanalor_render::read_rgba8(self.gpu, self.graded.texture(), width, height)?;
         Ok(crate::Screenshot {
             width,
             height,

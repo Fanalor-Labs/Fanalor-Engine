@@ -26,7 +26,8 @@ fn pick(gpu: &mut Gpu, scene: &IdScene3D<'_>, pointer: Vec2) -> PickPixels {
         "one pick in flight at a time"
     );
     for _ in 0..100 {
-        gpu.device
+        gpu.renderer
+            .context()
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("the device answers");
         if let Some(answer) = gpu.renderer.picked_3d() {
@@ -197,7 +198,7 @@ fn picture(
         &fanalor_render::render3d::Look3D::NEUTRAL,
         fanalor_render::Layer::EMPTY,
     );
-    read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back")
 }
 
@@ -284,7 +285,7 @@ fn the_outline_of_the_rest_of_the_selection_shows_through_what_hides_it() {
             width: width as f32,
         },
     );
-    let outlined = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    let outlined = read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back");
     let (mut edge, mut over_green) = (0, 0);
     for y in 0..SIZE as i32 {
@@ -355,7 +356,7 @@ fn the_outline_borders_the_selected_mesh_only() {
         &fanalor_render::render3d::Look3D::NEUTRAL,
         fanalor_render::Layer::EMPTY,
     );
-    let plain = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    let plain = read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back");
     // The outline's own scene: the selected instance alone.
     let selected = [instances[0]];
@@ -378,7 +379,7 @@ fn the_outline_borders_the_selected_mesh_only() {
             width: width as f32,
         },
     );
-    let outlined = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    let outlined = read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back");
     let at = |pixels: &[u8], x: i32, y: i32| -> [u8; 4] {
         let i = (y as usize * SIZE as usize + x as usize) * 4;

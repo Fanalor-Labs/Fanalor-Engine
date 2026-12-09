@@ -77,6 +77,23 @@ pub fn headless_device() -> Option<(wgpu::Device, wgpu::Queue)> {
     .ok()
 }
 
+/// Blocks until `device` has finished all its submitted work and run its
+/// callbacks.
+///
+/// For a test's own bare device. The engine polls through
+/// `GpuContext::poll`, which `clippy.toml` holds it to because a lost
+/// device's poll error panics in wgpu; a test's device is never lost
+/// unless the test loses it, and then that panic fails the test.
+pub fn wait_idle(device: &wgpu::Device) {
+    #[expect(
+        clippy::disallowed_methods,
+        reason = "a test's bare device; GpuContext::poll needs a GpuContext"
+    )]
+    device
+        .poll(wgpu::PollType::wait_indefinitely())
+        .expect("device poll failed");
+}
+
 /// Copies a rendered texture back to the CPU, row by row.
 ///
 /// The texture must carry [`wgpu::TextureUsages::COPY_SRC`] and hold four bytes
@@ -129,9 +146,7 @@ pub fn read_texture(
     readback.map_async(wgpu::MapMode::Read, .., |result| {
         result.expect("readback buffer failed to map");
     });
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("device poll failed");
+    wait_idle(device);
 
     let pixels = {
         let mapped = readback
@@ -182,9 +197,7 @@ pub fn read_buffer(
     readback.map_async(wgpu::MapMode::Read, .., |result| {
         result.expect("readback buffer failed to map");
     });
-    device
-        .poll(wgpu::PollType::wait_indefinitely())
-        .expect("device poll failed");
+    wait_idle(device);
     let bytes = readback
         .get_mapped_range(..)
         .expect("readback buffer range not mapped")

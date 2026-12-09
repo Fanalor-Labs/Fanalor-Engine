@@ -201,7 +201,7 @@ fn a_mirrored_wall_is_lit_as_the_unmirrored_one() {
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-    let pixels: Vec<[u8; 4]> = read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    let pixels: Vec<[u8; 4]> = read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0

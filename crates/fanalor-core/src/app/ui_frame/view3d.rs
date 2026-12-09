@@ -43,8 +43,7 @@ impl<'a> UiFrame<'a> {
     ) -> Option<Result<crate::Screenshot, crate::ScreenshotError>> {
         let target = self.inset.target()?;
         let (width, height) = (target.width(), target.height());
-        let rgba =
-            fanalor_render::read_rgba8(self.device, self.queue, target.texture(), width, height);
+        let rgba = fanalor_render::read_rgba8(self.gpu, target.texture(), width, height);
         Some(rgba.map_err(Into::into).map(|rgba| crate::Screenshot {
             width,
             height,

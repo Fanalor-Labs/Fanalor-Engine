@@ -6,4 +6,7 @@ disallowed-methods = [
     # unwrap on the web and an expect natively (stage 165,
     # docs/decisions/165-a-lost-device-stops-the-drawing.md).
     { path = "wgpu::util::DeviceExt::create_buffer_init", reason = "it panics once the device is lost; use fanalor_render::upload_buffer, which writes through the queue" },
+    # Native wgpu panics on a poll error other than a timeout, which is how
+    # a driver answers every wait once it lost the device.
+    { path = "wgpu::Device::poll", reason = "it panics on a lost device's poll error; use fanalor_render::GpuContext::poll, which polls nothing once the device is lost" },
 ]

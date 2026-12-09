@@ -8,10 +8,12 @@ mod adapter;
 mod errors;
 mod formats;
 mod lost;
+mod poll;
 
 use adapter::{optional_features, present_mode, required_limits, srgb_format};
 pub use formats::TargetSupport;
 pub use lost::DeviceLoss;
+pub use poll::PollError;
 
 /// Owns the GPU device and, for a window, the swapchain surface.
 ///

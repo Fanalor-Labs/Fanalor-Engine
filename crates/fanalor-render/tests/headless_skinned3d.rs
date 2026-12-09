@@ -98,7 +98,7 @@ fn picture(
     };
     gpu.renderer
         .render_3d_into(&target, &scene, &Look3D::NEUTRAL, Layer::EMPTY);
-    read_rgba8(&gpu.device, &gpu.queue, target.texture(), SIZE, SIZE)
+    read_rgba8(gpu.renderer.context(), target.texture(), SIZE, SIZE)
         .expect("the GPU hands the copy back")
         .as_chunks::<4>()
         .0
@@ -202,7 +202,8 @@ fn pick(gpu: &mut Gpu, scene: &IdScene3D<'_>, pointer: Vec2) -> PickPixels {
     let window = PickWindow::new(pointer, UVec2::splat(SIZE)).expect("inside");
     assert!(gpu.renderer.pick_3d(scene, window, 5));
     for _ in 0..100 {
-        gpu.device
+        gpu.renderer
+            .context()
             .poll(wgpu::PollType::wait_indefinitely())
             .expect("the device answers");
         if let Some(answer) = gpu.renderer.picked_3d() {

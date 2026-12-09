@@ -108,7 +108,7 @@ impl Headless {
             }
             .draw(&frame, plan, Some(&*graded), (width, height));
             let rgba =
-                fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height)?;
+                fanalor_render::read_rgba8(renderer.context(), graded.texture(), width, height)?;
             return Ok(Screenshot {
                 width,
                 height,
@@ -149,7 +149,7 @@ impl Headless {
                 },
             );
             let rgba =
-                fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height)?;
+                fanalor_render::read_rgba8(renderer.context(), graded.texture(), width, height)?;
             return Ok(Screenshot {
                 width,
                 height,
@@ -175,7 +175,7 @@ impl Headless {
             scale: 1.0,
         }
         .into_targets(target, graded);
-        let rgba = fanalor_render::read_rgba8(&device, &queue, graded.texture(), width, height)?;
+        let rgba = fanalor_render::read_rgba8(renderer.context(), graded.texture(), width, height)?;
         Ok(Screenshot {
             width,
             height,

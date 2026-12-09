@@ -36,7 +36,7 @@ fn a_lost_device_stops_the_screenshots_says_so_once_and_the_game_goes_on() {
 
     let gpu = session.gpu().expect("the screenshot made the device");
     gpu.device().destroy();
-    let _ = gpu.device().poll(wgpu::PollType::Poll);
+    let _ = gpu.poll(wgpu::PollType::Poll);
     assert!(gpu.is_lost(), "lost after one poll");
 
     assert_eq!(
