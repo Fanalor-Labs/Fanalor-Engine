@@ -1,6 +1,28 @@
+// The sticky header's height, for the CSS that keeps a game's box between
+// it and the bottom of the screen (`--header-h` in css/site.css). On a
+// phone the header wraps, so its height is measured, not assumed.
+(function () {
+  var header = document.querySelector(".top");
+  if (!header) {
+    return;
+  }
+  var root = document.documentElement;
+  function measure() {
+    root.style.setProperty("--header-h", header.getBoundingClientRect().height + "px");
+  }
+  measure();
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(measure).observe(header);
+  } else {
+    window.addEventListener("resize", measure);
+  }
+})();
+
 // Show a note when a sample's web build is not beside the page.
 // The Pages workflow copies those builds in; a checkout of the repo does not.
 (function () {
+  var spanish = document.documentElement.lang === "es";
+
   var stages = document.querySelectorAll("[data-demo]");
   for (var i = 0; i < stages.length; i++) {
     probe(stages[i]);
@@ -25,6 +47,10 @@
         if (src) {
           frame.src = src;
           mountFocus(stage, frame);
+          // The game is in the frame: js/stage-fullscreen.js offers its
+          // fullscreen from here.
+          stage.classList.add("is-playing");
+          stage.dispatchEvent(new CustomEvent("stageplaying"));
         }
       })
       .catch(function () {
@@ -37,8 +63,7 @@
   function mountFocus(stage, frame) {
     var hint = document.createElement("div");
     hint.className = "stage-focus-hint";
-    hint.textContent =
-      document.documentElement.lang === "es" ? "Haz clic para jugar" : "Click to play";
+    hint.textContent = spanish ? "Haz clic para jugar" : "Click to play";
     stage.appendChild(hint);
 
     function sync() {

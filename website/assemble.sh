@@ -35,13 +35,14 @@ done
 
 rm -rf "$dest"
 mkdir -p "$dest"
-# The maintainer README, this script, the link checker, and the Open Graph
-# render source are not pages.
+# The maintainer README, this script, the link checker, the phone layout
+# test, and the Open Graph render source are not pages.
 # es/ is the Spanish mirror and must ship with the English pages.
 tar -C "$here" \
   --exclude README.md \
   --exclude assemble.sh \
   --exclude check.py \
+  --exclude ./test \
   --exclude og.html \
   --exclude demos \
   -cf - . | tar -C "$dest" -xf -
