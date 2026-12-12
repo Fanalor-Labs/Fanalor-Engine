@@ -5,7 +5,7 @@
 use std::ops::Range;
 
 use super::super::rules::{around_version, Allowed};
-use super::super::version::token_at;
+use crate::version::token_at;
 
 /// Every range of `text` one of `allowed` covers. Mentions whose text is
 /// malformed cover nothing; the rules are checked when they are read.

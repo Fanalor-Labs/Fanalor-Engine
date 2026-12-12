@@ -35,15 +35,14 @@ tick them when it passes. The rest are by hand.
 - [ ] Version bumped in `Cargo.toml`, `cargo update --workspace` (checked; the branch name's version is the one CI checks)
 - [ ] README: status line names X.Y.Z, roadmap paragraph `**Version X.Y.Z …** (stages A–B)`, plans from the next version (checked)
 - [ ] Bug report template's example version; SECURITY.md's supported line on a minor (checked)
-- [ ] CHANGELOG (checked):
-  - [ ] `## [X.Y.Z] — YYYY-MM-DD` under an empty `## [Unreleased]`
-  - [ ] an introduction; a release semver lets break nothing (a patch, a minor past 1.0) that has **Breaking** entries says it breaks APIs, each entry under Changed saying what to edit
-  - [ ] the tag and compare links
+- [ ] Changelog (checked):
+  - [ ] `cargo xtask changelog release X.Y.Z` run: the fragments assembled into `changelog/<major>.x/<major>.<minor>/X.Y.Z.md` under `## [X.Y.Z] — YYYY-MM-DD`, its line and the tag and compare links in `CHANGELOG.md`, `changelog/unreleased/` empty
+  - [ ] its `TODO: intro` replaced by an introduction; a release semver lets break nothing (a patch, a minor past 1.0) that has **Breaking** entries says it breaks APIs, each entry under Changed saying what to edit
   - [ ] on a minor: "Migrating from" the last one
 - [ ] The site, English **and** Spanish:
   - [ ] every footer says `Fanalor Engine X.Y.Z` (checked)
   - [ ] the home page: version, kicker, release button, changelog card (checked); features heading on a minor (checked)
-  - [ ] the changelog pages: the release's entry, written by hand, linked to its tag (checked)
+  - [ ] the changelog pages: the release's entry, written by hand, linked to its tag (checked) and to its changelog file ("Full notes" / "Notas completas")
   - [ ] the roadmap pages: current release, its stages under "Now", "Next" from the next version (lede and heading checked; words by hand)
   - [ ] on a minor: the share card `og.html` and `assets/og.png` redrawn from it (card checked)
   - [ ] the home page's changelog and roadmap cards say what this release is (words by hand)
@@ -58,7 +57,7 @@ tick them when it passes. The rest are by hand.
 
 - [ ] `main`'s CI green on the commit, bench included (a fix that had to follow the merge, as #193 for 0.5.0, makes its merge the commit)
 - [ ] Tag `vX.Y.Z` on that commit, pushed
-- [ ] GitHub release `Fanalor X.Y.Z` on the tag: short notes **in Spanish**, as since 0.5.1 (a paragraph, then **Novedades**), the changelog linked; a release that breaks APIs semver says it may not says so
+- [ ] GitHub release `Fanalor X.Y.Z` on the tag: short notes **in Spanish**, as since 0.5.1 (a paragraph, then **Novedades**), the release's changelog file linked at the tag; a release that breaks APIs semver says it may not says so
 - [ ] The site deployed: fanalor.dev/Fanalor-Engine and `/es/` show X.Y.Z
 
 ## After the release

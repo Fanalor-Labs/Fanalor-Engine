@@ -3,7 +3,7 @@
 
 use super::finding::{At, Finding, Section};
 use super::repo::{parent, Repo};
-use super::version::{tokens, Version};
+use crate::version::{tokens, Version};
 
 /// The file's first `# ` title names `release`, and every version in that
 /// title is it. A file deleted because nothing is open passes; a folder

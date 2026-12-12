@@ -7,7 +7,7 @@ use toml_edit::{DocumentMut, Item};
 
 use super::finding::{At, Finding, Section};
 use super::repo::Repo;
-use super::version::Version;
+use crate::version::Version;
 
 /// The root manifest and the lockfile, from the root.
 const MANIFEST: &str = "Cargo.toml";

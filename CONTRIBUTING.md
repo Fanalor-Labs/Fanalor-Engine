@@ -48,6 +48,7 @@ near them:
 
 | What | Command |
 | --- | --- |
+| The changelog's fragments and files | `cargo xtask changelog check` |
 | The guide's checked blocks | `cargo xtask guide` |
 | Benchmarks against `main` | see [Performance](docs/CONVENTIONS.md#performance) |
 | The player for the browser | `cargo clippy -p fanalor-player --target wasm32-unknown-unknown -- -D warnings` |
@@ -137,12 +138,33 @@ Add a body when the diff does not explain why. Mark a breaking change with
    compatibility, verification, the project-rule checklist, and what is
    deliberately left for later. Delete sections that do not apply.
 3. CI must be green: rustfmt, clippy and tests on Linux and Windows, the
-   wasm32 lints, the web player in Chromium, the guide, the editor driven
-   through its bridge, a generated game, the benchmark regression check, and
-   the site's link check.
+   changelog check and guard, the wasm32 lints, the web player in
+   Chromium, the guide, the editor driven through its bridge, a generated
+   game, the benchmark regression check, and the site's link check.
 4. A change to a file format (scene, prefab, build manifest) keeps old files
-   loading. A user-visible change gets a line in [CHANGELOG.md](CHANGELOG.md)
-   under Unreleased.
+   loading.
+5. A user-visible change adds one changelog fragment,
+   `changelog/unreleased/<topic>.md`, named after the branch's topic
+   (`fix/web-phone-layout` adds `web-phone-layout.md`). It holds only
+   Keep a Changelog sections — `### Added`, `Changed`, `Deprecated`,
+   `Removed`, `Fixed`, `Security`, each once — of `- ` entries, a line that
+   goes on indented by two spaces; no `##` or version heading. An entry
+   that breaks an API sits under Changed and starts
+   ``- **Breaking, `crate`:**``, then says what to edit. Never edit another
+   pull request's fragment or a release's file under `changelog/`: two
+   pull requests then never touch the same file. CI's `cargo xtask
+   changelog guard origin/main` fails a pull request that does; when one
+   must (a fragment that describes what your change makes untrue), say
+   why in a commit's `Changelog-Edit: <path> <why>` trailer. A release assembles the
+   fragments into its file ([docs/RELEASE.md](docs/RELEASE.md));
+   [CHANGELOG.md](CHANGELOG.md) lists every release. `cargo xtask
+   changelog check` checks it, as CI does.
+
+   ```markdown
+   ### Fixed
+   - **The site's game pages fit a phone.** The game's box had a 240px
+     minimum height, …
+   ```
 
 ## Reporting bugs and asking for features
 

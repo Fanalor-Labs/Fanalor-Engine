@@ -71,6 +71,9 @@ cargo xtask pack-atlas <folder>                             # PNGs into one shee
 cargo xtask bench [--compare FILE]                          # benchmarks in release; regression check (stage 107)
 cargo xtask migrate [--check]                               # scenes, prefabs, clips to the current format (stage 132)
 cargo xtask release-check [--version X.Y.Z]                 # a release's mechanical checklist, pass/FAIL per file:line (docs/RELEASE.md)
+cargo xtask changelog check                                 # the changelog's fragments, release files and index (CI, every PR)
+cargo xtask changelog release X.Y.Z [--date YYYY-MM-DD]     # fragments into changelog/<major>.x/<major>.<minor>/X.Y.Z.md
+cargo xtask changelog guard origin/main                     # this branch edits only its own new fragments (CI, every non-release PR)
 cargo run -p fanalor-server -- scenes/sandbox.ron            # a scene served headless (UDP 7777, WS 7778)
 cargo run -p arena -- --host                                # networked sample; --join udp://HOST:7777 to join
 cargo run -p arena --bin arena-server -- --asset-root games/arena/assets  # its dedicated server
@@ -89,6 +92,8 @@ launch detached, check the log, kill it; never run one in the foreground.
 
 ```
 Cargo.toml           virtual manifest — workspace members + shared dep versions
+CHANGELOG.md         the changelog's index: one line per release, its file and tag
+changelog/           a file per release (0.x/0.5/0.5.1.md); unreleased/<topic>.md, a fragment per PR
 assets/              runtime assets (shaders, textures, scenes)
 crates/
   fanalor-render/     GPU layer: device, surface, passes     — owns wgpu
@@ -125,6 +130,14 @@ docs/                ARCHITECTURE.md (+ decisions/, api-notes/), CONVENTIONS.md,
   the point. Leaf libraries (math, serde, physics, `egui`) are fine.
   `egui-wgpu` is unusable (pinned to wgpu 29); use
   `fanalor-render::egui_backend`.
+- **A PR with a user-visible change adds a changelog fragment under
+  `changelog/unreleased/<topic>.md`** (the branch's topic; Keep a
+  Changelog `###` sections of `- ` entries, Breaking ones under Changed as
+  ``- **Breaking, `crate`:**``); it never edits another PR's fragment or a
+  release's file, nor `CHANGELOG.md`'s list — `cargo xtask changelog
+  release` does. CI's `changelog guard` fails otherwise, unless a commit
+  carries a `Changelog-Edit: <path> <why>` trailer
+  (docs/decisions/d156-the-changelog-is-a-file-per-release-and-a.md).
 - **All versions live in root `[workspace.dependencies]`**; members use
   `dep.workspace = true`. Never pin a version inside a member crate.
 - **New crates only when there is code for them.** Do not scaffold empty crates

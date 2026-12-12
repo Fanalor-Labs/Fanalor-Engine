@@ -23,7 +23,7 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > builds mesh colliders, the editor's game view is the game's screen, and
 > the templates and `courtyard` play by touch (not yet tried on a real
 > phone). See
-> [CHANGELOG.md](CHANGELOG.md).
+> [CHANGELOG.md](CHANGELOG.md), which lists each release's notes.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -281,7 +281,8 @@ Fanalor-Engine/
 ├── Cargo.toml            # virtual manifest: workspace + shared dep versions
 ├── CLAUDE.md             # instructions for AI agents working in this repo
 ├── CONTRIBUTING.md       # setup, checks, branches, commits, pull requests
-├── CHANGELOG.md          # what each version added and fixed
+├── CHANGELOG.md          # the changelog's index: a line per release, its file and tag
+├── changelog/            # each release's notes (0.x/0.5/0.5.1.md); unreleased/: a fragment per PR
 ├── build.ron             # the build `cargo xtask dist` packages
 ├── assets/               # runtime assets (shaders, textures, scenes)
 ├── crates/

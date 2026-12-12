@@ -4,7 +4,7 @@
 use super::finding::{At, Finding};
 use super::repo::Repo;
 use super::rules::{Names, Spot};
-use super::version::{token_at, Version};
+use crate::version::{token_at, Version};
 
 /// One occurrence of a spot's text: its line and the version in it.
 #[derive(Debug, PartialEq)]

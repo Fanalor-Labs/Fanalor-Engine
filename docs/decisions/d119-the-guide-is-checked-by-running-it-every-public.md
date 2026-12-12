@@ -30,3 +30,5 @@ Stage 87, version 0.1: a base is solid when someone else can use it.
   timers, tweens and the HUD — what the guide points at for "more".
 - **`CHANGELOG.md`** in Keep a Changelog form; the workspace is `0.1.0`.
   The `v0.1.0` tag belongs on `main` once this lands, not on a branch.
+  (Since d156 the notes are a file per release under `changelog/`,
+  0.1.0's `changelog/0.x/0.1/0.1.0.md`, and `CHANGELOG.md` their index.)
