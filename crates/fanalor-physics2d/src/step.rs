@@ -107,6 +107,7 @@ pub fn step_sleeping(
 
     let collide = fanalor_profile::scope("collide");
     sleep.wake_disturbed(world);
+    sleep.set_near_margin(params.touching_margin());
     let joints = joint_ends(world, |owner, why| warnings.say(owner, why));
     // A motor or a hand put on a sleeping body has to wake it: nothing else
     // about the body changed for the sleep to notice.
@@ -173,7 +174,7 @@ pub fn step_sleeping(
             sleep.remember_near(world, a, b, normal);
         }
     }
-    sleep.keep_remembered_near();
+    sleep.keep_remembered_near(world);
     let touching: crate::hash::FastSet<(Entity, Entity)> = overlaps
         .contacts
         .iter()

@@ -68,7 +68,8 @@ fn circle_circle(a: Shape<'_>, b: Shape<'_>, margin: f32) -> Option<Vec2> {
     let reach = a.0.world_radius(a.1) + b.0.world_radius(b.1) + margin;
     let delta = a.1.translation - b.1.translation;
     let distance_squared = delta.length_squared();
-    if distance_squared >= reach * reach {
+    // A NaN distance is apart, said outright: `>=` alone lets it through.
+    if distance_squared.is_nan() || distance_squared >= reach * reach {
         return None;
     }
     let distance = distance_squared.sqrt();
@@ -90,7 +91,11 @@ fn box_circle(a: Shape<'_>, b: Shape<'_>, margin: f32) -> Option<Vec2> {
     let distance_squared = offset.length_squared();
     // A centre in the box overlaps, which the caller has ruled out; checked
     // all the same, since normalising its zero offset would be NaN.
-    if distance_squared >= reach * reach || distance_squared <= EPSILON * EPSILON {
+    // A NaN distance is apart, said outright: `>=` alone lets it through.
+    if distance_squared.is_nan()
+        || distance_squared >= reach * reach
+        || distance_squared <= EPSILON * EPSILON
+    {
         return None;
     }
     // `offset` points from the box towards the circle; away from `b` is its
@@ -111,6 +116,8 @@ pub(super) fn near_boxes(
 ) -> Option<Vec2> {
     // The best face of all; a face normal of `a` points at `b`, so away
     // from `b` is its negation.
+    // (On a corner facing a corner this face can differ from `speculative`'s
+    // direction — 2 pairs in 171k, ~35° — which only a one-way arc reads.)
     let (reference, incident, edge, sign) = if best_b.1 > best_a.1 {
         (corners_b, corners_a, best_b.0, 1.0)
     } else {

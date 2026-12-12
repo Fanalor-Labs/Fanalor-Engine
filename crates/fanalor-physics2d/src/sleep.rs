@@ -42,6 +42,10 @@ struct Rest {
     /// contact from one step to the next; waking on that would keep a whole
     /// level of crates awake for nothing.
     partners: Vec<(Entity, Option<Transform2D>)>,
+    /// Its own shape: a sleeper given another is disturbed as one moved is,
+    /// since every contact and near pair kept for it was measured with the
+    /// old one (Box2D wakes a body whose shape changes).
+    collider: Option<Collider2D>,
 }
 
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -145,7 +149,8 @@ impl Sleep {
             let Some(rest) = &sleep.asleep else {
                 return true;
             };
-            let moved = world.get::<Transform2D>(entity) != Some(&rest.at);
+            let moved = world.get::<Transform2D>(entity) != Some(&rest.at)
+                || world.get::<Collider2D>(entity) != rest.collider.as_ref();
             // A partner that woke and stayed is still in contact, and the
             // island pass wakes this one through it; one that woke and left
             // has moved, which its stored transform catches.
@@ -286,6 +291,7 @@ impl Sleep {
             let Some(at) = world.get::<Transform2D>(entity).copied() else {
                 continue;
             };
+            let collider = world.get::<Collider2D>(entity).copied();
             if let Some(body) = world.get_mut::<RigidBody2D>(entity) {
                 body.velocity = Vec2::ZERO;
                 body.angular_velocity = 0.0;
@@ -300,7 +306,11 @@ impl Sleep {
                 .unwrap_or_default();
             partners.sort_unstable_by_key(|(e, _)| e.index());
             if let Some(sleep) = self.bodies.get_mut(&entity) {
-                sleep.asleep = Some(Rest { at, partners });
+                sleep.asleep = Some(Rest {
+                    at,
+                    partners,
+                    collider,
+                });
             }
         }
     }

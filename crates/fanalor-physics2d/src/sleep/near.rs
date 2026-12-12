@@ -45,10 +45,22 @@ impl Sleep {
         self.near.remember(world, (a, b), normal, asleep);
     }
 
-    /// Forgets every near pair not remembered since the last call: one that
-    /// woke, moved apart or was despawned.
-    pub(crate) fn keep_remembered_near(&mut self) {
-        self.near.end_step();
+    /// Forgets every near pair neither found nor remembered since the last
+    /// call — one that moved apart or was despawned — and every one with a
+    /// side awake now: woken by the island pass after the collide found it,
+    /// it is measured again next step rather than reused.
+    pub(crate) fn keep_remembered_near(&mut self, world: &World) {
+        let bodies = &self.bodies;
+        let awake = |e: Entity| {
+            !bodies.get(&e).is_some_and(|body| body.asleep.is_some()) && super::is_dynamic(world, e)
+        };
+        self.near.end_step(awake);
+    }
+
+    /// Takes this step's touching distance: near pairs kept at another were
+    /// near by a measure that no longer holds, and are all forgotten.
+    pub(crate) fn set_near_margin(&mut self, margin: f32) {
+        self.near.set_margin(margin);
     }
 }
 
@@ -66,6 +78,8 @@ impl Sleep {
 #[derive(Debug, Clone, Default)]
 pub(super) struct NearAtRest {
     pairs: FastMap<(Entity, Entity), Kept>,
+    /// The touching distance every kept pair was near within.
+    margin: f32,
     /// Counts steps, so a pair not seen this step can be told apart without
     /// a set of this step's pairs.
     step: u32,
@@ -126,11 +140,23 @@ impl NearAtRest {
     }
 
     /// Ends a step: forgets every pair neither found nor remembered in it —
-    /// one that woke, moved apart or was despawned.
-    pub(super) fn end_step(&mut self) {
+    /// one that moved apart or was despawned — and every pair with a side
+    /// `awake` says is awake now.
+    pub(super) fn end_step(&mut self, awake: impl Fn(Entity) -> bool) {
         let step = self.step;
-        self.pairs.retain(|_, kept| kept.seen.get() == step);
+        self.pairs
+            .retain(|&(a, b), kept| kept.seen.get() == step && !awake(a) && !awake(b));
         self.step = self.step.wrapping_add(1);
+    }
+
+    /// Takes the touching distance pairs are near within, forgetting every
+    /// pair when it changed. Compared by bits: a distance is the same one
+    /// only if it is exactly the same.
+    pub(super) fn set_margin(&mut self, margin: f32) {
+        if margin.to_bits() != self.margin.to_bits() {
+            self.pairs.clear();
+            self.margin = margin;
+        }
     }
 
     /// Forgets every pair.

@@ -238,3 +238,143 @@ fn a_fast_landing_that_does_not_bounce_begins_once_and_never_ends() {
         "(body, speed, start, events): {flapped:?}"
     );
 }
+
+/// A static box of half extent 0.5 at the origin, and a weightless circle
+/// of radius 0.2 off its top-right corner, `gap` from it diagonally: the
+/// bounds overlap whatever the gap, so the pair is a candidate and only
+/// the distance decides.
+fn circle_off_a_corner(gap: f32) -> (World, Entity, Entity) {
+    let mut world = World::new();
+    let block = spawn_box(&mut world, Vec2::ZERO, Vec2::splat(0.5), None);
+    let along = Vec2::splat(std::f32::consts::FRAC_1_SQRT_2) * (0.2 + gap);
+    let ball = shot(&mut world, Collider2D::Circle { radius: 0.2 }, Vec2::ZERO);
+    world
+        .get_mut::<Transform2D>(ball)
+        .expect("placed")
+        .translation = Vec2::splat(0.5) + along;
+    (world, block, ball)
+}
+
+/// [`circle_off_a_corner`] 0.015 away, stepped until the circle sleeps
+/// touching the box.
+fn asleep_a_hair_off_a_corner() -> (World, PhysicsWorld2D, Entity, Entity) {
+    let (mut world, block, ball) = circle_off_a_corner(0.015);
+    let mut physics = PhysicsWorld2D::new();
+    assert_eq!(
+        events(&mut world, &mut physics, 60),
+        [(Touch::Began, false)]
+    );
+    assert!(physics.is_asleep(ball), "the circle has gone to sleep");
+    (world, physics, block, ball)
+}
+
+#[test]
+fn a_touching_distance_lowered_under_a_pair_ends_it_asleep_or_awake() {
+    let (mut world, block, _) = circle_off_a_corner(0.015);
+    let mut physics = PhysicsWorld2D::new();
+    physics.params_mut().sleep.enabled = false;
+    events(&mut world, &mut physics, 60);
+    physics.params_mut().touching_distance = 0.01;
+    assert_eq!(events(&mut world, &mut physics, 2), [(Touch::Ended, false)]);
+
+    let (mut world, mut physics, _, _) = asleep_a_hair_off_a_corner();
+    physics.params_mut().touching_distance = 0.01;
+    assert_eq!(events(&mut world, &mut physics, 2), [(Touch::Ended, false)]);
+    let _ = block;
+}
+
+#[test]
+fn a_sleeping_body_shrunk_away_from_a_near_pair_ends_it() {
+    let (mut world, mut physics, _, ball) = asleep_a_hair_off_a_corner();
+    *world.get_mut::<Collider2D>(ball).expect("a collider") = Collider2D::Circle { radius: 0.19 };
+    assert_eq!(events(&mut world, &mut physics, 2), [(Touch::Ended, false)]);
+}
+
+#[test]
+fn a_static_side_resized_away_from_a_sleeping_near_pair_ends_it() {
+    let (mut world, mut physics, block, _) = asleep_a_hair_off_a_corner();
+    *world.get_mut::<Collider2D>(block).expect("a collider") = Collider2D::Box {
+        half_extents: Vec2::splat(0.49),
+    };
+    assert_eq!(events(&mut world, &mut physics, 2), [(Touch::Ended, false)]);
+}
+
+#[test]
+fn a_sleeping_body_shrunk_off_its_floor_wakes_and_lets_go() {
+    // The overlap cache's side of the same hole: the contact a sleeping
+    // ball rested with is not its contact once it is smaller.
+    let (mut world, floor, ball) = floor_and_ball();
+    let mut physics = PhysicsWorld2D::new();
+    for _ in 0..200 {
+        physics.step_once(&mut world, G);
+    }
+    assert!(physics.is_asleep(ball), "the ball has gone to sleep");
+    *world.get_mut::<Collider2D>(ball).expect("a collider") = Collider2D::Circle { radius: 0.4 };
+    physics.step_once(&mut world, G);
+    assert!(!physics.is_asleep(ball), "a new shape wakes the body");
+    assert!(
+        physics.contacts().is_empty(),
+        "0.1 above the floor: {:?}",
+        physics.contacts()
+    );
+    assert!(
+        physics
+            .events()
+            .iter()
+            .any(|e| e.touch == Touch::Ended && e.other(ball) == Some(floor)),
+        "{:?}",
+        physics.events()
+    );
+}
+
+#[test]
+fn a_near_pair_woken_in_the_step_that_found_it_is_measured_again() {
+    // Sleeping at once, a box rests 0.0002 above the floor; a second box
+    // lands on it, wakes it in the step whose collide reused its near
+    // pair, and pushes it into the floor. That overlap must be found and
+    // solved, not passed over as the cached near pair.
+    let mut world = World::new();
+    let floor = spawn_box(&mut world, Vec2::new(0.0, -0.1), Vec2::new(2.0, 0.1), None);
+    let below = spawn_box(
+        &mut world,
+        Vec2::new(0.0, 0.2002),
+        Vec2::splat(0.2),
+        Some(1.0),
+    );
+    world
+        .get_mut::<RigidBody2D>(below)
+        .expect("a body")
+        .gravity_scale = 0.0;
+    let mut physics = PhysicsWorld2D::new();
+    physics.params_mut().sleep.time_to_sleep = 0.0;
+    assert_eq!(events(&mut world, &mut physics, 3), [(Touch::Began, false)]);
+    assert!(physics.is_asleep(below));
+
+    let above = spawn_box(
+        &mut world,
+        Vec2::new(0.0, 0.5902),
+        Vec2::splat(0.2),
+        Some(1.0),
+    );
+    world
+        .get_mut::<RigidBody2D>(above)
+        .expect("a body")
+        .gravity_scale = 0.0;
+    // A step's contacts are the overlaps at its start, so a box left in
+    // the floor by one step is owed a contact by the next.
+    let mut sunk = Vec::new();
+    let mut was_in = None;
+    for step in 0..6 {
+        physics.step_once(&mut world, Vec2::ZERO);
+        let solved = physics
+            .contacts()
+            .iter()
+            .any(|c| (c.a, c.b) == (below, floor) || (c.a, c.b) == (floor, below));
+        if let Some(bottom) = was_in.filter(|_| !solved) {
+            sunk.push((step, bottom));
+        }
+        let bottom = translation(&world, below).y - 0.2;
+        was_in = (bottom < -1e-4).then_some(bottom);
+    }
+    assert!(sunk.is_empty(), "in the floor with no contact: {sunk:?}");
+}

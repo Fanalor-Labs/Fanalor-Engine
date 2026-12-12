@@ -154,3 +154,17 @@ fn other_shapes_take_the_general_test() {
         agrees((&triangle, &at(0.0, y)), (&boxed(0.5), &at(0.0, 0.0)));
     }
 }
+
+#[test]
+fn a_nan_distance_is_apart() {
+    let (c, b) = (circle(0.2), boxed(0.5));
+    let nowhere = at(f32::NAN, 0.0);
+    assert_eq!(
+        circle_circle((&c, &nowhere), (&c, &at(0.0, 0.0)), MARGIN),
+        None
+    );
+    assert_eq!(
+        box_circle((&b, &at(0.0, 0.0)), (&c, &nowhere), MARGIN),
+        None
+    );
+}
