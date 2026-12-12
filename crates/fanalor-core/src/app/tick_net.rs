@@ -18,6 +18,7 @@ use super::App;
 mod discovery;
 mod lobby;
 mod messages;
+mod who;
 
 /// The game's network session: none, a server, or a client.
 ///
@@ -64,6 +65,9 @@ pub struct Net {
     stopping: bool,
     /// That receive has happened: the session goes at this frame's flush.
     goodbye_heard: bool,
+    /// This session's host has played in it, so [`who`](Self::who) still
+    /// names it the host in the frame its player leaves.
+    host_played: bool,
 }
 
 impl Net {
@@ -81,6 +85,7 @@ impl Net {
         self.advertising = None;
         self.stopping = false;
         self.goodbye_heard = false;
+        self.host_played = false;
     }
 
     /// Hosts a session on the ports `options` name — UDP for native
@@ -137,6 +142,8 @@ impl Net {
             } else {
                 DisconnectReason::Closed
             };
+            // Closing stops the host playing: remembered for its goodbye.
+            self.host_played |= endpoint.host_plays();
             endpoint.close_all(reason);
             self.stopping = true;
         }
@@ -222,6 +229,9 @@ impl Net {
             self.now += Duration::from_secs_f32(delta);
         }
         if let Some(endpoint) = self.endpoint.as_mut() {
+            // As the last frame's ticks left it, before a leave they made
+            // arrives as an event.
+            self.host_played |= endpoint.host_plays();
             endpoint.receive(self.now);
         }
         self.receive_lobby();
@@ -241,6 +251,7 @@ impl Net {
             self.advertising = None;
             self.stopping = false;
             self.goodbye_heard = false;
+            self.host_played = false;
         }
     }
 }
