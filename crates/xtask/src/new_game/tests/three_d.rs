@@ -2,7 +2,16 @@ use super::*;
 
 #[test]
 fn the_3d_input_map_is_the_engine_s_with_look_actions() {
+    use fanalor_core::input::{TouchDir, TouchZone};
     use fanalor_core::{ActionMap, Binding, Direction, MouseAxis, PadAxis};
+
+    // The jump button: low in the right half, inside the look's drag.
+    const BUTTON: TouchZone = TouchZone::Area {
+        left: 75,
+        top: 55,
+        width: 20,
+        height: 35,
+    };
 
     let engine_path = workspace().join("assets/default.input.ron");
     let engine = ActionMap::from_ron(
@@ -18,7 +27,8 @@ fn the_3d_input_map_is_the_engine_s_with_look_actions() {
         .expect("the 3D map reads");
 
     // Every action of the engine's, bound alike — but jump, which W and Up
-    // do not press in 3D: they walk forward.
+    // do not press in 3D (they walk forward), and whose finger is a button
+    // in the corner of the look's half, not the whole bottom-right.
     for name in engine.names() {
         assert!(deep.contains(name), "the 3D map has {name}");
         let expected: Vec<Binding> = engine
@@ -32,13 +42,19 @@ fn the_3d_input_map_is_the_engine_s_with_look_actions() {
                         Binding::Key(fanalor_core::KeyCode::KeyW | fanalor_core::KeyCode::ArrowUp)
                     )
             })
+            .map(|binding| match binding {
+                Binding::Touch(TouchZone::BottomRight, TouchDir::Hold) if name == "jump" => {
+                    Binding::Touch(BUTTON, TouchDir::Hold)
+                }
+                other => other,
+            })
             .collect();
         assert_eq!(deep.bindings(name), expected.as_slice(), "{name}");
     }
 
-    // And four looks on the right stick, which the camera's rig names, and
-    // four on the mouse's motion, which the game reads while the cursor is
-    // held — up being up for both.
+    // And four looks on the right stick and a finger's drag on the right
+    // half, which the camera's rig names, and four on the mouse's motion,
+    // which the game reads while the cursor is held — up being up for all.
     let mut looks: Vec<&str> = deep.names().filter(|name| !engine.contains(name)).collect();
     looks.sort_unstable();
     assert_eq!(
@@ -83,7 +99,15 @@ fn the_3d_input_map_is_the_engine_s_with_look_actions() {
         let look = format!("look_{way}");
         assert_eq!(
             deep.bindings(&look),
-            [Binding::PadAxis(stick, direction)],
+            [
+                Binding::PadAxis(stick, direction),
+                Binding::TouchDrag {
+                    zone: TouchZone::RightHalf,
+                    axis: mouse,
+                    direction,
+                    scale: 1.0,
+                },
+            ],
             "{look}"
         );
         let mouse_look = format!("mouse_look_{way}");

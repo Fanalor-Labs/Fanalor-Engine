@@ -6,9 +6,12 @@
 //! edited in the editor — by asking the world for its components.
 //!
 //! The scene is 3D: a character the move actions walk where the camera
-//! looks, a camera on its shoulder (`CameraFollow3D`) turned by the right
-//! stick at any time and by the mouse while a click holds the cursor, and
-//! crates the character pushes.
+//! looks and the jump action lifts off the floor, a camera on its shoulder
+//! (`CameraFollow3D`) turned by the right stick at any time and by the
+//! mouse while a click holds the cursor, and crates the character pushes.
+//! On a touch screen a thumb slid in the bottom-left walks, a finger
+//! dragged on the right half looks, and a button inside it jumps
+//! (`assets/default.input.ron`).
 
 #![warn(missing_docs)]
 
@@ -27,8 +30,8 @@ use serde::{Deserialize, Serialize};
 pub const FIRST_SCENE: &str = "scenes/main.ron";
 
 /// What the move actions walk, at `speed` metres a second, where the
-/// camera following it looks. It walks as a `CharacterBody3D` with a
-/// convex `Collider3D` beside it.
+/// camera following it looks, and the jump action lifts off the floor. It
+/// walks as a `CharacterBody3D` with a convex `Collider3D` beside it.
 ///
 /// State that must live through the editor reloading this code — a score,
 /// a health bar — belongs on a component like this one: a scene keeps it,
@@ -38,10 +41,17 @@ pub const FIRST_SCENE: &str = "scenes/main.ron";
 pub struct Player {
     /// Metres a second.
     pub speed: f32,
+    /// Metres a second upward a jump starts with: under Earth's gravity,
+    /// 4.5 rises about a metre.
+    pub jump_speed: f32,
     /// How fast it moves now, falling included: what the last step that
     /// moved it left. Never saved.
     #[serde(skip)]
     pub velocity: Vec3,
+    /// Jump was pressed since the last physics step, which jumps if the
+    /// player stood on the floor and forgets the press if not. Never saved.
+    #[serde(skip)]
+    pub jump: bool,
 }
 
 impl Player {
@@ -53,7 +63,9 @@ impl Default for Player {
     fn default() -> Self {
         Self {
             speed: 4.0,
+            jump_speed: 4.5,
             velocity: Vec3::ZERO,
+            jump: false,
         }
     }
 }
@@ -84,6 +96,13 @@ impl Game for {{type}} {
         if tick.input.action("pause").pressed() {
             tick.window.set_cursor_grab(CursorGrab::None);
             tick.window.set_cursor_visible(true);
+        }
+        // A press is an edge, seen in one frame: kept for the next physics
+        // step, which a frame drawn faster than the steps may not have.
+        if tick.input.action("jump").pressed() {
+            for (_, player) in tick.world.query_mut::<Player>() {
+                player.jump = true;
+            }
         }
         // The right stick turns the camera by itself: its `CameraFollow3D`
         // names the look actions. The mouse turns it here, and only while
@@ -143,16 +162,25 @@ impl Game for {{type}} {
             let walk = (forward * stick.y + right * stick.x) * player.speed;
             let mut velocity = Vec3::new(walk.x, player.velocity.y, walk.z);
             velocity += tick.gravity_3d * tick.delta;
-            // Kept only from a move that happened: a character that cannot
-            // move (no body, no collider) keeps the velocity it had, rather
-            // than falling faster every step without going anywhere.
-            let Some(slide) =
-                move_and_slide(tick.world, tick.physics_3d, entity, velocity, tick.delta)
-            else {
-                continue;
-            };
+            // A jump only off the floor the last step ended on: none in the
+            // air, so never a second one.
+            let on_floor = tick
+                .world
+                .get::<CharacterBody3D>(entity)
+                .is_some_and(CharacterBody3D::is_on_floor);
+            if player.jump && on_floor {
+                velocity.y = player.jump_speed;
+            }
+            let slide = move_and_slide(tick.world, tick.physics_3d, entity, velocity, tick.delta);
             if let Some(player) = tick.world.get_mut::<Player>(entity) {
-                player.velocity = slide.velocity;
+                player.jump = false;
+                // Kept only from a move that happened: a character that
+                // cannot move (no body, no collider) keeps the velocity it
+                // had, rather than falling faster every step without going
+                // anywhere.
+                if let Some(slide) = slide {
+                    player.velocity = slide.velocity;
+                }
             }
         }
     }
