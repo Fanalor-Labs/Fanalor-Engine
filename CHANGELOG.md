@@ -11,8 +11,9 @@ break the API.
 - **The public site plays `courtyard`**, the 3D sample, alone in the page
   beside `platformer`, `breakout` and `dodge`
   ([fanalor.dev/Fanalor-Engine/courtyard.html](https://fanalor.dev/Fanalor-Engine/courtyard.html)).
-  It plays by keyboard and mouse, a gamepad or a touch screen; its
-  networked game needs a server, so only the solo game is hosted.
+  It plays by keyboard and mouse or a gamepad, and has new touch controls
+  not yet tried on every phone; its networked game needs a server, so
+  only the solo game is hosted.
 - **The web build has a size budget.** CI's web job holds the sandbox
   player's `release` wasm, gzipped at level 9, to
   `crates/fanalor-player/web/size-budget.txt` (6 863 507 bytes, today's
@@ -101,7 +102,8 @@ break the API.
   it, `Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)`, which
   does not also look
   (docs/decisions/170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md).
-- **The courtyard plays on a phone.** Its map walks by a thumb slid in
+- **The courtyard has touch controls** (tested headless and in headless
+  Chromium, not yet on a real phone). Its map walks by a thumb slid in
   the bottom-left corner — run held from the same dead zone, so the push
   is the speed, a full one a run — looks by a finger dragged on the right
   half (`TouchDrag` on the camera's look actions) and tags by a button
@@ -184,6 +186,13 @@ break the API.
   or a finger's drag)".
 
 ### Fixed
+- **A touch starts the sound in a browser.** The web player spent its
+  one ask on a touch's first contact, which the HTML standard (and
+  Safari) does not count as activating the page, and ignored the lift
+  that does: a touch-only player heard nothing. Every key down, both ends
+  of a click and of a touch now ask until the page's `AudioContext`
+  reports running; `fanalor_audio::Audio::is_running` (and
+  `Output::is_running`) says whether it does (decision 171).
 - **`cargo xtask new-game` refuses a name the workspace uses** before
   writing anything: a member package, library or binary (read from
   `cargo metadata`), a package in `Cargo.lock`, or a dependency the
