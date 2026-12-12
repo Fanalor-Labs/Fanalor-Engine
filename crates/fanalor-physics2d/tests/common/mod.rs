@@ -23,6 +23,19 @@ pub fn spawn_box(world: &mut World, at: Vec2, half_extents: Vec2, mass: Option<f
     entity
 }
 
+/// A weightless dynamic body of `collider` at the origin, moving at
+/// `velocity`.
+pub fn shot(world: &mut World, collider: Collider2D, velocity: Vec2) -> Entity {
+    let entity = world.spawn();
+    world.insert(entity, Transform2D::default());
+    world.insert(entity, collider);
+    let mut body = RigidBody2D::new_dynamic(1.0);
+    body.velocity = velocity;
+    body.gravity_scale = 0.0;
+    world.insert(entity, body);
+    entity
+}
+
 /// A static floor whose top face is at y = -1.5, and a ball of radius 0.5
 /// dropped from the origin. Its resting centre is therefore y = -1.
 pub fn floor_and_ball() -> (World, Entity, Entity) {
