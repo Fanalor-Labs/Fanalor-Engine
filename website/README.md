@@ -62,6 +62,14 @@ Check links and the Open Graph tags without a server:
 python3 website/check.py website
 ```
 
+Check that the four game pages fit a phone, in both languages: the game's box stays inside the screen, below the sticky header, at 16:9, in portrait (360×780) and landscape (780×360), and the fullscreen button under it fills the screen, asks for landscape, keeps it through the game's own fullscreen, and comes back, letting the orientation go; a short desktop window (1280×200) keeps a box at least 320px wide. It needs Playwright with Chromium, the version CI uses (`npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install chromium`), assembles the site into a temporary folder with a stub where each game goes, and runs on every pull request:
+
+```sh
+node website/test/phone.mjs
+```
+
+Over a site assembled with the real demos, `--site /tmp/fanalor-site --game` also waits for each game's canvas to take its box's size, after a rotation and in and out of fullscreen.
+
 ## Arena
 
 Arena’s web client builds, and CI already joins it to a native server over WebSocket. It is not on the site. A browser cannot host or search the LAN, solo play is a native `--solo` flag rather than a page query, and GitHub Pages cannot run `arena-server`. The lobby would load and then be unable to start a match. `play.html` says this, with the links to run it yourself.

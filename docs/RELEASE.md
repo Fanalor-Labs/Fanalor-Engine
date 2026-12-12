@@ -1,0 +1,207 @@
+# Releasing
+
+How a version ships, so none ships half-done: 0.5.1 went out with every
+site footer still saying "Fanalor Engine 0.5". Three parts:
+
+- **The screen**: a *Release checklist* issue
+  (`.github/ISSUE_TEMPLATE/release.md`), opened once per release. Its boxes
+  are the whole release, by hand and by machine; it stays open until the
+  last one is ticked.
+- **The process**: this file, what each box means and how to do it.
+- **The machine**: `cargo xtask release-check [--version X.Y.Z]
+  [--offline]`, every item that can be checked mechanically, each one
+  `pass` or `FAIL` with its file and line. It defaults to the workspace's
+  version. CI runs it on every pull request from a `release/*` branch.
+
+The steps below are how 0.5.0 and 0.5.1 were released; the checklist
+issue is the same list as boxes. 0.5.1's release PR merged as
+`6935a53`, and `v0.5.1` is that commit. 0.5.0's release PR merged as
+`6b700bc` (#192), but `v0.5.0` is `a917719`, the merge of #193 (the
+bench job's crash under lavapipe) after it: the tag goes on the commit
+whose CI on `main` is green, bench included, which is not always the
+release PR's merge.
+
+## 1. Before the release PR
+
+- **Every stage merged.** Each stage of the release is a row in the
+  README's roadmap marked `done`, with its decision in `docs/decisions/`
+  and its line in `docs/ARCHITECTURE.md`'s index. A stage that only fixes
+  small things may have no decision; it is then listed in
+  `stages_without_decision` in `docs/release-check.ron` (stage 168 is).
+- **The dogfood pass**, the release's last stage: everything played
+  together, not each stage alone in its tests. Its decision is
+  `NNN-the-X-Y-Z-stages-played-together.md`, the version's dots as
+  dashes: `162-the-0-5-stages-played-together.md` for 0.5,
+  `172-the-0-5-1-stages-played-together.md` for 0.5.1. Under Xvfb on
+  lavapipe with the logger at `info` (`LP_NUM_THREADS=1` only on a Mesa
+  older than 26.3, decision 164):
+  - `cargo test --workspace` with `FANALOR_REQUIRE_GPU=1`, so no GPU test
+    skips; the editor's bridge suites CI runs (`bridge`, `netplay`,
+    `particle_preview`, `game_view`, `authoring`, `prefab_mode`,
+    `prefab_variant`, `view3d`, `gizmo3d`, `place3d`);
+  - the player on every scene in `assets/scenes`; every sample game alone
+    as its own binary (platformer, breakout, dodge, arena, courtyard);
+  - the networked ones hosted and on their dedicated servers, with bots;
+  - the editor driven live on a sample and on both generated games
+    (`cargo xtask new-game`, `--3d`);
+  - the web builds CI builds, `cargo xtask guide` and
+    `cargo xtask migrate --check`;
+  - **the benchmarks against the previous release**, not only the merge
+    base CI compares with: the previous tag's suite in a worktree
+    (`git worktree add ../prev vX.Y.Z` and, there,
+    `cargo xtask bench --save ../prev.json`), then
+    `cargo xtask bench --compare ../prev.json` on the release branch;
+  - **wasm sizes** measured against the last pass, and recorded in two
+    places: the dogfood decision and `docs/WEB.md`'s "Compress" paragraph
+    (where 162's and 172's numbers are).
+
+  What it finds is fixed with a test or written under the decision's
+  **Not yet** and in `docs/superpowers/STATUS.md`.
+- **On a minor release, the docs as built**, as the release stages did
+  (README rows 87, 110, 131 and 163): the guide's chapters for the
+  release's stages (`docs/guide/`), `docs/ARCHITECTURE.md`'s overview and
+  crate tables, and `docs/decisions/3d-overview.md`'s stage table "as
+  built".
+
+## 2. The release PR
+
+From a branch `release/X.Y.Z` off `main`, one commit per concern, as
+0.5.1's PR was. Every item marked *(checked)* is one `release-check`
+verifies.
+
+- **Record the dogfood pass**: its decision, its README row, its index
+  line.
+- **Bump the version** *(checked)*: `[workspace.package] version` in the
+  root `Cargo.toml`, then `cargo update --workspace` so every member's
+  entry in `Cargo.lock` follows and no dependency moves.
+- **The README** *(checked)*: the status line
+  (`> **Status: X.Y.Z — …**`) names the release; the roadmap has a
+  paragraph `**Version X.Y.Z …** (stages A–B)` and plans from the next
+  version on. Every stage in A–B has a `done` row and a decision, but the
+  listed exceptions.
+- **The other places that name the release** *(checked)*: the bug report
+  template's example version (`or X.Y.Z -->`), and on a minor release
+  SECURITY.md's supported line (`latest release (X.Y.x)`).
+- **The changelog** *(checked)*: `[Unreleased]`'s entries move under
+  `## [X.Y.Z] — YYYY-MM-DD` (an em dash, today's date), leaving an empty
+  `## [Unreleased]` above it. An introduction says what the release is.
+  Breaking an API follows semver: a new major may, and before 1.0 a new
+  minor; a patch, or a minor past 1.0, may not. A release that may not
+  and has entries marked `**Breaking` says so in its introduction ("This
+  patch release breaks APIs", as 0.5.1's does), and each such entry sits
+  under `### Changed` and says what to edit. The links at the bottom:
+  `[X.Y.Z]: …/releases/tag/vX.Y.Z` and
+  `[Unreleased]: …/compare/vX.Y.Z...HEAD`. On a minor release, a
+  "Migrating from" section for what users must change.
+- **The site, in English and in Spanish** *(checked, but the words)*:
+  - every page's footer: `Fanalor Engine X.Y.Z · MIT`;
+  - the home page: its structured data's `"version"`, the kicker
+    (`Version X.Y.Z` / `Versión X.Y.Z`), the release button, the changelog
+    card's first version, and on a minor the features heading
+    ("What you get in X.Y"); the changelog and roadmap cards' words;
+  - the changelog pages: the release's entry, linked to its tag, and the
+    description listing it first;
+  - the roadmap pages: the current release in the lede, its stages in
+    "Now", "Next" from the next version on;
+  - on a minor release, the share card (`website/og.html`, `vX.Y`) and
+    `website/assets/og.png` redrawn from it;
+  - no page outside the changelog and the roadmap still names an older
+    release, and every language has the same pages;
+  - `python3 -I website/check.py website` passes.
+
+  The words — what the entry, the cards and the roadmap say — are written
+  by hand; the check only sees that the versions are there.
+- **STATUS.md** *(checked)*: `docs/superpowers/STATUS.md` rewritten
+  after the release: its title names it (`# After X.Y.Z — where to pick
+  up`), what is by hand still (the tag, the phone), what is next and the
+  release's **Not yet**s carried. Deleted instead when nothing is open.
+- **The spec and plans deleted** *(checked)*: the release's working files
+  under `docs/superpowers/specs/` and `plans/` (`X.Y.Z-….md`, or
+  `X.Y-….md` for a minor), once its decisions hold what was built.
+- **`cargo xtask release-check` passes**, locally and in the PR's CI.
+- **The PR's whole CI is green**, not only the release check: clippy and
+  tests on Linux and Windows, the editor's bridge suites, the web job
+  with its wasm size budget, the benchmarks' regression check and the 3D
+  physics gate.
+
+## 3. After the merge, by hand
+
+- **`main`'s CI is green on the commit**, bench included; if a fix had to
+  follow the merge (as #193 did for 0.5.0), its merge is the commit.
+- **Tag that commit**: `git tag vX.Y.Z <commit>` and
+  `git push origin vX.Y.Z`. The check reads origin's tags
+  (`git ls-remote --tags origin`) and fails on a version already tagged
+  there; `--offline` reads the local ones instead.
+- **The GitHub release**, by hand on the tag: titled
+  `Fanalor X.Y.Z`, notes **short and in Spanish** (since 0.5.1; 0.5.0's
+  were in English) — a paragraph saying what the release is, then
+  **Novedades**, a few bold-led bullets — and a link to the changelog's
+  section for the full list. A release that breaks APIs where semver
+  says it may not says so.
+- **The site deployed**: the Pages workflow ran on the merge; open
+  fanalor.dev/Fanalor-Engine and `/es/` and see the new version in the
+  footer and on the home page.
+
+## 4. After the release
+
+- **Real devices**, which CI cannot be:
+  - the courtyard on a real phone: **all 7 items of decision 171's
+    checklist**
+    (`docs/decisions/171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md`),
+    on an Android phone in Chrome and an iPhone in Safari, on the hosted
+    page and on a local build;
+  - the templates' phone controls (decision 170b), on the same phones;
+  - every sample played by a person, natively and on the site: the
+    platformer, breakout, dodge, the courtyard, the arena hosted and
+    joined;
+  - the editor on a real GPU: open a 2D and a 3D project, place, move,
+    play, stop, undo, save, reopen.
+
+  What fails becomes an issue, and a line in STATUS.md.
+- **Delete merged branches**: `release/X.Y.Z` and the release's stage
+  branches, on GitHub and locally (`git branch -d`).
+- **Close the checklist issue** once every box is ticked.
+
+## The rules file
+
+`docs/release-check.ron` is the data the check reads, so a release edits
+it, not the code. Paths may hold `*` in any part: `website/*/*.html` is
+every language's pages.
+
+- `spots`: every place that names the current release, as a line of text
+  around `{version}` in the files it names, with words before it.
+  `Release` spots must name the release exactly (a footer); `Series` ones
+  the release or its minor line in two numbers (`0.5` for 0.5.1: the
+  share card, whose picture is redrawn once a minor, and "What you get in
+  0.5"); `Listed` ones must list it among others (a changelog entry).
+  Every file a spot matches must hold it. A new page that names the
+  release gets a spot.
+- `stale`: the pages searched for every older release in the changelog
+  (and its minor line, once the release is in another); `historical`,
+  the pages whose subject is history (the changelog and roadmap pages);
+  and `allowed`, the places in the other pages whose version-shaped
+  numbers are not the release's — a `Passage` from one text to the next
+  (a `<style>` block, a `style="…"` attribute, the home page's changelog
+  and roadmap cards, which list past releases by design) or a `Mention`
+  around `{version}` as a spot's (a library's version, `symphonia
+  {version}`). A spot's own versions are the spot's to report.
+- `mirrors`: folders that hold the same pages in two languages.
+- `working`: the folders of the working files (specs, plans).
+- `stages_without_decision`: stages done with no decision of their own.
+- The changelog's Breaking marker and the words that announce a release
+  breaking APIs ("never breaks APIs" is no notice); the files and folders
+  each check reads.
+
+A rule that flags something not really stale is made more precise — a
+spot's text narrowed to the real current-release place, an allowed place
+named for what it is — rather than a page excepted whole.
+
+## In CI
+
+`.github/workflows/ci.yml`'s `release` job runs
+`cargo xtask release-check --version "${GITHUB_HEAD_REF#release/}"` on
+every pull request whose head branch starts with `release/`: the version
+is the one the branch names, so a branch whose workspace was not bumped
+fails, and so does a branch name that is not `release/X.Y.Z`. Other pull
+requests skip it. A release PR is not green until every mechanical item
+holds; the checklist issue holds the rest.

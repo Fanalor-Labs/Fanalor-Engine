@@ -27,6 +27,25 @@ break the API.
   when it names the field; `UiFrame::hud_scale` is the scale the
   viewport's HUD was drawn at
   (docs/decisions/d155-a-small-screen-shrinks-the-ui-by-its-shorter.md).
+- **A release checklist, so no release ships half-done.** A *Release
+  checklist* issue template (`.github/ISSUE_TEMPLATE/release.md`), opened
+  once per release, holds every step as a box — before the release PR,
+  the PR, after the merge (the tag, short Spanish notes) and after the
+  release (the real phone, every sample, the editor, merged branches);
+  `docs/RELEASE.md` says what each means. `cargo xtask release-check
+  [--version X.Y.Z]` checks the mechanical ones, each `pass` or `FAIL`
+  with its file and line: the workspace version and the lockfile; the
+  changelog's dated heading under an empty `[Unreleased]`, its links and a
+  breaking patch release saying so; every spot that names the current
+  release (every site page's footer in both languages, the home and
+  roadmap pages, the README's status, the bug template); no older
+  version left on the site but its history pages and the places the
+  rules allow (CSS, the home page's cards, a library's version); the same
+  pages in every language and `website/check.py`; STATUS.md, the spec
+  and plans deleted, each stage row's decision, the decisions' index;
+  and no tag on origin yet (`--offline`: the local tags). Its rules are
+  data (`docs/release-check.ron`); CI runs it on pull requests from
+  `release/*` branches, for the version the branch names.
 
 ### Changed
 - **The courtyard's reference screenshot is re-digested** on purpose: at
@@ -70,6 +89,26 @@ break the API.
   is at 0.2: with the camera over the water and the feet its whole arm
   away, the loop sits 5 dB under a footstep, which
   `games/courtyard/tests/fountain.rs` pins.
+- **The site's game pages fit a phone.** The game's box had a 240px
+  minimum height, which its 16:9 shape turned into a 427px minimum width:
+  wider than a 360px phone in portrait, cutting off its right side
+  (courtyard's minimap, breakout's right wall). In landscape nothing held
+  it under the screen's height, so the sticky header covered its top. The
+  box is now never wider than its column nor taller than the visible
+  screen (`svh`, `vh` where there is none) less the header, whose height
+  `site.js` measures since it wraps on a phone; held by the height, it
+  stays 16:9 and centred, and never narrower than 320px or its column. A
+  Fullscreen button under each box (Fullscreen API, with Safari's
+  `webkit` names) puts the game on the screen with an exit button inside;
+  it is hidden where the browser has no element fullscreen, as on an
+  iPhone. Fullscreen asks a phone for landscape
+  (`screen.orientation.lock`), as a video player does, keeps it through
+  the game's own fullscreen, and lets it go on the way out.
+  `website/test/phone.mjs` checks the four pages in both languages at
+  360×780 and 780×360, rotated and in fullscreen, and a 1280×200 window,
+  on every pull request.
+- Every site page's footer, in English and Spanish, says "Fanalor Engine
+  0.5.1", not 0.5 (22 pages).
 
 ## [0.5.1] — 2026-12-12
 

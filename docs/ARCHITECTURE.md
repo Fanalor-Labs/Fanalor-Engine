@@ -2,7 +2,7 @@
 
 Principles, layers, crate boundaries and the frame, then an index of the
 decisions behind them (`docs/decisions/`) and of the API notes per library
-(`docs/api-notes/`).
+(`docs/api-notes/`). How a version ships is [RELEASE.md](RELEASE.md).
 
 ## Principles
 
