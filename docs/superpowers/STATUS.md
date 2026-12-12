@@ -18,9 +18,10 @@ and the GitHub release are the user's.
 
 Specified: `docs/superpowers/specs/0.5.1-debt.md` (stages 164–172), approved by the user on 2026-12-09.
 
-- **`cargo xtask new-game` takes a name the workspace already uses.** It
-  refuses reserved names (`new_game/reserved.rs`) but not an existing
-  package's: `new-game courtyard` clashes at build time, not at once.
+- ~~**`cargo xtask new-game` takes a name the workspace already uses.**~~
+  Done in stage 169 (decision 169): it refuses the workspace's packages,
+  libraries and binaries, `Cargo.lock`'s packages, the template's
+  dependencies, and cargo's and Windows's forbidden names.
 - **The 3D template on a touch screen and a jump.** The engine's map
   gives the bottom-left stick only left and right and the 3D map binds no
   touch to the looks, so a phone strafes but neither walks forward nor
@@ -36,8 +37,9 @@ Specified: `docs/superpowers/specs/0.5.1-debt.md` (stages 164–172), approved b
     written only while the game runs: the platformer's white Save and
     Fullscreen buttons read as blank boxes, white text on white. 0.4.0
     does the same.
-  - Alone, a game logs its player as "the server" (`the server's tag 0
-    misses`) — `PeerId`'s `Display`, every game.
+  - ~~Alone, a game logs its player as "the server" (`the server's tag 0
+    misses`) — `PeerId`'s `Display`, every game.~~ Stage 169:
+    `Net::who`, through which the courtyard and the arena log.
   - The Scene menu's Spawn items are 2D only; 3D entities are under the
     hierarchy's Create ▸ 3D.
   - Debug builds log egui's "widget rect changed id between passes" as

@@ -19,9 +19,11 @@ screen from host to start. Their passing means the game builds and plays.
 
 A name the workspace already uses is refused before anything is written —
 a package (`fanalor-platformer`), a library or a binary (`xtask`,
-`courtyard-server`), or a dependency every game gets (`log`, `serde`) — as
-a game of that name would break the workspace's build or overwrite one of
-its binaries. The error says what uses it.
+`courtyard-server`), a dependency every game gets (`log`, `serde`) or any
+package in `Cargo.lock` (`glam`) — as are the names cargo forbids a binary
+(`deps`, `build`, `examples`, `incremental`) and Windows a folder (`con`,
+`nul`, `com1`, …): a game of such a name would break or confuse the
+workspace's build. The error says what uses it.
 
 ## The game
 
