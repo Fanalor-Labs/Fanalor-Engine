@@ -287,3 +287,23 @@ fn a_run_plays_into_the_audio_it_was_given_on_the_app_s_buses() {
         .count();
     assert_eq!(played, 2, "a sound a frame, read back");
 }
+
+#[test]
+fn a_touch_action_pressed_before_the_first_step_is_pressed_on_the_screen() {
+    use crate::input::{ActionMap, Binding, TouchDir, TouchZone};
+    let mut map = ActionMap::new();
+    map.bind(
+        "move_right",
+        Binding::Touch(TouchZone::BottomLeft, TouchDir::Right),
+    );
+    let read = std::rc::Rc::new(std::cell::Cell::new(0.0));
+    let seen = read.clone();
+    let app = App::default()
+        .with_actions(map)
+        .with_update(move |tick| seen.set(tick.input.action("move_right").strength()));
+    let mut session =
+        Headless::new(app).with_screen(fanalor_render::glam::Vec2::new(1200.0, 600.0));
+    assert!(session.press("move_right"));
+    session.step(1, 1.0 / 60.0);
+    assert_eq!(read.get(), 1.0);
+}
