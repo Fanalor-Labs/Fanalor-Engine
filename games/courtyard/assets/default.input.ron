@@ -3,20 +3,31 @@
 (
     version: 1,
     actions: {
-        // Walking, relative to the camera.
-        "move_forward": (bindings: [Key(KeyW), Key(ArrowUp), PadAxis(LeftStickY, Positive)]),
-        "move_back": (bindings: [Key(KeyS), Key(ArrowDown), PadAxis(LeftStickY, Negative)]),
-        "move_left": (bindings: [Key(KeyA), Key(ArrowLeft), PadAxis(LeftStickX, Negative)]),
-        "move_right": (bindings: [Key(KeyD), Key(ArrowRight), PadAxis(LeftStickX, Positive)]),
-        "run": (bindings: [Key(ShiftLeft), Key(ShiftRight), Pad(LeftTrigger)]),
-        // A tag at the player nearest where the camera looks (stage 161).
-        "tag": (bindings: [Key(KeyE), Pad(West), Pad(RightTrigger)]),
+        // Walking, relative to the camera; on a touch screen a thumb slid in
+        // the bottom-left corner, a stick (stage 171).
+        "move_forward": (bindings: [Key(KeyW), Key(ArrowUp), PadAxis(LeftStickY, Positive), Touch(BottomLeft, Up)]),
+        "move_back": (bindings: [Key(KeyS), Key(ArrowDown), PadAxis(LeftStickY, Negative), Touch(BottomLeft, Down)]),
+        "move_left": (bindings: [Key(KeyA), Key(ArrowLeft), PadAxis(LeftStickX, Negative), Touch(BottomLeft, Left)]),
+        "move_right": (bindings: [Key(KeyD), Key(ArrowRight), PadAxis(LeftStickX, Positive), Touch(BottomLeft, Right)]),
+        // Running. On a touch screen the stick runs whichever way it is
+        // slid: run is held from the dead zone where walking starts, so the
+        // thumb's push is the speed, nothing at the dead zone to a run at a
+        // full push — a thumb has the travel a key lacks, and a run button
+        // would need the thumb that looks.
+        "run": (bindings: [Key(ShiftLeft), Key(ShiftRight), Pad(LeftTrigger), Touch(BottomLeft, Up), Touch(BottomLeft, Down), Touch(BottomLeft, Left), Touch(BottomLeft, Right)]),
+        // A tag at the player nearest where the camera looks (stage 161); on
+        // a touch screen a button low in the right half, whose finger does
+        // not also look — the button is the smaller zone (stage 170a).
+        "tag": (bindings: [Key(KeyE), Pad(West), Pad(RightTrigger), Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)]),
         // Turning the camera: the mouse's raw motion (once a click holds the
-        // cursor) beside the right stick, one rate for both (stage 151).
-        "look_left": (bindings: [MouseMotion(axis: X, direction: Negative, scale: 0.0025), PadAxis(RightStickX, Negative)]),
-        "look_right": (bindings: [MouseMotion(axis: X, direction: Positive, scale: 0.0025), PadAxis(RightStickX, Positive)]),
-        "look_up": (bindings: [MouseMotion(axis: Y, direction: Positive, scale: 0.0025), PadAxis(RightStickY, Positive)]),
-        "look_down": (bindings: [MouseMotion(axis: Y, direction: Negative, scale: 0.0025), PadAxis(RightStickY, Negative)]),
+        // cursor) beside the right stick, one rate for both (stage 151); on
+        // a touch screen a finger dragged on the right half, in the stick's
+        // unit — at `scale` 1.0 a drag of the screen's shorter side in a
+        // second is the stick pushed fully.
+        "look_left": (bindings: [MouseMotion(axis: X, direction: Negative, scale: 0.0025), PadAxis(RightStickX, Negative), TouchDrag(zone: RightHalf, axis: X, direction: Negative, scale: 1.0)]),
+        "look_right": (bindings: [MouseMotion(axis: X, direction: Positive, scale: 0.0025), PadAxis(RightStickX, Positive), TouchDrag(zone: RightHalf, axis: X, direction: Positive, scale: 1.0)]),
+        "look_up": (bindings: [MouseMotion(axis: Y, direction: Positive, scale: 0.0025), PadAxis(RightStickY, Positive), TouchDrag(zone: RightHalf, axis: Y, direction: Positive, scale: 1.0)]),
+        "look_down": (bindings: [MouseMotion(axis: Y, direction: Negative, scale: 0.0025), PadAxis(RightStickY, Negative), TouchDrag(zone: RightHalf, axis: Y, direction: Negative, scale: 1.0)]),
         // The lobby screen's buttons focus and press with these. Accept is
         // not Space, which a game is likely to want for itself.
         "ui_up": (bindings: [Key(ArrowUp), Pad(DPadUp)]),

@@ -4,13 +4,16 @@
 //! match, each player's model under it and the door and crates there on
 //! every client; a crate one player pushes is where the server put it on both
 //! clients; a gem a client's player walks through is not taken until the
-//! server takes it; and a player out of reach — on the tower's top floor, over
+//! server takes it; a player out of reach — on the tower's top floor, over
 //! the other's head — is gone from the other's world and back as it comes
-//! down.
+//! down; and a client's thumb on its touch stick walks its player on the
+//! server, a finger read into the same actions — and sent as the same
+//! `Steer` — as a key (stage 171).
 
+use fanalor_core::input::TouchPhase;
 use fanalor_core::net::{LinkConditions, LobbyEvent, LobbyPhase};
 use fanalor_core::Net;
-use fanalor_render::glam::Vec3;
+use fanalor_render::glam::{Vec2, Vec3};
 
 #[path = "support/session.rs"]
 mod session;
@@ -209,4 +212,44 @@ fn a_gem_is_taken_by_the_server_not_by_a_client_s_prediction() {
         .expect("a player")
         .gems;
     assert_eq!(gems, 1);
+}
+
+#[test]
+fn a_client_s_thumb_walks_its_player_on_the_server() {
+    let mut game = Match::new();
+    game.start();
+    let me = game.peer(0);
+    game.step(60);
+    game.clients[0]
+        .input_mut()
+        .set_screen(Vec2::new(1200.0, 600.0));
+    let on_server = game.on_server(me);
+    let from = at(&game.server, on_server);
+
+    // A thumb in client 0's bottom-left corner slid right a whole stick's
+    // radius (a twelfth of 600 px), held a second; a second and a half
+    // later the player has stopped on both ends, the server having stepped
+    // every input the client sent.
+    let (thumb, pushed) = (Vec2::new(200.0, 500.0), Vec2::new(250.0, 500.0));
+    let client = &mut game.clients[0];
+    client.input_mut().on_touch(1, TouchPhase::Started, thumb);
+    client.input_mut().on_touch(1, TouchPhase::Moved, pushed);
+    game.step(60);
+    game.clients[0]
+        .input_mut()
+        .on_touch(1, TouchPhase::Ended, pushed);
+    game.step(90);
+
+    let walked = (at(&game.server, on_server) - from).with_y(0.0);
+    eprintln!(
+        "the client's thumb walked {:.2} m on the server",
+        walked.length()
+    );
+    assert!(walked.length() > 2.0, "on the server it walked {walked}");
+    // Its own world, predicted and corrected, agrees.
+    let mine = Net::owned_by(game.clients[0].world(), me).expect("its player");
+    let seen = at(&game.clients[0], mine);
+    let apart = seen.distance(at(&game.server, on_server));
+    eprintln!("the client has it {apart:.4} m from the server");
+    assert!(apart < 0.05, "the client has it {apart} m from the server");
 }
