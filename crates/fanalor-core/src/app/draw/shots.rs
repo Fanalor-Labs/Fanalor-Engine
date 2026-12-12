@@ -35,6 +35,8 @@ pub(in crate::app) struct ShotDraw<'a> {
     /// the frame's screen shots, kept from frame to frame.
     pub pool: &'a mut Vec<(RenderTarget, RenderTarget)>,
     pub elapsed: f64,
+    /// The HUD's controls, whose faces its buttons wear.
+    pub controls: &'a fanalor_scene::UiControls,
 }
 
 impl ShotDraw<'_> {
@@ -251,9 +253,10 @@ pub(in crate::app) fn needs_shots(shots: &[Shot]) -> bool {
     }
 }
 
-/// The HUD over a `size` output at `scale` pixels per point.
+/// The HUD over a `size` output at `scale` pixels per point, its buttons
+/// wearing the faces `controls` wrote.
 pub(in crate::app) fn hud(
-    world: &World,
+    (world, controls): (&World, &fanalor_scene::UiControls),
     atlases: &Atlases,
     textures: &Textures,
     fonts: &Fonts,
@@ -261,7 +264,7 @@ pub(in crate::app) fn hud(
     scale: f32,
 ) -> SpriteBatch {
     let sheets = Sheets::new(atlases, textures).with_fonts(fonts);
-    super::parts::ui_batch(world, sheets, size.0, size.1, scale)
+    super::parts::ui_batch(world, sheets, size, scale, controls)
 }
 
 /// The screen's pictures, from `pool`, where [`ShotDraw::draw`] placed them.

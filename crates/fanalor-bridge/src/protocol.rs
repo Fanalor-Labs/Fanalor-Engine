@@ -141,6 +141,17 @@ pub enum Command {
         /// How many frames to hold it, clamped to 1 to 6000.
         frames: u32,
     },
+    /// Shows the game view (`true`) or the scene view (`false`), as the
+    /// toolbar's Game and Scene do; none leaves the view as it is. Answers
+    /// whether the game view is up, where the viewport was last drawn in
+    /// the editor's window — `[x, y, width, height]` physical pixels — and
+    /// the pixels a HUD point is there, and whether it was the playing
+    /// game's screen.
+    GameView {
+        /// The game view up, or the scene view.
+        #[serde(default)]
+        show: Option<bool>,
+    },
     /// The viewport as it was last drawn, as PNG bytes in base64 — the 2D
     /// view, the 3D view or the game view, whichever is up.
     Screenshot,

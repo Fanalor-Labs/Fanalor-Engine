@@ -1,7 +1,8 @@
 //! The game view: the scene's camera looking at the scene, and nothing
 //! else — no navigation, no tools, no handles and no drop target — and,
-//! while playing, the mouse's buttons and wheel over it handed to the game
-//! and the game's cursor (`play_cursor.rs`).
+//! while playing, the game's screen: the cursor read on it, the mouse's
+//! buttons and wheel over it handed to the game, and the game's cursor
+//! (`play_cursor.rs`).
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
@@ -27,10 +28,17 @@ pub(super) fn show(
         exposure_readout(ui, scene, &exposure.label());
     }
     let playing = editor.play.state() == crate::play::PlayState::Playing;
-    // The view's clicks and wheel are the playing game's too: a click is
-    // how a game asks for the cursor below.
+    // The view is the playing game's screen: its cursor, clicks and wheel
+    // are the game's too, its HUD's controls run on it, and a click is how
+    // a game asks for the cursor below.
     if playing {
-        frame.give_game_pointer(scene.rect, ui.layer_id(), ui.ctx().pixels_per_point());
+        frame.give_game_screen(scene.rect, ui.layer_id(), ui.ctx().pixels_per_point());
+        if let Some(shown) = editor.view.shown() {
+            editor.view.set_shown(crate::view::Shown {
+                game_screen: true,
+                ..shown
+            });
+        }
     }
     super::play_cursor::update(playing, ui, frame, scene);
 }

@@ -133,3 +133,14 @@ fn an_instance_is_placed_by_a_point_of_either_dimension_or_where_its_file_put_it
         }
     );
 }
+
+#[test]
+fn the_game_view_is_game_view_on_the_wire_and_show_optional() {
+    let bare: Request =
+        serde_json::from_str(r#"{"id":9,"command":{"op":"game_view"}}"#).expect("reads");
+    assert_eq!(bare.command, Command::GameView { show: None });
+    let shown: Request =
+        serde_json::from_str(r#"{"id":9,"command":{"op":"game_view","show":true}}"#)
+            .expect("reads");
+    assert_eq!(shown.command, Command::GameView { show: Some(true) });
+}

@@ -32,6 +32,7 @@ pub use app::{
 pub use game::Game;
 pub use input::{
     ActionMap, ActionState, Binding, Direction, Input, MouseAxis, MouseButton, PadAxis, PadButton,
+    CURSOR_OUTSIDE,
 };
 pub use saves::{SaveError, Saves};
 pub use start::when_assets_ready;

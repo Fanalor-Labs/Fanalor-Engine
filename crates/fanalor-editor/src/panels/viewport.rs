@@ -48,6 +48,13 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 image = image.tint(PLAY_TINT);
             }
             let scene = ui.add(image);
+            // The game view gives it to the game below, while it plays.
+            let (at, size) = (scene.rect.min * scale, scene.rect.size() * scale);
+            editor.view.set_shown(crate::view::Shown {
+                rect: [at.x, at.y, size.x.floor(), size.y.floor()],
+                hud_scale: ui.ctx().native_pixels_per_point().unwrap_or(1.0),
+                game_screen: false,
+            });
 
             // The game view is the scene's camera looking at the scene, and
             // nothing else: no navigation, no tools, no handles and no drop

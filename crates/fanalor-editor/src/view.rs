@@ -62,9 +62,34 @@ impl ViewMode {
 pub struct View {
     mode: ViewMode,
     parked: Option<View2D>,
+    /// Where the viewport was last drawn and whether the game view gave
+    /// it to the playing game as its screen.
+    shown: Option<Shown>,
+}
+
+/// Where the viewport was last drawn: what the bridge's `game_view`
+/// answers, so a tool driving the real pointer can aim at the HUD.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Shown {
+    /// `[x, y, width, height]`, the editor window's physical pixels.
+    pub rect: [f32; 4],
+    /// Physical pixels a HUD point is: the window's scale factor.
+    pub hud_scale: f32,
+    /// Whether the game view gave it to the playing game as its screen.
+    pub game_screen: bool,
 }
 
 impl View {
+    /// Where the viewport was drawn last frame, if it was.
+    pub fn shown(&self) -> Option<Shown> {
+        self.shown
+    }
+
+    /// The viewport was drawn as `shown` this frame.
+    pub fn set_shown(&mut self, shown: Shown) {
+        self.shown = Some(shown);
+    }
+
     pub fn mode(&self) -> ViewMode {
         self.mode
     }

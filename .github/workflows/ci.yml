@@ -202,16 +202,19 @@ jobs:
       # a project setting saved and read back (crates/fanalor-editor/tests/bridge.rs);
       # two in-editor clients played over 100 ms of latency, the profiler's
       # net counters read back (tests/netplay.rs); a particle curve changing
-      # the live preview as one undo entry (tests/particle_preview.rs).
+      # the live preview as one undo entry (tests/particle_preview.rs); the
+      # platformer's Save button at rest while editing and hovered under
+      # the real pointer, moved by xdotool, in play (tests/game_view.rs).
       # winit opens libxkbcommon-x11 at run time on X11, and the runner
       # image does not ship it: without it the editor panics at startup.
       - name: The editor through its bridge
         if: runner.os == 'Linux'
         run: |
-          .github/scripts/mesa.sh xvfb libxkbcommon-x11-0
+          .github/scripts/mesa.sh xvfb xdotool libxkbcommon-x11-0
           xvfb-run -a cargo test -p fanalor-editor --test bridge -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test netplay -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test particle_preview -- --ignored
+          xvfb-run -a cargo test -p fanalor-editor --test game_view -- --ignored
 
       # The courtyard's first frame against its lavapipe reference, and its
       # TV showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
