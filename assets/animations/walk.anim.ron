@@ -48,7 +48,7 @@
             ],
         ),
         (
-            target: "shin_l",
+            target: "thigh_l/shin_l",
             property: Rotation2D,
             keys: [
                 (
@@ -74,7 +74,7 @@
             ],
         ),
         (
-            target: "shin_r",
+            target: "thigh_r/shin_r",
             property: Rotation2D,
             keys: [
                 (

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadmap — Fanalor Engine</title>
-  <meta name="description" content="Fanalor 0.5 adds 3D beside 2D in one engine. Next: 0.5.1’s fixes, then 0.6, 0.7 and 0.8.">
+  <meta name="description" content="Fanalor 0.5 adds 3D beside 2D in one engine, and 0.5.1 pays its debt. Next: 0.6, 0.7 and 0.8.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/roadmap.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Roadmap — Fanalor Engine">
-  <meta property="og:description" content="Fanalor 0.5 adds 3D beside 2D in one engine. Next: 0.5.1’s fixes, then 0.6, 0.7 and 0.8.">
+  <meta property="og:description" content="Fanalor 0.5 adds 3D beside 2D in one engine, and 0.5.1 pays its debt. Next: 0.6, 0.7 and 0.8.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/roadmap.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Roadmap — Fanalor Engine">
-  <meta name="twitter:description" content="Fanalor 0.5 adds 3D beside 2D in one engine. Next: 0.5.1’s fixes, then 0.6, 0.7 and 0.8.">
+  <meta name="twitter:description" content="Fanalor 0.5 adds 3D beside 2D in one engine, and 0.5.1 pays its debt. Next: 0.6, 0.7 and 0.8.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Where it stands</p>
         <h1>Roadmap</h1>
-        <p class="lede">Version 0.5 is the current release: 2D and 3D side by side in one engine. 0.5.1 comes next, then 0.6, 0.7 and 0.8.</p>
+        <p class="lede">Version 0.5.1 is the current release: 2D and 3D side by side in one engine, with 0.5’s debt paid. 0.6, 0.7 and 0.8 come next.</p>
       </div>
     </section>
     <article class="section prose">
@@ -82,9 +82,9 @@
         <p>Stage 161 makes Courtyard a networked game, as Arena is: a lobby screen to host, find a game on the local network or join one by address, a dedicated server, and players in the browser joining over WebSocket. The server moves the crates and the door and hands out the gems; each player’s own character answers its keys at once while the others are drawn as the server sends them. A tag fired at another player is judged by the server where the shooter saw its target, and stuns it for a moment. Each player is sent only what is near it in space, so someone on top of the new tower in the garden is out of sight of the yard below. The dedicated server is packaged beside the game.</p>
         <p>Stage 162 plays everything before the release. Courtyard was played alone, hosted and on its dedicated server, along with the platformer, the arena and the character example; the editor ran its 3D script for real — open a scene, fly around, drop in a model, move it, play with the mouse captured, stop and undo — and turned a selection holding a model into a prefab and back. That pass found and fixed what a test had missed: players drawn under the floor on a client, a door that vanished outside a client’s range, clicks that never reached a game playing inside the editor, and a prefab that doubled the model it held. Every 0.4 scene still opens and draws as it did, and the web build’s size and the benchmarks were measured again.</p>
         <p>Stage 163 is the release itself: the guide’s chapters for 0.5, the changelog with a guide to migrating from 0.4, and the design documents saying what was built.</p>
-        <h2>Next — 0.5.1 to 0.8</h2>
+        <p>0.5.1 holds stages 164 through 172 and pays the debt 0.5 left, with no new subsystem. CI’s software GPU is trusted again, and a failed GPU test leaves its evidence. A lost GPU device stops the drawing and says so instead of crashing. A headless server builds a model’s mesh colliders. The editor’s game view is the playing game’s screen, with its cursor and a HUD that answers. Touch zones and a finger’s drag let both <code>cargo xtask new-game</code> templates and Courtyard play by touch (not yet tried on a real phone), and the templates jump. <code>cargo xtask new-game</code> refuses a name the workspace already uses. Stage 172 played everything together before the release.</p>
+        <h2>Next — 0.6 to 0.8</h2>
         <p>Planned, not built. Each release gets a spec of its own, after a look at how Godot, Unity, Unreal and Bevy do the same, and the stages start once it is agreed.</p>
-        <p><strong>0.5.1</strong> pays the debt 0.5 left: <code>cargo xtask new-game</code> refusing a name another package in the workspace already has, touch controls and a jump in the 3D template, a model’s mesh colliders on a headless server, and the small editor issues the last pass saw.</p>
         <p><strong>0.6</strong> is cleanup, animation, the 3D editor and 2.5D interaction: the names 0.4 used, kept as deprecated aliases through 0.5, are removed and the public API reviewed; inverse kinematics, ragdolls and events on clips; 3D snapping, editing 3D prefabs and asset thumbnails; clicks on 3D surfaces and UI in the world.</p>
         <p><strong>0.7</strong> is visual quality: post-processing (bloom, ambient occlusion, tone mapping), decals and 3D particles.</p>
         <p><strong>0.8</strong> is big worlds: a 3D navigation mesh, levels of detail, occlusion culling and terrain.</p>

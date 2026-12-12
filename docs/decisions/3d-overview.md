@@ -51,6 +51,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 166 (0.5.1) | A model's mesh colliders on a headless server ("Models: glTF") | [A model loads without a device; its images wait for one](166-a-model-loads-without-a-device-its-images-wait.md) |
 | 170b (0.5.1) | The `--3d` template on a phone, and a jump ("Mouse look") | [The templates play on a phone and jump off the floor](170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md) |
 | 171 (0.5.1) | The courtyard on a phone ("The sample") | [The courtyard plays on a phone: its stick is its speed](171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md) |
+| 172 (0.5.1) | Everything in 0.5.1, played together | [The 0.5.1 stages played together](172-the-0-5-1-stages-played-together.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 

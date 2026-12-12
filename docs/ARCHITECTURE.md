@@ -198,7 +198,9 @@ whole design is [3D: a parallel subsystem](decisions/3d-overview.md).
 - **One frame**: shots by camera priority, 3D before 2D at a tie; a shot
   over one of the other dimension is an overlay; the HUD last.
 
-Built in 0.5: stages 132–162, each with its decision below.
+Built in 0.5: stages 132–162, each with its decision below; 0.5.1 paid
+its debt in stages 164–172, each with its decision but 168 (the editor's
+leftovers).
 
 ## Index
 
@@ -212,7 +214,7 @@ The design record is split by kind. Each entry below is one file; its
 ### Decisions
 
 File names are `NNN-slug.md`: `NNN` is the stage the title names
-(130, 132–162, 164–167, 169, 170a, 170b, 171); a decision whose title names no stage is `dNNN-slug.md`,
+(130, 132–162, 164–167, 169, 170a, 170b, 171, 172); a decision whose title names no stage is `dNNN-slug.md`,
 d001–d153 in the order this file held them. A new decision takes its
 stage's number, or the next `dNNN` if it belongs to no stage, and gets
 its line here, in order.
@@ -401,6 +403,7 @@ its line here, in order.
 - [Touch zones are rectangles in percent, a finger is its smallest zone's, and its drag is a rate (stage 170a)](decisions/170a-touch-zones-in-percent-a-finger-is-its-smallest-zones.md)
 - [The templates play on a phone and jump off the floor; the 2D one is seen from the side (stage 170b)](decisions/170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md)
 - [The courtyard plays on a phone: its stick is its speed, and its controls line names what was last played with (stage 171)](decisions/171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md)
+- [The 0.5.1 stages played together (stage 172)](decisions/172-the-0-5-1-stages-played-together.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

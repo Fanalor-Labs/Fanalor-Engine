@@ -1,88 +1,97 @@
-# After 0.5.0 — where to pick up
+# After 0.5.1 — where to pick up
 
 Working file. It holds what is next and what the user still has to
-decide; what 0.5 built is in `CHANGELOG.md`'s `[0.5.0]`, the README's
-roadmap rows 132–163 and `docs/decisions/` (the 3D design is
-`3d-overview.md`, stage 162's pass is decision 162). Rewrite it when 0.5.1
-starts; delete it when nothing here is open.
+decide; what 0.5.1 built is in `CHANGELOG.md`'s `[0.5.1]`, the README's
+roadmap rows 164–172 and `docs/decisions/` 164–172 (stage 172's pass is
+decision 172). Rewrite it when 0.6 starts; delete it when nothing here is
+open.
 
-## 0.5.0: done
+## 0.5.1: done
 
-Stages 132–163 are built, reviewed and merged (PRs #168, #174–#180,
-#182–#184, #186, #187, #190, #191, and #189 and #181 for CI on the way);
-stage 163 is the release branch `release/0.5.0`, with the guide, the
-changelog, the overview and crate tables, and the version bump. The tag
-and the GitHub release are the user's.
+Stages 164–171 are built, reviewed and merged (PRs #199–#208, after the
+spec in #198, with #194–#197 on the way: the courtyard on the site, the
+`dist` profile, the site's per-game cache and this file's 0.5.1 list).
+Stage 172 is this release's PR, from the branch `release/0.5.1`, not
+merged yet: the dogfood pass (decision 172), the version bump, the
+changelog, the site, this rewrite and the spec deleted.
 
-## Next: 0.5.1, the debt
+**By hand, the user's:**
 
-Specified: `docs/superpowers/specs/0.5.1-debt.md` (stages 164–172), approved by the user on 2026-12-09.
+- The tag `v0.5.1` and the GitHub release (short notes were drafted with
+  the release; the full list is the changelog's `[0.5.1]`).
+- **Courtyard on a real phone**, decision 171's checklist: an Android
+  phone in Chrome and an iPhone in Safari, on the hosted page and on a
+  local build — walk by the bottom-left thumb, look by dragging the right
+  half, tag by the button, portrait and a turn mid-touch, no page scroll
+  or zoom, sound from the first tap's lift; then networked, a
+  `courtyard-server` on the LAN and the phone at `?join=ws://HOST:7778`
+  beside a desktop player. The templates' phone controls (decision 170b)
+  are the same engine path and worth the same few minutes.
 
-- ~~**`cargo xtask new-game` takes a name the workspace already uses.**~~
-  Done in stage 169 (decision 169): it refuses the workspace's packages,
-  libraries and binaries, `Cargo.lock`'s packages, the template's
-  dependencies, and cargo's and Windows's forbidden names.
-- **The 3D template on a touch screen and a jump.** The engine's map
-  gives the bottom-left stick only left and right and the 3D map binds no
-  touch to the looks, so a phone strafes but neither walks forward nor
-  turns; neither template jumps (decision 159).
-- **A model's mesh colliders headless.** They are built with a device, so
-  a headless server refuses them, said once; the courtyard's level
-  collides by boxes in the scene instead (decisions 149, 160).
-- **The editor's game view passes no cursor position** to a playing game:
-  one that aims at the cursor does not work in the editor; mouse look
-  does (decisions 151, 162).
-- **Seen by stage 162, not changed** (decision 162):
-  - In edit mode a HUD button shows its `Sprite2D`'s own colour, its face
-    written only while the game runs: the platformer's white Save and
-    Fullscreen buttons read as blank boxes, white text on white. 0.4.0
-    does the same.
-  - ~~Alone, a game logs its player as "the server" (`the server's tag 0
-    misses`) — `PeerId`'s `Display`, every game.~~ Stage 169:
-    `Net::who`, through which the courtyard and the arena log.
-  - The Scene menu's Spawn items are 2D only; 3D entities are under the
-    hierarchy's Create ▸ 3D.
-  - Debug builds log egui's "widget rect changed id between passes" as
-    hierarchy rows reorder during play.
-- **A lost GPU device panics on the web.** On the live courtyard page,
-  Chromium with WebGPU on SwiftShader through ANGLE, no Vulkan, lost its
-  device ("the GPU device was lost (Destroyed)"). The next frame's
-  `create_buffer_init` (`Mesh2D::batch` from `SpriteBatch::upload`) then
-  panicked inside wgpu's WebGPU backend, which unwraps. A real tab can
-  lose its device the same way: a driver reset, or a backgrounded tab on
-  mobile. After a loss the engine should stop drawing and say so, or
-  recreate the device, instead of panicking. With the harness's flags
-  (Vulkan SwiftShader) the same page drew without error.
-- **The courtyard's TV test failed once in CI.** On PR #195's first
-  ubuntu run (run 48321398486), `games/courtyard/tests/tv.rs` read the
-  screen's middle as `0% court green, then 0%; 0 of 6400 pixels
-  changed`, in 0.42 s. Every other run (main, #196, the re-run, locally
-  on lavapipe) reads `96%, then 98%; 70 changed`. The same job's
-  `screenshot.rs` matched its reference exactly, so the GPU was there:
-  the TV's render texture, or the camera moved onto it, was not drawn
-  that once. Find out why before trusting the test's green.
-- **The bench job's segfault** (main, run 48276877168): the base binary
-  crashed mid `courtyard_frame/gpu` and did not reproduce locally (Mesa
-  25.2 vs CI's 26.2.4). The job now keeps a core and prints every
-  thread's backtrace on a crash (#193); read it if it happens again.
-- **The release profile**: decided — shipped builds use a `dist` profile
-  (fat LTO, one codegen unit), `--release` keeps the defaults (d154).
-- **Pages rebuilds only what changed**: each hosted game's web build is
-  cached under a hash of its inputs (#196). Check the first push that
-  changes only the site: no game should build.
+## Next: 0.6
+
+Not specified yet. As before, the spec is written after a look at
+Godot, Unity, Unreal and Bevy and shown to the user before any stage
+starts. The plan agreed (below) gives its scope; 0.5.1's spec put two
+more items there:
+
+- **The courtyard's level as mesh colliders**, with a collision-mesh
+  naming convention (`-col`, `UCX_`). Stage 172 tried it: a copy of the
+  courtyard with `colliders: Mesh` on `level.glb` and its floor box taken
+  out held two players on `courtyard-server` (decision 172), so the
+  engine side holds; what is left is the convention and the scene.
+- **Removing 0.4's deprecated aliases** (`#[deprecated(since = "0.5.0")]`
+  in `fanalor-physics2d`, `fanalor-render` and `fanalor-scene`).
+
+## Carried from 0.5.1's Not yets
+
+Each is in its decision's **Not yet**; these are the ones a user is
+likely to meet.
+
+- **A lost device** (decision 165): the device is not recreated (the
+  game stops drawing until a reload); the poll that first meets a
+  driver's own loss can still panic inside wgpu; a lost WebGL2 context
+  (`webglcontextlost`) is not handled; the editor's MCP bridge goes
+  silent after a loss, since it is polled from the UI frame.
+- **Models** (decision 166): loading off the frame thread; a server
+  still copies a model's embedded images and charges them to
+  `Limits::image_bytes`, so a heavily textured model can be refused on a
+  server for images it never draws; a refused `install_images` waits for
+  the file to change.
+- **The editor's game view** (decision 167): a finger is still read in
+  the window's pixels; paused or on the scene view `Input::screen` is the
+  window's size; a game's saves go to the editor's folder. Started with
+  `--game` and no scene, the editor opens an empty 2D scene, even for a
+  3D game (decision 172).
+- **Names** (decision 169): `new-game` does not refuse Rust keywords and
+  the built-in library's names (`fn`, `std`, `core`, `test`); a client
+  calls a listen server's own player "the server", seen again in stage
+  172's logs; a peer's name is a number, not its lobby name.
+- **Touch** (decisions 170a, 170b, 171): no on-screen drawing of touch
+  controls (an engine control component was 0.5.1's non-goal); the UI
+  pointer follows the first finger wherever it went down, so a finger on
+  a stick can press a button under it; the courtyard's lobby screen is
+  not laid out for a phone and its help has no pad line; the 2D
+  template's camera does not follow and its floor ends; no short hop,
+  buffered jump or coyote time.
+- **CI** (decision 164): `fanalor-render`'s and `fanalor-core`'s
+  headless GPU tests run in CI before lavapipe is installed and skip
+  there (the courtyard's frame tests draw); only the sandbox player's
+  wasm has a size budget, and `wasm-opt` is not run; CI's Mesa comes
+  from the kisak-mesa PPA until the runner image ships 26.3 or later,
+  when the PPA goes and the version check stays.
 
 ## Open questions for the user
 
-- **The web build's size.** 0.5's spec wanted it within what
-  `docs/WEB.md` recorded; stages 149–161 grew the sandbox build +10.7 %
-  raw and +10.9 % gzipped since stage 148 (22 066 449 / 6 556 065 bytes
-  at 162). `docs/WEB.md` records the new size. Accept it, or set a budget.
-- **`codegen-units = 1` or LTO** — answered (d154): fat LTO with one
-  codegen unit in a `dist` profile, which `cargo xtask dist` builds with
-  (wasm −7.4 % gzipped, the player −16.5 % stripped, about 7 % faster);
-  `[profile.release]` and the benchmarks keep the defaults, and the 40 %
-  threshold stays, since the suite's noise did not go (d150, "The release
-  profile, measured").
+- **Breaking changes in a patch release.** 0.5.1 changed public APIs
+  (each **Breaking** entry in its changelog: the buffer constructors
+  taking the queue, `read_rgba8`'s `Result`, `ModelSinks`, `TouchZone`'s
+  and `Binding`'s new variants, …) under a patch number; before 1.0
+  semver lets a minor break, not a patch. Keep 0.6.x patches
+  API-compatible and leave breaking changes for 0.7, or accept them in
+  patches as 0.5.1 did?
+- **An on-screen touch control** (a stick and buttons the engine draws):
+  0.6, later, or left to games as the platformer does?
 
 ## After 0.5.1: the plan the user agreed
 
@@ -93,7 +102,8 @@ starts.
 - **0.6 — cleanup, animation, 3D editor, 2.5D interaction** (~9 stages):
   remove 0.4's deprecated aliases and review the public API; IK, ragdolls,
   events on clips; 3D snapping, 3D prefab editing, asset thumbnails;
-  clicks on 3D surfaces and world-space UI.
+  clicks on 3D surfaces and world-space UI; the courtyard's level as mesh
+  colliders with a collision-mesh naming convention.
 - **0.7 — visual quality** (~5 stages): post-processing (bloom, AO,
   tonemapping), decals, 3D particles.
 - **0.8 — big worlds** (~7 stages): 3D navmesh, LOD, occlusion culling,
@@ -101,8 +111,8 @@ starts.
 
 ## How a release is built
 
-Carried over from 0.5's spec, which is deleted now that its decisions are
-in `docs/decisions/`.
+Carried over from 0.5's spec and kept through 0.5.1's; both specs are
+deleted now that their decisions are in `docs/decisions/`.
 
 - **A spec per release** in `docs/superpowers/specs/`: goal, non-goals,
   the rules every stage follows, the stages with their acceptance points,

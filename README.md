@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.5 — 3D beside 2D.** It has an editor, a player, native and
+> **Status: 0.5.1 — 3D beside 2D.** It has an editor, a player, native and
 > web export, multiplayer over UDP and WebSocket, and games written as Rust
 > crates the editor hot reloads. 0.5 adds 3D as a parallel subsystem in the
 > same engine and the same `World`: its own transform, cameras and
@@ -18,7 +18,11 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > 3D sound and 3D networking; 2D sprites, scenes and HUDs in the 3D world;
 > `cargo xtask new-game --3d` and the networked 3D sample `courtyard`. 2D
 > draws as it did, its types now named for their dimension (`Transform2D`,
-> …; `cargo xtask migrate` updates a project). See
+> …; `cargo xtask migrate` updates a project). 0.5.1 pays 0.5's debt: a
+> lost GPU device stops the drawing instead of panicking, a headless server
+> builds mesh colliders, the editor's game view is the game's screen, and
+> the templates and `courtyard` play by touch (not yet tried on a real
+> phone). See
 > [CHANGELOG.md](CHANGELOG.md).
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
@@ -337,15 +341,19 @@ design is "3D: a parallel subsystem" in
 [docs/decisions/3d-overview.md](docs/decisions/3d-overview.md), each
 stage's detail in its decision.
 
+**Version 0.5.1 pays 0.5's debt** (stages 164–172), with no new
+subsystem: CI's software GPU trusted, a lost GPU device that stops the
+drawing and says so, a model's mesh colliders on a headless server, the
+editor's game view as the game's screen, touch zones and a finger's drag
+so both templates and `courtyard` play by touch (not yet tried on a real
+phone), and `cargo xtask new-game` refusing a name the workspace already uses.
+
 **What comes next** is planned, not built; each release gets a spec of its
-own, after a look at Godot, Unity, Unreal and Bevy. **0.5.1** pays 0.5's
-debt: `cargo xtask new-game` refusing a package name the workspace already
-uses, touch controls and a jump in the 3D template, a model's mesh
-colliders on a headless server, and the small editor issues the dogfood
-pass saw. **0.6** is cleanup, animation, the 3D editor and 2.5D
-interaction: 0.4's deprecated aliases removed and the public API reviewed;
-inverse kinematics, ragdolls and events on clips; 3D snapping, 3D prefab
-editing and asset thumbnails; clicks on 3D surfaces and world-space UI.
+own, after a look at Godot, Unity, Unreal and Bevy. **0.6** is cleanup,
+animation, the 3D editor and 2.5D interaction: 0.4's deprecated aliases
+removed and the public API reviewed; inverse kinematics, ragdolls and
+events on clips; 3D snapping, 3D prefab editing and asset thumbnails;
+clicks on 3D surfaces and world-space UI.
 **0.7** is visual quality: post-processing (bloom, ambient occlusion, tone
 mapping), decals and 3D particles. **0.8** is big worlds: a 3D navigation
 mesh, LOD, occlusion culling and terrain.
@@ -536,7 +544,7 @@ mesh, LOD, occlusion culling and terrain.
 | 161 | `games/courtyard` networked: the lobby screen, LAN discovery, join by address, a listen server and the `courtyard-server` dedicated server, web clients over WebSocket; the server owns the crates, the door and the gems, a client predicts only its own `CharacterBody3D` (`Pass`: a replay pushes nothing) and interpolates the rest; a lag-compensated tag ray over 3D colliders at the shooter's view time that stuns; interest in space, a tower whose top floor is out of it from the yard by height; `dist` packages a game's server; tested by a headless server and two clients over a 60 ms, jittered, 5 % lossy link | done |
 | 162 | Dogfood pass: courtyard solo, hosted and on its dedicated server, platformer, arena and the `character` example played headless; the editor's 0.5 script played live on a 3D project under Xvfb (open, navigate, place a glTF model, move it, play, grab and release the cursor, stop, undo; a prefab cut around a model and instanced back), its bridge part — place, move, play, stop, undo, the prefab round trip — replayed by `tests/place3d.rs` in CI; fixed: a client's prefab children, the courtyard's door out of interest, the character example's collider, a playing game's clicks in the editor's game view, a prefab nesting a model instance, model drag-and-drop, the bridge's `instantiate`/`prefab_create`; 0.4.0 scenes open and draw as they did; wasm sizes and benches measured | done |
 | 163 | Version 0.5: guide chapters for 132–161, the changelog with "Migrating from 0.4", the 3D overview and crate tables as built | done |
-| 164 | CI's software GPU, trusted: `read_rgba8` returns a `Result` (`ScreenshotError::Readback`), never a black picture; a failed GPU test prints its adapter and the engine's captured log and leaves its shots as PNGs CI uploads (`logging::init_captured`, `fanalor_testkit::Evidence`, the courtyard's witness); crash backtraces fetch Mesa's debug symbols for the installed build; the web player's wasm held to a size budget (`cargo xtask web-size`); a soak workflow counting the courtyard frame tests' failures — lavapipe's corrupted frames 7/90 by default, 1/90 single-threaded — and CI's courtyard frame step run with `LP_NUM_THREADS=1` as a mitigation | done |
+| 164 | CI's software GPU, trusted: `read_rgba8` returns a `Result` (`ScreenshotError::Readback`), never a black picture; a failed GPU test prints its adapter and the engine's captured log and leaves its shots as PNGs CI uploads (`logging::init_captured`, `fanalor_testkit::Evidence`, the courtyard's witness); crash backtraces fetch Mesa's debug symbols for the installed build; the web player's wasm held to a size budget (`cargo xtask web-size`); a soak workflow counting the courtyard frame tests' failures — lavapipe's corrupted frames 7/90 by default, 1/90 single-threaded — and CI's courtyard frame step run with `LP_NUM_THREADS=1` as a mitigation (dropped with Mesa 26.3, #203) | done |
 | 165 | A lost device stops the drawing: `GpuContext` records the loss (`is_lost`, `loss`, said once through `take_unsaid_loss`) and after it counts uncaptured errors, never a panic; `upload_buffer` (unmapped `create_buffer` + `Queue::write_buffer`) replaces every `create_buffer_init`, which `clippy.toml` disallows; every poll goes through `GpuContext::poll`, which skips a lost device; the redraw and `Headless::screenshot` skip the GPU once lost (`ScreenshotError::DeviceLost`) while the game ticks on, paced at 60 a second natively, the loss logged once and, on WebGPU, the page's status line "the GPU stopped; reload the page"; a guarded close goes at once and the editor writes unsaved changes to a recovery file | done |
 | 166 | Mesh colliders on a headless server: a model's images are an optional sink of its load, so a world with no renderer loads the models its mesh colliders name — triangles and materials, not images, and not the models only drawn — and a renderer arriving later uploads the images without touching a mesh revision (`Models::install_images`, `Headless::meshes`/`models`) | done |
 | 167 | The editor's game view is the game's screen: while it plays, the area it shows (`UiFrame::give_game_screen`) is `Input::screen` and the cursor is read in its target's pixels — though egui holds the pointer, and `CURSOR_OUTSIDE` off the view — and the HUD's controls run there, so the platformer's Save and Fullscreen answer in editor play; a button no update faced draws its `Normal` face, so an authored HUD shows its rest colours while editing; the bridge's `game_view` shows the view and says where it is | done |
@@ -545,6 +553,7 @@ mesh, LOD, occlusion culling and terrain.
 | 170a | Touch input: every zone a rectangle in whole percent and `TouchZone::Area` any part of the screen, refused off it when a map loads; a finger belongs to the smallest bound zone it went down in for its life, so a jump button inside the look half does not also look; `Binding::TouchDrag`, a finger's drag as a share of the screen's shorter side per second — 10.0 for 100 px in a 1/60 s frame on 1200 × 600 at scale 1, alike at 60 and 144 Hz; a resize is not a drag, a cancel lifts where it was; the engine's stick walks up and down, so the platformer's ladders climb on a phone; every shipped map reads as before | done |
 | 170b | The templates on a phone, and a jump: the 2D template a side-view `CharacterBody2D` with a box on a floor, walking, falling by `tick.gravity` and jumping off the floor (its pin re-digested on purpose, guide chapter 3 following); the 3D one looking by a finger dragged on the right half and jumping by a button inside it, `Player::jump_speed` 4.5 m/s — a jump 1.07 m high, landing within 1 cm, none in the air; a press asked in `update`, done in the next step; arena's stick moves up and down | done |
 | 171 | Courtyard on a phone: its map walks by the bottom-left stick — run held from the same dead zone, so the push is the speed, a full one a run (4.15 m in 60 frames; a walk-only stick tops out at 1.87 m) — looks by a finger dragged on the right half (23.1° for 10 frames of 10 px) and tags by a button inside it that does not look (0.0000°); the HUD's controls line names the touch screen from the first finger and the keys again from the next key or pad button, never a click; a client's thumb walks its player 3.39 m on the server; a web test walks it into a gem and tags once by Chromium's own touch events; the web player asks for sound on every key, click and touch end until the page's `AudioContext` runs, so a touch-only player hears it (a touch's down does not activate a page) | done |
+| 172 | Dogfood pass and version 0.5.1: the workspace suite on lavapipe with none skipped, the editor's ten bridge suites, every sample scene in the player, each sample game alone, the arena and the courtyard hosted and on their dedicated servers with bots, the editor driven live on the courtyard and on both generated games, `new-game`'s refusals, the courtyard's and the platformer's web tests (touch, a lost device), the guide, the benchmarks and the migration check; the courtyard's level as mesh colliders held two players on `courtyard-server` with its floor box removed; fixed: the bones sample's knees, whose tracks named the shins without their thighs; wasm sizes measured (+0.2–0.4 % since 162); the changelog, STATUS.md rewritten, the spec deleted | done |
 
 ## Contributing
 
