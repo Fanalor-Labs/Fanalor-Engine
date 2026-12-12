@@ -56,10 +56,12 @@ impl Version {
         self.parts.len() <= 2
     }
 
-    /// Whether this is a patch release (`0.5.1`, not `0.5.0` or `0.5`): the
-    /// one kind that must not break an API before 1.0.
-    pub fn is_patch(&self) -> bool {
-        self.parts.get(2).is_some_and(|&patch| patch > 0)
+    /// Whether semver lets this release break an API: a new major
+    /// (`1.0.0`, `2.0.0`), or before 1.0 a new minor (`0.6.0`). A patch,
+    /// or a minor past 1.0 (`1.1.0`), may not.
+    pub fn may_break(&self) -> bool {
+        let part = |i: usize| self.parts.get(i).copied().unwrap_or(0);
+        part(2) == 0 && (part(0) == 0 || part(1) == 0)
     }
 
     /// The parts with trailing zeros past the minor dropped.
@@ -167,10 +169,13 @@ mod tests {
     }
 
     #[test]
-    fn only_a_nonzero_third_number_is_a_patch() {
-        assert!(v("0.5.1").is_patch());
-        assert!(!v("0.5.0").is_patch());
-        assert!(!v("0.6").is_patch());
+    fn semver_lets_a_new_major_break_and_before_1_0_a_new_minor() {
+        for may in ["0.6.0", "1.0.0", "2.0.0", "0.5"] {
+            assert!(v(may).may_break(), "{may}");
+        }
+        for may_not in ["0.5.1", "1.1.0", "1.0.1", "2.3.4"] {
+            assert!(!v(may_not).may_break(), "{may_not}");
+        }
     }
 
     #[test]

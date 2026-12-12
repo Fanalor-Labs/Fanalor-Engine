@@ -2,6 +2,9 @@
 //! `[Unreleased]`, its links, and a patch release that breaks an API
 //! saying so.
 
+mod breaking;
+mod date;
+
 use super::finding::{At, Finding, Section};
 use super::repo::Repo;
 use super::rules::Rules;
@@ -47,24 +50,6 @@ pub fn older(text: &str, release: &Version) -> Vec<Version> {
     versions
 }
 
-/// Whether `date` is `YYYY-MM-DD` with a month and a day that can be.
-fn is_date(date: &str) -> bool {
-    let parts: Vec<&str> = date.split('-').collect();
-    let number = |text: &str, len: usize| {
-        (text.len() == len && text.bytes().all(|b| b.is_ascii_digit()))
-            .then(|| text.parse::<u32>().ok())
-            .flatten()
-    };
-    match parts.as_slice() {
-        [year, month, day] => {
-            number(year, 4).is_some()
-                && number(month, 2).is_some_and(|m| (1..=12).contains(&m))
-                && number(day, 2).is_some_and(|d| (1..=31).contains(&d))
-        }
-        _ => false,
-    }
-}
-
 /// Every item of the changelog's part of the check.
 pub fn check(repo: &Repo, rules: &Rules, release: &Version, repository: &str) -> Vec<Finding> {
     let path = rules.changelog.as_str();
@@ -95,21 +80,19 @@ pub fn check(repo: &Repo, rules: &Rules, release: &Version, repository: &str) ->
         return findings;
     };
     let heading = &all[at];
-    let dated = heading
+    let tail = heading
         .text
         .strip_prefix(&format!("## [{}]", heading.name))
-        .and_then(|rest| rest.strip_prefix(" — "))
-        .is_some_and(is_date);
-    findings.push(if dated {
-        pass(heading.line, format!("`{}`", heading.text))
-    } else {
-        fail(
+        .unwrap_or_default();
+    findings.push(match date::problem(tail) {
+        None => pass(heading.line, format!("`{}`", heading.text)),
+        Some(problem) => fail(
             heading.line,
             format!(
-                "`{}` is not `## [{release}] — YYYY-MM-DD` (an em dash)",
+                "`{}` is not `## [{release}] — YYYY-MM-DD`: {problem}",
                 heading.text
             ),
-        )
+        ),
     });
 
     // [Unreleased] right above it, holding nothing.
@@ -132,7 +115,14 @@ pub fn check(repo: &Repo, rules: &Rules, release: &Version, repository: &str) ->
 
     findings.extend(links(path, &lines, release, repository, &rules.tag_prefix));
     let end = all.get(at + 1).map_or(lines.len(), |next| next.line - 1);
-    findings.extend(breaking(path, &lines, heading.line, end, release, rules));
+    findings.extend(breaking::check(
+        path,
+        &lines,
+        heading.line,
+        end,
+        release,
+        rules,
+    ));
     findings
 }
 
@@ -178,91 +168,6 @@ fn links(
             },
         )
         .collect()
-}
-
-/// A patch release with entries marked Breaking says so in its
-/// introduction (and one that says so has them); each sits under Changed.
-fn breaking(
-    path: &str,
-    lines: &[&str],
-    heading: usize,
-    end: usize,
-    release: &Version,
-    rules: &Rules,
-) -> Vec<Finding> {
-    let at = |line| Some(At::line(path, line));
-    let section = &lines[heading..end];
-    let first_subsection = section
-        .iter()
-        .position(|line| line.starts_with("### "))
-        .unwrap_or(section.len());
-    let notice = section[..first_subsection]
-        .iter()
-        .position(|line| {
-            rules
-                .breaking_notice
-                .iter()
-                .any(|n| line.contains(n.as_str()))
-        })
-        .map(|i| heading + i + 1);
-    let mut findings = Vec::new();
-    let mut entries = Vec::new();
-    let mut subsection = "";
-    for (i, line) in section.iter().enumerate() {
-        if let Some(name) = line.strip_prefix("### ") {
-            subsection = name.trim();
-        } else if line.starts_with(rules.breaking_marker.as_str()) {
-            let line = heading + i + 1;
-            entries.push(line);
-            if subsection != "Changed" {
-                findings.push(Finding::fail(
-                    Section::Changelog,
-                    at(line),
-                    format!("a Breaking entry under `### {subsection}`, not `### Changed`"),
-                ));
-            }
-        }
-    }
-    let listed: Vec<String> = entries.iter().map(usize::to_string).collect();
-    let listed = listed.join(", ");
-    let finding = match (release.is_patch(), entries.is_empty(), notice) {
-        (false, true, _) => Finding::pass(Section::Changelog, None, "no entry marked Breaking"),
-        (false, false, _) => Finding::pass(
-            Section::Changelog,
-            None,
-            format!("{} Breaking entries (lines {listed}): a minor release may break", entries.len()),
-        ),
-        (true, true, None) => Finding::pass(
-            Section::Changelog,
-            None,
-            "no entry marked Breaking in this patch release",
-        ),
-        (true, true, Some(line)) => Finding::fail(
-            Section::Changelog,
-            at(line),
-            "the introduction says this patch release breaks APIs, but no entry is marked Breaking",
-        ),
-        (true, false, Some(line)) => Finding::pass(
-            Section::Changelog,
-            at(line),
-            format!(
-                "the introduction says this patch release breaks APIs ({} Breaking entries, lines {listed})",
-                entries.len()
-            ),
-        ),
-        (true, false, None) => Finding::fail(
-            Section::Changelog,
-            at(heading),
-            format!(
-                "{} entries marked Breaking (lines {listed}), but the introduction does not say \
-                 this patch release breaks APIs (any of: {})",
-                entries.len(),
-                rules.breaking_notice.join(", ")
-            ),
-        ),
-    };
-    findings.push(finding);
-    findings
 }
 
 #[cfg(test)]

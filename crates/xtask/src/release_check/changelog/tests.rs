@@ -129,3 +129,67 @@ fn a_breaking_entry_belongs_under_changed() {
     assert_eq!(found.len(), 1, "{found:#?}");
     assert_eq!(found[0].at, Some(At::line("CHANGELOG.md", 10)));
 }
+
+#[test]
+fn an_en_dash_or_trailing_space_in_the_heading_says_which() {
+    let fake = Fake::create();
+    fake.edit(
+        "CHANGELOG.md",
+        "## [0.5.1] — 2026-12-12",
+        "## [0.5.1] – 2026-12-12",
+    );
+    let found = failures(&fake, "0.5.1");
+    assert!(
+        found[0].message.ends_with("`–` where an em dash `—` goes"),
+        "{found:#?}"
+    );
+    fake.edit(
+        "CHANGELOG.md",
+        "## [0.5.1] – 2026-12-12",
+        "## [0.5.1] — 2026-12-12  ",
+    );
+    let found = failures(&fake, "0.5.1");
+    assert!(
+        found[0].message.ends_with("whitespace after the date"),
+        "{found:#?}"
+    );
+}
+
+#[test]
+fn semver_decides_who_may_break_across_1_0() {
+    // 1.1.0 is a minor past 1.0: breaking without saying so fails.
+    let fake = Fake::create();
+    fake.edit("CHANGELOG.md", "## [0.5.1]", "## [1.1.0]");
+    fake.edit(
+        "CHANGELOG.md",
+        " This patch release breaks APIs, each one below.",
+        "",
+    );
+    let breaking = |release: &str| -> Vec<Finding> {
+        failures(&fake, release)
+            .into_iter()
+            .filter(|f| f.message.contains("Breaking"))
+            .collect()
+    };
+    let found = breaking("1.1.0");
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0]
+        .message
+        .contains("semver lets a 1.1.0 release break nothing"));
+    // 2.0.0, a new major, may.
+    fake.edit("CHANGELOG.md", "## [1.1.0]", "## [2.0.0]");
+    assert!(breaking("2.0.0").is_empty());
+}
+
+#[test]
+fn a_notice_that_says_never_is_no_notice() {
+    let fake = Fake::create();
+    fake.edit(
+        "CHANGELOG.md",
+        "This patch release breaks APIs, each one below.",
+        "This patch release never breaks APIs.",
+    );
+    let found = failures(&fake, "0.5.1");
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].message.contains("does not say so"));
+}
