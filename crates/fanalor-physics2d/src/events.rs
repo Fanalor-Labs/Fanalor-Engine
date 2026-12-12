@@ -11,7 +11,9 @@ pub use broken::JointBroken2D;
 /// The edge an event reports, shared with the 3D world's events.
 pub use fanalor_scene::Touch;
 
-/// A pair that started or stopped overlapping during a step.
+/// A pair that started or stopped touching during a step: overlapping, or
+/// met by a speculative contact the step closed (a fast body stopped at
+/// its face — `Stepped::met`).
 ///
 /// `a` is always the lower entity, so a game can compare against one field or
 /// the other without worrying which side of the pair it is on.

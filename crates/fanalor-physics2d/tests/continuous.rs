@@ -310,3 +310,58 @@ fn a_wall_on_a_layer_the_body_does_not_see_is_passed() {
 
     assert!(translation(&world, fast).x > 10.0);
 }
+
+/// Breakout's ball and a brick: a 0.2 bouncy circle at 7 to 10 units a
+/// second — fast at 60 Hz, so stopped ahead of the solve — from below
+/// into a static box, at offsets that leave the step's end a different
+/// rounding error from its face each time. Every bounce off the box is a
+/// `Began` for the pair, then an `Ended` once apart.
+#[test]
+fn a_fast_bounce_off_a_face_it_never_overlaps_still_began() {
+    use fanalor_physics2d::Touch;
+
+    let bouncy = PhysicsMaterial {
+        friction: 0.0,
+        restitution: 1.0,
+    };
+    let mut silent = Vec::new();
+    for speed in [7.0, 8.5, 10.0] {
+        for start in 0..40 {
+            let mut world = World::new();
+            let brick = spawn_box(&mut world, Vec2::new(0.0, 1.4), Vec2::new(0.8, 0.22), None);
+            world.insert(brick, bouncy);
+            let ball = shot(
+                &mut world,
+                Collider2D::Circle { radius: 0.2 },
+                Vec2::new(0.0, speed),
+            );
+            world.insert(ball, bouncy);
+            world
+                .get_mut::<Transform2D>(ball)
+                .expect("placed")
+                .translation
+                .y = start as f32 * 0.0137;
+            world.get_mut::<RigidBody2D>(ball).expect("a body").bullet = true;
+            let mut physics = PhysicsWorld2D::new();
+            let (mut began, mut ended) = (0, 0);
+            for _ in 0..60 {
+                physics.step_once(&mut world, Vec2::ZERO);
+                for event in physics.events() {
+                    assert_eq!(event.other(ball), Some(brick));
+                    match event.touch {
+                        Touch::Began => began += 1,
+                        Touch::Ended => ended += 1,
+                    }
+                }
+            }
+            assert!(velocity(&world, ball).y < 0.0, "it bounced back");
+            if (began, ended) != (1, 1) {
+                silent.push((speed, start, began, ended));
+            }
+        }
+    }
+    assert!(
+        silent.is_empty(),
+        "(speed, start, began, ended): {silent:?}"
+    );
+}

@@ -41,6 +41,17 @@ bodies too, never against another bullet.
   from the solid side and never while letting the pair through.
 - **Speculative contacts are solved, not reported**: a contact about to
   happen is not one yet, so they reach neither `contacts()` nor events.
+  **Amended (0.5.2):** one the solve *closes* — it pushed, so the fast
+  body reached the face — has happened, and is reported as touching for
+  that step (`Stepped::met`, beside the overlaps `Touching` diffs): a
+  `Began`, then an `Ended` once apart. Without it a body stopped exactly
+  at a face and bounced off by restitution began the next step apart, or
+  at a rounding error's overlap, and its hit was a coin toss — breakout's
+  ball bounced off bricks it did not break, 541 of the bounces its
+  `tests/bricks.rs` shoots. `contacts()` is unchanged: still what the
+  solver resolved from overlaps. 3D never had the hole: its pairs touch
+  within the speculative distance, so the step after the stop reports it
+  (pinned by its `continuous.rs`).
 - **The cost** is a length against an extent for every awake body, and the
   sweeps for the fast few. `examples/stress.rs` runs every scene with it on
   and off: the level and the pyramid are the same within this machine's
@@ -56,6 +67,12 @@ exists to avoid; **sub-stepping the whole world at the time of impact** —
 Box2D v2's, and the reason v3 dropped it: one fast body re-solves
 everything; **a step-length cap on velocity** — hides the bug rather than
 solving it.
+
+The amendment is pinned by `tests/continuous.rs`'s
+`a_fast_bounce_off_a_face_it_never_overlaps_still_began` (0.2 bouncy
+circles at 7–10 units a second into a box from 40 offsets each: one
+`Began` and one `Ended` every time; 40 of 120 silent before) and
+breakout's `tests/bricks.rs`.
 
 Pinned by `continuous/toi.rs` (a box at a thin wall where its face reaches
 it, a spinning bar stopped just short by its end, away and short of it

@@ -15,7 +15,9 @@
 //!   predicted move is swept; what it would meet is handed to the solver as
 //!   a contact of positive separation — the gap — which the solver lets
 //!   close exactly and no further. The stop is rigid, in the step it
-//!   happens, with restitution and friction as for any contact. An overlap
+//!   happens, with restitution and friction as for any contact, and one
+//!   the solve closes is reported as touching (`Stepped::met`): the body
+//!   may never overlap what stopped it. An overlap
 //!   found a step late would only be pushed back softly, and a fast enough
 //!   body sinks through a thin wall before that push wins.
 //! - **After the solve** ([`sweep`]), each fast body's actual move is swept,

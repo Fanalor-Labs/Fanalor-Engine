@@ -7,6 +7,19 @@ break the API.
 
 ## [Unreleased]
 
+### Fixed
+- **A fast 2D body that bounces off something it never overlaps now
+  reports the touch.** A speculative contact the solve closes — the body
+  stopped exactly at the face, then sent back by restitution — is a
+  `Began` that step and an `Ended` once apart (`Stepped::met`); before,
+  whether the hit was reported was a rounding error's coin toss.
+  Breakout's ball bounced off bricks without breaking them — 541 of the
+  bounces `games/breakout/tests/bricks.rs` shoots at the wall; now none.
+  3D never had the hole (its pairs touch within the speculative
+  distance), and has a test saying so
+  (docs/decisions/d091-a-fast-body-is-stopped-ahead-of-the-solve-and.md,
+  amended).
+
 ## [0.5.1] — 2026-12-12
 
 0.5.1 pays the debt 0.5.0 left, stage by stage (164–172), with no new

@@ -159,7 +159,8 @@ impl PhysicsWorld2D {
             &mut self.passes,
             &mut self.warnings,
         );
-        self.events = self.touching.update(stepped.overlaps.pairs());
+        let met = stepped.met.iter().map(|&(a, b)| (a, b, false));
+        self.events = self.touching.update(stepped.overlaps.pairs().chain(met));
         self.contacts = stepped.overlaps.contacts;
         self.broken = stepped.broken;
         &self.contacts

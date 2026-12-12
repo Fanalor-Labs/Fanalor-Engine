@@ -10,8 +10,8 @@ use crate::one_way::OneWayPasses;
 use crate::sleep::Sleep;
 use crate::solver::{
     apply_restitution, break_joints, joint_ends, prepare, prepare_joints, solve, solve_joints,
-    store_joints, warm_start, warm_start_joints, CachedImpulse, ImpulseCache, JointWarnings,
-    SolverBodies, SolverParams,
+    store_joints, warm_start, warm_start_joints, CachedImpulse, ContactConstraint, ImpulseCache,
+    JointWarnings, SolverBodies, SolverParams,
 };
 
 mod collide;
@@ -29,6 +29,12 @@ pub struct Stepped {
     /// The joints the step loaded past their `break_force` or
     /// `break_torque`, already removed from the world.
     pub broken: Vec<JointBroken2D>,
+    /// Solid pairs a speculative contact stopped this step: apart as the
+    /// step began, closed during it — the fast body stopped at its target
+    /// and, with restitution, sent back — and so possibly never
+    /// overlapping at the start of any step. They met: what
+    /// [`Touching`](crate::Touching) reports beside the overlaps.
+    pub met: Vec<(Entity, Entity)>,
 }
 
 /// Advances the world by `dt` and returns what it found overlapping.
@@ -160,14 +166,15 @@ pub fn step_sleeping(
         }
     }
     sleep.keep_resting(&resting_pairs);
+    let touching: crate::hash::FastSet<(Entity, Entity)> = overlaps
+        .contacts
+        .iter()
+        .map(|contact| ordered(contact.a, contact.b))
+        .collect();
     if params.continuous {
         let _continuous = fanalor_profile::scope("continuous");
-        let touching: crate::hash::FastSet<(Entity, Entity)> = overlaps
-            .contacts
-            .iter()
-            .map(|contact| ordered(contact.a, contact.b))
-            .collect();
-        // Solved, never reported: a contact about to happen is not one yet.
+        // Solved now; reported only if the solve closes them (`met`
+        // below): a contact about to happen is not one yet.
         solved.extend(crate::continuous::speculative_contacts(
             world, sleep, gravity, dt, passes, &apart, &touching,
         ));
@@ -244,6 +251,7 @@ pub fn step_sleeping(
         params.max_push_speed,
     );
     apply_restitution(&mut constraints, &mut bodies, params.restitution_threshold);
+    let met = met(&constraints, &touching);
 
     for constraint in &constraints {
         for point in constraint.points() {
@@ -280,5 +288,36 @@ pub fn step_sleeping(
         .collect();
     sleep.settle(world, &settled, &driven, &params.sleep, dt);
 
-    Stepped { overlaps, broken }
+    Stepped {
+        overlaps,
+        broken,
+        met,
+    }
+}
+
+/// The pairs of `constraints` that pushed and did not overlap as the step
+/// began (`touching`): speculative contacts the solve closed.
+///
+/// Without them a fast body stopped short of its target — exactly at its
+/// face, the speculative contact's whole point — and bounced away by
+/// restitution in the same step begins the next one apart or at a
+/// separation of a rounding error, so whether the hit was ever reported
+/// was a coin toss: the ball in breakout bouncing off a brick it did not
+/// break. Box2D v3 says the same of its speculative points: a manifold
+/// with a point in it is touching.
+fn met(
+    constraints: &[ContactConstraint],
+    touching: &crate::hash::FastSet<(Entity, Entity)>,
+) -> Vec<(Entity, Entity)> {
+    constraints
+        .iter()
+        .filter(|constraint| {
+            constraint
+                .points()
+                .iter()
+                .any(|point| point.max_normal_impulse > 0.0)
+        })
+        .map(|constraint| ordered(constraint.key.0, constraint.key.1))
+        .filter(|pair| !touching.contains(pair))
+        .collect()
 }
