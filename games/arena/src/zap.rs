@@ -98,9 +98,10 @@ pub(crate) fn fire(
     let now = Rewound2D::live(world).ray(from, direction, ZAP_RANGE, filter);
     let target = world
         .get::<NetOwner>(hit.entity)
-        .map_or_else(|| "a player".to_owned(), |owner| owner.0.to_string());
+        .map_or_else(|| "a player".to_owned(), |owner| tick.net.who(owner.0));
     log::info!(
-        "arena: {peer} zaps {target}, {back:.1} ticks back of {allowed:.1} allowed{}",
+        "arena: {} zaps {target}, {back:.1} ticks back of {allowed:.1} allowed{}",
+        tick.net.who(peer),
         if now.map(|h| h.entity) == Some(hit.entity) {
             ""
         } else {
