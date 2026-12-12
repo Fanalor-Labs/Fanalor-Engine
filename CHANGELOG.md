@@ -18,7 +18,9 @@ break the API.
   `site.js` measures since it wraps on a phone; held by the height, it
   stays 16:9 and centred. Each box has a fullscreen button (Fullscreen
   API, with Safari's `webkit` names), hidden where the browser has no
-  element fullscreen, as on an iPhone. `website/test/phone.mjs` checks the
+  element fullscreen, as on an iPhone; fullscreen asks a phone for
+  landscape (`screen.orientation.lock`), as a video player does, and lets
+  it go on the way out. `website/test/phone.mjs` checks the
   four pages in both languages at 360×780 and 780×360, rotated and in
   fullscreen, on every pull request.
 

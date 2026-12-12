@@ -148,8 +148,44 @@
       }
     });
 
+    // The four games are drawn for a landscape screen, so on a phone the
+    // fullscreen game turns the screen to landscape, as a video player
+    // does, and lets it go on the way out. A desktop or an iPhone refuses
+    // the lock, which is expected and not worth a warning.
+    var locked = false;
+    function orient(on) {
+      var orientation = window.screen && window.screen.orientation;
+      if (!orientation) {
+        return;
+      }
+      if (on && !locked && typeof orientation.lock === "function") {
+        locked = true;
+        try {
+          var result = orientation.lock("landscape");
+          if (result && typeof result.catch === "function") {
+            result.catch(function (error) {
+              console.debug("the screen keeps its orientation: " + error);
+            });
+          }
+        } catch (error) {
+          console.debug("the screen keeps its orientation: " + error);
+        }
+      } else if (!on && locked) {
+        // Asked even after a refused lock: unlocking nothing is harmless.
+        locked = false;
+        if (typeof orientation.unlock === "function") {
+          try {
+            orientation.unlock();
+          } catch (error) {
+            console.debug("the screen orientation was not unlocked: " + error);
+          }
+        }
+      }
+    }
+
     function changed() {
       sync();
+      orient(current() === stage);
       // The keys go back to the game, not to this button, where Space
       // would press it again.
       if (document.activeElement === button) {

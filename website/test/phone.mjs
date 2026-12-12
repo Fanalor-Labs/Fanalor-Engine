@@ -1,8 +1,9 @@
 // The four game pages on a phone, in both languages: the game's box fits
 // the screen, below the sticky header, at 16:9, in portrait and landscape
-// and across a rotation; its fullscreen button fills the screen and comes
-// back; and where the browser has no element fullscreen (an iPhone), there
-// is no button.
+// and across a rotation; its fullscreen button fills the screen, asks for
+// the screen in landscape, and comes back, letting the orientation go; and
+// where the browser has no element fullscreen (an iPhone), there is no
+// button.
 //
 //   node website/test/phone.mjs                  # stub demos, as CI runs it
 //   node website/test/phone.mjs --site DIR       # a site assemble.sh built
@@ -179,10 +180,35 @@ async function canvasFollows(page) {
   return [`the game's canvas did not follow its frame: ${JSON.stringify(last)}`];
 }
 
+/// Records each call to `screen.orientation.lock` and `unlock` in
+/// `window.orientationCalls`. Chromium's own are called through (headless,
+/// its lock refuses, as a desktop's does); where there is no
+/// `screen.orientation`, a stub that grants the lock stands in.
+function recordOrientation() {
+  window.orientationCalls = [];
+  const record = (name, original) => function (...args) {
+    window.orientationCalls.push([name, ...args]);
+    return original ? original.apply(this, args) : name === "lock" ? Promise.resolve() : undefined;
+  };
+  if (typeof ScreenOrientation === "function" && screen.orientation) {
+    const proto = ScreenOrientation.prototype;
+    proto.lock = record("lock", proto.lock);
+    proto.unlock = record("unlock", proto.unlock);
+  } else {
+    Object.defineProperty(screen, "orientation", {
+      configurable: true,
+      value: { type: "portrait-primary", angle: 0, lock: record("lock"), unlock: record("unlock") },
+    });
+  }
+}
+
+const orientationCalls = (page) => page.evaluate(() => window.orientationCalls.map((call) => call.join(" ")));
+
 async function open(browser, url, viewport, init) {
   const context = await browser.newContext({
     viewport, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
   });
+  await context.addInitScript(recordOrientation);
   if (init) await context.addInitScript(init);
   const page = await context.newPage();
   const errors = [];
@@ -231,6 +257,11 @@ async function checkPage(browser, base, game, language, wantGame) {
         await button.tap();
         await page.waitForFunction(() => document.fullscreenElement !== null, null, { timeout: 10000 }).catch(() => {});
         const full = await measure(page);
+        // A phone turns to landscape for the game, as for a video.
+        const entering = await orientationCalls(page);
+        if (entering.join(",") !== "lock landscape") {
+          fail(`${name}, fullscreen`, [`the orientation calls were [${entering}], not one lock to landscape`]);
+        }
         if (!full.fullscreen) {
           fail(`${name}, fullscreen`, [`the stage did not go fullscreen: ${errors.join("; ")}`]);
         } else {
@@ -249,6 +280,10 @@ async function checkPage(browser, base, game, language, wantGame) {
           await button.tap();
           await page.waitForFunction(() => document.fullscreenElement === null, null, { timeout: 10000 }).catch(() => {});
           const back = await measure(page);
+          const leaving = await orientationCalls(page);
+          if (leaving.join(",") !== "lock landscape,unlock") {
+            fail(`${name}, after fullscreen`, [`the orientation calls were [${leaving}], not a lock then an unlock`]);
+          }
           if (back.fullscreen) fail(`${name}, after fullscreen`, ["the second touch did not leave fullscreen"]);
           else fail(`${name}, after fullscreen`, fitted(back, viewport));
           if (wantGame) fail(`${name}, after fullscreen`, await canvasFollows(page));
