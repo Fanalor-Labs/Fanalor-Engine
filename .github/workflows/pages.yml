@@ -28,6 +28,9 @@ jobs:
   check:
     name: site links
     runs-on: ubuntu-latest
+    # Reads the tree only; the workflow's Pages rights are for the deploy.
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@v4
       - run: python3 website/check.py website
@@ -38,7 +41,7 @@ jobs:
         run: npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install --with-deps chromium
       # The game pages on a phone, portrait and landscape, with a stub
       # where each game goes: the box fits below the header at 16:9, and
-      # its fullscreen button fills the screen and comes back.
+      # the fullscreen button under it fills the screen and comes back.
       - name: The game pages on a phone
         run: node website/test/phone.mjs
 
