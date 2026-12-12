@@ -98,6 +98,12 @@ Tasks:
         delete the fragments. Refuses, writing nothing, a version not
         X.Y.Z or not newer than the last release, a file that exists, no
         fragment, or a changelog `check` fails on
+  changelog guard BASE
+        Fail if, since BASE (origin/main), a fragment was modified or
+        deleted or anything under changelog/ outside unreleased/ changed,
+        unless a commit since BASE has a `Changelog-Edit: <path> <why>`
+        trailer naming that path or its folder (`changelog/0.x/`). CI runs
+        it on pull requests from branches other than release/*
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
         the workspace's version): the version and the lockfile; the

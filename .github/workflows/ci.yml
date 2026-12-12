@@ -191,7 +191,11 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
     steps:
+      # Linux: the whole history, so the changelog guard below can diff a
+      # pull request against its base.
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ matrix.os == 'ubuntu-latest' && '0' || '1' }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -223,10 +227,19 @@ jobs:
       # Every changelog fragment a pull request adds holds only Keep a
       # Changelog sections of entries; every release file its heading and
       # introduction; CHANGELOG.md lists each release file (docs/RELEASE.md).
-      # xtask is built by the step above, so this costs seconds.
+      # xtask is built by the step above, so this costs seconds; it runs
+      # even when clippy failed.
       - name: Changelog fragments and files
-        if: runner.os == 'Linux'
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: cargo xtask changelog check
+
+      # A pull request adds its own fragment and edits no other, nor a
+      # release's file (docs/decisions/d156-…); a commit's
+      # `Changelog-Edit: <path> <why>` trailer allows a path. A release's
+      # pull request assembles the fragments, so it is not guarded.
+      - name: Changelog edits are the pull request's own fragment
+        if: ${{ !cancelled() && runner.os == 'Linux' && github.event_name == 'pull_request' && !startsWith(github.head_ref, 'release/') }}
+        run: cargo xtask changelog guard "origin/${GITHUB_BASE_REF}"
 
       - name: Tests
         # The headless render tests skip themselves when no GPU adapter is

@@ -6,7 +6,8 @@
 //!
 //! `check` validates the fragments, the release files and the index; CI
 //! runs it on every pull request. `release` assembles the fragments into
-//! the next release's file.
+//! the next release's file. `guard` fails a pull request that edits
+//! anything under `changelog/` but its own new fragments.
 
 pub mod date;
 pub mod layout;
@@ -15,6 +16,7 @@ pub mod release_file;
 mod assemble;
 mod check;
 mod fragment;
+mod guard;
 pub mod index;
 mod kind;
 mod problem;
@@ -39,7 +41,8 @@ pub const TODO_INTRO: &str = "TODO: intro";
 /// The command's usage, for an argument it does not take.
 const USAGE: &str = "\
 Usage: cargo xtask changelog check
-       cargo xtask changelog release X.Y.Z [--date YYYY-MM-DD]";
+       cargo xtask changelog release X.Y.Z [--date YYYY-MM-DD]
+       cargo xtask changelog guard BASE";
 
 /// Runs `changelog`'s subcommand on the repository at `workspace`.
 pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
@@ -71,6 +74,12 @@ pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(
             );
             Ok(())
         }
+        Some("guard") => match (args.next(), args.next()) {
+            (Some(base), None) => guard::run(workspace, &base),
+            _ => Err(format!(
+                "`guard` takes one base, e.g. origin/main\n\n{USAGE}"
+            )),
+        },
         Some(other) => Err(format!("unknown subcommand `{other}`\n\n{USAGE}")),
         None => Err(USAGE.to_owned()),
     }
