@@ -236,16 +236,17 @@ fn a_peer_is_named_as_the_session_sees_it() {
     client.endpoint_mut().expect("joining").set_host_plays(true);
     assert_eq!(client.who(PeerId::SERVER), "the server");
 
-    // A listen server's own player leaving — the host turned dedicated,
-    // or the session stopped — is still the host's leaving, in the frame
-    // that says so; the session gone, the game is alone again.
-    let left = Rc::new(RefCell::new(Vec::new()));
-    let log = left.clone();
+    // A listen server's own player, joining and leaving — the host turned
+    // dedicated, turned on and off within one frame, or the session
+    // stopped — is the host's, in the frame each is delivered; a frame
+    // after a leave the server is the server again, and the session gone,
+    // the game is alone.
+    let named = Rc::new(RefCell::new(Vec::new()));
+    let log = named.clone();
     let mut ended = Headless::new(App::default().with_update(move |tick| {
         for event in tick.net.events() {
-            if let NetEvent::Disconnected { peer, .. } = event {
-                log.borrow_mut().push(tick.net.who(*peer));
-            }
+            let (NetEvent::Connected(peer) | NetEvent::Disconnected { peer, .. }) = event;
+            log.borrow_mut().push(tick.net.who(*peer));
         }
     }));
     ended
@@ -257,16 +258,34 @@ fn a_peer_is_named_as_the_session_sees_it() {
             .expect("hosting")
             .set_host_plays(plays);
     };
+    let server = |game: &Headless| game.net().who(PeerId::SERVER);
     plays(&mut ended, true);
     ended.step(1, FRAME);
+    assert_eq!(server(&ended), "the host", "it plays");
+    plays(&mut ended, false);
+    assert_eq!(server(&ended), "the host", "its leave not yet delivered");
+    ended.step(1, FRAME);
+    assert_eq!(
+        server(&ended),
+        "the host",
+        "the frame its leave is delivered"
+    );
+    ended.step(1, FRAME);
+    assert_eq!(server(&ended), "the server", "a frame after");
+    ended.step(1, FRAME);
+    assert_eq!(server(&ended), "the server");
+    plays(&mut ended, true);
     plays(&mut ended, false);
     ended.step(1, FRAME);
-    assert_eq!(ended.net().who(PeerId::SERVER), "the host", "it played");
+    assert_eq!(server(&ended), "the host", "joined and left in one frame");
+    ended.step(1, FRAME);
+    assert_eq!(server(&ended), "the server");
     plays(&mut ended, true);
     ended.step(1, FRAME);
     ended.net_mut().stop();
     ended.step(1, FRAME);
-    assert_eq!(*left.borrow(), ["the host", "the host"]);
+    // Joined, left; joined and left in one frame; joined, stopped.
+    assert_eq!(*named.borrow(), ["the host"; 6]);
     assert!(!ended.net().is_active());
-    assert_eq!(ended.net().who(PeerId::SERVER), "the player");
+    assert_eq!(server(&ended), "the player");
 }

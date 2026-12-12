@@ -65,9 +65,10 @@ pub struct Net {
     stopping: bool,
     /// That receive has happened: the session goes at this frame's flush.
     goodbye_heard: bool,
-    /// This session's host has played in it, so [`who`](Self::who) still
-    /// names it the host in the frame its player leaves.
-    host_played: bool,
+    /// Whether this session's host played at the previous receive and at
+    /// the last, so [`who`](Self::who) names it the host until a frame
+    /// after its leave is delivered.
+    host_played: [bool; 2],
 }
 
 impl Net {
@@ -85,7 +86,7 @@ impl Net {
         self.advertising = None;
         self.stopping = false;
         self.goodbye_heard = false;
-        self.host_played = false;
+        self.host_played = [false; 2];
     }
 
     /// Hosts a session on the ports `options` name — UDP for native
@@ -142,8 +143,6 @@ impl Net {
             } else {
                 DisconnectReason::Closed
             };
-            // Closing stops the host playing: remembered for its goodbye.
-            self.host_played |= endpoint.host_plays();
             endpoint.close_all(reason);
             self.stopping = true;
         }
@@ -231,7 +230,7 @@ impl Net {
         if let Some(endpoint) = self.endpoint.as_mut() {
             // As the last frame's ticks left it, before a leave they made
             // arrives as an event.
-            self.host_played |= endpoint.host_plays();
+            self.host_played = [self.host_played[1], endpoint.host_plays()];
             endpoint.receive(self.now);
         }
         self.receive_lobby();
@@ -251,7 +250,7 @@ impl Net {
             self.advertising = None;
             self.stopping = false;
             self.goodbye_heard = false;
-            self.host_played = false;
+            self.host_played = [false; 2];
         }
     }
 }
