@@ -101,7 +101,9 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   still asking, nothing is asked until the next gesture (never in the
   frame the page let go), and the next click locks again. A touch's drag
   reaches the page as raw motion too; it is not counted while a finger is
-  down, so a touch stick does not turn a mouse look. There is no `Confined` (the cursor stays free), and
+  down, so a touch stick does not turn a mouse look; a finger's own drag
+  is `TouchDrag`, read from the touch events alike natively and here
+  (`docs/decisions/170a-touch-zones-in-percent-a-finger-is-its-smallest-zones.md`). There is no `Confined` (the cursor stays free), and
   the motion is the browser's `movementX/Y` in CSS pixels times the
   page's scale — accelerated as the desktop's pointer is
   (`docs/decisions/151-mouse-look-is-a-rate-beside-the-stick-and-a.md`).

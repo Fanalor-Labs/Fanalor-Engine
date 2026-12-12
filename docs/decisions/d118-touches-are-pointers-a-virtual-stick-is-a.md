@@ -20,7 +20,11 @@ Stage 86. The platformer played on a phone's browser.
   dead zones apply and a game reads `move_right` as it does from a key.
   The default map binds walking to `Touch(BottomLeft, …)` and jumping to
   `Touch(BottomRight, Hold)`; the platformer draws the two zones.
-  `Input` knows the screen's size from the window each frame.
+  `Input` knows the screen's size from the window each frame. *Stage
+  170a*: a zone is a rectangle in whole percent (`TouchZone::Area` any
+  other), a finger belongs only to the smallest bound zone it went down
+  in, and `Binding::TouchDrag` reads its drag as a look
+  (docs/decisions/170a-touch-zones-in-percent-a-finger-is-its-smallest-zones.md).
 - The web page's canvas is `touch-action: none`: a finger on the game is
   not a scroll or a zoom of the page.
 

@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use super::binding::{Binding, Direction};
+use super::binding::{Binding, Direction, TouchZone};
 
 impl fmt::Display for Binding {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -21,10 +21,34 @@ impl fmt::Display for Binding {
             Self::Mouse(button) => write!(f, "Mouse {button:?}"),
             Self::Pad(button) => write!(f, "Pad {button:?}"),
             Self::PadAxis(axis, direction) => write!(f, "Pad {axis:?}{}", sign(*direction)),
-            Self::Touch(zone, dir) => write!(f, "Touch {zone:?} {dir:?}"),
+            Self::Touch(zone, dir) => write!(f, "Touch {} {dir:?}", Zone(*zone)),
             Self::MouseMotion {
                 axis, direction, ..
             } => write!(f, "Mouse {axis:?}{}", sign(*direction)),
+            Self::TouchDrag {
+                zone,
+                axis,
+                direction,
+                ..
+            } => write!(f, "Drag {} {axis:?}{}", Zone(*zone), sign(*direction)),
+        }
+    }
+}
+
+/// A touch zone by its name, or an area by its rectangle in percent:
+/// `BottomLeft`, `Area 75,55 20x35`.
+struct Zone(TouchZone);
+
+impl fmt::Display for Zone {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self.0 {
+            TouchZone::Area {
+                left,
+                top,
+                width,
+                height,
+            } => write!(f, "Area {left},{top} {width}x{height}"),
+            named => write!(f, "{named:?}"),
         }
     }
 }
@@ -64,5 +88,25 @@ mod tests {
             scale: 0.002,
         };
         assert_eq!(label(look), "Mouse Y+");
+        use crate::input::TouchDir;
+        let stick = Binding::Touch(TouchZone::BottomLeft, TouchDir::Right);
+        assert_eq!(label(stick), "Touch BottomLeft Right");
+        let jump = TouchZone::Area {
+            left: 75,
+            top: 55,
+            width: 20,
+            height: 35,
+        };
+        assert_eq!(
+            label(Binding::Touch(jump, TouchDir::Hold)),
+            "Touch Area 75,55 20x35 Hold"
+        );
+        let look = Binding::TouchDrag {
+            zone: TouchZone::RightHalf,
+            axis: crate::input::MouseAxis::X,
+            direction: Direction::Negative,
+            scale: 1.0,
+        };
+        assert_eq!(label(look), "Drag RightHalf X-");
     }
 }

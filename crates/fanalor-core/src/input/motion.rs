@@ -26,14 +26,17 @@ use fanalor_render::glam::Vec2;
 
 use super::{Direction, Input};
 
-/// An axis of the mouse's raw motion.
+/// An axis of a motion: the mouse's raw motion, or a finger's drag
+/// ([`Binding::TouchDrag`](super::Binding::TouchDrag), which names it
+/// alike in a map file rather than a twin enum of two same cases).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
 pub enum MouseAxis {
     /// Left to right.
     X,
-    /// Towards the player to away: up, as a stick's Y.
+    /// Towards the player to away, or a finger's drag up the screen: up,
+    /// as a stick's Y.
     Y,
 }
 

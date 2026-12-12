@@ -194,6 +194,11 @@ impl Headless {
     }
 
     fn drive(&mut self, action: &str, down: bool) -> bool {
+        // The screen the next frame sets, now: a touch binding is pressed
+        // at its zone's place on it, before the first step too.
+        if let Some(screen) = self.app.headless_screen {
+            self.app.input.set_screen(screen);
+        }
         let driven =
             crate::input::drive_action(&mut self.app.input, &self.app.actions, action, down);
         if !driven {

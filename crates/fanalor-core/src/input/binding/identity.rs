@@ -17,6 +17,7 @@ enum Identity {
     PadAxis(PadAxis, Direction),
     Touch(TouchZone, TouchDir),
     MouseMotion(MouseAxis, Direction, u32),
+    TouchDrag(TouchZone, MouseAxis, Direction, u32),
 }
 
 impl Binding {
@@ -33,6 +34,12 @@ impl Binding {
                 direction,
                 scale,
             } => Identity::MouseMotion(axis, direction, scale.to_bits()),
+            Self::TouchDrag {
+                zone,
+                axis,
+                direction,
+                scale,
+            } => Identity::TouchDrag(zone, axis, direction, scale.to_bits()),
         }
     }
 }
@@ -50,6 +57,9 @@ impl Binding {
     fn control(self) -> Identity {
         match self.identity() {
             Identity::MouseMotion(axis, direction, _) => Identity::MouseMotion(axis, direction, 0),
+            Identity::TouchDrag(zone, axis, direction, _) => {
+                Identity::TouchDrag(zone, axis, direction, 0)
+            }
             other => other,
         }
     }

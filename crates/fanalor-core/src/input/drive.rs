@@ -1,9 +1,12 @@
 //! Pressing an action from code, as a player would.
 
-use super::{ActionMap, Binding, Direction, Input};
+use fanalor_render::glam::Vec2;
+
+use super::{ActionMap, Binding, Direction, Input, TouchDir, TouchPhase, TouchZone};
 
 /// The first of `action`'s bindings in `actions` that can be held down: any
-/// but the mouse's motion, which is a movement, not a state.
+/// but a motion — the mouse's, a finger's drag — which is a movement, not
+/// a state.
 pub fn drivable_binding(actions: &ActionMap, action: &str) -> Option<Binding> {
     actions
         .bindings(action)
@@ -32,31 +35,55 @@ pub fn drive_action(input: &mut Input, actions: &ActionMap, action: &str, down: 
             };
             input.on_pad_axis(0, axis, if down { full } else { 0.0 });
         }
-        Binding::Touch(zone, direction) => {
-            // A finger of its own, by an id no platform hands out: down in
-            // the zone's middle and slid fully this way, or lifted.
-            const DRIVEN: u64 = u64::MAX;
-            let screen = input.screen();
-            let start = zone.centre(screen);
-            if down {
-                let radius = super::stick_radius(screen);
-                let offset = match direction {
-                    super::TouchDir::Hold => fanalor_render::glam::Vec2::ZERO,
-                    super::TouchDir::Left => fanalor_render::glam::Vec2::new(-radius, 0.0),
-                    super::TouchDir::Right => fanalor_render::glam::Vec2::new(radius, 0.0),
-                    super::TouchDir::Up => fanalor_render::glam::Vec2::new(0.0, -radius),
-                    super::TouchDir::Down => fanalor_render::glam::Vec2::new(0.0, radius),
-                };
-                input.on_touch(DRIVEN, super::TouchPhase::Started, start);
-                input.on_touch(DRIVEN, super::TouchPhase::Moved, start + offset);
-            } else {
-                input.on_touch(DRIVEN, super::TouchPhase::Ended, start);
-            }
-        }
+        Binding::Touch(zone, direction) => drive_touch(input, zone, direction, down),
         // Skipped by `drivable_binding`: a movement has no held state.
-        Binding::MouseMotion { .. } => return false,
+        Binding::MouseMotion { .. } | Binding::TouchDrag { .. } => return false,
     }
     true
+}
+
+/// Holds a finger of `zone`'s own down at its middle, slid fully
+/// `direction`'s way — placed there, so the press is no drag — on the
+/// screen as it is now, every time it is held; or lifts it where it is.
+/// Each zone and direction has its own finger, so two touch actions held
+/// at once (a stick's two ways, a button and a stick) do not share one.
+fn drive_touch(input: &mut Input, zone: TouchZone, direction: TouchDir, down: bool) {
+    let id = driven_finger(zone, direction);
+    if !down {
+        input.on_touch(id, TouchPhase::Cancelled, Vec2::ZERO);
+        return;
+    }
+    let screen = input.screen();
+    let start = zone.centre(screen);
+    let radius = super::binding::stick_radius(screen);
+    let offset = match direction {
+        TouchDir::Hold => Vec2::ZERO,
+        TouchDir::Left => Vec2::new(-radius, 0.0),
+        TouchDir::Right => Vec2::new(radius, 0.0),
+        TouchDir::Up => Vec2::new(0.0, -radius),
+        TouchDir::Down => Vec2::new(0.0, radius),
+    };
+    input.touches.place(id, zone, start, start + offset, screen);
+}
+
+/// The id of the finger driving `zone`'s `direction`: one per pair, counted
+/// down from `u64::MAX`, far past any a platform hands out (small numbers,
+/// or a pointer's address).
+fn driven_finger(zone: TouchZone, direction: TouchDir) -> u64 {
+    let zone = match zone {
+        TouchZone::Anywhere => 0,
+        TouchZone::LeftHalf => 1,
+        TouchZone::RightHalf => 2,
+        TouchZone::BottomLeft => 3,
+        TouchZone::BottomRight => 4,
+        TouchZone::Area {
+            left,
+            top,
+            width,
+            height,
+        } => 5 + u64::from(u32::from_be_bytes([left, top, width, height])),
+    };
+    u64::MAX - (zone * 5 + direction as u64)
 }
 
 /// Actions held for a number of frames: what a tool driving a running game

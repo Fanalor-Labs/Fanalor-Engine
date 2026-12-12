@@ -4,8 +4,9 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::binding::Binding;
+use super::binding::{Binding, TouchZone};
 
+mod check;
 mod error;
 
 pub use error::MapError;
@@ -85,28 +86,8 @@ impl ActionMap {
                 path: path.to_path_buf(),
             });
         }
-        map.check_scales(path)?;
+        map.check_bindings(path)?;
         Ok(map)
-    }
-
-    /// Refuses a mouse motion binding whose scale is not finite and above
-    /// zero: what [`from_ron`](Self::from_ron) refuses, refused before it
-    /// is written too. `path` only names the file in the error.
-    pub(crate) fn check_scales(&self, path: &Path) -> Result<(), MapError> {
-        for (name, action) in &self.actions {
-            for binding in &action.bindings {
-                if let Binding::MouseMotion { scale, .. } = *binding {
-                    if !(scale.is_finite() && scale > 0.0) {
-                        return Err(MapError::BadMotionScale {
-                            path: path.to_path_buf(),
-                            action: name.clone(),
-                            scale,
-                        });
-                    }
-                }
-            }
-        }
-        Ok(())
     }
 
     /// Reads a map from `path`.
@@ -132,9 +113,10 @@ impl ActionMap {
     /// on every platform, the web included.
     ///
     /// A map [`from_ron`](Self::from_ron) would refuse — a motion scale
-    /// not above zero — is refused here, and nothing is written.
+    /// not above zero, a touch area off the screen — is refused here, and
+    /// nothing is written.
     pub fn save(&self, path: &Path) -> Result<(), MapError> {
-        self.check_scales(path)?;
+        self.check_bindings(path)?;
         let text = self.to_ron()?;
         crate::storage::write(path, &text).map_err(|source| MapError::Io {
             path: path.to_path_buf(),
@@ -212,6 +194,14 @@ impl ActionMap {
         } else {
             bindings.push(binding);
         }
+    }
+
+    /// Every zone a touch binding of the map listens to, repeats and all:
+    /// what a finger going down is given to the smallest of.
+    pub fn touch_zones(&self) -> impl Iterator<Item = TouchZone> + Clone + '_ {
+        self.actions
+            .values()
+            .flat_map(|action| action.bindings.iter().filter_map(Binding::touch_zone))
     }
 
     /// Every action name, in order.

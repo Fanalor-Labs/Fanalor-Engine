@@ -12,7 +12,8 @@
 //! source later.
 //!
 //! The mouse's raw motion is kept apart from the cursor's movement
-//! (`input/motion.rs`), and a look action reads it as a rate.
+//! (`input/motion.rs`), and a look action reads it as a rate — as it reads
+//! a finger's drag (`input/drag.rs`).
 //!
 //! Named actions sit on top: an [`ActionMap`] says which controls drive
 //! "jump", and [`Input::action`] answers for the action rather than the key.
@@ -20,6 +21,7 @@
 
 pub mod action;
 pub mod binding;
+mod drag;
 pub mod drive;
 mod events;
 mod label;
@@ -238,8 +240,14 @@ impl Input {
     }
 
     /// The game's screen in physical pixels: what touch zones divide.
+    /// A new size moves no finger: each one's next report places it on
+    /// the new screen.
     pub fn set_screen(&mut self, size: Vec2) {
-        self.screen = size.max(Vec2::ZERO);
+        let size = size.max(Vec2::ZERO);
+        if size != self.screen {
+            self.touches.on_resize();
+        }
+        self.screen = size;
     }
 
     /// The game's screen in physical pixels, as the loop last set it: the
@@ -271,17 +279,6 @@ impl Input {
         self.pads.end_frame();
         self.typing.end_frame();
         self.touches.end_frame();
-    }
-}
-
-/// How far a virtual stick's finger slides to push it fully, in pixels: a
-/// twelfth of the screen's shorter side, or 60 before the size is known.
-pub(crate) fn stick_radius(screen: Vec2) -> f32 {
-    let side = screen.x.min(screen.y);
-    if side > 0.0 {
-        side / 12.0
-    } else {
-        60.0
     }
 }
 

@@ -9,7 +9,12 @@ impl Input {
     /// Once per frame, after the frame's events and before anything reads an
     /// action; `App` does it at the top of each frame. A rebinding made
     /// during a frame is therefore seen from the next one.
+    ///
+    /// A finger that went down since the last update is given to the
+    /// smallest zone `map` binds that it went down in, for its life
+    /// (`input/touch/owner.rs`).
     pub fn update_actions(&mut self, map: &ActionMap) {
+        self.touches.choose_owners(map.touch_zones(), self.screen);
         let mut actions = std::mem::take(&mut self.actions);
         actions.update(map, self);
         self.actions = actions;
@@ -44,9 +49,10 @@ impl Input {
             Binding::Key(code) => self.is_key_down(code),
             Binding::Mouse(button) => self.is_mouse_button_down(button),
             Binding::Pad(button) => self.pads.is_down(button),
-            Binding::PadAxis(..) | Binding::Touch(..) | Binding::MouseMotion { .. } => {
-                self.binding_value(binding) >= super::pads::AXIS_PRESS
-            }
+            Binding::PadAxis(..)
+            | Binding::Touch(..)
+            | Binding::MouseMotion { .. }
+            | Binding::TouchDrag { .. } => self.binding_value(binding) >= super::pads::AXIS_PRESS,
         }
     }
 
@@ -57,20 +63,20 @@ impl Input {
             Binding::Key(code) => self.was_key_pressed(code),
             Binding::Mouse(button) => self.was_mouse_button_pressed(button),
             Binding::Pad(button) => self.pads.was_pressed(button),
-            Binding::PadAxis(..) | Binding::MouseMotion { .. } => false,
+            Binding::PadAxis(..) | Binding::MouseMotion { .. } | Binding::TouchDrag { .. } => false,
             // A finger going down in the zone presses a held button; a stick
             // has no press of its own.
-            Binding::Touch(zone, super::binding::TouchDir::Hold) => self
-                .touches()
-                .iter()
-                .any(|t| t.began && zone.contains(t.start, self.screen())),
+            Binding::Touch(zone, super::binding::TouchDir::Hold) => {
+                self.touches.in_zone(zone, self.screen()).any(|t| t.began)
+            }
             Binding::Touch(..) => false,
         }
     }
 
     /// How far `binding` is in, `0` to `1`: a key is `0` or `1`, a trigger
     /// its travel, a stick direction how far it is pushed that way. A mouse
-    /// motion is a rate in the same unit, uncapped (`input/motion.rs`).
+    /// motion or a finger's drag is a rate in the same unit, uncapped
+    /// (`input/motion.rs`, `input/drag.rs`).
     pub fn binding_value(&self, binding: Binding) -> f32 {
         match binding {
             Binding::Key(_) | Binding::Mouse(_) => {
@@ -80,10 +86,10 @@ impl Input {
             Binding::PadAxis(axis, direction) => direction.amount(self.pads.axis(axis)),
             Binding::Touch(zone, direction) => {
                 let screen = self.screen();
-                let radius = super::stick_radius(screen);
-                self.touches()
-                    .iter()
-                    .filter(|t| !t.ended && zone.contains(t.start, screen))
+                let radius = super::binding::stick_radius(screen);
+                self.touches
+                    .in_zone(zone, screen)
+                    .filter(|t| !t.ended)
                     .map(|t| direction.amount(t.position - t.start, radius))
                     .fold(0.0, f32::max)
             }
@@ -92,6 +98,12 @@ impl Input {
                 direction,
                 scale,
             } => self.motion_value(axis, direction, scale),
+            Binding::TouchDrag {
+                zone,
+                axis,
+                direction,
+                scale,
+            } => self.drag_value(zone, axis, direction, scale),
         }
     }
 

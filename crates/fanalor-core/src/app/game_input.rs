@@ -16,6 +16,12 @@ use super::App;
 impl App {
     /// Folds `event` into the game's input. `consumed`: egui took it.
     pub(super) fn feed_game_input(&mut self, event: &WindowEvent, consumed: bool) {
+        if matches!(event, WindowEvent::Resized(_)) && self.game_pointer.area().is_some() {
+            // The editor's window, not the game's screen: the view's size
+            // reaches the input at the frame's start. Taken as the screen
+            // here too, a resize would re-place every finger twice.
+            return;
+        }
         let cursor = matches!(
             event,
             WindowEvent::CursorMoved { .. } | WindowEvent::CursorLeft { .. }
