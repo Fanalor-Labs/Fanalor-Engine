@@ -33,6 +33,10 @@ printf 'Package: *\nPin: release o=LP-PPA-kisak-kisak-mesa\nPin-Priority: 1001\n
 sudo apt-get update
 if ! sudo apt-get install -y libvulkan1 mesa-vulkan-drivers; then
   apt-cache policy mesa-vulkan-drivers mesa-libgallium libdisplay-info3 libdrm2 libllvm21 || true
+  apt-config dump | grep -iE 'arch|variant' || true
+  dpkg --print-architecture; dpkg --print-foreign-architectures || true
+  grep -rH . /etc/apt/sources.list.d/ 2>/dev/null | grep -i kisak || true
+  ls /var/lib/apt/lists/ | grep -i kisak || true
   echo "::error::Mesa from the kisak-mesa PPA did not install"
   exit 1
 fi
