@@ -20,6 +20,7 @@ mod kind;
 mod problem;
 mod release;
 mod today;
+mod write;
 
 #[cfg(test)]
 mod fixture;

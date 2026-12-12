@@ -8,8 +8,15 @@ use super::TODO_INTRO;
 use crate::version::Version;
 
 /// The text of release `version`'s file of `date`, from `fragments`
-/// (each with its name), in any order: the result is the same.
-pub fn assemble(version: &Version, date: &str, fragments: &[(String, Fragment)]) -> String {
+/// (each with its name), in any order: the result is the same. `tag` is
+/// the release's tag link, a reference at the end so the heading's
+/// `[X.Y.Z]` renders as a link.
+pub fn assemble(
+    version: &Version,
+    date: &str,
+    tag: &str,
+    fragments: &[(String, Fragment)],
+) -> String {
     let mut sorted: Vec<&(String, Fragment)> = fragments.iter().collect();
     sorted.sort_by(|a, b| a.0.cmp(&b.0));
     let mut out = format!("## [{version}] — {date}\n\n{TODO_INTRO}\n");
@@ -29,6 +36,7 @@ pub fn assemble(version: &Version, date: &str, fragments: &[(String, Fragment)])
             out.push('\n');
         }
     }
+    out.push_str(&format!("\n[{version}]: {tag}\n"));
     out
 }
 
@@ -36,6 +44,8 @@ pub fn assemble(version: &Version, date: &str, fragments: &[(String, Fragment)])
 mod tests {
     use super::super::fragment::parse;
     use super::*;
+
+    const TAG: &str = "https://example.com/tag/v0.6.0";
 
     fn fragment(name: &str, text: &str) -> (String, Fragment) {
         (name.to_owned(), parse(name, text).expect("a fragment"))
@@ -52,14 +62,15 @@ mod tests {
             "### Security\n- A sec.\n### Changed\n- **Breaking, `x`:** A.\n### Fixed\n- A fix.\n- A fix 2.\n",
         );
         let v = Version::parse("0.6.0").expect("a version");
-        let text = assemble(&v, "2027-01-04", &[b, a]);
+        let text = assemble(&v, "2027-01-04", TAG, &[b, a]);
         assert_eq!(
             text,
             "## [0.6.0] — 2027-01-04\n\nTODO: intro\n\n\
              ### Added\n- B add,\n  two lines.\n\n  And more.\n\n\
              ### Changed\n- **Breaking, `x`:** A.\n\n\
              ### Fixed\n- A fix.\n- A fix 2.\n- B fix.\n\n\
-             ### Security\n- A sec.\n"
+             ### Security\n- A sec.\n\n\
+             [0.6.0]: https://example.com/tag/v0.6.0\n"
         );
     }
 
@@ -68,9 +79,9 @@ mod tests {
         let one = fragment("one.md", "### Fixed\n- One.\n");
         let two = fragment("two.md", "### Fixed\n- Two.\n");
         let v = Version::parse("0.6.0").expect("a version");
-        let forward = assemble(&v, "2027-01-04", &[one, two]);
+        let forward = assemble(&v, "2027-01-04", TAG, &[one, two]);
         let one = fragment("one.md", "### Fixed\n- One.\n");
         let two = fragment("two.md", "### Fixed\n- Two.\n");
-        assert_eq!(forward, assemble(&v, "2027-01-04", &[two, one]));
+        assert_eq!(forward, assemble(&v, "2027-01-04", TAG, &[two, one]));
     }
 }

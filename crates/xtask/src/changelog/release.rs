@@ -4,7 +4,6 @@
 //! anything is written, so a refusal leaves the tree as it was, and a
 //! second run refuses: the file exists, and no fragment is left.
 
-use std::io::Write as _;
 use std::path::Path;
 
 use super::assemble::assemble;
@@ -13,6 +12,7 @@ use super::date;
 use super::fragment;
 use super::index;
 use super::layout::{self, INDEX};
+use super::write;
 use crate::version::Version;
 
 /// What a release wrote.
@@ -78,34 +78,27 @@ pub fn release(root: &Path, version: &Version, date: &str) -> Result<Released, S
         .flat_map(|(_, f)| &f.sections)
         .map(|s| s.entries.len())
         .sum();
-    let text = assemble(version, date, &fragments);
     let index_path = root.join(INDEX);
     let old_index = std::fs::read_to_string(&index_path)
         .map_err(|error| format!("cannot read {INDEX}: {error}"))?;
     let new_index = index::add(&old_index, version, date, &previous)?;
+    let tag = index::origin(&old_index, &previous)
+        .map_err(|problem| problem.to_string())?
+        .tag(version);
+    let text = assemble(version, date, &tag, &fragments);
 
-    // Written: the file (never over one), then the index, the file taken
-    // back if the index cannot be; then the fragments deleted.
-    let file = root.join(&path);
-    if let Some(dir) = file.parent() {
-        std::fs::create_dir_all(dir).map_err(|error| format!("cannot create {path}: {error}"))?;
-    }
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&file)
-        .and_then(|mut out| out.write_all(text.as_bytes()))
+    // Written: the file (never over one), then the index replaced whole,
+    // the file and its new folders taken back if the index cannot be;
+    // then the fragments deleted.
+    let created = write::create_new(&root.join(&path), &text)
         .map_err(|error| format!("cannot write {path}: {error}"))?;
-    if let Err(error) = std::fs::write(&index_path, new_index) {
-        let undone = std::fs::remove_file(&file).is_ok();
-        return Err(format!(
-            "cannot write {INDEX}: {error}; {path} {}",
-            if undone {
-                "taken back"
-            } else {
-                "left behind: delete it"
-            }
-        ));
+    if let Err(error) = write::replace(&index_path, &new_index) {
+        let undone = if created.undo() {
+            "taken back"
+        } else {
+            "left behind: delete it"
+        };
+        return Err(format!("cannot write {INDEX}: {error}; {path} {undone}"));
     }
     let left: Vec<String> = tree
         .fragments
@@ -146,7 +139,8 @@ mod tests {
             "## [0.5.2] — 2026-12-20\n\nTODO: intro\n\n\
              ### Added\n- A small thing.\n- **A feature.** It does a thing,\n  over two lines.\n\n\
              ### Changed\n- **Breaking, `core`:** `a` is `b`.\n\n\
-             ### Fixed\n- A fix for\n  a bug.\n  - With a nested point.\n"
+             ### Fixed\n- A fix for\n  a bug.\n  - With a nested point.\n\n\
+             [0.5.2]: https://example.com/engine/releases/tag/v0.5.2\n"
         );
         let index = fake.read("CHANGELOG.md");
         assert!(index.contains(
