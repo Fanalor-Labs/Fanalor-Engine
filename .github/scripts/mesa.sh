@@ -16,6 +16,14 @@
 
 set -euo pipefail
 
+# The step's other packages come from the archive, before the PPA is in
+# the picture: pinned to the PPA, one transaction with them could not be
+# solved (run 48978915730: libasound2-dev against libdisplay-info3).
+sudo apt-get update
+if [ $# -gt 0 ]; then
+  sudo apt-get install -y "$@"
+fi
+
 sudo add-apt-repository -y ppa:kisak/kisak-mesa
 # The runner prefers the archive's `amd64v3` builds even over a newer
 # version elsewhere (run 48978810195 installed 26.2.4 beside the PPA's
@@ -23,7 +31,11 @@ sudo add-apt-repository -y ppa:kisak/kisak-mesa
 printf 'Package: *\nPin: release o=LP-PPA-kisak-kisak-mesa\nPin-Priority: 1001\n' |
   sudo tee /etc/apt/preferences.d/kisak-mesa >/dev/null
 sudo apt-get update
-sudo apt-get install -y libvulkan1 mesa-vulkan-drivers "$@"
+if ! sudo apt-get install -y libvulkan1 mesa-vulkan-drivers; then
+  apt-cache policy mesa-vulkan-drivers mesa-libgallium libdisplay-info3 libdrm2 libllvm21 || true
+  echo "::error::Mesa from the kisak-mesa PPA did not install"
+  exit 1
+fi
 
 version=$(dpkg-query -W -f='${Version}' mesa-vulkan-drivers)
 version=${version#*:}
