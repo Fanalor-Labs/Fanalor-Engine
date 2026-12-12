@@ -16,7 +16,8 @@ drawing and says so instead of panicking, a headless server builds a
 model's mesh colliders, the editor's game view is the playing game's
 screen (cursor, size and a live HUD), touch zones are rectangles a finger
 keeps for its life with a drag to look, both `cargo xtask new-game`
-templates jump and play on a phone, the courtyard plays by touch, and
+templates jump and play by touch (not yet tried on a real phone), the
+courtyard plays by touch, and
 `new-game` refuses a name the workspace already uses. Some of it changes
 an API: each such entry under Changed starts with **Breaking** and says
 what to edit; scene files are unchanged (format version 2). Every stage is
@@ -28,7 +29,7 @@ a row in the README's roadmap and a decision in `docs/decisions/`; stage
   beside `platformer`, `breakout` and `dodge`
   ([fanalor.dev/Fanalor-Engine/courtyard.html](https://fanalor.dev/Fanalor-Engine/courtyard.html)).
   It plays by keyboard and mouse or a gamepad, and has new touch controls
-  not yet tried on every phone; its networked game needs a server, so
+  not yet tried on a real phone; its networked game needs a server, so
   only the solo game is hosted.
 - **The web build has a size budget.** CI's web job holds the sandbox
   player's `release` wasm, gzipped at level 9, to
@@ -108,7 +109,8 @@ a row in the README's roadmap and a decision in `docs/decisions/`; stage
   `ActionMap::touch_zones()`.
 - **`BindingKind::TouchDrag`**: a look's drag is its own kind in a
   rebinding row, so assigning a touch stick or button keeps it.
-- **The templates jump, and the 3D one plays on a phone.** A new game's
+- **The templates jump, and the 3D one plays by touch** (not yet tried
+  on a real phone). A new game's
   `Player` has a `jump_speed` — 6 units a second in 2D, which rises
   1.885 units, and 4.5 m/s in 3D, about a metre — and jumps off the
   floor when jump is pressed — asked

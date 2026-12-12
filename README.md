@@ -21,7 +21,8 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > …; `cargo xtask migrate` updates a project). 0.5.1 pays 0.5's debt: a
 > lost GPU device stops the drawing instead of panicking, a headless server
 > builds mesh colliders, the editor's game view is the game's screen, and
-> the templates and `courtyard` play on a phone. See
+> the templates and `courtyard` play by touch (not yet tried on a real
+> phone). See
 > [CHANGELOG.md](CHANGELOG.md).
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
@@ -344,8 +345,8 @@ stage's detail in its decision.
 subsystem: CI's software GPU trusted, a lost GPU device that stops the
 drawing and says so, a model's mesh colliders on a headless server, the
 editor's game view as the game's screen, touch zones and a finger's drag
-so both templates and `courtyard` play on a phone, and `cargo xtask
-new-game` refusing a name the workspace already uses.
+so both templates and `courtyard` play by touch (not yet tried on a real
+phone), and `cargo xtask new-game` refusing a name the workspace already uses.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy. **0.6** is cleanup,
