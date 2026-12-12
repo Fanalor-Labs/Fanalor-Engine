@@ -39,6 +39,19 @@ for event in tick.net.events().to_vec() {
 }
 ```
 
+`PeerId::SERVER` is also the one player of a game alone, and a client's
+server: to name a peer in a log line or on screen, ask the session,
+`tick.net.who(peer)`. It answers "the player" alone, "the host" on a listen
+server (until a frame after its own player leaves), "the server" on a
+dedicated server and to a client, and "peer N" for a client on every end,
+so a client's lines on different ends can be matched by the number. A
+client does not know whether its server plays: to it, a listen host's
+player is "the server".
+
+```rust
+log::info!("{} plays", tick.net.who(peer)); // "the host plays", "peer 2 plays"
+```
+
 ## Replication
 
 The server sends the components a game marks replicated, on entities

@@ -231,19 +231,24 @@ impl Courtyard {
             .steer(tick.input, tick.world, mine, &mut self.held);
         let (physics, gravity) = (tick.physics_3d, tick.gravity_3d);
         let before = self.prediction.entity();
+        // Said after the step, when the tick's session can name the peers.
+        let mut seen = Vec::new();
         tick.predict_with_pass(
             &mut self.prediction,
             steer,
             |world, entity, steer, step, pass: Pass| {
                 let ready = world.get::<Player>(entity).is_some_and(Player::can_tag);
                 if let (Pass::First, Some(fired), true) = (pass, steer.tag, ready) {
-                    tag::seen_on_screen(world, physics, entity, me, fired);
+                    seen.push((fired, tag::seen_on_screen(world, physics, entity, fired)));
                 }
                 walk(world, physics, entity, steer, gravity, step, pass);
             },
         );
+        for (fired, met) in seen {
+            tag::say_seen_on_screen(tick.net, me, fired, met);
+        }
         if before.is_none() && self.prediction.entity().is_some() {
-            log::info!("courtyard: playing as {me}, predicted");
+            log::info!("courtyard: playing as {}, predicted", tick.net.who(me));
         }
     }
 }
