@@ -27,6 +27,16 @@ workspace's build. The error says what uses it.
 
 ## The game
 
+The first scene, `assets/scenes/main.ron`, is seen from the side: a
+`Player` that is a `CharacterBody2D` with a box `Collider2D`, standing on
+a `Floor` whose `Collider2D` has no body (so it never moves), a
+`Camera2D` and a title. The character walks left and right, falls by the
+world's gravity and jumps off the floor — the shape of Godot's
+`CharacterBody2D` platformer script. On a touch screen a thumb slid in
+the bottom-left walks and a finger in the bottom-right jumps: the
+engine's input map, copied to `assets/default.input.ron`, binds them
+(chapter 5, *Touch*).
+
 `src/lib.rs` holds one value implementing `fanalor_core::Game`:
 
 ```rust
@@ -38,19 +48,53 @@ impl Game for MyGame {
         registry.register::<Player>(Player::NAME).with_template();
     }
 
+    fn update(&mut self, tick: &mut Tick<'_>) {
+        // A press is an edge, seen in one frame: kept for the next step.
+        if tick.input.action("jump").pressed() {
+            for (_, player) in tick.world.query_mut::<Player>() {
+                player.jump = true;
+            }
+        }
+    }
+
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
-        let direction = Vec2::new(
-            tick.input.action_axis("move_left", "move_right"),
-            tick.input.action_axis("move_down", "move_up"),
-        );
-        for (_, transform) in tick.world.query_mut::<Transform2D>() {
-            transform.translation += direction * 3.0 * tick.delta;
+        let walk = tick.input.action_axis("move_left", "move_right").clamp(-1.0, 1.0);
+        let players: Vec<(Entity, Player)> =
+            tick.world.query::<Player>().map(|(e, p)| (e, *p)).collect();
+        for (entity, player) in players {
+            let mut velocity = Vec2::new(walk * player.speed, player.velocity.y);
+            velocity += tick.gravity * tick.delta;
+            let on_floor = tick
+                .world
+                .get::<CharacterBody2D>(entity)
+                .is_some_and(CharacterBody2D::is_on_floor);
+            if player.jump && on_floor {
+                velocity.y = player.jump_speed;
+            }
+            let slide = move_and_slide(tick.world, entity, velocity, tick.delta);
+            if let Some(player) = tick.world.get_mut::<Player>(entity) {
+                player.jump = false;
+                if let Some(slide) = slide {
+                    player.velocity = slide.velocity;
+                }
+            }
         }
     }
 }
 
 fanalor_core::export_game!(MyGame);
 ```
+
+- **`move_and_slide`** moves the character by a velocity for a step,
+  stops it at what it meets and slides it along, and says what it
+  touched: whether it ended on a floor is the component's `is_on_floor`
+  from then on. The velocity it hands back — a fall stopped by the floor,
+  a jump by a ceiling — is kept on the `Player` for the next step.
+- **The jump** is asked for in `update`, where a press is seen, and done
+  in `fixed_update`, only from the floor: a press in the air is
+  forgotten, so there is no second jump. `jump_speed` 6 rises 1.885
+  units under the default gravity, `tick.gravity` (chapter 4), at 60
+  steps a second.
 
 - **`register`** names the game's components, so scenes can hold them and
   the inspector can add and edit them. The name is what a scene file
@@ -110,18 +154,24 @@ The crate is the same shape — the same `Cargo.toml`, `build.ron`,
   heard from the camera, chapter 6), a `DirectionalLight3D` casting shadows,
   an `Environment3D` sky, and three `RigidBody3D` crates to push over.
 - **`assets/default.input.ron`** adds `look_left`, `look_right`, `look_up`
-  and `look_down` on the right stick, and `mouse_look_left`,
-  `mouse_look_right`, `mouse_look_up` and `mouse_look_down` on the mouse's
-  motion (chapter 5, *Mouse look*); `jump` leaves W and Up to walking
-  forward.
+  and `look_down` on the right stick and on a finger dragged on the right
+  half (`TouchDrag`), and `mouse_look_left`, `mouse_look_right`,
+  `mouse_look_up` and `mouse_look_down` on the mouse's motion (chapter 5,
+  *Mouse look* and *Touch*); `jump` leaves W and Up to walking forward,
+  and on a touch screen is a button low in the right half,
+  `Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)` — a finger
+  on it jumps and does not look. The bottom-left thumb walks, forward and
+  back as well as sideways.
 - **`src/lib.rs`** walks the character where the camera looks: the move
   actions on the camera's level forward and right, and gravity, through
-  `move_and_slide`. The camera turns itself by the stick's look actions,
-  which its `CameraFollow3D` names. A click holds and hides the cursor,
-  and `pause` (Escape) lets it go; only while it is held does the game
-  turn the camera by the mouse's look actions too, so a free cursor
-  points at things without turning the view. The game reads the camera's
-  turn, and faces the model under the capsule the same way once a frame.
+  `move_and_slide`; it jumps off the floor at `jump_speed`, 4.5 m/s
+  (about a metre), as the 2D game does. The camera turns itself by the
+  look actions, which its `CameraFollow3D` names. A click holds and
+  hides the cursor, and `pause` (Escape) lets it go; only while it is
+  held does the game turn the camera by the mouse's look actions too, so
+  a free cursor points at things without turning the view. The game
+  reads the camera's turn, and faces the model under the capsule the
+  same way once a frame.
 - **`assets/default.render.ron`** turns on `physics_interpolation`, so the
   character and the crates are drawn between their physics steps and the
   following camera does not judder (chapter 4, *Smooth motion*).
@@ -129,10 +179,13 @@ The crate is the same shape — the same `Cargo.toml`, `build.ron`,
   shown before in the 3D view (`default_view: D3`).
 - **`tests/plugin.rs`** turns the camera with the right stick, holds W,
   and checks the character walked within 2° of where the camera looks;
-  then checks the mouse turns the camera only while a click holds the
-  cursor, and the stick turns it either way.
+  checks the mouse turns the camera only while a click holds the cursor,
+  and the stick turns it either way; that a jump rises about a metre,
+  lands where it left and is not done again in the air; and plays the
+  same on a 1200 × 600 touch screen — a drag turns the camera, the thumb
+  walks where it looks, the button jumps without turning it.
 
-The walk, from `fixed_update`:
+The walk and the jump, from `fixed_update`:
 
 ```rust
 let (forward, right) = rig_following(tick.world, entity)
@@ -141,12 +194,20 @@ let (forward, right) = rig_following(tick.world, entity)
 let walk = (forward * stick.y + right * stick.x) * player.speed;
 let mut velocity = Vec3::new(walk.x, player.velocity.y, walk.z);
 velocity += tick.gravity_3d * tick.delta;
-// Kept only from a move that happened.
-let Some(slide) = move_and_slide(tick.world, tick.physics_3d, entity, velocity, tick.delta) else {
-    continue;
-};
+let on_floor = tick
+    .world
+    .get::<CharacterBody3D>(entity)
+    .is_some_and(CharacterBody3D::is_on_floor);
+if player.jump && on_floor {
+    velocity.y = player.jump_speed;
+}
+let slide = move_and_slide(tick.world, tick.physics_3d, entity, velocity, tick.delta);
 if let Some(player) = tick.world.get_mut::<Player>(entity) {
-    player.velocity = slide.velocity;
+    player.jump = false;
+    // Kept only from a move that happened.
+    if let Some(slide) = slide {
+        player.velocity = slide.velocity;
+    }
 }
 ```
 
@@ -221,7 +282,11 @@ Clip properties follow (`Translation2D`, `Rotation2D`, `Scale2D`,
 
 ## Test it
 
-`tests/plugin.rs` plays the scene headless with a key held and checks the
-player moved. `fanalor_core::Headless` runs any scene without a window:
-step it, press actions, feed it touches and a screen, read the world. The
-sample games' `tests/level.rs` show more.
+`tests/plugin.rs` plays the scene headless: a key held walks the player
+right, a jump rises more than a unit and lands where it left, once
+however often it is pressed in the air, a press in a frame that runs no
+physics step (at 120 frames a second) still jumps, and a thumb and a
+finger on a 1200 × 600 screen do the same. `fanalor_core::Headless` runs any scene
+without a window: step it, press actions, feed it touches and a screen
+(`with_screen`), read the world. The sample games' `tests/level.rs` show
+more.

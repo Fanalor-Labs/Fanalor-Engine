@@ -4,20 +4,24 @@
     version: 1,
     actions: {
         // On a touch screen: a thumb slid in the bottom-left corner walks,
-        // a finger in the bottom-right jumps. Not W or Up, which walk.
-        "jump": (bindings: [Key(Space), Pad(South), Touch(BottomRight, Hold)]),
+        // a finger on a button low in the right half jumps — and does not
+        // look, the button being the smaller zone. Not W or Up, which walk.
+        "jump": (bindings: [Key(Space), Pad(South), Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)]),
         "move_left": (bindings: [Key(KeyA), Key(ArrowLeft), Pad(DPadLeft), PadAxis(LeftStickX, Negative), Touch(BottomLeft, Left)]),
         "move_right": (bindings: [Key(KeyD), Key(ArrowRight), Pad(DPadRight), PadAxis(LeftStickX, Positive), Touch(BottomLeft, Right)]),
         // Forward and back, where the camera looks; on a touch screen the
         // bottom-left thumb slid up and down.
         "move_up": (bindings: [Key(KeyW), Key(ArrowUp), Pad(DPadUp), PadAxis(LeftStickY, Positive), Touch(BottomLeft, Up)]),
         "move_down": (bindings: [Key(KeyS), Key(ArrowDown), Pad(DPadDown), PadAxis(LeftStickY, Negative), Touch(BottomLeft, Down)]),
-        // Turning the camera with the right stick: the actions the camera's
-        // `CameraFollow3D` names, read by the camera itself every frame.
-        "look_left": (bindings: [PadAxis(RightStickX, Negative)]),
-        "look_right": (bindings: [PadAxis(RightStickX, Positive)]),
-        "look_up": (bindings: [PadAxis(RightStickY, Positive)]),
-        "look_down": (bindings: [PadAxis(RightStickY, Negative)]),
+        // Turning the camera with the right stick, or on a touch screen a
+        // finger dragged on the right half (a rate in the stick's unit: at
+        // `scale` 1.0 a drag of the screen's height in a second is the
+        // stick pushed fully). The actions the camera's `CameraFollow3D`
+        // names, read by the camera itself every frame.
+        "look_left": (bindings: [PadAxis(RightStickX, Negative), TouchDrag(zone: RightHalf, axis: X, direction: Negative, scale: 1.0)]),
+        "look_right": (bindings: [PadAxis(RightStickX, Positive), TouchDrag(zone: RightHalf, axis: X, direction: Positive, scale: 1.0)]),
+        "look_up": (bindings: [PadAxis(RightStickY, Positive), TouchDrag(zone: RightHalf, axis: Y, direction: Positive, scale: 1.0)]),
+        "look_down": (bindings: [PadAxis(RightStickY, Negative), TouchDrag(zone: RightHalf, axis: Y, direction: Negative, scale: 1.0)]),
         // Turning it with the mouse's motion: read by the game, only while a
         // click holds the cursor. A rate in the stick's unit, `scale` the
         // sensitivity (500 counts a second turns at full speed). Y is up,

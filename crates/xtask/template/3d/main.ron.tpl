@@ -41,7 +41,7 @@
                 "CharacterBody3D": (up:(0.0,1.0,0.0),floor_max_angle:0.7853982,skin:0.01,snap:0.1,step_height:0.35,stop_on_slope:true,max_slides:6,push_force:30.0,constant_speed_on_slopes:false,carry_rotation:false),
                 "Collider3D": (shape:Capsule(half_height:0.9,radius:0.3),offset:(0.0,0.0,0.0)),
                 "Name": "Player",
-                "Player": (speed:4.0),
+                "Player": (speed:4.0,jump_speed:4.5),
                 "Transform3D": (translation:(0.0,0.91,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
