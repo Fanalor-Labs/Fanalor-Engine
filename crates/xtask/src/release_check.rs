@@ -39,6 +39,8 @@ use version::Version;
 struct Options {
     /// `--version X.Y.Z`; the workspace's when not given.
     version: Option<Version>,
+    /// `--offline`: the local tags, not origin's.
+    offline: bool,
 }
 
 impl Options {
@@ -53,6 +55,7 @@ impl Options {
                         Version::release(&value).map_err(|error| format!("--version: {error}"))?;
                     options.version = Some(version);
                 }
+                "--offline" => options.offline = true,
                 other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
             }
         }
@@ -61,12 +64,18 @@ impl Options {
 }
 
 /// The command's usage, for an argument it does not take.
-const USAGE: &str = "Usage: cargo xtask release-check [--version X.Y.Z]";
+const USAGE: &str = "Usage: cargo xtask release-check [--version X.Y.Z] [--offline]";
 
 /// Parses the arguments, checks the repository at `workspace` and prints
 /// the report; an error when an item failed.
 pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
-    let asked = Options::parse(args)?.version;
+    let options = Options::parse(args)?;
+    let asked = options.version;
+    let tags = if options.offline {
+        tag::Source::Local
+    } else {
+        tag::Source::Origin
+    };
     let repo = Repo::new(workspace);
     let rules = Rules::read(&repo)?;
     let package = cargo_version::workspace_package(&repo)?;
@@ -81,7 +90,7 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
         Err(_) => "unknown".to_owned(),
     };
     println!("release-check {release} (previous release {previous}; rules in {RULES_FILE})");
-    let findings = check(&repo, &rules, &release, &older, &package.repository);
+    let findings = check(&repo, &rules, &release, &older, &package.repository, tags);
     print!("{}", finding::report(&findings));
     let failed = findings.iter().filter(|f| !f.pass).count();
     if failed == 0 {
@@ -100,6 +109,7 @@ fn check(
     release: &Version,
     older: &Result<Vec<Version>, String>,
     repository: &str,
+    tags: tag::Source,
 ) -> Vec<Finding> {
     let mut findings = cargo_version::check(repo, release);
     findings.extend(changelog::check(repo, rules, release, repository));
@@ -124,7 +134,7 @@ fn check(
     findings.extend(spec::check(repo, &rules.specs, release));
     findings.extend(stages::check(repo, rules, release));
     findings.extend(index::check(repo, &rules.index, &rules.decisions));
-    findings.extend(tag::check(repo, &rules.tag_prefix, release));
+    findings.extend(tag::check(repo, &rules.tag_prefix, release, tags));
     findings
 }
 
@@ -153,6 +163,7 @@ mod tests {
             &v(release),
             &Ok(vec![v("0.5.0")]),
             "https://example.com/engine",
+            tag::Source::Local,
         )
         .into_iter()
         .filter(|f| !f.pass)
@@ -166,6 +177,7 @@ mod tests {
     #[test]
     fn the_arguments_take_one_release_version() {
         assert_eq!(options(&[]), Ok(Options::default()));
+        assert!(options(&["--offline"]).expect("parses").offline);
         assert_eq!(
             options(&["--version", "0.5.2"]).expect("parses").version,
             Some(v("0.5.2"))
@@ -239,6 +251,7 @@ mod tests {
             &v("0.5.1"),
             &error,
             "https://example.com/engine",
+            tag::Source::Local,
         );
         let website: Vec<&Finding> = found
             .iter()
