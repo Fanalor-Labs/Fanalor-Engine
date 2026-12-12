@@ -12,9 +12,9 @@ mod reserved;
 
 use std::path::{Path, PathBuf};
 
-/// Which defaults a new game starts from: a 2D scene and a game moving a
-/// sprite, or a 3D scene and a game walking a character under a camera
-/// rig. Only the defaults: nothing in the game records which it was made
+/// Which defaults a new game starts from: a 2D scene and a game walking
+/// and jumping a character seen from the side, or a 3D scene and a game
+/// walking a character under a camera rig. Only the defaults: nothing in the game records which it was made
 /// with, so a 2D game may add 3D scenes and a 3D game 2D ones.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Dimension {
@@ -35,7 +35,8 @@ const SHARED: [(&str, &str); 5] = [
     ("README.md", include_str!("../template/README.md.tpl")),
 ];
 
-/// The 2D defaults: a game moving a sprite, its scene, and its test.
+/// The 2D defaults: a game walking and jumping a side-view character, its
+/// scene, and its test.
 const TEMPLATE_2D: [(&str, &str); 3] = [
     ("src/lib.rs", include_str!("../template/lib.rs.tpl")),
     ("tests/plugin.rs", include_str!("../template/plugin.rs.tpl")),

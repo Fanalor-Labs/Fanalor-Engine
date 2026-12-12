@@ -34,7 +34,7 @@
                 "Collider2D": Box(half_extents:(0.5,0.5)),
                 "Name": "Floor",
                 "Sprite2D": (color:(0.4,0.5,0.38,1.0),sort_order:0,texture:None,atlas:None,frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
-                "Transform2D": (translation:(0.0,-2.0),rotation:0.0,scale:(16.0,1.0)),
+                "Transform2D": (translation:(0.0,-3.25),rotation:0.0,scale:(24.0,3.5)),
             },
         ),
     ],

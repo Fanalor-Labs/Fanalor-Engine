@@ -35,7 +35,7 @@ pub struct Player {
     /// World units a second, walking.
     pub speed: f32,
     /// World units a second upward a jump starts with: under the default
-    /// gravity, 6 rises about 1.8 units.
+    /// gravity, at 60 steps a second, 6 rises 1.885 units.
     pub jump_speed: f32,
     /// How fast it moves now, falling included: what the last step that
     /// moved it left. Never saved.

@@ -6,7 +6,9 @@ fn the_2d_template_is_pinned_file_by_file() {
     // stage 132's renames (and the project's, and the library opened
     // through `open_built`), as main wrote it at fa00061 — but for its
     // game, scene and test, re-digested by stage 170b on purpose for the
-    // side-view character with a jump the user chose (decision 170b).
+    // side-view character with a jump the user chose (decision 170b), and
+    // again by its review: a test of a press between two steps, and the
+    // floor down to the camera's lower edge.
     // `--3d` changes none of it; a change to the 2D template is made here
     // on purpose, or not at all.
     const PINNED: [(&str, u64); 8] = [
@@ -15,9 +17,9 @@ fn the_2d_template_is_pinned_file_by_file() {
         ("tests/lobby.rs", 0x9226_2923_b0f2_e8e1),
         ("build.ron", 0x9048_8112_14a7_6fb2),
         ("README.md", 0x81ca_d60b_f91c_eb05),
-        ("src/lib.rs", 0x852a_bf03_87d4_9341),
-        ("tests/plugin.rs", 0x9752_4524_24de_381e),
-        ("assets/scenes/main.ron", 0x2b71_3f3e_4d94_58bd),
+        ("src/lib.rs", 0x9fe6_2272_824c_f510),
+        ("tests/plugin.rs", 0x4cc0_a6be_a431_82c1),
+        ("assets/scenes/main.ron", 0x2551_7d1b_b9c6_1715),
     ];
     let root = scratch_workspace();
     let names = Names::new("my-game", None).expect("a name");

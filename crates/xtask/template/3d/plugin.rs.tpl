@@ -84,21 +84,36 @@ fn turned_by_stick(session: &mut Headless, camera: Entity, frames: u32) -> f32 {
 }
 
 /// How high above where it stood the character rises from the frame
-/// `jump` presses jump, over two seconds, and how far from that height it
-/// is at their end. `jump` is pressed again every tenth of a second of the
-/// first two thirds of a second, in the air.
-fn jumped(session: &mut Headless, player: Entity, jump: impl Fn(&mut Headless)) -> (f32, f32) {
+/// `jump` presses jump, over two seconds; how far from that height it is
+/// at their end; and how high it rises again once it has come back down —
+/// a press kept for the landing would jump it again. `jump` is pressed
+/// again every tenth of a second of the first two thirds of a second, in
+/// the air.
+fn jumped(
+    session: &mut Headless,
+    player: Entity,
+    jump: impl Fn(&mut Headless),
+) -> (f32, f32, f32) {
     let floor = place(session, player).translation.y;
-    let mut peak = floor;
+    let (mut rose, mut again, mut down) = (0.0_f32, 0.0_f32, false);
+    // The lowest it has been since it came down: what it rises again from.
+    let mut low = f32::INFINITY;
     for frame in 0..120 {
         if frame < 40 && frame % 6 == 0 {
             jump(session);
         } else {
             session.step(1, FRAME);
         }
-        peak = peak.max(place(session, player).translation.y);
+        let height = place(session, player).translation.y - floor;
+        if down {
+            low = low.min(height);
+            again = again.max(height - low);
+        } else {
+            rose = rose.max(height);
+            down = rose > 0.5 && height.abs() < 0.01;
+        }
     }
-    (peak - floor, place(session, player).translation.y - floor)
+    (rose, place(session, player).translation.y - floor, again)
 }
 
 /// Presses then lets go of the left mouse button, a frame each.
@@ -178,7 +193,7 @@ fn the_character_jumps_off_the_floor_once() {
     let player = named(&session, "Player");
     session.step(30, FRAME);
 
-    let (rose, landed) = jumped(&mut session, player, |session| {
+    let (rose, landed, again) = jumped(&mut session, player, |session| {
         assert!(session.press("jump"), "the input map binds jump");
         session.step(1, FRAME);
         assert!(session.release("jump"));
@@ -188,6 +203,7 @@ fn the_character_jumps_off_the_floor_once() {
     assert!(rose > 0.8, "a jump rose {rose} m");
     assert!(rose < 1.2, "it jumped again in the air, to {rose} m");
     assert!(landed.abs() < 0.01, "it landed {landed} m from the floor");
+    assert!(again < 0.01, "a press in the air jumped on landing, {again} m");
 }
 
 #[test]
@@ -232,7 +248,7 @@ fn a_phone_walks_looks_and_jumps_too() {
     // A finger on the jump button, low in the right half, jumps — once —
     // and slid on it, does not look.
     let aim = looks(&session, camera);
-    let (rose, landed) = jumped(&mut session, player, |session| {
+    let (rose, landed, again) = jumped(&mut session, player, |session| {
         let button = Vec2::new(1020.0, 435.0);
         session.input_mut().on_touch(3, TouchPhase::Started, button);
         session.step(1, FRAME);
@@ -244,6 +260,7 @@ fn a_phone_walks_looks_and_jumps_too() {
     assert!(rose > 0.8, "the button's jump rose {rose} m");
     assert!(rose < 1.2, "the button jumped again in the air, to {rose} m");
     assert!(landed.abs() < 0.01, "it landed {landed} m from the floor");
+    assert!(again < 0.01, "a tap in the air jumped on landing, {again} m");
     let looked = looks(&session, camera).angle_between(aim).to_degrees();
     assert!(looked < 0.01, "the jump button turned the camera {looked:.2}°");
 }
