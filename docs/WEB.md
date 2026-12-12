@@ -89,7 +89,8 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
 - **The page sizes the game.** The canvas fills the window; the manifest's
   window size is a desktop setting.
 - **Sound starts on the first key, click or touch.** Browsers keep audio off
-  until the player interacts with the page.
+  until the player interacts with the page; a touch starts it as the
+  finger lifts, which is when a browser lets it (stage 171).
 - **The keyboard** goes to the canvas from the start; clicking elsewhere on
   the page takes it away, as on any web page.
 - **Mouse look locks the pointer after a click.** A game's

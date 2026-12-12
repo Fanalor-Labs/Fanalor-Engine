@@ -16,20 +16,18 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use fanalor_render::Renderer;
-use winit::event::{StartCause, WindowEvent};
+use winit::event::{StartCause, TouchPhase, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop, EventLoopProxy};
 use winit::platform::web::EventLoopExtWebSys;
 use winit::window::Window;
 
 use super::App;
 
-/// The renderer on its way, how to say it has arrived, and whether the
-/// page has had the gesture that lets it make a sound.
+/// The renderer on its way, and how to say it has arrived.
 #[derive(Default)]
 pub(super) struct WebState {
     slot: Rc<RefCell<Option<Renderer>>>,
     proxy: Option<EventLoopProxy<()>>,
-    heard_gesture: bool,
 }
 
 /// Hands `app` to the browser's event loop and returns at once: the page's
@@ -85,27 +83,35 @@ impl App {
         self.web.slot.borrow_mut().take()
     }
 
-    /// Starts the sound on the page's first key, click or touch.
+    /// Asks for the sound to start on each of the page's keys, clicks and
+    /// touches until it has.
     ///
     /// Browsers keep an `AudioContext` suspended until the user interacts
-    /// with the page, and only a call made while handling that interaction
-    /// lifts it; Godot's and Unity's web exports wait for the same gesture.
-    /// Once is enough: the context stays running after.
+    /// with the page, and only a call made while handling an event that
+    /// *activates* it lifts that; Godot's and Unity's web exports wait for
+    /// the same gesture. The HTML standard's list is a key down (not
+    /// Escape), a mouse button down, and a touch's or a pen's pointer
+    /// *up*, never a touch's pointer down — Safari keeps to it. So both
+    /// ends of a click and of a touch ask, and asking does not end until
+    /// the context reports running ([`Audio::is_running`]): a touch's
+    /// down, refused, is followed by its lift, which works. Once running,
+    /// nothing more is asked; a context the browser suspends again (a
+    /// phone's call, the page hidden) is asked again by the next gesture.
+    ///
+    /// [`Audio::is_running`]: fanalor_audio::Audio::is_running
     pub(super) fn on_web_event(&mut self, event: &WindowEvent) {
-        if self.web.heard_gesture {
-            return;
-        }
         let gesture = match event {
-            WindowEvent::KeyboardInput { event, .. } => event.state.is_pressed(),
-            WindowEvent::MouseInput { state, .. } => state.is_pressed(),
-            WindowEvent::Touch(_) => true,
+            WindowEvent::KeyboardInput { event, .. } => event.state.is_pressed() && !event.repeat,
+            WindowEvent::MouseInput { .. } => true,
+            WindowEvent::Touch(touch) => {
+                matches!(touch.phase, TouchPhase::Started | TouchPhase::Ended)
+            }
             _ => false,
         };
-        // Not spent while there is no device yet: the page remembers the
-        // gesture (sticky activation), so the stream opened later starts on
-        // its own, and a gesture after that still resumes it here.
-        if gesture && !self.audio.is_silent() {
-            self.web.heard_gesture = true;
+        // Nothing to start while there is no device yet: the page remembers
+        // its activation (sticky activation), so the stream opened later
+        // starts on its own, and a gesture after that still asks here.
+        if gesture && !self.audio.is_silent() && !self.audio.is_running() {
             self.audio.resume();
         }
     }

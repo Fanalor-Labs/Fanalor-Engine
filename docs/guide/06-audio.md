@@ -17,7 +17,8 @@
   `tick.audio.bus("music")` names one.
 
 In a browser, sound waits for the first key, click or touch: browsers keep
-audio off until the player interacts, and the engine resumes it then.
+audio off until the player interacts, and the engine resumes it then — for
+a touch, as the finger lifts, the moment a browser allows.
 
 ## 3D sound
 
