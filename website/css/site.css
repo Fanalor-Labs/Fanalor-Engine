@@ -630,8 +630,9 @@ pre {
   position: relative;
   /* As wide as the column, unless the screen is too short for that:
      then as wide as fits a 16:9 box between the header and the screen's
-     bottom edge, and centred. No minimum: one would overflow a phone. */
-  width: min(100%, (var(--screen-h) - var(--header-h) - var(--stage-gap) * 2) * 16 / 9);
+     bottom edge, and centred. Never below 320px (or the column, if
+     narrower), so a very short window still shows a game, not a speck. */
+  width: min(100%, max(320px, (var(--screen-h) - var(--header-h) - var(--stage-gap) * 2) * 16 / 9));
   margin: 18px auto 8px;
   scroll-margin-top: calc(var(--header-h) + var(--stage-gap));
   background: #000;
