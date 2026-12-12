@@ -1,5 +1,4 @@
-//! What a map is refused for beyond its syntax: checked when it is read,
-//! and before it is written.
+//! What a map is refused for beyond its syntax, on reading as on writing.
 
 use std::path::Path;
 

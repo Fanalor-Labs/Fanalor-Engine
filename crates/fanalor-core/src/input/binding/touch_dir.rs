@@ -1,5 +1,5 @@
-//! What a touch binding reads of its finger, and how far a virtual stick's
-//! finger slides to push it fully.
+//! A virtual stick's reading of its finger: held, or slid one way as a
+//! share of the stick's radius.
 
 use fanalor_render::glam::Vec2;
 
