@@ -83,6 +83,8 @@ break the API.
 - **`Touch::previous`** (where the finger was when the frame began) and
   **`Touch::moved()`**; `Binding::touch_zone()` and
   `ActionMap::touch_zones()`.
+- **`BindingKind::TouchDrag`**: a look's drag is its own kind in a
+  rebinding row, so assigning a touch stick or button keeps it.
 
 ### Changed
 - **CI's lavapipe is Mesa 26.3** (kisak-mesa PPA, through
@@ -132,14 +134,16 @@ break the API.
   (docs/decisions/167-the-editors-game-view-is-the-games-screen.md).
 - **A finger belongs to the smallest zone the map binds that it went
   down in, for its life**, so a jump button inside a look half does not
-  also look; before, it drove every zone it was in. No shipped map nests
-  zones, and every one reads as before. A finger on a screen of no size
-  is in no zone until there is one.
+  also look; before, it drove every bound zone it was in. A zone the map
+  does not bind (a raw "tap anywhere" read) still sees every finger in
+  it. No shipped map nests zones, and every one reads as before. A finger
+  on a screen of no size is in no zone until there is one.
 - **The engine's input map walks up and down by the touch stick**:
   `move_up`/`move_down` bind `Touch(BottomLeft, Up/Down)`, so the
   platformer's ladders climb on a phone; the 3D template's map follows.
 - **Breaking, `fanalor-core`:** `TouchZone` and `Binding` have a new
-  variant each and `MapError` gains `BadTouchArea`, so an exhaustive
+  variant each, `BindingKind` gains `TouchDrag` and `MapError`
+  `BadTouchArea`, so an exhaustive
   `match` on them needs an arm; `Touch` has private fields and is no
   longer built by hand; `BadMotionScale` now says "a motion (the mouse's,
   or a finger's drag)".
@@ -181,8 +185,14 @@ break the API.
   than held for ever; a cancelled finger ends where it last was, not at
   the cancel's position; a screen resized or turned under a finger is
   not read as a stick push or a drag; an action held through a touch
-  binding (`HeldActions`, the bridge) puts one finger down once instead
-  of one more each frame.
+  binding (`HeldActions`, the bridge, `Headless::press`) holds one finger
+  per zone and direction, placed already slid and lifted where it is,
+  instead of one more finger with a shared id each frame — two touch
+  actions held at once no longer fight over one finger, a held stick
+  stays full when the screen grows, and a drag on its zone reads no
+  move; a touch action pressed before a headless session's first step
+  is pressed on its screen. A pixel exactly on an area's edge is on its
+  side at any screen size.
 - **An authored HUD shows its rest colours while editing**: a button no
   update has faced draws its `Normal` face, not its bare white sprite;
   the component is not written.

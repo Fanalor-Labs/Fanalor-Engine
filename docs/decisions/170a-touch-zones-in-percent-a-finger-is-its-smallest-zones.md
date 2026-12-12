@@ -18,7 +18,11 @@ look half also look. Mirrors *Mouse look is a rate beside the stick*
   Left and top edges are in, right and bottom ones the next zone's, and
   an edge on the screen's edge reaches past it, so a finger a platform
   reports a pixel off the screen is still in the half it touched — 86's
-  halves and quarters exactly (pinned point by point). An `Area` that is
+  halves and quarters exactly (pinned point by point). The comparison is
+  exact — `pixel × 100` against `percent × side` in `f64`, which holds
+  both products of `f32`s without rounding — so a pixel on an edge is on
+  its side at any size (as a share, 424 / 800 rounds to just under 53 %).
+  An `Area` that is
   empty or reaches past an edge (`width`/`height` 0, `left + width` or
   `top + height` above 100) is **refused when a map is read or written**
   (`MapError::BadTouchArea`, `ActionMap::check_bindings`, which also
@@ -29,25 +33,43 @@ look half also look. Mirrors *Mouse look is a rate beside the stick*
   life** (`input/touch/owner.rs`). Its owner is chosen once, by
   `Input::update_actions`, among the zones the map binds
   (`ActionMap::touch_zones`), from where it went down on the screen as it
-  is then, and kept as that point's share of the screen and the owner's
-  size: a map reloaded, a zone added, the screen resized or turned while
-  it is down change nothing. Every binding of the owning zone reads it —
+  is then, and kept as that pixel, that screen and the owner's size: the
+  screen resized or turned while it is down, or a map reloaded with a
+  smaller zone under it, change nothing (a zone of the owner's exact size
+  bound later over where it went down is a tie, and shares it). Every
+  binding of the owning zone reads it —
   a stick and a button on one zone share a finger, as arena's `jump` and
   `zap` do. Zones of the same size are tied and all those it went down in
   have it: no hidden order picks between two parts of the screen a map
   made alike. A finger down in no bound zone drives none. On a screen of
   no size the finger waits, and is given an owner once there is one.
-  Raw reads (`binding_value`, `is_binding_down`) read through the owner,
-  so a zone the map does not bind sees no finger a smaller bound one
-  has; before its first update a finger is read by containment alone. A
-  finger `drive_action` puts down (the bridge, a headless hold) is given
-  to the zone it drives, whatever smaller zone holds that zone's middle,
-  and is put down once and held, where it used to go down again every
-  frame it was held (one more finger with the same id each time).
+  **Ownership decides only among the zones the map binds**
+  (`Touches::in_zone`, which keeps the bound set of the last update): a
+  zone it does not bind — a raw `was_binding_pressed(Touch(Anywhere,
+  Hold))` for "tap anywhere to start", with a map binding no touch at all
+  — sees every finger that went down in it, as in 0.5.0. Before its first
+  update a finger is read by containment alone.
+- **A driven finger** (`drive_action`: the bridge, `HeldActions`,
+  `Headless::press`) is one per zone and direction (its id counted down
+  from `u64::MAX` by the pair), so two touch actions held at once — a
+  button and a stick, a stick's two ways for a diagonal — each keep their
+  own, and letting one go lifts only it. It is *placed*
+  (`Touches::place`), not moved: down already slid to its offset, put
+  there again on the screen as it is each time it is held (a screen that
+  grew mid-hold reads a full push at the new radius), given to the zone
+  it drives whatever smaller zone holds that zone's middle, and lifted as
+  a cancel where it is — so a `TouchDrag` on the same zone reads no move
+  as it goes down, is held or lifts. It used to go down at the middle and
+  move to its offset every frame it was held, one more finger with the
+  same id each time. `Headless::press` sets the headless screen first,
+  so a touch action pressed before the first step is pressed at its
+  zone's place.
 - **`Binding::TouchDrag { zone, axis, direction, scale }`**
   (`input/drag.rs`), the twin of `MouseMotion`: a rate in a stick's unit,
   past no dead zone, uncapped, Y positive up, one *control* whatever its
-  scale (`same_control`), never pressed or driven (`is_motion`), a scale
+  scale (`same_control`), its own `BindingKind::TouchDrag` (so `assign`
+  of a stick keeps a look's drag, as the mouse's motion has its own
+  kind), never pressed or driven (`is_motion`), a scale
   not finite and above zero refused (`BadMotionScale`, whose message now
   says "a motion (the mouse's, or a finger's drag)"). Its value is **how
   far a finger the zone owns moved this frame along the axis, as a share
@@ -77,9 +99,13 @@ look half also look. Mirrors *Mouse look is a rate beside the stick*
   size (`Input::set_screen`) moves no finger: each one's next report is
   read as where the same finger is on the new screen, so its `start` and
   its frame's beginning are carried along by the jump — a stick keeps its
-  push, a drag reads no turn, and its owner, in shares, stays. A
-  `Started` for an id still down (the platform lost the lift) ends the
-  stale finger rather than leaving it held for ever.
+  push, a drag reads no turn, and its owner (the pixel on the screen it
+  went down on) stays. In the editor a window's `Resized` is not taken as
+  the game's screen while a game view is (`app/game_input.rs`): the
+  view's size reaches the input at the frame's start, and taking both
+  would re-place every finger twice. A `Started` for an id still down
+  (the platform lost the lift) ends the stale finger rather than leaving
+  it held for ever.
 - **The engine's map walks up and down by the stick** too:
   `move_up`/`move_down` bind `Touch(BottomLeft, Up/Down)`, as dodge's
   already did, so the platformer's ladders climb on a phone; the 3D
@@ -134,8 +160,10 @@ Rejected:
 - `input/binding/zone.rs` (core): the named zones at (599, 299),
   (600, 300), (−5, 700), (1300, −5) on 1200 × 600 are 86's; `Area(75, 55,
   20, 35)` holds (900, 330) and (1139, 539), not (1140, 400), (899, 400)
-  or (1000, 540), its size 700; five bad areas are invalid and hold
-  nothing; no screen, no zones.
+  or (1000, 540), its size 700; on every screen 1 to 2000 px wide, every
+  percent edge on a whole pixel puts that pixel in the right-hand area
+  and the one before in the left-hand one (53 % of 800 is pixel 424);
+  five bad areas are invalid and hold nothing; no screen, no zones.
 - `input/map/tests.rs`: an area reads and round-trips; widths and
   heights of 0 and an area 1 % past the right or bottom edge are
   `BadTouchArea`, also refused by `save` with nothing written; 75.5, −1
@@ -146,7 +174,18 @@ Rejected:
   held finger and a turn to portrait keep its owner and its push; a
   finger on a screen of no size drives nothing until one is set; tied
   sizes share; a driven finger is its zone's; a jump held 3 frames
-  through `HeldActions` is one finger, new only on the first.
+  through `HeldActions` is one finger, new only on the first; a raw
+  `Touch(Anywhere, Hold)` sees a tap beside a map with no touch and
+  beside one whose button has it, while the bound half still does not;
+  a driven stick reads 1.0 after the screen doubles mid-hold; jump, a
+  stick's left and its up held at once all read, and jump let go leaves
+  the diagonal at 1.0 each way; a driven stick reads 0 on a `TouchDrag`
+  of its zone over 4 frames of press, hold and lift.
+- `input/rebinding.rs`: assigning a stick to a look with a drag keeps
+  both; `app/headless/tests.rs`: a touch action pressed before the first
+  step reads 1.0 on the first frame; `app/game_input/tests.rs`: a window
+  `Resized` while a game view is the screen leaves it 800 × 550, and is
+  the screen standalone.
 - `input/touch/tests.rs`: a frame's move summed from where it began; a
   cancel lifts where the finger was; a reused id ends the stale finger;
   a resize places, then moves.
