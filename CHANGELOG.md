@@ -7,6 +7,22 @@ break the API.
 
 ## [Unreleased]
 
+## [0.5.1] — 2026-12-12
+
+0.5.1 pays the debt 0.5.0 left, stage by stage (164–172), with no new
+subsystem: CI's software GPU is trusted again (Mesa 26.3), a readback that
+fails is an error instead of a black picture, a lost GPU device stops the
+drawing and says so instead of panicking, a headless server builds a
+model's mesh colliders, the editor's game view is the playing game's
+screen (cursor, size and a live HUD), touch zones are rectangles a finger
+keeps for its life with a drag to look, both `cargo xtask new-game`
+templates jump and play on a phone, the courtyard plays by touch, and
+`new-game` refuses a name the workspace already uses. Some of it changes
+an API: each such entry under Changed starts with **Breaking** and says
+what to edit; scene files are unchanged (format version 2). Every stage is
+a row in the README's roadmap and a decision in `docs/decisions/`; stage
+172 played everything together before the release (decision 172).
+
 ### Added
 - **The public site plays `courtyard`**, the 3D sample, alone in the page
   beside `platformer`, `breakout` and `dodge`
@@ -35,8 +51,8 @@ break the API.
   debug symbols when a package carrying the driver's build ID is found
   (none was for the runner's build yet). Three soaks on Mesa 26.2.4 put
   lavapipe's corrupted frames at 7 of 90 runs by default and 1 of 90
-  with one rasterizer thread, so CI's courtyard frame step now sets
-  `LP_NUM_THREADS=1`, a mitigation of a driver fault (decision 164).
+  with one rasterizer thread; the cause, a Mesa fault fixed in 26.3, is
+  under Changed (decision 164).
 - **`fanalor_render::upload_buffer`** makes a buffer with its contents
   unmapped and writes them through the queue, padded to 4 bytes; it
   replaces `create_buffer_init`, which a workspace `clippy.toml` now
@@ -186,6 +202,12 @@ break the API.
   or a finger's drag)".
 
 ### Fixed
+- **The bones sample's knees bend.** Its walk clip keyed the shins as
+  `shin_l` and `shin_r`, but a track names its entity by the path from
+  the player and each shin hangs under its thigh, so the knees never
+  moved and the player warned "nothing to animate" once; the tracks are
+  `thigh_l/shin_l` and `thigh_r/shin_r` (stage 172's pass, decision
+  172).
 - **A touch starts the sound in a browser.** The web player spent its
   one ask on a touch's first contact, which the HTML standard (and
   Safari) does not count as activating the page, and ignored the lift
@@ -1063,7 +1085,8 @@ ship a game with. The README's roadmap lists every stage; in short:
 - A user guide (`docs/guide/`), checked by CI; three sample games:
   `platformer`, `breakout` and `dodge`; every public item documented.
 
-[Unreleased]: https://github.com/Fanalor-Labs/Fanalor-Engine/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Fanalor-Labs/Fanalor-Engine/compare/v0.5.1...HEAD
+[0.5.1]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.1
 [0.5.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.0
 [0.4.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0
 [0.3.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.3.0
