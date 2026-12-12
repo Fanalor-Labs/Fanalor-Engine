@@ -180,7 +180,9 @@ break the API.
   finger whose lift was lost is ended when its id goes down again rather
   than held for ever; a cancelled finger ends where it last was, not at
   the cancel's position; a screen resized or turned under a finger is
-  not read as a stick push or a drag.
+  not read as a stick push or a drag; an action held through a touch
+  binding (`HeldActions`, the bridge) puts one finger down once instead
+  of one more each frame.
 - **An authored HUD shows its rest colours while editing**: a button no
   update has faced draws its `Normal` face, not its bare white sprite;
   the component is not written.

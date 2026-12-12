@@ -41,7 +41,9 @@ look half also look. Mirrors *Mouse look is a rate beside the stick*
   so a zone the map does not bind sees no finger a smaller bound one
   has; before its first update a finger is read by containment alone. A
   finger `drive_action` puts down (the bridge, a headless hold) is given
-  to the zone it drives, whatever smaller zone holds that zone's middle.
+  to the zone it drives, whatever smaller zone holds that zone's middle,
+  and is put down once and held, where it used to go down again every
+  frame it was held (one more finger with the same id each time).
 - **`Binding::TouchDrag { zone, axis, direction, scale }`**
   (`input/drag.rs`), the twin of `MouseMotion`: a rate in a stick's unit,
   past no dead zone, uncapped, Y positive up, one *control* whatever its
@@ -143,7 +145,8 @@ Rejected:
   stick, one beside it reads 1.0; a reload adding a smaller zone under a
   held finger and a turn to portrait keep its owner and its push; a
   finger on a screen of no size drives nothing until one is set; tied
-  sizes share; a driven finger is its zone's.
+  sizes share; a driven finger is its zone's; a jump held 3 frames
+  through `HeldActions` is one finger, new only on the first.
 - `input/touch/tests.rs`: a frame's move summed from where it began; a
   cancel lifts where the finger was; a reused id ends the stale finger;
   a resize places, then moves.
