@@ -2,7 +2,8 @@
 // edits this file, not the code: a new spot that names the current
 // release, a page that keeps history, a stage done without a decision.
 //
-// Paths are from the repository's root; the last part of one may hold `*`.
+// Paths are from the repository's root; any part of one may hold `*`
+// (`website/*/*.html`: every language's pages).
 // A spot's `text` is one line around `{version}`. `names`:
 //   Release - every occurrence names the release (0.5.1; for X.Y.0, X.Y too)
 //   Series  - every occurrence names the release or its minor line (0.5)
@@ -19,7 +20,7 @@
         (
             section: Website,
             name: "footer",
-            files: ["website/*.html", "website/es/*.html"],
+            files: ["website/*.html", "website/*/*.html"],
             except: ["website/og.html"],
             text: "Fanalor Engine {version} · MIT",
             names: Release,
@@ -28,7 +29,7 @@
         (
             section: Website,
             name: "structured data's version",
-            files: ["website/index.html", "website/es/index.html"],
+            files: ["website/index.html", "website/*/index.html"],
             text: "\"version\": \"{version}\"",
             names: Release,
         ),
@@ -95,7 +96,7 @@
         (
             section: Website,
             name: "changelog entry",
-            files: ["website/changelog.html", "website/es/changelog.html"],
+            files: ["website/changelog.html", "website/*/changelog.html"],
             text: "<h2><a href=\"https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v{version}\">",
             names: Listed,
         ),
@@ -176,13 +177,42 @@
         ),
     ],
 
+    // Every release the changelog lists before this one is stale on these
+    // pages, and its minor line once the release is in another: but on
+    // the history pages, and in the allowed places, which hold
+    // version-shaped numbers that are not the current release's.
     stale: (
-        files: ["website/*.html", "website/es/*.html"],
+        files: ["website/*.html", "website/*/*.html"],
         historical: [
             "website/changelog.html",
-            "website/es/changelog.html",
+            "website/*/changelog.html",
             "website/roadmap.html",
-            "website/es/roadmap.html",
+            "website/*/roadmap.html",
+        ],
+        allowed: [
+            // CSS: `rgba(…, 0.05)`, `0.5em`.
+            Passage(files: ["website/*.html", "website/*/*.html"], from: "<style", to: "</style>"),
+            Passage(files: ["website/*.html", "website/*/*.html"], from: " style=\"", to: "\""),
+            // The home page's changelog and roadmap cards list past
+            // releases by design; their words are the release's to write
+            // (docs/RELEASE.md), and the changelog card's first version is
+            // a spot.
+            Passage(
+                files: ["website/index.html", "website/*/index.html"],
+                from: "<a href=\"changelog.html\">",
+                to: "</a>",
+            ),
+            Passage(
+                files: ["website/index.html", "website/*/index.html"],
+                from: "<a href=\"roadmap.html\">",
+                to: "</a>",
+            ),
+            // The libraries the contributing page names, by their own
+            // versions.
+            Mention(files: ["website/contribute.html", "website/*/contribute.html"], text: "winit {version}"),
+            Mention(files: ["website/contribute.html", "website/*/contribute.html"], text: "egui {version}"),
+            Mention(files: ["website/contribute.html", "website/*/contribute.html"], text: "cpal {version}"),
+            Mention(files: ["website/contribute.html", "website/*/contribute.html"], text: "symphonia {version}"),
         ],
     ),
 

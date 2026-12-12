@@ -14,7 +14,7 @@ const RULES: &str = r#"(
     breaking_marker: "- **Breaking",
     breaking_notice: ["breaks API"],
     spots: [
-        (section: Website, name: "footer", files: ["website/*.html", "website/es/*.html"],
+        (section: Website, name: "footer", files: ["website/*.html", "website/*/*.html"],
          except: ["website/og.html"], text: "Engine {version} · MIT", names: Release),
         (section: Website, name: "features heading", files: ["website/index.html"],
          text: "What you get in {version}</h2>", names: Series),
@@ -24,8 +24,14 @@ const RULES: &str = r#"(
          text: "> **Status: {version} ", names: Release),
     ],
     stale: (
-        files: ["website/*.html", "website/es/*.html"],
-        historical: ["website/changelog.html", "website/es/changelog.html"],
+        files: ["website/*.html", "website/*/*.html"],
+        historical: ["website/changelog.html", "website/*/changelog.html"],
+        allowed: [
+            Passage(files: ["website/*.html", "website/*/*.html"], from: "<style", to: "</style>"),
+            Passage(files: ["website/*.html", "website/*/*.html"], from: " style=\"", to: "\""),
+            Passage(files: ["website/index.html"], from: "<a href=\"changelog.html\">", to: "</a>"),
+            Mention(files: ["website/*/index.html"], text: "symphonia {version}"),
+        ],
     ),
     mirrors: [(original: "website", translation: "website/es", extension: ".html",
                except: ["og.html"])],
@@ -97,7 +103,8 @@ const FILES: &[(&str, &str)] = &[
     ("README.md", README),
     (
         "website/index.html",
-        "<h2>What you get in 0.5</h2>\n<p>Engine 0.5.1 · MIT</p>\n",
+        "<h2>What you get in 0.5</h2>\n<a href=\"changelog.html\">\n\
+         <p>What 0.5.1, 0.5, 0.4 shipped</p>\n</a>\n<p>Engine 0.5.1 · MIT</p>\n",
     ),
     (
         "website/changelog.html",

@@ -23,15 +23,15 @@ fn a_ready_changelog_passes() {
 }
 
 #[test]
-fn the_previous_release_is_the_next_heading_down() {
+fn every_older_release_is_listed_newest_first() {
     let text = std::fs::read_to_string(Fake::create().repo().path("CHANGELOG.md")).expect("r");
-    assert_eq!(previous(&text, &v("0.5.1")), Some(v("0.5.0")));
+    assert_eq!(older(&text, &v("0.5.1")), [v("0.5.0")]);
     assert_eq!(
-        previous(&text, &v("0.6.0")),
-        Some(v("0.5.1")),
+        older(&text, &v("0.6.0")),
+        [v("0.5.1"), v("0.5.0")],
         "not yet written"
     );
-    assert_eq!(previous(&text, &v("0.5.0")), None);
+    assert!(older(&text, &v("0.5.0")).is_empty(), "the first release");
 }
 
 #[test]

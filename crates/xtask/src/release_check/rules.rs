@@ -54,7 +54,7 @@ pub struct Spot {
     pub section: Section,
     /// What it is, for the report: "footer".
     pub name: String,
-    /// Paths, the last part of each may hold `*`.
+    /// Paths, any part of each may hold `*`.
     pub files: Vec<String>,
     /// Paths `files` matches that do not hold it.
     #[serde(default)]
@@ -68,17 +68,7 @@ pub struct Spot {
 impl Spot {
     /// The text before and after `{version}`.
     pub fn split(&self) -> Result<(&str, &str), String> {
-        let (before, after) = self
-            .text
-            .split_once(VERSION)
-            .ok_or_else(|| format!("spot `{}`: its text has no {VERSION}", self.name))?;
-        if after.contains(VERSION) || (before.is_empty() && after.is_empty()) {
-            return Err(format!(
-                "spot `{}`: its text needs {VERSION} once and words around it",
-                self.name
-            ));
-        }
-        Ok((before, after))
+        around_version(&format!("spot {}", self.name), &self.text)
     }
 
     /// The files it is checked in, sorted.
@@ -110,15 +100,68 @@ pub enum Names {
     Listed,
 }
 
-/// The previous release's version is stale in `files` but `historical`.
+/// Every older release's version is stale in `files` but the
+/// `historical` pages and the `allowed` places.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Stale {
-    /// Paths, the last part of each may hold `*`.
+    /// Paths, any part of each may hold `*`.
     pub files: Vec<String>,
     /// Pages whose subject is history (changelog, roadmap): older versions
-    /// are their content.
+    /// are their content. Paths, any part of each may hold `*`.
     pub historical: Vec<String>,
+    /// Places in the other pages where a version-shaped token is not the
+    /// current release's: CSS, a card listing past releases, a library's
+    /// version.
+    #[serde(default)]
+    pub allowed: Vec<Allowed>,
+}
+
+/// A place the stale scan leaves alone.
+#[derive(Debug, Deserialize)]
+pub enum Allowed {
+    /// Everything from `from` to the next `to`, across lines: a `<style>`
+    /// block, a card listing past releases.
+    Passage {
+        /// Paths, any part of each may hold `*`.
+        files: Vec<String>,
+        /// Where it starts.
+        from: String,
+        /// Where it ends, after `from`; the file's end when not found.
+        to: String,
+    },
+    /// The version in `text`, around `{version}` as a spot's is: a
+    /// library's, `symphonia {version}`.
+    Mention {
+        /// Paths, any part of each may hold `*`.
+        files: Vec<String>,
+        /// The text around the version.
+        text: String,
+    },
+}
+
+impl Allowed {
+    /// The files it applies in.
+    pub fn files(&self) -> &[String] {
+        match self {
+            Allowed::Passage { files, .. } | Allowed::Mention { files, .. } => files,
+        }
+    }
+}
+
+/// `text`'s words before and after its one `{version}`; `name` says whose
+/// in an error. Text before it is needed, or a version would be found
+/// inside a longer number (`0.5.1` in `10.5.1`).
+pub fn around_version<'a>(name: &str, text: &'a str) -> Result<(&'a str, &'a str), String> {
+    let (before, after) = text
+        .split_once(VERSION)
+        .ok_or_else(|| format!("`{name}`: its text has no {VERSION}"))?;
+    if after.contains(VERSION) || before.is_empty() {
+        return Err(format!(
+            "`{name}`: its text needs {VERSION} once, with words before it"
+        ));
+    }
+    Ok((before, after))
 }
 
 /// A site in one language and its translation in a folder of its own: the
@@ -159,6 +202,11 @@ impl Rules {
         for spot in &rules.spots {
             spot.split()?;
         }
+        for allowed in &rules.stale.allowed {
+            if let Allowed::Mention { text, .. } = allowed {
+                around_version("allowed mention", text)?;
+            }
+        }
         Ok(rules)
     }
 }
@@ -190,6 +238,10 @@ mod tests {
         assert_eq!(spot("v{version} ·").split(), Ok(("v", " ·")));
         assert!(spot("no version").split().is_err());
         assert!(spot("{version}").split().is_err());
+        assert!(
+            spot("{version} · MIT").split().is_err(),
+            "nothing before it"
+        );
         assert!(spot("{version} and {version}").split().is_err());
     }
 }

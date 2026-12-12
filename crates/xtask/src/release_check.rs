@@ -71,21 +71,17 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
     let rules = Rules::read(&repo)?;
     let package = cargo_version::workspace_package(&repo)?;
     let release = asked.unwrap_or_else(|| package.version.clone());
-    let changelog = repo.read(&rules.changelog).unwrap_or_default();
-    let previous = changelog::previous(&changelog, &release);
-    println!(
-        "release-check {release} (previous release {}; rules in {RULES_FILE})",
-        previous
-            .as_ref()
-            .map_or("none".to_owned(), Version::to_string)
-    );
-    let findings = check(
-        &repo,
-        &rules,
-        &release,
-        previous.as_ref(),
-        &package.repository,
-    );
+    // Unreadable, the changelog fails its own items; the stale scan says
+    // it cannot tell what is stale.
+    let older = repo
+        .read(&rules.changelog)
+        .map(|text| changelog::older(&text, &release));
+    let previous = match &older {
+        Ok(older) => older.first().map_or("none".to_owned(), Version::to_string),
+        Err(_) => "unknown".to_owned(),
+    };
+    println!("release-check {release} (previous release {previous}; rules in {RULES_FILE})");
+    let findings = check(&repo, &rules, &release, &older, &package.repository);
     print!("{}", finding::report(&findings));
     let failed = findings.iter().filter(|f| !f.pass).count();
     if failed == 0 {
@@ -96,12 +92,13 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
     }
 }
 
-/// Every item, in report order within each section.
+/// Every item, in report order within each section. `older` is every
+/// release the changelog lists before this one, or why it cannot be read.
 fn check(
     repo: &Repo,
     rules: &Rules,
     release: &Version,
-    previous: Option<&Version>,
+    older: &Result<Vec<Version>, String>,
     repository: &str,
 ) -> Vec<Finding> {
     let mut findings = cargo_version::check(repo, release);
@@ -109,12 +106,12 @@ fn check(
     for spot in &rules.spots {
         findings.extend(spots::check(repo, spot, release));
     }
-    findings.extend(match previous {
-        Some(previous) => stale::check(repo, &rules.stale, release, previous),
-        None => vec![Finding::pass(
+    findings.extend(match older {
+        Ok(older) => stale::check(repo, &rules.stale, &rules.spots, release, older),
+        Err(error) => vec![Finding::fail(
             Section::Website,
             None,
-            "no previous release in the changelog to go stale",
+            format!("cannot tell the previous release: {error}"),
         )],
     });
     for mirror in &rules.mirrors {
@@ -150,12 +147,11 @@ mod tests {
     }
 
     fn failures(fake: &Fake, release: &str) -> Vec<Finding> {
-        let previous = v("0.5.0");
         check(
             &fake.repo(),
             &rules(),
             &v(release),
-            Some(&previous),
+            &Ok(vec![v("0.5.0")]),
             "https://example.com/engine",
         )
         .into_iter()
@@ -210,7 +206,7 @@ mod tests {
             .collect();
         assert_eq!(
             at,
-            ["website/es/changelog.html:1", "website/index.html:2"],
+            ["website/es/changelog.html:1", "website/index.html:5"],
             "{found:#?}"
         );
     }
@@ -230,5 +226,30 @@ mod tests {
                 "nothing failed in {section}: {found:#?}"
             );
         }
+    }
+
+    #[test]
+    fn an_unreadable_changelog_fails_the_stale_scan_too() {
+        let fake = ready();
+        fake.remove("CHANGELOG.md");
+        let error = Err("cannot read CHANGELOG.md: gone".to_owned());
+        let found = check(
+            &fake.repo(),
+            &rules(),
+            &v("0.5.1"),
+            &error,
+            "https://example.com/engine",
+        );
+        let website: Vec<&Finding> = found
+            .iter()
+            .filter(|f| !f.pass && f.section == Section::Website)
+            .collect();
+        assert_eq!(website.len(), 1, "{found:#?}");
+        assert!(website[0]
+            .message
+            .starts_with("cannot tell the previous release: "));
+        assert!(found
+            .iter()
+            .any(|f| !f.pass && f.section == Section::Changelog));
     }
 }

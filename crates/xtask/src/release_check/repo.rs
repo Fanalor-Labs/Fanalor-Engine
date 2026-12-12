@@ -55,25 +55,74 @@ impl Repo {
         names
     }
 
-    /// The files `pattern` names, sorted: a path whose last part may hold
-    /// `*` (any run of characters), as `website/es/*.html`; a path with
-    /// none names itself, when it is a file.
-    pub fn glob(&self, pattern: &str) -> Vec<String> {
-        let (dir, name) = match pattern.rsplit_once('/') {
-            Some((dir, name)) => (dir, name),
-            None => ("", pattern),
+    /// The names of the folders directly in folder `dir`, sorted, hidden
+    /// ones (a leading `.`) left out; none when it is not a folder.
+    pub fn dirs_in(&self, dir: &str) -> Vec<String> {
+        let Ok(entries) = std::fs::read_dir(self.path(dir)) else {
+            return Vec::new();
         };
-        if !name.contains('*') {
-            return if self.is_file(pattern) {
-                vec![pattern.to_owned()]
-            } else {
-                Vec::new()
-            };
+        let mut names: Vec<String> = entries
+            .flatten()
+            .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+            .filter_map(|entry| entry.file_name().to_str().map(str::to_owned))
+            .filter(|name| !name.starts_with('.'))
+            .collect();
+        names.sort();
+        names
+    }
+
+    /// The files `pattern` names, sorted: a path any part of which may hold
+    /// `*` (any run of characters), as `website/*/*.html` for every
+    /// language's pages; a path with none names itself, when it is a file.
+    pub fn glob(&self, pattern: &str) -> Vec<String> {
+        let mut found = self.matching(pattern, false);
+        found.sort();
+        found
+    }
+
+    /// The folders `pattern` names, sorted, as [`glob`](Self::glob) does
+    /// files: `crates/*` for every member of a workspace.
+    pub fn glob_dirs(&self, pattern: &str) -> Vec<String> {
+        let mut found = self.matching(pattern, true);
+        found.sort();
+        found
+    }
+
+    fn matching(&self, pattern: &str, dirs: bool) -> Vec<String> {
+        let mut bases = vec![String::new()];
+        let parts: Vec<&str> = pattern.split('/').collect();
+        for (index, part) in parts.iter().enumerate() {
+            let last = index + 1 == parts.len();
+            let mut next = Vec::new();
+            for base in &bases {
+                if !part.contains('*') {
+                    next.push(join(base, part));
+                    continue;
+                }
+                let listed = if dirs || !last {
+                    self.dirs_in(if base.is_empty() { "." } else { base })
+                } else {
+                    self.files_in(if base.is_empty() { "." } else { base })
+                };
+                next.extend(
+                    listed
+                        .into_iter()
+                        .filter(|name| wildcard(part, name))
+                        .map(|name| join(base, &name)),
+                );
+            }
+            bases = next;
         }
-        self.files_in(if dir.is_empty() { "." } else { dir })
+        bases
             .into_iter()
-            .filter(|file| wildcard(name, file))
-            .map(|file| join(dir, &file))
+            .filter(|path| {
+                let path = self.path(path);
+                if dirs {
+                    path.is_dir()
+                } else {
+                    path.is_file()
+                }
+            })
             .collect()
     }
 }
@@ -128,6 +177,12 @@ mod tests {
         assert_eq!(repo.glob("site/c.css"), ["site/c.css"]);
         assert!(repo.glob("site/d.css").is_empty());
         assert!(repo.glob("nowhere/*.html").is_empty());
+        assert_eq!(
+            repo.glob("site/*/*.html"),
+            ["site/es/a.html"],
+            "every language"
+        );
+        assert_eq!(repo.glob_dirs("site/*"), ["site/es"]);
         assert_eq!(
             repo.read("site/a.html").expect("read"),
             "x",

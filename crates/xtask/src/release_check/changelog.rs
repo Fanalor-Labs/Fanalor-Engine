@@ -34,17 +34,17 @@ pub fn headings(text: &str) -> Vec<Heading> {
         .collect()
 }
 
-/// The release the changelog lists before `release`: the next heading
-/// below it, or, when it has none yet, the newest older one.
-pub fn previous(text: &str, release: &Version) -> Option<Version> {
-    let versions: Vec<Version> = headings(text)
+/// Every release the changelog lists that is older than `release`, newest
+/// first: the first is the previous release.
+pub fn older(text: &str, release: &Version) -> Vec<Version> {
+    let mut versions: Vec<Version> = headings(text)
         .iter()
         .filter_map(|heading| Version::parse(&heading.name).ok())
+        .filter(|version| version < release)
         .collect();
-    match versions.iter().position(|version| version == release) {
-        Some(at) => versions.get(at + 1).cloned(),
-        None => versions.into_iter().filter(|v| v < release).max(),
-    }
+    versions.sort_by(|a, b| b.cmp(a));
+    versions.dedup();
+    versions
 }
 
 /// Whether `date` is `YYYY-MM-DD` with a month and a day that can be.
