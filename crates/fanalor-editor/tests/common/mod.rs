@@ -55,6 +55,11 @@ pub struct Editor {
 }
 
 impl Editor {
+    /// The editor process's id: what finds its window on the display.
+    pub fn pid(&self) -> u32 {
+        self.child.id()
+    }
+
     /// What the editor has logged so far, for a failure to show.
     pub fn log(&self) -> String {
         std::fs::read_to_string(&self.log).unwrap_or_else(|e| format!("(no log: {e})"))

@@ -84,7 +84,13 @@ impl Shot {
         let screen = Vec2::new(self.width as f32, self.height as f32);
         let ui_layout = UiLayout::from_world(&self.world, screen);
         let sheets = Sheets::new(&atlases, &textures).with_fonts(&self.fonts);
-        let batch = ui::mesh::batch(&self.world, sheets, &ui_layout, 1.0);
+        let batch = ui::mesh::batch(
+            &self.world,
+            sheets,
+            &ui_layout,
+            1.0,
+            &ui::UiControls::default(),
+        );
         Some(render(
             &device,
             &queue,

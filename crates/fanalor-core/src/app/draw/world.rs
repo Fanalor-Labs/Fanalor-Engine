@@ -36,6 +36,8 @@ pub(in crate::app) struct WorldDraw<'a> {
     pub elapsed: f64,
     /// Physical pixels per point, for text and the HUD.
     pub scale: f32,
+    /// The HUD's controls, whose faces its buttons wear.
+    pub controls: &'a fanalor_scene::UiControls,
 }
 
 impl WorldDraw<'_> {
@@ -86,9 +88,9 @@ impl WorldDraw<'_> {
         let hud = ui_batch(
             self.world,
             sheets,
-            target.width(),
-            target.height(),
+            (target.width(), target.height()),
             self.scale,
+            self.controls,
         );
         let hud_mesh = hud.upload(&device, &queue);
         let hud_draws = mesh_draws(&hud, self.textures, &white);

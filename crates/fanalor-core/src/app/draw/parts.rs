@@ -31,13 +31,14 @@ pub(super) fn ui_scale(window: Option<&winit::window::Window>) -> f32 {
 /// The screen-space batch for a target `width` × `height` physical pixels.
 ///
 /// Laid out in points — the size divided by `scale` — so a HUD authored at
-/// 16 points in from the corner is 16 points in on any display.
+/// 16 points in from the corner is 16 points in on any display. A button
+/// wears the face `controls` last wrote, or its face at rest.
 pub(super) fn ui_batch(
     world: &World,
     sheets: Sheets<'_>,
-    width: u32,
-    height: u32,
+    (width, height): (u32, u32),
     scale: f32,
+    controls: &fanalor_scene::UiControls,
 ) -> SpriteBatch {
     let scale = if scale.is_finite() && scale > 0.0 {
         scale
@@ -46,7 +47,7 @@ pub(super) fn ui_batch(
     };
     let screen = fanalor_render::glam::Vec2::new(width as f32, height as f32) / scale;
     let layout = UiLayout::from_world(world, screen);
-    ui::mesh::batch(world, sheets, &layout, scale)
+    ui::mesh::batch(world, sheets, &layout, scale, controls)
 }
 
 /// Turns a batch's texture-run ranges into the renderer's draw list.

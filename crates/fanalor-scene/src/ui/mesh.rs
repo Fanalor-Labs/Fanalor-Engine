@@ -1,12 +1,16 @@
 //! Screen-space elements as quads in the target's pixels.
 
+use std::borrow::Cow;
+
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Mat3, Vec2};
 
+use super::button::{State, UiButton};
 use super::layout::UiLayout;
 use super::rect::Rect;
 use super::slice::{Image, UiSlice};
-use super::UiRect;
+use super::toggle::UiToggle;
+use super::{UiControls, UiRect};
 use crate::batch::SpriteBatch;
 use crate::sprite::quad::{quad, texels};
 use crate::sprite::sheets::Sheets;
@@ -34,7 +38,17 @@ enum Element<'a> {
 /// window's scale factor — so a HUD keeps its size on a high-density
 /// display. An entity carrying both draws its sprite under its text, as a
 /// button's face and label would.
-pub fn batch(world: &World, sheets: Sheets<'_>, layout: &UiLayout, scale: f32) -> SpriteBatch {
+///
+/// A button draws the face `controls` last wrote into its sprite; one they
+/// have not — a HUD being authored, which no update runs — draws its face
+/// at rest ([`State::Normal`]), its sprite left as it is.
+pub fn batch(
+    world: &World,
+    sheets: Sheets<'_>,
+    layout: &UiLayout,
+    scale: f32,
+    controls: &UiControls,
+) -> SpriteBatch {
     let mut elements: Vec<(ElementKey, Entity, Element<'_>)> = Vec::new();
     for (entity, _) in world.query::<UiRect>() {
         if let Some(sprite) = world.get::<Sprite2D>(entity) {
@@ -70,7 +84,8 @@ pub fn batch(world: &World, sheets: Sheets<'_>, layout: &UiLayout, scale: f32) -
         };
         match element {
             Element::Sprite(sprite, slice) => {
-                push_sprite(target, rect, sprite, slice, sheets, scale)
+                let sprite = face(world, entity, sprite, controls);
+                push_sprite(target, rect, &sprite, slice, sheets, scale);
             }
             Element::Text(text) => match world.get::<super::UiTextField>(entity) {
                 Some(field) => field::push(target, rect, text, field, sheets, scale),
@@ -81,6 +96,24 @@ pub fn batch(world: &World, sheets: Sheets<'_>, layout: &UiLayout, scale: f32) -
     // Over everything, unmasked: open lists, then tooltips.
     overlay::push(&mut batch, world, sheets, layout, scale);
     batch
+}
+
+/// What `entity`'s sprite draws as: as it is, unless it is a button whose
+/// face `controls` have not written — then a copy wearing its face at rest.
+fn face<'a>(
+    world: &World,
+    entity: Entity,
+    sprite: &'a Sprite2D,
+    controls: &UiControls,
+) -> Cow<'a, Sprite2D> {
+    match world.get::<UiButton>(entity) {
+        Some(button) if !controls.wrote_face(entity) => {
+            let mut rest = sprite.clone();
+            button.show(State::Normal, world.get::<UiToggle>(entity), &mut rest);
+            Cow::Owned(rest)
+        }
+        _ => Cow::Borrowed(sprite),
+    }
 }
 
 /// Where quads go: the batch, cut to the element's mask.

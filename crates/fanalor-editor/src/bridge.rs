@@ -13,6 +13,7 @@ mod atlas;
 mod comforts;
 mod drag3d;
 mod edits;
+mod game_view;
 mod instantiate;
 mod prefab_mode;
 mod read;
@@ -258,6 +259,7 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             target,
             projection,
         } => view3d::camera(editor, frame, *position, *target, projection.as_deref()),
+        Command::GameView { show } => Ok(game_view::apply(editor, frame, *show)),
         Command::Screenshot => picture(&frame.capture_viewport().map_err(|e| e.to_string())?),
         Command::CameraInset => {
             let shot = frame.capture_view_3d_inset().ok_or_else(|| {

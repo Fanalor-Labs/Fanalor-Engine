@@ -37,7 +37,10 @@ impl Input {
         self.buttons_released.contains(&button)
     }
 
-    /// Cursor position in physical pixels, origin at the window's top-left.
+    /// Cursor position in physical pixels, origin at the top-left of the
+    /// game's screen ([`screen`](Self::screen)): the window, or in the
+    /// editor the game view while it plays — where, off the view or with
+    /// no game view shown, it reads [`CURSOR_OUTSIDE`](super::CURSOR_OUTSIDE).
     pub fn cursor_position(&self) -> Vec2 {
         self.cursor
     }

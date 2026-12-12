@@ -191,7 +191,9 @@ second click locking again — on WebGPU and WebGL2, in CI.
   the window's pixels, not the view's. A game that aims at the cursor,
   or clicks on what is under it, does not work there; mouse look, which
   reads raw motion, does. It needs the position mapped into the game
-  view's frame.
+  view's frame. *Done in stage 167*: while the game plays, the game view
+  is its screen and the cursor is read in the view's pixels
+  (docs/decisions/167-the-editors-game-view-is-the-games-screen.md).
 - The options screen has no sensitivity slider or invert-look toggle
   (the API — `assign` with a new scale or direction — is there).
 - Mouse look in a sample game: `games/courtyard` (161) is the first.

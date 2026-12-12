@@ -9,7 +9,9 @@ mod cursor;
 mod device_lost;
 pub(crate) mod draw;
 mod framing;
+mod game_input;
 mod game_pointer;
+mod game_screen;
 mod gamepads;
 mod gpu_particles;
 mod handler;
@@ -284,8 +286,9 @@ pub struct App {
     window_requests: window_requests::WindowRequests,
     /// The window as the game's ticks see it, and what they asked of it.
     game_window: crate::window::GameWindow,
-    /// The editor's game view, where the mouse's buttons and wheel are the
-    /// playing game's though egui takes them; see `app/game_pointer.rs`.
+    /// The editor's game view: the playing game's screen, where the mouse's
+    /// buttons and wheel are the game's though egui takes them; see
+    /// `app/game_pointer.rs` and `app/game_screen.rs`.
     game_pointer: game_pointer::GamePointer,
     /// The renderer a browser is still building, and the page's gesture;
     /// see `app/web.rs`.

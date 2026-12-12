@@ -57,6 +57,34 @@ fn a_press_and_release_over_a_button_clicks_it() {
 }
 
 #[test]
+fn an_idle_frame_ends_the_click_and_lets_go_of_the_press() {
+    let mut world = World::new();
+    let ok = button(&mut world, Vec2::new(10.0, 10.0));
+    let mut state = UiControls::default();
+    click(&mut world, &mut state, 50.0, 30.0);
+    state.idle();
+    assert!(!state.clicked(ok), "the click was the last frame's");
+    assert!(!state.hovered(ok));
+    assert_eq!(state.focused(), Some(ok), "the focus is kept");
+    assert!(state.wrote_face(ok), "and the face written");
+    // Pressed, then idle: the release when they run again is no click.
+    let down = Pointer {
+        position: at(50.0, 30.0),
+        went_down: true,
+        ..Pointer::default()
+    };
+    frame(&mut world, &mut state, down, Navigation::default());
+    state.idle();
+    let up = Pointer {
+        position: at(50.0, 30.0),
+        went_up: true,
+        ..Pointer::default()
+    };
+    frame(&mut world, &mut state, up, Navigation::default());
+    assert!(!state.clicked(ok));
+}
+
+#[test]
 fn the_click_lasts_one_frame() {
     let mut world = World::new();
     let ok = button(&mut world, Vec2::new(10.0, 10.0));

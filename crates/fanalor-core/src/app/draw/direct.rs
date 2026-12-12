@@ -72,6 +72,7 @@ impl App {
                     material_bank: &mut self.material_bank,
                     pool: &mut self.camera_pool,
                     elapsed: self.elapsed,
+                    controls: &self.ui_controls,
                 },
                 world3d: &mut self.world3d,
                 root: &root,
@@ -104,9 +105,17 @@ impl App {
                 material_bank: &mut self.material_bank,
                 pool: &mut self.camera_pool,
                 elapsed: self.elapsed,
+                controls: &self.ui_controls,
             }
             .draw(&frame_shots, screen);
-            let hud = shots::hud(&self.world, atlases, textures, fonts, screen, scale);
+            let hud = shots::hud(
+                (&self.world, &self.ui_controls),
+                atlases,
+                textures,
+                fonts,
+                screen,
+                scale,
+            );
             let hud_mesh = hud.upload(renderer.context().device(), renderer.context().queue());
             let white = renderer.white_bind_group().clone();
             let hud_draws = mesh_draws(&hud, textures, &white);
@@ -163,7 +172,13 @@ impl App {
         );
 
         let config = renderer.context().config();
-        let hud = ui_batch(&self.world, sheets, config.width, config.height, scale);
+        let hud = ui_batch(
+            &self.world,
+            sheets,
+            (config.width, config.height),
+            scale,
+            &self.ui_controls,
+        );
         let hud_mesh = hud.upload(renderer.context().device(), renderer.context().queue());
         let hud_draws = mesh_draws(&hud, textures, &white);
         let layer = Layer {

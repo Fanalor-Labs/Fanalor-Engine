@@ -29,6 +29,9 @@ impl App {
         let delta = self.clock.tick();
         self.elapsed += delta.as_secs_f64();
         self.advance(delta.as_secs_f32());
+        // The game view this frame's update read its screen from; the UI
+        // frame drawn next names it again, or the game has none.
+        self.game_pointer.forget();
         self.reload_changed_assets();
     }
 
@@ -51,16 +54,9 @@ impl App {
         // Once per frame, before anything reads an action: the fixed tick
         // below sees the same actions as the per-frame one.
         let input = fanalor_profile::scope("input");
-        // The size touch zones divide, before the actions read them.
-        if let Some(window) = self.window.as_ref() {
-            let size = window.inner_size();
-            self.input.set_screen(fanalor_render::glam::Vec2::new(
-                size.width as f32,
-                size.height as f32,
-            ));
-        } else if let Some(screen) = self.headless_screen {
-            self.input.set_screen(screen);
-        }
+        // The game's screen — what touch zones divide and the cursor is
+        // read on — before the actions read them.
+        self.set_game_screen();
         // What turns the frame's mouse motion into a look action's rate.
         self.input.set_frame_seconds(delta);
         self.input.update_actions(&self.actions);

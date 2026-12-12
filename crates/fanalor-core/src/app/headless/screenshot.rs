@@ -101,6 +101,7 @@ impl Headless {
                     material_bank: &mut app.material_bank,
                     pool: &mut app.camera_pool,
                     elapsed: app.elapsed,
+                    controls: &app.ui_controls,
                 },
                 world3d: &mut app.world3d,
                 root: &root,
@@ -133,9 +134,17 @@ impl Headless {
                 material_bank: &mut app.material_bank,
                 pool: &mut app.camera_pool,
                 elapsed: app.elapsed,
+                controls: &app.ui_controls,
             }
             .draw(&frame_shots, (width, height));
-            let hud = shots::hud(&app.world, atlases, textures, fonts, (width, height), 1.0);
+            let hud = shots::hud(
+                (&app.world, &app.ui_controls),
+                atlases,
+                textures,
+                fonts,
+                (width, height),
+                1.0,
+            );
             let hud_mesh = hud.upload(&device, &queue);
             let white = renderer.white_bind_group().clone();
             let hud_draws = hud_draws(&hud, textures, &white);
@@ -173,6 +182,7 @@ impl Headless {
             material_bank: &mut app.material_bank,
             elapsed: app.elapsed,
             scale: 1.0,
+            controls: &app.ui_controls,
         }
         .into_targets(target, graded);
         let rgba = fanalor_render::read_rgba8(renderer.context(), graded.texture(), width, height)?;

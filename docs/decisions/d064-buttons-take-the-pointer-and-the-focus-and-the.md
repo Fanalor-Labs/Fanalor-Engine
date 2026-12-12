@@ -24,6 +24,8 @@ geometric focus neighbours, on this engine's pieces.
   button's edges, laid out on the window in points — so `tick.ui.clicked(e)`
   is this frame's. `tick.ui.focus(e)` moves the focus. Only in a window with
   no editor around it: in the editor the HUD is being authored, and clicking
-  it selects rather than presses.
+  it selects rather than presses. *Stage 167*: in the editor the controls
+  run on the game view while the game plays there, and nowhere else
+  (docs/decisions/167-the-editors-game-view-is-the-games-screen.md).
 - Inspector section, *Scene ▸ Spawn HUD button* (button and label in one undo
   entry), and a "Save" button on the platformer's HUD.
