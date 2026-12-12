@@ -53,17 +53,20 @@ impl CollisionEvent2D {
     }
 }
 
-/// The pairs that were overlapping when the last step ended.
+/// The pairs touching — overlapping, or solid and within
+/// `SolverParams::touching_distance` — as of the last step's start, when its
+/// collide found them.
 ///
 /// Kept so the next step can diff against it: what is new began, what is
 /// missing ended. A despawned entity needs no special case — it stops being a
 /// candidate, so its pairs go missing and end like any other.
 ///
 /// A sorted list rather than a hash map so the events come out in a fixed
-/// order, and rather than a tree because each step replaces it whole: a sort
-/// of what a step found — runs the collide already found in order — and one
-/// walk down both lists is the whole diff. A simulation whose event order changes between two runs of the same
-/// scene is one nobody can reproduce a bug in.
+/// order: a simulation whose event order changes between two runs of the
+/// same scene is one nobody can reproduce a bug in. And a list rather than a
+/// tree because each step replaces it whole: a sort of what the step found —
+/// runs the collide already found in order — and one walk down both lists is
+/// the whole diff.
 #[derive(Debug, Default, Clone)]
 pub struct Touching {
     /// Sorted by pair, each pair once, with whether it is a sensor pair.

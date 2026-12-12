@@ -21,8 +21,8 @@ touching this step. A solid pair touches while it overlaps or is a hair
 apart (`SolverParams::touching_distance`, 2 cm by default), so a ball that
 bounces off a wall without ever sinking into it still began touching it;
 a sensor touches only what overlaps it. `tick.contacts` is different: the
-solid overlaps the solver pushed apart last step (no sensors, and not the
-pairs that are only a hair apart):
+solid overlaps at the step's start, resting and sleeping ones included (no
+sensors, and not the pairs that are only a hair apart):
 
 ```rust
 for event in tick.events {
