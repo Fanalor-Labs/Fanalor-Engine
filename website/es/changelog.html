@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de cambios — Fanalor Engine</title>
-  <meta name="description" content="Qué publicaron Fanalor 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta name="description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Registro de cambios — Fanalor Engine">
-  <meta property="og:description" content="Qué publicaron Fanalor 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta property="og:description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Registro de cambios — Fanalor Engine">
-  <meta name="twitter:description" content="Qué publicaron Fanalor 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta name="twitter:description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,18 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.1">0.5.1</a> — 2026-12-12</h2>
+          <p>Salda la deuda que dejó la 0.5.0, sin ningún subsistema nuevo. Cambian algunas API; el registro de cambios marca cada una y dice qué editar. Los archivos de escena no cambian.</p>
+          <ul>
+            <li><strong>Una CI fiable.</strong> La GPU por software de la CI es Mesa 26.3, que corrige el fallo del controlador detrás de sus cierres y fotogramas corruptos. Una lectura de la GPU que falla es un error, no una imagen negra, y una prueba de GPU que falla deja sus capturas y su registro. La compilación web tiene un presupuesto de tamaño.</li>
+            <li><strong>GPU perdida.</strong> Si se pierde el dispositivo de la GPU, el motor deja de dibujar y lo dice, en nativo y en el navegador, en lugar de cerrarse con un pánico. El juego sigue en marcha.</li>
+            <li><strong>Servidores sin ventana.</strong> Un servidor sin GPU construye los colisionadores de malla de un modelo.</li>
+            <li><strong>Editor.</strong> La vista de juego es la pantalla del juego que se ejecuta: su cursor, su tamaño y una interfaz que responde a los clics. Los botones muestran sus colores de reposo al editar, y el menú Escena también crea entidades 3D.</li>
+            <li><strong>Táctil y plantillas.</strong> Las zonas táctiles son rectángulos en porcentaje, un dedo conserva su zona y arrastrar un dedo puede mover la vista. Las dos plantillas de <code>cargo xtask new-game</code> saltan y se juegan en un móvil, la 2D ahora como un personaje visto de lado. Courtyard se juega con los dedos.</li>
+            <li><strong>Nombres.</strong> <code>cargo xtask new-game</code> rechaza un nombre que ya usa el espacio de trabajo, y los juegos nombran a los jugadores como los ve su sesión.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.0">0.5.0</a> — 2026-12-09</h2>
           <p>Añade el 3D como un segundo subsistema junto al 2D, en el mismo motor y el mismo mundo. El 2D se dibuja como antes; sus tipos se renombran según su dimensión, y <code>cargo xtask migrate</code> pone al día los archivos de un proyecto de la 0.4. Es también la primera versión llamada Fanalor: la 0.4 era Voltra, y sus crates <code>voltra-*</code>, sus binarios y sus variables de entorno <code>VOLTRA_*</code> pasan a ser <code>fanalor-*</code> y <code>FANALOR_*</code>, sin alias.</p>
