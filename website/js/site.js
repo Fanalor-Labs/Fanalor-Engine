@@ -47,7 +47,10 @@
         if (src) {
           frame.src = src;
           mountFocus(stage, frame);
-          mountFullscreen(stage, frame);
+          // The game is in the frame: js/stage-fullscreen.js offers its
+          // fullscreen from here.
+          stage.classList.add("is-playing");
+          stage.dispatchEvent(new CustomEvent("stageplaying"));
         }
       })
       .catch(function () {
@@ -93,112 +96,5 @@
       }
       sync();
     });
-  }
-
-  // A button that puts the stage, the game's frame and this button, on the
-  // whole screen, and takes it back. Not shown where a page cannot make an
-  // element fullscreen: an iPhone's Safari has no element fullscreen, and
-  // there the box that fits the screen is what the player gets.
-  function mountFullscreen(stage, frame) {
-    var request = stage.requestFullscreen || stage.webkitRequestFullscreen;
-    var exit = document.exitFullscreen || document.webkitExitFullscreen;
-    var enabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
-    if (!request || !exit || !enabled) {
-      return;
-    }
-    var labels = spanish
-      ? { enter: "Pantalla completa", leave: "Salir de pantalla completa" }
-      : { enter: "Fullscreen", leave: "Exit fullscreen" };
-    var button = document.createElement("button");
-    button.type = "button";
-    button.className = "stage-fullscreen";
-    // Four corners pointing out, or in once fullscreen.
-    button.innerHTML =
-      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
-      '<path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>' +
-      '<path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>' +
-      "</svg>";
-    stage.appendChild(button);
-
-    function current() {
-      return document.fullscreenElement || document.webkitFullscreenElement || null;
-    }
-
-    function settle(result, what) {
-      if (result && typeof result.catch === "function") {
-        result.catch(function (error) {
-          console.warn("the game could not " + what + " fullscreen: " + error);
-        });
-      }
-    }
-
-    function sync() {
-      var on = current() === stage;
-      stage.classList.toggle("is-fullscreen", on);
-      var label = on ? labels.leave : labels.enter;
-      button.setAttribute("aria-label", label);
-      button.title = label;
-    }
-
-    button.addEventListener("click", function () {
-      if (current() === stage) {
-        settle(exit.call(document), "leave");
-      } else {
-        settle(request.call(stage), "enter");
-      }
-    });
-
-    // The four games are drawn for a landscape screen, so on a phone the
-    // fullscreen game turns the screen to landscape, as a video player
-    // does, and lets it go on the way out. A desktop or an iPhone refuses
-    // the lock, which is expected and not worth a warning.
-    var locked = false;
-    function orient(on) {
-      var orientation = window.screen && window.screen.orientation;
-      if (!orientation) {
-        return;
-      }
-      if (on && !locked && typeof orientation.lock === "function") {
-        locked = true;
-        try {
-          var result = orientation.lock("landscape");
-          if (result && typeof result.catch === "function") {
-            result.catch(function (error) {
-              console.debug("the screen keeps its orientation: " + error);
-            });
-          }
-        } catch (error) {
-          console.debug("the screen keeps its orientation: " + error);
-        }
-      } else if (!on && locked) {
-        // Asked even after a refused lock: unlocking nothing is harmless.
-        locked = false;
-        if (typeof orientation.unlock === "function") {
-          try {
-            orientation.unlock();
-          } catch (error) {
-            console.debug("the screen orientation was not unlocked: " + error);
-          }
-        }
-      }
-    }
-
-    function changed() {
-      sync();
-      orient(current() === stage);
-      // The keys go back to the game, not to this button, where Space
-      // would press it again.
-      if (document.activeElement === button) {
-        frame.focus();
-        try {
-          if (frame.contentWindow) frame.contentWindow.focus();
-        } catch (e) {
-          /* another origin, or a browser that refuses the focus */
-        }
-      }
-    }
-    document.addEventListener("fullscreenchange", changed);
-    document.addEventListener("webkitfullscreenchange", changed);
-    sync();
   }
 })();

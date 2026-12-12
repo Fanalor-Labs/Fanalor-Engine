@@ -696,13 +696,35 @@ pre {
   display: none;
 }
 
-/* js/site.js adds it where the browser can make the stage fullscreen. */
-.stage-fullscreen {
+/* js/stage-fullscreen.js adds both where the browser can make the stage
+   fullscreen: the way in on the line under the stage, out of the game's
+   way; the way out inside the stage, shown only while it is the screen. */
+.stage-fullscreen-enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  margin: 0 12px 6px 0;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg-2);
+  color: var(--ink);
+  font: 500 0.92rem/1.2 var(--sans);
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.stage-fullscreen-enter:hover {
+  border-color: var(--amber);
+}
+
+.stage-fullscreen-exit {
   position: absolute;
   top: 8px;
   right: 8px;
   z-index: 3;
-  display: grid;
+  display: none;
   place-items: center;
   width: 40px;
   height: 40px;
@@ -714,27 +736,24 @@ pre {
   cursor: pointer;
 }
 
-.stage-fullscreen:hover {
+.stage.is-fullscreen .stage-fullscreen-exit {
+  display: grid;
+}
+
+.stage-fullscreen-exit:hover {
   background: rgba(12, 14, 20, 0.85);
 }
 
-.stage-fullscreen svg {
-  width: 22px;
-  height: 22px;
+.stage-fullscreen-enter svg,
+.stage-fullscreen-exit svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
   fill: none;
   stroke: currentColor;
   stroke-width: 2;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.stage-fullscreen .leave,
-.stage.is-fullscreen .stage-fullscreen .enter {
-  display: none;
-}
-
-.stage.is-fullscreen .stage-fullscreen .leave {
-  display: inline;
 }
 
 .demo-missing {
