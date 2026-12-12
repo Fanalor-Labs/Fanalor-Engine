@@ -1,7 +1,7 @@
 //! What began and ended touching, from one step to the next — and which
 //! joints broke ([`JointBroken2D`]).
 
-use std::collections::BTreeMap;
+use std::cmp::Ordering;
 
 use fanalor_ecs::Entity;
 
@@ -59,12 +59,15 @@ impl CollisionEvent2D {
 /// missing ended. A despawned entity needs no special case — it stops being a
 /// candidate, so its pairs go missing and end like any other.
 ///
-/// A [`BTreeMap`] rather than a hash map so the events come out in a fixed
-/// order. A simulation whose event order changes between two runs of the same
+/// A sorted list rather than a hash map so the events come out in a fixed
+/// order, and rather than a tree because each step replaces it whole: a sort
+/// of what a step found — runs the collide already found in order — and one
+/// walk down both lists is the whole diff. A simulation whose event order changes between two runs of the same
 /// scene is one nobody can reproduce a bug in.
 #[derive(Debug, Default, Clone)]
 pub struct Touching {
-    pairs: BTreeMap<(Entity, Entity), bool>,
+    /// Sorted by pair, each pair once, with whether it is a sensor pair.
+    pairs: Vec<((Entity, Entity), bool)>,
 }
 
 impl Touching {
@@ -86,42 +89,70 @@ impl Touching {
     where
         I: IntoIterator<Item = (Entity, Entity, bool)>,
     {
-        let now: BTreeMap<(Entity, Entity), bool> = overlapping
+        let mut now: Vec<((Entity, Entity), bool)> = overlapping
             .into_iter()
             .map(|(a, b, sensor)| (ordered(a, b), sensor))
             .collect();
-
-        let mut events = Vec::new();
-        for (&(a, b), &sensor) in &now {
-            if !self.pairs.contains_key(&(a, b)) {
-                events.push(CollisionEvent2D {
-                    a,
-                    b,
-                    touch: Touch::Began,
-                    sensor,
-                });
+        // Stable, and the later of a pair given twice kept, as inserting each
+        // into a map in turn would keep it.
+        now.sort_by_key(|(pair, _)| *pair);
+        now.dedup_by(|later, earlier| {
+            let same = later.0 == earlier.0;
+            if same {
+                earlier.1 = later.1;
             }
-        }
+            same
+        });
+
+        let mut began = Vec::new();
         // The stored flag, not a recomputed one: by the time a pair ends, one
         // side may have been despawned and there is nothing left to ask.
-        for (&(a, b), &sensor) in &self.pairs {
-            if !now.contains_key(&(a, b)) {
-                events.push(CollisionEvent2D {
-                    a,
-                    b,
-                    touch: Touch::Ended,
-                    sensor,
-                });
+        let mut ended = Vec::new();
+        let event = |((a, b), sensor): ((Entity, Entity), bool), touch| CollisionEvent2D {
+            a,
+            b,
+            touch,
+            sensor,
+        };
+        let (mut new, mut old) = (now.iter().peekable(), self.pairs.iter().peekable());
+        loop {
+            match (new.peek(), old.peek()) {
+                (Some(&&n), Some(&&o)) => match n.0.cmp(&o.0) {
+                    Ordering::Less => {
+                        began.push(event(n, Touch::Began));
+                        new.next();
+                    }
+                    Ordering::Greater => {
+                        ended.push(event(o, Touch::Ended));
+                        old.next();
+                    }
+                    Ordering::Equal => {
+                        new.next();
+                        old.next();
+                    }
+                },
+                (Some(&&n), None) => {
+                    began.push(event(n, Touch::Began));
+                    new.next();
+                }
+                (None, Some(&&o)) => {
+                    ended.push(event(o, Touch::Ended));
+                    old.next();
+                }
+                (None, None) => break,
             }
         }
+        began.append(&mut ended);
 
         self.pairs = now;
-        events
+        began
     }
 
     /// Whether these two are touching as of the last step, either way round.
     pub fn contains(&self, a: Entity, b: Entity) -> bool {
-        self.pairs.contains_key(&ordered(a, b))
+        self.pairs
+            .binary_search_by_key(&ordered(a, b), |(pair, _)| *pair)
+            .is_ok()
     }
 
     /// How many pairs are touching.

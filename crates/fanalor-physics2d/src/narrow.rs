@@ -24,6 +24,7 @@ mod box_circle;
 mod capsule;
 mod circle;
 mod polygon;
+mod proximity;
 mod round;
 
 use fanalor_ecs::Entity;
@@ -36,6 +37,7 @@ use box_circle::box_circle;
 use capsule::capsule_capsule;
 use circle::circle_circle;
 use polygon::polygon_polygon;
+pub(crate) use proximity::{proximity, Proximity};
 use round::{hull_circle, point_point};
 
 /// Below this a difference of positions has no meaningful direction.

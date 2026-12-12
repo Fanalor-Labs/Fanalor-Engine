@@ -1,6 +1,7 @@
 //! What a collide found.
 
 use fanalor_ecs::Entity;
+use fanalor_render::glam::Vec2;
 
 use crate::narrow::Contact2D;
 
@@ -28,10 +29,11 @@ pub struct Overlaps {
     /// with a speculative point touching, but nothing to solve — a body
     /// resting a hair above the floor, or one a speculative contact stopped
     /// at a face last step. Never sensors, which touch only while they
-    /// overlap.
+    /// overlap. Each with the unit normal its contact would have, pushing
+    /// the first entity away from the second.
     ///
     /// [`SolverParams::touching_distance`]: crate::SolverParams::touching_distance
-    pub near: Vec<(Entity, Entity)>,
+    pub near: Vec<(Entity, Entity, Vec2)>,
 }
 
 impl Overlaps {
@@ -44,7 +46,7 @@ impl Overlaps {
         self.contacts
             .iter()
             .map(|contact| (contact.a, contact.b, false))
-            .chain(self.near.iter().map(|&(a, b)| (a, b, false)))
+            .chain(self.near.iter().map(|&(a, b, _)| (a, b, false)))
             .chain(self.sensors.iter().map(|&(a, b)| (a, b, true)))
     }
 }

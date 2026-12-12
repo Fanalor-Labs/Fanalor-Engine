@@ -7,7 +7,7 @@ use crate::events::JointBroken2D;
 use crate::integrate::{integrate_positions, integrate_velocities};
 use crate::narrow::Contact2D;
 use crate::one_way::OneWayPasses;
-use crate::sleep::Sleep;
+use crate::sleep::{RestingPair, Sleep};
 use crate::solver::{
     apply_restitution, break_joints, joint_ends, prepare, prepare_joints, solve, solve_joints,
     store_joints, warm_start, warm_start_joints, CachedImpulse, ImpulseCache, JointWarnings,
@@ -128,8 +128,9 @@ pub fn step_sleeping(
             if apart.contains(&ordered(a, b)) {
                 return Reuse::Skip;
             }
-            match sleep.resting_contact(world, a, b) {
-                Some(contact) => Reuse::Contact2D(*contact),
+            match sleep.resting_pair(world, a, b) {
+                Some(RestingPair::Contact(contact)) => Reuse::Contact2D(contact),
+                Some(RestingPair::Near(normal)) => Reuse::Near(normal),
                 None => Reuse::Test,
             }
         },
@@ -167,6 +168,12 @@ pub fn step_sleeping(
         }
     }
     sleep.keep_resting(&resting_pairs);
+    for &(a, b, normal) in &overlaps.near {
+        if !sleep.is_awake_dynamic(world, a) && !sleep.is_awake_dynamic(world, b) {
+            sleep.remember_near(world, a, b, normal);
+        }
+    }
+    sleep.keep_remembered_near();
     let touching: crate::hash::FastSet<(Entity, Entity)> = overlaps
         .contacts
         .iter()

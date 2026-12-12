@@ -102,3 +102,26 @@ fn a_one_way_platform_a_hair_above_a_body_is_not_touched_from_below() {
         [(Touch::Began, false)]
     );
 }
+
+#[test]
+fn a_floor_moved_from_under_a_sleeping_body_a_hair_above_it_ends_the_pair() {
+    // The pair is near, not overlapping, so it is no support of the body's
+    // and moving the floor wakes nothing: the kept pair must still notice.
+    let (mut world, floor, _) = box_above_the_floor(0.01);
+    let mut physics = PhysicsWorld2D::new();
+    assert_eq!(
+        events(&mut world, &mut physics, 120),
+        [(Touch::Began, false)]
+    );
+    assert_eq!(physics.asleep_count(), 1, "the body has gone to sleep");
+
+    // Slid until its corner is 0.018 right of the body's and still 0.01
+    // below: apart by 0.0206 diagonally, past the distance, while the
+    // bounds stay close enough to keep the pair a candidate.
+    world
+        .get_mut::<fanalor_scene::Transform2D>(floor)
+        .expect("a floor")
+        .translation
+        .x += 2.218;
+    assert_eq!(events(&mut world, &mut physics, 1), [(Touch::Ended, false)]);
+}

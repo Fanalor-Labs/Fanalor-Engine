@@ -13,6 +13,7 @@
 
 use fanalor_render::glam::Vec2;
 
+use super::proximity::{near_boxes, Proximity};
 use super::{Manifold, ManifoldPoint, Shape};
 
 /// How much better B's axis must be before it becomes the reference.
@@ -27,18 +28,37 @@ const FLIP_BIAS: f32 = 5e-4;
 const EPSILON: f32 = 1e-9;
 
 pub(super) fn box_box(a: Shape<'_>, b: Shape<'_>) -> Option<Manifold> {
+    match box_box_within(a, b, 0.0) {
+        Proximity::Overlap(manifold) => Some(manifold),
+        Proximity::Near(_) | Proximity::Apart => None,
+    }
+}
+
+/// [`box_box`], and for two boxes that do not overlap whether they are
+/// within `margin` (zero or more) of each other — one pass over the corners
+/// and face axes for both answers, since the axes that find no overlap are
+/// most of the distance test.
+pub(super) fn box_box_within(a: Shape<'_>, b: Shape<'_>, margin: f32) -> Proximity {
     let corners_a = a.0.corners(a.1);
     let corners_b = b.0.corners(b.1);
 
     // Separating axis: only the two boxes' own face normals can separate them,
-    // so eight half-tests, of which four are each box's mirrored faces.
+    // so eight half-tests, of which four are each box's mirrored faces. An
+    // axis separating them by `margin` separates them at least that far
+    // everywhere.
     let (edge_a, separation_a) = max_separation(&corners_a, &corners_b);
-    if separation_a >= 0.0 {
-        return None;
+    if separation_a >= margin {
+        return Proximity::Apart;
     }
     let (edge_b, separation_b) = max_separation(&corners_b, &corners_a);
-    if separation_b >= 0.0 {
-        return None;
+    if separation_b >= margin {
+        return Proximity::Apart;
+    }
+    if separation_a >= 0.0 || separation_b >= 0.0 {
+        let best_a = (edge_a, separation_a);
+        let best_b = (edge_b, separation_b);
+        return near_boxes(&corners_a, &corners_b, best_a, best_b, margin)
+            .map_or(Proximity::Apart, Proximity::Near);
     }
 
     let flip = separation_b > separation_a + FLIP_BIAS;
@@ -48,7 +68,7 @@ pub(super) fn box_box(a: Shape<'_>, b: Shape<'_>) -> Option<Manifold> {
         (&corners_a, &corners_b, edge_a)
     };
 
-    Some(clip(reference, incident, reference_edge, flip))
+    Proximity::Overlap(clip(reference, incident, reference_edge, flip))
 }
 
 /// The best separating axis among `reference`'s faces, as `(edge, separation)`.
