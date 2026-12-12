@@ -57,6 +57,12 @@ break the API.
   table, so the two menus cannot drift apart.
 
 ### Changed
+- **CI's lavapipe is Mesa 26.3** (kisak-mesa PPA, through
+  `.github/scripts/mesa.sh`, which refuses an older driver). Mesa
+  26.2.4's llvmpipe wrote through a texture's freed sample-function
+  table on its queue thread while a sampler was made: the crashes in
+  CI's courtyard tests and benches, and probably their corrupted frames.
+  Mesa 26.3.0 fixed it; `LP_NUM_THREADS=1` is dropped (decision 164).
 - **Breaking, `fanalor-render`:** constructors that made a buffer with
   contents take the queue after the device — `Mesh2D::new`/`indexed`/
   `batch`, `Mesh3D::new`, `SkinnedMesh::new`, `SurfaceMaterial3D::new`,
