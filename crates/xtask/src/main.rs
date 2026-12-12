@@ -81,6 +81,22 @@ Tasks:
         the best of them) and fail if a benchmark slowed past its
         threshold, or past P percent for all of them. --runs keeps the
         best of N runs; --quick only checks that the suite runs
+  changelog check
+        Check every fragment under changelog/unreleased/ (only ### Added,
+        Changed, Deprecated, Removed, Fixed or Security sections of `- `
+        entries, at least one, a Breaking entry under Changed, no ## or
+        version heading), every release file under
+        changelog/<major>.x/<major>.<minor>/ (its heading, date and
+        introduction) and that CHANGELOG.md lists every release file and
+        only those, newest first. CI runs it on every pull request
+  changelog release X.Y.Z [--date YYYY-MM-DD]
+        Assemble the fragments into changelog/<major>.x/<major>.<minor>/
+        X.Y.Z.md, section by section in Keep a Changelog's order, entries
+        by fragment name, under its heading (default: today, UTC) and a
+        `TODO: intro` for a person to replace; add its line and links to
+        CHANGELOG.md; delete the fragments. Refuses, writing nothing, a
+        version not X.Y.Z or not newer than the last release, a file that
+        exists, no fragment, or a changelog `check` fails on
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
         the workspace's version): the version and the lockfile, the
@@ -111,6 +127,7 @@ fn main() -> ExitCode {
         Some("migrate") => migrate::run(args, &workspace_root()),
         Some("bench") => bench::run(args, &workspace_root()),
         Some("web-size") => web_size::run(args),
+        Some("changelog") => changelog::run(args, &workspace_root()),
         Some("release-check") => release_check::run(args, &workspace_root()),
         Some("-h" | "--help") | None => {
             println!("{USAGE}");

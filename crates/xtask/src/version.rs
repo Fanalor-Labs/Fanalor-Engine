@@ -44,6 +44,11 @@ impl Version {
         Ok(version)
     }
 
+    /// The major version: `0` for `0.5.1`.
+    pub fn major(&self) -> u32 {
+        self.parts.first().copied().unwrap_or(0)
+    }
+
     /// The minor line this version belongs to: `0.5` for `0.5.1`.
     pub fn series(&self) -> Self {
         Self {
@@ -165,6 +170,7 @@ mod tests {
         assert!(v("0.5.1") > v("0.5"));
         assert!(v("0.10.0") > v("0.9.3"));
         assert_eq!(v("0.5.1").series(), v("0.5"));
+        assert_eq!(v("1.10.0").major(), 1);
         assert_eq!(v("0.5.1").to_string(), "0.5.1");
     }
 
