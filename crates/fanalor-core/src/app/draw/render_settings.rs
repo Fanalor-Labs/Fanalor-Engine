@@ -36,7 +36,7 @@ const SHADOW_RESOLUTIONS: std::ops::RangeInclusive<u32> = 256..=8192;
 const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 
 /// What `default.render.ron` sets.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct RenderSettings {
     /// Samples a pixel of a 3D shot: 1 (off) or 4, the default.
     pub msaa: u32,
@@ -58,7 +58,8 @@ pub struct RenderSettings {
     pub physics_interpolation: bool,
     /// How the UI shrinks on a small screen
     /// ([`UiScaling`](fanalor_scene::UiScaling)): under a shorter side of
-    /// 540 points by default, never growing.
+    /// 540 points by default, to half the scale factor at least, never
+    /// growing.
     pub ui_scaling: fanalor_scene::UiScaling,
 }
 
@@ -127,8 +128,9 @@ fn default_shadow_resolution() -> u32 {
 
 /// The settings a render file's `text` holds, or why it holds none: it
 /// does not parse, is of another version, asks for an MSAA other than 1
-/// or 4, a shadow resolution that is no power of two from 256 to 8192, or
-/// a radiance size that is no power of two from 32 to 2048.
+/// or 4, a shadow resolution that is no power of two from 256 to 8192, a
+/// radiance size that is no power of two from 32 to 2048, or a UI scaling
+/// [`UiScaling::check`](fanalor_scene::UiScaling::check) refuses.
 /// What Project Settings checks an edit with before saving it.
 pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
     parse_file(text).map(|(settings, _)| settings)
@@ -167,6 +169,9 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
                 RADIANCE_SIZES.end()
             ));
         }
+    }
+    if let Some(scaling) = file.ui_scaling {
+        scaling.check()?;
     }
     let settings = RenderSettings {
         msaa: file.msaa,

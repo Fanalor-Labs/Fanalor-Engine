@@ -15,8 +15,13 @@ impl App {
     /// `ui_scaling` in `default.render.ron`, read when the window opens
     /// and again when the file changes: a file that names the field wins,
     /// with a warning when it differs from what this set; one that does
-    /// not leaves this.
+    /// not leaves this. Settings [`UiScaling::check`] refuses are said and
+    /// drawn as `pixels_per_point` takes them: a floor that is no share at
+    /// the default one.
     pub fn set_ui_scaling(&mut self, scaling: UiScaling) {
+        if let Err(why) = scaling.check() {
+            log::warn!("set_ui_scaling: {why}");
+        }
         self.ui_scaling = scaling;
         self.ui_scaling_from_code = Some(scaling);
     }
@@ -68,7 +73,7 @@ mod tests {
             app.ui_scaling(),
             UiScaling {
                 shorter_side: 360,
-                grow: false
+                ..UiScaling::default()
             }
         );
 

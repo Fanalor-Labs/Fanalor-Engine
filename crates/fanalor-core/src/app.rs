@@ -16,6 +16,7 @@ mod gamepads;
 mod gpu_particles;
 mod handler;
 pub mod headless;
+mod hud_screen;
 mod input_map;
 mod loading;
 #[cfg(not(target_arch = "wasm32"))]
@@ -256,6 +257,10 @@ pub struct App {
     ui_scaling: fanalor_scene::UiScaling,
     /// What `set_ui_scaling` chose, if it was called.
     ui_scaling_from_code: Option<fanalor_scene::UiScaling>,
+    /// This frame's HUD screen and scale, set once with the game's screen
+    /// (`set_game_screen`): what the controls hit-test and the HUD is
+    /// drawn at.
+    hud: hud_screen::HudScreen,
     /// Overlay segments, emptied and rebuilt by the UI every frame.
     lines: LineBatch,
     /// Tilemap chunks kept from one frame's sprite batch to the next.

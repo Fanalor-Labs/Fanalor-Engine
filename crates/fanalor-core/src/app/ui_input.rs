@@ -24,9 +24,11 @@ impl App {
     /// Updates hover, press, click, focus and typing before the tick reads
     /// them, laid out on the game's screen in points.
     ///
-    /// Laid out at the scale the HUD is drawn at: the window's scale
-    /// factor, shrunk on a small screen by the project's `UiScaling` —
-    /// so a click lands on what is drawn under it at every size.
+    /// Laid out on the frame's HUD screen, at the scale the HUD is drawn
+    /// at: both set once this frame with the game's screen
+    /// (`set_game_screen`) — the window's scale factor, shrunk on a small
+    /// screen by the project's `UiScaling` — so a click lands on what is
+    /// drawn under it at every size.
     ///
     /// In the editor only on the game view while the game plays — the
     /// game's screen then (`app/game_screen.rs`), its size what the scaling
@@ -36,39 +38,28 @@ impl App {
     /// ([`UiControls::idle`]): a click from the game view's last frame is not
     /// read again, and a press is not held over the pause. With no window
     /// yet there is no screen to lay the controls out on, unless a headless
-    /// run gave one.
+    /// run gave one; on one with no area — a minimised window — they sit
+    /// the frame out too.
     ///
     /// [`UiControls::idle`]: fanalor_scene::ui::UiControls::idle
     pub(super) fn update_ui_controls(&mut self, delta: f32) {
-        let scale_factor = self
-            .window
-            .as_ref()
-            .map_or(1.0, |w| w.scale_factor() as f32);
-        self.update_ui_controls_at(delta, scale_factor);
-    }
-
-    /// [`Self::update_ui_controls`] at the window's `scale_factor`; one
-    /// when it is not a positive number.
-    pub(super) fn update_ui_controls_at(&mut self, delta: f32, scale_factor: f32) {
         let game_view = self.game_pointer.area();
-        let pixels = match (game_view, self.ui.is_some(), self.window.as_ref()) {
-            (Some(view), _, _) => view.size(),
-            (None, true, _) => {
+        match (game_view, self.ui.is_some()) {
+            (None, true) => {
                 self.ui_controls.idle();
                 return;
             }
-            (None, false, Some(window)) => {
-                let size = window.inner_size();
-                Vec2::new(size.width as f32, size.height as f32)
-            }
-            (None, false, None) => match self.headless_screen {
-                Some(screen) => screen,
-                None => return,
-            },
-        };
-        let scale = self.ui_scaling.pixels_per_point(pixels, scale_factor);
-        let screen = pixels / scale;
-        let layout = UiLayout::from_world(&self.world, screen);
+            (None, false) if self.window.is_none() && self.headless_screen.is_none() => return,
+            _ => {}
+        }
+        // A screen with no area — a minimised window — has no point on it
+        // to press: the controls sit the frame out, as while editing.
+        if !self.hud.points().cmpgt(Vec2::ZERO).all() {
+            self.ui_controls.idle();
+            return;
+        }
+        let scale = self.hud.scale();
+        let layout = UiLayout::from_world(&self.world, self.hud.points());
         let mut pointer = pointer_of(&self.input, scale);
         // Off the game view the cursor is on no point of the screen.
         if game_view.is_some() && self.input.cursor_position().cmplt(Vec2::ZERO).any() {
@@ -103,6 +94,16 @@ impl App {
                 winit::dpi::PhysicalSize::new(size.x as f64, size.y as f64),
             );
         }
+    }
+}
+
+#[cfg(test)]
+impl App {
+    /// A frame's game screen at `scale_factor`, then its controls: what a
+    /// frame's update does in turn, for a test to drive without a window.
+    pub(super) fn update_ui_controls_at(&mut self, delta: f32, scale_factor: f32) {
+        self.set_game_screen_at(scale_factor);
+        self.update_ui_controls(delta);
     }
 }
 
@@ -152,6 +153,9 @@ pub(super) fn navigation_of(input: &Input, actions: &ActionMap) -> Navigation {
         cancel: pressed(CANCEL),
     }
 }
+
+#[cfg(test)]
+mod scale_tests;
 
 #[cfg(test)]
 mod tests {

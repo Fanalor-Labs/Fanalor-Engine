@@ -19,7 +19,7 @@ pub(super) mod world3d;
 
 pub use world3d::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 
-use parts::{clock_seconds, lighting, mesh_draws, prepare_text, ui_batch, ui_scale};
+use parts::{clock_seconds, lighting, mesh_draws, prepare_text, ui_batch};
 
 impl App {
     /// Scene to an offscreen target, then the UI over the top of the window.
@@ -82,14 +82,10 @@ impl App {
         // The editor's 3D pick, if it has come back, for this layout.
         self.world3d.picker.collect(renderer, &self.world);
 
-        // The HUD's scale over the viewport, as the game's controls read it
-        // on the game view (`update_ui_controls`): its size, shrunk on a
-        // small one.
-        let scale = ui_scale(
-            Some(window),
-            &self.ui_scaling,
-            (graded.width(), graded.height()),
-        );
+        // The HUD's scale over the viewport, set this frame with the game's
+        // screen from the size this target was just made (the game view's
+        // while it plays): what the game's controls were hit-tested at.
+        let scale = self.hud.scale();
         // The game's whole frame, both dimensions, when the game view asked
         // for it in last frame's layout and a 3D camera draws to the screen;
         // otherwise the game view frames the 2D camera through the 2D path,

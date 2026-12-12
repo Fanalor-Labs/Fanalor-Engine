@@ -13,22 +13,38 @@ the platformer's and breakout's lines.
   scale factor; it is now `UiScaling::pixels_per_point(pixels,
   scale_factor)` (`fanalor-scene`, `ui/scaling.rs`): the scale factor,
   times the screen's shorter side in points over `shorter_side` while
-  that is under one. Everything that measured the UI in points takes that
-  number: the layout (the size over it), the HUD's batch, the text's
-  raster size (`text::prepare`), the cursor and fingers divided into
-  points (`pointer_of`), the IME's rect. So a click lands on what is
-  drawn under it at any size: the scale is computed from the same pixels
-  in the draw and in `update_ui_controls` — the window's surface
-  standalone, the game view's size in the editor (167's `GameArea`), the
-  `with_screen` size headless at a scale factor of one, and a headless
-  screenshot's size.
-- **Shorter side, shrink only, 540 by default.** A 960 × 540 window or
-  larger is drawn as before; 700 × 390 at 0.72, 360 × 203 at 0.38. A
-  game asks for another length, `0` for none, or `grow: true` for a HUD
-  that grows on a big screen too — `ui_scaling: (shorter_side: 540,
-  grow: false)` in `default.render.ron` (Project Settings validates it),
-  or `App::set_ui_scaling` from code, the file winning when it names the
-  field, as `physics_interpolation` does.
+  that is under one, but not under `min`. Everything that measured the UI
+  in points takes that number: the layout (the size over it), the HUD's
+  batch, the text's raster size (`text::prepare`), the cursor and fingers
+  divided into points (`pointer_of`), the IME's rect.
+- **Worked out once a frame, from one size.** `set_game_screen`, which
+  already named the game's screen before anything reads input, makes the
+  frame's `HudScreen` (`app/hud_screen.rs`) from one size: the editor's
+  game view while it plays (167's `GameArea`, the size its target is
+  made), else the editor's viewport (the size its next draw makes it),
+  standalone the window's surface (its inner size before there is one),
+  else a headless run's `with_screen` — at the window's scale factor, one
+  headless. The controls' hit test and every draw of the HUD that frame
+  read it, so a click lands on what is drawn under it at any size, and a
+  resize or a new scale factor is taken the next frame by both at once. A
+  headless screenshot makes it from its own size the same way. A screen
+  with no area (a minimised window) has no point to press: the controls
+  sit the frame out.
+- **Shorter side, shrink only, 540 by default, never under half.** A
+  960 × 540 window or larger is drawn as before; 700 × 390 at 0.72; 360 ×
+  203 would be 0.38, where 14-point text is about 5 CSS pixels tall, and
+  stops at `min`, 0.5 by default — a 7-pixel line, and the HUD takes more
+  of the screen instead. A game asks for another length, `0` for none,
+  another floor (`min: 1` never shrinks), or `grow: true` for a HUD that
+  grows on a big screen too — `ui_scaling: (shorter_side: 540, min: 0.5,
+  grow: false)` in `default.render.ron`, or `App::set_ui_scaling` from
+  code, the file winning when it names the field, as
+  `physics_interpolation` does. `UiScaling::check` refuses a
+  `shorter_side` over 16 384 points (no GPU draws a screen that wide) or
+  a `min` outside (0, 1], with the reason: the engine reading the file
+  keeps the defaults and says why, Project Settings will not save it, as
+  for an MSAA of 8, and `set_ui_scaling` says so and draws a bad floor
+  as the default one.
 - **The editor reads the scale it drew with.** `UiFrame::hud_scale` is
   the scale the HUD over the viewport was drawn at this frame; the HUD
   pick (`picking.rs`), the inspector's parent rect and the bridge's
@@ -41,19 +57,23 @@ the platformer's and breakout's lines.
   the courtyard's minimap — is in points and shrinks with the rest.
   World-space text, sprites and cameras are not UI and are untouched.
 
-**What the engines do.** Unity's `CanvasScaler` "Scale With Screen
-Size" scales a canvas by a reference resolution, matching width, height
-or a log-blend of both, up and down. Godot's `canvas_items` stretch
-scales the whole 2D canvas by a base size, its `aspect` choosing how the
-other axis is kept, also up and down. Both pick by a resolution, which
-is the right answer for a game shipped in one orientation and the wrong
-one for a phone turned on its side: a 1280 × 720 reference shrinks a
-portrait screen by its width and a landscape one by its height, by
-different amounts. The shorter side is the one number that reads the
-same both ways, and the length a HUD in a corner runs out of first. Both
-engines grow by default; we do not, because the engine's HUDs are
-authored at the desktop's size and a bigger monitor is for more world,
-not bigger digits — `grow` is there for a game that wants it.
+**What the engines do.** Unity's `CanvasScaler` defaults to Constant
+Pixel Size — a point is a pixel times the canvas's scale factor, on every
+screen; its Scale With Screen Size mode scales by a reference
+resolution, by width, height or a log-blend of the two (Match Width Or
+Height), or by the smaller of the two ratios (Expand: the reference area
+always fits) or the larger (Shrink: it always fills), up and down.
+Godot's stretch mode defaults to disabled — a pixel is a pixel — and its
+`canvas_items` mode scales the 2D canvas by a base size, `aspect`
+choosing how the other axis is kept, also up and down. Ours scales by
+default, because the phone the bug was found on is what a web demo is
+opened on, and the rule is Unity's Expand with a square reference
+(`shorter_side` × `shorter_side`): the smaller ratio, which is the
+shorter side's, the same in portrait and landscape — where a 1280 × 720
+reference shrinks a portrait screen by its width and a landscape one by
+its height, by different amounts. Shrink only, unless `grow` asks: the
+engine's HUDs are authored at the desktop's size, and a bigger monitor is
+for more world, not bigger digits.
 
 Rejected:
 
@@ -61,23 +81,44 @@ Rejected:
   no canvas: its root is the screen (d054). A per-project setting is
   what Godot does and what the editor, the player and the web build all
   read the same way.
-- **Shrinking text less than boxes** (a floor on the text size). A box
-  that shrinks around text that does not overflows it; a game that finds
-  its words too small on a phone sets a smaller `shorter_side`, which
-  shrinks everything less.
+- **A floor on the text alone** (text shrinking less than its boxes). A
+  box that shrinks around text that does not overflows it; the floor,
+  `min`, stops everything shrinking at once, so the HUD keeps its
+  proportions and takes more of a tiny screen instead.
 - **Scaling the HUD's pixels after drawing** (a render-target stretch).
   Text would be rasterized at one size and resampled to another, blurred;
   laying out at the scale keeps glyphs one texel a pixel (d054).
+- **Each reader working the scale out for itself.** It was, at first:
+  the draw from the surface or the viewport's target, the hit test from
+  the window's inner size or the game view's rectangle — the same pixels
+  most frames, different ones across a resize, so a click could miss what
+  was drawn under it. One `HudScreen` a frame makes that impossible.
+
+**Not yet**: changing the scale from a game's tick while it runs (a "HUD
+size" option in a menu): `App::set_ui_scaling` is for start-up, and the
+tick has no handle on it.
 
 **Pinned by**:
 
 - `ui/scaling.rs` (scene): 1280 × 720 and 960 × 540 keep the scale
-  factor; 360 × 203 CSS pixels at 3 device pixels each lay out 540
-  points tall; portrait shrinks by its width; `grow` doubles 1920 × 1080;
-  `OFF` and broken sizes or scale factors fall back.
-- `app/ui_scaling.rs` (core): the file names it, else code, else the
-  default.
-- `tests/ui_scaling.rs` (core): a 200-point box in the corner is laid out
-  200 pixels wide at 1280 × 720 and 75 at 360 × 203; a button there is
-  clicked through the scaled cursor and missed where the unscaled one
-  would have hit it.
+  factor; 700 × 390 CSS pixels at 3 device pixels each lay out 540
+  points tall; portrait shrinks by its width; 360 × 203 stops at the
+  floor, and a lower floor lets it go to 0.38; `grow` doubles 1920 ×
+  1080; `OFF` and broken sizes or scale factors fall back; `check`
+  refuses a long side and a floor that is no share, which draw at the
+  default floor.
+- `app/hud_screen.rs`, `app/ui_input/scale_tests.rs` (core): points are
+  pixels over the scale; a scale factor that changes while the game runs
+  moves the hit test with it; a screen with no area, or not a number,
+  presses nothing and takes clicks again once it has a size.
+- `app/ui_scaling.rs`, `draw/render_settings/tests.rs` (core): the file
+  names it, else code, else the default; a long side or a bad floor in
+  the file is refused with why.
+- `tests/ui_scaling.rs` (core): a 200-point button in the corner is
+  clicked at its far corner and missed a pixel past it at 1280 × 720, at
+  0.72 a point on a landscape phone, at the floor on a letterboxed one;
+  a screen that changes size takes the new scale; and on a screenshot at
+  0.72, a click on the middle of the first and last lit pixels of the
+  button's row lands and one on the dark pixels beside them does not.
+- `game_input/tests/hud.rs` (core): the editor's game view shrinks the
+  HUD and a click on its scaled middle still lands.

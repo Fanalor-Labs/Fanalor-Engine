@@ -11,23 +11,36 @@ break the API.
 - **A small screen shrinks the UI.** While the screen's shorter side is
   under 540 points (a logical or CSS pixel each) every UI point is made
   smaller by the same fraction, so a HUD authored on a desktop window
-  keeps its proportions on a phone: the web demos' ~360 × 203 letterboxed
-  screen draws it at 0.38, a ~700 × 390 landscape one at 0.72, a
-  960 × 540 window or larger as before. Layout, drawing, text raster
-  size, clicks, taps and the IME rect all use the one scale, in the
-  window, the editor's game view (and its HUD pick and the bridge's
+  keeps its proportions on a phone — down to half, past which text stops
+  being readable: a ~700 × 390 landscape phone draws it at 0.72, the web
+  demos' ~360 × 203 letterboxed screen at 0.5 (0.38 would make 14-point
+  text 5 pixels tall), a 960 × 540 window or larger as before. The scale
+  is worked out once a frame from one size and used by layout, drawing,
+  text raster size, clicks, taps and the IME rect alike, in the window,
+  the editor's game view (and its HUD pick and the bridge's
   `game_view.hud_scale`) and headless runs and screenshots; touch zones,
-  already in percent, are unchanged. `ui_scaling: (shorter_side: 540,
-  grow: false)` in `default.render.ron` changes it (`0` turns it off,
-  `grow` grows a big screen's HUD too), or `App::set_ui_scaling`;
-  `UiFrame::hud_scale` is the scale the viewport's HUD was drawn at
+  already in percent, are unchanged, and a minimised window's controls
+  sit the frame out. `ui_scaling: (shorter_side: 540, min: 0.5, grow:
+  false)` in `default.render.ron` changes it (`0` turns it off, `grow`
+  grows a big screen's HUD too; a length over 16 384 or a floor outside
+  (0, 1] is refused with why), or `App::set_ui_scaling`, the file winning
+  when it names the field; `UiFrame::hud_scale` is the scale the
+  viewport's HUD was drawn at
   (docs/decisions/d155-a-small-screen-shrinks-the-ui-by-its-shorter.md).
 
 ### Changed
 - **The courtyard's reference screenshot is re-digested** on purpose: at
   640 × 360 its HUD is now drawn at 360 / 540 of a point a pixel.
-- `RenderSettings` has a new public field, `ui_scaling`: code that builds
-  one field by field adds it (or uses `..RenderSettings::default()`).
+- **Existing projects' HUDs shrink on small screens.** A screen or an
+  editor game view under 540 points tall now draws the UI smaller (the
+  courtyard's 640 × 360 at 0.67, a 1280 × 720 window as before); a
+  project that wants the old size everywhere sets `ui_scaling:
+  (shorter_side: 0)`.
+- **Breaking, `fanalor-core`:** `RenderSettings` has a new public field,
+  `ui_scaling`, and no longer derives `Eq` (the floor is an `f32`): code
+  that builds one field by field adds it (or uses
+  `..RenderSettings::default()`), and code that needs `Eq` compares with
+  `==`.
 - **Breaking, `fanalor-physics2d`:** `SolverParams` has a new public field,
   `touching_distance`, and `Overlaps` a new one, `near` (the solid pairs
   touching without overlapping, which `Overlaps::pairs` now includes):
