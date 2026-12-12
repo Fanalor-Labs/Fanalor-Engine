@@ -1,6 +1,6 @@
 //! The controls on the frame's HUD screen as it changes under them: a
 //! scale factor that changes while the game runs, and a screen with no
-//! area — a minimised window's.
+//! area — a headless 0 × 0 screen.
 
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Sprite2D, UiButton, UiRect};

@@ -28,8 +28,10 @@ the platformer's and breakout's lines.
   read it, so a click lands on what is drawn under it at any size, and a
   resize or a new scale factor is taken the next frame by both at once. A
   headless screenshot makes it from its own size the same way. A screen
-  with no area (a minimised window) has no point to press: the controls
-  sit the frame out.
+  with no area (a headless 0 × 0 screen) has no point to press: the
+  controls sit the frame out. A minimised window is not one: standalone
+  reads the surface's configuration, which keeps its last size while the
+  window is 0 × 0, and the editor's game view has no area to give then.
 - **Shorter side, shrink only, 540 by default, never under half.** A
   960 × 540 window or larger is drawn as before; 700 × 390 at 0.72; 360 ×
   203 would be 0.38, where 14-point text is about 5 CSS pixels tall, and

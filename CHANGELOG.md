@@ -19,13 +19,13 @@ break the API.
   text raster size, clicks, taps and the IME rect alike, in the window,
   the editor's game view (and its HUD pick and the bridge's
   `game_view.hud_scale`) and headless runs and screenshots; touch zones,
-  already in percent, are unchanged, and a minimised window's controls
-  sit the frame out. `ui_scaling: (shorter_side: 540, min: 0.5, grow:
-  false)` in `default.render.ron` changes it (`0` turns it off, `grow`
-  grows a big screen's HUD too; a length over 16 384 or a floor outside
-  (0, 1] is refused with why), or `App::set_ui_scaling`, the file winning
-  when it names the field; `UiFrame::hud_scale` is the scale the
-  viewport's HUD was drawn at
+  already in percent, are unchanged, and on a screen with no area (a
+  headless 0 × 0 screen) the controls sit the frame out. `ui_scaling:
+  (shorter_side: 540, min: 0.5, grow: false)` in `default.render.ron`
+  changes it (`0` turns it off, `grow` grows a big screen's HUD too; a
+  length over 16 384 or a floor outside (0, 1] is refused with why), or
+  `App::set_ui_scaling`, the file winning when it names the field;
+  `UiFrame::hud_scale` is the scale the viewport's HUD was drawn at
   (docs/decisions/d155-a-small-screen-shrinks-the-ui-by-its-shorter.md).
 - **A release checklist, so no release ships half-done.** A *Release
   checklist* issue template (`.github/ISSUE_TEMPLATE/release.md`), opened

@@ -38,8 +38,8 @@ impl App {
     /// ([`UiControls::idle`]): a click from the game view's last frame is not
     /// read again, and a press is not held over the pause. With no window
     /// yet there is no screen to lay the controls out on, unless a headless
-    /// run gave one; on one with no area — a minimised window — they sit
-    /// the frame out too.
+    /// run gave one; on one with no area — a headless 0 × 0 screen — they
+    /// sit the frame out too.
     ///
     /// [`UiControls::idle`]: fanalor_scene::ui::UiControls::idle
     pub(super) fn update_ui_controls(&mut self, delta: f32) {
@@ -52,8 +52,10 @@ impl App {
             (None, false) if self.window.is_none() && self.headless_screen.is_none() => return,
             _ => {}
         }
-        // A screen with no area — a minimised window — has no point on it
-        // to press: the controls sit the frame out, as while editing.
+        // A screen with no area — a headless 0 × 0 screen — has no point on
+        // it to press: the controls sit the frame out, as while editing. (A
+        // minimised window keeps its surface's last size, and the editor's
+        // game view gives no area at all, so neither reaches here.)
         if !self.hud.points().cmpgt(Vec2::ZERO).all() {
             self.ui_controls.idle();
             return;

@@ -24,6 +24,11 @@ impl Headless {
     /// nothing is drawn, and the first such call logs the loss —
     /// [`ScreenshotError::Readback`] where the GPU never handed the picture
     /// back.
+    ///
+    /// The HUD is laid out and scaled for `width` × `height`, as a window
+    /// that size would draw it. At the session's `with_screen` size that is
+    /// where its controls are hit-tested; a shot of another size shows them
+    /// elsewhere, so check a click against a shot at the `with_screen` size.
     pub fn screenshot(&mut self, width: u32, height: u32) -> Result<Screenshot, ScreenshotError> {
         let (width, height) = (width.max(1), height.max(1));
         self.ensure_renderer(width, height)?;
@@ -32,9 +37,13 @@ impl Headless {
         }
         let gpu_timing = self.gpu_timing;
         // The HUD at the scale a window this size draws it at, one pixel a
-        // point shrunk by the project's `UiScaling`: the frame's HUD screen
-        // a `with_screen` of this size set, worked out the same way, so its
-        // controls are hit-tested where this draws them.
+        // point shrunk by the project's `UiScaling` — worked out as the
+        // frame's HUD screen is, but from this shot's size, not the
+        // session's. A shot the size of the session's `with_screen` draws
+        // the controls exactly where they are hit-tested (`App::hud`); one
+        // of another size lays the HUD out for itself, as a window that size
+        // would, so a click aimed off it can miss. Check a click against a
+        // shot taken at the `with_screen` size.
         let scale = super::super::hud_screen::HudScreen::new(
             fanalor_render::glam::Vec2::new(width as f32, height as f32),
             &self.app.ui_scaling,
