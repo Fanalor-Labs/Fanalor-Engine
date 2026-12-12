@@ -20,11 +20,14 @@ pub enum BindingKind {
     KeyboardMouse,
     /// A gamepad button or a stick direction.
     Gamepad,
-    /// A part of a touch screen.
+    /// A part of a touch screen: a stick or a button.
     Touch,
     /// A direction of the mouse's motion: a look action's mouse axis,
     /// kept apart from its key so assigning one leaves the other.
     MouseMotion,
+    /// A direction of a finger's drag: a look action's touch, kept apart
+    /// from its stick or button as the mouse's motion is from its key.
+    TouchDrag,
 }
 
 impl Binding {
@@ -33,8 +36,9 @@ impl Binding {
         match self {
             Self::Key(_) | Self::Mouse(_) => BindingKind::KeyboardMouse,
             Self::Pad(_) | Self::PadAxis(..) => BindingKind::Gamepad,
-            Self::Touch(..) | Self::TouchDrag { .. } => BindingKind::Touch,
+            Self::Touch(..) => BindingKind::Touch,
             Self::MouseMotion { .. } => BindingKind::MouseMotion,
+            Self::TouchDrag { .. } => BindingKind::TouchDrag,
         }
     }
 }
@@ -178,5 +182,26 @@ mod tests {
         assert_eq!(map.bindings("aim_right"), &[look(0.001)]);
         assert!(map.unbind("aim_right", look(0.5)));
         assert!(map.bindings("aim_right").is_empty());
+    }
+
+    #[test]
+    fn a_touch_drag_is_kept_apart_from_a_touch_stick_by_assign() {
+        use crate::input::{Direction, MouseAxis, TouchDir, TouchZone};
+        let drag = Binding::TouchDrag {
+            zone: TouchZone::RightHalf,
+            axis: MouseAxis::X,
+            direction: Direction::Positive,
+            scale: 1.0,
+        };
+        let stick = Binding::Touch(TouchZone::RightHalf, TouchDir::Right);
+        let mut map = ActionMap::new();
+        map.bind("look_right", drag);
+        map.assign("look_right", stick);
+        assert_eq!(map.bindings("look_right"), &[drag, stick], "both kept");
+        assert_eq!(drag.kind(), BindingKind::TouchDrag);
+        assert_eq!(
+            map.first_of_kind("look_right", BindingKind::Touch),
+            Some(stick)
+        );
     }
 }
