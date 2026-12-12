@@ -9,13 +9,13 @@
 
 use std::path::Path;
 
-use courtyard::controls::{CONTROLS, KEYS, TOUCH};
+use courtyard::controls::{Line, CONTROLS, TOUCH};
 use courtyard::Player;
 use fanalor_core::input::TouchPhase;
 use fanalor_core::{ActionMap, Headless, Input, KeyCode};
 use fanalor_ecs::Entity;
 use fanalor_render::glam::{Vec2, Vec3};
-use fanalor_scene::{Text, Transform3D};
+use fanalor_scene::{Text, Transform3D, UiRect};
 
 #[path = "support/session.rs"]
 mod session;
@@ -64,18 +64,26 @@ fn player(session: &Headless) -> Player {
         .expect("the player")
 }
 
-fn controls_line(session: &Headless) -> String {
-    session
-        .world()
-        .get::<Text>(named(session.world(), CONTROLS))
-        .expect("the controls line is a text")
-        .content
-        .clone()
+/// The controls line's words and place.
+fn controls_line(session: &Headless) -> (String, UiRect) {
+    let world = session.world();
+    let line = named(world, CONTROLS);
+    let text = world
+        .get::<Text>(line)
+        .expect("the controls line is a text");
+    let place = world
+        .get::<UiRect>(line)
+        .expect("the controls line is placed");
+    (text.content.clone(), *place)
+}
+
+fn shown(line: Line) -> (String, UiRect) {
+    (line.text().to_owned(), line.place())
 }
 
 /// A thumb `id` down on the stick and slid by `slide`, held `frames`
-/// frames, then lifted and `rest` frames run: how far the player went
-/// over the ground, and its speed over the ground on the last held frame.
+/// frames, then lifted and 30 frames run: how far the player went over
+/// the ground, and its speed over the ground on the last held frame.
 fn thumb(session: &mut Headless, id: u64, slide: Vec2, frames: u32) -> (Vec3, f32) {
     let player = named(session.world(), "Player");
     let from = place(session, player);
@@ -277,20 +285,28 @@ fn the_controls_line_names_the_touch_screen_from_the_first_finger() {
     let mut session = phone();
     assert_eq!(
         controls_line(&session),
-        KEYS,
-        "the keys' line to begin with"
+        shown(Line::Keys),
+        "the keys' line, where the scene put it, to begin with"
     );
 
     // A tap anywhere — here on nothing the map binds, top-left.
     let tap = Vec2::new(100.0, 100.0);
     session.input_mut().on_touch(1, TouchPhase::Started, tap);
     session.step(1, FRAME);
-    assert_eq!(controls_line(&session), TOUCH);
+    let (words, place) = controls_line(&session);
+    assert_eq!(words, TOUCH);
+    assert_eq!(place, Line::Touch.place());
+    // On this screen, a point a pixel, the line is above the stick's
+    // quarter (from 300 down) and the tag button (from 330 down).
+    assert!(
+        place.anchor_max.y == 0.0 && place.offset_max.y < 300.0,
+        "{place:?}"
+    );
     session.input_mut().on_touch(1, TouchPhase::Ended, tap);
     session.step(60, FRAME);
     assert_eq!(
         controls_line(&session),
-        TOUCH,
+        shown(Line::Touch),
         "kept after the finger lifts"
     );
 
@@ -298,5 +314,9 @@ fn the_controls_line_names_the_touch_screen_from_the_first_finger() {
     session.step(1, FRAME);
     session.input_mut().on_key(KeyCode::KeyW, false, false);
     session.step(1, FRAME);
-    assert_eq!(controls_line(&session), KEYS, "a key brings the keys' line");
+    assert_eq!(
+        controls_line(&session),
+        shown(Line::Keys),
+        "a key brings the keys' line back where it was"
+    );
 }

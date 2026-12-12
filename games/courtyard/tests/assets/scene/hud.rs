@@ -53,7 +53,8 @@ impl Build<'_> {
     }
 
     /// The gem count top-left, the controls bottom-left: the keys' line,
-    /// which the game swaps for the touch screen's at the first finger.
+    /// which the game swaps for the touch screen's, under the gem count, at
+    /// the first finger.
     pub(super) fn hud(&mut self) {
         let gems = self.ui(
             courtyard::hud::GEMS,
@@ -69,16 +70,12 @@ impl Build<'_> {
         );
         let controls = self.ui(
             courtyard::controls::CONTROLS,
-            UiRect::pinned(
-                Vec2::new(0.0, 1.0),
-                Vec2::new(16.0, -16.0),
-                Vec2::new(720.0, 24.0),
-            ),
+            courtyard::controls::Line::Keys.place(),
         );
         self.app.world.insert(
             controls,
             Text {
-                content: courtyard::controls::KEYS.to_owned(),
+                content: courtyard::controls::Line::Keys.text().to_owned(),
                 size: 17.0,
                 color: [0.85, 0.87, 0.92, 1.0],
                 ..Text::default()
