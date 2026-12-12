@@ -74,6 +74,7 @@ cargo xtask dist --web          # the same build for the browser (docs/WEB.md)
 cargo xtask guide               # run the guide's checked commands, as CI does
 cargo xtask pack-atlas <folder>                   # its PNGs into one sheet + .atlas.ron (--trim, --out)
 cargo xtask bench               # time the hot paths in release (--compare FILE: check for regressions)
+cargo xtask release-check       # a release's mechanical checklist, pass/FAIL per file:line (docs/RELEASE.md)
 cargo run -p breakout           # a sample game (also: dodge, fanalor-platformer)
 cargo run -p arena                                # the networked sample: its lobby — host, find on LAN, join
 cargo run -p arena -- --host                      # ... or skip it: host a match (UDP 7777, WS 7778)
@@ -305,7 +306,7 @@ Fanalor-Engine/
 │   ├── fanalor-server/    # binary: a scene headless at a fixed tick, hosted for clients
 │   ├── fanalor-bench/     # benchmarks of the hot paths and the regression check
 │   ├── fanalor-testkit/   # headless GPU scaffolding for the integration tests
-│   └── xtask/            # `cargo xtask …`: dist, new-game, pack-atlas, bench, guide, migrate
+│   └── xtask/            # `cargo xtask …`: dist, new-game, pack-atlas, bench, guide, migrate, release-check
 ├── website/              # the project site (fanalor.dev/Fanalor-Engine), English and Spanish
 ├── games/
 │   ├── platformer/       # sample game crate: the editor loads it, its binary ships it
@@ -319,6 +320,7 @@ Fanalor-Engine/
     ├── CONVENTIONS.md    # naming, file/folder rules, code style, benchmarks
     ├── MCP.md            # the MCP server and the live editor bridge
     ├── WEB.md            # building for and testing in the browser
+    ├── RELEASE.md        # how a version ships: the checklist issue, each step, release-check
     └── guide/            # the user guide, from install to a shipped game
 ```
 

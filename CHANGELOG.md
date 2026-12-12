@@ -7,6 +7,25 @@ break the API.
 
 ## [Unreleased]
 
+### Added
+- **A release checklist, so no release ships half-done.** A *Release
+  checklist* issue template (`.github/ISSUE_TEMPLATE/release.md`), opened
+  once per release, holds every step as a box — before the release PR,
+  the PR, after the merge (the tag, short Spanish notes) and after the
+  release (the real phone, every sample, the editor, merged branches);
+  `docs/RELEASE.md` says what each means. `cargo xtask release-check
+  [--version X.Y.Z]` checks the mechanical ones, each `pass` or `FAIL`
+  with its file and line: the workspace version and the lockfile; the
+  changelog's dated heading under an empty `[Unreleased]`, its links and a
+  breaking patch release saying so; every spot that names the current
+  release (every site page's footer in both languages, the home and
+  roadmap pages, the README's status, the bug template); the previous
+  version left nowhere on the site but its history pages; the same pages
+  in English and Spanish and `website/check.py`; STATUS.md, the spec
+  deleted, each stage row's decision, the decisions' index; and no tag
+  yet. Its rules are data (`docs/release-check.ron`); CI runs it on pull
+  requests from `release/*` branches.
+
 ## [0.5.1] — 2026-12-12
 
 0.5.1 pays the debt 0.5.0 left, stage by stage (164–172), with no new
