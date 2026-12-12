@@ -55,6 +55,15 @@ break the API.
   Create ▸ 3D list — an empty, a camera, the three lights, the
   environment, a sprite and the five built-in meshes — read from one
   table, so the two menus cannot drift apart.
+- **The bridge's `game_view`** shows the editor's game view or scene view
+  and answers where the viewport is in the window, its HUD scale and
+  whether it is the game's screen (`Command::GameView`).
+- **`fanalor_core::CURSOR_OUTSIDE`**, (−1, −1), the cursor off the
+  editor's game view; `Input::place_cursor` sets the cursor without
+  counting movement, and `Input::on_cursor_outside` puts it off the
+  screen.
+- **`UiControls::wrote_face(button)`**: whether the controls' last update
+  wrote the button's face.
 
 ### Changed
 - **Breaking, `fanalor-render`:** constructors that made a buffer with
@@ -86,6 +95,16 @@ break the API.
   without a device (`None`: its images wait for
   `Models::install_images`). Code building a `ModelSinks` wraps the three
   in `Some(ImageSink { textures, device, queue })`.
+- **Breaking, `fanalor-core`: `UiFrame::give_game_pointer` is
+  `give_game_screen`**, same arguments: the area it names is now the
+  game's screen while the game plays, not only where its buttons and
+  wheel are read.
+- **Breaking, `fanalor-scene`: `ui::mesh::batch` takes the
+  `&UiControls`** after the scale, to draw unfaced buttons at rest; pass
+  `&UiControls::default()` where no controls run.
+- **In editor play, `Input::screen` is the game view's size** and the
+  cursor is in its pixels; `tick.window.size()` stays the window's
+  (docs/decisions/167-the-editors-game-view-is-the-games-screen.md).
 
 ### Fixed
 - **A model's mesh colliders collide on a headless server.** A world
@@ -109,6 +128,15 @@ break the API.
   passes" (and outline a row in red in a debug build) after a spawn, a
   despawn or a reparent: a row's ids follow its place in the tree, not
   the entity it shows.
+- **A game playing in the editor reads the cursor and its HUD answers.**
+  The cursor was in the editor window's pixels, lost while a mouse button
+  was held, and the HUD's buttons, toggles and sliders never ran: the
+  platformer's Save and Fullscreen did nothing. On the game view the
+  cursor is in the view's pixels, the screen is the view, and the
+  controls run on it (decision 167).
+- **An authored HUD shows its rest colours while editing**: a button no
+  update has faced draws its `Normal` face, not its bare white sprite;
+  the component is not written.
 
 ## [0.5.0] — 2026-12-09
 

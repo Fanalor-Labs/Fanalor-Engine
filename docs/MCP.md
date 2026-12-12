@@ -151,6 +151,7 @@ takes what no tool sends yet:
 | `net_play` | Network play: the clients Play starts, the link's latency, jitter, loss and bandwidth, live; answers each end's replicated entities, of each dimension too |
 | `pack_atlas`, `atlas_open`, `atlas_read`, `atlas_slice`, `atlas_region`, `atlas_undo`, `atlas_redo`, `atlas_save` | The asset browser's **Pack into atlas** and the Atlas Editor |
 | `tile_pick`, `tile_stamp`, `tile_paint`, `tile_read` | The Tile Palette and a paint stroke on a tilemap layer |
+| `game_view` | The game view (`show: true`) or the scene view (`false`), as the toolbar switches them, or neither when left out; answers which shows, where the viewport was last drawn in the window (`viewport`, `[x, y, w, h]` pixels), its `hud_scale`, and whether it was the game's screen (`game_screen`: playing on the game view) — what a tool moving the real pointer aims with (stage 167) |
 
 A picture the GPU does not hand back — `screenshot`, `camera_inset`,
 `run_scene`'s screenshot — answers an error saying why, never a black
