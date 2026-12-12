@@ -7,7 +7,50 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Collider2D, Transform2D};
 
+use super::Sleep;
 use crate::hash::FastMap;
+use crate::narrow::Contact2D;
+
+/// A resting pair's last state, as [`Sleep::resting_pair`] keeps it.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(crate) enum RestingPair {
+    /// Overlapping, with this contact.
+    Contact(Contact2D),
+    /// Near, with this normal.
+    Near(Vec2),
+}
+
+impl Sleep {
+    /// What a pair at rest — nothing in it awake — was the last time, for
+    /// the collide to reuse instead of testing again: its contact, or the
+    /// normal it was near with if neither side that cannot sleep has moved.
+    /// `None` for a pair with something awake in it, or none kept.
+    pub(crate) fn resting_pair(&self, world: &World, a: Entity, b: Entity) -> Option<RestingPair> {
+        if self.is_awake_dynamic(world, a) || self.is_awake_dynamic(world, b) {
+            return None;
+        }
+        if let Some(contact) = self.resting.get(&(a, b)) {
+            return Some(RestingPair::Contact(*contact));
+        }
+        self.near
+            .get(world, (a, b), |e| self.is_asleep(e))
+            .map(RestingPair::Near)
+    }
+
+    /// Remembers a resting near pair, `normal` pushing `a` away from `b`, for
+    /// the next step to reuse.
+    pub(crate) fn remember_near(&mut self, world: &World, a: Entity, b: Entity, normal: Vec2) {
+        let bodies = &self.bodies;
+        let asleep = |e| bodies.get(&e).is_some_and(|body| body.asleep.is_some());
+        self.near.remember(world, (a, b), normal, asleep);
+    }
+
+    /// Forgets every near pair not remembered since the last call: one that
+    /// woke, moved apart or was despawned.
+    pub(crate) fn keep_remembered_near(&mut self) {
+        self.near.end_step();
+    }
+}
 
 /// Every solid pair within the touching distance, not overlapping, with
 /// nothing awake in it, and the normal it was found with.
