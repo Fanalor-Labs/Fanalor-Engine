@@ -139,7 +139,7 @@ impl Taken {
         match self.by.get(&fold(package)) {
             None => Ok(()),
             Some(users) => Err(format!(
-                "`{package}` is taken by {}; a game of that name would break the workspace's build, so choose another",
+                "`{package}` is taken by {}; a game of that name would break the workspace's build or overwrite what it builds, so choose another",
                 listed(users)
             )),
         }
