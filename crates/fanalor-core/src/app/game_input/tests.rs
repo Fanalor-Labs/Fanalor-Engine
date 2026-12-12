@@ -119,6 +119,44 @@ fn a_view_that_moves_under_a_still_cursor_places_it_without_moving_it() {
 }
 
 #[test]
+fn a_view_appearing_under_a_resting_cursor_counts_only_the_real_move() {
+    let mut app = App::default().with_ui(|_, _| {}).with_simulation();
+    // Editing: egui lets the move through, and the game has no screen.
+    app.feed_game_input(&moved(500.0, 300.0), false);
+    app.advance(FRAME);
+    assert_eq!(app.input.cursor_position(), CURSOR_OUTSIDE);
+    app.input.end_frame();
+    // Play shows the game view under the resting cursor; its first move is
+    // 20 window pixels, 10 points: 20 of the screen's pixels.
+    give_view(&mut app);
+    app.feed_game_input(&moved(520.0, 300.0), HELD_BY_EGUI);
+    app.advance(FRAME);
+    assert_eq!(app.input.cursor_position(), Vec2::new(320.0, 250.0));
+    assert_eq!(app.input.mouse_delta(), Vec2::new(20.0, 0.0));
+}
+
+#[test]
+fn the_scene_view_while_playing_gives_the_cursor_no_point() {
+    let read = Rc::new(Cell::new((Vec2::ZERO, Vec2::ZERO)));
+    let mut app = playing(read.clone());
+    frame(&mut app, &[moved(500.0, 300.0)]);
+    assert_eq!(read.get().0, Vec2::new(300.0, 250.0));
+    // The next UI frame shows the scene view: no game view named.
+    app.game_pointer.begin_frame();
+    app.feed_game_input(&moved(700.0, 300.0), false);
+    app.advance(FRAME);
+    assert_eq!(read.get().0, CURSOR_OUTSIDE, "not the window's pixels");
+    assert_eq!(app.input.mouse_delta(), Vec2::ZERO);
+    app.input.end_frame();
+    // Back on the game view, a move is only its own.
+    give_view(&mut app);
+    app.feed_game_input(&moved(720.0, 300.0), HELD_BY_EGUI);
+    app.advance(FRAME);
+    assert_eq!(read.get().0, Vec2::new(520.0, 250.0));
+    assert_eq!(app.input.mouse_delta(), Vec2::new(20.0, 0.0));
+}
+
+#[test]
 fn standalone_the_window_is_the_screen_and_its_pixels_the_cursors() {
     let read = Rc::new(Cell::new((Vec2::ZERO, Vec2::ZERO)));
     let reads = read.clone();

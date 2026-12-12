@@ -39,8 +39,8 @@ impl Input {
 
     /// Cursor position in physical pixels, origin at the top-left of the
     /// game's screen ([`screen`](Self::screen)): the window, or in the
-    /// editor the game view while it plays — where, off the view, it reads
-    /// [`CURSOR_OUTSIDE`](super::CURSOR_OUTSIDE).
+    /// editor the game view while it plays — where, off the view or with
+    /// no game view shown, it reads [`CURSOR_OUTSIDE`](super::CURSOR_OUTSIDE).
     pub fn cursor_position(&self) -> Vec2 {
         self.cursor
     }

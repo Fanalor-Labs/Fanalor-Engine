@@ -1,7 +1,8 @@
 //! A window event into the game's input: whatever egui leaves, the mouse's
 //! buttons and wheel over the editor's game view though egui takes them
 //! (`game_pointer.rs`), and — while the editor gives the game a screen —
-//! the cursor wherever it is, read on that screen (`game_screen.rs`).
+//! the cursor wherever it is, read on that screen (`game_screen.rs`). An
+//! editor giving it none keeps the game's cursor on no point at all.
 //!
 //! egui keeps the cursor's moves while it holds the pointer (a button held
 //! on the game view is one), so without this a game playing in the editor
@@ -15,17 +16,28 @@ use super::App;
 impl App {
     /// Folds `event` into the game's input. `consumed`: egui took it.
     pub(super) fn feed_game_input(&mut self, event: &WindowEvent, consumed: bool) {
-        self.game_pointer.track(event);
-        let layer_at = self.layer_at_cursor();
-        if matches!(
+        let cursor = matches!(
             event,
             WindowEvent::CursorMoved { .. } | WindowEvent::CursorLeft { .. }
-        ) {
+        );
+        if cursor {
+            // Where it was, on this frame's screen: a view that appeared,
+            // moved or went since the last move is no movement.
+            self.place_game_cursor();
+        }
+        self.game_pointer.track(event);
+        let layer_at = self.layer_at_cursor();
+        if cursor {
             if let Some(at) = self.game_pointer.screen_cursor(layer_at) {
                 match at {
                     Some(at) => self.input.on_cursor_moved(at),
                     None => self.input.on_cursor_outside(),
                 }
+                return;
+            }
+            if self.ui.is_some() {
+                // An editor giving the game no screen: its cursor is on
+                // none, not on the editor's window.
                 return;
             }
         }

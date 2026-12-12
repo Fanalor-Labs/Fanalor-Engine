@@ -53,8 +53,8 @@ use winit::keyboard::KeyCode;
 pub use winit::event::MouseButton;
 
 /// Where the cursor reads while it is on no point of the game's screen —
-/// off the editor's game view: negative, so nothing on the screen is under
-/// it.
+/// off the editor's game view, or in an editor showing no game view:
+/// negative, so nothing on the screen is under it.
 pub const CURSOR_OUTSIDE: Vec2 = Vec2::splat(-1.0);
 
 /// Snapshot of input state for the current frame.

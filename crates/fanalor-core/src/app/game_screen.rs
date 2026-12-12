@@ -16,7 +16,6 @@
 use fanalor_render::glam::Vec2;
 
 use super::App;
-use crate::input::CURSOR_OUTSIDE;
 
 /// The editor's game view: where it is, what draws it, and at what scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -95,29 +94,41 @@ impl GameArea {
 impl App {
     /// The game's screen for this frame, before anything reads the input:
     /// the editor's game view while it plays, else the window, else a
-    /// headless run's. On the game view the cursor is placed where it is
-    /// now, without counting it as movement: Play started, or the view
-    /// moved, under a still cursor.
+    /// headless run's — and the cursor placed on it where it is now,
+    /// without counting it as movement: Play started, or the view moved,
+    /// under a still cursor.
     pub(super) fn set_game_screen(&mut self) {
         if let Some(area) = self.game_pointer.area() {
             self.input.set_screen(area.size());
-            let layer_at = self.layer_at_cursor();
-            match self.game_pointer.screen_cursor(layer_at).flatten() {
-                Some(at) if at != self.input.cursor_position() => self.input.place_cursor(at),
-                Some(_) => {}
-                None if self.input.cursor_position() != CURSOR_OUTSIDE => {
-                    self.input.on_cursor_outside();
-                }
-                None => {}
-            }
         } else if let Some(window) = self.window.as_ref() {
             let size = window.inner_size();
-            self.input.set_screen(fanalor_render::glam::Vec2::new(
-                size.width as f32,
-                size.height as f32,
-            ));
+            self.input
+                .set_screen(Vec2::new(size.width as f32, size.height as f32));
         } else if let Some(screen) = self.headless_screen {
             self.input.set_screen(screen);
+        }
+        self.place_game_cursor();
+    }
+
+    /// Puts the game's cursor where the window's cursor is on the game's
+    /// screen, without counting it as movement — before a move is read on
+    /// that screen, so the move counts only how far the cursor went there,
+    /// never the jump from where another screen had it. On the editor's
+    /// game view it is the view's pixels under the cursor, or none off it;
+    /// in an editor giving the game no screen — editing, paused, the scene
+    /// view — it is on none. Standalone the window's own moves place it.
+    pub(super) fn place_game_cursor(&mut self) {
+        let at = match self.game_pointer.area() {
+            Some(_) => {
+                let layer_at = self.layer_at_cursor();
+                self.game_pointer.screen_cursor(layer_at).flatten()
+            }
+            None if self.ui.is_some() => None,
+            None => return,
+        };
+        match at {
+            Some(at) => self.input.place_cursor(at),
+            None => self.input.on_cursor_outside(),
         }
     }
 }
