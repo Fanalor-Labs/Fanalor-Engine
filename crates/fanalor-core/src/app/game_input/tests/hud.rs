@@ -22,9 +22,14 @@ fn hud_button(app: &mut App) -> Entity {
     button
 }
 
-/// An editor playing, its tick counting the clicks on `hud` once it is
-/// set.
-fn counting_clicks() -> (App, Rc<RefCell<usize>>, Rc<Cell<Option<Entity>>>) {
+/// The clicks a tick counted.
+type Clicks = Rc<RefCell<usize>>;
+/// The control whose clicks it counts, once there is one.
+type Counted = Rc<Cell<Option<Entity>>>;
+
+/// An editor playing, its tick counting the clicks on the control set in
+/// the second.
+fn counting_clicks() -> (App, Clicks, Counted) {
     let clicks = Rc::new(RefCell::new(0));
     let counted = clicks.clone();
     let target = Rc::new(Cell::new(None::<Entity>));
