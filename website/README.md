@@ -62,7 +62,7 @@ Check links and the Open Graph tags without a server:
 python3 website/check.py website
 ```
 
-Check that the four game pages fit a phone, in both languages: the game's box stays inside the screen, below the sticky header, at 16:9, in portrait (360×780) and landscape (780×360), and its fullscreen button fills the screen, asks for landscape, and comes back, letting the orientation go. It needs Playwright with Chromium (`npm install --no-save playwright && npx playwright install chromium`), assembles the site into a temporary folder with a stub where each game goes, and runs on every pull request:
+Check that the four game pages fit a phone, in both languages: the game's box stays inside the screen, below the sticky header, at 16:9, in portrait (360×780) and landscape (780×360), and the fullscreen button under it fills the screen, asks for landscape, keeps it through the game's own fullscreen, and comes back, letting the orientation go; a short desktop window (1280×200) keeps a box at least 320px wide. It needs Playwright with Chromium, the version CI uses (`npm install --no-save --no-package-lock playwright@1.63.0 && npx playwright install chromium`), assembles the site into a temporary folder with a stub where each game goes, and runs on every pull request:
 
 ```sh
 node website/test/phone.mjs
