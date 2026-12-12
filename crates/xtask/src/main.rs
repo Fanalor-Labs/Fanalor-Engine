@@ -15,6 +15,7 @@ mod pack;
 mod pack_atlas;
 mod packaging;
 mod profile;
+mod release_check;
 mod server;
 mod web;
 mod web_size;
@@ -78,6 +79,17 @@ Tasks:
         the best of them) and fail if a benchmark slowed past its
         threshold, or past P percent for all of them. --runs keeps the
         best of N runs; --quick only checks that the suite runs
+  release-check [--version X.Y.Z]
+        Check everything mechanical a release must have done (default:
+        the workspace's version): the version and the lockfile, the
+        changelog's heading, empty [Unreleased], links and Breaking
+        notice, every spot that names the current release (site footers,
+        the README's status, …), no previous version left on the site
+        outside its history pages, the site's languages and check.py, the
+        STATUS.md, the spec, the stage rows' decisions, the decisions'
+        index, and no tag yet. Each item pass or FAIL with its file:line;
+        fails if any failed. The rules are data in docs/release-check.ron;
+        docs/RELEASE.md and the release checklist issue say the rest
   web-size --budget FILE WASM
         Gzip WASM at level 9 and fail if it is larger than the number of
         bytes FILE holds, naming both. CI holds the sandbox player's
@@ -95,6 +107,7 @@ fn main() -> ExitCode {
         Some("migrate") => migrate::run(args, &workspace_root()),
         Some("bench") => bench::run(args, &workspace_root()),
         Some("web-size") => web_size::run(args),
+        Some("release-check") => release_check::run(args, &workspace_root()),
         Some("-h" | "--help") | None => {
             println!("{USAGE}");
             return ExitCode::SUCCESS;

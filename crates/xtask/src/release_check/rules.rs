@@ -1,0 +1,195 @@
+//! The release check's data: which files hold the current release, which
+//! keep history, which stages have no decision. Read from
+//! `docs/release-check.ron`, so a release changes the data, not the code.
+
+use serde::Deserialize;
+
+use super::finding::Section;
+use super::repo::Repo;
+
+/// Where the rules live, from the repository's root.
+pub const RULES_FILE: &str = "docs/release-check.ron";
+
+/// Everything the check reads that a release may change.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Rules {
+    /// The changelog, Keep a Changelog's shape.
+    pub changelog: String,
+    /// A tag's prefix: `v` makes `v0.5.1`.
+    pub tag_prefix: String,
+    /// How a changelog entry that breaks an API starts.
+    pub breaking_marker: String,
+    /// Any of these in a patch release's introduction says it breaks APIs.
+    pub breaking_notice: Vec<String>,
+    /// The spots that name the current release.
+    pub spots: Vec<Spot>,
+    /// Where the previous release may not be named, and where it may.
+    pub stale: Stale,
+    /// Folders whose pages are one site in two languages.
+    pub mirrors: Vec<Mirror>,
+    /// A script that checks the site, run with Python.
+    pub site_script: Option<Script>,
+    /// The README: its roadmap paragraph and stage rows.
+    pub readme: String,
+    /// The working file that says where the work stands.
+    pub status: String,
+    /// The folder of the working specs, deleted once their release ships.
+    pub specs: String,
+    /// The decisions' folder.
+    pub decisions: String,
+    /// The file whose index lists every decision.
+    pub index: String,
+    /// Stages done without a decision of their own (small fixes said in
+    /// their row; a release stage).
+    pub stages_without_decision: Vec<String>,
+}
+
+/// A place that names a release: `text` with `{version}` where the version
+/// goes, in every file `files` names but `except`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Spot {
+    /// Where it is reported.
+    pub section: Section,
+    /// What it is, for the report: "footer".
+    pub name: String,
+    /// Paths, the last part of each may hold `*`.
+    pub files: Vec<String>,
+    /// Paths `files` matches that do not hold it.
+    #[serde(default)]
+    pub except: Vec<String>,
+    /// The text around the version, `{version}` once in it, on one line.
+    pub text: String,
+    /// What each file's occurrences must name.
+    pub names: Names,
+}
+
+impl Spot {
+    /// The text before and after `{version}`.
+    pub fn split(&self) -> Result<(&str, &str), String> {
+        let (before, after) = self
+            .text
+            .split_once(VERSION)
+            .ok_or_else(|| format!("spot `{}`: its text has no {VERSION}", self.name))?;
+        if after.contains(VERSION) || (before.is_empty() && after.is_empty()) {
+            return Err(format!(
+                "spot `{}`: its text needs {VERSION} once and words around it",
+                self.name
+            ));
+        }
+        Ok((before, after))
+    }
+
+    /// The files it is checked in, sorted.
+    pub fn paths(&self, repo: &Repo) -> Vec<String> {
+        let mut paths: Vec<String> = self
+            .files
+            .iter()
+            .flat_map(|pattern| repo.glob(pattern))
+            .filter(|path| !self.except.contains(path))
+            .collect();
+        paths.sort();
+        paths.dedup();
+        paths
+    }
+}
+
+/// Where a spot's version goes in its text.
+pub const VERSION: &str = "{version}";
+
+/// What a spot's occurrences must name, each file holding at least one.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Deserialize)]
+pub enum Names {
+    /// Every occurrence the release itself: a footer, a "current release".
+    Release,
+    /// Every occurrence the release's minor line or the release: "What you
+    /// get in 0.5", a share card's `v0.5` image, "0.5.x" supported.
+    Series,
+    /// The release among others: a changelog page's entries.
+    Listed,
+}
+
+/// The previous release's version is stale in `files` but `historical`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stale {
+    /// Paths, the last part of each may hold `*`.
+    pub files: Vec<String>,
+    /// Pages whose subject is history (changelog, roadmap): older versions
+    /// are their content.
+    pub historical: Vec<String>,
+}
+
+/// A site in one language and its translation in a folder of its own: the
+/// same file names, but `except`.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Mirror {
+    /// The original's folder.
+    pub original: String,
+    /// The translation's folder.
+    pub translation: String,
+    /// The pages' extension, with its dot.
+    pub extension: String,
+    /// Names in the original that are not pages (a share card's source).
+    #[serde(default)]
+    pub except: Vec<String>,
+}
+
+/// A script run as `python3 -I <script> <args>` from the root.
+#[derive(Debug, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Script {
+    /// The script, from the root.
+    pub script: String,
+    /// Its arguments.
+    pub args: Vec<String>,
+}
+
+impl Rules {
+    /// The rules in `repo`'s [`RULES_FILE`].
+    pub fn read(repo: &Repo) -> Result<Self, String> {
+        Self::parse(&repo.read(RULES_FILE)?).map_err(|error| format!("{RULES_FILE}: {error}"))
+    }
+
+    /// Rules from RON text, each spot's text checked.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let rules: Rules = ron::from_str(text).map_err(|error| error.to_string())?;
+        for spot in &rules.spots {
+            spot.split()?;
+        }
+        Ok(rules)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_shipped_rules_parse() {
+        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
+        let rules = Rules::read(&Repo::new(std::path::Path::new(root))).expect("the rules parse");
+        assert!(
+            rules.spots.iter().any(|spot| spot.name == "footer"),
+            "the footers are checked"
+        );
+    }
+
+    #[test]
+    fn a_spot_needs_its_version_once() {
+        let spot = |text: &str| Spot {
+            section: Section::Website,
+            name: "x".into(),
+            files: vec![],
+            except: vec![],
+            text: text.into(),
+            names: Names::Release,
+        };
+        assert_eq!(spot("v{version} ·").split(), Ok(("v", " ·")));
+        assert!(spot("no version").split().is_err());
+        assert!(spot("{version}").split().is_err());
+        assert!(spot("{version} and {version}").split().is_err());
+    }
+}

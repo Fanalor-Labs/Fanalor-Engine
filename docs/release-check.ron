@@ -1,0 +1,208 @@
+// The data `cargo xtask release-check` reads (docs/RELEASE.md). A release
+// edits this file, not the code: a new spot that names the current
+// release, a page that keeps history, a stage done without a decision.
+//
+// Paths are from the repository's root; the last part of one may hold `*`.
+// A spot's `text` is one line around `{version}`. `names`:
+//   Release - every occurrence names the release (0.5.1; for X.Y.0, X.Y too)
+//   Series  - every occurrence names the release or its minor line (0.5)
+//   Listed  - the release is among the versions the file names
+// Every file a spot matches must hold it at least once.
+(
+    changelog: "CHANGELOG.md",
+    tag_prefix: "v",
+    breaking_marker: "- **Breaking",
+    breaking_notice: ["breaks API", "breaks the API"],
+
+    spots: [
+        // Every page, both languages.
+        (
+            section: Website,
+            name: "footer",
+            files: ["website/*.html", "website/es/*.html"],
+            except: ["website/og.html"],
+            text: "Fanalor Engine {version} · MIT",
+            names: Release,
+        ),
+        // The home pages.
+        (
+            section: Website,
+            name: "structured data's version",
+            files: ["website/index.html", "website/es/index.html"],
+            text: "\"version\": \"{version}\"",
+            names: Release,
+        ),
+        (
+            section: Website,
+            name: "home kicker",
+            files: ["website/index.html"],
+            text: "Version {version} ·",
+            names: Release,
+        ),
+        (
+            section: Website,
+            name: "home kicker",
+            files: ["website/es/index.html"],
+            text: "Versión {version} ·",
+            names: Release,
+        ),
+        (
+            section: Website,
+            name: "home release button",
+            files: ["website/index.html"],
+            text: ">Release {version}</a>",
+            names: Release,
+        ),
+        (
+            section: Website,
+            name: "home release button",
+            files: ["website/es/index.html"],
+            text: ">Versión {version}</a>",
+            names: Release,
+        ),
+        // The changelog card lists the newest first.
+        (
+            section: Website,
+            name: "home changelog card",
+            files: ["website/index.html"],
+            text: "<p>What {version}, ",
+            names: Release,
+        ),
+        (
+            section: Website,
+            name: "home changelog card",
+            files: ["website/es/index.html"],
+            text: "<p>Qué publicaron la {version}, ",
+            names: Release,
+        ),
+        // The features describe the minor line a patch belongs to.
+        (
+            section: Website,
+            name: "home features heading",
+            files: ["website/index.html"],
+            text: "What you get in {version}</h2>",
+            names: Series,
+        ),
+        (
+            section: Website,
+            name: "home features heading",
+            files: ["website/es/index.html"],
+            text: "Qué incluye la {version}</h2>",
+            names: Series,
+        ),
+        // The changelog pages: the release's entry, and the description
+        // that lists the newest first.
+        (
+            section: Website,
+            name: "changelog entry",
+            files: ["website/changelog.html", "website/es/changelog.html"],
+            text: "<h2><a href=\"https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v{version}\">",
+            names: Listed,
+        ),
+        (
+            section: Website,
+            name: "changelog description",
+            files: ["website/changelog.html"],
+            text: "What shipped in Fanalor {version},",
+            names: Release,
+        ),
+        (
+            section: Website,
+            name: "changelog description",
+            files: ["website/es/changelog.html"],
+            text: "Qué publicaron Fanalor {version},",
+            names: Release,
+        ),
+        // The roadmap pages: the current release, and the section that is
+        // the minor line now.
+        (
+            section: Website,
+            name: "roadmap current release",
+            files: ["website/roadmap.html"],
+            text: "Version {version} is the current release",
+            names: Release,
+        ),
+        (
+            section: Website,
+            name: "roadmap current release",
+            files: ["website/es/roadmap.html"],
+            text: "La versión {version} es la actual",
+            names: Release,
+        ),
+        (
+            section: Website,
+            name: "roadmap \"Now\" heading",
+            files: ["website/roadmap.html"],
+            text: "<h2>Now — {version}",
+            names: Series,
+        ),
+        (
+            section: Website,
+            name: "roadmap \"Now\" heading",
+            files: ["website/es/roadmap.html"],
+            text: "<h2>Ahora — {version}",
+            names: Series,
+        ),
+        // The share card's source: og.png is a picture of it, so it names
+        // the minor line and is redrawn once a minor, not every patch.
+        (
+            section: Website,
+            name: "share card",
+            files: ["website/og.html"],
+            text: "<div class=\"meta\">v{version} · MIT",
+            names: Series,
+        ),
+
+        (
+            section: Docs,
+            name: "README status line",
+            files: ["README.md"],
+            text: "> **Status: {version} ",
+            names: Release,
+        ),
+        (
+            section: Docs,
+            name: "bug report's example version",
+            files: [".github/ISSUE_TEMPLATE/bug_report.md"],
+            text: "or {version} -->",
+            names: Release,
+        ),
+        (
+            section: Docs,
+            name: "SECURITY.md's supported release",
+            files: ["SECURITY.md"],
+            text: "latest release ({version}.x)",
+            names: Series,
+        ),
+    ],
+
+    stale: (
+        files: ["website/*.html", "website/es/*.html"],
+        historical: [
+            "website/changelog.html",
+            "website/es/changelog.html",
+            "website/roadmap.html",
+            "website/es/roadmap.html",
+        ],
+    ),
+
+    mirrors: [
+        (
+            original: "website",
+            translation: "website/es",
+            extension: ".html",
+            except: ["og.html"],
+        ),
+    ],
+
+    site_script: Some((script: "website/check.py", args: ["website"])),
+
+    readme: "README.md",
+    status: "docs/superpowers/STATUS.md",
+    specs: "docs/superpowers/specs",
+    decisions: "docs/decisions",
+    index: "docs/ARCHITECTURE.md",
+    // 163: version 0.5 itself (guide, changelog, overview). 168: the
+    // editor's leftovers, small fixes described in the row.
+    stages_without_decision: ["163", "168"],
+)

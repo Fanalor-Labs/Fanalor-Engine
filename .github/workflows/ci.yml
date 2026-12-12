@@ -154,6 +154,29 @@ jobs:
       - name: The guide, followed
         run: cargo xtask guide
 
+  # The release's mechanical checklist (docs/RELEASE.md): version, lockfile,
+  # changelog, every spot on the site and in the docs that names the
+  # release, both languages, the stage rows' decisions, no tag yet. Only on
+  # a pull request from a `release/*` branch; any other skips it.
+  release:
+    name: release check
+    if: github.event_name == 'pull_request' && startsWith(github.head_ref, 'release/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Every tag, for "not yet tagged".
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: release-check
+      # xtask links the engine, which links ALSA and udev.
+      - name: ALSA and udev headers
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - name: The release checklist's mechanical items
+        run: cargo xtask release-check
+
   check:
     # One name for both, though Windows skips clippy: required checks are
     # matched by name.
