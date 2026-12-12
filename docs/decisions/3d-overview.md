@@ -49,6 +49,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 161 | The courtyard networked ("The sample") | [The courtyard plays networked](161-the-courtyard-plays-networked-the-server-owns.md) |
 | 162 | Everything, played together | [The 0.5 stages played together](162-the-0-5-stages-played-together.md) |
 | 166 (0.5.1) | A model's mesh colliders on a headless server ("Models: glTF") | [A model loads without a device; its images wait for one](166-a-model-loads-without-a-device-its-images-wait.md) |
+| 170b (0.5.1) | The `--3d` template on a phone, and a jump ("Mouse look") | [The templates play on a phone and jump off the floor](170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -762,6 +763,11 @@ only during a user gesture — asked for at the end of a frame that saw one,
 as fullscreen is. The grab is released on focus loss and, in the editor's
 play mode, on Esc, so a playing game can never trap the editor's cursor.
 
+On a phone (stage 170b) the `--3d` template looks by a finger dragged on
+the right half, `TouchDrag` (stage 170a) bound to the rig's own look
+actions after the stick — a rate in the stick's unit, as the mouse's —
+and jumps by a button inside that half, which owns the finger on it.
+
 ## The editor in 3D
 
 **Built** (stage 145): the switch, navigation, the grid and the preview
@@ -1011,7 +1017,7 @@ Planned for 0.5 and not built, each a **Not yet** of its stage:
   view, so a game that aims at the cursor works there; mouse look does
   (decisions 151 and 162).
 - Touch controls for looking and walking forward, and a jump, in the
-  `--3d` template (decision 159).
+  `--3d` template (decision 159): built in 0.5.1 (decision 170b).
 
 ## Rejected
 
