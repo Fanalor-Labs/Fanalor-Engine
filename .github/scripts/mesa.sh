@@ -25,12 +25,17 @@ if [ $# -gt 0 ]; then
 fi
 
 sudo add-apt-repository -y ppa:kisak/kisak-mesa
-# The runner prefers the archive's `amd64v3` builds even over a newer
-# version elsewhere (run 48978810195 installed 26.2.4 beside the PPA's
-# 26.3.2), so the PPA's packages are pinned above the archive's.
+# The runner's apt reads `amd64v3` indexes only
+# (`APT::Architecture-Variants "amd64v3"`), and the PPA publishes an
+# empty one beside its real `amd64` index, so the PPA's Mesa was never a
+# candidate (run 48979176935). Without the variant apt reads `amd64`
+# everywhere; the archive's generic builds stand in for the v3 ones.
+echo 'APT::Architecture-Variants "";' | sudo tee /etc/apt/apt.conf.d/99-no-variants >/dev/null
+# The PPA's packages are pinned above the archive's, so its Mesa wins.
 printf 'Package: *\nPin: release o=LP-PPA-kisak-kisak-mesa\nPin-Priority: 1001\n' |
   sudo tee /etc/apt/preferences.d/kisak-mesa >/dev/null
 sudo apt-get update
+apt-cache policy mesa-vulkan-drivers
 if ! sudo apt-get install -y libvulkan1 mesa-vulkan-drivers; then
   apt-cache policy mesa-vulkan-drivers mesa-libgallium libdisplay-info3 libdrm2 libllvm21 || true
   apt-config dump | grep -iE 'arch|variant' || true
