@@ -29,6 +29,9 @@ impl App {
         let delta = self.clock.tick();
         self.elapsed += delta.as_secs_f64();
         self.advance(delta.as_secs_f32());
+        // The game view this frame's update read its screen from; the UI
+        // frame drawn next names it again, or the game has none.
+        self.game_pointer.forget();
         self.reload_changed_assets();
     }
 

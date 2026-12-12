@@ -73,7 +73,7 @@ fn a_click_is_not_read_again_once_the_view_is_gone() {
     assert_eq!(*clicks.borrow(), 1);
     // The next UI frame names no game view — the scene view shown, or the
     // game view hidden — while the game goes on ticking.
-    app.game_pointer.begin_frame();
+    app.game_pointer.forget();
     for _ in 0..5 {
         frame(&mut app, &[]);
     }
@@ -96,7 +96,7 @@ fn a_slider_held_into_a_pause_is_let_go_of() {
     frame(&mut app, &[button(ElementState::Pressed)]);
     let held = app.world.get::<UiSlider>(slider).map(|s| s.value);
     // Paused — no view given — and the button let go of meanwhile.
-    app.game_pointer.begin_frame();
+    app.game_pointer.forget();
     frame(&mut app, &[button(ElementState::Released)]);
     // Resumed, the cursor moved to the slider's far end.
     give_view(&mut app);

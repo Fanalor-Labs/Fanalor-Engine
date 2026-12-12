@@ -3,8 +3,10 @@
 //! Standalone it is the window. In the editor it is the area the game view
 //! covers while the game plays, as Unity's Game view is the game's
 //! `Screen`: the editor names it every frame it plays
-//! ([`UiFrame::give_game_screen`]), and until its next frame the game reads
-//! that area's size as its screen and the cursor in that area's pixels.
+//! ([`UiFrame::give_game_screen`]), and through the next frame's events and
+//! update the game reads that area's size as its screen and the cursor in
+//! that area's pixels. An editor naming none gives the game no screen: its
+//! cursor is on no point of one.
 //!
 //! The mapping: the cursor's window pixels into egui's points, less the
 //! view's corner, scaled by pixels-per-point back into the pixels of the

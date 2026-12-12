@@ -142,7 +142,7 @@ fn the_scene_view_while_playing_gives_the_cursor_no_point() {
     frame(&mut app, &[moved(500.0, 300.0)]);
     assert_eq!(read.get().0, Vec2::new(300.0, 250.0));
     // The next UI frame shows the scene view: no game view named.
-    app.game_pointer.begin_frame();
+    app.game_pointer.forget();
     app.feed_game_input(&moved(700.0, 300.0), false);
     app.advance(FRAME);
     assert_eq!(read.get().0, CURSOR_OUTSIDE, "not the window's pixels");
@@ -154,6 +154,18 @@ fn the_scene_view_while_playing_gives_the_cursor_no_point() {
     app.advance(FRAME);
     assert_eq!(read.get().0, Vec2::new(520.0, 250.0));
     assert_eq!(app.input.mouse_delta(), Vec2::new(20.0, 0.0));
+}
+
+#[test]
+fn the_game_view_lasts_until_the_update_after_its_ui_frame() {
+    let read = Rc::new(Cell::new((Vec2::ZERO, Vec2::ZERO)));
+    let mut app = playing(read.clone());
+    app.update();
+    assert_eq!(read.get().1, Vec2::new(800.0, 550.0), "read by that update");
+    assert!(
+        app.game_pointer.area().is_none(),
+        "a frame whose UI is not drawn names no view: no stale screen"
+    );
 }
 
 #[test]

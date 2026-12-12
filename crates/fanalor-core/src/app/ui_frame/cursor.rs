@@ -35,8 +35,9 @@ impl UiFrame<'_> {
     }
 
     /// The game view covers `area` — points, at `pixels_per_point` — drawn
-    /// on egui's `layer`, while the game plays: until the next frame it is
-    /// the game's screen, as the window is standalone. The game reads its
+    /// on egui's `layer`, while the game plays: through the next frame's
+    /// events and update it is the game's screen, as the window is
+    /// standalone. The game reads its
     /// size, `area` at `pixels_per_point`, as the screen, and the cursor in
     /// its pixels — also while egui holds the pointer, and on no point of it
     /// off the view ([`CURSOR_OUTSIDE`](crate::CURSOR_OUTSIDE)); its HUD's
@@ -45,8 +46,8 @@ impl UiFrame<'_> {
     /// keep, as anything does while the game view holds the cursor. Not
     /// where egui draws anything above `layer` — a menu, a popup, a window:
     /// the pointer there is egui's alone. Asked every frame the game view
-    /// plays; a frame that does not ask gives the game no screen, and its
-    /// controls are left as they are.
+    /// plays; a frame that does not ask, or draws no UI, gives the game no
+    /// screen: its cursor is on no point and its controls sit the frame out.
     pub fn give_game_screen(
         &mut self,
         area: egui::Rect,

@@ -51,9 +51,11 @@ enum Edge {
 }
 
 impl GamePointer {
-    /// A UI frame starts: the area is the game's only if this frame names
-    /// it again.
-    pub(crate) fn begin_frame(&mut self) {
+    /// The area has served the update after the UI frame that named it:
+    /// it is the game's again only if the next UI frame names it, so a
+    /// frame that draws no UI — its draw skipped, or the device lost —
+    /// leaves the game no screen rather than a stale one.
+    pub(crate) fn forget(&mut self) {
         self.area = None;
     }
 
@@ -252,7 +254,7 @@ mod tests {
         let input = Input::default();
         let mut pointer = pointer();
         pointer.track(&moved(500.0, 300.0));
-        pointer.begin_frame();
+        pointer.forget();
         assert!(
             !pointer.is_games(&button(ElementState::Pressed), false, &input, view()),
             "a frame that names no game view: not playing, or another view"
