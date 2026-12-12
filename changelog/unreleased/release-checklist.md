@@ -7,8 +7,9 @@
   `docs/RELEASE.md` says what each means. `cargo xtask release-check
   [--version X.Y.Z]` checks the mechanical ones, each `pass` or `FAIL`
   with its file and line: the workspace version and the lockfile; the
-  changelog's dated heading under an empty `[Unreleased]`, its links and a
-  breaking patch release saying so; every spot that names the current
+  release's changelog file (its dated heading, an introduction, a
+  breaking patch release saying so), its line and links in
+  `CHANGELOG.md` and no fragment left; every spot that names the current
   release (every site page's footer in both languages, the home and
   roadmap pages, the README's status, the bug template); no older
   version left on the site but its history pages and the places the
