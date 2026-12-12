@@ -234,7 +234,15 @@ fn a_client_s_thumb_walks_its_player_on_the_server() {
     let client = &mut game.clients[0];
     client.input_mut().on_touch(1, TouchPhase::Started, thumb);
     client.input_mut().on_touch(1, TouchPhase::Moved, pushed);
-    game.step(60);
+    // The fastest the server moved it while the thumb was down: a full
+    // push runs, so the walk's 2 m/s is not enough.
+    let mut fastest = 0.0_f32;
+    for _ in 0..60 {
+        game.step(1);
+        let player = game.server.world().get::<courtyard::Player>(on_server);
+        let speed = player.map_or(0.0, |p| p.ground_velocity().length());
+        fastest = fastest.max(speed);
+    }
     game.clients[0]
         .input_mut()
         .on_touch(1, TouchPhase::Ended, pushed);
@@ -245,7 +253,19 @@ fn a_client_s_thumb_walks_its_player_on_the_server() {
         "the client's thumb walked {:.2} m on the server",
         walked.length()
     );
-    assert!(walked.length() > 2.0, "on the server it walked {walked}");
+    let run = game
+        .server
+        .world()
+        .get::<courtyard::Player>(on_server)
+        .expect("a player")
+        .run_speed;
+    eprintln!("its fastest on the server: {fastest:.2} m/s");
+    assert!(
+        (fastest - run).abs() < 0.05,
+        "on the server it went at most {fastest} m/s, not the run's {run}"
+    );
+    // A walk-only thumb goes 2.00 m in that second at most.
+    assert!(walked.length() > 2.7, "on the server it walked {walked}");
     // Its own world, predicted and corrected, agrees.
     let mine = Net::owned_by(game.clients[0].world(), me).expect("its player");
     let seen = at(&game.clients[0], mine);
