@@ -1,8 +1,10 @@
 //! The arena's log names each player as its session sees it
-//! (`Net::who`): alone "the player", a listen server's own player "the
-//! host" — joining and leaving — and a client by its number on both ends;
-//! never "the server" for one who plays. Alone in its binary: the log is
-//! the process's.
+//! (`Net::who`): alone "the player"; on a listen server its own player
+//! "the host", joining and leaving, and a client by its number, as the
+//! client names itself. Neither the game alone nor the host calls a player
+//! "the server". A client would call the host's player that — its session
+//! does not know its server plays (decision 169, Not yet) — and this one
+//! logs nothing of it. Alone in its binary: the log is the process's.
 
 use std::path::Path;
 
@@ -86,6 +88,6 @@ fn the_log_names_each_player_as_its_session_sees_it() {
     }
     assert!(
         !lines.iter().any(|line| line.contains("the server")),
-        "{lines:?}"
+        "alone and on the host, no player is the server: {lines:?}"
     );
 }
