@@ -6,6 +6,7 @@
 //! is the same part of a phone in either orientation and of a window at
 //! any size, and two zones' sizes compare exactly ([`TouchZone::area`]),
 //! which is what a finger's owner is chosen by (`input/touch/owner.rs`).
+//! A point is placed against a zone in whole pixels and percent, exactly.
 
 use fanalor_render::glam::Vec2;
 
@@ -86,20 +87,22 @@ impl TouchZone {
     /// zone's — but an edge on the screen's edge reaches past it, so a
     /// finger a platform reports a pixel off the screen is still in the
     /// half it touched. A screen of no size has no zones.
+    ///
+    /// Exact: a pixel on an edge is compared as `pixel × 100` against
+    /// `percent × side`, products of `f32`s that `f64` holds without
+    /// rounding — never as a share of the screen, which rounds 424 / 800
+    /// to just under 53 %.
     pub fn contains(self, point: Vec2, screen: Vec2) -> bool {
-        share(point, screen).is_some_and(|at| self.contains_share(at))
-    }
-
-    /// Whether `at`, a share of the screen from its top-left (`0` to `1`
-    /// on it), is in it.
-    pub(crate) fn contains_share(self, at: Vec2) -> bool {
+        if !(has_size(screen) && point.is_finite() && self.is_valid()) {
+            return false;
+        }
         let (left, top, width, height) = self.percent();
-        let within = |at: f32, from: u16, size: u16| {
-            let percent = at * 100.0;
+        let within = |at: f32, side: f32, from: u16, size: u16| {
+            let (at, side) = (f64::from(at) * 100.0, f64::from(side));
             let to = from + size;
-            (from == 0 || percent >= f32::from(from)) && (to >= 100 || percent < f32::from(to))
+            (from == 0 || at >= f64::from(from) * side) && (to >= 100 || at < f64::from(to) * side)
         };
-        self.is_valid() && within(at.x, left, width) && within(at.y, top, height)
+        within(point.x, screen.x, left, width) && within(point.y, screen.y, top, height)
     }
 
     /// Its middle, on a `screen`: where a simulated finger goes down.
@@ -110,11 +113,10 @@ impl TouchZone {
     }
 }
 
-/// `point`, in pixels of a `screen`, as a share of it: `None` on a screen
-/// of no size or for a point that is not a number.
-pub(crate) fn share(point: Vec2, screen: Vec2) -> Option<Vec2> {
-    let at = point / screen;
-    (screen.cmpgt(Vec2::ZERO).all() && at.is_finite()).then_some(at)
+/// Whether `screen` has a size zones divide: finite and above zero both
+/// ways.
+pub(crate) fn has_size(screen: Vec2) -> bool {
+    screen.is_finite() && screen.cmpgt(Vec2::ZERO).all()
 }
 
 #[cfg(test)]
@@ -195,6 +197,45 @@ mod tests {
             assert!(!bad.contains(bad.centre(SCREEN), SCREEN), "{bad:?}");
         }
         assert!(area(0, 0, 100, 100).is_valid());
+    }
+
+    #[test]
+    fn a_pixel_on_an_area_s_edge_is_on_its_side_at_every_width() {
+        // Every screen 1 to 2000 pixels wide, every percent edge that falls
+        // on a whole pixel: that pixel is the right-hand area's, the one
+        // before it the left-hand one's.
+        for side in 1..=2000_u32 {
+            let screen = Vec2::new(side as f32, 100.0);
+            for from in (1..100_u8).filter(|from| u32::from(*from) * side % 100 == 0) {
+                let edge = (u32::from(from) * side / 100) as f32;
+                let right = TouchZone::Area {
+                    left: from,
+                    top: 0,
+                    width: 100 - from,
+                    height: 100,
+                };
+                let left = TouchZone::Area {
+                    left: 0,
+                    top: 0,
+                    width: from,
+                    height: 100,
+                };
+                let at = Vec2::new(edge, 50.0);
+                assert!(right.contains(at, screen), "{from}% of {side}");
+                assert!(!left.contains(at, screen), "{from}% of {side}");
+                let before = Vec2::new(edge - 1.0, 50.0);
+                assert!(left.contains(before, screen), "{from}% of {side}");
+                assert!(!right.contains(before, screen), "{from}% of {side}");
+            }
+        }
+        // The review's case: 53 % of 800 is pixel 424.
+        let area = TouchZone::Area {
+            left: 53,
+            top: 0,
+            width: 10,
+            height: 100,
+        };
+        assert!(area.contains(Vec2::new(424.0, 0.0), Vec2::new(800.0, 600.0)));
     }
 
     #[test]

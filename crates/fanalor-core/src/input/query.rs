@@ -66,10 +66,9 @@ impl Input {
             Binding::PadAxis(..) | Binding::MouseMotion { .. } | Binding::TouchDrag { .. } => false,
             // A finger going down in the zone presses a held button; a stick
             // has no press of its own.
-            Binding::Touch(zone, super::binding::TouchDir::Hold) => self
-                .touches()
-                .iter()
-                .any(|t| t.began && t.is_in(zone, self.screen())),
+            Binding::Touch(zone, super::binding::TouchDir::Hold) => {
+                self.touches.in_zone(zone, self.screen()).any(|t| t.began)
+            }
             Binding::Touch(..) => false,
         }
     }
@@ -88,9 +87,9 @@ impl Input {
             Binding::Touch(zone, direction) => {
                 let screen = self.screen();
                 let radius = super::binding::stick_radius(screen);
-                self.touches()
-                    .iter()
-                    .filter(|t| !t.ended && t.is_in(zone, screen))
+                self.touches
+                    .in_zone(zone, screen)
+                    .filter(|t| !t.ended)
                     .map(|t| direction.amount(t.position - t.start, radius))
                     .fold(0.0, f32::max)
             }

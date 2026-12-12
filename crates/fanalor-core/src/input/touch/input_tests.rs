@@ -141,3 +141,105 @@ fn an_action_held_through_a_touch_is_one_finger_down_once() {
     input.update_actions(&map);
     assert!(input.action("jump").released());
 }
+
+#[test]
+fn a_zone_the_map_does_not_bind_sees_every_finger_down_in_it() {
+    // "Tap anywhere to start", read raw beside a map with no touch at all,
+    // and beside one whose button has the finger.
+    let anywhere = Binding::Touch(TouchZone::Anywhere, TouchDir::Hold);
+    for map in [ActionMap::new(), map()] {
+        let mut input = input();
+        input.on_touch(1, TouchPhase::Started, Vec2::new(1000.0, 400.0));
+        input.update_actions(&map);
+        assert!(input.was_binding_pressed(anywhere));
+        assert_eq!(input.binding_value(anywhere), 1.0);
+    }
+    // Among bound zones the smaller still keeps it from the bigger.
+    let mut input = input();
+    input.on_touch(1, TouchPhase::Started, Vec2::new(1000.0, 400.0));
+    input.on_touch(1, TouchPhase::Moved, Vec2::new(1100.0, 400.0));
+    input.update_actions(&map());
+    let aim = Binding::Touch(TouchZone::RightHalf, TouchDir::Right);
+    assert_eq!(input.binding_value(aim), 0.0);
+}
+
+/// Jump on the bottom-right, a stick on the bottom-left, and a look
+/// dragged on the bottom-left too.
+fn driven_map() -> ActionMap {
+    let mut map = ActionMap::new();
+    map.bind(
+        "jump",
+        Binding::Touch(TouchZone::BottomRight, TouchDir::Hold),
+    );
+    for (action, dir) in [
+        ("move_left", TouchDir::Left),
+        ("move_right", TouchDir::Right),
+        ("move_up", TouchDir::Up),
+    ] {
+        map.bind(action, Binding::Touch(TouchZone::BottomLeft, dir));
+    }
+    map.bind(
+        "look_right",
+        Binding::TouchDrag {
+            zone: TouchZone::BottomLeft,
+            axis: crate::input::MouseAxis::X,
+            direction: crate::input::Direction::Positive,
+            scale: 1.0,
+        },
+    );
+    map
+}
+
+/// One frame of `held`, its actions derived over a sixtieth of a second.
+fn held_frame(input: &mut Input, held: &mut crate::input::HeldActions, map: &ActionMap) {
+    input.end_frame();
+    held.tick(input, map);
+    input.set_frame_seconds(1.0 / 60.0);
+    input.update_actions(map);
+}
+
+#[test]
+fn a_driven_stick_is_full_after_the_screen_grows_mid_hold() {
+    let map = driven_map();
+    let mut input = input();
+    let mut held = crate::input::HeldActions::default();
+    held.hold("move_right", 10);
+    held_frame(&mut input, &mut held, &map);
+    assert_eq!(input.action("move_right").strength(), 1.0);
+    input.set_screen(SCREEN * 2.0);
+    held_frame(&mut input, &mut held, &map);
+    assert_eq!(input.action("move_right").strength(), 1.0, "the new radius");
+}
+
+#[test]
+fn two_touch_actions_held_at_once_each_have_a_finger() {
+    let map = driven_map();
+    let mut input = input();
+    let mut held = crate::input::HeldActions::default();
+    held.hold("jump", 2);
+    held.hold("move_left", 4);
+    held.hold("move_up", 4);
+    held_frame(&mut input, &mut held, &map);
+    assert!(input.action("jump").is_held());
+    // A diagonal: two ways of one stick, each a finger of its own.
+    assert_eq!(input.action("move_left").strength(), 1.0);
+    assert_eq!(input.action("move_up").strength(), 1.0);
+    held_frame(&mut input, &mut held, &map);
+    held_frame(&mut input, &mut held, &map);
+    assert!(input.action("jump").released(), "jump let go");
+    assert_eq!(input.action("move_left").strength(), 1.0, "the stick kept");
+    assert_eq!(input.action("move_up").strength(), 1.0);
+}
+
+#[test]
+fn a_driven_stick_is_no_drag_as_it_goes_down_or_lifts() {
+    let map = driven_map();
+    let mut input = input();
+    let mut held = crate::input::HeldActions::default();
+    held.hold("move_right", 2);
+    for frame in 0..4 {
+        held_frame(&mut input, &mut held, &map);
+        assert_eq!(input.action("look_right").strength(), 0.0, "frame {frame}");
+    }
+    assert!(!input.action("move_right").is_held(), "let go");
+}

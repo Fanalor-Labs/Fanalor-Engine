@@ -28,9 +28,8 @@ impl Input {
         if self.frame_seconds <= 0.0 || side <= 0.0 || !scale.is_finite() || scale <= 0.0 {
             return 0.0;
         }
-        self.touches()
-            .iter()
-            .filter(|touch| touch.is_in(zone, screen))
+        self.touches
+            .in_zone(zone, screen)
             .map(|touch| {
                 let moved = touch.moved();
                 let along = match axis {

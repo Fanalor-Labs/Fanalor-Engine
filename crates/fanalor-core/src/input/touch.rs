@@ -4,7 +4,7 @@
 
 use fanalor_render::glam::Vec2;
 
-use super::binding::share;
+use super::binding::has_size;
 use super::TouchZone;
 
 mod owner;
@@ -23,7 +23,9 @@ pub struct Touch {
     pub position: Vec2,
     /// Where it was when the frame began — `start` for a finger that went
     /// down in it — so `position - previous` is how far it moved this
-    /// frame ([`Touch::moved`]).
+    /// frame ([`Touch::moved`]). Carried along with `start` when the
+    /// finger's first report after a resize re-places it, so the screen
+    /// changing under it is no move.
     pub previous: Vec2,
     /// It went down this frame.
     pub began: bool,
@@ -43,16 +45,6 @@ impl Touch {
     /// How far it moved this frame, in pixels: `position - previous`.
     pub fn moved(&self) -> Vec2 {
         self.position - self.previous
-    }
-
-    /// Whether `zone`'s bindings read this finger: it went down in the
-    /// zone, and in no smaller zone the map binds. Before its owner is
-    /// chosen, whether it went down in the zone on `screen`.
-    pub(crate) fn is_in(&self, zone: TouchZone, screen: Vec2) -> bool {
-        match self.owner {
-            Some(owner) => owner.holds(zone),
-            None => zone.contains(self.start, screen),
-        }
     }
 
     /// Moves it to `position` — or, the first time after a resize, puts it
@@ -86,6 +78,9 @@ pub enum TouchPhase {
 #[derive(Debug, Clone, Default)]
 pub(super) struct Touches {
     list: Vec<Touch>,
+    /// The zones the map bound when owners were last chosen: the ones
+    /// ownership decides among.
+    bound: Vec<TouchZone>,
 }
 
 impl Touches {
@@ -127,27 +122,67 @@ impl Touches {
         &self.list
     }
 
-    /// Chooses the owner of every finger that has none yet, among the
-    /// `bound` zones, where it went down on `screen`. A screen of no size
-    /// has no zones: those fingers wait for one.
-    pub(super) fn choose_owners(
-        &mut self,
-        bound: impl Iterator<Item = TouchZone> + Clone,
-        screen: Vec2,
-    ) {
+    /// The fingers `zone`'s bindings read, lifted ones included. Among the
+    /// zones the map binds, those the zone owns — it went down in it and in
+    /// nothing bound and smaller (`touch/owner.rs`); for a zone the map does
+    /// not bind, every finger that went down in it. Before its owner is
+    /// chosen, a finger is read by where it went down on `screen`.
+    pub(super) fn in_zone(&self, zone: TouchZone, screen: Vec2) -> impl Iterator<Item = &Touch> {
+        let bound = self.bound.contains(&zone);
+        self.list.iter().filter(move |touch| match touch.owner {
+            Some(owner) if bound => owner.holds(zone),
+            Some(owner) => owner.went_down_in(zone),
+            None => zone.contains(touch.start, screen),
+        })
+    }
+
+    /// Keeps `bound`, the zones the map binds, and chooses the owner of
+    /// every finger that has none yet among them, where it went down on
+    /// `screen`. A screen of no size has no zones: those fingers wait for
+    /// one.
+    pub(super) fn choose_owners(&mut self, bound: impl Iterator<Item = TouchZone>, screen: Vec2) {
+        self.bound.clear();
+        self.bound.extend(bound);
+        self.bound.sort_unstable();
+        self.bound.dedup();
+        if !has_size(screen) {
+            return;
+        }
         for touch in self.list.iter_mut().filter(|t| t.owner.is_none()) {
-            if let Some(at) = share(touch.start, screen) {
-                touch.owner = Some(Owner::choose(at, bound.clone()));
-            }
+            touch.owner = Some(Owner::choose(
+                touch.start,
+                screen,
+                self.bound.iter().copied(),
+            ));
         }
     }
 
-    /// Gives the finger `id` to `zone`, whatever else is bound: one a tool
-    /// put down at the zone's middle to drive its binding.
-    pub(super) fn give(&mut self, id: u64, zone: TouchZone, screen: Vec2) {
-        let finger = self.list.iter_mut().find(|t| t.id == id && !t.ended);
-        if let (Some(finger), Some(at)) = (finger, share(zone.centre(screen), screen)) {
-            finger.owner = Some(Owner::given(at, zone));
+    /// Puts the finger `id` down at `start` and slid to `position` — or,
+    /// already down, there now — with no move this frame, owned by `zone`
+    /// whatever else is bound: a finger a tool holds down to drive that
+    /// zone's binding, placed on the screen as it is each time it is held.
+    pub(super) fn place(
+        &mut self,
+        id: u64,
+        zone: TouchZone,
+        start: Vec2,
+        position: Vec2,
+        screen: Vec2,
+    ) {
+        let index = match self.list.iter().position(|t| t.id == id && !t.ended) {
+            Some(index) => index,
+            None => {
+                self.on_touch(id, TouchPhase::Started, start);
+                self.list.len() - 1
+            }
+        };
+        let finger = &mut self.list[index];
+        finger.start = start;
+        finger.position = position;
+        finger.previous = position;
+        finger.resized = false;
+        if has_size(screen) {
+            finger.owner = Some(Owner::given(start, screen, zone));
         }
     }
 
