@@ -51,6 +51,12 @@ break the API.
   the open scene's unsaved changes to `<scene>.recovered.ron` beside it.
 - **`Headless::gpu()`**, the run's `GpuContext` once a screenshot made
   it.
+- **`Net::who(peer)`** names a peer as this end's session sees it:
+  `PeerId::SERVER` is "the player" alone, "the host" on a listen server,
+  "the server" on a dedicated server and to a client (which cannot yet
+  tell that its server plays); any other peer is "peer n" on every end. The courtyard and the arena log players through
+  it, so a game alone no longer says "the server plays"
+  (docs/decisions/169-a-new-game-refuses-a-name-the-workspace-uses.md).
 - **The Scene menu spawns 3D too**: Scene ▸ Spawn 3D is the hierarchy's
   Create ▸ 3D list — an empty, a camera, the three lights, the
   environment, a sprite and the five built-in meshes — read from one
@@ -116,6 +122,15 @@ break the API.
   (docs/decisions/167-the-editors-game-view-is-the-games-screen.md).
 
 ### Fixed
+- **`cargo xtask new-game` refuses a name the workspace uses** before
+  writing anything: a member package, library or binary (read from
+  `cargo metadata`), a package in `Cargo.lock`, or a dependency the
+  template gives every game; and a name cargo forbids a binary (`deps`,
+  `build`, `examples`, `incremental`) or Windows a folder (`con`, `nul`,
+  `com1`, …). `fanalor-platformer`, `xtask`, `log` and `deps` broke the
+  workspace's build, `courtyard-server` overwrote the courtyard's server
+  binary, `glam` made `cargo run -p glam` ambiguous. The error names what
+  uses the name (decision 169).
 - **A model's mesh colliders collide on a headless server.** A world
   with no renderer loads the models its mesh colliders name, without
   their images, so a ball on a `colliders: Mesh` floor rests on it

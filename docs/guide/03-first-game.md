@@ -17,6 +17,14 @@ starting assets — among them the options and lobby screens
 and tests: one loads the library as the editor does, one walks the lobby
 screen from host to start. Their passing means the game builds and plays.
 
+A name the workspace already uses is refused before anything is written —
+a package (`fanalor-platformer`), a library or a binary (`xtask`,
+`courtyard-server`), a dependency every game gets (`log`, `serde`) or any
+package in `Cargo.lock` (`glam`) — as are the names cargo forbids a binary
+(`deps`, `build`, `examples`, `incremental`) and Windows a folder (`con`,
+`nul`, `com1`, …): a game of such a name would break or confuse the
+workspace's build. The error says what uses it.
+
 ## The game
 
 `src/lib.rs` holds one value implementing `fanalor_core::Game`:

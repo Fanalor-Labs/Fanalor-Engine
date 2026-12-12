@@ -31,11 +31,11 @@ pub(crate) fn spawn_player(tick: &mut Tick<'_>, peer: PeerId) {
         Ok(instance) => match instance.root() {
             Some(root) => {
                 tick.world.insert(root, NetOwner(peer));
-                log::info!("courtyard: {peer} plays");
+                log::info!("courtyard: {} plays", tick.net.who(peer));
             }
             None => log::error!("courtyard: {PLAYER_PREFAB} spawned nothing"),
         },
-        Err(error) => log::error!("courtyard: no player for {peer}: {error}"),
+        Err(error) => log::error!("courtyard: no player for {}: {error}", tick.net.who(peer)),
     }
 }
 
@@ -86,7 +86,7 @@ pub(crate) fn spawn_once(tick: &mut Tick<'_>, peer: PeerId) {
 fn despawn(tick: &mut Tick<'_>, peer: PeerId) {
     if let Some(player) = Net::owned_by(tick.world, peer) {
         hierarchy::despawn_recursive(tick.world, player);
-        log::info!("courtyard: {peer} left");
+        log::info!("courtyard: {} left", tick.net.who(peer));
     }
 }
 

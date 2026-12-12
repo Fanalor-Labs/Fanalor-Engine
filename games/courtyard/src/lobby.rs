@@ -94,7 +94,7 @@ impl Bot {
         if waited && lobby.is_host() && lobby.lobby().can_start(me).is_ok() {
             self.asked = Some(now);
             match lobby.start() {
-                Ok(()) => log::info!("courtyard: {me} starts the match"),
+                Ok(()) => log::info!("courtyard: {} starts the match", tick.net.who(me)),
                 Err(error) => log::warn!("courtyard: the bot cannot start: {error}"),
             }
         }

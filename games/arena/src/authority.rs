@@ -66,11 +66,11 @@ pub(crate) fn spawn_player(tick: &mut Tick<'_>, peer: PeerId) {
         Ok(instance) => match instance.root() {
             Some(root) => {
                 tick.world.insert(root, NetOwner(peer));
-                log::info!("arena: {peer} plays");
+                log::info!("arena: {} plays", tick.net.who(peer));
             }
             None => log::error!("arena: {PLAYER_PREFAB} spawned nothing"),
         },
-        Err(error) => log::error!("arena: no player for {peer}: {error}"),
+        Err(error) => log::error!("arena: no player for {}: {error}", tick.net.who(peer)),
     }
 }
 
@@ -118,7 +118,7 @@ fn spawn_once(tick: &mut Tick<'_>, peer: PeerId) {
 fn despawn(tick: &mut Tick<'_>, peer: PeerId) {
     if let Some(player) = Net::owned_by(tick.world, peer) {
         hierarchy::despawn_recursive(tick.world, player);
-        log::info!("arena: {peer} left");
+        log::info!("arena: {} left", tick.net.who(peer));
     }
 }
 
@@ -207,7 +207,11 @@ pub(crate) fn step(tick: &mut Tick<'_>, pilot: Pilot, dice: &mut Dice, cooldowns
         if score >= round.target {
             round.winner = Some(peer.0);
             round.left = round.pause;
-            log::info!("arena: {peer} wins round {}", round.finished + 1);
+            log::info!(
+                "arena: {} wins round {}",
+                tick.net.who(peer),
+                round.finished + 1
+            );
         }
     }
     tick.world.insert(round_entity, round);

@@ -150,7 +150,7 @@ impl Game for Arena {
         tick.predict(&mut self.prediction, steer, walk);
         if before.is_none() && self.prediction.entity().is_some() {
             if let Some(peer) = tick.net.local_id() {
-                log::info!("arena: playing as {peer}, predicted");
+                log::info!("arena: playing as {}, predicted", tick.net.who(peer));
             }
         }
     }

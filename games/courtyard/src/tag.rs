@@ -13,7 +13,7 @@
 use fanalor_core::net::PeerId;
 use fanalor_core::physics3d::PhysicsWorld3D;
 use fanalor_core::replication::NetOwner;
-use fanalor_core::{QueryFilter, Rewound3D, Tick};
+use fanalor_core::{Net, QueryFilter, Rewound3D, Tick};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_scene::Transform3D;
@@ -90,14 +90,15 @@ pub fn meets_here(
 /// it was tested. The caller has checked [`Player::can_tag`]; stunning
 /// the target is the caller's (this holds the world shared).
 pub fn fire(tick: &Tick<'_>, shooter: Entity, peer: PeerId, tag: Tag) -> Option<Entity> {
+    let shooter_name = tick.net.who(peer);
     let Some(direction) = tag.direction() else {
-        log::warn!("courtyard: {peer}'s tag {} aims nowhere", tag.shot);
+        log::warn!("courtyard: {shooter_name}'s tag {} aims nowhere", tag.shot);
         return None;
     };
     let world: &World = tick.world;
     let seen = tick.net.rewound_3d(world, tick.physics_3d, peer);
     let Some(target) = meets(&seen, shooter, direction) else {
-        log::info!("courtyard: {peer}'s tag {} misses", tag.shot);
+        log::info!("courtyard: {shooter_name}'s tag {} misses", tag.shot);
         return None;
     };
     let newest = tick
@@ -112,9 +113,9 @@ pub fn fire(tick: &Tick<'_>, shooter: Entity, peer: PeerId, tag: Tag) -> Option<
     let now = meets_here(world, tick.physics_3d, shooter, direction);
     let name = world
         .get::<NetOwner>(target)
-        .map_or_else(|| "a player".to_owned(), |owner| owner.0.to_string());
+        .map_or_else(|| "a player".to_owned(), |owner| tick.net.who(owner.0));
     log::info!(
-        "courtyard: {peer}'s tag {} hits {name}, {back:.1} ticks back{}",
+        "courtyard: {shooter_name}'s tag {} hits {name}, {back:.1} ticks back{}",
         tag.shot,
         if now == Some(target) {
             ""
@@ -125,27 +126,36 @@ pub fn fire(tick: &Tick<'_>, shooter: Entity, peer: PeerId, tag: Tag) -> Option<
     Some(target)
 }
 
-/// Says in the log what a tag `peer` fires from `shooter` meets on this
-/// end's screen — a client's own prediction of its shot, which the
-/// server's word on it ([`fire`]) is matched with by number. The caller
-/// has checked [`Player::can_tag`] in the step that fires it.
+/// Whose player a tag fired from `shooter` meets on this end's screen —
+/// a client's own prediction of its shot, which the server's word on it
+/// ([`fire`]) is matched with by number; `None` for a miss. The caller has
+/// checked [`Player::can_tag`] in the step that fires it.
 pub fn seen_on_screen(
     world: &World,
     physics: &PhysicsWorld3D,
     shooter: Entity,
-    peer: PeerId,
     tag: Tag,
-) {
+) -> Option<PeerId> {
     let met = tag
         .direction()
-        .and_then(|aim| meets_here(world, physics, shooter, aim));
-    match met.and_then(|target| world.get::<NetOwner>(target)) {
-        Some(owner) => log::info!(
-            "courtyard: {peer}'s tag {} meets {} on its screen",
+        .and_then(|aim| meets_here(world, physics, shooter, aim))?;
+    world.get::<NetOwner>(met).map(|owner| owner.0)
+}
+
+/// Says in the log what `peer`'s tag met on this end's screen
+/// ([`seen_on_screen`]), each peer named as `net`'s session sees it.
+pub fn say_seen_on_screen(net: &Net, peer: PeerId, tag: Tag, met: Option<PeerId>) {
+    let shooter = net.who(peer);
+    match met {
+        Some(target) => log::info!(
+            "courtyard: {shooter}'s tag {} meets {} on its screen",
             tag.shot,
-            owner.0
+            net.who(target)
         ),
-        None => log::info!("courtyard: {peer}'s tag {} misses on its screen", tag.shot),
+        None => log::info!(
+            "courtyard: {shooter}'s tag {} misses on its screen",
+            tag.shot
+        ),
     }
 }
 

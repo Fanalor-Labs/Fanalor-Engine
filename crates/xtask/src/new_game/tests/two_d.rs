@@ -19,7 +19,7 @@ fn the_2d_template_is_0_4_s_with_132_s_renames() {
     ];
     let root = scratch_workspace();
     let names = Names::new("my-game", None).expect("a name");
-    let dir = create(&root, &names, Dimension::D2).expect("made");
+    let dir = create(&root, &names, Dimension::D2, &Taken::always()).expect("made");
 
     let written: Vec<(&str, u64)> = Dimension::D2
         .files()
