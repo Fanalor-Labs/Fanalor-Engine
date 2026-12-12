@@ -107,8 +107,9 @@ verifies.
     (`Version X.Y.Z` / `Versión X.Y.Z`), the release button, the changelog
     card's first version, and on a minor the features heading
     ("What you get in X.Y"); the changelog and roadmap cards' words;
-  - the changelog pages: the release's entry, linked to its tag, and the
-    description listing it first;
+  - the changelog pages: the release's entry, linked to its tag, its
+    paragraph ending with a link to its changelog file on `main` ("Full
+    notes" / "Notas completas"), and the description listing it first;
   - the roadmap pages: the current release in the lede, its stages in
     "Now", "Next" from the next version on;
   - on a minor release, the share card (`website/og.html`, `vX.Y`) and

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de cambios — Fanalor Engine</title>
-  <meta name="description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta name="description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Registro de cambios — Fanalor Engine">
-  <meta property="og:description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta property="og:description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Registro de cambios — Fanalor Engine">
-  <meta name="twitter:description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas están en CHANGELOG.md.">
+  <meta name="twitter:description" content="Qué publicaron Fanalor 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,14 +58,14 @@
       <div class="wrap">
         <p class="kicker">Versiones</p>
         <h1>Registro de cambios</h1>
-        <p class="lede">Lo más destacado, de lo más nuevo a lo más antiguo. Antes de la 1.0, una versión menor puede romper la API. Las notas línea a línea, correcciones incluidas, están en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
+        <p class="lede">Lo más destacado, de lo más nuevo a lo más antiguo. Antes de la 1.0, una versión menor puede romper la API. Las notas línea a línea, correcciones incluidas, son un archivo por versión, enlazado en cada una y listado en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/CHANGELOG.md">CHANGELOG.md</a>.</p>
       </div>
     </section>
     <article class="section prose">
       <div class="wrap">
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.1">0.5.1</a> — 2026-12-12</h2>
-          <p>Salda la deuda que dejó la 0.5.0, sin ningún subsistema nuevo. Cambian algunas API; el registro de cambios marca cada una y dice qué editar. Los archivos de escena no cambian.</p>
+          <p>Salda la deuda que dejó la 0.5.0, sin ningún subsistema nuevo. Cambian algunas API; el registro de cambios marca cada una y dice qué editar. Los archivos de escena no cambian. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.5/0.5.1.md">Notas completas</a>.</p>
           <ul>
             <li><strong>Una CI fiable.</strong> La GPU por software de la CI es Mesa 26.3, que corrige el fallo del controlador detrás de sus cierres y probablemente sus fotogramas corruptos. Una lectura de la GPU que falla es un error, no una imagen negra, y una prueba de GPU que falla deja sus capturas y su registro. La compilación web tiene un presupuesto de tamaño.</li>
             <li><strong>GPU perdida.</strong> Si se pierde el dispositivo de la GPU, el motor deja de dibujar y lo dice, en nativo y en el navegador, en lugar de cerrarse con un pánico. El juego sigue en marcha.</li>
@@ -77,7 +77,7 @@
         </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.0">0.5.0</a> — 2026-12-09</h2>
-          <p>Añade el 3D como un segundo subsistema junto al 2D, en el mismo motor y el mismo mundo. El 2D se dibuja como antes; sus tipos se renombran según su dimensión, y <code>cargo xtask migrate</code> pone al día los archivos de un proyecto de la 0.4. Es también la primera versión llamada Fanalor: la 0.4 era Voltra, y sus crates <code>voltra-*</code>, sus binarios y sus variables de entorno <code>VOLTRA_*</code> pasan a ser <code>fanalor-*</code> y <code>FANALOR_*</code>, sin alias.</p>
+          <p>Añade el 3D como un segundo subsistema junto al 2D, en el mismo motor y el mismo mundo. El 2D se dibuja como antes; sus tipos se renombran según su dimensión, y <code>cargo xtask migrate</code> pone al día los archivos de un proyecto de la 0.4. Es también la primera versión llamada Fanalor: la 0.4 era Voltra, y sus crates <code>voltra-*</code>, sus binarios y sus variables de entorno <code>VOLTRA_*</code> pasan a ser <code>fanalor-*</code> y <code>FANALOR_*</code>, sin alias. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.5/0.5.0.md">Notas completas</a>.</p>
           <ul>
             <li><strong>Renderizado.</strong> Una pasada 3D con prueba de profundidad dibujada en el mismo fotograma que el 2D, en HDR y con multimuestreo; materiales metálico-rugosidad de glTF y superficies propias en WGSL; luces puntuales, focos y soles, sombras en cascada, luz basada en imagen desde un cielo HDR y unidades de luz simples o físicas.</li>
             <li><strong>Modelos.</strong> Archivos glTF leídos por un crate propio, usados como prefabs que siguen a su archivo, con sus animaciones como clips y sus pieles dobladas en la GPU.</li>
@@ -90,7 +90,7 @@
         </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/V0.4.0">0.4.0</a> — 2026-11-27</h2>
-          <p>Cierra los huecos de 2D y de red con los que se encuentra primero quien escribe un juego. El 3D no forma parte de esta versión.</p>
+          <p>Cierra los huecos de 2D y de red con los que se encuentra primero quien escribe un juego. El 3D no forma parte de esta versión. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.4/0.4.0.md">Notas completas</a>.</p>
           <ul>
             <li><strong>Animación.</strong> Fundidos cruzados, árboles de mezcla direccional en 1D y 2D, y capas con máscaras y mezcla aditiva.</li>
             <li><strong>Física.</strong> Articulaciones de rueda, prismáticas y de ratón, un muelle de retorno en la de revolución y límites de rotura. Los personajes empujan cuerpos dinámicos y mantienen la velocidad en las pendientes.</li>
@@ -102,7 +102,7 @@
         </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.3.0">0.3.0</a> — 2026-11-24</h2>
-          <p>Pulido 2D y red, publicados juntos. Lo que estaba previsto como 0.2 está en esta versión.</p>
+          <p>Pulido 2D y red, publicados juntos. Lo que estaba previsto como 0.2 está en esta versión. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.3/0.3.0.md">Notas completas</a>.</p>
           <ul>
             <li><strong>Autoría.</strong> Reasignación guardada, una pantalla de opciones, texto con forma y bidireccional, temas, un empaquetador de texturas, un editor de atlas y una paleta de teselas con colisión por tesela.</li>
             <li><strong>Efectos.</strong> Curvas y flipbooks de partículas, líneas, polígonos, estelas, huesos 2D con IK y sprites con skin. Música en streaming y efectos de bus.</li>
@@ -112,7 +112,7 @@
         </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.1.0">0.1.0</a> — 2026-11-24</h2>
-          <p>La primera versión: un motor 2D con el que alguien de fuera puede hacer y publicar un juego. Sprites por lotes, mapas de teselas, luces y sombras 2D, un mundo propio, física, el editor, el reproductor y <code>cargo xtask dist --web</code>.</p>
+          <p>La primera versión: un motor 2D con el que alguien de fuera puede hacer y publicar un juego. Sprites por lotes, mapas de teselas, luces y sombras 2D, un mundo propio, física, el editor, el reproductor y <code>cargo xtask dist --web</code>. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.1/0.1.0.md">Notas completas</a>.</p>
         </section>
       </div>
     </article>

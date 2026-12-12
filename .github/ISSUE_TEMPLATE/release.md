@@ -42,7 +42,7 @@ tick them when it passes. The rest are by hand.
 - [ ] The site, English **and** Spanish:
   - [ ] every footer says `Fanalor Engine X.Y.Z` (checked)
   - [ ] the home page: version, kicker, release button, changelog card (checked); features heading on a minor (checked)
-  - [ ] the changelog pages: the release's entry, written by hand, linked to its tag (checked)
+  - [ ] the changelog pages: the release's entry, written by hand, linked to its tag (checked) and to its changelog file ("Full notes" / "Notas completas")
   - [ ] the roadmap pages: current release, its stages under "Now", "Next" from the next version (lede and heading checked; words by hand)
   - [ ] on a minor: the share card `og.html` and `assets/og.png` redrawn from it (card checked)
   - [ ] the home page's changelog and roadmap cards say what this release is (words by hand)
