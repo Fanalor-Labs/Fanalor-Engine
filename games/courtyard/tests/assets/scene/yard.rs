@@ -72,7 +72,9 @@ impl Build<'_> {
         self.child(basin, colliders);
     }
 
-    /// The fountain's sound: a loop heard within 14 m.
+    /// The fountain's sound: a loop heard within 14 m, at 0.06 — under a
+    /// footstep heard from the camera even from the basin's rim, by ear
+    /// (`tests/fountain.rs`); at 0.8 it drowned them.
     pub(super) fn fountain(&mut self) {
         let [fx, fz] = FOUNTAIN;
         let water = self.entity(
@@ -83,7 +85,7 @@ impl Build<'_> {
             water,
             AudioSource {
                 clip: Some(path("sounds/fountain.wav")),
-                volume: 0.8,
+                volume: 0.06,
                 looping: true,
                 play_on_spawn: true,
                 range: 14.0,

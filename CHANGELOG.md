@@ -19,6 +19,12 @@ break the API.
   distance), and has a test saying so
   (docs/decisions/d091-a-fast-body-is-stopped-ahead-of-the-solve-and.md,
   amended).
+- **The courtyard's fountain no longer drowns the footsteps.** Its volume
+  is 0.06, down from 0.8: heard from the basin's rim, its loop now sits
+  under a footstep heard from the follow camera by ear (A-weighted), which
+  `games/courtyard/tests/fountain.rs` pins. By plain level it seemed
+  quieter already; the footstep is a 45–120 Hz thump an ear and a phone's
+  speaker hear about 20 dB under its level.
 
 ## [0.5.1] — 2026-12-12
 
