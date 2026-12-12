@@ -25,12 +25,12 @@ if [ $# -gt 0 ]; then
 fi
 
 sudo add-apt-repository -y ppa:kisak/kisak-mesa
-# The runner's apt reads `amd64v3` indexes only
-# (`APT::Architecture-Variants "amd64v3"`), and the PPA publishes an
-# empty one beside its real `amd64` index, so the PPA's Mesa was never a
-# candidate (run 48979176935). Without the variant apt reads `amd64`
-# everywhere; the archive's generic builds stand in for the v3 ones.
-echo 'APT::Architecture-Variants "";' | sudo tee /etc/apt/apt.conf.d/99-no-variants >/dev/null
+# The runner's apt reads `amd64v3` indexes (`APT::Architecture-Variants
+# "amd64v3"`), and a PPA publishes an `amd64v3` index holding only its
+# `all` packages, so the PPA's Mesa was never a candidate (runs
+# 48979176935, 48979266250). The PPA's source reads its `amd64` index
+# instead; the archive stays on its v3 builds.
+sudo sed -i '/^Components:/a Architectures: amd64' /etc/apt/sources.list.d/kisak-ubuntu-kisak-mesa-*.sources
 # The PPA's packages are pinned above the archive's, so its Mesa wins.
 printf 'Package: *\nPin: release o=LP-PPA-kisak-kisak-mesa\nPin-Priority: 1001\n' |
   sudo tee /etc/apt/preferences.d/kisak-mesa >/dev/null
