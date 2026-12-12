@@ -8,7 +8,7 @@ mod allowed;
 use super::finding::{At, Finding, Section};
 use super::repo::Repo;
 use super::rules::{Allowed, Spot, Stale};
-use super::version::{tokens, Version};
+use crate::version::{tokens, Version};
 
 /// The versions that are stale once `release` follows every one of
 /// `older`: each of them, and each one's minor line when the release is in

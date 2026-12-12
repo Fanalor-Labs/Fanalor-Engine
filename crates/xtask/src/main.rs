@@ -6,6 +6,7 @@
 //! holds the alias.
 
 mod bench;
+mod changelog;
 mod dist;
 mod files;
 mod guide;
@@ -17,6 +18,7 @@ mod packaging;
 mod profile;
 mod release_check;
 mod server;
+mod version;
 mod web;
 mod web_size;
 
@@ -79,18 +81,42 @@ Tasks:
         the best of them) and fail if a benchmark slowed past its
         threshold, or past P percent for all of them. --runs keeps the
         best of N runs; --quick only checks that the suite runs
+  changelog check
+        Check every fragment under changelog/unreleased/ (only ### Added,
+        Changed, Deprecated, Removed, Fixed or Security sections of `- `
+        entries, at least one, a Breaking entry under Changed, no ## or
+        version heading), every release file under
+        changelog/<major>.x/<major>.<minor>/ (its heading, date and
+        introduction) and that CHANGELOG.md lists every release file and
+        only those, newest first. CI runs it on every pull request
+  changelog release X.Y.Z [--date YYYY-MM-DD]
+        Assemble the fragments into
+        changelog/<major>.x/<major>.<minor>/X.Y.Z.md: section by section
+        in Keep a Changelog's order, entries by fragment name, under its
+        heading (default date: today, UTC) and a `TODO: intro` for a
+        person to replace. Add its line and links to CHANGELOG.md and
+        delete the fragments. Refuses, writing nothing, a version not
+        X.Y.Z or not newer than the last release, a file that exists, no
+        fragment, or a changelog `check` fails on
+  changelog guard BASE
+        Fail if, since BASE (origin/main), a fragment was modified or
+        deleted or anything under changelog/ outside unreleased/ changed,
+        unless a commit since BASE has a `Changelog-Edit: <path> <why>`
+        trailer naming that path or its folder (`changelog/0.x/`). CI runs
+        it on pull requests from branches other than release/*
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
-        the workspace's version): the version and the lockfile, the
-        changelog's heading, empty [Unreleased], links and Breaking
-        notice, every spot that names the current release (site footers,
-        the README's status, …), no older version left on the site
-        outside its history pages and allowed places, the site's
-        languages and check.py, STATUS.md, the spec and plans, the stage
-        rows' decisions, the decisions' index, and no tag on origin yet
-        (--offline: the local tags). Each item pass or FAIL with its
-        file:line;
-        fails if any failed. The rules are data in docs/release-check.ron;
+        the workspace's version): the version and the lockfile; the
+        release's changelog file (its dated heading, an introduction that
+        is not TODO, the Breaking notice), its line and links in
+        CHANGELOG.md, no fragment left in changelog/unreleased/; every
+        spot that names the current release (site footers, the README's
+        status, …); no older version left on the site outside its history
+        pages and allowed places; the site's languages and check.py;
+        STATUS.md, the spec and plans, the stage rows' decisions, the
+        decisions' index; and no tag on origin yet (--offline: the local
+        tags). Each item pass or FAIL with its file:line; fails if any
+        failed. The rules are data in docs/release-check.ron;
         docs/RELEASE.md and the release checklist issue say the rest
   web-size --budget FILE WASM
         Gzip WASM at level 9 and fail if it is larger than the number of
@@ -109,6 +135,7 @@ fn main() -> ExitCode {
         Some("migrate") => migrate::run(args, &workspace_root()),
         Some("bench") => bench::run(args, &workspace_root()),
         Some("web-size") => web_size::run(args),
+        Some("changelog") => changelog::run(args, &workspace_root()),
         Some("release-check") => release_check::run(args, &workspace_root()),
         Some("-h" | "--help") | None => {
             println!("{USAGE}");

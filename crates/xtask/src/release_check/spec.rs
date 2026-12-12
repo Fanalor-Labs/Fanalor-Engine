@@ -3,7 +3,7 @@
 
 use super::finding::{At, Finding, Section};
 use super::repo::{join, parent, Repo};
-use super::version::Version;
+use crate::version::Version;
 
 /// Whether `name` is a working file of `release`: named `<release>-…` or,
 /// for its minor line's, `<line>-…` (`0.5.1-debt.md`, `0.5-3d.md`).

@@ -21,7 +21,7 @@ pub fn problem(tail: &str) -> Option<String> {
 }
 
 /// Whether `date` is `YYYY-MM-DD` and a day the calendar has.
-fn is_date(date: &str) -> bool {
+pub fn is_date(date: &str) -> bool {
     let number = |text: &str, len: usize| {
         (text.len() == len && text.bytes().all(|b| b.is_ascii_digit()))
             .then(|| text.parse::<u32>().ok())

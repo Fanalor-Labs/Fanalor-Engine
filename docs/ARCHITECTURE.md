@@ -414,6 +414,7 @@ its line here, in order.
 - [Sprites are drawn as instanced quads, and every speed-up is a measured one](decisions/d152-sprites-are-drawn-as-instanced-quads-and-every.md)
 - [A hardware pass: what Windows and a real GPU found](decisions/d153-a-hardware-pass-what-windows-and-a-real-gpu.md)
 - [Shipped builds use a `dist` profile, and `--release` keeps the defaults](decisions/d154-shipped-builds-use-a-dist-profile-and-release.md)
+- [The changelog is a file per release, and a fragment per pull request](decisions/d156-the-changelog-is-a-file-per-release-and-a.md)
 
 ### API notes
 

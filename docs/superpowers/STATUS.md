@@ -1,7 +1,7 @@
 # After 0.5.1 — where to pick up
 
 Working file. It holds what is next and what the user still has to
-decide; what 0.5.1 built is in `CHANGELOG.md`'s `[0.5.1]`, the README's
+decide; what 0.5.1 built is in `changelog/0.x/0.5/0.5.1.md`, the README's
 roadmap rows 164–172 and `docs/decisions/` 164–172 (stage 172's pass is
 decision 172). Rewrite it when 0.6 starts; delete it when nothing here is
 open.
@@ -18,7 +18,7 @@ changelog, the site, this rewrite and the spec deleted.
 **By hand, the user's:**
 
 - The tag `v0.5.1` and the GitHub release (short notes were drafted with
-  the release; the full list is the changelog's `[0.5.1]`).
+  the release; the full list is `changelog/0.x/0.5/0.5.1.md`).
 - **Courtyard on a real phone**, decision 171's checklist: an Android
   phone in Chrome and an iPhone in Safari, on the hosted page and on a
   local build — walk by the bottom-left thumb, look by dragging the right

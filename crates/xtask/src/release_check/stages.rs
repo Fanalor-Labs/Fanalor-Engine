@@ -5,7 +5,7 @@
 use super::finding::{At, Finding, Section};
 use super::repo::{join, Repo};
 use super::rules::Rules;
-use super::version::{token_at, Version};
+use crate::version::{token_at, Version};
 
 /// The release's paragraph in the roadmap: `**Version <release> …` and,
 /// before the next blank line, `(stages A–B)`. The range and its line.
