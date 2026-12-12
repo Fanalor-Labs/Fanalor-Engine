@@ -16,7 +16,8 @@
 # the dbgsym package of exactly the installed version is fetched from
 # Launchpad, which keeps every build's. The runner installs amd64v3 builds
 # where the archive has them; the package whose symbols carry the
-# installed driver's build ID is the one used. Other libraries' frames
+# installed driver's build ID is the one used; a driver from the
+# kisak-mesa PPA (`mesa.sh`) has its symbols in the PPA. Other libraries' frames
 # are named through debuginfod. Where no package matches (or Launchpad is
 # down), `info sharedlibrary` prints each library's load address, so an
 # unnamed frame's offset into libvulkan_lvp.so can be named later, offline.
@@ -43,9 +44,12 @@ if [ -z "$version" ] || [ -z "$id" ]; then
   echo "::warning::no lavapipe to find symbols for ($lvp, mesa-vulkan-drivers)"
 else
   found=no
-  for arch in amd64v3 amd64; do
+  # Ubuntu's archive, or the kisak-mesa PPA `mesa.sh` installs from.
+  for url in \
+    "https://launchpad.net/ubuntu/+archive/primary/+files/mesa-vulkan-drivers-dbgsym_${version}_amd64v3.ddeb" \
+    "https://launchpad.net/ubuntu/+archive/primary/+files/mesa-vulkan-drivers-dbgsym_${version}_amd64.ddeb" \
+    "https://launchpad.net/~kisak/+archive/ubuntu/kisak-mesa/+files/mesa-vulkan-drivers-dbgsym_${version}_amd64.ddeb"; do
     ddeb="${RUNNER_TEMP:-/tmp}/mesa-vulkan-drivers-dbgsym.ddeb"
-    url="https://launchpad.net/ubuntu/+archive/primary/+files/mesa-vulkan-drivers-dbgsym_${version}_${arch}.ddeb"
     curl -fsSL --retry 3 --connect-timeout 20 --max-time 600 -o "$ddeb" "$url" || continue
     rm -rf "$symbols"
     dpkg-deb -x "$ddeb" "$symbols" || continue

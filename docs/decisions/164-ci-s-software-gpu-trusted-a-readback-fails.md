@@ -90,13 +90,11 @@ and mitigates by those numbers.
   `usr/lib/debug/.build-id/<2 hex>/<rest>.debug`, where the script
   looks. On CI it found none: the soak's two crashes were in a
   `libvulkan_lvp.so` of build ID
-  `ff17fe156e38b148af8a187822cf767640e7d10b`, which no Launchpad debug
-  package the script tried for `26.2.4-1ubuntu1~26.04.1` carries. The
-  likely cause, not a confirmed one, is the `amd64v3`/`amd64` split: the
-  runner installs the `amd64v3` build, and the symbols that answered are
-  the generic `amd64` build's. Lavapipe's frames stay unnamed for now
-  (**Not yet**); the script says so in a warning and names the rest of
-  the stack.
+  `ff17fe156e38b148af8a187822cf767640e7d10b`, and every Launchpad request
+  for the `amd64v3` package answered 502/503 there; that package does
+  carry the build ID, and its symbols named the crash (below). The script
+  now prints each library's load address too, so a crash whose symbols
+  are not fetched in the run can be named later from the package.
 - **The web build has a size budget** (decided with the user). `cargo
   xtask web-size --budget FILE WASM` compresses the wasm at gzip's level
   9 (`flate2`, already in the tree through `png`; a pure-Rust encoder, so
@@ -137,25 +135,36 @@ and mitigates by those numbers.
   one in each variant, are a SIGSEGV inside `libvulkan_lvp.so` at the
   same address in the library (low bits `0x7e40b`), in the same build:
   one crash site, with or without rasterizer threads.
-- **CI runs lavapipe single-threaded, as a mitigation.** One rasterizer
-  thread cuts the failures from 7 of 90 to 1 of 90 but does not remove
-  them, and the crash is the same either way, so it works around a
-  driver fault rather than fixing anything of ours. `ci.yml` sets
-  `LP_NUM_THREADS=1` on the step the soaks measured, the courtyard's
-  frames on lavapipe; the editor's bridge steps and the bench job keep
-  the driver's defaults (neither was soaked; the bench compares base and
-  head under the same setting either way). A failure that remains there
-  is read as a lavapipe flake until its evidence artifact — the shots,
-  the report, a backtrace — says otherwise.
-
+- **The cause, found after the stage merged: a use-after-free in Mesa
+  26.2's llvmpipe.** Launchpad's `amd64v3` debug package of
+  `26.2.4-1ubuntu1~26.04.1` does carry build ID `ff17fe15…` (the script
+  had met Launchpad answering 502/503, not a missing package). With it,
+  the crash of main's bench (run 48420035314, the same address as the
+  soaks') reads: `llvmpipe_clear_sample_functions_cache`
+  (`lp_texture_handle.c:1496`) ← `lvp_queue_submit` ←
+  `vk_queue_submit_thread_func`, on lavapipe's queue thread, while the
+  engine's thread created a texture. That function moves lazily compiled
+  sample functions into each texture's `sample_functions` array without
+  the matrix lock; `llvmpipe_register_sampler`, run when the engine makes
+  a sampler, `realloc`s those arrays under the lock. The queue thread
+  writes through an array already freed. Mesa 26.3.0 fixed it (merge
+  request 42839, September 2026: "Keep replaced sample_functions arrays
+  alive", "Make sample function promotion safe for concurrent readers",
+  "Make sampler matrix registration safe for concurrent use"); Ubuntu
+  26.04 still ships 26.2.4. The corrupted frames are probably the same
+  fault — a JIT sample function read from a stale table draws garbage —
+  which would also explain why one rasterizer thread only changed how
+  often it happened.
+- **CI takes lavapipe from Mesa 26.3** (decided with the user).
+  `.github/scripts/mesa.sh` adds the kisak-mesa PPA, which packages
+  Mesa's stable releases for Ubuntu, installs `mesa-vulkan-drivers` with
+  whatever else a step needs, and fails if the driver is older than 26.3.
+  Every step that installs lavapipe runs it: the web job, the editor's
+  bridge steps, the bench job and the soak. `LP_NUM_THREADS=1`, the first
+  mitigation (it cut the failures from 7 of 90 to 1 of 90), is dropped.
+  `backtraces.sh` also looks for symbols in the PPA. When Ubuntu's own
+  Mesa is 26.3 or later, the PPA goes and the version check stays.
 **Not yet**:
-- The report to Mesa: the corrupted frames (shots and soak counts in
-  hand) and the crash at one address in both variants. Named frames for
-  the crash are blocked by the debug-symbol gap: no package found carries
-  the runner's build ID (the `amd64v3` build, the likely cause above;
-  Launchpad does list an `amd64v3` debug package of the version, 124 MB,
-  whose build IDs are the next thing to check), so the report goes with
-  the build ID and the offset unless a matching package turns up.
 - The witness in `fanalor-render`'s and `fanalor-core`'s headless tests:
   in CI they run before lavapipe is installed and skip, so the courtyard's
   are the only headless GPU tests that draw there (the editor's bridge
