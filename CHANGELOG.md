@@ -86,8 +86,9 @@ break the API.
 - **`BindingKind::TouchDrag`**: a look's drag is its own kind in a
   rebinding row, so assigning a touch stick or button keeps it.
 - **The templates jump, and the 3D one plays on a phone.** A new game's
-  `Player` has a `jump_speed` (6 units a second in 2D, 4.5 m/s in 3D:
-  about a metre) and jumps off the floor when jump is pressed — asked
+  `Player` has a `jump_speed` — 6 units a second in 2D, which rises
+  1.885 units, and 4.5 m/s in 3D, about a metre — and jumps off the
+  floor when jump is pressed — asked
   for in `update`, done in the next physics step, never in the air. The
   `--3d` template's map looks by a finger dragged on the right half
   (`TouchDrag` on the camera's look actions) and jumps by a button low in

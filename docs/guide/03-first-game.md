@@ -84,8 +84,9 @@ fanalor_core::export_game!(MyGame);
   a jump by a ceiling — is kept on the `Player` for the next step.
 - **The jump** is asked for in `update`, where a press is seen, and done
   in `fixed_update`, only from the floor: a press in the air is
-  forgotten, so there is no second jump. `jump_speed` 6 rises about 1.8
-  units under the default gravity, `tick.gravity` (chapter 4).
+  forgotten, so there is no second jump. `jump_speed` 6 rises 1.885
+  units under the default gravity, `tick.gravity` (chapter 4), at 60
+  steps a second.
 
 - **`register`** names the game's components, so scenes can hold them and
   the inspector can add and edit them. The name is what a scene file
@@ -275,8 +276,9 @@ Clip properties follow (`Translation2D`, `Rotation2D`, `Scale2D`,
 
 `tests/plugin.rs` plays the scene headless: a key held walks the player
 right, a jump rises more than a unit and lands where it left, once
-however often it is pressed in the air, and a thumb and a finger on a
-1200 × 600 screen do the same. `fanalor_core::Headless` runs any scene
+however often it is pressed in the air, a press in a frame that runs no
+physics step (at 120 frames a second) still jumps, and a thumb and a
+finger on a 1200 × 600 screen do the same. `fanalor_core::Headless` runs any scene
 without a window: step it, press actions, feed it touches and a screen
 (`with_screen`), read the world. The sample games' `tests/level.rs` show
 more.

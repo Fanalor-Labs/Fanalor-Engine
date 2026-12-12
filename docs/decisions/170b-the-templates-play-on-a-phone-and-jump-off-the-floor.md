@@ -12,8 +12,10 @@ character with a jump (the 0.5.1 spec, *Decided with the user*, 1).
   (`crates/xtask/template/lib.rs.tpl`, `main.ron.tpl`). The scene: a
   `Player` that is a `CharacterBody2D` (its defaults) with a box
   `Collider2D` of the sprite's size, standing at y −0.99 on a `Floor`
-  whose box `Collider2D` has no body — 16 × 1 units, its top at −1.5, the
-  character a skin (0.01) above it — beside 0.4's `Camera2D` and title.
+  whose box `Collider2D` has no body — 24 × 3.5 units, its top at −1.5
+  and its bottom on the camera's lower edge (a `Camera2D` of size 5
+  shows ±5), the character a skin (0.01) above it — beside 0.4's
+  `Camera2D` and title.
   `fixed_update` sets the speed across from `move_left`/`move_right`
   (`Player::speed`, 3 units a second), adds `tick.gravity × delta` to the
   speed up and down, and moves it with `move_and_slide`, keeping the
@@ -73,14 +75,17 @@ jump velocity when `is_action_just_pressed` and `is_on_floor()`, sets
 `velocity.x` from `get_axis`, then `move_and_slide()` — in
 `_physics_process`, where Godot's input remembers which physics frame a
 press was in, which ours does not (edges are a frame's; `Tick::input`).
-Unity's Starter Assets third-person controller latches `jump` from the
-input and consumes it when grounded, as here, and its mobile canvas puts
-a virtual stick bottom-left, a look area on the right and a jump button
-over it. Unreal's third-person template calls `Jump()`, which sets a flag
-the character's tick consumes; its mobile touch interface is a stick on
-the left and a look on the right. Ours takes Godot's script for the
-motion, Unity's and Unreal's latch for the press, and the mobile
-layout all three share.
+It has no touch layout. Unity's Starter Assets third-person controller
+keeps the press in a `jump` flag its input sets; `JumpAndGravity`, run
+in `Update`, jumps from it while grounded and clears it whenever the
+character is in the air — a press in the air is dropped, as here. Its
+mobile canvas puts a virtual stick bottom-left, a look area on the
+right and a jump button over it. Unreal's third-person template calls
+`Jump()`, which sets a flag the character's tick consumes, and its
+`DefaultVirtualJoysticks` touch interface puts a stick on the left and
+a look on the right. Ours takes Godot's script for the motion, a flag
+for the press as Unity's and Unreal's keep one, and the mobile layout of
+Unity's and Unreal's.
 
 Rejected:
 
@@ -105,9 +110,15 @@ Rejected:
     units** (more than 1); **a jump rises 1.885** (more than 1, below 2 —
     a second jump would add as much again, and jump is pressed every
     tenth of a second while in the air) **and lands 0.0 from where it
-    left** (within 0.01); on a 1200 × 600 screen a thumb slid right a
-    stick's radius in the bottom-left walks 1.50 in 30 frames and a tap
-    in the bottom-right rises 1.885 and lands 0.0.
+    left** (within 0.01), rising 0.0 again once down (within 0.01 — a
+    press kept for the landing would jump again); on a 1200 × 600 screen
+    a thumb slid right a stick's radius in the bottom-left walks 1.50 in
+    30 frames and a tap in the bottom-right rises 1.885, lands 0.0 and
+    rises 0.0 again. **At 120 frames a second**, where every other frame
+    runs no physics step, a one-frame press after an even and after an
+    odd number of frames each rise 1.885 (more than 1, below 2): moving
+    the press's read into `fixed_update` fails it (rose 0 for one of
+    them, checked by that mutation).
   - 3D (`template/3d/plugin.rs.tpl`), on 1200 × 600: **10 frames of a
     10 px drag on the right half turn the camera 28.6°** (more than 10),
     to the right; **60 frames of the thumb slid up walk 4.00 m within
@@ -115,8 +126,13 @@ Rejected:
     by Space and one by the button rise 1.070 m** (more than 0.8, below
     1.2 — no double jump, pressed every tenth of a second in the air)
     **and land −4.2 × 10⁻⁶ and −1.4 × 10⁻⁶ m from where they left**
-    (within 1 cm); a finger slid 30 px on the button turns the camera
-    less than 0.01°.
+    (within 1 cm), rising 0.0 m again once down (within 1 cm — measured
+    from the lowest point since landing); a finger slid 30 px on the
+    button turns the camera less than 0.01°.
+  - Checked by mutating a generated game: a jump kept for the landing
+    fails both jump tests of either template (3D: rose 1.070 m again), a
+    jump allowed in the air fails them too (6.92 in 2D, 3.52 and 3.88 m
+    in 3D).
 - `crates/fanalor-core/tests/shipped_input_maps.rs`: every shipped map's
   stick and buttons on named zones read as 0.5.0's did (an `Area` and a
   drag were not 0.5.0's, and are skipped); the engine's, the 3D
@@ -138,7 +154,7 @@ Rejected:
   the look half and the button are where a player's thumbs fall, not
   shown (the spec's non-goal, an engine on-screen control; the
   platformer draws its own hints).
-- **The 2D template's camera does not follow**, and its floor ends 8
+- **The 2D template's camera does not follow**, and its floor ends 12
   units either side: walking off it falls.
 - **No short hop** on an early release, no buffered jump, no coyote
   time.
