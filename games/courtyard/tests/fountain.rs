@@ -7,7 +7,9 @@
 //! The camera swings over the basin, so the closest it gets is straight
 //! above the water, its arm's radius over the basin's top (the arm keeps
 //! that far from what it meets); the farthest from the feet is its whole
-//! arm past the pivot it orbits, which sits its offset above them.
+//! arm past the pivot it orbits — the player's origin plus the camera's
+//! offset — plus the pivot's distance to the feet, which hang below that
+//! origin.
 //!
 //! A-weighted because the two clips are nothing alike: a footstep's thump
 //! is 45–120 Hz, which an ear (and a phone's speaker) hears some 20 dB
@@ -21,7 +23,8 @@ use std::path::Path;
 use fanalor_audio::spatial;
 use fanalor_render::glam::Vec3;
 use fanalor_scene::{
-    AudioSource, CameraFollow3D, Collider3D, ColliderShape3D, FollowMode3D, WorldTransforms3D,
+    AudioSource, CameraFollow3D, Collider3D, ColliderShape3D, FollowMode3D, Transform3D,
+    WorldTransforms3D,
 };
 
 #[path = "support/session.rs"]
@@ -136,13 +139,20 @@ fn the_fountain_at_its_closest_is_quieter_than_a_footstep_at_its_farthest() {
             FollowMode3D::ThirdPerson {
                 distance,
                 arm_radius,
-            } => Some((distance, arm_radius, follow.offset.length())),
+            } => Some((distance, arm_radius, follow.offset)),
             FollowMode3D::FirstPerson => None,
         })
         .expect("a third-person camera");
+    // Where the feet sit in the player: the steps are heard from there, the
+    // camera hangs off the pivot at `offset`.
+    let feet_local = world
+        .get::<Transform3D>(session::named(world, courtyard::footsteps::FEET))
+        .expect("the feet are placed")
+        .translation;
     // Straight over the water, the arm's radius above the basin's top.
     let closest = (top + arm_radius - at("Fountain").translation.y).max(0.0);
-    let farthest = arm + pivot;
+    // The whole arm out from the pivot, and the pivot to the feet.
+    let farthest = arm + (pivot - feet_local).length();
 
     let (water, rate) = clip("sounds/fountain.wav");
     let levels = weighted_levels(&water, rate);
