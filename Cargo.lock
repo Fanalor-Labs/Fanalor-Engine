@@ -5349,6 +5349,8 @@ dependencies = [
  "flate2",
  "ron",
  "serde",
+ "serde_json",
+ "toml_edit",
 ]
 
 [[package]]
