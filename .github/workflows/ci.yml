@@ -85,7 +85,7 @@ jobs:
       # Chromium's WebGPU canvas presents through Vulkan (SwiftShader); the
       # loader and a CPU driver give it one on a runner with no GPU.
       - name: Vulkan loader
-        run: sudo apt-get install -y libvulkan1 mesa-vulkan-drivers
+        run: .github/scripts/mesa.sh
       - name: The player's first frame
         run: node crates/fanalor-player/web/test/first-frame.mjs
       # The sandbox player's wasm that step built (plain `release`, the
@@ -210,7 +210,7 @@ jobs:
       - name: The editor through its bridge
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get install -y xvfb xdotool libvulkan1 mesa-vulkan-drivers libxkbcommon-x11-0
+          .github/scripts/mesa.sh xvfb xdotool libxkbcommon-x11-0
           xvfb-run -a cargo test -p fanalor-editor --test bridge -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test netplay -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test particle_preview -- --ignored
@@ -229,8 +229,6 @@ jobs:
         env:
           FANALOR_REQUIRE_GPU: "1"
           FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
-          # One rasterizer thread: lavapipe's corrupted frames 7/90 -> 1/90, a mitigation (decision 164).
-          LP_NUM_THREADS: "1"
         run: cargo test -p courtyard --test screenshot --test tv --test witness --no-fail-fast -- --nocapture
 
       - name: The failed GPU tests' shots and reports
@@ -430,7 +428,7 @@ jobs:
       # The engine links ALSA and udev; the GPU benchmarks draw on a
       # software Vulkan driver (lavapipe), as the headless tests do.
       - name: ALSA, udev and a software Vulkan driver
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config libvulkan1 mesa-vulkan-drivers
+        run: .github/scripts/mesa.sh libasound2-dev libudev-dev pkg-config
       # A pull request against its merge base; a push against the commit
       # it moved the branch from.
       - name: The base
