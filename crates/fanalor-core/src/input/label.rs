@@ -25,6 +25,12 @@ impl fmt::Display for Binding {
             Self::MouseMotion {
                 axis, direction, ..
             } => write!(f, "Mouse {axis:?}{}", sign(*direction)),
+            Self::TouchDrag {
+                zone,
+                axis,
+                direction,
+                ..
+            } => write!(f, "Drag {} {axis:?}{}", Zone(*zone), sign(*direction)),
         }
     }
 }
@@ -95,5 +101,12 @@ mod tests {
             label(Binding::Touch(jump, TouchDir::Hold)),
             "Touch Area 75,55 20x35 Hold"
         );
+        let look = Binding::TouchDrag {
+            zone: TouchZone::RightHalf,
+            axis: crate::input::MouseAxis::X,
+            direction: Direction::Negative,
+            scale: 1.0,
+        };
+        assert_eq!(label(look), "Drag RightHalf X-");
     }
 }

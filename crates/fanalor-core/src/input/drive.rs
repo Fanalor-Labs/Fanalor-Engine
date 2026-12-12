@@ -3,7 +3,8 @@
 use super::{ActionMap, Binding, Direction, Input};
 
 /// The first of `action`'s bindings in `actions` that can be held down: any
-/// but the mouse's motion, which is a movement, not a state.
+/// but a motion — the mouse's, a finger's drag — which is a movement, not
+/// a state.
 pub fn drivable_binding(actions: &ActionMap, action: &str) -> Option<Binding> {
     actions
         .bindings(action)
@@ -56,7 +57,7 @@ pub fn drive_action(input: &mut Input, actions: &ActionMap, action: &str, down: 
             }
         }
         // Skipped by `drivable_binding`: a movement has no held state.
-        Binding::MouseMotion { .. } => return false,
+        Binding::MouseMotion { .. } | Binding::TouchDrag { .. } => return false,
     }
     true
 }

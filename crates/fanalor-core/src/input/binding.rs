@@ -14,10 +14,11 @@ pub use touch_dir::TouchDir;
 pub(crate) use zone::share;
 pub use zone::TouchZone;
 
-/// A key, a mouse button, a gamepad button, one direction of a stick or of
-/// the mouse's motion, as an input map file names it: `Key(Space)`,
-/// `Mouse(Left)`, `Pad(South)`, `PadAxis(LeftStickX, Negative)`,
-/// `MouseMotion(axis: X, direction: Positive, scale: 0.002)`.
+/// A key, a mouse button, a gamepad button, one direction of a stick, of
+/// the mouse's motion or of a finger's drag, as an input map file names it:
+/// `Key(Space)`, `Mouse(Left)`, `Pad(South)`, `PadAxis(LeftStickX,
+/// Negative)`, `MouseMotion(axis: X, direction: Positive, scale: 0.002)`,
+/// `TouchDrag(zone: RightHalf, axis: X, direction: Positive, scale: 1.0)`.
 ///
 /// Keys are *physical* — `KeyW` is the key where W is on a US layout, which
 /// is A on an AZERTY one. That is what Unity, Godot and Unreal bind by
@@ -68,19 +69,56 @@ pub enum Binding {
         /// above zero; a map file with another is refused.
         scale: f32,
     },
+    /// One direction of the drag of a finger that went down in `zone`: the
+    /// touch screen's twin of [`MouseMotion`](Self::MouseMotion), what a
+    /// look action binds on a phone — `TouchDrag(zone: RightHalf, axis: X,
+    /// direction: Positive, scale: 1.0)` turns right while a finger that
+    /// went down in the right half slides right.
+    ///
+    /// Its value is a rate in a stick's unit, as the mouse's is: how far
+    /// the finger moved that way this frame, as a share of the screen's
+    /// shorter side, per second, times `scale`. With `scale: 1.0` a drag
+    /// of the screen's height in a second, on a phone held sideways, is a
+    /// stick pushed fully, so one turn line serves the stick, the mouse and
+    /// a finger at any frame rate; on a 1200 × 600 screen a 100-pixel drag
+    /// in a 1/60 s frame is 100 / 600 × 60 = 10. A share, so a drag reads
+    /// alike on any screen's pixels; of the shorter side, so a drag reads
+    /// alike across and along. Uncapped and past no dead zone; Y is
+    /// positive **up**. Several fingers in the zone: the fastest.
+    TouchDrag {
+        /// Where the finger went down: it belongs to the smallest zone
+        /// bound there.
+        zone: TouchZone,
+        /// Across or along.
+        axis: MouseAxis,
+        /// Which way along it.
+        direction: Direction,
+        /// The sensitivity: stick travel per screen-side per second.
+        /// Finite and above zero; a map file with another is refused.
+        scale: f32,
+    },
 }
 
 impl Binding {
-    /// Whether this is the mouse's motion: a rate, read past no dead zone.
+    /// Whether this is a motion — the mouse's, or a finger's drag: a rate,
+    /// read past no dead zone.
     pub fn is_motion(&self) -> bool {
-        matches!(self, Self::MouseMotion { .. })
+        matches!(self, Self::MouseMotion { .. } | Self::TouchDrag { .. })
+    }
+
+    /// A motion's sensitivity; `None` for any other binding.
+    pub(crate) fn motion_scale(&self) -> Option<f32> {
+        match *self {
+            Self::MouseMotion { scale, .. } | Self::TouchDrag { scale, .. } => Some(scale),
+            _ => None,
+        }
     }
 
     /// The part of the screen a touch binding listens to; `None` for any
     /// other.
     pub fn touch_zone(&self) -> Option<TouchZone> {
         match *self {
-            Self::Touch(zone, _) => Some(zone),
+            Self::Touch(zone, _) | Self::TouchDrag { zone, .. } => Some(zone),
             _ => None,
         }
     }

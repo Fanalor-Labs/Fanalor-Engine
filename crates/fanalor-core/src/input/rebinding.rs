@@ -33,7 +33,7 @@ impl Binding {
         match self {
             Self::Key(_) | Self::Mouse(_) => BindingKind::KeyboardMouse,
             Self::Pad(_) | Self::PadAxis(..) => BindingKind::Gamepad,
-            Self::Touch(..) => BindingKind::Touch,
+            Self::Touch(..) | Self::TouchDrag { .. } => BindingKind::Touch,
             Self::MouseMotion { .. } => BindingKind::MouseMotion,
         }
     }

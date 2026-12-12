@@ -49,9 +49,10 @@ impl Input {
             Binding::Key(code) => self.is_key_down(code),
             Binding::Mouse(button) => self.is_mouse_button_down(button),
             Binding::Pad(button) => self.pads.is_down(button),
-            Binding::PadAxis(..) | Binding::Touch(..) | Binding::MouseMotion { .. } => {
-                self.binding_value(binding) >= super::pads::AXIS_PRESS
-            }
+            Binding::PadAxis(..)
+            | Binding::Touch(..)
+            | Binding::MouseMotion { .. }
+            | Binding::TouchDrag { .. } => self.binding_value(binding) >= super::pads::AXIS_PRESS,
         }
     }
 
@@ -62,7 +63,7 @@ impl Input {
             Binding::Key(code) => self.was_key_pressed(code),
             Binding::Mouse(button) => self.was_mouse_button_pressed(button),
             Binding::Pad(button) => self.pads.was_pressed(button),
-            Binding::PadAxis(..) | Binding::MouseMotion { .. } => false,
+            Binding::PadAxis(..) | Binding::MouseMotion { .. } | Binding::TouchDrag { .. } => false,
             // A finger going down in the zone presses a held button; a stick
             // has no press of its own.
             Binding::Touch(zone, super::binding::TouchDir::Hold) => self
@@ -75,7 +76,8 @@ impl Input {
 
     /// How far `binding` is in, `0` to `1`: a key is `0` or `1`, a trigger
     /// its travel, a stick direction how far it is pushed that way. A mouse
-    /// motion is a rate in the same unit, uncapped (`input/motion.rs`).
+    /// motion or a finger's drag is a rate in the same unit, uncapped
+    /// (`input/motion.rs`, `input/drag.rs`).
     pub fn binding_value(&self, binding: Binding) -> f32 {
         match binding {
             Binding::Key(_) | Binding::Mouse(_) => {
@@ -97,6 +99,12 @@ impl Input {
                 direction,
                 scale,
             } => self.motion_value(axis, direction, scale),
+            Binding::TouchDrag {
+                zone,
+                axis,
+                direction,
+                scale,
+            } => self.drag_value(zone, axis, direction, scale),
         }
     }
 

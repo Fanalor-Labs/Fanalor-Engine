@@ -12,7 +12,8 @@
 //! source later.
 //!
 //! The mouse's raw motion is kept apart from the cursor's movement
-//! (`input/motion.rs`), and a look action reads it as a rate.
+//! (`input/motion.rs`), and a look action reads it as a rate — as it reads
+//! a finger's drag (`input/drag.rs`).
 //!
 //! Named actions sit on top: an [`ActionMap`] says which controls drive
 //! "jump", and [`Input::action`] answers for the action rather than the key.
@@ -20,6 +21,7 @@
 
 pub mod action;
 pub mod binding;
+mod drag;
 pub mod drive;
 mod events;
 mod label;
