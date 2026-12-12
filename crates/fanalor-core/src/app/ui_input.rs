@@ -22,36 +22,46 @@ const CANCEL: &str = "ui_cancel";
 
 impl App {
     /// Updates hover, press, click, focus and typing before the tick reads
-    /// them.
+    /// them, laid out on the game's screen in points.
     ///
-    /// In a window with no editor around it only: the editor's viewport is a
-    /// panel, and its HUD is something being authored, not played — clicking
-    /// it selects, it does not press. With no window yet there is no screen
-    /// to lay the controls out on, unless a headless run gave one.
+    /// In the editor only on the game view while the game plays — the
+    /// game's screen then (`app/game_screen.rs`), laid out at the scale the
+    /// HUD is drawn at there, the window's. Otherwise the editor's HUD is
+    /// being authored, not played — clicking it selects, it does not press —
+    /// or the game is paused, and the controls are left as they are. With no
+    /// window yet there is no screen to lay the controls out on, unless a
+    /// headless run gave one.
     pub(super) fn update_ui_controls(&mut self, delta: f32) {
-        if self.ui.is_some() {
-            return;
-        }
-        let (screen, scale) = match (self.window.as_ref(), self.headless_screen) {
-            (Some(window), _) => {
-                let scale = window.scale_factor() as f32;
-                let scale = if scale.is_finite() && scale > 0.0 {
-                    scale
-                } else {
-                    1.0
-                };
+        let scale = self
+            .window
+            .as_ref()
+            .map_or(1.0, |w| w.scale_factor() as f32);
+        let scale = if scale.is_finite() && scale > 0.0 {
+            scale
+        } else {
+            1.0
+        };
+        let game_view = self.game_pointer.area();
+        let screen = match (game_view, self.ui.is_some(), self.window.as_ref()) {
+            (Some(view), _, _) => view.size() / scale,
+            (None, true, _) => return,
+            (None, false, Some(window)) => {
                 let size = window.inner_size();
-                (
-                    Vec2::new(size.width as f32, size.height as f32) / scale,
-                    scale,
-                )
+                Vec2::new(size.width as f32, size.height as f32) / scale
             }
-            (None, Some(screen)) => (screen, 1.0),
-            (None, None) => return,
+            (None, false, None) => match self.headless_screen {
+                Some(screen) => screen,
+                None => return,
+            },
         };
         let layout = UiLayout::from_world(&self.world, screen);
+        let mut pointer = pointer_of(&self.input, scale);
+        // Off the game view the cursor is on no point of the screen.
+        if game_view.is_some() && self.input.cursor_position().cmplt(Vec2::ZERO).any() {
+            pointer.position = None;
+        }
         let input = UiInput {
-            pointer: pointer_of(&self.input, scale),
+            pointer,
             navigation: navigation_of(&self.input, &self.actions),
             text: self.input.typing().text().clone(),
             delta,
@@ -60,9 +70,10 @@ impl App {
             .update(&mut self.world, &layout, self.fonts.as_ref(), &input);
 
         // The IME only while typing: a game's keys are its own otherwise,
-        // and on some platforms an IME swallows them.
+        // and on some platforms an IME swallows them. Not in the editor,
+        // whose window's IME is egui's.
         let editing = self.ui_controls.editing(&self.world);
-        let Some(window) = self.window.as_ref() else {
+        let Some(window) = self.window.as_ref().filter(|_| self.ui.is_none()) else {
             return;
         };
         if editing.is_some() != self.ime_allowed {

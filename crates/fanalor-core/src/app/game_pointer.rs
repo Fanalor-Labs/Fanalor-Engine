@@ -6,7 +6,7 @@
 //! get it in the editor, and one that fires on a click could not fire.
 //! Unity's Game view passes them on. The editor names the game view's area
 //! and the egui layer it is drawn on each frame it plays it
-//! ([`UiFrame::give_game_pointer`]); until its next frame, a button pressed
+//! ([`UiFrame::give_game_screen`]); until its next frame, a button pressed
 //! or the wheel turned over that area — or anywhere while the game view
 //! holds the cursor — reaches the game's input as well as egui. Over the
 //! area means what egui's own `rect_contains_pointer` means: egui's topmost
@@ -15,13 +15,16 @@
 //! A button the game holds reaches it when it comes up, wherever that is,
 //! so a press dragged out of the view is not left held.
 //!
-//! The cursor's position is not passed on: the game would read it in the
-//! window's pixels, not the view's.
+//! The cursor is the game's wherever it is, read on the game's screen
+//! (`app/game_screen.rs`): over the view in the view's pixels, elsewhere on
+//! no point of it.
 //!
-//! [`UiFrame::give_game_pointer`]: crate::UiFrame::give_game_pointer
+//! [`UiFrame::give_game_screen`]: crate::UiFrame::give_game_screen
 
+use fanalor_render::glam::Vec2;
 use winit::event::{ElementState, WindowEvent};
 
+use super::game_screen::GameArea;
 use crate::input::Input;
 
 /// Where the game has the pointer, as the editor last said, and where the
@@ -29,20 +32,9 @@ use crate::input::Input;
 #[derive(Debug, Clone, Copy, Default)]
 pub(crate) struct GamePointer {
     /// The game view, as the editor named it this frame.
-    area: Option<Area>,
+    area: Option<GameArea>,
     /// The cursor over the window, physical pixels; `None` outside it.
-    cursor: Option<egui::Pos2>,
-}
-
-/// The game view: where it is and what draws it.
-#[derive(Debug, Clone, Copy)]
-struct Area {
-    /// Its rectangle, in points.
-    rect: egui::Rect,
-    /// The egui layer it is drawn on.
-    layer: egui::LayerId,
-    /// Physical pixels a point.
-    pixels_per_point: f32,
+    cursor: Option<Vec2>,
 }
 
 /// What a pointer event does, as far as the game is concerned.
@@ -68,35 +60,41 @@ impl GamePointer {
     /// the game nothing; a scale that is not a positive number is taken as
     /// one.
     pub(crate) fn give(&mut self, rect: egui::Rect, layer: egui::LayerId, pixels_per_point: f32) {
-        let usable = rect.min.x.is_finite()
-            && rect.min.y.is_finite()
-            && rect.max.x.is_finite()
-            && rect.max.y.is_finite()
-            && rect.is_positive();
-        let pixels_per_point = if pixels_per_point.is_finite() && pixels_per_point > 0.0 {
-            pixels_per_point
-        } else {
-            1.0
-        };
-        self.area = usable.then_some(Area {
-            rect,
-            layer,
-            pixels_per_point,
-        });
+        self.area = GameArea::new(rect, layer, pixels_per_point);
+    }
+
+    /// The game view as the editor last named it: the game's screen while
+    /// the editor plays it.
+    pub(crate) fn area(&self) -> Option<GameArea> {
+        self.area
     }
 
     /// Where the cursor is in points, for asking egui which layer is
     /// under it: only while there is a game view to be over.
     pub(crate) fn cursor_in_points(&self) -> Option<egui::Pos2> {
         let area = self.area?;
-        self.cursor.map(|at| at / area.pixels_per_point)
+        self.cursor
+            .map(|at| egui::pos2(at.x, at.y) / area.pixels_per_point())
+    }
+
+    /// Where the cursor is on the game view's screen, in its pixels, while
+    /// there is one: `Some(None)` when the cursor is off the view — outside
+    /// it, out of the window, or over what egui draws above it (`layer_at`,
+    /// egui's topmost layer under the cursor).
+    pub(crate) fn screen_cursor(&self, layer_at: Option<egui::LayerId>) -> Option<Option<Vec2>> {
+        let area = self.area?;
+        Some(
+            self.cursor
+                .filter(|_| layer_at == Some(area.layer()))
+                .and_then(|at| area.cursor(at)),
+        )
     }
 
     /// Follows the cursor over the window, whoever the event goes to.
     pub(crate) fn track(&mut self, event: &WindowEvent) {
         match event {
             WindowEvent::CursorMoved { position, .. } => {
-                self.cursor = Some(egui::pos2(position.x as f32, position.y as f32));
+                self.cursor = Some(Vec2::new(position.x as f32, position.y as f32));
             }
             WindowEvent::CursorLeft { .. } => self.cursor = None,
             _ => {}
@@ -134,7 +132,7 @@ impl GamePointer {
     /// above it: `layer_at` is the topmost layer under the cursor.
     fn over(&self, layer_at: Option<egui::LayerId>) -> bool {
         match (self.area, self.cursor_in_points()) {
-            (Some(area), Some(at)) => area.rect.contains(at) && layer_at == Some(area.layer),
+            (Some(area), Some(at)) => area.contains(at) && layer_at == Some(area.layer()),
             _ => false,
         }
     }

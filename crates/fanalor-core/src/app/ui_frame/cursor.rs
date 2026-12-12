@@ -1,6 +1,7 @@
 //! The game's cursor in the editor: what the playing game asks for, the
 //! game view handing it over while the person has clicked it in, and the
-//! clicks over the game view that are the game's (`app/game_pointer.rs`).
+//! game view given as the game's screen, where the cursor and the clicks
+//! are the game's (`app/game_screen.rs`, `app/game_pointer.rs`).
 //!
 //! Unity's play mode: a game that locks the cursor has it once the Game
 //! view is clicked, and Escape gives it back while the game keeps running.
@@ -34,14 +35,19 @@ impl UiFrame<'_> {
     }
 
     /// The game view covers `area` — points, at `pixels_per_point` — drawn
-    /// on egui's `layer`, while the game plays: until the next frame, a
-    /// mouse button pressed or the wheel turned over it reaches the game's
-    /// input, which egui would otherwise keep, as anything does while the
-    /// game view holds the cursor. Not where egui draws anything above
-    /// `layer` — a menu, a popup, a window: a click there is egui's alone.
-    /// Asked every frame the game view plays; a frame that does not ask
-    /// gives the game no button.
-    pub fn give_game_pointer(
+    /// on egui's `layer`, while the game plays: until the next frame it is
+    /// the game's screen, as the window is standalone. The game reads its
+    /// size, `area` at `pixels_per_point`, as the screen, and the cursor in
+    /// its pixels — also while egui holds the pointer, and on no point of it
+    /// off the view ([`CURSOR_OUTSIDE`](crate::CURSOR_OUTSIDE)); its HUD's
+    /// controls run, laid out on it. A mouse button pressed or the wheel
+    /// turned over it reaches the game's input, which egui would otherwise
+    /// keep, as anything does while the game view holds the cursor. Not
+    /// where egui draws anything above `layer` — a menu, a popup, a window:
+    /// the pointer there is egui's alone. Asked every frame the game view
+    /// plays; a frame that does not ask gives the game no screen, and its
+    /// controls are left as they are.
+    pub fn give_game_screen(
         &mut self,
         area: egui::Rect,
         layer: egui::LayerId,

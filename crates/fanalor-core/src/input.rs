@@ -52,6 +52,11 @@ use winit::keyboard::KeyCode;
 
 pub use winit::event::MouseButton;
 
+/// Where the cursor reads while it is on no point of the game's screen —
+/// off the editor's game view: negative, so nothing on the screen is under
+/// it.
+pub const CURSOR_OUTSIDE: Vec2 = Vec2::splat(-1.0);
+
 /// Snapshot of input state for the current frame.
 ///
 /// Call [`Input::end_frame`] once per frame **after** the frame is handled;
@@ -90,7 +95,7 @@ pub struct Input {
 
     /// Fingers on the screen.
     touches: touch::Touches,
-    /// The window's size in physical pixels, which touch zones are parts of.
+    /// The game's screen in physical pixels, which touch zones are parts of.
     screen: Vec2,
 
     /// Every action's state, re-derived by [`Input::update_actions`].
@@ -142,6 +147,21 @@ impl Input {
             self.mouse_delta += position - last;
         }
         self.last_cursor = Some(position);
+    }
+
+    /// Puts the cursor at `position` without counting it as movement: the
+    /// screen it is read on moved under a still cursor.
+    pub fn place_cursor(&mut self, position: Vec2) {
+        self.cursor = position;
+        self.last_cursor = Some(position);
+    }
+
+    /// The cursor is on no point of the game's screen — off the editor's
+    /// game view: it reads [`CURSOR_OUTSIDE`], and its way back on is not
+    /// counted as movement.
+    pub fn on_cursor_outside(&mut self) {
+        self.cursor = CURSOR_OUTSIDE;
+        self.last_cursor = None;
     }
 
     /// Adds `lines` of scroll to this frame's total.
@@ -217,12 +237,13 @@ impl Input {
         self.touches.list()
     }
 
-    /// The window's size in physical pixels: what touch zones divide.
+    /// The game's screen in physical pixels: what touch zones divide.
     pub fn set_screen(&mut self, size: Vec2) {
         self.screen = size.max(Vec2::ZERO);
     }
 
-    /// The window's size in physical pixels, as last set.
+    /// The game's screen in physical pixels, as the loop last set it: the
+    /// window's size, or in the editor the game view's while it plays.
     pub fn screen(&self) -> Vec2 {
         self.screen
     }
