@@ -39,7 +39,7 @@ pub fn drive_action(input: &mut Input, actions: &ActionMap, action: &str, down: 
             let screen = input.screen();
             let start = zone.centre(screen);
             if down {
-                let radius = super::stick_radius(screen);
+                let radius = super::binding::stick_radius(screen);
                 let offset = match direction {
                     super::TouchDir::Hold => fanalor_render::glam::Vec2::ZERO,
                     super::TouchDir::Left => fanalor_render::glam::Vec2::new(-radius, 0.0),

@@ -274,16 +274,5 @@ impl Input {
     }
 }
 
-/// How far a virtual stick's finger slides to push it fully, in pixels: a
-/// twelfth of the screen's shorter side, or 60 before the size is known.
-pub(crate) fn stick_radius(screen: Vec2) -> f32 {
-    let side = screen.x.min(screen.y);
-    if side > 0.0 {
-        side / 12.0
-    } else {
-        60.0
-    }
-}
-
 #[cfg(test)]
 mod tests;

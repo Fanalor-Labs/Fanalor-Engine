@@ -80,7 +80,7 @@ impl Input {
             Binding::PadAxis(axis, direction) => direction.amount(self.pads.axis(axis)),
             Binding::Touch(zone, direction) => {
                 let screen = self.screen();
-                let radius = super::stick_radius(screen);
+                let radius = super::binding::stick_radius(screen);
                 self.touches()
                     .iter()
                     .filter(|t| !t.ended && zone.contains(t.start, screen))

@@ -6,6 +6,12 @@ use winit::keyboard::KeyCode;
 use super::motion::MouseAxis;
 
 mod identity;
+mod touch_dir;
+mod zone;
+
+pub(crate) use touch_dir::stick_radius;
+pub use touch_dir::TouchDir;
+pub use zone::TouchZone;
 
 /// A key, a mouse button, a gamepad button, one direction of a stick or of
 /// the mouse's motion, as an input map file names it: `Key(Space)`,
@@ -67,92 +73,6 @@ impl Binding {
     /// Whether this is the mouse's motion: a rate, read past no dead zone.
     pub fn is_motion(&self) -> bool {
         matches!(self, Self::MouseMotion { .. })
-    }
-}
-
-/// The part of the screen a touch binding listens to: where a finger has
-/// to go down to drive it. It may wander out after.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
-pub enum TouchZone {
-    /// Anywhere on the screen.
-    Anywhere,
-    /// The left half of the screen.
-    LeftHalf,
-    /// The right half of the screen.
-    RightHalf,
-    /// The left half of the bottom half: where a left thumb rests.
-    BottomLeft,
-    /// The right half of the bottom half: where a right thumb rests.
-    BottomRight,
-}
-
-impl TouchZone {
-    /// Whether `point`, in pixels from the top-left of a `screen`, is in it.
-    pub fn contains(
-        self,
-        point: fanalor_render::glam::Vec2,
-        screen: fanalor_render::glam::Vec2,
-    ) -> bool {
-        let (left, bottom) = (point.x < screen.x * 0.5, point.y >= screen.y * 0.5);
-        match self {
-            Self::Anywhere => true,
-            Self::LeftHalf => left,
-            Self::RightHalf => !left,
-            Self::BottomLeft => left && bottom,
-            Self::BottomRight => !left && bottom,
-        }
-    }
-
-    /// Its middle, on a `screen`: where a simulated finger goes down.
-    pub fn centre(self, screen: fanalor_render::glam::Vec2) -> fanalor_render::glam::Vec2 {
-        let (x, y) = match self {
-            Self::Anywhere => (0.5, 0.5),
-            Self::LeftHalf => (0.25, 0.5),
-            Self::RightHalf => (0.75, 0.5),
-            Self::BottomLeft => (0.25, 0.75),
-            Self::BottomRight => (0.75, 0.75),
-        };
-        screen * fanalor_render::glam::Vec2::new(x, y)
-    }
-}
-
-/// What a touch binding reads of its finger: held at all, or dragged one
-/// way from where it went down.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
-pub enum TouchDir {
-    /// Held, wherever the finger is.
-    Hold,
-    /// Dragged left of where it went down.
-    Left,
-    /// Dragged right of where it went down.
-    Right,
-    /// Dragged up from where it went down.
-    Up,
-    /// Dragged down from where it went down.
-    Down,
-}
-
-impl TouchDir {
-    /// How far an `offset` from where the finger went down — screen
-    /// pixels, y down — lies this way, as a share of `radius`: `0` to `1`.
-    /// `Hold` is `1` for any finger.
-    pub fn amount(self, offset: fanalor_render::glam::Vec2, radius: f32) -> f32 {
-        let along = match self {
-            Self::Hold => return 1.0,
-            Self::Left => -offset.x,
-            Self::Right => offset.x,
-            Self::Up => -offset.y,
-            Self::Down => offset.y,
-        };
-        if radius > 0.0 {
-            (along / radius).clamp(0.0, 1.0)
-        } else {
-            0.0
-        }
     }
 }
 
