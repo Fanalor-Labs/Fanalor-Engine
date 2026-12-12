@@ -54,7 +54,20 @@
   --mono: "IBM Plex Mono", ui-monospace, monospace;
   --wrap: 1120px;
   --pad: clamp(18px, 4vw, 36px);
+  /* The sticky header's height. js/site.js measures it, as it wraps on a
+     phone; this is the fallback (and a phone's, below 720px). */
+  --header-h: 80px;
+  /* The visible screen's height. `svh` is the screen with the browser's
+     bars shown, so a box sized to it fits whether or not they are, and the
+     game is not resized as they slide away on a scroll, as with `dvh`. */
+  --screen-h: 100vh;
   color-scheme: dark;
+}
+
+@supports (height: 100svh) {
+  :root {
+    --screen-h: 100svh;
+  }
 }
 
 *,
@@ -612,14 +625,20 @@ pre {
 }
 
 .stage {
+  /* Space around the box when it is scrolled under the header. */
+  --stage-gap: 12px;
   position: relative;
-  margin: 18px 0 8px;
+  /* As wide as the column, unless the screen is too short for that:
+     then as wide as fits a 16:9 box between the header and the screen's
+     bottom edge, and centred. No minimum: one would overflow a phone. */
+  width: min(100%, (var(--screen-h) - var(--header-h) - var(--stage-gap) * 2) * 16 / 9);
+  margin: 18px auto 8px;
+  scroll-margin-top: calc(var(--header-h) + var(--stage-gap));
   background: #000;
   border: 1px solid var(--line);
   border-radius: 16px;
   overflow: hidden;
   aspect-ratio: 16 / 9;
-  min-height: 240px;
 }
 
 .stage iframe {
@@ -630,9 +649,30 @@ pre {
   background: #000;
 }
 
-.stage.is-missing {
+/* Fullscreen, the stage is the screen: the game takes the screen's shape.
+   Two rules, as a browser drops a whole rule over a selector it does not
+   know (Safari before 16.4 has only the prefixed one). */
+.stage:fullscreen {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
   aspect-ratio: auto;
-  min-height: 0;
+}
+
+.stage:-webkit-full-screen {
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: auto;
+}
+
+.stage.is-missing {
+  width: auto;
+  aspect-ratio: auto;
   background: var(--bg-2);
 }
 
@@ -653,6 +693,47 @@ pre {
 .stage.is-focused .stage-focus-hint,
 .stage.is-missing .stage-focus-hint {
   display: none;
+}
+
+/* js/site.js adds it where the browser can make the stage fullscreen. */
+.stage-fullscreen {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-radius: 10px;
+  background: rgba(12, 14, 20, 0.6);
+  color: #e8ebf2;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  cursor: pointer;
+}
+
+.stage-fullscreen:hover {
+  background: rgba(12, 14, 20, 0.85);
+}
+
+.stage-fullscreen svg {
+  width: 22px;
+  height: 22px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.stage-fullscreen .leave,
+.stage.is-fullscreen .stage-fullscreen .enter {
+  display: none;
+}
+
+.stage.is-fullscreen .stage-fullscreen .leave {
+  display: inline;
 }
 
 .demo-missing {
@@ -697,6 +778,11 @@ pre {
 }
 
 @media (max-width: 720px) {
+  :root {
+    /* The header's fallback height once its links wrap below the logo. */
+    --header-h: 140px;
+  }
+
   .brand {
     order: 1;
   }

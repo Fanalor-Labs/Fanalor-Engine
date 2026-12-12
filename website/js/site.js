@@ -1,6 +1,28 @@
+// The sticky header's height, for the CSS that keeps a game's box between
+// it and the bottom of the screen (`--header-h` in css/site.css). On a
+// phone the header wraps, so its height is measured, not assumed.
+(function () {
+  var header = document.querySelector(".top");
+  if (!header) {
+    return;
+  }
+  var root = document.documentElement;
+  function measure() {
+    root.style.setProperty("--header-h", header.getBoundingClientRect().height + "px");
+  }
+  measure();
+  if (typeof ResizeObserver === "function") {
+    new ResizeObserver(measure).observe(header);
+  } else {
+    window.addEventListener("resize", measure);
+  }
+})();
+
 // Show a note when a sample's web build is not beside the page.
 // The Pages workflow copies those builds in; a checkout of the repo does not.
 (function () {
+  var spanish = document.documentElement.lang === "es";
+
   var stages = document.querySelectorAll("[data-demo]");
   for (var i = 0; i < stages.length; i++) {
     probe(stages[i]);
@@ -25,6 +47,7 @@
         if (src) {
           frame.src = src;
           mountFocus(stage, frame);
+          mountFullscreen(stage, frame);
         }
       })
       .catch(function () {
@@ -37,8 +60,7 @@
   function mountFocus(stage, frame) {
     var hint = document.createElement("div");
     hint.className = "stage-focus-hint";
-    hint.textContent =
-      document.documentElement.lang === "es" ? "Haz clic para jugar" : "Click to play";
+    hint.textContent = spanish ? "Haz clic para jugar" : "Click to play";
     stage.appendChild(hint);
 
     function sync() {
@@ -71,5 +93,76 @@
       }
       sync();
     });
+  }
+
+  // A button that puts the stage, the game's frame and this button, on the
+  // whole screen, and takes it back. Not shown where a page cannot make an
+  // element fullscreen: an iPhone's Safari has no element fullscreen, and
+  // there the box that fits the screen is what the player gets.
+  function mountFullscreen(stage, frame) {
+    var request = stage.requestFullscreen || stage.webkitRequestFullscreen;
+    var exit = document.exitFullscreen || document.webkitExitFullscreen;
+    var enabled = document.fullscreenEnabled || document.webkitFullscreenEnabled;
+    if (!request || !exit || !enabled) {
+      return;
+    }
+    var labels = spanish
+      ? { enter: "Pantalla completa", leave: "Salir de pantalla completa" }
+      : { enter: "Fullscreen", leave: "Exit fullscreen" };
+    var button = document.createElement("button");
+    button.type = "button";
+    button.className = "stage-fullscreen";
+    // Four corners pointing out, or in once fullscreen.
+    button.innerHTML =
+      '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+      '<path class="enter" d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/>' +
+      '<path class="leave" d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/>' +
+      "</svg>";
+    stage.appendChild(button);
+
+    function current() {
+      return document.fullscreenElement || document.webkitFullscreenElement || null;
+    }
+
+    function settle(result, what) {
+      if (result && typeof result.catch === "function") {
+        result.catch(function (error) {
+          console.warn("the game could not " + what + " fullscreen: " + error);
+        });
+      }
+    }
+
+    function sync() {
+      var on = current() === stage;
+      stage.classList.toggle("is-fullscreen", on);
+      var label = on ? labels.leave : labels.enter;
+      button.setAttribute("aria-label", label);
+      button.title = label;
+    }
+
+    button.addEventListener("click", function () {
+      if (current() === stage) {
+        settle(exit.call(document), "leave");
+      } else {
+        settle(request.call(stage), "enter");
+      }
+    });
+
+    function changed() {
+      sync();
+      // The keys go back to the game, not to this button, where Space
+      // would press it again.
+      if (document.activeElement === button) {
+        frame.focus();
+        try {
+          if (frame.contentWindow) frame.contentWindow.focus();
+        } catch (e) {
+          /* another origin, or a browser that refuses the focus */
+        }
+      }
+    }
+    document.addEventListener("fullscreenchange", changed);
+    document.addEventListener("webkitfullscreenchange", changed);
+    sync();
   }
 })();

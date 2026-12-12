@@ -7,6 +7,21 @@ break the API.
 
 ## [Unreleased]
 
+### Fixed
+- **The site's game pages fit a phone.** The game's box had a 240px
+  minimum height, which its 16:9 shape turned into a 427px minimum width:
+  wider than a 360px phone in portrait, cutting off its right side
+  (courtyard's minimap, breakout's right wall). In landscape nothing held
+  it under the screen's height, so the sticky header covered its top. The
+  box is now never wider than its column nor taller than the visible
+  screen (`svh`, `vh` where there is none) less the header, whose height
+  `site.js` measures since it wraps on a phone; held by the height, it
+  stays 16:9 and centred. Each box has a fullscreen button (Fullscreen
+  API, with Safari's `webkit` names), hidden where the browser has no
+  element fullscreen, as on an iPhone. `website/test/phone.mjs` checks the
+  four pages in both languages at 360×780 and 780×360, rotated and in
+  fullscreen, on every pull request.
+
 ## [0.5.1] — 2026-12-12
 
 0.5.1 pays the debt 0.5.0 left, stage by stage (164–172), with no new
