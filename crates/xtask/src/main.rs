@@ -79,15 +79,17 @@ Tasks:
         the best of them) and fail if a benchmark slowed past its
         threshold, or past P percent for all of them. --runs keeps the
         best of N runs; --quick only checks that the suite runs
-  release-check [--version X.Y.Z]
+  release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
         the workspace's version): the version and the lockfile, the
         changelog's heading, empty [Unreleased], links and Breaking
         notice, every spot that names the current release (site footers,
-        the README's status, …), no previous version left on the site
-        outside its history pages, the site's languages and check.py, the
-        STATUS.md, the spec, the stage rows' decisions, the decisions'
-        index, and no tag yet. Each item pass or FAIL with its file:line;
+        the README's status, …), no older version left on the site
+        outside its history pages and allowed places, the site's
+        languages and check.py, STATUS.md, the spec and plans, the stage
+        rows' decisions, the decisions' index, and no tag on origin yet
+        (--offline: the local tags). Each item pass or FAIL with its
+        file:line;
         fails if any failed. The rules are data in docs/release-check.ron;
         docs/RELEASE.md and the release checklist issue say the rest
   web-size --budget FILE WASM
