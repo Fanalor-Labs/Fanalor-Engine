@@ -10,9 +10,11 @@
 //   Listed  - the release is among the versions the file names
 // Every file a spot matches must hold it at least once.
 (
-    changelog: "CHANGELOG.md",
     tag_prefix: "v",
-    breaking_marker: "- **Breaking",
+    // The changelog is the tool's (`cargo xtask changelog`): the release's
+    // file under changelog/, its line and links in CHANGELOG.md. Any of
+    // these in that file's introduction says the release breaks APIs; its
+    // Breaking entries start `- **Breaking`.
     breaking_notice: ["breaks API", "breaks the API"],
 
     spots: [

@@ -14,13 +14,10 @@ pub const RULES_FILE: &str = "docs/release-check.ron";
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rules {
-    /// The changelog, Keep a Changelog's shape.
-    pub changelog: String,
     /// A tag's prefix: `v` makes `v0.5.1`.
     pub tag_prefix: String,
-    /// How a changelog entry that breaks an API starts.
-    pub breaking_marker: String,
-    /// Any of these in a patch release's introduction says it breaks APIs.
+    /// Any of these in a patch release's introduction (its changelog
+    /// file's) says it breaks APIs.
     pub breaking_notice: Vec<String>,
     /// The spots that name the current release.
     pub spots: Vec<Spot>,
@@ -257,10 +254,7 @@ mod tests {
         let unknown = shipped.replacen("tag_prefix:", "tag_prefixes: \"v\",\n    tag_prefix:", 1);
         let error = Rules::parse(&unknown).expect_err("an unknown field");
         assert!(error.contains("tag_prefixes"), "{error}");
-        assert!(
-            Rules::parse("(changelog: \"CHANGELOG.md\"").is_err(),
-            "unclosed"
-        );
+        assert!(Rules::parse("(tag_prefix: \"v\"").is_err(), "unclosed");
         let no_version = shipped.replacen("Fanalor Engine {version} · MIT", "Fanalor Engine", 1);
         let error = Rules::parse(&no_version).expect_err("a spot with no version");
         assert!(error.contains("footer"), "{error}");

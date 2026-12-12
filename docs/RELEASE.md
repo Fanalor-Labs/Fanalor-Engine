@@ -82,17 +82,25 @@ verifies.
 - **The other places that name the release** *(checked)*: the bug report
   template's example version (`or X.Y.Z -->`), and on a minor release
   SECURITY.md's supported line (`latest release (X.Y.x)`).
-- **The changelog** *(checked)*: `[Unreleased]`'s entries move under
-  `## [X.Y.Z] — YYYY-MM-DD` (an em dash, today's date), leaving an empty
-  `## [Unreleased]` above it. An introduction says what the release is.
-  Breaking an API follows semver: a new major may, and before 1.0 a new
-  minor; a patch, or a minor past 1.0, may not. A release that may not
-  and has entries marked `**Breaking` says so in its introduction ("This
-  patch release breaks APIs", as 0.5.1's does), and each such entry sits
-  under `### Changed` and says what to edit. The links at the bottom:
-  `[X.Y.Z]: …/releases/tag/vX.Y.Z` and
-  `[Unreleased]: …/compare/vX.Y.Z...HEAD`. On a minor release, a
-  "Migrating from" section for what users must change.
+- **The changelog** *(checked)*: `cargo xtask changelog release X.Y.Z`
+  (`--date YYYY-MM-DD`, default today in UTC) assembles every fragment
+  under `changelog/unreleased/` into the release's file,
+  `changelog/<major>.x/<major>.<minor>/X.Y.Z.md` (0.5.1's is
+  `changelog/0.x/0.5/0.5.1.md`): the heading `## [X.Y.Z] — YYYY-MM-DD`,
+  then each Keep a Changelog section in order, entries by fragment name.
+  It adds the release's line to `CHANGELOG.md`'s list, the
+  `[X.Y.Z]: …/releases/tag/vX.Y.Z` link, `[Unreleased]` comparing from
+  `vX.Y.Z`, and deletes the fragments; it refuses, writing nothing, a
+  version that is not newer than the last, a file that exists or no
+  fragment. Then, by hand, in that file: the `TODO: intro` line becomes an
+  introduction that says what the release is (the check fails until it
+  does); entries may be regrouped or reworded, as 0.5.0's were into
+  subsystems. Breaking an API follows semver: a new major may, and before
+  1.0 a new minor; a patch, or a minor past 1.0, may not. A release that
+  may not and has entries marked `**Breaking` says so in its introduction
+  ("This patch release breaks APIs", as 0.5.1's does), and each such
+  entry sits under `### Changed` and says what to edit. On a minor
+  release, a "Migrating from" section for what users must change.
 - **The site, in English and in Spanish** *(checked, but the words)*:
   - every page's footer: `Fanalor Engine X.Y.Z · MIT`;
   - the home page: its structured data's `"version"`, the kicker
@@ -135,9 +143,11 @@ verifies.
 - **The GitHub release**, by hand on the tag: titled
   `Fanalor X.Y.Z`, notes **short and in Spanish** (since 0.5.1; 0.5.0's
   were in English) — a paragraph saying what the release is, then
-  **Novedades**, a few bold-led bullets — and a link to the changelog's
-  section for the full list. A release that breaks APIs where semver
-  says it may not says so.
+  **Novedades**, a few bold-led bullets — and a link to the release's
+  changelog file for the full list, pinned to the tag
+  (`…/blob/vX.Y.Z/changelog/<major>.x/<major>.<minor>/X.Y.Z.md`; notes
+  up to 0.5.1 link `blob/vX.Y.Z/CHANGELOG.md#…`, which the tag keeps). A
+  release that breaks APIs where semver says it may not says so.
 - **The site deployed**: the Pages workflow ran on the merge; open
   fanalor.dev/Fanalor-Engine and `/es/` and see the new version in the
   footer and on the home page.
@@ -188,15 +198,22 @@ every language's pages.
 - `mirrors`: folders that hold the same pages in two languages.
 - `working`: the folders of the working files (specs, plans).
 - `stages_without_decision`: stages done with no decision of their own.
-- The changelog's Breaking marker and the words that announce a release
-  breaking APIs ("never breaks APIs" is no notice); the files and folders
-  each check reads.
+- The words that announce a release breaking APIs ("never breaks APIs"
+  is no notice); the files and folders each check reads. The changelog's
+  layout and its Breaking marker (`- **Breaking`) are the changelog
+  tool's (`crates/xtask/src/changelog/`), not data here.
 
 A rule that flags something not really stale is made more precise — a
 spot's text narrowed to the real current-release place, an allowed place
 named for what it is — rather than a page excepted whole.
 
 ## In CI
+
+`cargo xtask changelog check` runs on every pull request, in the Linux
+`clippy + tests` job beside `migrate --check`: each fragment under
+`changelog/unreleased/` holds only Keep a Changelog sections of entries,
+each release file its heading, date and introduction, and
+`CHANGELOG.md` lists every release file and only those.
 
 `.github/workflows/ci.yml`'s `release` job runs
 `cargo xtask release-check --version "${GITHUB_HEAD_REF#release/}"` on

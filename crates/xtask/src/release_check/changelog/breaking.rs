@@ -4,6 +4,7 @@
 
 use super::super::finding::{At, Finding, Section};
 use super::super::rules::Rules;
+use crate::changelog::BREAKING_MARKER;
 use crate::version::Version;
 
 /// Words that turn a notice around: "never breaks APIs" is no notice.
@@ -51,7 +52,7 @@ pub fn check(
     for (i, line) in section.iter().enumerate() {
         if let Some(name) = line.strip_prefix("### ") {
             subsection = name.trim();
-        } else if line.starts_with(rules.breaking_marker.as_str()) {
+        } else if line.starts_with(BREAKING_MARKER) {
             let line = heading + i + 1;
             entries.push(line);
             if subsection != "Changed" {

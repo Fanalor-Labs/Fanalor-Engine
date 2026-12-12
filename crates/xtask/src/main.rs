@@ -100,8 +100,9 @@ Tasks:
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
         the workspace's version): the version and the lockfile, the
-        changelog's heading, empty [Unreleased], links and Breaking
-        notice, every spot that names the current release (site footers,
+        release's changelog file (its dated heading, an introduction that
+        is not TODO, the Breaking notice), its line and links in
+        CHANGELOG.md, no fragment left in changelog/unreleased/, every spot that names the current release (site footers,
         the README's status, …), no older version left on the site
         outside its history pages and allowed places, the site's
         languages and check.py, STATUS.md, the spec and plans, the stage

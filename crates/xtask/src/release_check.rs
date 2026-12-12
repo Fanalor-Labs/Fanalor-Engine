@@ -79,11 +79,9 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
     let rules = Rules::read(&repo)?;
     let package = cargo_version::workspace_package(&repo)?;
     let release = asked.unwrap_or_else(|| package.version.clone());
-    // Unreadable, the changelog fails its own items; the stale scan says
-    // it cannot tell what is stale.
-    let older = repo
-        .read(&rules.changelog)
-        .map(|text| changelog::older(&text, &release));
+    // With no release files to read, the changelog fails its own items;
+    // the stale scan says it cannot tell what is stale.
+    let older = changelog::older(&repo, &release);
     let previous = match &older {
         Ok(older) => older.first().map_or("none".to_owned(), Version::to_string),
         Err(_) => "unknown".to_owned(),
@@ -101,7 +99,8 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
 }
 
 /// Every item, in report order within each section. `older` is every
-/// release the changelog lists before this one, or why it cannot be read.
+/// release with a changelog file before this one, or why there is none
+/// to read.
 fn check(
     repo: &Repo,
     rules: &Rules,
@@ -240,10 +239,11 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_changelog_fails_the_stale_scan_too() {
+    fn no_changelog_folder_fails_the_stale_scan_too() {
         let fake = ready();
-        fake.remove("CHANGELOG.md");
-        let error = Err("cannot read CHANGELOG.md: gone".to_owned());
+        fake.remove_dir("changelog");
+        let error = changelog::older(&fake.repo(), &v("0.5.1"));
+        assert!(error.is_err());
         let found = check(
             &fake.repo(),
             &rules(),

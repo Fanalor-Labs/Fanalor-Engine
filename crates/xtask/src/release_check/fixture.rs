@@ -9,9 +9,7 @@ use crate::version::Version;
 
 /// The fake repository's rules, in the shipped file's format.
 const RULES: &str = r#"(
-    changelog: "CHANGELOG.md",
     tag_prefix: "v",
-    breaking_marker: "- **Breaking",
     breaking_notice: ["breaks API"],
     spots: [
         (section: Website, name: "footer", files: ["website/*.html", "website/*/*.html"],
@@ -44,11 +42,22 @@ const RULES: &str = r#"(
     stages_without_decision: ["165"],
 )"#;
 
+/// The index: one line per release, the links.
 const CHANGELOG: &str = "\
 # Changelog
 
-## [Unreleased]
+## Releases
 
+- [0.5.1](changelog/0.x/0.5/0.5.1.md) — 2026-12-12 · [tag][0.5.1]
+- [0.5.0](changelog/0.x/0.5/0.5.0.md) — 2026-12-09 · [tag][0.5.0]
+
+[Unreleased]: https://example.com/engine/compare/v0.5.1...HEAD
+[0.5.1]: https://example.com/engine/releases/tag/v0.5.1
+[0.5.0]: https://example.com/engine/releases/tag/v0.5.0
+";
+
+/// The release's file.
+const NOTES: &str = "\
 ## [0.5.1] — 2026-12-12
 
 0.5.1 pays 0.5.0's debt. This patch release breaks APIs, each one below.
@@ -58,14 +67,6 @@ const CHANGELOG: &str = "\
 
 ### Changed
 - **Breaking, `core`:** `a` is `b`.
-
-## [0.5.0] — 2026-12-09
-
-0.5 adds 3D.
-
-[Unreleased]: https://example.com/engine/compare/v0.5.1...HEAD
-[0.5.1]: https://example.com/engine/releases/tag/v0.5.1
-[0.5.0]: https://example.com/engine/releases/tag/v0.5.0
 ";
 
 const README: &str = "\
@@ -101,6 +102,11 @@ const FILES: &[(&str, &str)] = &[
     ),
     ("crates/core/Cargo.toml", "[package]\nname = \"core\"\n"),
     ("CHANGELOG.md", CHANGELOG),
+    ("changelog/0.x/0.5/0.5.1.md", NOTES),
+    (
+        "changelog/0.x/0.5/0.5.0.md",
+        "## [0.5.0] — 2026-12-09\n\n0.5 adds 3D.\n",
+    ),
     ("README.md", README),
     (
         "website/index.html",
@@ -171,6 +177,11 @@ impl Fake {
     /// Removes `path`.
     pub fn remove(&self, path: &str) {
         std::fs::remove_file(self.scratch.join(path)).expect("removed");
+    }
+
+    /// Removes folder `path` and everything in it.
+    pub fn remove_dir(&self, path: &str) {
+        std::fs::remove_dir_all(self.scratch.join(path)).expect("removed");
     }
 }
 

@@ -1,174 +1,69 @@
-//! `CHANGELOG.md` ready for a release: its dated heading under an empty
-//! `[Unreleased]`, its links, and a patch release that breaks an API
-//! saying so.
+//! The changelog ready for a release: the release's file under
+//! `changelog/` (its dated heading, a real introduction, semver's rule on
+//! its Breaking entries), its line and links in the index `CHANGELOG.md`,
+//! and no fragment left under `changelog/unreleased/`.
 
 mod breaking;
+mod listing;
+mod notes;
 
-use crate::changelog::date;
+use crate::changelog::layout::{self, UNRELEASED};
+use crate::version::Version;
 
 use super::finding::{At, Finding, Section};
 use super::repo::Repo;
 use super::rules::Rules;
-use crate::version::Version;
 
-/// A `## [...]` heading: `Unreleased`, or a release's.
-#[derive(Debug)]
-pub struct Heading {
-    /// What the brackets hold.
-    pub name: String,
-    /// The whole line.
-    pub text: String,
-    /// 1-based.
-    pub line: usize,
-}
-
-/// Every `## [...]` heading, in order.
-pub fn headings(text: &str) -> Vec<Heading> {
-    text.lines()
-        .enumerate()
-        .filter_map(|(index, line)| {
-            let rest = line.strip_prefix("## [")?;
-            let (name, _) = rest.split_once(']')?;
-            Some(Heading {
-                name: name.to_owned(),
-                text: line.to_owned(),
-                line: index + 1,
-            })
-        })
-        .collect()
-}
-
-/// Every release the changelog lists that is older than `release`, newest
-/// first: the first is the previous release.
-pub fn older(text: &str, release: &Version) -> Vec<Version> {
-    let mut versions: Vec<Version> = headings(text)
-        .iter()
-        .filter_map(|heading| Version::parse(&heading.name).ok())
+/// Every release with a file under `changelog/` older than `release`,
+/// newest first: the first is the previous release.
+pub fn older(repo: &Repo, release: &Version) -> Result<Vec<Version>, String> {
+    let tree = layout::scan(repo.root())?;
+    Ok(tree
+        .releases
+        .into_iter()
+        .map(|found| found.version)
         .filter(|version| version < release)
-        .collect();
-    versions.sort_by(|a, b| b.cmp(a));
-    versions.dedup();
-    versions
+        .collect())
 }
 
 /// Every item of the changelog's part of the check.
 pub fn check(repo: &Repo, rules: &Rules, release: &Version, repository: &str) -> Vec<Finding> {
-    let path = rules.changelog.as_str();
-    let text = match repo.read(path) {
-        Ok(text) => text,
-        Err(error) => return vec![Finding::fail(Section::Changelog, None, error)],
-    };
-    let lines: Vec<&str> = text.lines().collect();
-    let all = headings(&text);
-    let fail = |line, message: String| {
-        Finding::fail(Section::Changelog, Some(At::line(path, line)), message)
-    };
-    let pass = |line, message: String| {
-        Finding::pass(Section::Changelog, Some(At::line(path, line)), message)
-    };
-    let mut findings = Vec::new();
-
-    let Some(at) = all
-        .iter()
-        .position(|h| Version::parse(&h.name).ok().as_ref() == Some(release))
-    else {
-        findings.push(Finding::fail(
-            Section::Changelog,
-            Some(At::file(path)),
-            format!("no `## [{release}] — YYYY-MM-DD` heading"),
-        ));
-        findings.extend(links(path, &lines, release, repository, &rules.tag_prefix));
-        return findings;
-    };
-    let heading = &all[at];
-    let tail = heading
-        .text
-        .strip_prefix(&format!("## [{}]", heading.name))
-        .unwrap_or_default();
-    findings.push(match date::problem(tail) {
-        None => pass(heading.line, format!("`{}`", heading.text)),
-        Some(problem) => fail(
-            heading.line,
-            format!(
-                "`{}` is not `## [{release}] — YYYY-MM-DD`: {problem}",
-                heading.text
-            ),
-        ),
-    });
-
-    // [Unreleased] right above it, holding nothing.
-    findings.push(match at.checked_sub(1).map(|above| &all[above]) {
-        Some(above) if above.name == "Unreleased" => {
-            let content = (above.line..heading.line - 1).find(|&i| !lines[i].trim().is_empty());
-            match content {
-                None => pass(above.line, "an empty [Unreleased] above it".into()),
-                Some(i) => fail(
-                    i + 1,
-                    format!("[Unreleased] is not empty: move its entries under [{release}]"),
-                ),
-            }
-        }
-        _ => fail(
-            heading.line,
-            format!("no `## [Unreleased]` right above [{release}]"),
-        ),
-    });
-
-    findings.extend(links(path, &lines, release, repository, &rules.tag_prefix));
-    let end = all.get(at + 1).map_or(lines.len(), |next| next.line - 1);
-    findings.extend(breaking::check(
-        path,
-        &lines,
-        heading.line,
-        end,
+    let (mut findings, date) = notes::check(repo, rules, release);
+    findings.extend(listing::check(
+        repo,
         release,
-        rules,
+        date.as_deref(),
+        repository,
+        &rules.tag_prefix,
     ));
+    findings.push(unreleased(repo));
     findings
 }
 
-/// The reference links: the release's tag, and `[Unreleased]` comparing
-/// from it.
-fn links(
-    path: &str,
-    lines: &[&str],
-    release: &Version,
-    repository: &str,
-    prefix: &str,
-) -> Vec<Finding> {
-    let tag = format!("{prefix}{release}");
-    let wanted = [
-        (
-            format!("[{release}]:"),
-            format!("[{release}]: {repository}/releases/tag/{tag}"),
+/// `changelog/unreleased/` holds nothing: the release assembled every
+/// fragment.
+fn unreleased(repo: &Repo) -> Finding {
+    let left = repo.files_in(UNRELEASED);
+    if left.is_empty() {
+        return Finding::pass(
+            Section::Changelog,
+            None,
+            format!("no fragment left under {UNRELEASED}/"),
+        );
+    }
+    let count = if left.len() == 1 {
+        "a fragment is".to_owned()
+    } else {
+        format!("{} fragments are", left.len())
+    };
+    Finding::fail(
+        Section::Changelog,
+        Some(At::file(UNRELEASED)),
+        format!(
+            "{count} left: {} (`cargo xtask changelog release X.Y.Z` assembles them)",
+            left.join(", ")
         ),
-        (
-            "[Unreleased]:".to_owned(),
-            format!("[Unreleased]: {repository}/compare/{tag}...HEAD"),
-        ),
-    ];
-    wanted
-        .into_iter()
-        .map(
-            |(key, link)| match lines.iter().position(|line| line.starts_with(&key)) {
-                Some(i) if lines[i].trim_end() == link => Finding::pass(
-                    Section::Changelog,
-                    Some(At::line(path, i + 1)),
-                    format!("`{link}`"),
-                ),
-                Some(i) => Finding::fail(
-                    Section::Changelog,
-                    Some(At::line(path, i + 1)),
-                    format!("`{}` is not `{link}`", lines[i].trim_end()),
-                ),
-                None => Finding::fail(
-                    Section::Changelog,
-                    Some(At::file(path)),
-                    format!("no `{link}`"),
-                ),
-            },
-        )
-        .collect()
+    )
 }
 
 #[cfg(test)]
