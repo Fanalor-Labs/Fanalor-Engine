@@ -151,3 +151,68 @@ fn a_mouse_axis_reads_from_a_file_and_a_bad_scale_is_refused() {
         assert!(said.contains(&format!("scale {scale}")), "{said}");
     }
 }
+
+#[test]
+fn a_touch_area_reads_from_a_file_and_one_off_the_screen_is_refused() {
+    use crate::input::{TouchDir, TouchZone};
+    let text = r#"(version: 1, actions: {
+        "jump": (bindings: [Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)]),
+    })"#;
+    let map = ActionMap::from_ron(text, Path::new("x")).expect("parses");
+    let jump = TouchZone::Area {
+        left: 75,
+        top: 55,
+        width: 20,
+        height: 35,
+    };
+    assert_eq!(
+        map.bindings("jump"),
+        &[Binding::Touch(jump, TouchDir::Hold)]
+    );
+    let again = ActionMap::from_ron(&map.to_ron().expect("writes"), Path::new("y"));
+    assert_eq!(again.expect("reads back"), map);
+    for bad in [
+        "left: 75, top: 55, width: 0, height: 35",
+        "left: 75, top: 55, width: 20, height: 0",
+        "left: 81, top: 55, width: 20, height: 35",
+        "left: 75, top: 66, width: 20, height: 35",
+    ] {
+        let text = text.replace("left: 75, top: 55, width: 20, height: 35", bad);
+        let refused = ActionMap::from_ron(&text, Path::new("x"));
+        assert!(
+            matches!(
+                refused,
+                Err(MapError::BadTouchArea { ref action, .. }) if action == "jump"
+            ),
+            "{bad}"
+        );
+        let said = refused.expect_err("refused").to_string();
+        assert!(said.contains("not a part of the screen"), "{said}");
+    }
+    // Not whole percent, or below zero: not even read.
+    for bad in ["left: 75.5", "left: -1", "left: 300"] {
+        let text = text.replace("left: 75", bad);
+        assert!(
+            matches!(
+                ActionMap::from_ron(&text, Path::new("x")),
+                Err(MapError::Parse { .. })
+            ),
+            "{bad}"
+        );
+    }
+    // And refused before it is written.
+    let mut map = ActionMap::new();
+    let off = TouchZone::Area {
+        left: 90,
+        top: 0,
+        width: 20,
+        height: 10,
+    };
+    map.bind("jump", Binding::Touch(off, TouchDir::Hold));
+    let file = fanalor_testkit::scratch_root().join("off.input.ron");
+    assert!(matches!(
+        map.save(&file),
+        Err(MapError::BadTouchArea { .. })
+    ));
+    assert!(!file.exists(), "nothing written");
+}

@@ -181,3 +181,22 @@ fn standalone_the_window_is_the_screen_and_its_pixels_the_cursors() {
 }
 
 mod hud;
+
+#[test]
+fn a_window_resize_is_not_the_game_view_s_screen() {
+    let read = Rc::new(Cell::new((Vec2::ZERO, Vec2::ZERO)));
+    let mut app = playing(read.clone());
+    frame(&mut app, &[]);
+    give_view(&mut app);
+    let resized = WindowEvent::Resized(winit::dpi::PhysicalSize::new(1600, 900));
+    app.feed_game_input(&resized, false);
+    assert_eq!(
+        app.input.screen(),
+        Vec2::new(800.0, 550.0),
+        "still the view"
+    );
+    // Standalone the window is the screen, at once.
+    let mut alone = App::default();
+    alone.feed_game_input(&resized, false);
+    assert_eq!(alone.input.screen(), Vec2::new(1600.0, 900.0));
+}

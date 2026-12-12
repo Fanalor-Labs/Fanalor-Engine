@@ -6,11 +6,19 @@ use winit::keyboard::KeyCode;
 use super::motion::MouseAxis;
 
 mod identity;
+mod touch_dir;
+mod zone;
 
-/// A key, a mouse button, a gamepad button, one direction of a stick or of
-/// the mouse's motion, as an input map file names it: `Key(Space)`,
-/// `Mouse(Left)`, `Pad(South)`, `PadAxis(LeftStickX, Negative)`,
-/// `MouseMotion(axis: X, direction: Positive, scale: 0.002)`.
+pub(crate) use touch_dir::stick_radius;
+pub use touch_dir::TouchDir;
+pub(crate) use zone::has_size;
+pub use zone::TouchZone;
+
+/// A key, a mouse button, a gamepad button, one direction of a stick, of
+/// the mouse's motion or of a finger's drag, as an input map file names it:
+/// `Key(Space)`, `Mouse(Left)`, `Pad(South)`, `PadAxis(LeftStickX,
+/// Negative)`, `MouseMotion(axis: X, direction: Positive, scale: 0.002)`,
+/// `TouchDrag(zone: RightHalf, axis: X, direction: Positive, scale: 1.0)`.
 ///
 /// Keys are *physical* — `KeyW` is the key where W is on a US layout, which
 /// is A on an AZERTY one. That is what Unity, Godot and Unreal bind by
@@ -61,97 +69,57 @@ pub enum Binding {
         /// above zero; a map file with another is refused.
         scale: f32,
     },
+    /// One direction of the drag of a finger that went down in `zone`: the
+    /// touch screen's twin of [`MouseMotion`](Self::MouseMotion), what a
+    /// look action binds on a phone — `TouchDrag(zone: RightHalf, axis: X,
+    /// direction: Positive, scale: 1.0)` turns right while a finger that
+    /// went down in the right half slides right.
+    ///
+    /// Its value is a rate in a stick's unit, as the mouse's is: how far
+    /// the finger moved that way this frame, as a share of the screen's
+    /// shorter side, per second, times `scale`. With `scale: 1.0` a drag
+    /// of the screen's height in a second, on a phone held sideways, is a
+    /// stick pushed fully, so one turn line serves the stick, the mouse and
+    /// a finger at any frame rate; on a 1200 × 600 screen a 100-pixel drag
+    /// in a 1/60 s frame is 100 / 600 × 60 = 10. A share, so a drag reads
+    /// alike on any screen's pixels; of the shorter side, so a drag reads
+    /// alike across and along. Uncapped and past no dead zone; Y is
+    /// positive **up**. Several fingers in the zone: the fastest.
+    TouchDrag {
+        /// Where the finger went down: it belongs to the smallest zone
+        /// bound there.
+        zone: TouchZone,
+        /// Across or along.
+        axis: MouseAxis,
+        /// Which way along it.
+        direction: Direction,
+        /// The sensitivity: stick travel per screen-side per second.
+        /// Finite and above zero; a map file with another is refused.
+        scale: f32,
+    },
 }
 
 impl Binding {
-    /// Whether this is the mouse's motion: a rate, read past no dead zone.
+    /// Whether this is a motion — the mouse's, or a finger's drag: a rate,
+    /// read past no dead zone.
     pub fn is_motion(&self) -> bool {
-        matches!(self, Self::MouseMotion { .. })
+        matches!(self, Self::MouseMotion { .. } | Self::TouchDrag { .. })
     }
-}
 
-/// The part of the screen a touch binding listens to: where a finger has
-/// to go down to drive it. It may wander out after.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
-pub enum TouchZone {
-    /// Anywhere on the screen.
-    Anywhere,
-    /// The left half of the screen.
-    LeftHalf,
-    /// The right half of the screen.
-    RightHalf,
-    /// The left half of the bottom half: where a left thumb rests.
-    BottomLeft,
-    /// The right half of the bottom half: where a right thumb rests.
-    BottomRight,
-}
-
-impl TouchZone {
-    /// Whether `point`, in pixels from the top-left of a `screen`, is in it.
-    pub fn contains(
-        self,
-        point: fanalor_render::glam::Vec2,
-        screen: fanalor_render::glam::Vec2,
-    ) -> bool {
-        let (left, bottom) = (point.x < screen.x * 0.5, point.y >= screen.y * 0.5);
-        match self {
-            Self::Anywhere => true,
-            Self::LeftHalf => left,
-            Self::RightHalf => !left,
-            Self::BottomLeft => left && bottom,
-            Self::BottomRight => !left && bottom,
+    /// A motion's sensitivity; `None` for any other binding.
+    pub(crate) fn motion_scale(&self) -> Option<f32> {
+        match *self {
+            Self::MouseMotion { scale, .. } | Self::TouchDrag { scale, .. } => Some(scale),
+            _ => None,
         }
     }
 
-    /// Its middle, on a `screen`: where a simulated finger goes down.
-    pub fn centre(self, screen: fanalor_render::glam::Vec2) -> fanalor_render::glam::Vec2 {
-        let (x, y) = match self {
-            Self::Anywhere => (0.5, 0.5),
-            Self::LeftHalf => (0.25, 0.5),
-            Self::RightHalf => (0.75, 0.5),
-            Self::BottomLeft => (0.25, 0.75),
-            Self::BottomRight => (0.75, 0.75),
-        };
-        screen * fanalor_render::glam::Vec2::new(x, y)
-    }
-}
-
-/// What a touch binding reads of its finger: held at all, or dragged one
-/// way from where it went down.
-#[derive(
-    Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
-)]
-pub enum TouchDir {
-    /// Held, wherever the finger is.
-    Hold,
-    /// Dragged left of where it went down.
-    Left,
-    /// Dragged right of where it went down.
-    Right,
-    /// Dragged up from where it went down.
-    Up,
-    /// Dragged down from where it went down.
-    Down,
-}
-
-impl TouchDir {
-    /// How far an `offset` from where the finger went down — screen
-    /// pixels, y down — lies this way, as a share of `radius`: `0` to `1`.
-    /// `Hold` is `1` for any finger.
-    pub fn amount(self, offset: fanalor_render::glam::Vec2, radius: f32) -> f32 {
-        let along = match self {
-            Self::Hold => return 1.0,
-            Self::Left => -offset.x,
-            Self::Right => offset.x,
-            Self::Up => -offset.y,
-            Self::Down => offset.y,
-        };
-        if radius > 0.0 {
-            (along / radius).clamp(0.0, 1.0)
-        } else {
-            0.0
+    /// The part of the screen a touch binding listens to; `None` for any
+    /// other.
+    pub fn touch_zone(&self) -> Option<TouchZone> {
+        match *self {
+            Self::Touch(zone, _) | Self::TouchDrag { zone, .. } => Some(zone),
+            _ => None,
         }
     }
 }

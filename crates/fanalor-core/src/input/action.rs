@@ -37,9 +37,9 @@ impl ActionState {
 
     /// How far the action is in, `0` to `1`: `1` for a key, a stick's travel
     /// past the dead zone rescaled to start at `0` — so a walk speed scaled
-    /// by it does not jump from nothing to a quarter. A mouse motion bound
-    /// to it is a rate in the same unit, which can pass `1`
-    /// ([`Binding::MouseMotion`]).
+    /// by it does not jump from nothing to a quarter. A mouse motion or a
+    /// finger's drag bound to it is a rate in the same unit, which can pass
+    /// `1` ([`Binding::MouseMotion`], [`Binding::TouchDrag`]).
     pub fn strength(&self) -> f32 {
         self.strength
     }

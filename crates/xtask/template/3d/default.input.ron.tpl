@@ -8,9 +8,10 @@
         "jump": (bindings: [Key(Space), Pad(South), Touch(BottomRight, Hold)]),
         "move_left": (bindings: [Key(KeyA), Key(ArrowLeft), Pad(DPadLeft), PadAxis(LeftStickX, Negative), Touch(BottomLeft, Left)]),
         "move_right": (bindings: [Key(KeyD), Key(ArrowRight), Pad(DPadRight), PadAxis(LeftStickX, Positive), Touch(BottomLeft, Right)]),
-        // Forward and back, where the camera looks.
-        "move_up": (bindings: [Key(KeyW), Key(ArrowUp), Pad(DPadUp), PadAxis(LeftStickY, Positive)]),
-        "move_down": (bindings: [Key(KeyS), Key(ArrowDown), Pad(DPadDown), PadAxis(LeftStickY, Negative)]),
+        // Forward and back, where the camera looks; on a touch screen the
+        // bottom-left thumb slid up and down.
+        "move_up": (bindings: [Key(KeyW), Key(ArrowUp), Pad(DPadUp), PadAxis(LeftStickY, Positive), Touch(BottomLeft, Up)]),
+        "move_down": (bindings: [Key(KeyS), Key(ArrowDown), Pad(DPadDown), PadAxis(LeftStickY, Negative), Touch(BottomLeft, Down)]),
         // Turning the camera with the right stick: the actions the camera's
         // `CameraFollow3D` names, read by the camera itself every frame.
         "look_left": (bindings: [PadAxis(RightStickX, Negative)]),
