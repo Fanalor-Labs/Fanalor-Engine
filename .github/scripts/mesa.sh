@@ -17,6 +17,11 @@
 set -euo pipefail
 
 sudo add-apt-repository -y ppa:kisak/kisak-mesa
+# The runner prefers the archive's `amd64v3` builds even over a newer
+# version elsewhere (run 48978810195 installed 26.2.4 beside the PPA's
+# 26.3.2), so the PPA's packages are pinned above the archive's.
+printf 'Package: *\nPin: release o=LP-PPA-kisak-kisak-mesa\nPin-Priority: 1001\n' |
+  sudo tee /etc/apt/preferences.d/kisak-mesa >/dev/null
 sudo apt-get update
 sudo apt-get install -y libvulkan1 mesa-vulkan-drivers "$@"
 
