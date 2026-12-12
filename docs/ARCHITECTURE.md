@@ -212,7 +212,7 @@ The design record is split by kind. Each entry below is one file; its
 ### Decisions
 
 File names are `NNN-slug.md`: `NNN` is the stage the title names
-(130, 132–162, 164–167, 169, 170a); a decision whose title names no stage is `dNNN-slug.md`,
+(130, 132–162, 164–167, 169, 170a, 170b); a decision whose title names no stage is `dNNN-slug.md`,
 d001–d153 in the order this file held them. A new decision takes its
 stage's number, or the next `dNNN` if it belongs to no stage, and gets
 its line here, in order.
@@ -399,6 +399,7 @@ its line here, in order.
 - [The editor's game view is the game's screen (stage 167)](decisions/167-the-editors-game-view-is-the-games-screen.md)
 - [A new game refuses a name the workspace uses; a peer is named as its session sees it (stage 169)](decisions/169-a-new-game-refuses-a-name-the-workspace-uses.md)
 - [Touch zones are rectangles in percent, a finger is its smallest zone's, and its drag is a rate (stage 170a)](decisions/170a-touch-zones-in-percent-a-finger-is-its-smallest-zones.md)
+- [The templates play on a phone and jump off the floor; the 2D one is seen from the side (stage 170b)](decisions/170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

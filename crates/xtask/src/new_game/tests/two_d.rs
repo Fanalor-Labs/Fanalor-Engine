@@ -1,21 +1,25 @@
 use super::*;
 
 #[test]
-fn the_2d_template_is_0_4_s_with_132_s_renames() {
-    // What `new-game my-game` writes, file by file, as main wrote it at
-    // fa00061: 0.4's template with stage 132's renames (and the project's,
-    // and the library opened through `open_built`). `--3d` changes none of
-    // it; a change to the 2D template is made here on purpose, or not at
-    // all.
+fn the_2d_template_is_pinned_file_by_file() {
+    // What `new-game my-game` writes, file by file: 0.4's template with
+    // stage 132's renames (and the project's, and the library opened
+    // through `open_built`), as main wrote it at fa00061 — but for its
+    // game, scene and test, re-digested by stage 170b on purpose for the
+    // side-view character with a jump the user chose (decision 170b), and
+    // again by its review: a test of a press between two steps, and the
+    // floor down to the camera's lower edge.
+    // `--3d` changes none of it; a change to the 2D template is made here
+    // on purpose, or not at all.
     const PINNED: [(&str, u64); 8] = [
         ("Cargo.toml", 0x7121_ee1b_f852_06cb),
         ("src/main.rs", 0x4953_f52f_7bd3_c3b8),
         ("tests/lobby.rs", 0x9226_2923_b0f2_e8e1),
         ("build.ron", 0x9048_8112_14a7_6fb2),
         ("README.md", 0x81ca_d60b_f91c_eb05),
-        ("src/lib.rs", 0x9da3_c926_6487_f0c6),
-        ("tests/plugin.rs", 0xa79e_4fc3_9083_57e5),
-        ("assets/scenes/main.ron", 0x984c_bf0b_cc16_d3bb),
+        ("src/lib.rs", 0x9fe6_2272_824c_f510),
+        ("tests/plugin.rs", 0x4cc0_a6be_a431_82c1),
+        ("assets/scenes/main.ron", 0x2551_7d1b_b9c6_1715),
     ];
     let root = scratch_workspace();
     let names = Names::new("my-game", None).expect("a name");
@@ -43,4 +47,11 @@ fn the_2d_template_is_0_4_s_with_132_s_renames() {
     for path in ["editor.ron", "assets/default.render.ron"] {
         assert!(!dir.join(path).exists(), "a 2D game has no {path}");
     }
+
+    // Seen from the side: a character with a box, on a floor with one.
+    use fanalor_scene::{CharacterBody2D, Collider2D};
+    let scene = read(&dir, "assets/scenes/main.ron");
+    let quoted = |name: &str| format!("\"{name}\"");
+    assert_eq!(scene.matches(&quoted(CharacterBody2D::NAME)).count(), 1);
+    assert_eq!(scene.matches(&quoted(Collider2D::NAME)).count(), 2);
 }

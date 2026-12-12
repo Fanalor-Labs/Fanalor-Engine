@@ -219,7 +219,11 @@ run in CI as `ci-game-3d` beside `ci-game` (tests and clippy), and by
 
 - A 3D game on a touch screen: the engine's map gives the bottom-left
   stick only left and right, and the 3D map binds no touch to the looks,
-  so a phone strafes but neither walks forward nor turns.
-- A jump in either template.
+  so a phone strafes but neither walks forward nor turns. *Stage 170b*:
+  the stick walks forward and back (170a), a drag on the right half
+  looks and a button inside it jumps
+  (docs/decisions/170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md).
+- A jump in either template. *Stage 170b*: both jump off the floor, and
+  the 2D template is a side-view character; its pin is re-digested.
 - A game in a repository of its own (d110's *Not yet*).
 - A positional one-shot for footsteps (stage 160).

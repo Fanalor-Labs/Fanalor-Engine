@@ -91,6 +91,16 @@ break the API.
   `ActionMap::touch_zones()`.
 - **`BindingKind::TouchDrag`**: a look's drag is its own kind in a
   rebinding row, so assigning a touch stick or button keeps it.
+- **The templates jump, and the 3D one plays on a phone.** A new game's
+  `Player` has a `jump_speed` — 6 units a second in 2D, which rises
+  1.885 units, and 4.5 m/s in 3D, about a metre — and jumps off the
+  floor when jump is pressed — asked
+  for in `update`, done in the next physics step, never in the air. The
+  `--3d` template's map looks by a finger dragged on the right half
+  (`TouchDrag` on the camera's look actions) and jumps by a button low in
+  it, `Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)`, which
+  does not also look
+  (docs/decisions/170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md).
 
 ### Changed
 - **CI's lavapipe is Mesa 26.3** (kisak-mesa PPA, through
@@ -144,6 +154,15 @@ break the API.
   does not bind (a raw "tap anywhere" read) still sees every finger in
   it. No shipped map nests zones, and every one reads as before. A finger
   on a screen of no size is in no zone until there is one.
+- **`cargo xtask new-game`'s 2D game is a side-view character** (decided
+  with the user): a `CharacterBody2D` with a box collider standing on a
+  floor, walking left and right, falling by `tick.gravity` and jumping
+  off the floor, as Godot's `CharacterBody2D` script does, instead of
+  0.4's sprite moved in four directions. On a touch screen it walks by
+  the bottom-left thumb and jumps by the bottom-right. Its scene, game
+  and test are new; a game made before keeps its own. Guide chapter 3
+  follows.
+- **Arena's touch stick moves up and down** too.
 - **The engine's input map walks up and down by the touch stick**:
   `move_up`/`move_down` bind `Touch(BottomLeft, Up/Down)`, so the
   platformer's ladders climb on a phone; the 3D template's map follows.

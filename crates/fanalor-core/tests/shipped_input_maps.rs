@@ -1,9 +1,12 @@
 //! Every input map the engine ships — its own, each sample game's and the
-//! 3D template's — reads, and drives its touch bindings exactly as 0.5.0's
-//! rule did: a finger drives a zone it went down in (stage 86). Stage 170a
-//! gave a finger to the smallest bound zone it went down in; no shipped
-//! map nests one zone in another, so none may read differently. A map
-//! that nests zones on purpose changes this test with it.
+//! 3D template's — reads, and drives its touch bindings of 0.5.0's kinds
+//! (a named zone's stick or button) exactly as 0.5.0's rule did: a finger
+//! drives a zone it went down in (stage 86). Stage 170a gave a finger to
+//! the smallest bound zone it went down in; no shipped map nests one of
+//! those zones in another, so none may read differently. The 3D
+//! template's jump button (an `Area`) sits inside its look's drag
+//! (stage 170b): neither kind was 0.5.0's, and both are pinned below by
+//! what they do.
 
 use std::path::{Path, PathBuf};
 
@@ -70,10 +73,13 @@ fn every_shipped_map_drives_its_touch_bindings_as_before() {
     for path in maps {
         let text = std::fs::read_to_string(&path).expect("reads");
         let map = ActionMap::from_ron(&text, &path).expect("a shipped map loads");
+        // 0.5.0's kinds: an area or a drag is not one.
         let touch: Vec<Binding> = map
             .names()
             .flat_map(|name| map.bindings(name).iter().copied())
-            .filter(|binding| binding.touch_zone().is_some())
+            .filter(|binding| {
+                matches!(binding, Binding::Touch(zone, _) if !matches!(zone, TouchZone::Area { .. }))
+            })
             .collect();
         for x in (0..=12).map(|i| i as f32 * 100.0 - 1.0) {
             for y in (0..=6).map(|i| i as f32 * 100.0 - 1.0) {
@@ -87,7 +93,7 @@ fn every_shipped_map_drives_its_touch_bindings_as_before() {
                     input.update_actions(&map);
                     for binding in &touch {
                         let Binding::Touch(zone, dir) = *binding else {
-                            panic!("0.5.0 had no drags: {binding:?}");
+                            unreachable!("only touches were kept: {binding:?}");
                         };
                         let before = if contained_before(zone, start) {
                             dir.amount(slide, RADIUS)
@@ -114,21 +120,76 @@ fn every_shipped_map_drives_its_touch_bindings_as_before() {
     }
 }
 
+fn read_map(path: &str) -> ActionMap {
+    let path = workspace().join(path);
+    ActionMap::from_ron(&std::fs::read_to_string(&path).expect("reads"), &path).expect("loads")
+}
+
 #[test]
-fn the_engine_s_stick_walks_up_and_down_too() {
-    let path = workspace().join("assets/default.input.ron");
-    let map =
-        ActionMap::from_ron(&std::fs::read_to_string(&path).expect("reads"), &path).expect("loads");
+fn the_stick_walks_up_and_down_too() {
+    // The engine's (a ladder climbed on a phone), the 3D template's
+    // (forward and back) and arena's (seen from above, stage 170b).
+    for path in [
+        "assets/default.input.ron",
+        "crates/xtask/template/3d/default.input.ron.tpl",
+        "games/arena/assets/default.input.ron",
+    ] {
+        let map = read_map(path);
+        let mut input = Input::new();
+        input.set_screen(SCREEN);
+        // A thumb down in the bottom-left, slid up a whole radius.
+        input.on_touch(1, TouchPhase::Started, Vec2::new(200.0, 500.0));
+        input.on_touch(1, TouchPhase::Moved, Vec2::new(200.0, 450.0));
+        input.update_actions(&map);
+        assert_eq!(input.action_axis("move_down", "move_up"), 1.0, "{path}");
+        assert_eq!(input.action_axis("move_left", "move_right"), 0.0, "{path}");
+        input.on_touch(1, TouchPhase::Moved, Vec2::new(200.0, 550.0));
+        input.update_actions(&map);
+        assert_eq!(input.action_axis("move_down", "move_up"), -1.0, "{path}");
+    }
+}
+
+#[test]
+fn the_3d_template_looks_by_a_drag_and_jumps_by_a_button_inside_it() {
+    let map = read_map("crates/xtask/template/3d/default.input.ron.tpl");
+    let looks = |input: &Input| {
+        (
+            input.action_axis("look_left", "look_right"),
+            input.action_axis("look_down", "look_up"),
+        )
+    };
+    // A +100 px drag on the right half, above the button, in a 1/60 s
+    // frame: a sixth of the 600 px side, 10 a second; no jump.
     let mut input = Input::new();
     input.set_screen(SCREEN);
-    // A thumb down in the bottom-left, slid up a whole radius: a ladder
-    // climbed on a phone.
-    input.on_touch(1, TouchPhase::Started, Vec2::new(200.0, 500.0));
-    input.on_touch(1, TouchPhase::Moved, Vec2::new(200.0, 450.0));
+    input.set_frame_seconds(1.0 / 60.0);
+    input.on_touch(1, TouchPhase::Started, Vec2::new(700.0, 200.0));
+    input.on_touch(1, TouchPhase::Moved, Vec2::new(800.0, 200.0));
     input.update_actions(&map);
-    assert_eq!(input.action_axis("move_down", "move_up"), 1.0);
-    assert_eq!(input.action_axis("move_left", "move_right"), 0.0);
-    input.on_touch(1, TouchPhase::Moved, Vec2::new(200.0, 550.0));
+    let (yaw, pitch) = looks(&input);
+    assert!((yaw - 10.0).abs() < 1e-4, "{yaw}");
+    assert_eq!(pitch, 0.0);
+    assert!(!input.action("jump").is_held());
+
+    // A finger on the button — 900..1140 × 330..540 px — jumps, and slid
+    // 100 px looks nowhere.
+    let mut input = Input::new();
+    input.set_screen(SCREEN);
+    input.set_frame_seconds(1.0 / 60.0);
+    input.on_touch(1, TouchPhase::Started, Vec2::new(1000.0, 400.0));
+    input.on_touch(1, TouchPhase::Moved, Vec2::new(1100.0, 300.0));
     input.update_actions(&map);
-    assert_eq!(input.action_axis("move_down", "move_up"), -1.0);
+    assert!(input.action("jump").pressed());
+    assert_eq!(looks(&input), (0.0, 0.0));
+    // Beside it, in the bottom-right but off the button: a look, no jump.
+    let mut input = Input::new();
+    input.set_screen(SCREEN);
+    input.set_frame_seconds(1.0 / 60.0);
+    input.on_touch(1, TouchPhase::Started, Vec2::new(700.0, 500.0));
+    input.on_touch(1, TouchPhase::Moved, Vec2::new(700.0, 440.0));
+    input.update_actions(&map);
+    assert!(!input.action("jump").is_held());
+    let (yaw, pitch) = looks(&input);
+    assert_eq!(yaw, 0.0);
+    assert!((pitch - 6.0).abs() < 1e-4, "{pitch}");
 }
