@@ -97,12 +97,41 @@ impl Output {
     ///
     /// A browser keeps a page's audio suspended until the user interacts with
     /// it — the `play` in [`Output::open`] runs too early there and is
-    /// refused quietly — so the loop calls this from the first key, click or
-    /// touch. Natively the stream is already playing and this changes
-    /// nothing.
+    /// refused quietly — so the loop calls this from keys, clicks and
+    /// touches until [`is_running`](Self::is_running). Natively the stream
+    /// is already playing and this changes nothing.
     pub fn resume(&self) {
         if let Err(e) = self.stream.play() {
             log::warn!("audio output could not start: {e}");
+        }
+    }
+
+    /// Whether the stream is playing — natively from the start; in a
+    /// browser once the page's `AudioContext` reports `running`, which it
+    /// does only after a [`resume`](Self::resume) asked inside an event the
+    /// browser lets start sound, and a beat later (its promise settles
+    /// after the event). Built with wasm atomics the context is another
+    /// thread's, so this reads `false` there, and a caller keeps asking.
+    pub fn is_running(&self) -> bool {
+        #[cfg(not(target_arch = "wasm32"))]
+        {
+            true
+        }
+        #[cfg(all(target_arch = "wasm32", not(target_feature = "atomics")))]
+        {
+            // The WebAudio host's stream behind cpal's platform enum (its
+            // only variant without atomics), which hands out its context.
+            #[allow(unreachable_patterns)]
+            match self.stream.as_inner() {
+                cpal::platform::StreamInner::WebAudio(stream) => {
+                    stream.audio_context().state() == web_sys::AudioContextState::Running
+                }
+                _ => false,
+            }
+        }
+        #[cfg(all(target_arch = "wasm32", target_feature = "atomics"))]
+        {
+            false
         }
     }
 

@@ -3,10 +3,11 @@
 //! (a named zone's stick or button) exactly as 0.5.0's rule did: a finger
 //! drives a zone it went down in (stage 86). Stage 170a gave a finger to
 //! the smallest bound zone it went down in; no shipped map nests one of
-//! those zones in another, so none may read differently. The 3D
-//! template's jump button (an `Area`) sits inside its look's drag
-//! (stage 170b): neither kind was 0.5.0's, and both are pinned below by
-//! what they do.
+//! those zones in another, so none may read differently. Two shipped
+//! buttons are `Area`s inside their look's drag — the 3D template's jump
+//! (stage 170b) and courtyard's tag (stage 171): neither kind was 0.5.0's,
+//! and they are pinned by what they do — the template's below, courtyard's
+//! in its own tests (`games/courtyard/tests/touch.rs`).
 
 use std::path::{Path, PathBuf};
 

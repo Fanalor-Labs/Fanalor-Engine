@@ -20,9 +20,11 @@
 //! Every frame, on every end: the gems turn, the TV plays its 2D game, each
 //! player is shown (`animate.rs`: its model turned, its animator's blend
 //! tree told its speed), the camera follows this run's own player and the
-//! HUD counts its gems. Everything else is the engine's, set up in the
-//! scene: the `CharacterBody3D` that pushes crates, the hinged door
-//! (`Joint3D`), the `CameraFollow3D` the mouse turns (with an
+//! HUD counts its gems and names the controls last played with — the
+//! keys', or a touch screen's from its first finger ([`controls`]).
+//! Everything else is the engine's, set up in the scene: the
+//! `CharacterBody3D` that pushes crates, the hinged door (`Joint3D`), the
+//! `CameraFollow3D` the mouse, the stick or a finger turns (with an
 //! `AudioListener` on it), the minimap camera drawing into a render texture
 //! the HUD shows, Mira's `Sprite3D` billboard and her `UiFollow` name tag,
 //! the TV's `Camera2D` drawing into the texture its screen shows, the sun's
@@ -32,13 +34,16 @@
 //! screen (host, find on the LAN, join by address), `-- --host` hosts at
 //! once, `-- --join udp://host:7777` joins; `cargo run -p courtyard --bin
 //! courtyard-server` is a dedicated server. A click holds the cursor for
-//! mouse look, Escape lets it go; `E` tags.
+//! mouse look, Escape lets it go; `E` tags. On a touch screen a thumb in
+//! the bottom-left corner walks (a full push runs), a finger dragged on the
+//! right half looks, and a button low in it tags.
 
 #![warn(missing_docs)]
 
 pub mod animate;
 mod authority;
 mod components;
+pub mod controls;
 pub mod follow;
 pub mod footsteps;
 pub mod gems;
@@ -198,6 +203,7 @@ impl Game for Courtyard {
             follow::follow(tick.world, mine);
         }
         hud::draw(tick.world, mine);
+        controls::show(tick.world, tick.input);
     }
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {

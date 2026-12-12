@@ -22,7 +22,12 @@ walked by the keyboard and makes its coin's sound;
   `Audio::resume` (→ `stream.play()`) from the first pressed key, button or
   touch (`app/web.rs`). It waits while there is no device yet: the page
   remembers the gesture, so a stream opened after it starts on its own.
-  Natively `resume` is a no-op on a playing stream.
+  Natively `resume` is a no-op on a playing stream. *Amended by stage
+  171:* a touch's pointer down does not activate a page (HTML's list is a
+  key down, a mouse button down, a touch's or pen's pointer up), so the
+  first touch spent the one ask and a touch-only phone stayed silent. Now
+  every key down, both ends of a click and of a touch ask until the
+  context reports running (`Audio::is_running`); see decision 171.
 - **The canvas takes the keyboard** when the game starts (`focus_window`):
   a page's keys go to the focused element, and a canvas has none until
   clicked.
