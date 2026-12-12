@@ -62,7 +62,8 @@ break the API.
   `==`.
 - **Breaking, `fanalor-physics2d`:** `SolverParams` has a new public field,
   `touching_distance`, and `Overlaps` a new one, `near` (the solid pairs
-  touching without overlapping, which `Overlaps::pairs` now includes):
+  touching without overlapping, each with the normal its contact would
+  have, which `Overlaps::pairs` now includes):
   code that builds either field by field adds it (or uses
   `..Default::default()`).
 
@@ -77,8 +78,11 @@ break the API.
   `games/breakout/tests/bricks.rs` shoots at the wall; now none, and a
   fast landing begins once and does not end. Sensors still touch only
   what they overlap, and `contacts()` (`tick.contacts`) is still the
-  overlaps the solver resolved. 3D never had the hole, and has a test
-  saying so
+  overlaps the solver resolved. The pairs it adds cost a 210-box pile
+  about 5% a settling step against a distance of 0 (closed-form near
+  tests, sleeping near pairs kept), and a cheaper event diff makes it
+  12% faster than 0.5.1 all the same (`physics/pile/settle-210`, 339 →
+  297 µs). 3D never had the hole, and has a test saying so
   (docs/decisions/d091-a-fast-body-is-stopped-ahead-of-the-solve-and.md,
   amended).
 - **The courtyard's footsteps are heard on a phone, over the fountain.**
@@ -87,7 +91,7 @@ break the API.
   it. It now starts with a heel's tap, noise at ~1–4 kHz decaying over
   ~23 ms (−15.1 dB(A) at its loudest, same peak level), and the fountain
   is at 0.2: with the camera over the water and the feet its whole arm
-  away, the loop sits 5 dB under a footstep, which
+  away (6 m from the feet), the loop sits 3.4 dB under a footstep, which
   `games/courtyard/tests/fountain.rs` pins.
 - **The site's game pages fit a phone.** The game's box had a 240px
   minimum height, which its 16:9 shape turned into a 427px minimum width:

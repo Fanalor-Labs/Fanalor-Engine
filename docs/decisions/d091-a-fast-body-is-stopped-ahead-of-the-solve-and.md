@@ -69,7 +69,26 @@ bodies too, never against another bullet.
   sweeps for the fast few. `examples/stress.rs` runs every scene with it on
   and off: the level and the pyramid are the same within this machine's
   noise, and a hundred balls fired at a thin wall, every one fast, cost
-  about 0.05 ms a step.
+  about 0.05 ms a step. The touching distance (0.5.2) costs the pairs it
+  adds: the broad phase's grown bounds find more, and each apart one is
+  measured. First built on `speculative` (two hulls, general SAT) with no
+  cache, it cost a 210-box pile 11–13% a settling step, the pile asleep
+  25–29% and 1000 circles 1 mm apart 4.4× (0 pairs against ~3900).
+  `narrow::proximity` now answers overlap, near or apart in one pass —
+  box/box inside the box–box test's own face axes, circle/circle and
+  box/circle in closed form, `speculative` only for the rest — and
+  `sleep/near.rs` keeps a sleeping near pair as resting contacts are
+  kept, checking the static or kinematic side's shape since a near pair
+  wakes nothing. Same binary, distance 0 against 0.02 (release, this
+  machine): the settling pile 284 against 298 µs a step (+5%; +4.3% in
+  instructions), asleep 99–103 against 107 µs (+4–8%), the circles
+  158 against 441 µs (2.8×, all of them near pairs). `Touching` diffing
+  a sorted list instead of rebuilding a `BTreeMap` made every touching
+  pair cheaper too, so against 0.5.1 (`cargo xtask bench --compare`)
+  `physics/pile/settle-210` is 339 → 297 µs and `physics/step/1k-bodies`
+  546 → 539. Positions are bit-identical with the distance at 0 or 0.02
+  (a 210-box pyramid, 900 steps, sleeping on and off): near pairs are
+  never solved.
 
 Rejected: **solving a speculative margin on every contact** — Box2D v3's
 first line of defence, but here the solver resolves overlaps only, and
@@ -83,16 +102,18 @@ Box2D v2's, and the reason v3 dropped it: one fast body re-solves
 everything; **a step-length cap on velocity** — hides the bug rather than
 solving it.
 
-The amendment is pinned by `tests/continuous.rs`'s
+The amendment is pinned by `tests/touching.rs`'s
 `a_fast_bounce_off_a_face_it_never_overlaps_still_began` (0.2 bouncy
 circles at 7–10 units a second into a box from 40 offsets each: one
 `Began` and one `Ended` every time; 40 of 120 silent before) and
 `a_fast_landing_that_does_not_bounce_begins_once_and_never_ends` (a
 0.2-wide circle and box dropped at 8, 15 and 30 units a second from 20
-heights each: one `Began` and nothing else over two seconds), by
-`tests/touching.rs` (a hair apart touches, further does not, a sensor or a
-one-way platform from below does not, a distance of 0 is overlap only),
-and breakout's `tests/bricks.rs`.
+heights each: one `Began` and nothing else over two seconds), by the
+rest of that file (a hair apart touches, further does not, a sensor or a
+one-way platform from below does not, a distance of 0 is overlap only, a
+floor slid from under a sleeping body a hair above it ends the pair), by
+`narrow/proximity.rs`'s tests (its answers against `manifold` and
+`speculative`), and breakout's `tests/bricks.rs`.
 
 Pinned by `continuous/toi.rs` (a box at a thin wall where its face reaches
 it, a spinning bar stopped just short by its end, away and short of it
