@@ -24,7 +24,9 @@ pub const FOOTSTEP_SAMPLES: usize = 4_410;
 /// How long the fountain's loop lasts, in samples: 2 s.
 pub const FOUNTAIN_SAMPLES: usize = 44_100;
 
-/// `footstep.wav`: a soft thump — a sine falling from 120 Hz to 45 Hz
+/// `footstep.wav`: a heel's tap — noise band-passed to ~1–4 kHz under a
+/// 1 ms attack and a ~23 ms decay, what an ear and a phone's speaker hear
+/// of a step — on a soft thump — a sine falling from 120 Hz to 45 Hz
 /// under a 2 ms attack and a ~60 ms decay — over a ~10 ms scuff of
 /// low-passed noise, ending in silence. Mono, 16-bit, at [`RATE`].
 pub fn footstep_wav() -> Vec<u8> {
@@ -44,11 +46,18 @@ pub fn fountain_wav() -> Vec<u8> {
 /// lap that is kept.
 const LAPS: usize = 2;
 
+/// How loud the heel's tap starts, against the thump's 1.
+const TAP: f64 = 6.0;
+
 fn footstep() -> Vec<f64> {
     let rate = f64::from(RATE);
     let attack = 44;
     let fade = 220;
     let mut noise = Noise::new(0x5EED_F007);
+    let mut heel = Noise::new(0x7A9_4EE1);
+    // One-pole filters at ~1 kHz (cut below) and ~4 kHz (cut above), at
+    // `RATE`: 1 - e^(-2π f / RATE).
+    let (mut under, mut over, mut tap) = (0.0, 0.0, TAP);
     let (mut phase, mut sweep, mut body) = (0.0, 1.0, 1.0);
     let (mut scuff, mut grit) = (0.35, 0.0);
     let mut out = Vec::with_capacity(FOOTSTEP_SAMPLES);
@@ -66,13 +75,24 @@ fn footstep() -> Vec<f64> {
         grit += 0.25 * (noise.next_sample() - grit);
         let rub = grit * scuff * onset;
         scuff *= 0.995;
+        let x = heel.next_sample();
+        under += 0.248 * (x - under);
+        over += 0.68 * ((x - under) - over);
+        let click = over
+            * tap
+            * if i < attack / 2 {
+                i as f64 / (attack / 2) as f64
+            } else {
+                1.0
+            };
+        tap *= 0.998;
         let tail = FOOTSTEP_SAMPLES - 1 - i;
         let close = if tail < fade {
             tail as f64 / fade as f64
         } else {
             1.0
         };
-        out.push((thump + rub) * close);
+        out.push((thump + rub + click) * close);
     }
     normalized(&mut out, 0.8);
     out

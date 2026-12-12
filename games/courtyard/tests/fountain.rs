@@ -1,25 +1,34 @@
-//! The fountain sits under the footsteps: heard from the basin's rim, its
-//! loop is quieter than a footstep heard from the follow camera, by ear —
-//! each clip's level A-weighted, then its source's volume and the engine's
-//! own falloff over the distance applied, as the mixer applies them.
+//! The fountain sits under the footsteps: heard from as close as the
+//! camera — the listener — gets to it, its loop is quieter than a footstep
+//! heard from as far as the camera gets from the feet, by ear — each
+//! clip's level A-weighted, then its source's volume and the engine's own
+//! falloff over the distance applied, as the mixer applies them.
 //!
-//! A-weighted because the two clips are nothing alike: the footstep is a
-//! 45–120 Hz thump, which an ear (and a phone's speaker) hears some 20 dB
-//! quieter than its plain level says, and the fountain is noise from
-//! 150 Hz to 2 kHz, heard at about its plain level. Measured by plain
-//! level, a fountain at 0.8 seemed under the footsteps; played, it drowned
-//! them — what was heard on a phone.
+//! The camera swings over the basin, so the closest it gets is straight
+//! above the water, its arm's radius over the basin's top (the arm keeps
+//! that far from what it meets); the farthest from the feet is its whole
+//! arm past the pivot it orbits, which sits its offset above them.
+//!
+//! A-weighted because the two clips are nothing alike: a footstep's thump
+//! is 45–120 Hz, which an ear (and a phone's speaker) hears some 20 dB
+//! quieter than its plain level says — which is why it has a heel's tap at
+//! 1–4 kHz — and the fountain is noise from 150 Hz to 2 kHz, heard at
+//! about its plain level. Measured by plain level, a fountain at 0.8
+//! seemed under the footsteps; played, it drowned them.
 
 use std::path::Path;
 
 use fanalor_audio::spatial;
-use fanalor_scene::{AudioSource, CameraFollow3D, Collider3D, ColliderShape3D, FollowMode3D};
+use fanalor_render::glam::Vec3;
+use fanalor_scene::{
+    AudioSource, CameraFollow3D, Collider3D, ColliderShape3D, FollowMode3D, WorldTransforms3D,
+};
 
 #[path = "support/session.rs"]
 mod session;
 
 /// How far under a footstep's loudest moment the fountain's level sits,
-/// in decibels, at its loudest place to listen from.
+/// in decibels, at the closest the camera gets to it.
 const UNDER_THE_FOOTSTEPS: f32 = 3.0;
 
 /// Samples a window of the level is measured over: 46 ms at 22 050 Hz.
@@ -90,7 +99,7 @@ fn clip(path: &str) -> (Vec<f32>, u32) {
 }
 
 #[test]
-fn the_fountain_from_its_rim_is_quieter_than_a_footstep_from_the_camera() {
+fn the_fountain_at_its_closest_is_quieter_than_a_footstep_at_its_farthest() {
     let mut session = session::open(session::app(), 640, 360);
     // The game spawns its player on its first turn.
     session.step(1, session::FRAME);
@@ -103,36 +112,59 @@ fn the_fountain_from_its_rim_is_quieter_than_a_footstep_from_the_camera() {
     };
     let fountain = source("Fountain");
     let feet = source(courtyard::footsteps::FEET);
-    let rim = match world
-        .get::<Collider3D>(session::named(world, "Basin"))
-        .map(|collider| collider.shape.clone())
+    let placed = WorldTransforms3D::from_world(world);
+    let at = |name: &str| {
+        placed
+            .get(session::named(world, name))
+            .unwrap_or_else(|| panic!("{name} is placed"))
+    };
+    let basin = session::named(world, "Basin");
+    let top = match world
+        .get::<Collider3D>(basin)
+        .map(|c| (c.shape.clone(), c.offset))
     {
-        Some(ColliderShape3D::Cylinder { radius, .. }) => radius,
+        Some((ColliderShape3D::Cylinder { half_height, .. }, offset)) => {
+            at("Basin")
+                .transform_point3(offset + Vec3::Y * half_height)
+                .y
+        }
         other => panic!("the basin is a cylinder: {other:?}"),
     };
-    let follow = world
+    let (arm, arm_radius, pivot) = world
         .query::<CameraFollow3D>()
         .find_map(|(_, follow)| match follow.mode {
-            FollowMode3D::ThirdPerson { distance, .. } => Some(distance),
+            FollowMode3D::ThirdPerson {
+                distance,
+                arm_radius,
+            } => Some((distance, arm_radius, follow.offset.length())),
             FollowMode3D::FirstPerson => None,
         })
         .expect("a third-person camera");
+    // Straight over the water, the arm's radius above the basin's top.
+    let closest = (top + arm_radius - at("Fountain").translation.y).max(0.0);
+    let farthest = arm + pivot;
 
     let (water, rate) = clip("sounds/fountain.wav");
     let levels = weighted_levels(&water, rate);
+    assert!(!levels.is_empty(), "the fountain is longer than one window");
     let water_level = (levels.iter().map(|l| l * l).sum::<f32>() / levels.len() as f32).sqrt();
     let (step, rate) = clip("sounds/footstep.wav");
-    let step_level = weighted_levels(&step, rate).into_iter().fold(0.0, f32::max);
+    let step_levels = weighted_levels(&step, rate);
+    assert!(
+        !step_levels.is_empty(),
+        "a footstep is longer than one window"
+    );
+    let step_level = step_levels.into_iter().fold(0.0, f32::max);
 
     let heard_water = decibels(water_level)
         + decibels(fountain.volume)
-        + decibels(spatial::attenuation(rim, fountain.range));
+        + decibels(spatial::attenuation(closest, fountain.range));
     let heard_step = decibels(step_level)
         + decibels(feet.volume)
-        + decibels(spatial::attenuation(follow, feet.range));
+        + decibels(spatial::attenuation(farthest, feet.range));
     eprintln!(
-        "fountain {:.1} dB(A) at volume {}, {heard_water:.1} from {rim} m; footstep \
-         {:.1} dB(A) at its loudest, volume {}, {heard_step:.1} from {follow} m",
+        "fountain {:.1} dB(A) at volume {}, {heard_water:.1} from {closest:.2} m; footstep \
+         {:.1} dB(A) at its loudest, volume {}, {heard_step:.1} from {farthest:.2} m",
         decibels(water_level),
         fountain.volume,
         decibels(step_level),
@@ -140,7 +172,7 @@ fn the_fountain_from_its_rim_is_quieter_than_a_footstep_from_the_camera() {
     );
     assert!(
         heard_water <= heard_step - UNDER_THE_FOOTSTEPS,
-        "the fountain from its rim is {heard_water:.1} dB(A), a footstep from the camera \
+        "the fountain at its closest is {heard_water:.1} dB(A), a footstep at its farthest \
          {heard_step:.1}: it should be {UNDER_THE_FOOTSTEPS} dB under"
     );
 }
