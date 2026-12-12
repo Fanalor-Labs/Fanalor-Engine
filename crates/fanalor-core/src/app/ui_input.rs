@@ -28,9 +28,13 @@ impl App {
     /// game's screen then (`app/game_screen.rs`), laid out at the scale the
     /// HUD is drawn at there, the window's. Otherwise the editor's HUD is
     /// being authored, not played — clicking it selects, it does not press —
-    /// or the game is paused, and the controls are left as they are. With no
-    /// window yet there is no screen to lay the controls out on, unless a
-    /// headless run gave one.
+    /// or the game is paused, and the controls sit the frame out
+    /// ([`UiControls::idle`]): a click from the game view's last frame is not
+    /// read again, and a press is not held over the pause. With no window
+    /// yet there is no screen to lay the controls out on, unless a headless
+    /// run gave one.
+    ///
+    /// [`UiControls::idle`]: fanalor_scene::ui::UiControls::idle
     pub(super) fn update_ui_controls(&mut self, delta: f32) {
         let scale = self
             .window
@@ -44,7 +48,10 @@ impl App {
         let game_view = self.game_pointer.area();
         let screen = match (game_view, self.ui.is_some(), self.window.as_ref()) {
             (Some(view), _, _) => view.size() / scale,
-            (None, true, _) => return,
+            (None, true, _) => {
+                self.ui_controls.idle();
+                return;
+            }
             (None, false, Some(window)) => {
                 let size = window.inner_size();
                 Vec2::new(size.width as f32, size.height as f32) / scale

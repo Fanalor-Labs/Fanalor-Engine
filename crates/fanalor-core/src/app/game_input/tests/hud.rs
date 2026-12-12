@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 
 use fanalor_ecs::Entity;
-use fanalor_scene::{Sprite2D, UiButton, UiRect};
+use fanalor_scene::{Sprite2D, UiButton, UiRect, UiSlider};
 
 use super::*;
 
@@ -22,8 +22,9 @@ fn hud_button(app: &mut App) -> Entity {
     button
 }
 
-#[test]
-fn a_hud_button_on_the_view_is_clicked_once_by_a_press_and_a_release() {
+/// An editor playing, its tick counting the clicks on `hud` once it is
+/// set.
+fn counting_clicks() -> (App, Rc<RefCell<usize>>, Rc<Cell<Option<Entity>>>) {
     let clicks = Rc::new(RefCell::new(0));
     let counted = clicks.clone();
     let target = Rc::new(Cell::new(None::<Entity>));
@@ -37,6 +38,12 @@ fn a_hud_button_on_the_view_is_clicked_once_by_a_press_and_a_release() {
             }
         });
     give_view(&mut app);
+    (app, clicks, target)
+}
+
+#[test]
+fn a_hud_button_on_the_view_is_clicked_once_by_a_press_and_a_release() {
+    let (mut app, clicks, target) = counting_clicks();
     let hud = hud_button(&mut app);
     target.set(Some(hud));
 
@@ -53,6 +60,49 @@ fn a_hud_button_on_the_view_is_clicked_once_by_a_press_and_a_release() {
         frame(&mut app, &[]);
     }
     assert_eq!(*clicks.borrow(), 1);
+}
+
+#[test]
+fn a_click_is_not_read_again_once_the_view_is_gone() {
+    let (mut app, clicks, target) = counting_clicks();
+    let hud = hud_button(&mut app);
+    target.set(Some(hud));
+    frame(&mut app, &[moved(500.0, 300.0)]);
+    frame(&mut app, &[button(ElementState::Pressed)]);
+    frame(&mut app, &[button(ElementState::Released)]);
+    assert_eq!(*clicks.borrow(), 1);
+    // The next UI frame names no game view — the scene view shown, or the
+    // game view hidden — while the game goes on ticking.
+    app.game_pointer.begin_frame();
+    for _ in 0..5 {
+        frame(&mut app, &[]);
+    }
+    assert_eq!(*clicks.borrow(), 1, "the click was one frame's");
+    assert!(!app.ui_controls.clicked(hud));
+}
+
+#[test]
+fn a_slider_held_into_a_pause_is_let_go_of() {
+    let mut app = App::default().with_ui(|_, _| {}).with_simulation();
+    give_view(&mut app);
+    // 250..350 × 200..300 of the screen, its middle under the cursor.
+    let slider = app.world.spawn();
+    app.world.insert(
+        slider,
+        UiRect::pinned(Vec2::ZERO, Vec2::new(250.0, 200.0), Vec2::splat(100.0)),
+    );
+    app.world.insert(slider, UiSlider::default());
+    frame(&mut app, &[moved(500.0, 300.0)]);
+    frame(&mut app, &[button(ElementState::Pressed)]);
+    let held = app.world.get::<UiSlider>(slider).map(|s| s.value);
+    // Paused — no view given — and the button let go of meanwhile.
+    app.game_pointer.begin_frame();
+    frame(&mut app, &[button(ElementState::Released)]);
+    // Resumed, the cursor moved to the slider's far end.
+    give_view(&mut app);
+    frame(&mut app, &[moved(560.0, 300.0)]);
+    frame(&mut app, &[]);
+    assert_eq!(app.world.get::<UiSlider>(slider).map(|s| s.value), held);
 }
 
 #[test]
