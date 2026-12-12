@@ -38,7 +38,7 @@ const RULES: &str = r#"(
     site_script: None,
     readme: "README.md",
     status: "docs/superpowers/STATUS.md",
-    specs: "docs/superpowers/specs",
+    working: ["docs/superpowers/specs", "docs/superpowers/plans"],
     decisions: "docs/decisions",
     index: "docs/ARCHITECTURE.md",
     stages_without_decision: ["165"],

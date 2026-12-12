@@ -34,8 +34,9 @@ pub struct Rules {
     pub readme: String,
     /// The working file that says where the work stands.
     pub status: String,
-    /// The folder of the working specs, deleted once their release ships.
-    pub specs: String,
+    /// The folders of the working files — specs, plans — whose release's
+    /// are deleted once it ships.
+    pub working: Vec<String>,
     /// The decisions' folder.
     pub decisions: String,
     /// The file whose index lists every decision.
@@ -243,5 +244,31 @@ mod tests {
             "nothing before it"
         );
         assert!(spot("{version} and {version}").split().is_err());
+    }
+
+    #[test]
+    fn malformed_rules_and_unknown_fields_are_refused() {
+        let shipped = std::fs::read_to_string(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../docs/release-check.ron"
+        ))
+        .expect("the shipped rules");
+        assert!(Rules::parse(&shipped).is_ok());
+        let unknown = shipped.replacen("tag_prefix:", "tag_prefixes: \"v\",\n    tag_prefix:", 1);
+        let error = Rules::parse(&unknown).expect_err("an unknown field");
+        assert!(error.contains("tag_prefixes"), "{error}");
+        assert!(
+            Rules::parse("(changelog: \"CHANGELOG.md\"").is_err(),
+            "unclosed"
+        );
+        let no_version = shipped.replacen("Fanalor Engine {version} · MIT", "Fanalor Engine", 1);
+        let error = Rules::parse(&no_version).expect_err("a spot with no version");
+        assert!(error.contains("footer"), "{error}");
+        let bad_mention =
+            shipped.replacen("text: \"symphonia {version}\"", "text: \"{version}\"", 1);
+        assert!(
+            Rules::parse(&bad_mention).is_err(),
+            "a mention with nothing before it"
+        );
     }
 }

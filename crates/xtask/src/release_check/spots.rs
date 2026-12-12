@@ -45,7 +45,8 @@ pub fn occurrences(text: &str, before: &str, after: &str) -> Vec<Occurrence> {
 fn fits(names: Names, written: &Version, release: &Version) -> bool {
     match names {
         Names::Release => written == release,
-        Names::Series => written == release || *written == release.series(),
+        // The line as two numbers: `0.5.0` is a release, not 0.5.1's line.
+        Names::Series => written == release || (written.is_line() && *written == release.series()),
         Names::Listed => true,
     }
 }
@@ -236,5 +237,25 @@ mod tests {
         assert!(!found[0].pass && found[0].message.contains("not among"));
         std::fs::write(scratch.join("site/a.html"), "tag/v0.5.1\"\ntag/v0.5.0\"").expect("w");
         assert!(check(&repo, &entry, &v("0.5.1"))[0].pass);
+    }
+
+    #[test]
+    fn a_series_spot_takes_two_numbers_not_the_line_s_first_release() {
+        let card = spot(&["site/a.html"], "v{version} · MIT", Names::Series);
+        let scratch = site(&[("site/a.html", "v0.5.0 · MIT")]);
+        let found = check(&Repo::new(&scratch), &card, &v("0.5.1"));
+        assert!(
+            !found[0].pass,
+            "0.5.0 is a release, not the line: {found:#?}"
+        );
+    }
+
+    #[test]
+    fn a_version_inside_a_longer_number_is_not_an_occurrence() {
+        assert!(occurrences("v10.5.1 · MIT", "v", " · MIT").len() == 1);
+        assert_eq!(
+            occurrences("v10.5.1 · MIT", "v", " · MIT")[0].version,
+            "10.5.1"
+        );
     }
 }

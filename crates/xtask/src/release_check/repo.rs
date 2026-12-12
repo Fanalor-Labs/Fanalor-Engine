@@ -27,6 +27,11 @@ impl Repo {
         self.root.join(path)
     }
 
+    /// Whether `path` is a folder.
+    pub fn is_dir(&self, path: &str) -> bool {
+        self.path(path).is_dir()
+    }
+
     /// Whether `path` is a file.
     pub fn is_file(&self, path: &str) -> bool {
         self.path(path).is_file()
@@ -125,6 +130,12 @@ impl Repo {
             })
             .collect()
     }
+}
+
+/// The folder `path` is in: `docs/superpowers` for
+/// `docs/superpowers/STATUS.md`, `.` at the root.
+pub fn parent(path: &str) -> &str {
+    path.rsplit_once('/').map_or(".", |(dir, _)| dir)
 }
 
 /// `dir/name`, or `name` at the root.

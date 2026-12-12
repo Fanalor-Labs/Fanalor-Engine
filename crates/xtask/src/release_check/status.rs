@@ -2,12 +2,20 @@
 //! the release: its title names it and no other version.
 
 use super::finding::{At, Finding, Section};
-use super::repo::Repo;
+use super::repo::{parent, Repo};
 use super::version::{tokens, Version};
 
 /// The file's first `# ` title names `release`, and every version in that
-/// title is it. A file deleted because nothing is open passes.
+/// title is it. A file deleted because nothing is open passes; a folder
+/// that is not there either is rules pointing nowhere, and fails.
 pub fn check(repo: &Repo, path: &str, release: &Version) -> Vec<Finding> {
+    if !repo.is_file(path) && !repo.is_dir(parent(path)) {
+        return vec![Finding::fail(
+            Section::Docs,
+            Some(At::file(path)),
+            format!("neither it nor its folder {} is there", parent(path)),
+        )];
+    }
     if !repo.is_file(path) {
         return vec![Finding::pass(
             Section::Docs,
@@ -67,5 +75,7 @@ mod tests {
         );
         fake.remove(path);
         assert!(check(&fake.repo(), path, &v("0.5.1"))[0].pass, "deleted");
+        let nowhere = check(&fake.repo(), "docs/elsewhere/STATUS.md", &v("0.5.1"));
+        assert!(!nowhere[0].pass, "a folder that is not there: {nowhere:#?}");
     }
 }

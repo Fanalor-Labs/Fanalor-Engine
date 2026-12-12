@@ -131,7 +131,7 @@ fn check(
         findings.extend(site_script::check(repo, script));
     }
     findings.extend(status::check(repo, &rules.status, release));
-    findings.extend(spec::check(repo, &rules.specs, release));
+    findings.extend(spec::check(repo, &rules.working, release));
     findings.extend(stages::check(repo, rules, release));
     findings.extend(index::check(repo, &rules.index, &rules.decisions));
     findings.extend(tag::check(repo, &rules.tag_prefix, release, tags));

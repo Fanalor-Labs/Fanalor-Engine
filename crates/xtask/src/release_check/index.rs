@@ -36,6 +36,13 @@ pub fn check(repo: &Repo, index: &str, decisions: &str) -> Vec<Finding> {
         .into_iter()
         .filter(|name| name.ends_with(".md"))
         .collect();
+    if files.is_empty() {
+        return vec![Finding::fail(
+            Section::Docs,
+            Some(At::file(decisions)),
+            "no decision here: the rules point at the wrong folder",
+        )];
+    }
     let mut findings = Vec::new();
     for (name, line) in &linked {
         if !files.iter().any(|file| file == name) {
@@ -92,5 +99,13 @@ mod tests {
             ["docs/ARCHITECTURE.md:5", "docs/decisions/167-unlisted.md"],
             "{found:#?}"
         );
+    }
+
+    #[test]
+    fn no_decision_at_all_fails() {
+        let fake = Fake::create();
+        let found = check(&fake.repo(), &rules().index, "docs/nowhere");
+        assert_eq!(found.len(), 1);
+        assert!(!found[0].pass && found[0].message.starts_with("no decision here"));
     }
 }

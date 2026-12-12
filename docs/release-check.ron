@@ -229,7 +229,8 @@
 
     readme: "README.md",
     status: "docs/superpowers/STATUS.md",
-    specs: "docs/superpowers/specs",
+    // A release's spec and plans, deleted once it ships.
+    working: ["docs/superpowers/specs", "docs/superpowers/plans"],
     decisions: "docs/decisions",
     index: "docs/ARCHITECTURE.md",
     // 163: version 0.5 itself (guide, changelog, overview). 168: the
