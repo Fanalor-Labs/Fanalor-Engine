@@ -9,8 +9,11 @@
 //! crate builds at once.
 
 mod reserved;
+mod taken;
 
 use std::path::{Path, PathBuf};
+
+pub use taken::Taken;
 
 /// Which defaults a new game starts from: a 2D scene and a game moving a
 /// sprite, or a 3D scene and a game walking a character under a camera
@@ -202,10 +205,18 @@ fn escape(title: &str) -> String {
 
 /// Writes the game `names` describes into `workspace/games/<package>`, from
 /// `dimension`'s defaults, with the engine's starting assets copied from
-/// `workspace/assets`. Refuses a folder that is there already, rather than
-/// writing over a game, and a name whose type the template's code already
-/// uses, rather than writing a game that does not compile.
-pub fn create(workspace: &Path, names: &Names, dimension: Dimension) -> Result<PathBuf, String> {
+/// `workspace/assets`. Refuses, before writing anything, a name `taken`
+/// holds ([`Taken::read`]), rather than writing a game that breaks the
+/// workspace; a name whose type the template's code already uses, rather
+/// than writing a game that does not compile; and a folder that is there
+/// already, rather than writing over a game.
+pub fn create(
+    workspace: &Path,
+    names: &Names,
+    dimension: Dimension,
+    taken: &Taken,
+) -> Result<PathBuf, String> {
+    taken.refuses(&names.package)?;
     dimension.refuses(names)?;
     let dir = workspace.join("games").join(&names.package);
     if dir.exists() {

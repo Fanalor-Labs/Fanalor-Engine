@@ -105,7 +105,7 @@ fn a_name_whose_type_the_template_uses_is_refused_in_that_dimension() {
             };
             let names = Names::new(&package, None).expect("a well-formed name");
             assert_eq!(names.type_name, *name, "{package}");
-            let error = create(&root, &names, dimension).expect_err(&package);
+            let error = create(&root, &names, dimension, &Taken::template()).expect_err(&package);
             assert!(error.contains(&format!("`{name}`")), "{error}");
             assert!(!root.join("games").join(&package).exists(), "{package}");
             refused += 1;
@@ -114,11 +114,12 @@ fn a_name_whose_type_the_template_uses_is_refused_in_that_dimension() {
     }
     // Only where it collides: a 2D game may be called `world`.
     let world = Names::new("world", None).expect("a name");
-    assert!(create(&root, &world, Dimension::D2).is_ok());
+    assert!(create(&root, &world, Dimension::D2, &Taken::template()).is_ok());
     assert!(create(
         &root,
         &Names::new("vec3", None).expect("a name"),
-        Dimension::D2
+        Dimension::D2,
+        &Taken::template()
     )
     .is_ok());
 }

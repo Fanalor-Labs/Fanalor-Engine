@@ -45,7 +45,9 @@ Tasks:
         does. With --3d, the first scene is 3D: a character walked where a
         following camera looks, mouse and stick look, a sun with shadows,
         a sky and crates. Only the defaults differ: either game can add
-        scenes of the other dimension
+        scenes of the other dimension. Refuses, writing nothing, a NAME
+        the workspace uses: a package, a library, a binary, or a
+        dependency the template gives every game
   pack-atlas FOLDER [--out FILE.atlas.ron] [--padding N] [--extrude N]
              [--trim] [--max-size N] [--root DIR]
         Pack every PNG under FOLDER into one sheet and the .atlas.ron
@@ -140,7 +142,10 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     }
     let name = name.ok_or(format!("new-game needs a name\n\n{USAGE}"))?;
     let names = new_game::Names::new(&name, title.as_deref())?;
-    let dir = new_game::create(&workspace_root(), &names, dimension)?;
+    let workspace = workspace_root();
+    // Read before anything is written: a name the workspace uses breaks it.
+    let taken = new_game::Taken::read(&workspace)?;
+    let dir = new_game::create(&workspace, &names, dimension, &taken)?;
     // Best effort: a template filled in with a long name may want rewrapping.
     let _ = std::process::Command::new("cargo")
         .args(["fmt", "--package", &names.package])

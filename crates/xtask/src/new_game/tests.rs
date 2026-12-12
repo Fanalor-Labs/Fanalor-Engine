@@ -33,5 +33,6 @@ fn digest(bytes: &[u8]) -> u64 {
 
 mod both;
 mod names;
+mod taken;
 mod three_d;
 mod two_d;

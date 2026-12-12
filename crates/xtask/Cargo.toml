@@ -19,6 +19,8 @@ serde.workspace = true
 ron.workspace = true
 # `web-size`: the wasm gzipped, as a host sends it.
 flate2.workspace = true
+# `new-game`: the names the workspace uses, from `cargo metadata`.
+serde_json.workspace = true
 
 [dev-dependencies]
 fanalor-testkit.workspace = true
