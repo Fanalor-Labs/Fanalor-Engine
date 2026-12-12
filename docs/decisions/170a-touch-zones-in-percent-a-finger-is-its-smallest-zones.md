@@ -1,0 +1,181 @@
+# Touch zones are rectangles in percent, a finger is its smallest zone's, and its drag is a rate (stage 170a)
+
+Amends *Touches are pointers; a virtual stick is a binding* (d118), whose
+five named zones could not place an on-screen button, and whose rule — a
+finger drives every zone it went down in — made a jump button inside a
+look half also look. Mirrors *Mouse look is a rate beside the stick*
+(151) for a finger: what a phone needs to walk, look and jump (170b, 171).
+
+- **Every zone is a rectangle in whole percent of the screen**
+  (`input/binding/zone.rs`). The named zones are halves and quarters —
+  `Anywhere` 0,0 100×100, `LeftHalf` 0,0 50×100, `RightHalf` 50,0 50×100,
+  `BottomLeft` 0,50 50×50, `BottomRight` 50,50 50×50 — and
+  **`TouchZone::Area { left, top, width, height }`** is any other:
+  `Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)`. Whole
+  percent (`u8`), so a zone is the same part of a phone in either
+  orientation and of a window at any size, a file says no `0.333`, and
+  two zones' sizes compare exactly (`TouchZone::area`, square percent).
+  Left and top edges are in, right and bottom ones the next zone's, and
+  an edge on the screen's edge reaches past it, so a finger a platform
+  reports a pixel off the screen is still in the half it touched — 86's
+  halves and quarters exactly (pinned point by point). An `Area` that is
+  empty or reaches past an edge (`width`/`height` 0, `left + width` or
+  `top + height` above 100) is **refused when a map is read or written**
+  (`MapError::BadTouchArea`, `ActionMap::check_bindings`, which also
+  checks scales); a fraction, a negative or a value past 255 is not even
+  parsed. Built in code it is not valid (`is_valid`) and holds no point.
+  A screen of no size has no zones.
+- **A finger belongs to the smallest bound zone it went down in, for its
+  life** (`input/touch/owner.rs`). Its owner is chosen once, by
+  `Input::update_actions`, among the zones the map binds
+  (`ActionMap::touch_zones`), from where it went down on the screen as it
+  is then, and kept as that point's share of the screen and the owner's
+  size: a map reloaded, a zone added, the screen resized or turned while
+  it is down change nothing. Every binding of the owning zone reads it —
+  a stick and a button on one zone share a finger, as arena's `jump` and
+  `zap` do. Zones of the same size are tied and all those it went down in
+  have it: no hidden order picks between two parts of the screen a map
+  made alike. A finger down in no bound zone drives none. On a screen of
+  no size the finger waits, and is given an owner once there is one.
+  Raw reads (`binding_value`, `is_binding_down`) read through the owner,
+  so a zone the map does not bind sees no finger a smaller bound one
+  has; before its first update a finger is read by containment alone. A
+  finger `drive_action` puts down (the bridge, a headless hold) is given
+  to the zone it drives, whatever smaller zone holds that zone's middle.
+- **`Binding::TouchDrag { zone, axis, direction, scale }`**
+  (`input/drag.rs`), the twin of `MouseMotion`: a rate in a stick's unit,
+  past no dead zone, uncapped, Y positive up, one *control* whatever its
+  scale (`same_control`), never pressed or driven (`is_motion`), a scale
+  not finite and above zero refused (`BadMotionScale`, whose message now
+  says "a motion (the mouse's, or a finger's drag)"). Its value is **how
+  far a finger the zone owns moved this frame along the axis, as a share
+  of the screen's shorter side, per second, times `scale`**; several
+  fingers read the fastest. The acceptance's number follows: on 1200 ×
+  600 the shorter side is 600, so a +100 px drag is 100 / 600 = 1/6 of
+  it; over a 1/60 s frame that is 1/6 × 60 = 10 a second; times scale
+  1.0, **10.0**. With `scale: 1.0` a drag of the screen's height in a
+  second, on a phone held sideways, is a stick pushed fully — the
+  default 170b and 171 start from. A share, so a drag reads alike on a
+  phone's pixels and a desktop's; of the *shorter* side (as the stick's
+  radius, d118), so a 45° drag reads alike across and along — the width
+  and the height apart would turn yaw and pitch at different rates on any
+  screen that is not square. Per second, so `yaw += action_axis(..) *
+  speed * tick.delta` turns alike at 60 and 144 Hz (the sum is the drag's
+  length ÷ the side × scale, whatever the frames). `MouseAxis` names the
+  axis, as in a map file both say `axis: X`; a twin enum of the same two
+  cases would be the type widened the other way.
+- **Fingers keep where the frame began** (`Touch::previous`, public, and
+  `Touch::moved()`): a finger new this frame began at `start`, so a tap
+  that drags in one frame counts. A finger that lifts in a frame still
+  counts what it moved before lifting, then is gone.
+- **Lifted, cancelled, resized, reused** (`input/touch.rs`): a
+  `Cancelled` finger ends where it last was — a browser's `pointercancel`
+  may carry no position, and a platform taking a finger is not a move of
+  it (it is still a pointer's release, as before). A screen that changes
+  size (`Input::set_screen`) moves no finger: each one's next report is
+  read as where the same finger is on the new screen, so its `start` and
+  its frame's beginning are carried along by the jump — a stick keeps its
+  push, a drag reads no turn, and its owner, in shares, stays. A
+  `Started` for an id still down (the platform lost the lift) ends the
+  stale finger rather than leaving it held for ever.
+- **The engine's map walks up and down by the stick** too:
+  `move_up`/`move_down` bind `Touch(BottomLeft, Up/Down)`, as dodge's
+  already did, so the platformer's ladders climb on a phone; the 3D
+  template's map, the engine's plus looks, follows. The other samples'
+  maps are their own (arena's is 170b's).
+- **The file format** is input map version 1, unchanged: `Area` and
+  `TouchDrag` are new variants, so every older file reads as it did (all
+  six shipped maps are pinned to read and to drive their touch bindings
+  exactly as 86's rule did). A build before this one refuses a map naming
+  them with a parse error naming the variant, as with `MouseMotion` in
+  151. Input maps are not scenes: `cargo xtask migrate` and
+  `format/migrate.rs` are not involved.
+- **Native and web alike**: winit 0.30 raises `WindowEvent::Touch` for
+  pointer events of type touch on the web (`pointerdown/move/up/cancel`,
+  positions `offsetX/Y` times the device pixel ratio, coalesced moves as
+  several `Moved`; checked in `platform_impl/web/web_sys/pointer.rs`), in
+  physical pixels as natively, so one code path reads both.
+
+**What the engines do.** Unity's Input System reads
+`<Touchscreen>/touch*/delta` in pixels per frame (resolution- and
+frame-rate-dependent; projects divide by `Screen.dpi` or the height and
+by `deltaTime` by hand), and puts on-screen sticks and buttons in the UI
+(`OnScreenStick`, `OnScreenButton`), where a finger belongs to the UI
+element its press hit for as long as it is down. Godot's
+`InputEventScreenDrag` carries `relative` and `velocity` in pixels and is
+kept out of the `InputMap`; `TouchScreenButton` is a node with a shape
+that claims the finger pressed on it. Bevy's `Touches` hands each
+finger's `delta()` in pixels and leaves zones and joining to the game.
+Unreal's virtual joystick places its controls as fractions of the
+screen, and the first control a finger lands in captures it. Ours takes
+Unreal's placement (fractions, here whole percent so a file stays
+exact), the UI engines' capture for the finger's life — "smallest" is
+the stand-in for "on top", since zones have no draw order and a button
+is drawn over the area it sits in — and Godot's `velocity` normalised to
+the screen and put in the action map beside the stick and the mouse, as
+151 did for the mouse.
+
+Rejected:
+
+- **Fractions (`f32`) for an area**: a file saying `0.333` reads
+  differently at every size and two zones' sizes would compare by
+  epsilon; whole percent is fine enough for a thumb.
+- **First bound zone in map order wins**: a map's actions are sorted by
+  name, so renaming an action would move a button's finger.
+- **Each axis by its own side**: a diagonal drag would turn yaw and
+  pitch at different rates on a 2:1 screen.
+- **Owner re-chosen each frame**: a finger dragged from the button into
+  the look half would start looking mid-jump — what the stage removes.
+
+**Pinned by**:
+
+- `input/binding/zone.rs` (core): the named zones at (599, 299),
+  (600, 300), (−5, 700), (1300, −5) on 1200 × 600 are 86's; `Area(75, 55,
+  20, 35)` holds (900, 330) and (1139, 539), not (1140, 400), (899, 400)
+  or (1000, 540), its size 700; five bad areas are invalid and hold
+  nothing; no screen, no zones.
+- `input/map/tests.rs`: an area reads and round-trips; widths and
+  heights of 0 and an area 1 % past the right or bottom edge are
+  `BadTouchArea`, also refused by `save` with nothing written; 75.5, −1
+  and 300 do not parse.
+- `input/touch/owner.rs`, `input/touch/input_tests.rs`: a finger on the
+  button presses it and its 100 px slide reads 0.0 on the right half's
+  stick, one beside it reads 1.0; a reload adding a smaller zone under a
+  held finger and a turn to portrait keep its owner and its push; a
+  finger on a screen of no size drives nothing until one is set; tied
+  sizes share; a driven finger is its zone's.
+- `input/touch/tests.rs`: a frame's move summed from where it began; a
+  cancel lifts where the finger was; a reused id ends the stale finger;
+  a resize places, then moves.
+- `input/drag/tests.rs`, on 1200 × 600 at 1/60 s: **a +100 px drag in
+  the right half reads 10.0 ± 1e-4** on `look_right` (also in the frame
+  it went down), 0 on the other looks; **a finger on the jump area
+  presses jump and reads 0.0 on all four looks** as it slides 100 px;
+  **300 px over 1/4 s turns 0.5 at 60 Hz and the same within 1e-4 at
+  144 Hz**; 10 px up reads `look_up` 1.0; the stick's finger does not
+  look; two fingers read the faster (3.0), a lifted one its last move;
+  a resize mid-drag reads 0, its next 60 px 6.0; no screen, no frame
+  time or a NaN scale reads 0; **scales 0, −1, inf and NaN and an area
+  past the edge are refused when the map loads**.
+- `tests/shipped_input_maps.rs` (core): **every shipped map** — the
+  engine's, the 3D template's, arena's, breakout's, courtyard's and
+  dodge's — loads, and for a finger down at 91 points over 1200 × 600
+  each slid 5 ways, every touch binding's value and press equal 86's
+  rule; the engine's stick slid a radius up reads `move_up` 1.0, down
+  −1.0. `crates/xtask/src/new_game/tests/three_d.rs` keeps the 3D
+  template's map the engine's plus looks.
+
+## Not yet
+
+- **No map ships a drag or an area**: 170b gives the 3D template its
+  look drag and jump button and arena its stick's up and down; 171
+  courtyard's.
+- **Touch on the editor's game view** is still read in the window's
+  pixels (167's "Not yet"); its zones divide the view's screen.
+- **No on-screen drawing of zones**: a game draws its own hints, as the
+  platformer does (the spec's non-goal, an engine on-screen control).
+- **The UI pointer** still follows the first finger by id wherever it
+  went down; a finger on a stick can press a button under it.
+- **`MouseAxis` keeps its name** for the drag's axis; a neutral name with
+  a deprecated alias would churn every look map's code for no change in
+  any file.

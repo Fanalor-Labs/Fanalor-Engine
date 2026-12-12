@@ -67,6 +67,22 @@ break the API.
 - **`UiControls::idle()`** ends a frame the controls do not run: no
   click, change, submit or cancel, nothing hovered or held; faces, focus,
   an open list and the theme are kept.
+- **`TouchZone::Area { left, top, width, height }`**, an on-screen
+  button or any part of the screen as a rectangle in whole percent:
+  `Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)`. One
+  empty or past an edge is refused when a map is read or written
+  (`MapError::BadTouchArea`); `TouchZone::is_valid` and `area` (square
+  percent) say why
+  (docs/decisions/170a-touch-zones-in-percent-a-finger-is-its-smallest-zones.md).
+- **`Binding::TouchDrag { zone, axis, direction, scale }`**, a finger's
+  look: the twin of `MouseMotion`, its drag this frame as a share of the
+  screen's shorter side, per second, times `scale` — on 1200 × 600 a
+  100 px drag in a 1/60 s frame reads 10 at scale 1 — a rate past no dead
+  zone that turns alike at any frame rate. A bad scale is
+  `BadMotionScale`, as the mouse's.
+- **`Touch::previous`** (where the finger was when the frame began) and
+  **`Touch::moved()`**; `Binding::touch_zone()` and
+  `ActionMap::touch_zones()`.
 
 ### Changed
 - **CI's lavapipe is Mesa 26.3** (kisak-mesa PPA, through
@@ -114,6 +130,19 @@ break the API.
 - **In editor play, `Input::screen` is the game view's size** and the
   cursor is in its pixels; `tick.window.size()` stays the window's
   (docs/decisions/167-the-editors-game-view-is-the-games-screen.md).
+- **A finger belongs to the smallest zone the map binds that it went
+  down in, for its life**, so a jump button inside a look half does not
+  also look; before, it drove every zone it was in. No shipped map nests
+  zones, and every one reads as before. A finger on a screen of no size
+  is in no zone until there is one.
+- **The engine's input map walks up and down by the touch stick**:
+  `move_up`/`move_down` bind `Touch(BottomLeft, Up/Down)`, so the
+  platformer's ladders climb on a phone; the 3D template's map follows.
+- **Breaking, `fanalor-core`:** `TouchZone` and `Binding` have a new
+  variant each and `MapError` gains `BadTouchArea`, so an exhaustive
+  `match` on them needs an arm; `Touch` has private fields and is no
+  longer built by hand; `BadMotionScale` now says "a motion (the mouse's,
+  or a finger's drag)".
 
 ### Fixed
 - **A model's mesh colliders collide on a headless server.** A world
@@ -147,6 +176,11 @@ break the API.
   under the cursor is no movement; with no view the controls sit the
   frame out, so a click is not read again and a slider is not held over a
   pause.
+- **A touch is not lost or doubled by the platform's quirks**: a
+  finger whose lift was lost is ended when its id goes down again rather
+  than held for ever; a cancelled finger ends where it last was, not at
+  the cancel's position; a screen resized or turned under a finger is
+  not read as a stick push or a drag.
 - **An authored HUD shows its rest colours while editing**: a button no
   update has faced draws its `Normal` face, not its bare white sprite;
   the component is not written.
