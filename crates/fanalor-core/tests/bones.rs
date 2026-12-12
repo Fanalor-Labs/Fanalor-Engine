@@ -43,10 +43,15 @@ fn at(world: &World, name: &str) -> Vec2 {
 fn the_sample_walks_by_its_clip_of_bone_rotations() {
     let mut session = walker();
     let mut feet = Vec::new();
+    let mut knee = 0.0_f32;
     for _ in 0..60 {
         session.step(1, 1.0 / 60.0);
         let world = session.world();
         feet.push(tip(world, "shin_l"));
+        let shin = world
+            .get::<fanalor_scene::Transform2D>(named(world, "shin_l"))
+            .expect("a shin");
+        knee = knee.max(shin.rotation);
         // The art hangs on its bone, wherever the clip has turned it.
         let shin = at(world, "shin_l");
         let art = at(world, "shin_l_art");
@@ -69,7 +74,11 @@ fn the_sample_walks_by_its_clip_of_bone_rotations() {
         feet[59]
     );
     // The knee bends as the foot swings through, so the shin turns away from
-    // the thigh's line at some point and back again.
+    // the thigh's line at some point — the clip's 0.7 rad at a quarter of
+    // the loop — and back again. Its track names the shin by its path from
+    // the player, `thigh_l/shin_l`; a bare `shin_l` finds nothing (the
+    // sample shipped so until 0.5.1's dogfood pass, its knees never bent).
+    assert!(knee > 0.6, "the knee bends: at most {knee} rad");
     let world = session.world();
     let shin = world
         .get::<fanalor_scene::Transform2D>(named(world, "shin_l"))
