@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.5 — 3D beside 2D.** It has an editor, a player, native and
+> **Status: 0.5.1 — 3D beside 2D.** It has an editor, a player, native and
 > web export, multiplayer over UDP and WebSocket, and games written as Rust
 > crates the editor hot reloads. 0.5 adds 3D as a parallel subsystem in the
 > same engine and the same `World`: its own transform, cameras and
@@ -18,7 +18,10 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > 3D sound and 3D networking; 2D sprites, scenes and HUDs in the 3D world;
 > `cargo xtask new-game --3d` and the networked 3D sample `courtyard`. 2D
 > draws as it did, its types now named for their dimension (`Transform2D`,
-> …; `cargo xtask migrate` updates a project). See
+> …; `cargo xtask migrate` updates a project). 0.5.1 pays 0.5's debt: a
+> lost GPU device stops the drawing instead of panicking, a headless server
+> builds mesh colliders, the editor's game view is the game's screen, and
+> the templates and `courtyard` play on a phone. See
 > [CHANGELOG.md](CHANGELOG.md).
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
@@ -337,15 +340,19 @@ design is "3D: a parallel subsystem" in
 [docs/decisions/3d-overview.md](docs/decisions/3d-overview.md), each
 stage's detail in its decision.
 
+**Version 0.5.1 pays 0.5's debt** (stages 164–172), with no new
+subsystem: CI's software GPU trusted, a lost GPU device that stops the
+drawing and says so, a model's mesh colliders on a headless server, the
+editor's game view as the game's screen, touch zones and a finger's drag
+so both templates and `courtyard` play on a phone, and `cargo xtask
+new-game` refusing a name the workspace already uses.
+
 **What comes next** is planned, not built; each release gets a spec of its
-own, after a look at Godot, Unity, Unreal and Bevy. **0.5.1** pays 0.5's
-debt: `cargo xtask new-game` refusing a package name the workspace already
-uses, touch controls and a jump in the 3D template, a model's mesh
-colliders on a headless server, and the small editor issues the dogfood
-pass saw. **0.6** is cleanup, animation, the 3D editor and 2.5D
-interaction: 0.4's deprecated aliases removed and the public API reviewed;
-inverse kinematics, ragdolls and events on clips; 3D snapping, 3D prefab
-editing and asset thumbnails; clicks on 3D surfaces and world-space UI.
+own, after a look at Godot, Unity, Unreal and Bevy. **0.6** is cleanup,
+animation, the 3D editor and 2.5D interaction: 0.4's deprecated aliases
+removed and the public API reviewed; inverse kinematics, ragdolls and
+events on clips; 3D snapping, 3D prefab editing and asset thumbnails;
+clicks on 3D surfaces and world-space UI.
 **0.7** is visual quality: post-processing (bloom, ambient occlusion, tone
 mapping), decals and 3D particles. **0.8** is big worlds: a 3D navigation
 mesh, LOD, occlusion culling and terrain.
