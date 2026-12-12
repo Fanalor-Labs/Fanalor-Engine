@@ -28,17 +28,25 @@ break the API.
   640 × 360 its HUD is now drawn at 360 / 540 of a point a pixel.
 - `RenderSettings` has a new public field, `ui_scaling`: code that builds
   one field by field adds it (or uses `..RenderSettings::default()`).
+- **Breaking, `fanalor-physics2d`:** `SolverParams` has a new public field,
+  `touching_distance`, and `Overlaps` a new one, `near` (the solid pairs
+  touching without overlapping, which `Overlaps::pairs` now includes):
+  code that builds either field by field adds it (or uses
+  `..Default::default()`).
 
 ### Fixed
-- **A fast 2D body that bounces off something it never overlaps now
-  reports the touch.** A speculative contact the solve closes — the body
-  stopped exactly at the face, then sent back by restitution — is a
-  `Began` that step and an `Ended` once apart (`Stepped::met`); before,
-  whether the hit was reported was a rounding error's coin toss.
-  Breakout's ball bounced off bricks without breaking them — 541 of the
-  bounces `games/breakout/tests/bricks.rs` shoots at the wall; now none.
-  3D never had the hole (its pairs touch within the speculative
-  distance), and has a test saying so
+- **A 2D solid pair a hair apart now touches**, as in Box2D v3 and the
+  3D world: a pair overlapping or apart by no more than
+  `SolverParams::touching_distance` (0.02) is touching for collision
+  events, so a fast body a speculative contact stops exactly at a face —
+  then bounced back, or landed — is reported. Before, whether its hit was
+  reported was a rounding error's coin toss: breakout's ball bounced off
+  bricks without breaking them, 275 of the bounces
+  `games/breakout/tests/bricks.rs` shoots at the wall; now none, and a
+  fast landing begins once and does not end. Sensors still touch only
+  what they overlap, and `contacts()` (`tick.contacts`) is still the
+  overlaps the solver resolved. 3D never had the hole, and has a test
+  saying so
   (docs/decisions/d091-a-fast-body-is-stopped-ahead-of-the-solve-and.md,
   amended).
 - **The courtyard's fountain no longer drowns the footsteps.** Its volume

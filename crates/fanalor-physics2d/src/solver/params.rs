@@ -51,6 +51,19 @@ pub struct SolverParams {
     /// step — see `continuous`. On by default, as Box2D's
     /// `enableContinuous` is.
     pub continuous: bool,
+    /// How far apart, in world units, two solid shapes may be and still
+    /// count as touching for [`CollisionEvent2D`]s: a body resting a hair
+    /// above the floor, or stopped at a face by a speculative contact, has
+    /// not stopped touching it. Box2D v3's rule — a pair touches while its
+    /// manifold has a point, and points are kept within
+    /// `speculativeDistance` — whose default (four linear slops, 2 cm at a
+    /// metre scale) this is, and 3D's `speculative_distance`. Only what
+    /// touches: 2D solves overlaps and fast bodies' speculative contacts,
+    /// not every pair this close. Sensors still touch only while they
+    /// overlap.
+    ///
+    /// [`CollisionEvent2D`]: crate::CollisionEvent2D
+    pub touching_distance: f32,
 }
 
 impl Default for SolverParams {
@@ -66,6 +79,7 @@ impl Default for SolverParams {
             warm_starting: true,
             sleep: SleepParams::default(),
             continuous: true,
+            touching_distance: 0.02,
         }
     }
 }
@@ -77,6 +91,16 @@ impl SolverParams {
     /// no caller wants; it reads as one.
     pub fn sub_step(&self, dt: f32) -> f32 {
         dt / self.sub_steps.max(1) as f32
+    }
+
+    /// [`SolverParams::touching_distance`], never negative: a NaN or a
+    /// negative one is no distance, so only an overlap touches.
+    pub fn touching_margin(&self) -> f32 {
+        if self.touching_distance.is_finite() {
+            self.touching_distance.max(0.0)
+        } else {
+            0.0
+        }
     }
 
     /// The two springs a step uses, as `(dynamic, against_immovable)`.
@@ -163,6 +187,18 @@ mod tests {
         };
 
         assert!(params.sub_step(DT) > 0.0);
+    }
+
+    #[test]
+    fn a_nonsense_touching_distance_is_no_distance() {
+        for nonsense in [f32::NAN, -1.0, f32::INFINITY] {
+            let params = SolverParams {
+                touching_distance: nonsense,
+                ..Default::default()
+            };
+            assert_eq!(params.touching_margin(), 0.0, "{nonsense}");
+        }
+        assert_eq!(SolverParams::default().touching_margin(), 0.02);
     }
 
     #[test]

@@ -11,9 +11,15 @@ pub use broken::JointBroken2D;
 /// The edge an event reports, shared with the 3D world's events.
 pub use fanalor_scene::Touch;
 
-/// A pair that started or stopped touching during a step: overlapping, or
-/// met by a speculative contact the step closed (a fast body stopped at
-/// its face — `Stepped::met`).
+/// A pair that started or stopped touching during a step.
+///
+/// A solid pair touches while it overlaps or is apart by no more than
+/// [`SolverParams::touching_distance`] — Box2D v3's rule, so a body
+/// resting a hair above the floor, or stopped at a face by a speculative
+/// contact, has not stopped touching it. A sensor pair touches while the
+/// two overlap.
+///
+/// [`SolverParams::touching_distance`]: crate::SolverParams::touching_distance
 ///
 /// `a` is always the lower entity, so a game can compare against one field or
 /// the other without worrying which side of the pair it is on.

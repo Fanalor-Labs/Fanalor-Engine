@@ -1,11 +1,12 @@
 //! Every bounce off a brick breaks it: the ball shot at the wall from
 //! along its whole width at many angles — into faces, corners and the
 //! channels beside the side walls — and each bounce off a brick checked
-//! two steps on (the game reads a step's collisions in the next fixed
-//! tick). The ball is fast enough at 60 Hz to be stopped ahead of the
-//! solve, exactly at a brick's face (d091); before such a stop was
-//! reported as touching (`fanalor_physics2d::Stepped::met`), most of
-//! those bounces broke nothing.
+//! three steps on (the step after the bounce reports the touch, as the
+//! state it begins in, and the game reads a step's collisions in the next
+//! fixed tick). The ball is fast enough at 60 Hz to be stopped ahead of
+//! the solve, exactly at a brick's face (d091); before a pair that close
+//! counted as touching (`SolverParams::touching_distance`), most of those
+//! bounces broke nothing.
 
 use breakout::{Ball, Breakout, Brick, FIRST_SCENE};
 use fanalor_assets::AssetPath;
@@ -83,7 +84,7 @@ fn shoot(from: Vec2, direction: Vec2) -> Vec<String> {
     let mut bounces: Vec<(u32, Vec<Entity>, String)> = Vec::new();
     for step in 0..120 {
         bounces.retain(|(at, bricks, what)| {
-            if step < at + 2 {
+            if step < at + 3 {
                 return true;
             }
             if bricks.iter().all(|b| s.world().get::<Brick>(*b).is_some()) {

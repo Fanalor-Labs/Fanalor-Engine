@@ -365,3 +365,61 @@ fn a_fast_bounce_off_a_face_it_never_overlaps_still_began() {
         "(speed, start, began, ended): {silent:?}"
     );
 }
+
+#[test]
+fn a_fast_landing_that_does_not_bounce_begins_once_and_never_ends() {
+    use fanalor_physics2d::Touch;
+
+    let dead = PhysicsMaterial {
+        friction: 0.6,
+        restitution: 0.0,
+    };
+    let bodies = [
+        ("circle", Collider2D::Circle { radius: 0.1 }),
+        (
+            "box",
+            Collider2D::Box {
+                half_extents: Vec2::splat(0.1),
+            },
+        ),
+    ];
+    let mut flapped = Vec::new();
+    for (name, collider) in &bodies {
+        for speed in [8.0, 15.0, 30.0] {
+            for start in 0..20 {
+                let mut world = World::new();
+                let floor = spawn_box(
+                    &mut world,
+                    Vec2::new(0.0, -0.05),
+                    Vec2::new(5.0, 0.05),
+                    None,
+                );
+                world.insert(floor, dead);
+                let body = shot(&mut world, *collider, Vec2::new(0.0, -speed));
+                world.insert(body, dead);
+                world
+                    .get_mut::<Transform2D>(body)
+                    .expect("placed")
+                    .translation = Vec2::new(0.0, 2.0 + start as f32 * 0.0137);
+                world
+                    .get_mut::<RigidBody2D>(body)
+                    .expect("a body")
+                    .gravity_scale = 1.0;
+                let mut physics = PhysicsWorld2D::new();
+                let mut touches = Vec::new();
+                for _ in 0..120 {
+                    physics.step_once(&mut world, G);
+                    touches.extend(physics.events().iter().map(|event| event.touch));
+                }
+                let landed = (translation(&world, body).y - 0.1).abs() < 0.03;
+                if !landed || touches != [Touch::Began] {
+                    flapped.push((*name, speed, start, touches));
+                }
+            }
+        }
+    }
+    assert!(
+        flapped.is_empty(),
+        "(body, speed, start, events): {flapped:?}"
+    );
+}

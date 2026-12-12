@@ -49,8 +49,28 @@ pub fn candidate_pairs(world: &World) -> Vec<(Entity, Entity)> {
     sweep(world).pairs
 }
 
+/// [`candidate_pairs`], with bounds that count as overlapping while they are
+/// up to `margin` apart: the pairs a step tests, whose shapes touch while
+/// within `SolverParams::touching_distance`.
+pub(crate) fn candidate_pairs_within(world: &World, margin: f32) -> Vec<(Entity, Entity)> {
+    sweep_within(world, margin).pairs
+}
+
 /// [`candidate_pairs`], with the number of bounds tests it took.
 pub fn sweep(world: &World) -> Sweep {
+    sweep_within(world, 0.0)
+}
+
+/// [`sweep`], every collider's bounds grown by half of `margin` so two
+/// within it of each other overlap. A negative, infinite or NaN margin is
+/// none.
+fn sweep_within(world: &World, margin: f32) -> Sweep {
+    let margin = if margin.is_finite() {
+        margin.max(0.0)
+    } else {
+        0.0
+    };
+    let grow = Vec2::splat(0.5 * margin);
     let mut candidates: Vec<Candidate> = world
         .query::<Collider2D>()
         .filter_map(|(entity, collider)| {
@@ -63,8 +83,8 @@ pub fn sweep(world: &World) -> Sweep {
             }
             Some(Candidate {
                 entity,
-                min,
-                max,
+                min: min - grow,
+                max: max + grow,
                 layers: world.get::<CollisionLayers>(entity).copied(),
                 dynamic: world
                     .get::<RigidBody2D>(entity)
