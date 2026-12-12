@@ -264,7 +264,9 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   WebGPU and WebGL2: the whole frame — shadows, the HDR sky, the
   billboard, the HUD — and in it the minimap, a top-down `Camera3D`
   drawn into a render texture the HUD shows, where the native frame
-  draws it.
+  draws it. On a touch screen (stage 171) `courtyard-touch.mjs` walks it
+  by a thumb on its stick into the first gem and tags by a finger on its
+  button, each read back from the game's log.
 
 ## Checking a web build
 
@@ -289,6 +291,7 @@ node crates/fanalor-player/web/test/sprites3d.mjs     # sprites, 2D on a 3D scre
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 node crates/fanalor-player/web/test/pointerlock.mjs   # pointer lock after a click, its release read back
 node crates/fanalor-player/web/test/courtyard.mjs     # the 3D sample's frame and minimap, on both
+node crates/fanalor-player/web/test/courtyard-touch.mjs  # the 3D sample walked into a gem and tagged by fingers
 node crates/fanalor-player/web/test/materials.mjs     # sprite materials compiled by each backend
 node crates/fanalor-player/web/test/fullscreen.mjs    # fullscreen from a tick, after a click
 node crates/fanalor-player/web/test/rebind.mjs        # rebound controls kept in localStorage
