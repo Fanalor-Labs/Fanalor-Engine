@@ -17,12 +17,16 @@ model's mesh colliders, the editor's game view is the playing game's
 screen (cursor, size and a live HUD), touch zones are rectangles a finger
 keeps for its life with a drag to look, both `cargo xtask new-game`
 templates jump and play by touch (not yet tried on a real phone), the
-courtyard plays by touch, and
-`new-game` refuses a name the workspace already uses. Some of it changes
-an API: each such entry under Changed starts with **Breaking** and says
-what to edit; scene files are unchanged (format version 2). Every stage is
-a row in the README's roadmap and a decision in `docs/decisions/`; stage
-172 played everything together before the release (decision 172).
+courtyard plays by touch, and `new-game` refuses a name the workspace
+already uses.
+
+**This patch release breaks APIs**, against the rule at the top of this
+file that before 1.0 only a minor version may: each such change is an
+entry under Changed that starts with **Breaking** and says what to edit.
+Scene files are unchanged (format version 2). Every stage is a row in the
+README's roadmap, and every stage but 168 (the editor's leftovers, small
+fixes described in its row) a decision in `docs/decisions/`; stage 172
+played everything together before the release (decision 172).
 
 ### Added
 - **The public site plays `courtyard`**, the 3D sample, alone in the page
@@ -69,6 +73,10 @@ a row in the README's roadmap and a decision in `docs/decisions/`; stage
   the open scene's unsaved changes to `<scene>.recovered.ron` beside it.
 - **`Headless::gpu()`**, the run's `GpuContext` once a screenshot made
   it.
+- **`Headless::meshes()`** and **`Headless::models()`**: the 3D meshes and
+  the glTF models a headless run has loaded — without a renderer, only
+  the models a mesh collider names; **`Models::awaits_images(path)`**
+  says whether a model's images still wait for a device (stage 166).
 - **`Net::who(peer)`** names a peer as this end's session sees it:
   `PeerId::SERVER` is "the player" alone, "the host" on a listen server,
   "the server" on a dedicated server and to a client (which cannot yet
