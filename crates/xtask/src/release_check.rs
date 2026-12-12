@@ -34,23 +34,39 @@ use repo::Repo;
 use rules::{Rules, RULES_FILE};
 use version::Version;
 
-/// Parses the arguments, checks the repository at `workspace` and prints
-/// the report; an error when an item failed.
-pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
-    let mut asked = None;
-    while let Some(arg) = args.next() {
-        match arg.as_str() {
-            "--version" => {
-                let value = args.next().ok_or("`--version` needs a value")?;
-                asked = Some(Version::parse(&value)?);
-            }
-            other => {
-                return Err(format!(
-                    "unknown option `{other}` (release-check [--version X.Y.Z])"
-                ))
+/// What the command line asked for.
+#[derive(Debug, Default, PartialEq)]
+struct Options {
+    /// `--version X.Y.Z`; the workspace's when not given.
+    version: Option<Version>,
+}
+
+impl Options {
+    /// Parses `release-check`'s arguments.
+    fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
+        let mut options = Self::default();
+        while let Some(arg) = args.next() {
+            match arg.as_str() {
+                "--version" => {
+                    let value = args.next().ok_or("`--version` needs a value")?;
+                    let version =
+                        Version::release(&value).map_err(|error| format!("--version: {error}"))?;
+                    options.version = Some(version);
+                }
+                other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
             }
         }
+        Ok(options)
     }
+}
+
+/// The command's usage, for an argument it does not take.
+const USAGE: &str = "Usage: cargo xtask release-check [--version X.Y.Z]";
+
+/// Parses the arguments, checks the repository at `workspace` and prints
+/// the report; an error when an item failed.
+pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
+    let asked = Options::parse(args)?.version;
     let repo = Repo::new(workspace);
     let rules = Rules::read(&repo)?;
     let package = cargo_version::workspace_package(&repo)?;
@@ -75,7 +91,8 @@ pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(
     if failed == 0 {
         Ok(())
     } else {
-        Err(format!("{release} is not ready: {failed} items failed"))
+        let items = if failed == 1 { "item" } else { "items" };
+        Err(format!("{release} is not ready: {failed} {items} failed"))
     }
 }
 
@@ -144,6 +161,27 @@ mod tests {
         .into_iter()
         .filter(|f| !f.pass)
         .collect()
+    }
+
+    fn options(args: &[&str]) -> Result<Options, String> {
+        Options::parse(args.iter().map(|arg| arg.to_string()))
+    }
+
+    #[test]
+    fn the_arguments_take_one_release_version() {
+        assert_eq!(options(&[]), Ok(Options::default()));
+        assert_eq!(
+            options(&["--version", "0.5.2"]).expect("parses").version,
+            Some(v("0.5.2"))
+        );
+        let unknown = options(&["--tagged"]).expect_err("unknown");
+        assert!(unknown.contains("unknown option `--tagged`"), "{unknown}");
+        let missing = options(&["--version"]).expect_err("no value");
+        assert!(missing.contains("needs a value"), "{missing}");
+        for bad in ["0.5", "release/0.5.1", "05.1.0"] {
+            let error = options(&["--version", bad]).expect_err("not X.Y.Z");
+            assert!(error.starts_with("--version: "), "{error}");
+        }
     }
 
     #[test]

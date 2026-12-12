@@ -13,7 +13,8 @@ pub struct Version {
 }
 
 impl Version {
-    /// Parses `text` whole: one or more numbers joined by single dots.
+    /// Parses `text` whole: one or more numbers joined by single dots, none
+    /// with a leading zero (semver's rule), so CSS's `0.05` is no `0.5`.
     pub fn parse(text: &str) -> Result<Self, String> {
         let parts = text
             .split('.')
@@ -21,11 +22,26 @@ impl Version {
                 if part.is_empty() || !part.bytes().all(|b| b.is_ascii_digit()) {
                     return Err(format!("`{text}` is not a version (numbers between dots)"));
                 }
+                if part.len() > 1 && part.starts_with('0') {
+                    return Err(format!("`{text}` has a number with a leading zero"));
+                }
                 part.parse::<u32>()
                     .map_err(|_| format!("`{text}` has a number too large for a version"))
             })
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self { parts })
+    }
+
+    /// Parses a release's version: exactly `X.Y.Z`, as `--version` and the
+    /// workspace's manifest must give it.
+    pub fn release(text: &str) -> Result<Self, String> {
+        let version = Self::parse(text).map_err(|error| format!("{error}; a release is X.Y.Z"))?;
+        if version.parts.len() != 3 {
+            return Err(format!(
+                "`{text}` is not a release's version: X.Y.Z, three numbers"
+            ));
+        }
+        Ok(version)
     }
 
     /// The minor line this version belongs to: `0.5` for `0.5.1`.
@@ -161,6 +177,24 @@ mod tests {
     fn a_version_is_numbers_between_single_dots() {
         for bad in ["", "0.", ".5", "0..5", "v0.5", "0.5-rc1", "99999999999.0"] {
             assert!(Version::parse(bad).is_err(), "{bad:?} parsed");
+        }
+    }
+
+    #[test]
+    fn a_leading_zero_is_no_version_so_css_is_not_a_release() {
+        assert!(Version::parse("0.05").is_err());
+        assert!(Version::parse("05.1").is_err());
+        assert!(Version::parse("0.10").is_ok());
+        // `0.06em` reads the token `0.06`, which is no version.
+        assert_eq!(token_at("0.06em"), Some("0.06"));
+        assert!(Version::parse("0.06").is_err());
+    }
+
+    #[test]
+    fn a_release_is_exactly_three_numbers() {
+        assert_eq!(Version::release("0.5.1").expect("a release"), v("0.5.1"));
+        for bad in ["5", "0.5", "05.1", "0.5.1.0", "0.05.1", "release/0.5.1"] {
+            assert!(Version::release(bad).is_err(), "{bad:?} is a release");
         }
     }
 

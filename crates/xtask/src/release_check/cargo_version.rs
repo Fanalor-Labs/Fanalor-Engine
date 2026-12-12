@@ -37,7 +37,8 @@ pub fn workspace_package(repo: &Repo) -> Result<WorkspacePackage, String> {
             .and_then(Item::as_str)
             .ok_or(format!("{MANIFEST}'s [workspace.package] has no `{name}`"))
     };
-    let version = Version::parse(field("version")?)?;
+    let version = Version::release(field("version")?)
+        .map_err(|error| format!("{MANIFEST}'s workspace version: {error}"))?;
     let repository = field("repository")?.trim_end_matches('/').to_owned();
     Ok(WorkspacePackage {
         version,
@@ -142,7 +143,7 @@ pub fn check(repo: &Repo, release: &Version) -> Vec<Finding> {
     let members = locked_members(&lock);
     let mut wrong = 0;
     for member in &members {
-        if Version::parse(&member.version).ok().as_ref() != Some(release) {
+        if member.version != release.to_string() {
             wrong += 1;
             findings.push(Finding::fail(
                 Section::Version,
@@ -236,5 +237,17 @@ version = \"0.5.0\"
         assert!(found.iter().all(|f| f.pass), "{found:#?}");
         let found = check(&repo, &Version::parse("0.6.0").expect("v"));
         assert_eq!(found.iter().filter(|f| !f.pass).count(), 3, "{found:#?}");
+    }
+
+    #[test]
+    fn a_workspace_version_that_is_not_x_y_z_is_refused() {
+        for bad in ["0.5", "05.1.0", "0.5.1.0"] {
+            let manifest = MANIFEST_TEXT.replace("\"0.5.1\"", &format!("\"{bad}\""));
+            let scratch = repo_with(&manifest, LOCK_TEXT);
+            let error = workspace_package(&Repo::new(&scratch))
+                .err()
+                .expect("refused");
+            assert!(error.contains("workspace version"), "{bad}: {error}");
+        }
     }
 }
