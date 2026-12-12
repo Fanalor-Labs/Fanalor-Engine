@@ -164,6 +164,12 @@ and mitigates by those numbers.
   mitigation (it cut the failures from 7 of 90 to 1 of 90), is dropped.
   `backtraces.sh` also looks for symbols in the PPA. When Ubuntu's own
   Mesa is 26.3 or later, the PPA goes and the version check stays.
+  The runner's apt reads `amd64v3` indexes, where a PPA publishes only
+  its `all` packages, so `mesa.sh` points the PPA's source at its
+  `amd64` index. On Mesa 26.3.2 (soak run 48979404082) the defaults
+  failed 0 of 30 and `LP_NUM_THREADS=1` 0 of 30 (no crash; the
+  screenshot still matches its reference): the spec's "0 failures in
+  30" is met without a mitigation.
 **Not yet**:
 - The witness in `fanalor-render`'s and `fanalor-core`'s headless tests:
   in CI they run before lavapipe is installed and skip, so the courtyard's
