@@ -74,6 +74,15 @@ impl Binding {
     pub fn is_motion(&self) -> bool {
         matches!(self, Self::MouseMotion { .. })
     }
+
+    /// The part of the screen a touch binding listens to; `None` for any
+    /// other.
+    pub fn touch_zone(&self) -> Option<TouchZone> {
+        match *self {
+            Self::Touch(zone, _) => Some(zone),
+            _ => None,
+        }
+    }
 }
 
 /// A gamepad button, by where it sits on a standard pad.

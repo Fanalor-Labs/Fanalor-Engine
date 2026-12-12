@@ -86,7 +86,7 @@ impl ActionMap {
                 path: path.to_path_buf(),
             });
         }
-        map.check_scales(path)?;
+        map.check_bindings(path)?;
         Ok(map)
     }
 
@@ -113,9 +113,10 @@ impl ActionMap {
     /// on every platform, the web included.
     ///
     /// A map [`from_ron`](Self::from_ron) would refuse — a motion scale
-    /// not above zero — is refused here, and nothing is written.
+    /// not above zero, a touch area off the screen — is refused here, and
+    /// nothing is written.
     pub fn save(&self, path: &Path) -> Result<(), MapError> {
-        self.check_scales(path)?;
+        self.check_bindings(path)?;
         let text = self.to_ron()?;
         crate::storage::write(path, &text).map_err(|source| MapError::Io {
             path: path.to_path_buf(),

@@ -4,6 +4,7 @@ use std::fmt;
 use std::path::PathBuf;
 
 use super::VERSION;
+use crate::input::TouchZone;
 
 /// Why a map could not be read or written.
 #[derive(Debug)]
@@ -50,6 +51,16 @@ pub enum MapError {
         /// The scale.
         scale: f32,
     },
+    /// A touch binding's zone is not a part of the screen: an `Area`
+    /// empty, or reaching past an edge.
+    BadTouchArea {
+        /// The file involved.
+        path: PathBuf,
+        /// The action it is bound to.
+        action: String,
+        /// The zone.
+        zone: TouchZone,
+    },
 }
 
 impl fmt::Display for MapError {
@@ -79,6 +90,13 @@ impl fmt::Display for MapError {
                  a number above zero",
                 path.display()
             ),
+            Self::BadTouchArea { path, action, zone } => write!(
+                f,
+                "{} binds `{action}` to the touch zone {zone:?}, which is not a part of the \
+                 screen: its width and height must be above 0, left + width and top + height \
+                 at most 100",
+                path.display()
+            ),
         }
     }
 }
@@ -92,7 +110,8 @@ impl std::error::Error for MapError {
             Self::Storage(source) => Some(source),
             Self::UnsupportedVersion { .. }
             | Self::EmptyActionName { .. }
-            | Self::BadMotionScale { .. } => None,
+            | Self::BadMotionScale { .. }
+            | Self::BadTouchArea { .. } => None,
         }
     }
 }

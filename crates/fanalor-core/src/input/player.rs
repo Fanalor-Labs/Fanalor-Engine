@@ -58,8 +58,9 @@ impl ActionMap {
     /// Keeps what this map changed from `defaults` as the player's controls,
     /// in `saves`' folder — a file natively, `localStorage` on the web. With
     /// nothing changed the file is removed, so a reset is a reset. A
-    /// motion scale not above zero is refused and nothing is written: the
-    /// file kept is one [`load_player`](Self::load_player) reads.
+    /// motion scale not above zero or a touch area off the screen is
+    /// refused and nothing is written: the file kept is one
+    /// [`load_player`](Self::load_player) reads.
     pub fn save_player(&self, defaults: &ActionMap, saves: &Saves) -> Result<(), MapError> {
         let overrides = self.overrides(defaults);
         if overrides.actions.is_empty() {
@@ -71,7 +72,7 @@ impl ActionMap {
         let path = saves
             .path_of_file(PLAYER_CONTROLS)
             .map_err(MapError::Storage)?;
-        overrides.check_scales(&path)?;
+        overrides.check_bindings(&path)?;
         saves
             .write_text(PLAYER_CONTROLS, &overrides.to_ron()?)
             .map_err(MapError::Storage)

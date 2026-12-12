@@ -7,9 +7,11 @@ use super::{ActionMap, Binding, MapError};
 
 impl ActionMap {
     /// Refuses a mouse motion binding whose scale is not finite and above
-    /// zero: what [`from_ron`](Self::from_ron) refuses, refused before it
-    /// is written too. `path` only names the file in the error.
-    pub(crate) fn check_scales(&self, path: &Path) -> Result<(), MapError> {
+    /// zero, and a touch binding whose zone is not a part of the screen
+    /// ([`TouchZone::is_valid`](crate::input::TouchZone::is_valid)): what
+    /// [`from_ron`](Self::from_ron) refuses, refused before it is written
+    /// too. `path` only names the file in the error.
+    pub(crate) fn check_bindings(&self, path: &Path) -> Result<(), MapError> {
         for (name, action) in &self.actions {
             for binding in &action.bindings {
                 if let Binding::MouseMotion { scale, .. } = *binding {
@@ -20,6 +22,13 @@ impl ActionMap {
                             scale,
                         });
                     }
+                }
+                if let Some(zone) = binding.touch_zone().filter(|zone| !zone.is_valid()) {
+                    return Err(MapError::BadTouchArea {
+                        path: path.to_path_buf(),
+                        action: name.clone(),
+                        zone,
+                    });
                 }
             }
         }
