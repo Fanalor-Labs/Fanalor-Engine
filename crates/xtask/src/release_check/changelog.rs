@@ -3,12 +3,13 @@
 //! saying so.
 
 mod breaking;
-mod date;
+
+use crate::changelog::date;
 
 use super::finding::{At, Finding, Section};
 use super::repo::Repo;
 use super::rules::Rules;
-use super::version::Version;
+use crate::version::Version;
 
 /// A `## [...]` heading: `Unreleased`, or a release's.
 #[derive(Debug)]

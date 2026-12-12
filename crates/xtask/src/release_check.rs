@@ -22,17 +22,16 @@ mod stages;
 mod stale;
 mod status;
 mod tag;
-mod version;
 
 #[cfg(test)]
 mod fixture;
 
 use std::path::Path;
 
+use crate::version::Version;
 use finding::{Finding, Section};
 use repo::Repo;
 use rules::{Rules, RULES_FILE};
-use version::Version;
 
 /// What the command line asked for.
 #[derive(Debug, Default, PartialEq)]

@@ -5,7 +5,7 @@ use fanalor_testkit::Scratch;
 
 use super::repo::Repo;
 use super::rules::Rules;
-use super::version::Version;
+use crate::version::Version;
 
 /// The fake repository's rules, in the shipped file's format.
 const RULES: &str = r#"(

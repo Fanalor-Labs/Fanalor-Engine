@@ -4,7 +4,7 @@
 
 use super::super::finding::{At, Finding, Section};
 use super::super::rules::Rules;
-use super::super::version::Version;
+use crate::version::Version;
 
 /// Words that turn a notice around: "never breaks APIs" is no notice.
 const NEGATIONS: [&str; 5] = ["never", "not", "no", "nothing", "doesn't"];

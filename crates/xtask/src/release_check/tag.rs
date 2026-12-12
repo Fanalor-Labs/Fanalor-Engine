@@ -7,7 +7,7 @@ use std::process::Command;
 
 use super::finding::{Finding, Section};
 use super::repo::Repo;
-use super::version::Version;
+use crate::version::Version;
 
 /// Where the tags are read from.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

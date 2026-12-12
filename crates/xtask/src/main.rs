@@ -6,6 +6,7 @@
 //! holds the alias.
 
 mod bench;
+mod changelog;
 mod dist;
 mod files;
 mod guide;
@@ -17,6 +18,7 @@ mod packaging;
 mod profile;
 mod release_check;
 mod server;
+mod version;
 mod web;
 mod web_size;
 
