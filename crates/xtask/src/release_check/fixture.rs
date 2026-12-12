@@ -92,13 +92,14 @@ subsystem.
 const FILES: &[(&str, &str)] = &[
     (
         "Cargo.toml",
-        "[workspace]\nmembers = []\n\n[workspace.package]\nversion = \"0.5.1\"\n\
+        "[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.package]\nversion = \"0.5.1\"\n\
          repository = \"https://example.com/engine\"\n",
     ),
     (
         "Cargo.lock",
         "version = 4\n\n[[package]]\nname = \"core\"\nversion = \"0.5.1\"\n",
     ),
+    ("crates/core/Cargo.toml", "[package]\nname = \"core\"\n"),
     ("CHANGELOG.md", CHANGELOG),
     ("README.md", README),
     (

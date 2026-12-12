@@ -1,5 +1,7 @@
 //! The workspace's version in the root manifest, and every workspace
-//! package in `Cargo.lock` at it.
+//! member in `Cargo.lock` at it.
+
+mod members;
 
 use toml_edit::{DocumentMut, Item};
 
@@ -140,9 +142,32 @@ pub fn check(repo: &Repo, release: &Version) -> Vec<Finding> {
             return findings;
         }
     };
-    let members = locked_members(&lock);
+    let names = match members::names(repo, MANIFEST) {
+        Ok(names) => names,
+        Err(error) => {
+            findings.push(Finding::fail(Section::Version, None, error));
+            return findings;
+        }
+    };
+    // Only the members: a path dependency outside the workspace (a
+    // patched crate) has no source either, and keeps its own version.
+    let locked: Vec<LockedMember> = locked_members(&lock)
+        .into_iter()
+        .filter(|entry| names.contains(&entry.name))
+        .collect();
     let mut wrong = 0;
-    for member in &members {
+    for name in names
+        .iter()
+        .filter(|name| !locked.iter().any(|e| &e.name == *name))
+    {
+        wrong += 1;
+        findings.push(Finding::fail(
+            Section::Version,
+            Some(At::file(LOCK)),
+            format!("member {name} is not in the lockfile: run `cargo update --workspace`"),
+        ));
+    }
+    for member in &locked {
         if member.version != release.to_string() {
             wrong += 1;
             findings.push(Finding::fail(
@@ -155,19 +180,19 @@ pub fn check(repo: &Repo, release: &Version) -> Vec<Finding> {
             ));
         }
     }
-    if members.is_empty() {
+    if names.is_empty() {
         findings.push(Finding::fail(
             Section::Version,
-            Some(At::file(LOCK)),
-            "no workspace package in the lockfile",
+            Some(At::file(MANIFEST)),
+            "no workspace member found from [workspace] members",
         ));
     } else if wrong == 0 {
         findings.push(Finding::pass(
             Section::Version,
             Some(At::file(LOCK)),
             format!(
-                "all {} workspace packages are locked at {release}",
-                members.len()
+                "all {} workspace members are locked at {release}",
+                locked.len()
             ),
         ));
     }
@@ -196,23 +221,36 @@ dependencies = [
 [[package]]
 name = \"xtask\"
 version = \"0.5.0\"
+
+[[package]]
+name = \"patched\"
+version = \"2.0.0\"
 ";
 
     fn repo_with(manifest: &str, lock: &str) -> fanalor_testkit::Scratch {
         let scratch = fanalor_testkit::Scratch::new("fanalor-xtask-release-version");
         std::fs::write(scratch.join(MANIFEST), manifest).expect("manifest");
         std::fs::write(scratch.join(LOCK), lock).expect("lock");
+        for (dir, name) in [("crates/core", "fanalor-core"), ("crates/xtask", "xtask")] {
+            std::fs::create_dir_all(scratch.join(dir)).expect("dir");
+            std::fs::write(
+                scratch.join(dir).join("Cargo.toml"),
+                format!("[package]\nname = \"{name}\"\n"),
+            )
+            .expect("member");
+        }
         scratch
     }
 
-    const MANIFEST_TEXT: &str = "\u{feff}[workspace]\nmembers = []\n\n[workspace.package]\n\
+    const MANIFEST_TEXT: &str =
+        "\u{feff}[workspace]\nmembers = [\"crates/*\"]\n\n[workspace.package]\n\
         version = \"0.5.1\"\nrepository = \"https://example.com/engine/\"\n";
 
     #[test]
     fn the_lock_s_members_are_its_packages_without_a_source() {
         let members = locked_members(LOCK_TEXT);
         let names: Vec<&str> = members.iter().map(|m| m.name.as_str()).collect();
-        assert_eq!(names, ["fanalor-core", "xtask"]);
+        assert_eq!(names, ["fanalor-core", "xtask", "patched"]);
         assert_eq!(members[1].line, 17);
     }
 
@@ -225,7 +263,7 @@ version = \"0.5.0\"
         assert_eq!(package.line, 5);
         let found = check(&repo, &Version::parse("0.5.1").expect("v"));
         let failed: Vec<&Finding> = found.iter().filter(|f| !f.pass).collect();
-        assert_eq!(failed.len(), 1, "{found:#?}");
+        assert_eq!(failed.len(), 1, "patched is no member: {found:#?}");
         assert_eq!(failed[0].at, Some(At::line(LOCK, 17)));
     }
 
@@ -249,5 +287,21 @@ version = \"0.5.0\"
                 .expect("refused");
             assert!(error.contains("workspace version"), "{bad}: {error}");
         }
+    }
+
+    #[test]
+    fn a_member_missing_from_the_lock_fails_and_so_do_no_members() {
+        let lock = LOCK_TEXT.replace("name = \"xtask\"", "name = \"renamed\"");
+        let scratch = repo_with(MANIFEST_TEXT, &lock);
+        let found = check(&Repo::new(&scratch), &Version::parse("0.5.1").expect("v"));
+        assert!(found
+            .iter()
+            .any(|f| !f.pass && f.message.starts_with("member xtask")));
+        let manifest = MANIFEST_TEXT.replace("[\"crates/*\"]", "[]");
+        let scratch = repo_with(&manifest, LOCK_TEXT);
+        let found = check(&Repo::new(&scratch), &Version::parse("0.5.1").expect("v"));
+        assert!(found
+            .iter()
+            .any(|f| !f.pass && f.message.starts_with("no workspace member")));
     }
 }

@@ -77,9 +77,8 @@ mod tests {
     #[test]
     fn an_unclosed_passage_runs_to_the_end() {
         let text = "<style> 0.5";
-        assert_eq!(
-            ranges(text, &[&passage("<style", "</style>")]),
-            [0..text.len()]
-        );
+        let found = ranges(text, &[&passage("<style", "</style>")]);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0], 0..text.len());
     }
 }
