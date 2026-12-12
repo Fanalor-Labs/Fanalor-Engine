@@ -23,6 +23,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use common::{call, launch_on, project_with, wait_for, Editor};
 use fanalor_bridge::{BridgeClient, Command};
+use fanalor_scene::{Sprite2D, UiButton};
 use fanalor_testkit::Scratch;
 
 const SAVE: &str = "Save button";
@@ -107,7 +108,7 @@ fn save_colour(client: &mut BridgeClient) -> [f32; 3] {
         .expect("entities")
         .iter()
         .find(|e| e["name"] == SAVE)
-        .and_then(|e| e["components"]["Sprite2D"].as_str())
+        .and_then(|e| e["components"][Sprite2D::NAME].as_str())
         .unwrap_or_else(|| panic!("the Save button has a Sprite2D: {read}"))
         .to_owned();
     let start = sprite.find("color:(").expect("a colour") + "color:(".len();
@@ -217,14 +218,14 @@ fn the_save_button_rests_while_editing_and_hovers_under_the_pointer_in_play() {
         &mut client,
         Command::ComponentRemove {
             entity: SAVE.to_owned(),
-            component: "UiButton".to_owned(),
+            component: UiButton::NAME.to_owned(),
         },
     );
     call(
         &mut client,
         Command::ComponentSet {
             entity: SAVE.to_owned(),
-            component: "Sprite2D".to_owned(),
+            component: Sprite2D::NAME.to_owned(),
             ron: format!(
                 "(color:({},{},{},1.0),sort_order:0,texture:None,atlas:None,frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None)",
                 NORMAL[0], NORMAL[1], NORMAL[2]
