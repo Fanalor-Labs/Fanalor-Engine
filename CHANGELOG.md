@@ -26,6 +26,10 @@ break the API.
   yet. Its rules are data (`docs/release-check.ron`); CI runs it on pull
   requests from `release/*` branches.
 
+### Fixed
+- Every site page's footer, in English and Spanish, says "Fanalor Engine
+  0.5.1", not 0.5 (22 pages).
+
 ## [0.5.1] — 2026-12-12
 
 0.5.1 pays the debt 0.5.0 left, stage by stage (164–172), with no new
