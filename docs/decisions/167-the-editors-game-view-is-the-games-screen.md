@@ -16,22 +16,33 @@ Save and Fullscreen did nothing. While editing, a button drew its white
   the editor names it every frame it plays
   (`UiFrame::give_game_screen`, renamed from `give_game_pointer`, which
   already named the same rect, layer and scale for the buttons and the
-  wheel), and until its next frame core reads it as the screen
-  (`app/game_screen.rs`, `GameArea`). The editor says where; core decides
-  what the game sees. Nothing in core knows about play, pause or views
-  (d030): no area given is the editor's way of saying "not the game's".
+  wheel), and through the next frame's events and update core reads it
+  as the screen (`app/game_screen.rs`, `GameArea`); the update forgets it
+  (`GamePointer::forget`), so a frame whose UI is not drawn — its draw
+  skipped, the device lost — leaves no stale screen. The editor says
+  where; core decides what the game sees. Nothing in core knows about
+  play, pause or views (d030): no area given is the editor's way of
+  saying "not the game's".
 - **The mapping**: the cursor's window pixels into egui's points, less the
   view's corner, times pixels-per-point into the pixels of the target the
   view shows; the screen's size is the view's points at that scale, whole
-  pixels down, as the viewport sizes its target. Off the view — outside
+  pixels down, as the viewport sizes its target, and a view under a whole
+  pixel either way is no screen. The view's right and bottom edges are
+  the next panel's first pixels, not the view's (egui's `Rect::contains`
+  takes them in), so the screen is 0..w × 0..h. Off the view — outside
   it, out of the window, or over a menu, popup or window egui draws above
   it (its topmost layer under the cursor, the test 162 used for clicks) —
   the cursor is on no point of the screen and reads `CURSOR_OUTSIDE`,
   (−1, −1): negative, so a hit test finds nothing and a game can tell.
   Coming back on is not movement (`Input::on_cursor_outside` forgets the
-  last position), and a view moved or resized under a still cursor, or
-  Play starting under it, places it without movement
-  (`Input::place_cursor`, at the frame's start in `set_game_screen`).
+  last position). The cursor is read on one screen at a time: before each
+  move, and at the frame's start (`set_game_screen`), it is placed on this
+  frame's screen without movement (`place_game_cursor`,
+  `Input::place_cursor`), so a view that appeared, moved or resized under
+  a still cursor — Play starting under it — counts only the cursor's own
+  move, never the jump from another screen's pixels. An editor that shows
+  no game view gives the game no screen, and its cursor is on no point:
+  `CURSOR_OUTSIDE`, not the editor window's pixels.
 - **The cursor reaches the game though egui holds the pointer.** While an
   area is given, every `CursorMoved` and `CursorLeft` is the game's, read
   on the screen (`app/game_input.rs`, which now holds the whole routing of
@@ -47,9 +58,12 @@ Save and Fullscreen did nothing. While editing, a button drew its white
   out on the screen in points at the scale the HUD is drawn at there (the
   window's scale factor, as `redraw_with_ui` draws it), so a press and a
   release over a button on the game view click it once. With a UI and no
-  area — editing, paused, the scene view — the controls are left as they
-  are: an authored HUD is selected by a click, not pressed, and a paused
-  game keeps its faces. A cursor off the view is no pointer
+  area — editing, paused, the scene view — the controls sit the frame out
+  (`UiControls::idle`): an authored HUD is selected by a click, not
+  pressed; the last view frame's click is not read again by a game still
+  ticking on the scene view; a press is let go of, so a slider held into
+  a pause does not follow the cursor after it; a paused game keeps its
+  faces and its focus. A cursor off the view is no pointer
   (`Pointer::position` `None`), so a slider dragged off the view holds.
   The IME stays egui's in the editor.
 - **A button no update faced draws its face at rest.** `UiControls`
@@ -95,19 +109,30 @@ Rejected:
 
 - `app/game_screen.rs` (core): the view at 100..500 × 25..300 points at
   2 px/pt maps window (500, 300) px to (300, 250) of an 800 × 550 screen,
-  (200, 50) to (0, 0); four points off each side are `None`; an empty or
-  NaN view is no screen and a broken scale is one.
+  (200, 50) to (0, 0) and (999, 599) to (799, 549); the right and bottom
+  edges, and four points off each side, are `None`; an empty, NaN or
+  sub-pixel view is no screen and a broken scale is one.
 - `app/game_input/tests.rs` (core), through the loop's own paths with
   every pointer event reported taken by egui: the tick reads cursor
   (300, 250) and screen (800, 550); with a button held the move to
   (520, 340) px reads (320, 290); off each side it reads `CURSOR_OUTSIDE`,
   and coming back is no movement; a view moved 10 points under a still
-  cursor reads (280, 250) with no movement; standalone the window's pixels
-  are the cursor's. A HUD button under the cursor on the view is hovered
+  cursor reads (280, 250) with no movement; a view appearing under a
+  cursor at rest, then a 20-pixel move, counts 20 pixels, not the jump
+  from window pixels; the scene view while playing reads
+  `CURSOR_OUTSIDE` with no movement, and back on the view a move is only
+  its own; an `update` forgets the view it read; standalone the window's
+  pixels are the cursor's. `game_input/tests/hud.rs`: a HUD button under
+  the cursor on the view is hovered
   (its `Sprite2D` the `hovered` colour) and a press and a release click it
   exactly once over 8 frames; editing — a UI, no view given, not
   simulating, the press let through to the input — 0 clicks and the
-  `Sprite2D` unchanged over 10 frames.
+  `Sprite2D` unchanged over 10 frames; a click on the view's last frame
+  is counted once over the 5 frames after it with no view; a slider
+  pressed, paused and let go of keeps its value when play resumes; at 2
+  pixels a point the HUD is laid out in points and clicked.
+- `ui/controls/tests.rs` (scene): `idle` ends a click, unhovers and lets
+  go, keeping the focus and the faces written.
 - `ui/mesh/tests.rs` (scene): an unfaced button draws `normal` with its
   white sprite unwritten, `hovered` once an update wrote it, and a
   toggle's tint over `normal` at rest.
@@ -128,10 +153,9 @@ Rejected:
 
 - **Touch on the game view**: a finger is still read in the window's
   pixels in the editor; the controls' pointer prefers a finger.
-- **Paused, or on the scene view**, no screen is given, so the game's
-  input falls back to the window: the cursor in the window's pixels when
-  egui lets the move through, the screen the window's size. Nothing of
-  the game runs on it until play resumes on the game view, which places
-  the cursor again.
+- **Paused, or on the scene view**, the game has no screen, but
+  `Input::screen` still answers one: the editor window's size, as before
+  this stage. The cursor is on no point, so nothing is hit; a game
+  dividing the screen by size (touch zones) reads the window's.
 - **A game's saves in the editor** go to the editor's folder
   (`Fanalor Editor/saves`), not the game's.

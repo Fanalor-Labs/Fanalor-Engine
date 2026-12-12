@@ -64,6 +64,9 @@ break the API.
   screen.
 - **`UiControls::wrote_face(button)`**: whether the controls' last update
   wrote the button's face.
+- **`UiControls::idle()`** ends a frame the controls do not run: no
+  click, change, submit or cancel, nothing hovered or held; faces, focus,
+  an open list and the theme are kept.
 
 ### Changed
 - **Breaking, `fanalor-render`:** constructors that made a buffer with
@@ -133,7 +136,11 @@ break the API.
   was held, and the HUD's buttons, toggles and sliders never ran: the
   platformer's Save and Fullscreen did nothing. On the game view the
   cursor is in the view's pixels, the screen is the view, and the
-  controls run on it (decision 167).
+  controls run on it (decision 167). Off it, and in an editor showing no
+  game view, the cursor reads `CURSOR_OUTSIDE`; a view appearing or moving
+  under the cursor is no movement; with no view the controls sit the
+  frame out, so a click is not read again and a slider is not held over a
+  pause.
 - **An authored HUD shows its rest colours while editing**: a button no
   update has faced draws its `Normal` face, not its bare white sprite;
   the component is not written.
