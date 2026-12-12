@@ -60,7 +60,13 @@ fn a_sprite_fills_its_rect_in_physical_pixels() {
     world.insert(panel, Sprite2D::default());
 
     let layout = UiLayout::from_world(&world, SCREEN);
-    let batch = mesh::batch(&world, Sheets::default(), &layout, 2.0);
+    let batch = mesh::batch(
+        &world,
+        Sheets::default(),
+        &layout,
+        2.0,
+        &UiControls::default(),
+    );
 
     assert_eq!(batch.sprite_count(), 1);
     assert_eq!(extent(&batch), (Vec2::splat(20.0), Vec2::new(220.0, 120.0)));
@@ -107,7 +113,7 @@ fn text_sits_inside_its_rect_below_the_top() {
     ready(&mut world, &mut fonts, 1.0);
 
     let layout = UiLayout::from_world(&world, SCREEN);
-    let batch = mesh::batch(&world, sheets(&fonts), &layout, 1.0);
+    let batch = mesh::batch(&world, sheets(&fonts), &layout, 1.0, &UiControls::default());
     let (min, max) = extent(&batch);
 
     assert!(batch.sprite_count() >= 6, "one quad per inked glyph");
@@ -142,7 +148,13 @@ fn right_aligned_text_ends_at_the_right_edge() {
     ready(&mut world, &mut fonts, 1.0);
 
     let layout = UiLayout::from_world(&world, SCREEN);
-    let (_, max) = extent(&mesh::batch(&world, sheets(&fonts), &layout, 1.0));
+    let (_, max) = extent(&mesh::batch(
+        &world,
+        sheets(&fonts),
+        &layout,
+        1.0,
+        &UiControls::default(),
+    ));
     assert!(max.x <= 784.0 && max.x > 770.0, "{max}");
 }
 
@@ -213,7 +225,7 @@ fn a_childs_sprite_draws_over_its_panels_and_text_over_its_own_sprite() {
     ready(&mut world, &mut fonts, 1.0);
 
     let layout = UiLayout::from_world(&world, SCREEN);
-    let batch = mesh::batch(&world, sheets(&fonts), &layout, 1.0);
+    let batch = mesh::batch(&world, sheets(&fonts), &layout, 1.0, &UiControls::default());
 
     let textures: Vec<_> = batch.ranges.iter().map(|r| r.texture).collect();
     assert_eq!(textures, vec![None, Some(Handle::forge(7, 0))]);

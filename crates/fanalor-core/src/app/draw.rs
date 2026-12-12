@@ -131,6 +131,7 @@ impl App {
                 material_bank: &mut self.material_bank,
                 pool: &mut self.camera_pool,
                 elapsed: self.elapsed,
+                controls: &self.ui_controls,
             },
             world3d: &mut self.world3d,
             root: &root,
@@ -182,6 +183,7 @@ impl App {
                 material_bank: &mut self.material_bank,
                 elapsed: self.elapsed,
                 scale,
+                controls: &self.ui_controls,
             }
             .into_targets(target, graded);
         }

@@ -339,7 +339,7 @@ fn the_menu_draws_sliced_and_shows_each_buttons_state() {
 
     let ui_layout = UiLayout::from_world(&world, SCREEN);
     let sheets = Sheets::new(&atlases, &textures).with_fonts(&fonts);
-    let batch = ui::mesh::batch(&world, sheets, &ui_layout, 1.0);
+    let batch = ui::mesh::batch(&world, sheets, &ui_layout, 1.0, &buttons);
     // Four sliced faces of nine pieces, and the letters of four labels.
     assert!(
         batch.sprite_count() > 4 * 9 + 20,

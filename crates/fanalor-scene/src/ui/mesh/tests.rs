@@ -1,5 +1,5 @@
 //! A text field as drawn: its caret, its selection, its text scrolled and
-//! cut to its box, its placeholder.
+//! cut to its box, its placeholder — and a button's face.
 
 use fanalor_assets::{Fonts, Handle, DEFAULT_FONT};
 use fanalor_ecs::{Entity, World};
@@ -9,8 +9,9 @@ use fanalor_testkit::{copy_bundled_font, scratch_root};
 use crate::batch::SpriteBatch;
 use crate::sprite::sheets::Sheets;
 use crate::text::{prepare, resolve_fonts};
-use crate::ui::{mesh, UiControls, UiInput, UiLayout, UiRect, UiTextField};
-use crate::{SceneId, Text};
+use crate::ui::toggle::UiToggle;
+use crate::ui::{mesh, Pointer, UiButton, UiControls, UiInput, UiLayout, UiRect, UiTextField};
+use crate::{SceneId, Sprite2D, Text};
 
 const SCREEN: Vec2 = Vec2::new(800.0, 600.0);
 
@@ -53,7 +54,7 @@ fn drawn(world: &mut World, fonts: &mut Fonts, focus: Option<Entity>) -> SpriteB
         ..Sheets::default()
     };
     let layout = UiLayout::from_world(world, SCREEN);
-    mesh::batch(world, sheets, &layout, 1.0)
+    mesh::batch(world, sheets, &layout, 1.0, &controls)
 }
 
 /// The quads drawn untextured — the caret and the selection — as
@@ -162,4 +163,54 @@ fn the_placeholder_is_fainter() {
     let batch = drawn(&mut world, &mut fonts, None);
     assert_eq!(batch.sprite_count(), 4);
     assert!(batch.quad_vertices().iter().all(|v| v.color[3] == 0.5));
+}
+
+/// A button's colour as the batch draws it: its one quad's.
+fn drawn_colour(world: &World, controls: &UiControls) -> [f32; 4] {
+    let layout = UiLayout::from_world(world, SCREEN);
+    let batch = mesh::batch(world, Sheets::default(), &layout, 1.0, controls);
+    assert_eq!(batch.sprite_count(), 1);
+    batch.quad_vertices()[0].color
+}
+
+#[test]
+fn a_button_no_update_faced_draws_its_rest_face_and_keeps_its_sprite() {
+    let mut world = World::new();
+    let button = world.spawn();
+    world.insert(
+        button,
+        UiRect::pinned(Vec2::ZERO, Vec2::splat(10.0), Vec2::new(100.0, 40.0)),
+    );
+    world.insert(button, Sprite2D::new([1.0; 4]));
+    let face = UiButton::default();
+    world.insert(button, face);
+
+    // Being authored: no update has run, the sprite is white.
+    let authored = UiControls::default();
+    assert!(!authored.wrote_face(button));
+    assert_eq!(drawn_colour(&world, &authored), face.normal);
+    assert_eq!(
+        world.get::<Sprite2D>(button).map(|s| s.color),
+        Some([1.0; 4]),
+        "drawn at rest, not written"
+    );
+
+    // Played: the pointer over it, the face the update wrote is drawn.
+    let mut playing = UiControls::default();
+    let layout = UiLayout::from_world(&world, SCREEN);
+    let over = UiInput {
+        pointer: Pointer {
+            position: Some(Vec2::new(50.0, 30.0)),
+            ..Pointer::default()
+        },
+        ..UiInput::default()
+    };
+    playing.update(&mut world, &layout, None, &over);
+    assert!(playing.wrote_face(button));
+    assert_eq!(drawn_colour(&world, &playing), face.hovered);
+
+    // A toggle at rest wears its tint over the rest colour.
+    world.insert(button, UiToggle::default());
+    let tinted = UiToggle::default().tinted(face.normal);
+    assert_eq!(drawn_colour(&world, &authored), tinted);
 }

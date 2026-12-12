@@ -38,7 +38,13 @@ fn the_hud_lands_in_pixels_over_a_world_it_does_not_clear() {
     let scale = 2.0;
     let world_batch = SpriteBatch::from_world(&world, Sheets::default());
     let layout = UiLayout::from_world(&world, Vec2::splat(SIZE as f32) / scale);
-    let hud = ui::mesh::batch(&world, Sheets::default(), &layout, scale);
+    let hud = ui::mesh::batch(
+        &world,
+        Sheets::default(),
+        &layout,
+        scale,
+        &ui::UiControls::default(),
+    );
     assert_eq!(
         world_batch.sprite_count(),
         1,

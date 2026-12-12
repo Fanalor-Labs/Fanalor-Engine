@@ -123,7 +123,7 @@ impl FrameDraw<'_> {
             Plan::Composite => draw.draw_frame(world3d, &frame.shots, size),
         };
         let hud = shots::hud(
-            draw.world,
+            (draw.world, draw.controls),
             draw.atlases,
             draw.textures,
             draw.fonts,

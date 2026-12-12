@@ -54,4 +54,12 @@ impl UiControls {
     pub fn cancelled(&self) -> bool {
         self.cancelled
     }
+
+    /// Whether the last update wrote `button`'s face into its sprite. One
+    /// it has not — no update ran since it was made, as while a HUD is
+    /// authored in the editor — draws its face at rest, its sprite left as
+    /// it is.
+    pub fn wrote_face(&self, button: Entity) -> bool {
+        self.faced.contains(&button)
+    }
 }

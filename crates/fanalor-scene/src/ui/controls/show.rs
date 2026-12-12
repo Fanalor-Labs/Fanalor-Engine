@@ -17,9 +17,10 @@ use crate::ui::{UiDropdown, UiRect};
 impl UiControls {
     /// What every control shows after this frame: buttons' faces, sliders'
     /// parts, fields' text, dropdowns' choices.
-    pub(super) fn show(&self, world: &mut World, layout: &UiLayout, fonts: Option<&Fonts>) {
+    pub(super) fn show(&mut self, world: &mut World, layout: &UiLayout, fonts: Option<&Fonts>) {
         let buttons: Vec<(Entity, UiButton)> =
             world.query::<UiButton>().map(|(e, b)| (e, *b)).collect();
+        self.faced.clear();
         for (entity, button) in buttons {
             let state = if self.pressed == Some(entity) {
                 State::Pressed
@@ -34,6 +35,7 @@ impl UiControls {
             let toggle = world.get::<UiToggle>(entity).copied();
             if let Some(sprite) = world.get_mut::<Sprite2D>(entity) {
                 button.show(state, toggle.as_ref(), sprite);
+                self.faced.insert(entity);
             }
         }
 

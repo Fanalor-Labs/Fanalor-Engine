@@ -96,6 +96,11 @@ pub struct UiControls {
     theme: Option<Arc<UiTheme>>,
     /// The elements the theme has been written into.
     styled: HashSet<Entity>,
+    /// The buttons whose face the last update wrote into their sprite:
+    /// one not among them draws its face at rest ([`mesh::batch`]).
+    ///
+    /// [`mesh::batch`]: super::mesh::batch
+    faced: HashSet<Entity>,
 }
 
 impl UiControls {
