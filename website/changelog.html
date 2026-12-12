@@ -67,7 +67,7 @@
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.1">0.5.1</a> — 2026-12-12</h2>
           <p>Pays the debt 0.5.0 left, with no new subsystem. A few APIs change; the changelog marks each one and says what to edit. Scene files are unchanged.</p>
           <ul>
-            <li><strong>Reliable CI.</strong> CI’s software GPU is Mesa 26.3, which fixes the driver fault behind its crashes and corrupted frames. A readback that fails is an error, not a black picture, and a failed GPU test leaves its screenshots and log behind. The web build has a size budget.</li>
+            <li><strong>Reliable CI.</strong> CI’s software GPU is Mesa 26.3, which fixes the driver fault behind its crashes, and probably its corrupted frames. A readback that fails is an error, not a black picture, and a failed GPU test leaves its screenshots and log behind. The web build has a size budget.</li>
             <li><strong>A lost GPU.</strong> When the GPU device is lost, the engine stops drawing and says so, natively and in the browser, instead of panicking. The game keeps running.</li>
             <li><strong>Headless servers.</strong> A server with no GPU builds a model’s mesh colliders.</li>
             <li><strong>Editor.</strong> The game view is the playing game’s screen: its cursor, its size and a HUD that answers clicks. Buttons show their rest colours while editing, and the Scene menu spawns 3D too.</li>
