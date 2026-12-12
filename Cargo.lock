@@ -1100,6 +1100,7 @@ dependencies = [
  "log",
  "serde",
  "symphonia",
+ "web-sys",
 ]
 
 [[package]]

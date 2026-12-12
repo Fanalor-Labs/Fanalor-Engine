@@ -20,6 +20,8 @@ serde.workspace = true
 # silent host on wasm.
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 cpal = { workspace = true, features = ["wasm-bindgen"] }
+# The stream's `AudioContext` state: whether the page's gesture started it.
+web-sys = { workspace = true, features = ["AudioContext", "BaseAudioContext", "AudioContextState"] }
 
 [dev-dependencies]
 fanalor-testkit.workspace = true

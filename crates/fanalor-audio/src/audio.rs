@@ -158,12 +158,19 @@ impl Audio {
     }
 
     /// Starts output the platform held back until the user interacted — a
-    /// browser does, until the first key, click or touch. A no-op without a
+    /// browser does, until a key, a click or a touch's lift activates the
+    /// page; asked outside one, it is refused quietly. A no-op without a
     /// device, and natively, where the stream is already playing.
     pub fn resume(&self) {
         if let Some(output) = &self.output {
             output.resume();
         }
+    }
+
+    /// Whether the device is playing: `false` while a browser holds it back
+    /// for a user gesture ([`resume`](Self::resume)), and with no device.
+    pub fn is_running(&self) -> bool {
+        self.output.as_ref().is_some_and(Output::is_running)
     }
 
     /// Whether anything can actually be heard.
