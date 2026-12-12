@@ -26,9 +26,8 @@ type ElementKey = (i32, u32, u32, u8);
 
 /// What one screen-space element draws.
 enum Element<'a> {
-    /// With the 9-slice it is drawn as, if it has one; a button's at rest
-    /// is a copy.
-    Sprite(Cow<'a, Sprite2D>, Option<&'a UiSlice>),
+    /// With the 9-slice it is drawn as, if it has one.
+    Sprite(&'a Sprite2D, Option<&'a UiSlice>),
     Text(&'a Text),
 }
 
@@ -58,7 +57,7 @@ pub fn batch(
             elements.push((
                 (order, depth, index, 0),
                 entity,
-                Element::Sprite(face(world, entity, sprite, controls), slice),
+                Element::Sprite(sprite, slice),
             ));
         }
         if let Some(text) = world.get::<Text>(entity) {
@@ -85,7 +84,8 @@ pub fn batch(
         };
         match element {
             Element::Sprite(sprite, slice) => {
-                push_sprite(target, rect, &sprite, slice, sheets, scale)
+                let sprite = face(world, entity, sprite, controls);
+                push_sprite(target, rect, &sprite, slice, sheets, scale);
             }
             Element::Text(text) => match world.get::<super::UiTextField>(entity) {
                 Some(field) => field::push(target, rect, text, field, sheets, scale),
