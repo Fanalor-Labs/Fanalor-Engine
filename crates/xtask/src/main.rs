@@ -143,11 +143,16 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     let name = name.ok_or(format!("new-game needs a name\n\n{USAGE}"))?;
     let names = new_game::Names::new(&name, title.as_deref())?;
     let workspace = workspace_root();
+    new_game::free_folder(&workspace, &names)?;
     // Read before anything is written: a name the workspace uses breaks it.
     let taken = new_game::Taken::read(&workspace)?;
+    for warning in taken.warnings() {
+        eprintln!("warning: {warning}");
+    }
     let dir = new_game::create(&workspace, &names, dimension, &taken)?;
     // Best effort: a template filled in with a long name may want rewrapping.
-    let _ = std::process::Command::new("cargo")
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let _ = std::process::Command::new(cargo)
         .args(["fmt", "--package", &names.package])
         .current_dir(&dir)
         .status();

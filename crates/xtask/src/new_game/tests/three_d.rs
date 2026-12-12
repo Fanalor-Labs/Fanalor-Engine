@@ -12,7 +12,7 @@ fn the_3d_input_map_is_the_engine_s_with_look_actions() {
     .expect("the engine's map reads");
     let root = scratch_workspace();
     let names = Names::new("deep", None).expect("a name");
-    let dir = create(&root, &names, Dimension::D3, &Taken::template()).expect("made");
+    let dir = create(&root, &names, Dimension::D3, &Taken::always()).expect("made");
     let path = dir.join("assets/default.input.ron");
     let deep = ActionMap::from_ron(&read(&dir, "assets/default.input.ron"), &path)
         .expect("the 3D map reads");
@@ -117,7 +117,7 @@ fn a_3d_game_draws_bodies_between_steps_and_opens_in_the_3d_view() {
 
     let root = scratch_workspace();
     let names = Names::new("deep", None).expect("a name");
-    let dir = create(&root, &names, Dimension::D3, &Taken::template()).expect("made");
+    let dir = create(&root, &names, Dimension::D3, &Taken::always()).expect("made");
     let render = fanalor_core::parse_render_settings(&read(&dir, "assets/default.render.ron"))
         .expect("the engine reads the render settings");
     assert!(render.physics_interpolation);

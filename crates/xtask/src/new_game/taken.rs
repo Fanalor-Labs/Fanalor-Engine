@@ -1,30 +1,52 @@
-//! The names a new game cannot take: those the workspace already uses.
+//! The names a new game cannot take: those the workspace already uses, and
+//! those cargo or Windows forbid.
 //!
 //! A game is a package of this workspace (`games/*` is a member glob), so
-//! its name is the package's, its library's (`my_game`) and its binary's
-//! (`my-game`). Cargo refuses every command in a workspace where two
-//! packages share a name; two binaries of one name are written to one
-//! file, one over the other; and a game named after a dependency its
-//! binary also links (`log`) has two crates of one name there and does
-//! not build (E0464), nor can `cargo -p log` tell the two packages apart.
-//! So a name is refused if a member package, library or binary uses it
-//! (read from `cargo metadata`), or a dependency the template's
-//! `Cargo.toml` gives every game (`log`, `serde`, the engine's crates).
+//! its name is the package's, its library's (`my_game`), its binary's
+//! (`my-game`) and its folder's (`games/my-game`), and some names break
+//! more than the game:
 //!
-//! Names are compared as cargo and Rust fold them: a library's name is its
-//! package's with `-` as `_`, and a package `my_game` would be a library
-//! `my_game` as `my-game`'s is, so `-` and `_` are one character here.
+//! - two packages of one name: cargo refuses every command in the
+//!   workspace;
+//! - a binary another package has: both are written to one file, one over
+//!   the other (cargo warns it "may become a hard error");
+//! - a game named after a dependency its binary also links (`log`): two
+//!   crates of one name there, and it does not build (E0464);
+//! - any package the workspace depends on (`glam`): `cargo run -p glam`,
+//!   the next step the task prints, cannot tell the two apart;
+//! - a binary called after cargo's build directories (`deps`): cargo
+//!   refuses the manifest, and with it every command in the workspace;
+//! - a Windows device name (`con`): no folder or file of that name can be
+//!   made there.
+//!
+//! So a name is refused if a member package, library or binary uses it
+//! (`cargo metadata`), a package in `Cargo.lock`, a dependency the
+//! template's `Cargo.toml` gives every game ([`manifest`]), or a name cargo
+//! or Windows forbids ([`forbidden`]).
+//!
+//! Names are compared as cargo and Rust fold them: lowercase, `-` as `_`.
+//! A library's name is its package's with `_`, so a package `my_game`
+//! would be a library `my_game` as `my-game`'s is; and a binary's debug
+//! file on Windows is named with `_` too (`my_game.pdb` for `my-game`), so
+//! two binaries apart only by `-` and `_` collide there.
 
-use std::collections::BTreeMap;
+mod forbidden;
+pub(super) mod manifest;
+
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use serde::Deserialize;
 
-/// What uses each name the workspace and the template take, by the name
-/// folded ([`fold`]).
+/// What uses each name the workspace, the template, cargo and Windows
+/// take, by the name folded ([`fold`]).
 #[derive(Debug, Clone, Default)]
 pub struct Taken {
     by: BTreeMap<String, Vec<String>>,
+    /// The workspace's own packages, which `Cargo.lock` lists too.
+    members: BTreeSet<String>,
+    /// What could not be checked, for the terminal.
+    warnings: Vec<String>,
 }
 
 /// What `cargo metadata --no-deps` says, as far as names go.
@@ -53,46 +75,73 @@ struct Target {
 const LIBRARY_KINDS: [&str; 6] = ["lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"];
 
 impl Taken {
-    /// What the template takes alone: the dependencies its `Cargo.toml`
+    /// What any workspace takes: the names cargo forbids a binary and
+    /// Windows a file, and the dependencies the template's `Cargo.toml`
     /// gives every game, in either dimension.
-    pub(super) fn template() -> Self {
+    pub(super) fn always() -> Self {
         let mut taken = Self::default();
+        for name in forbidden::CARGO_BUILD_DIRECTORIES {
+            taken.add(name, format!("cargo's build directory `{name}`"));
+        }
+        for name in forbidden::windows_devices() {
+            let device = name.to_ascii_uppercase();
+            taken.add(&name, format!("the Windows device name `{device}`"));
+        }
         for dimension in [super::Dimension::D2, super::Dimension::D3] {
             for (path, text) in dimension.files() {
-                if path == "Cargo.toml" {
-                    for dependency in dependencies(text) {
-                        taken.add(
-                            dependency,
-                            format!("the template's dependency `{dependency}`"),
-                        );
-                    }
+                if path != "Cargo.toml" {
+                    continue;
+                }
+                let dependencies = manifest::dependencies(text)
+                    .expect("the template's Cargo.toml is TOML (pinned by its tests)");
+                for dependency in dependencies {
+                    let what = format!("the template's dependency `{dependency}`");
+                    taken.add(&dependency, what);
                 }
             }
         }
         taken
     }
 
-    /// What the template takes, and every package, library and binary of
-    /// the workspace at `workspace`, as `cargo metadata` lists them. Fails
-    /// if cargo cannot list them — the workspace's manifest is broken, or
-    /// cargo is not there — rather than make a game it cannot check.
+    /// What any workspace takes, every package, library and binary of the
+    /// workspace at `workspace` as `cargo metadata` lists them, and every
+    /// package its `Cargo.lock` pins. Fails if cargo cannot list them — the
+    /// workspace's manifest is broken, or cargo is not there — rather than
+    /// make a game it cannot check; a missing `Cargo.lock` is a
+    /// [`warning`](Self::warnings), the rest checked.
     pub fn read(workspace: &Path) -> Result<Self, String> {
+        let manifest = workspace.join("Cargo.toml");
         let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
         let output = std::process::Command::new(cargo)
             .args(["metadata", "--format-version", "1", "--no-deps"])
+            .arg("--manifest-path")
+            .arg(&manifest)
             .current_dir(workspace)
             .output()
             .map_err(|e| format!("cannot run `cargo metadata`: {e}"))?;
         if !output.status.success() {
             return Err(format!(
-                "`cargo metadata` failed in {}, so the names the workspace uses are unknown:\n{}",
-                workspace.display(),
+                "`cargo metadata` failed for {}, so the names the workspace uses are unknown:\n{}",
+                manifest.display(),
                 String::from_utf8_lossy(&output.stderr).trim_end()
             ));
         }
         let json = String::from_utf8(output.stdout)
             .map_err(|e| format!("`cargo metadata` wrote something not UTF-8: {e}"))?;
-        Self::template().with_metadata(&json)
+        let taken = Self::always().with_metadata(&json)?;
+        let lock = workspace.join("Cargo.lock");
+        match std::fs::read_to_string(&lock) {
+            Ok(text) => taken.with_lock(&text),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
+                let mut taken = taken;
+                taken.warnings.push(format!(
+                    "no {}: the names of the workspace's dependencies are not checked, only its own and the template's",
+                    lock.display()
+                ));
+                Ok(taken)
+            }
+            Err(error) => Err(format!("cannot read {}: {error}", lock.display())),
+        }
     }
 
     /// These names, and those of the packages and their libraries and
@@ -107,6 +156,7 @@ impl Taken {
                 .display()
                 .to_string();
             let name = &package.name;
+            self.members.insert(name.clone());
             self.add(name, format!("the package `{name}` ({at})"));
             for target in &package.targets {
                 let kind = if target.kind.iter().any(|k| k == "bin") {
@@ -127,6 +177,20 @@ impl Taken {
         Ok(self)
     }
 
+    /// These names, and every package `lock` — a `Cargo.lock`'s text — pins
+    /// that is not a member read by [`with_metadata`](Self::with_metadata).
+    pub(super) fn with_lock(mut self, lock: &str) -> Result<Self, String> {
+        let packages =
+            manifest::locked_packages(lock).map_err(|e| format!("cannot read Cargo.lock: {e}"))?;
+        for name in packages {
+            if !self.members.contains(&name) {
+                let what = format!("the dependency `{name}` (Cargo.lock)");
+                self.add(&name, what);
+            }
+        }
+        Ok(self)
+    }
+
     fn add(&mut self, name: &str, what: String) {
         let users = self.by.entry(fold(name)).or_default();
         if !users.contains(&what) {
@@ -134,12 +198,17 @@ impl Taken {
         }
     }
 
+    /// What could not be checked: no `Cargo.lock`.
+    pub fn warnings(&self) -> &[String] {
+        &self.warnings
+    }
+
     /// Refuses `package` if anything here uses its name, saying what does.
     pub(super) fn refuses(&self, package: &str) -> Result<(), String> {
         match self.by.get(&fold(package)) {
             None => Ok(()),
             Some(users) => Err(format!(
-                "`{package}` is taken by {}; a game of that name would break the workspace's build or overwrite what it builds, so choose another",
+                "`{package}` is taken by {}; a game of that name would clash with it in the workspace's build, so choose another",
                 listed(users)
             )),
         }
@@ -158,43 +227,4 @@ fn listed(items: &[String]) -> String {
 /// `name` as cargo and Rust compare it: lowercase, `-` as `_`.
 fn fold(name: &str) -> String {
     name.to_ascii_lowercase().replace('-', "_")
-}
-
-/// The dependencies a `Cargo.toml`'s text names, in every dependency
-/// table: `[dependencies]`, `[dev-dependencies]`, `[build-dependencies]`,
-/// their `[target.….dependencies]` forms, and a table of one dependency
-/// (`[dependencies.log]`). A key's dotted tail (`log.workspace`) is not
-/// part of its name.
-pub(super) fn dependencies(text: &str) -> Vec<&str> {
-    let mut names = Vec::new();
-    let mut in_table = false;
-    for line in text.lines().map(str::trim) {
-        if line.is_empty() || line.starts_with('#') {
-            continue;
-        }
-        if let Some(header) = line.strip_prefix('[') {
-            let header = header.trim_start_matches('[').trim_end_matches(']').trim();
-            in_table = header.ends_with("dependencies");
-            // `[dependencies.log]`: the table is the one dependency.
-            if let Some((table, name)) = header.rsplit_once('.') {
-                if table.ends_with("dependencies") {
-                    names.push(unquoted(name));
-                }
-            }
-            continue;
-        }
-        if !in_table {
-            continue;
-        }
-        if let Some((key, _)) = line.split_once('=') {
-            let name = key.split('.').next().unwrap_or(key);
-            names.push(unquoted(name));
-        }
-    }
-    names.retain(|name| !name.is_empty() && !name.contains("{{"));
-    names
-}
-
-fn unquoted(name: &str) -> &str {
-    name.trim().trim_matches('"').trim_matches('\'')
 }

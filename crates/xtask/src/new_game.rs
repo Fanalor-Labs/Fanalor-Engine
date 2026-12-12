@@ -216,12 +216,9 @@ pub fn create(
     dimension: Dimension,
     taken: &Taken,
 ) -> Result<PathBuf, String> {
+    let dir = free_folder(workspace, names)?;
     taken.refuses(&names.package)?;
     dimension.refuses(names)?;
-    let dir = workspace.join("games").join(&names.package);
-    if dir.exists() {
-        return Err(format!("{} is there already", dir.display()));
-    }
     for (path, template) in dimension.files() {
         write(&dir.join(path), &names.fill(template))?;
     }
@@ -231,6 +228,18 @@ pub fn create(
         create_parent(&to)?;
         std::fs::copy(assets.join(path), &to)
             .map_err(|e| format!("cannot copy {path} from {}: {e}", assets.display()))?;
+    }
+    Ok(dir)
+}
+
+/// Where the game `names` describes goes, `workspace/games/<package>`,
+/// unless something is there already. Asked before [`Taken::read`] too: a
+/// folder in `games/` with no `Cargo.toml` is a member cargo cannot load,
+/// and this says why better than `cargo metadata`'s failure would.
+pub fn free_folder(workspace: &Path, names: &Names) -> Result<PathBuf, String> {
+    let dir = workspace.join("games").join(&names.package);
+    if dir.exists() {
+        return Err(format!("{} is there already", dir.display()));
     }
     Ok(dir)
 }

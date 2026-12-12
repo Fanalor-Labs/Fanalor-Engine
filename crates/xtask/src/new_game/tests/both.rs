@@ -9,7 +9,7 @@ fn a_new_game_has_every_file_filled_in_and_packages_as_it_is() {
         let root = scratch_workspace();
         let names = Names::new(package, None).expect("a name");
 
-        let dir = create(&root, &names, dimension, &Taken::template()).expect("made");
+        let dir = create(&root, &names, dimension, &Taken::always()).expect("made");
 
         for (path, _) in dimension.files() {
             let text = read(&dir, path);
@@ -47,7 +47,7 @@ fn a_new_game_has_every_file_filled_in_and_packages_as_it_is() {
         }
 
         assert!(
-            create(&root, &names, dimension, &Taken::template()).is_err(),
+            create(&root, &names, dimension, &Taken::always()).is_err(),
             "never over a game"
         );
     }
@@ -84,8 +84,8 @@ fn nothing_records_the_dimension_a_game_was_made_with() {
     let root_2d = scratch_workspace();
     let root_3d = scratch_workspace();
     let names = Names::new("either", None).expect("a name");
-    let flat = create(&root_2d, &names, Dimension::D2, &Taken::template()).expect("2D");
-    let deep = create(&root_3d, &names, Dimension::D3, &Taken::template()).expect("3D");
+    let flat = create(&root_2d, &names, Dimension::D2, &Taken::always()).expect("2D");
+    let deep = create(&root_3d, &names, Dimension::D3, &Taken::always()).expect("3D");
     for (path, _) in SHARED {
         assert_eq!(read(&flat, path), read(&deep, path), "{path}");
     }
@@ -128,7 +128,7 @@ fn a_new_game_s_scenes_are_as_an_editor_saves_them() {
         for (package, title) in [("my-game", None), ("quoted", Some("A \"Quoted\" Game"))] {
             let package = format!("{package}-{dimension:?}").to_lowercase();
             let names = Names::new(&package, title).expect("a name");
-            let dir = create(&root, &names, dimension, &Taken::template()).expect("made");
+            let dir = create(&root, &names, dimension, &Taken::always()).expect("made");
             let (seen, outdated) =
                 crate::migrate::survey(&dir.join("assets"), &registry).expect("reads");
             assert_eq!(seen, 3, "the scene and the two prefabs");
