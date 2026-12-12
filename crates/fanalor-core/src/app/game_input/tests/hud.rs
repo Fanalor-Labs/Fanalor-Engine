@@ -106,6 +106,37 @@ fn a_slider_held_into_a_pause_is_let_go_of() {
 }
 
 #[test]
+fn on_a_high_density_display_the_hud_is_laid_out_in_points() {
+    // Two pixels a point, the window's scale factor as the view's: the
+    // 800 × 550 pixel screen is 400 × 275 points, and the cursor at its
+    // pixel (300, 250) is at point (150, 125).
+    let mut app = App::default().with_ui(|_, _| {}).with_simulation();
+    give_view(&mut app);
+    let hud = app.world.spawn();
+    app.world.insert(
+        hud,
+        UiRect::pinned(Vec2::ZERO, Vec2::new(125.0, 100.0), Vec2::splat(50.0)),
+    );
+    app.world.insert(hud, Sprite2D::new([1.0; 4]));
+    app.world.insert(hud, UiButton::default());
+    let mut clicked = false;
+    for event in [
+        moved(500.0, 300.0),
+        button(ElementState::Pressed),
+        button(ElementState::Released),
+    ] {
+        app.feed_game_input(&event, HELD_BY_EGUI);
+        app.set_game_screen();
+        app.input.update_actions(&app.actions);
+        app.update_ui_controls_at(FRAME, 2.0);
+        clicked |= app.ui_controls.clicked(hud);
+        assert!(app.ui_controls.hovered(hud), "after {event:?}");
+        app.input.end_frame();
+    }
+    assert!(clicked);
+}
+
+#[test]
 fn while_editing_a_hud_button_takes_no_click_and_its_sprite_is_not_written() {
     // Editing: a UI, no game view given, not simulating. Even with egui
     // letting the press through to the input, the HUD is being authored.

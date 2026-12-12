@@ -40,6 +40,12 @@ impl App {
             .window
             .as_ref()
             .map_or(1.0, |w| w.scale_factor() as f32);
+        self.update_ui_controls_at(delta, scale);
+    }
+
+    /// [`Self::update_ui_controls`] at `scale`, physical pixels a point —
+    /// the window's scale factor; one when it is not a positive number.
+    pub(super) fn update_ui_controls_at(&mut self, delta: f32, scale: f32) {
         let scale = if scale.is_finite() && scale > 0.0 {
             scale
         } else {
