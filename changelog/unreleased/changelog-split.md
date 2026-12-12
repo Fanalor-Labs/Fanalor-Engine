@@ -32,3 +32,8 @@
   nothing, a version that is not X.Y.Z or not newer than the last
   release, a file that exists, no fragment, or a changelog the check
   fails on.
+- **`cargo xtask changelog guard BASE`**, run by CI on every pull request
+  from a branch other than `release/*`: it fails on a fragment modified
+  or deleted, or any change under `changelog/` outside `unreleased/`,
+  unless a commit's `Changelog-Edit: <path> <why>` trailer allows that
+  path.

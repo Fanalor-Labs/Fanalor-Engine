@@ -49,6 +49,18 @@ records it and why it fits.
   index cannot be written, and refuses a version that is not `X.Y.Z` or
   not newer than the last release, an existing file, no fragment and a
   changelog `check` fails on — so running it twice changes nothing.
+- **`cargo xtask changelog guard BASE`**, on every pull request from a
+  branch other than `release/*`: against `BASE...HEAD`, a fragment
+  modified or deleted, or anything outside `unreleased/` changed, fails,
+  unless a commit carries a `Changelog-Edit: <path> <why>` trailer for
+  that path or its folder. The rule "never edit another's fragment" is
+  then CI's, with a written exception when a change makes another
+  fragment untrue (this branch reworded release-checklist's).
+- **The links are checked exactly**: `[Unreleased]` gives the
+  repository's address and tag prefix, and every release's link must be
+  its tag there (the prefix's case aside, for `V0.4.0`). A release file
+  made by `changelog release` ends with its own `[X.Y.Z]: …` link, so its
+  heading renders as one; the split's files are left as they shipped.
 - **`release-check`'s changelog items** read the release's file (there,
   dated, introduced, semver's Breaking rule on its entries), its index
   line (the file's date), the tag and compare links, and no fragment left
@@ -66,8 +78,8 @@ records it and why it fits.
   headings and link references are kept, in each file.
 - **Node.js** keeps a root `CHANGELOG.md` that is only an index (a
   table of every version, linking into its file) and one file per major
-  line (`doc/changelogs/CHANGELOG_V22.md`), so no file grows without
-  bound. Its root index is what this
+  line (`doc/changelogs/CHANGELOG_V22.md`), which bounds how long any one
+  file grows: a major line ends. Its root index is what this
   `CHANGELOG.md` became. A file per release rather than per line suits
   releases this size (0.5.0 alone is 624 lines) and makes a release's
   notes a stable link; the `<major>.x/<major>.<minor>/` folders keep any
@@ -88,8 +100,9 @@ records it and why it fits.
   subjects (git-cliff, release-please) — this project's entries are
   paragraphs that say what changed for a user and what to edit, not
   50-character subjects; keeping one file and resolving conflicts by
-  hand — the cost that started this; a "merge=union" git attribute on
-  `CHANGELOG.md` — it silently interleaves lines of two entries.
+  hand — the cost that started this; a `merge=union` git attribute on
+  `CHANGELOG.md` — it keeps both sides' hunks without a conflict, in an
+  order nobody chose, and a reader cannot tell it happened.
 
 ## Not yet
 
@@ -97,3 +110,8 @@ records it and why it fits.
   written by hand from the release's file.
 - A fragment's words are not checked beyond its shape; a reviewer reads
   them.
+- **Backports are refused**: `changelog release` takes only a version
+  newer than every release file, so a 0.5.2 after 0.6.0 is written by
+  hand (its file, index line and links), and its fragments would have to
+  be kept apart from the next minor's. Lift it when a maintained older
+  line needs one.

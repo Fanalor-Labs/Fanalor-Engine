@@ -89,10 +89,15 @@ verifies.
   `changelog/0.x/0.5/0.5.1.md`): the heading `## [X.Y.Z] — YYYY-MM-DD`,
   then each Keep a Changelog section in order, entries by fragment name.
   It adds the release's line to `CHANGELOG.md`'s list, the
-  `[X.Y.Z]: …/releases/tag/vX.Y.Z` link, `[Unreleased]` comparing from
-  `vX.Y.Z`, and deletes the fragments; it refuses, writing nothing, a
-  version that is not newer than the last, a file that exists or no
-  fragment. Then, by hand, in that file: the `TODO: intro` line becomes an
+  `[X.Y.Z]: …/releases/tag/vX.Y.Z` link (in the index, and at the end of
+  the release's file so its heading is a link), `[Unreleased]` comparing
+  from `vX.Y.Z`, and deletes the fragments; it refuses, writing nothing,
+  a version that is not X.Y.Z or not newer than the last, a file that
+  exists, no fragment, or a changelog `check` fails on. A fragment merged
+  to `main` while the release PR is open fails its "no fragment left"
+  item: freeze `main` while the release PR is open, or merge `main` into
+  the release branch and fold the new fragments in by hand (`changelog
+  release` refuses a file that exists). Then, by hand, in that file: the `TODO: intro` line becomes an
   introduction that says what the release is (the check fails until it
   does); entries may be regrouped or reworded, as 0.5.0's were into
   subsystems. Breaking an API follows semver: a new major may, and before
@@ -214,7 +219,12 @@ named for what it is — rather than a page excepted whole.
 `clippy + tests` job beside `migrate --check`: each fragment under
 `changelog/unreleased/` holds only Keep a Changelog sections of entries,
 each release file its heading, date and introduction, and
-`CHANGELOG.md` lists every release file and only those.
+`CHANGELOG.md` lists every release file and only those. On a pull
+request whose branch is not `release/*`, `cargo xtask changelog guard
+origin/<base>` beside it fails if a fragment was modified or deleted or
+anything else under `changelog/` changed, unless one of the pull
+request's commits carries a `Changelog-Edit: <path> <why>` trailer for
+that path or its folder.
 
 `.github/workflows/ci.yml`'s `release` job runs
 `cargo xtask release-check --version "${GITHUB_HEAD_REF#release/}"` on

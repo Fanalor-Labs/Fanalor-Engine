@@ -179,7 +179,7 @@
         ),
     ],
 
-    // Every release the changelog lists before this one is stale on these
+    // Every release file before this one names a release stale on these
     // pages, and its minor line once the release is in another: but on
     // the history pages, and in the allowed places, which hold
     // version-shaped numbers that are not the current release's.
