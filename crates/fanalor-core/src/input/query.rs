@@ -9,7 +9,12 @@ impl Input {
     /// Once per frame, after the frame's events and before anything reads an
     /// action; `App` does it at the top of each frame. A rebinding made
     /// during a frame is therefore seen from the next one.
+    ///
+    /// A finger that went down since the last update is given to the
+    /// smallest zone `map` binds that it went down in, for its life
+    /// (`input/touch/owner.rs`).
     pub fn update_actions(&mut self, map: &ActionMap) {
+        self.touches.choose_owners(map.touch_zones(), self.screen);
         let mut actions = std::mem::take(&mut self.actions);
         actions.update(map, self);
         self.actions = actions;
@@ -63,7 +68,7 @@ impl Input {
             Binding::Touch(zone, super::binding::TouchDir::Hold) => self
                 .touches()
                 .iter()
-                .any(|t| t.began && zone.contains(t.start, self.screen())),
+                .any(|t| t.began && t.is_in(zone, self.screen())),
             Binding::Touch(..) => false,
         }
     }
@@ -83,7 +88,7 @@ impl Input {
                 let radius = super::binding::stick_radius(screen);
                 self.touches()
                     .iter()
-                    .filter(|t| !t.ended && zone.contains(t.start, screen))
+                    .filter(|t| !t.ended && t.is_in(zone, screen))
                     .map(|t| direction.amount(t.position - t.start, radius))
                     .fold(0.0, f32::max)
             }

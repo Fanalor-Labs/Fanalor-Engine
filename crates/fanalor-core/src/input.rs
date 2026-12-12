@@ -238,8 +238,14 @@ impl Input {
     }
 
     /// The game's screen in physical pixels: what touch zones divide.
+    /// A new size moves no finger: each one's next report places it on
+    /// the new screen.
     pub fn set_screen(&mut self, size: Vec2) {
-        self.screen = size.max(Vec2::ZERO);
+        let size = size.max(Vec2::ZERO);
+        if size != self.screen {
+            self.touches.on_resize();
+        }
+        self.screen = size;
     }
 
     /// The game's screen in physical pixels, as the loop last set it: the

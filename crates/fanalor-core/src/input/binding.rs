@@ -11,6 +11,7 @@ mod zone;
 
 pub(crate) use touch_dir::stick_radius;
 pub use touch_dir::TouchDir;
+pub(crate) use zone::share;
 pub use zone::TouchZone;
 
 /// A key, a mouse button, a gamepad button, one direction of a stick or of

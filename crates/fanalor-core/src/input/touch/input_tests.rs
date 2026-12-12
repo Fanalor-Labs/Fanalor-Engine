@@ -1,0 +1,120 @@
+//! A finger's owner through `Input`: chosen when actions are derived,
+//! read by every touch binding, kept for the finger's life.
+
+use fanalor_render::glam::Vec2;
+
+use crate::input::{drive_action, ActionMap, Binding, Input, TouchDir, TouchPhase, TouchZone};
+
+const SCREEN: Vec2 = Vec2::new(1200.0, 600.0);
+
+/// An on-screen button inside the right half: 900..1140 × 330..540 px.
+const BUTTON: TouchZone = TouchZone::Area {
+    left: 75,
+    top: 55,
+    width: 20,
+    height: 35,
+};
+
+/// A stick on the whole right half, and a button inside it.
+fn map() -> ActionMap {
+    let mut map = ActionMap::new();
+    map.bind("aim", Binding::Touch(TouchZone::RightHalf, TouchDir::Right));
+    map.bind("jump", Binding::Touch(BUTTON, TouchDir::Hold));
+    map
+}
+
+fn input() -> Input {
+    let mut input = Input::new();
+    input.set_screen(SCREEN);
+    input
+}
+
+#[test]
+fn a_finger_on_the_button_presses_it_and_not_the_half_around_it() {
+    let mut input = input();
+    input.on_touch(1, TouchPhase::Started, Vec2::new(1000.0, 400.0));
+    input.on_touch(1, TouchPhase::Moved, Vec2::new(1100.0, 400.0));
+    input.update_actions(&map());
+    assert!(input.action("jump").pressed());
+    assert_eq!(
+        input.action("aim").strength(),
+        0.0,
+        "slid, but the button's"
+    );
+    // One beside the button is the half's.
+    input.on_touch(2, TouchPhase::Started, Vec2::new(700.0, 400.0));
+    input.on_touch(2, TouchPhase::Moved, Vec2::new(800.0, 400.0));
+    input.update_actions(&map());
+    assert_eq!(input.action("aim").strength(), 1.0);
+    assert!(
+        input.action("jump").is_held(),
+        "the first finger still holds it"
+    );
+}
+
+#[test]
+fn a_finger_keeps_its_owner_through_a_reload_and_a_resize() {
+    let mut input = input();
+    input.on_touch(1, TouchPhase::Started, Vec2::new(700.0, 400.0));
+    input.on_touch(1, TouchPhase::Moved, Vec2::new(800.0, 400.0));
+    input.update_actions(&map());
+    assert_eq!(input.action("aim").strength(), 1.0);
+    input.end_frame();
+    // A reloaded map puts a button where it went down: it stays the half's.
+    let mut reloaded = map();
+    let under = TouchZone::Area {
+        left: 50,
+        top: 50,
+        width: 20,
+        height: 50,
+    };
+    reloaded.bind("jump", Binding::Touch(under, TouchDir::Hold));
+    input.update_actions(&reloaded);
+    assert_eq!(input.action("aim").strength(), 1.0);
+    assert!(!input.action("jump").is_held());
+    // Turned to portrait: its start is now in the left half's pixels, but
+    // it went down in the right half.
+    input.set_screen(Vec2::new(600.0, 1200.0));
+    input.on_touch(1, TouchPhase::Moved, Vec2::new(400.0, 800.0));
+    input.update_actions(&reloaded);
+    assert_eq!(
+        input.action("aim").strength(),
+        1.0,
+        "kept its push and its owner"
+    );
+}
+
+#[test]
+fn a_finger_on_a_screen_of_no_size_waits_for_one() {
+    let mut input = Input::new();
+    input.on_touch(1, TouchPhase::Started, Vec2::new(1000.0, 400.0));
+    input.update_actions(&map());
+    assert!(!input.action("jump").is_held(), "no screen, no zones");
+    input.set_screen(SCREEN);
+    input.update_actions(&map());
+    assert!(input.action("jump").is_held(), "given once there is one");
+    assert_eq!(input.action("aim").strength(), 0.0);
+}
+
+#[test]
+fn a_driven_finger_is_its_zone_s_though_a_smaller_one_holds_its_middle() {
+    // The right half's middle, (900, 300), is not in the button: drive a
+    // stick whose zone's middle is.
+    let mut map = ActionMap::new();
+    map.bind(
+        "aim",
+        Binding::Touch(TouchZone::BottomRight, TouchDir::Right),
+    );
+    let middle = TouchZone::Area {
+        left: 70,
+        top: 70,
+        width: 10,
+        height: 10,
+    };
+    map.bind("jump", Binding::Touch(middle, TouchDir::Hold));
+    let mut input = input();
+    assert!(drive_action(&mut input, &map, "aim", true));
+    input.update_actions(&map);
+    assert_eq!(input.action("aim").strength(), 1.0);
+    assert!(!input.action("jump").is_held());
+}

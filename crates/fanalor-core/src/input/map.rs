@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use super::binding::Binding;
+use super::binding::{Binding, TouchZone};
 
 mod check;
 mod error;
@@ -194,6 +194,14 @@ impl ActionMap {
         } else {
             bindings.push(binding);
         }
+    }
+
+    /// Every zone a touch binding of the map listens to, repeats and all:
+    /// what a finger going down is given to the smallest of.
+    pub fn touch_zones(&self) -> impl Iterator<Item = TouchZone> + Clone + '_ {
+        self.actions
+            .values()
+            .flat_map(|action| action.bindings.iter().filter_map(Binding::touch_zone))
     }
 
     /// Every action name, in order.
