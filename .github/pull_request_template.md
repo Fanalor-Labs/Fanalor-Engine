@@ -34,6 +34,7 @@ Alternatives rejected, in a line each.
 
 ## Verification
 
+- [ ] A changelog fragment, `changelog/unreleased/<topic>.md` (the branch's topic), for a user-visible change; no other fragment or release file edited; `cargo xtask changelog check`
 - [ ] `cargo fmt --all`
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`
 - [ ] `cargo test --workspace` — <!-- N passing -->
