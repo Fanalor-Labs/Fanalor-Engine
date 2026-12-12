@@ -7,6 +7,8 @@ On demand (do not preload every task):
   index of `docs/decisions/` (one decision per file) and `docs/api-notes/`
   (one file per library)
 - [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — naming
+- [docs/RELEASE.md](docs/RELEASE.md) — how a version ships: the release
+  checklist issue, each step, `cargo xtask release-check`
 
 ## 2D and 3D are parallel subsystems
 
@@ -68,6 +70,7 @@ cargo xtask guide                                           # run docs/guide's <
 cargo xtask pack-atlas <folder>                             # PNGs into one sheet + .atlas.ron (stage 95)
 cargo xtask bench [--compare FILE]                          # benchmarks in release; regression check (stage 107)
 cargo xtask migrate [--check]                               # scenes, prefabs, clips to the current format (stage 132)
+cargo xtask release-check [--version X.Y.Z]                 # a release's mechanical checklist, pass/FAIL per file:line (docs/RELEASE.md)
 cargo run -p fanalor-server -- scenes/sandbox.ron            # a scene served headless (UDP 7777, WS 7778)
 cargo run -p arena -- --host                                # networked sample; --join udp://HOST:7777 to join
 cargo run -p arena --bin arena-server -- --asset-root games/arena/assets  # its dedicated server
@@ -105,6 +108,7 @@ games/
   breakout/, dodge/  two more sample games (physics events; timers, tweens, sensors)
   arena/             networked sample: client binary + `arena-server`, native and web
 docs/                ARCHITECTURE.md (+ decisions/, api-notes/), CONVENTIONS.md, MCP.md, WEB.md,
+                     RELEASE.md (+ release-check.ron, the check's data),
                      guide/ (the user guide; its <!-- ci --> blocks run in CI)
 ```
 
