@@ -4,10 +4,10 @@
 //! line names what the player last played with (stage 171).
 //!
 //! Not a mouse button: a mouse alone cannot walk, so a click is no sign
-//! the player left the touch screen, and a platform may click for a touch
-//! (Windows promotes a tap to a mouse click, and winit passes both on).
-//! Not the mouse's motion either, for the same reason and because a
-//! nudged mouse is no choice.
+//! the player left the touch screen, and a platform may click for a tap
+//! (Windows can promote one to a left button's press, which winit 0.30's
+//! Windows backend passes on unasked). Not the mouse's motion either, for
+//! the same reason and because a nudged mouse is no choice.
 
 use fanalor_core::{Binding, Input};
 use fanalor_ecs::World;

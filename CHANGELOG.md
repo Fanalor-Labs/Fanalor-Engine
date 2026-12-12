@@ -11,8 +11,8 @@ break the API.
 - **The public site plays `courtyard`**, the 3D sample, alone in the page
   beside `platformer`, `breakout` and `dodge`
   ([fanalor.dev/Fanalor-Engine/courtyard.html](https://fanalor.dev/Fanalor-Engine/courtyard.html)).
-  It needs a keyboard and mouse; its networked game needs a server, so
-  only the solo game is hosted.
+  It plays by keyboard and mouse, a gamepad or a touch screen; its
+  networked game needs a server, so only the solo game is hosted.
 - **The web build has a size budget.** CI's web job holds the sandbox
   player's `release` wasm, gzipped at level 9, to
   `crates/fanalor-player/web/size-budget.txt` (6 863 507 bytes, today's
@@ -91,6 +91,16 @@ break the API.
   `ActionMap::touch_zones()`.
 - **`BindingKind::TouchDrag`**: a look's drag is its own kind in a
   rebinding row, so assigning a touch stick or button keeps it.
+- **The courtyard plays on a phone.** Its map walks by a thumb slid in
+  the bottom-left corner — run held from the same dead zone, so the push
+  is the speed, a full one a run — looks by a finger dragged on the right
+  half (`TouchDrag` on the camera's look actions) and tags by a button
+  low in it, `Touch(Area(left: 75, top: 55, width: 20, height: 35),
+  Hold)`, which does not also look. The HUD's controls line names the
+  touch screen from the first finger and the keys again from the next
+  key or pad button (`courtyard::controls`). Networked, a client's finger
+  becomes the same input a key does
+  (docs/decisions/171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md).
 
 ### Changed
 - **CI's lavapipe is Mesa 26.3** (kisak-mesa PPA, through

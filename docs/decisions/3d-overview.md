@@ -49,6 +49,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 161 | The courtyard networked ("The sample") | [The courtyard plays networked](161-the-courtyard-plays-networked-the-server-owns.md) |
 | 162 | Everything, played together | [The 0.5 stages played together](162-the-0-5-stages-played-together.md) |
 | 166 (0.5.1) | A model's mesh colliders on a headless server ("Models: glTF") | [A model loads without a device; its images wait for one](166-a-model-loads-without-a-device-its-images-wait.md) |
+| 171 (0.5.1) | The courtyard on a phone ("The sample") | [The courtyard plays on a phone: its stick is its speed](171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -974,6 +975,14 @@ and fired by the simulation; it stuns. Interest is 14 m in space, and a
 switchback tower's top floor, 16.2 m up, is out of it from the yard by
 height. `cargo xtask dist` (and `--web`) package the server a manifest
 names into `dist/<name>-server`.
+
+**Built (stage 171, 0.5.1)**, decision 171: the courtyard on a phone —
+its map walks by the bottom-left stick, whose push is the speed up to a
+run, looks by a finger dragged on the right half (`TouchDrag` on the
+rig's look actions) and tags by a button inside it, which owns its
+finger; the HUD's controls line names the touch screen from the first
+finger and the keys again from the next key. A client's finger becomes
+the same `Steer` a key does.
 
 ## WebGL2 is the floor
 
