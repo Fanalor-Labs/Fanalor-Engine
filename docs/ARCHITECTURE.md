@@ -198,7 +198,9 @@ whole design is [3D: a parallel subsystem](decisions/3d-overview.md).
 - **One frame**: shots by camera priority, 3D before 2D at a tie; a shot
   over one of the other dimension is an overlay; the HUD last.
 
-Built in 0.5: stages 132–162, each with its decision below.
+Built in 0.5: stages 132–162, each with its decision below; 0.5.1 paid
+its debt in stages 164–172, each with its decision but 168 (the editor's
+leftovers).
 
 ## Index
 

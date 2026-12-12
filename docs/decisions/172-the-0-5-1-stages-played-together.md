@@ -32,8 +32,8 @@ is below and in `docs/superpowers/STATUS.md`.
     generated games played there too: the 2D one walked right and
     jumped off its floor, the 3D one walked and jumped.
   - `cargo xtask new-game` refusing `courtyard-server`, `log`,
-    `fanalor-platformer`, `xtask`, `deps`, `con`, `glam` and `My_Game`,
-    each naming what uses it and writing nothing; then the guide's own
+    `fanalor-platformer`, `xtask`, `deps`, `con` and `glam`, each naming
+    what uses it, and `My_Game` as no game name, writing nothing; then the guide's own
     `my-game` and `my-3d-game` made, tested (the phone tests among them),
     linted as CI lints them and built for the web.
   - The web builds CI builds, with `FANALOR_DIST_PROFILE=release` as CI
@@ -106,5 +106,4 @@ is below and in `docs/superpowers/STATUS.md`.
   - A client naming its listen server "the host" (decision 169).
   - Courtyard on a real phone (decision 171's checklist), and on the web
     by a person rather than Chromium's emulated touch.
-  - The remaining Not yets of 164–171 are carried in
-    `docs/superpowers/STATUS.md`.
+  - The rest of 0.5.1's are in each decision's **Not yet** (164–171).

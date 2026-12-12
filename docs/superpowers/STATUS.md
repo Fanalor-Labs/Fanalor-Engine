@@ -8,12 +8,12 @@ open.
 
 ## 0.5.1: done
 
-Stages 164–172 are built, reviewed and merged (PRs #198–#208, with #193–#197
-on the way: the bench crash's backtraces, the courtyard on the site, the
-`dist` profile, the site's per-game cache and this file's 0.5.1 list);
-stage 172 is the release branch `release/0.5.1`: the dogfood pass
-(decision 172), the version bump, the changelog, the site, this rewrite
-and the spec deleted.
+Stages 164–171 are built, reviewed and merged (PRs #199–#208, after the
+spec in #198, with #194–#197 on the way: the courtyard on the site, the
+`dist` profile, the site's per-game cache and this file's 0.5.1 list).
+Stage 172 is this release's PR, from the branch `release/0.5.1`, not
+merged yet: the dogfood pass (decision 172), the version bump, the
+changelog, the site, this rewrite and the spec deleted.
 
 **By hand, the user's:**
 
