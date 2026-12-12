@@ -1,9 +1,12 @@
 //! Every input map the engine ships — its own, each sample game's and the
-//! 3D template's — reads, and drives its touch bindings exactly as 0.5.0's
-//! rule did: a finger drives a zone it went down in (stage 86). Stage 170a
-//! gave a finger to the smallest bound zone it went down in; no shipped
-//! map nests one zone in another, so none may read differently. A map
-//! that nests zones on purpose changes this test with it.
+//! 3D template's — reads, and drives its touch bindings of 0.5.0's kinds
+//! (a named zone's stick or button) exactly as 0.5.0's rule did: a finger
+//! drives a zone it went down in (stage 86). Stage 170a gave a finger to
+//! the smallest bound zone it went down in; no shipped map nests one of
+//! those zones in another, so none may read differently. Courtyard's tag
+//! button (an `Area`) sits inside its look's drag (stage 171): neither
+//! kind was 0.5.0's, and its own tests pin both by what they do
+//! (`games/courtyard/tests/touch.rs`).
 
 use std::path::{Path, PathBuf};
 
@@ -70,10 +73,13 @@ fn every_shipped_map_drives_its_touch_bindings_as_before() {
     for path in maps {
         let text = std::fs::read_to_string(&path).expect("reads");
         let map = ActionMap::from_ron(&text, &path).expect("a shipped map loads");
+        // 0.5.0's kinds: an area or a drag is not one.
         let touch: Vec<Binding> = map
             .names()
             .flat_map(|name| map.bindings(name).iter().copied())
-            .filter(|binding| binding.touch_zone().is_some())
+            .filter(|binding| {
+                matches!(binding, Binding::Touch(zone, _) if !matches!(zone, TouchZone::Area { .. }))
+            })
             .collect();
         for x in (0..=12).map(|i| i as f32 * 100.0 - 1.0) {
             for y in (0..=6).map(|i| i as f32 * 100.0 - 1.0) {
@@ -87,7 +93,7 @@ fn every_shipped_map_drives_its_touch_bindings_as_before() {
                     input.update_actions(&map);
                     for binding in &touch {
                         let Binding::Touch(zone, dir) = *binding else {
-                            panic!("0.5.0 had no drags: {binding:?}");
+                            unreachable!("only touches were kept: {binding:?}");
                         };
                         let before = if contained_before(zone, start) {
                             dir.amount(slide, RADIUS)
