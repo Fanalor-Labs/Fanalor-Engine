@@ -46,8 +46,10 @@ Tasks:
         following camera looks, mouse and stick look, a sun with shadows,
         a sky and crates. Only the defaults differ: either game can add
         scenes of the other dimension. Refuses, writing nothing, a NAME
-        the workspace uses: a package, a library, a binary, or a
-        dependency the template gives every game
+        the workspace uses — a package, a library, a binary, a package in
+        Cargo.lock, a dependency the template gives every game — and one
+        cargo forbids a binary (deps, build, …) or Windows a folder (con,
+        nul, …)
   pack-atlas FOLDER [--out FILE.atlas.ron] [--padding N] [--extrude N]
              [--trim] [--max-size N] [--root DIR]
         Pack every PNG under FOLDER into one sheet and the .atlas.ron
