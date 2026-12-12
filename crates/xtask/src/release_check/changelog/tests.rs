@@ -250,3 +250,17 @@ fn a_notice_that_says_never_is_no_notice() {
     assert_eq!(found.len(), 1, "{found:#?}");
     assert!(found[0].message.contains("does not say so"));
 }
+
+#[test]
+fn an_unreadable_release_file_says_why_not_that_it_is_missing() {
+    let fake = Fake::create();
+    std::fs::write(fake.repo().path(NOTES), [0xff, 0xfe, b'\n']).expect("written");
+    let found = failures(&fake, "0.5.1");
+    assert_eq!(found[0].at, Some(At::file(NOTES)), "{found:#?}");
+    assert!(
+        found[0]
+            .message
+            .starts_with(&format!("cannot read {NOTES}: ")),
+        "{found:#?}"
+    );
+}

@@ -107,9 +107,9 @@ pub fn parse(path: &str, text: &str) -> Result<Fragment, Vec<Problem>> {
             } else {
                 skipping = true;
                 problem(format!(
-                    "a `{}` heading: a fragment holds only `### {}` sections",
+                    "a `{}` heading: a fragment holds only `###` sections, one of {}",
                     "#".repeat(hashes),
-                    Kind::Added.name()
+                    Kind::listed()
                 ));
             }
             continue;
@@ -121,8 +121,7 @@ pub fn parse(path: &str, text: &str) -> Result<Fragment, Vec<Problem>> {
             }
             let Some(section) = sections.last_mut() else {
                 problem(format!(
-                    "an entry before any section: start with `### {}` (or another of {})",
-                    Kind::Added.name(),
+                    "an entry before any section: start with a `###` heading, one of {}",
                     Kind::listed()
                 ));
                 continue;
@@ -178,8 +177,8 @@ pub fn parse(path: &str, text: &str) -> Result<Fragment, Vec<Problem>> {
         problems.push(Problem::file(
             path,
             format!(
-                "no entry: a fragment holds at least one `### {}` (or {}) section with a `- ` entry",
-                Kind::Added.name(),
+                "no entry: a fragment holds at least one `###` section, one of {}, \
+                 with a `- ` entry",
                 Kind::listed()
             ),
         ));

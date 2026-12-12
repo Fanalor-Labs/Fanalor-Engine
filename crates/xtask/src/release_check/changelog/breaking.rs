@@ -25,27 +25,16 @@ fn notice(intro: &[&str], first: usize, notices: &[String]) -> Option<usize> {
     })
 }
 
-/// The release's section is `lines[heading..end]`, its heading on line
-/// `heading`.
-pub fn check(
-    path: &str,
-    lines: &[&str],
-    heading: usize,
-    end: usize,
-    release: &Version,
-    rules: &Rules,
-) -> Vec<Finding> {
+/// `lines` is the release's file at `path`, its heading on the first.
+pub fn check(path: &str, lines: &[&str], release: &Version, rules: &Rules) -> Vec<Finding> {
     let at = |line| Some(At::line(path, line));
-    let section = &lines[heading..end];
+    // After the heading; `section[i]` is line `i + 2`.
+    let section = lines.get(1..).unwrap_or_default();
     let first_subsection = section
         .iter()
         .position(|line| line.starts_with("### "))
         .unwrap_or(section.len());
-    let notice = notice(
-        &section[..first_subsection],
-        heading + 1,
-        &rules.breaking_notice,
-    );
+    let notice = notice(&section[..first_subsection], 2, &rules.breaking_notice);
     let mut findings = Vec::new();
     let mut entries = Vec::new();
     let mut subsection = "";
@@ -53,7 +42,7 @@ pub fn check(
         if let Some(name) = line.strip_prefix("### ") {
             subsection = name.trim();
         } else if line.starts_with(BREAKING_MARKER) {
-            let line = heading + i + 1;
+            let line = i + 2;
             entries.push(line);
             if subsection != "Changed" {
                 findings.push(Finding::fail(
@@ -89,7 +78,7 @@ pub fn check(
         ),
         (false, false, None) => Finding::fail(
             Section::Changelog,
-            at(heading),
+            at(1),
             format!(
                 "{count} entries marked Breaking (lines {listed}), but semver lets a {release} \
                  release break nothing and the introduction does not say so (any of: {})",

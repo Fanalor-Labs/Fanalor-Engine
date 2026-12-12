@@ -16,17 +16,22 @@ use super::breaking;
 /// one, for the index line to match.
 pub fn check(repo: &Repo, rules: &Rules, release: &Version) -> (Vec<Finding>, Option<String>) {
     let path = release_path(release);
+    if !repo.is_file(&path) {
+        let finding = Finding::fail(
+            Section::Changelog,
+            Some(At::file(&path)),
+            format!(
+                "no {path}: `cargo xtask changelog release {release}` assembles it from \
+                 the fragments"
+            ),
+        );
+        return (vec![finding], None);
+    }
     let text = match repo.read(&path) {
         Ok(text) => text,
-        Err(_) => {
-            let finding = Finding::fail(
-                Section::Changelog,
-                Some(At::file(&path)),
-                format!(
-                    "no {path}: `cargo xtask changelog release {release}` assembles it from \
-                     the fragments"
-                ),
-            );
+        // There, but unreadable or not UTF-8: the error says which.
+        Err(error) => {
+            let finding = Finding::fail(Section::Changelog, Some(At::file(&path)), error);
             return (vec![finding], None);
         }
     };
@@ -57,14 +62,7 @@ pub fn check(repo: &Repo, rules: &Rules, release: &Version) -> (Vec<Finding>, Op
         Some((line, problem)) => Finding::fail(Section::Changelog, at(line), problem),
     });
     let lines: Vec<&str> = text.lines().collect();
-    findings.extend(breaking::check(
-        &path,
-        &lines,
-        1,
-        lines.len(),
-        release,
-        rules,
-    ));
+    findings.extend(breaking::check(&path, &lines, release, rules));
     let date = release_file::date(&text).map(str::to_owned);
     (findings, date)
 }

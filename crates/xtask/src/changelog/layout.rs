@@ -39,7 +39,8 @@ pub struct Tree {
     pub releases: Vec<Found>,
     /// Every fragment's path from the root, sorted.
     pub fragments: Vec<String>,
-    /// Files and folders that are neither, each saying where it belongs.
+    /// Files and folders that are neither, each saying where it belongs,
+    /// and folders that cannot be read.
     pub strays: Vec<Problem>,
 }
 
@@ -48,7 +49,9 @@ pub struct Tree {
 /// and git keeps no empty folder.
 pub fn scan(root: &Path) -> Result<Tree, String> {
     let mut tree = Tree::default();
-    let top = entries(root, DIR).ok_or_else(|| format!("no {DIR}/ folder"))?;
+    let top = entries(root, DIR)
+        .map_err(|error| format!("{DIR}/: {error}"))?
+        .ok_or_else(|| format!("no {DIR}/ folder"))?;
     let unreleased = UNRELEASED.rsplit('/').next().unwrap_or_default();
     for (name, is_dir) in top {
         let path = format!("{DIR}/{name}");
@@ -71,7 +74,7 @@ pub fn scan(root: &Path) -> Result<Tree, String> {
 }
 
 fn scan_fragments(root: &Path, tree: &mut Tree) {
-    for (name, is_dir) in entries(root, UNRELEASED).unwrap_or_default() {
+    for (name, is_dir) in listed(root, UNRELEASED, tree) {
         let path = format!("{UNRELEASED}/{name}");
         if !is_dir && name.ends_with(".md") {
             tree.fragments.push(path);
@@ -85,7 +88,7 @@ fn scan_fragments(root: &Path, tree: &mut Tree) {
 }
 
 fn scan_major(root: &Path, dir: &str, major: &str, tree: &mut Tree) {
-    for (name, is_dir) in entries(root, dir).unwrap_or_default() {
+    for (name, is_dir) in listed(root, dir, tree) {
         let path = format!("{dir}/{name}");
         let line = Version::parse(&name)
             .ok()
@@ -103,7 +106,7 @@ fn scan_major(root: &Path, dir: &str, major: &str, tree: &mut Tree) {
 }
 
 fn scan_minor(root: &Path, dir: &str, line: &Version, tree: &mut Tree) {
-    for (name, is_dir) in entries(root, dir).unwrap_or_default() {
+    for (name, is_dir) in listed(root, dir, tree) {
         let path = format!("{dir}/{name}");
         let version = name
             .strip_suffix(".md")
@@ -127,20 +130,38 @@ fn scan_minor(root: &Path, dir: &str, line: &Version, tree: &mut Tree) {
     }
 }
 
+/// The entries of folder `dir`, as [`entries`]; one that cannot be read
+/// is a problem in `tree`, not an empty folder.
+fn listed(root: &Path, dir: &str, tree: &mut Tree) -> Vec<(String, bool)> {
+    match entries(root, dir) {
+        Ok(found) => found.unwrap_or_default(),
+        Err(error) => {
+            tree.strays.push(Problem::file(dir, error));
+            Vec::new()
+        }
+    }
+}
+
 /// The names in folder `dir` under `root`, sorted, each with whether it
-/// is a folder; `None` when `dir` is not a folder.
-fn entries(root: &Path, dir: &str) -> Option<Vec<(String, bool)>> {
-    let read = std::fs::read_dir(root.join(dir)).ok()?;
-    let mut found: Vec<(String, bool)> = read
-        .flatten()
-        .map(|entry| {
-            let name = entry.file_name().to_string_lossy().into_owned();
-            let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
-            (name, is_dir)
-        })
-        .collect();
+/// is a folder; `None` when nothing is at `dir`, an error when it cannot
+/// be read (or is no folder).
+fn entries(root: &Path, dir: &str) -> Result<Option<Vec<(String, bool)>>, String> {
+    let path = root.join(dir);
+    if !path.exists() {
+        return Ok(None);
+    }
+    let read = std::fs::read_dir(&path).map_err(|error| format!("cannot read it: {error}"))?;
+    let mut found = Vec::new();
+    for entry in read {
+        let entry = entry.map_err(|error| format!("cannot read an entry: {error}"))?;
+        let name = entry.file_name().to_string_lossy().into_owned();
+        let kind = entry
+            .file_type()
+            .map_err(|error| format!("cannot tell what `{name}` is: {error}"))?;
+        found.push((name, kind.is_dir()));
+    }
     found.sort();
-    Some(found)
+    Ok(Some(found))
 }
 
 #[cfg(test)]
@@ -187,6 +208,23 @@ mod tests {
         assert!(scan(fake.root()).expect("a tree").fragments.is_empty());
         std::fs::remove_dir_all(fake.root().join(DIR)).expect("removed");
         assert!(scan(fake.root()).is_err());
+    }
+
+    #[test]
+    fn a_folder_that_cannot_be_read_is_an_error_not_empty() {
+        let fake = Fake::create();
+        assert!(entries(fake.root(), "nowhere")
+            .expect("nothing there")
+            .is_none());
+        let error = entries(fake.root(), "CHANGELOG.md").expect_err("a file");
+        assert!(error.starts_with("cannot read it: "), "{error}");
+        // `unreleased` a file: a stray, not "no fragment".
+        fake.remove("changelog/unreleased/a-fix.md");
+        fake.remove("changelog/unreleased/b-feature.md");
+        std::fs::remove_dir(fake.root().join(UNRELEASED)).expect("removed");
+        fake.write(UNRELEASED, "x\n");
+        let tree = scan(fake.root()).expect("a tree");
+        assert_eq!(tree.strays.len(), 1, "{:#?}", tree.strays);
     }
 
     #[test]

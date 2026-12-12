@@ -19,6 +19,7 @@ pub mod index;
 mod kind;
 mod problem;
 mod release;
+mod today;
 
 #[cfg(test)]
 mod fixture;
@@ -116,7 +117,11 @@ fn release_options(mut args: impl Iterator<Item = String>) -> Result<(Version, S
         }
     }
     let version = version.ok_or(format!("`release` needs a version\n\n{USAGE}"))?;
-    Ok((version, date.unwrap_or_else(date::today)))
+    let date = match date {
+        Some(date) => date,
+        None => today::today()?,
+    };
+    Ok((version, date))
 }
 
 #[cfg(test)]
@@ -148,9 +153,9 @@ mod tests {
     }
 
     #[test]
-    fn the_shipped_changelog_is_well_formed_but_for_fragments() {
-        // The repository's own tree: its release files and index pass;
-        // fragments may or may not be waiting, and must pass too.
+    fn the_shipped_changelog_passes_check() {
+        // The repository's own tree: its release files, its index and
+        // whatever fragments are waiting.
         let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../..");
         let report = check::check(Path::new(root));
         assert!(report.problems.is_empty(), "{:#?}", report.problems);

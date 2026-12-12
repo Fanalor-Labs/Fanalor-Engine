@@ -90,26 +90,27 @@ Tasks:
         introduction) and that CHANGELOG.md lists every release file and
         only those, newest first. CI runs it on every pull request
   changelog release X.Y.Z [--date YYYY-MM-DD]
-        Assemble the fragments into changelog/<major>.x/<major>.<minor>/
-        X.Y.Z.md, section by section in Keep a Changelog's order, entries
-        by fragment name, under its heading (default: today, UTC) and a
-        `TODO: intro` for a person to replace; add its line and links to
-        CHANGELOG.md; delete the fragments. Refuses, writing nothing, a
-        version not X.Y.Z or not newer than the last release, a file that
-        exists, no fragment, or a changelog `check` fails on
+        Assemble the fragments into
+        changelog/<major>.x/<major>.<minor>/X.Y.Z.md: section by section
+        in Keep a Changelog's order, entries by fragment name, under its
+        heading (default date: today, UTC) and a `TODO: intro` for a
+        person to replace. Add its line and links to CHANGELOG.md and
+        delete the fragments. Refuses, writing nothing, a version not
+        X.Y.Z or not newer than the last release, a file that exists, no
+        fragment, or a changelog `check` fails on
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
-        the workspace's version): the version and the lockfile, the
+        the workspace's version): the version and the lockfile; the
         release's changelog file (its dated heading, an introduction that
         is not TODO, the Breaking notice), its line and links in
-        CHANGELOG.md, no fragment left in changelog/unreleased/, every spot that names the current release (site footers,
-        the README's status, …), no older version left on the site
-        outside its history pages and allowed places, the site's
-        languages and check.py, STATUS.md, the spec and plans, the stage
-        rows' decisions, the decisions' index, and no tag on origin yet
-        (--offline: the local tags). Each item pass or FAIL with its
-        file:line;
-        fails if any failed. The rules are data in docs/release-check.ron;
+        CHANGELOG.md, no fragment left in changelog/unreleased/; every
+        spot that names the current release (site footers, the README's
+        status, …); no older version left on the site outside its history
+        pages and allowed places; the site's languages and check.py;
+        STATUS.md, the spec and plans, the stage rows' decisions, the
+        decisions' index; and no tag on origin yet (--offline: the local
+        tags). Each item pass or FAIL with its file:line; fails if any
+        failed. The rules are data in docs/release-check.ron;
         docs/RELEASE.md and the release checklist issue say the rest
   web-size --budget FILE WASM
         Gzip WASM at level 9 and fail if it is larger than the number of
