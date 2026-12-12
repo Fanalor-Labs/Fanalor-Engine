@@ -48,9 +48,14 @@ pub fn drive_action(input: &mut Input, actions: &ActionMap, action: &str, down: 
                     super::TouchDir::Up => fanalor_render::glam::Vec2::new(0.0, -radius),
                     super::TouchDir::Down => fanalor_render::glam::Vec2::new(0.0, radius),
                 };
-                input.on_touch(DRIVEN, super::TouchPhase::Started, start);
-                // Its zone's own, though a smaller one bound holds its middle.
-                input.touches.give(DRIVEN, zone, screen);
+                // Down once, then held there frame after frame.
+                let down = input.touches().iter().any(|t| t.id == DRIVEN && !t.ended);
+                if !down {
+                    input.on_touch(DRIVEN, super::TouchPhase::Started, start);
+                    // Its zone's own, though a smaller one bound holds its
+                    // middle.
+                    input.touches.give(DRIVEN, zone, screen);
+                }
                 input.on_touch(DRIVEN, super::TouchPhase::Moved, start + offset);
             } else {
                 input.on_touch(DRIVEN, super::TouchPhase::Ended, start);

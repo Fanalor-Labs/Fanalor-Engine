@@ -11,7 +11,8 @@ mod owner;
 
 use owner::Owner;
 
-/// One finger, in physical pixels from the game screen's top-left.
+/// One finger, in physical pixels from the window's top-left: the game's
+/// screen, standalone.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Touch {
     /// The platform's id for the finger, stable while it is down.

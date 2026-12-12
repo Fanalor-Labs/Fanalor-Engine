@@ -118,3 +118,26 @@ fn a_driven_finger_is_its_zone_s_though_a_smaller_one_holds_its_middle() {
     assert_eq!(input.action("aim").strength(), 1.0);
     assert!(!input.action("jump").is_held());
 }
+
+#[test]
+fn an_action_held_through_a_touch_is_one_finger_down_once() {
+    let mut map = ActionMap::new();
+    map.bind(
+        "jump",
+        Binding::Touch(TouchZone::BottomRight, TouchDir::Hold),
+    );
+    let mut input = input();
+    let mut held = crate::input::HeldActions::default();
+    held.hold("jump", 3);
+    for frame in 0..3 {
+        held.tick(&mut input, &map);
+        input.update_actions(&map);
+        assert_eq!(input.touches().len(), 1, "frame {frame}");
+        assert_eq!(input.touches()[0].began, frame == 0, "frame {frame}");
+        assert!(input.action("jump").is_held());
+        input.end_frame();
+    }
+    held.tick(&mut input, &map);
+    input.update_actions(&map);
+    assert!(input.action("jump").released());
+}
