@@ -75,11 +75,70 @@ pub fn link<'a>(text: &'a str, key: &str) -> Option<(usize, &'a str)> {
         .find_map(|(index, line)| Some((index + 1, line.strip_prefix(&prefix)?.trim_end())))
 }
 
+/// Where the index's `[Unreleased]` link points, when it compares from
+/// the newest release: the repository's address and the tag's prefix,
+/// which every other link follows.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Origin<'a> {
+    /// The link's 1-based line.
+    pub line: usize,
+    /// The repository's address: `https://github.com/owner/repo`.
+    pub base: &'a str,
+    /// What comes before a version in a tag: `v`.
+    pub prefix: &'a str,
+}
+
+impl Origin<'_> {
+    /// Release `version`'s tag link: `{base}/releases/tag/{prefix}X.Y.Z`.
+    pub fn tag(&self, version: &Version) -> String {
+        format!("{}/releases/tag/{}{version}", self.base, self.prefix)
+    }
+
+    /// `[Unreleased]`'s link once `version` is the newest release.
+    pub fn compare(&self, version: &Version) -> String {
+        format!("{}/compare/{}{version}...HEAD", self.base, self.prefix)
+    }
+
+    /// Whether `url` is `version`'s tag link, the prefix's letter case
+    /// aside: 0.4.0 was tagged `V0.4.0`.
+    pub fn is_tag(&self, url: &str, version: &Version) -> bool {
+        url.strip_prefix(&format!("{}/releases/tag/", self.base))
+            .and_then(|tag| tag.strip_suffix(&version.to_string()))
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(self.prefix))
+    }
+}
+
+/// The `[Unreleased]` link of `text`, which must be
+/// `{base}/compare/{prefix}{newest}...HEAD`.
+pub fn origin<'a>(text: &'a str, newest: &Version) -> Result<Origin<'a>, Problem> {
+    let tail = format!("{newest}...HEAD");
+    let Some((line, url)) = link(text, "Unreleased") else {
+        return Err(Problem::file(
+            INDEX,
+            format!("no `[Unreleased]: <repository>/compare/<prefix>{tail}` link"),
+        ));
+    };
+    url.strip_suffix(&tail)
+        .and_then(|head| head.split_once("/compare/"))
+        .filter(|(base, prefix)| base.starts_with("https://") && !prefix.contains('/'))
+        .map(|(base, prefix)| Origin { line, base, prefix })
+        .ok_or_else(|| {
+            Problem::at(
+                INDEX,
+                line,
+                format!(
+                    "`[Unreleased]: {url}` is not `https://<repository>/compare/<prefix>{tail}`, \
+                     comparing from the newest release"
+                ),
+            )
+        })
+}
+
 /// `text` with release `version` of `date` added after `previous`, the
 /// newest release it lists: its line first in the list, `[Unreleased]`
 /// comparing from it, and its tag's link above the previous one's. The
 /// repository's address and the tag's prefix come from the
-/// `[Unreleased]` link, which must compare from `previous`.
+/// `[Unreleased]` link ([`origin`]), which must compare from `previous`.
 pub fn add(
     text: &str,
     version: &Version,
@@ -94,25 +153,12 @@ pub fn add(
         .first()
         .filter(|newest| &newest.version == previous)
         .ok_or_else(|| format!("{INDEX} does not list {previous} first"))?;
-    let (unreleased, url) =
-        link(text, "Unreleased").ok_or_else(|| format!("{INDEX} has no `[Unreleased]: ` link"))?;
-    let tail = format!("{previous}...HEAD");
-    let (base, prefix) = url
-        .strip_suffix(&tail)
-        .and_then(|head| head.split_once("/compare/"))
-        .ok_or_else(|| {
-            format!(
-                "{INDEX}:{unreleased}: `[Unreleased]: {url}` does not compare from {previous} \
-                 (`…/compare/<prefix>{tail}`)"
-            )
-        })?;
+    let origin = origin(text, previous).map_err(|problem| problem.to_string())?;
+    let unreleased = origin.line;
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
-    lines[unreleased - 1] = format!("[Unreleased]: {base}/compare/{prefix}{version}...HEAD");
+    lines[unreleased - 1] = format!("[Unreleased]: {}", origin.compare(version));
     let mut inserts = [
-        (
-            unreleased,
-            format!("[{version}]: {base}/releases/tag/{prefix}{version}"),
-        ),
+        (unreleased, format!("[{version}]: {}", origin.tag(version))),
         (first.line - 1, line(version, date)),
     ];
     // The lower one first, so the upper one's index holds.
@@ -162,6 +208,35 @@ mod tests {
     }
 
     #[test]
+    fn the_origin_is_the_unreleased_link_s_address_and_prefix() {
+        let origin = origin(TEXT, &v("0.5.1")).expect("an origin");
+        assert_eq!(
+            origin,
+            Origin {
+                line: 15,
+                base: "https://example.com/engine",
+                prefix: "v"
+            }
+        );
+        assert!(origin.is_tag(
+            "https://example.com/engine/releases/tag/V0.4.0",
+            &v("0.4.0")
+        ));
+        assert!(!origin.is_tag("https://example.com/engine/releases/tag/0.4.0", &v("0.4.0")));
+        assert!(!origin.is_tag(
+            "https://example.com/engine/releases/tag/v0.4.0",
+            &v("0.4.1")
+        ));
+        assert!(!origin.is_tag("https://other.org/engine/releases/tag/v0.4.0", &v("0.4.0")));
+        assert!(super::origin(TEXT, &v("0.5.0")).is_err(), "not the newest");
+        let plain = TEXT.replace(
+            "https://example.com/engine/compare",
+            "example.com/engine/compare",
+        );
+        assert!(super::origin(&plain, &v("0.5.1")).is_err(), "no https://");
+    }
+
+    #[test]
     fn a_release_is_added_first_with_its_links() {
         let out = add(TEXT, &v("0.5.2"), "2026-12-20", &v("0.5.1")).expect("added");
         let expected = TEXT
@@ -183,7 +258,10 @@ mod tests {
     fn adding_refuses_an_index_it_cannot_follow() {
         let stale = TEXT.replace("compare/v0.5.1...HEAD", "compare/v0.5.0...HEAD");
         let error = add(&stale, &v("0.5.2"), "2026-12-20", &v("0.5.1")).expect_err("stale");
-        assert!(error.contains("does not compare from 0.5.1"), "{error}");
+        assert!(
+            error.contains("comparing from the newest release"),
+            "{error}"
+        );
         let error = add(TEXT, &v("0.5.2"), "2026-12-20", &v("0.5.0")).expect_err("not first");
         assert!(error.contains("does not list 0.5.0 first"), "{error}");
         let none = TEXT.replace("[Unreleased]: ", "[Later]: ");

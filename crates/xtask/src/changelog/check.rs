@@ -72,10 +72,16 @@ pub fn check(root: &Path) -> Report {
 }
 
 /// The index lists every release file and only those, newest first, each
-/// with its file's date and a tag link; `[Unreleased]` compares from the
-/// newest. `dates` is each release file's heading date, in `tree`'s order.
+/// with its file's date and its tag's link; `[Unreleased]` compares from
+/// the newest, at the address and tag prefix every tag link uses. `dates` is each release file's heading date, in `tree`'s order.
 fn check_index(text: &str, tree: &Tree, dates: &[Option<String>]) -> Vec<Problem> {
     let (listed, mut problems) = index::parse(text);
+    // `[Unreleased]`, comparing from the newest release, gives every tag
+    // link's address and prefix; with no release yet there is none.
+    let origin = tree
+        .releases
+        .first()
+        .map(|newest| index::origin(text, &newest.version));
     for pair in listed.windows(2) {
         if pair[1].version >= pair[0].version {
             problems.push(Problem::at(
@@ -113,13 +119,7 @@ fn check_index(text: &str, tree: &Tree, dates: &[Option<String>]) -> Vec<Problem
                 ));
             }
         }
-        if index::link(text, &entry.version.to_string()).is_none() {
-            problems.push(Problem::at(
-                INDEX,
-                entry.line,
-                format!("no `[{}]: ` link to its tag", entry.version),
-            ));
-        }
+        problems.extend(tag_link(text, entry, origin.as_ref()));
     }
     for found in &tree.releases {
         if !listed.iter().any(|entry| entry.version == found.version) {
@@ -132,31 +132,48 @@ fn check_index(text: &str, tree: &Tree, dates: &[Option<String>]) -> Vec<Problem
             ));
         }
     }
-    if let Some(newest) = tree.releases.first() {
-        let tail = format!("{}...HEAD", newest.version);
-        match index::link(text, "Unreleased") {
-            Some((_, url)) if url.ends_with(&tail) && url.contains("/compare/") => {}
-            Some((line, url)) => problems.push(Problem::at(
-                INDEX,
-                line,
-                format!(
-                    "`[Unreleased]: {url}` does not compare from the newest release \
-                     (`…/compare/<prefix>{tail}`)"
-                ),
-            )),
-            None => problems.push(Problem::file(
-                INDEX,
-                format!("no `[Unreleased]: …/compare/<prefix>{tail}` link"),
-            )),
-        }
+    if let Some(Err(problem)) = origin {
+        problems.push(problem);
     }
     problems
+}
+
+/// `entry`'s `[X.Y.Z]: ` link, which is its tag's at `origin`'s address
+/// and prefix (when `origin` could be read; its own problem says why not).
+fn tag_link(
+    text: &str,
+    entry: &index::Listed,
+    origin: Option<&Result<index::Origin<'_>, Problem>>,
+) -> Option<Problem> {
+    let version = &entry.version;
+    let Some((line, url)) = index::link(text, &version.to_string()) else {
+        return Some(Problem::at(
+            INDEX,
+            entry.line,
+            format!("no `[{version}]: ` link to its tag"),
+        ));
+    };
+    let Some(Ok(origin)) = origin else {
+        return None;
+    };
+    (!origin.is_tag(url, version)).then(|| {
+        Problem::at(
+            INDEX,
+            line,
+            format!(
+                "`[{version}]: {url}` is not its tag at `[Unreleased]`'s address and prefix: `{}`",
+                origin.tag(version)
+            ),
+        )
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::super::fixture::Tree as Fake;
     use super::*;
+
+    const INDEX_PATH: &str = "CHANGELOG.md";
 
     fn said(fake: &Fake) -> Vec<String> {
         check(fake.root())
@@ -219,6 +236,25 @@ mod tests {
         );
         assert!(found[1].contains(":13: no `[0.4.0]: ` link"), "{found:#?}");
         assert!(found[2].contains(":15: `[Unreleased]: "), "{found:#?}");
+
+        let fake = Fake::create();
+        fake.edit(INDEX_PATH, "releases/tag/v0.5.0", "releases/tag/v0.5.9");
+        fake.edit(
+            INDEX_PATH,
+            "https://example.com/engine/releases/tag/V0.4.0",
+            "https://elsewhere.org/engine/releases/tag/v0.4.0",
+        );
+        let found = said(&fake);
+        assert_eq!(found.len(), 2, "{found:#?}");
+        assert!(
+            found[0].starts_with("CHANGELOG.md:17: `[0.5.0]: https://example.com/engine/releases/tag/v0.5.9` is not its tag")
+                && found[0].ends_with("`https://example.com/engine/releases/tag/v0.5.0`"),
+            "a wrong tag: {found:#?}"
+        );
+        assert!(
+            found[1].starts_with("CHANGELOG.md:18: `[0.4.0]: https://elsewhere.org/"),
+            "a foreign host: {found:#?}"
+        );
 
         let fake = Fake::create();
         let swapped = fake
