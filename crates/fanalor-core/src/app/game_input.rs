@@ -11,7 +11,6 @@
 use winit::event::WindowEvent;
 
 use super::App;
-use crate::input::CURSOR_OUTSIDE;
 
 impl App {
     /// Folds `event` into the game's input. `consumed`: egui took it.
@@ -45,37 +44,9 @@ impl App {
         }
     }
 
-    /// The game's screen for this frame, before anything reads the input:
-    /// the editor's game view while it plays, else the window, else a
-    /// headless run's. On the game view the cursor is placed where it is
-    /// now, without counting it as movement: Play started, or the view
-    /// moved, under a still cursor.
-    pub(super) fn set_game_screen(&mut self) {
-        if let Some(area) = self.game_pointer.area() {
-            self.input.set_screen(area.size());
-            let layer_at = self.layer_at_cursor();
-            match self.game_pointer.screen_cursor(layer_at).flatten() {
-                Some(at) if at != self.input.cursor_position() => self.input.place_cursor(at),
-                Some(_) => {}
-                None if self.input.cursor_position() != CURSOR_OUTSIDE => {
-                    self.input.on_cursor_outside();
-                }
-                None => {}
-            }
-        } else if let Some(window) = self.window.as_ref() {
-            let size = window.inner_size();
-            self.input.set_screen(fanalor_render::glam::Vec2::new(
-                size.width as f32,
-                size.height as f32,
-            ));
-        } else if let Some(screen) = self.headless_screen {
-            self.input.set_screen(screen);
-        }
-    }
-
     /// egui's topmost layer under the cursor, while there is a game view
     /// to be over; with no egui at all, nothing is drawn above the view.
-    fn layer_at_cursor(&self) -> Option<egui::LayerId> {
+    pub(super) fn layer_at_cursor(&self) -> Option<egui::LayerId> {
         let at = self.game_pointer.cursor_in_points()?;
         match self.egui.as_ref() {
             Some(egui) => egui.context().layer_id_at(at),

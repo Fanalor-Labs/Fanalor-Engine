@@ -15,6 +15,9 @@
 
 use fanalor_render::glam::Vec2;
 
+use super::App;
+use crate::input::CURSOR_OUTSIDE;
+
 /// The editor's game view: where it is, what draws it, and at what scale.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct GameArea {
@@ -83,6 +86,36 @@ impl GameArea {
         }
         let local = (at - self.rect.min) * self.pixels_per_point;
         Some(Vec2::new(local.x, local.y))
+    }
+}
+
+impl App {
+    /// The game's screen for this frame, before anything reads the input:
+    /// the editor's game view while it plays, else the window, else a
+    /// headless run's. On the game view the cursor is placed where it is
+    /// now, without counting it as movement: Play started, or the view
+    /// moved, under a still cursor.
+    pub(super) fn set_game_screen(&mut self) {
+        if let Some(area) = self.game_pointer.area() {
+            self.input.set_screen(area.size());
+            let layer_at = self.layer_at_cursor();
+            match self.game_pointer.screen_cursor(layer_at).flatten() {
+                Some(at) if at != self.input.cursor_position() => self.input.place_cursor(at),
+                Some(_) => {}
+                None if self.input.cursor_position() != CURSOR_OUTSIDE => {
+                    self.input.on_cursor_outside();
+                }
+                None => {}
+            }
+        } else if let Some(window) = self.window.as_ref() {
+            let size = window.inner_size();
+            self.input.set_screen(fanalor_render::glam::Vec2::new(
+                size.width as f32,
+                size.height as f32,
+            ));
+        } else if let Some(screen) = self.headless_screen {
+            self.input.set_screen(screen);
+        }
     }
 }
 

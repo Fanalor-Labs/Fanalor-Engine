@@ -3,12 +3,10 @@
 //! tick. The editor is an app with a UI; egui holding the pointer is every
 //! pointer event reported consumed.
 
-use std::cell::{Cell, RefCell};
+use std::cell::Cell;
 use std::rc::Rc;
 
-use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Sprite2D, UiButton, UiRect};
 use winit::dpi::PhysicalPosition;
 use winit::event::{DeviceId, ElementState, MouseButton, WindowEvent};
 
@@ -132,76 +130,4 @@ fn standalone_the_window_is_the_screen_and_its_pixels_the_cursors() {
     assert_eq!(read.get().0, Vec2::new(500.0, 300.0));
 }
 
-/// A HUD button over 250..350 × 200..300 of the screen — one pixel a
-/// point, as the loop lays it out with no window — under the cursor at
-/// window pixels (500, 300).
-fn hud_button(app: &mut App) -> Entity {
-    let button = app.world.spawn();
-    app.world.insert(
-        button,
-        UiRect::pinned(Vec2::ZERO, Vec2::new(250.0, 200.0), Vec2::splat(100.0)),
-    );
-    app.world.insert(button, Sprite2D::new([1.0; 4]));
-    app.world.insert(button, UiButton::default());
-    button
-}
-
-#[test]
-fn a_hud_button_on_the_view_is_clicked_once_by_a_press_and_a_release() {
-    let clicks = Rc::new(RefCell::new(0));
-    let counted = clicks.clone();
-    let target = Rc::new(Cell::new(None::<Entity>));
-    let wanted = target.clone();
-    let mut app = App::default()
-        .with_ui(|_, _| {})
-        .with_simulation()
-        .with_update(move |tick| {
-            if wanted.get().is_some_and(|e| tick.ui.clicked(e)) {
-                *counted.borrow_mut() += 1;
-            }
-        });
-    give_view(&mut app);
-    let hud = hud_button(&mut app);
-    target.set(Some(hud));
-
-    frame(&mut app, &[moved(500.0, 300.0)]);
-    assert!(app.ui_controls.hovered(hud));
-    let hovered = UiButton::default().hovered;
-    assert_eq!(
-        app.world.get::<Sprite2D>(hud).map(|s| s.color),
-        Some(hovered)
-    );
-    frame(&mut app, &[button(ElementState::Pressed)]);
-    frame(&mut app, &[button(ElementState::Released)]);
-    for _ in 0..5 {
-        frame(&mut app, &[]);
-    }
-    assert_eq!(*clicks.borrow(), 1);
-}
-
-#[test]
-fn while_editing_a_hud_button_takes_no_click_and_its_sprite_is_not_written() {
-    // Editing: a UI, no game view given, not simulating. Even with egui
-    // letting the press through to the input, the HUD is being authored.
-    let mut app = App::default().with_ui(|_, _| {});
-    let hud = hud_button(&mut app);
-    let sprite = app.world.get::<Sprite2D>(hud).cloned();
-    let mut clicks = 0;
-    for i in 0..10 {
-        let events = match i {
-            0 => vec![moved(500.0, 300.0)],
-            1 => vec![button(ElementState::Pressed)],
-            2 => vec![button(ElementState::Released)],
-            _ => Vec::new(),
-        };
-        for event in &events {
-            app.feed_game_input(event, false);
-        }
-        app.advance(FRAME);
-        clicks += usize::from(app.ui_controls.clicked(hud));
-        app.input.end_frame();
-        assert_eq!(app.world.get::<Sprite2D>(hud).cloned(), sprite, "frame {i}");
-    }
-    assert_eq!(clicks, 0);
-    assert!(!app.ui_controls.wrote_face(hud), "drawn at rest instead");
-}
+mod hud;
