@@ -31,28 +31,29 @@ pub(crate) struct GameArea {
 
 impl GameArea {
     /// The view at `rect`, points at `pixels_per_point`, drawn on `layer`.
-    /// `None` for an empty or non-finite area, which is no screen; a scale
-    /// that is not a positive number is taken as one.
+    /// `None` for a non-finite area or one under a whole pixel either way,
+    /// which is no screen; a scale that is not a positive number is taken
+    /// as one.
     pub(crate) fn new(
         rect: egui::Rect,
         layer: egui::LayerId,
         pixels_per_point: f32,
     ) -> Option<Self> {
-        let usable = rect.min.x.is_finite()
+        let finite = rect.min.x.is_finite()
             && rect.min.y.is_finite()
             && rect.max.x.is_finite()
-            && rect.max.y.is_finite()
-            && rect.is_positive();
+            && rect.max.y.is_finite();
         let pixels_per_point = if pixels_per_point.is_finite() && pixels_per_point > 0.0 {
             pixels_per_point
         } else {
             1.0
         };
-        usable.then_some(Self {
+        let area = Self {
             rect,
             layer,
             pixels_per_point,
-        })
+        };
+        (finite && area.size().cmpge(Vec2::ONE).all()).then_some(area)
     }
 
     /// The egui layer the view is drawn on.
@@ -65,9 +66,11 @@ impl GameArea {
         self.pixels_per_point
     }
 
-    /// Whether `at`, in points, is over the view.
+    /// Whether `at`, in points, is over the view: its right and bottom
+    /// edges are the next panel's first pixels, not the view's.
     pub(crate) fn contains(&self, at: egui::Pos2) -> bool {
-        self.rect.contains(at)
+        let rect = self.rect;
+        (rect.min.x..rect.max.x).contains(&at.x) && (rect.min.y..rect.max.y).contains(&at.y)
     }
 
     /// The screen's size in pixels: the view's points at its scale, whole
@@ -144,9 +147,18 @@ mod tests {
         );
         assert_eq!(view.cursor(Vec2::new(200.0, 50.0)), Some(Vec2::ZERO));
         assert_eq!(
-            view.cursor(Vec2::new(1000.0, 600.0)),
-            Some(Vec2::new(800.0, 550.0))
+            view.cursor(Vec2::new(999.0, 599.0)),
+            Some(Vec2::new(799.0, 549.0))
         );
+        // The view's right and bottom edges are the next panel's first
+        // pixels: the screen is 800 × 550, 0..799 × 0..549.
+        for edge in [
+            Vec2::new(1000.0, 600.0),
+            Vec2::new(1000.0, 300.0),
+            Vec2::new(500.0, 600.0),
+        ] {
+            assert_eq!(view.cursor(edge), None, "{edge}");
+        }
     }
 
     #[test]
@@ -169,6 +181,12 @@ mod tests {
         assert_eq!(GameArea::new(thin, layer, 1.0), None);
         let nan = egui::Rect::from_min_max(egui::pos2(f32::NAN, 0.0), egui::pos2(9.0, 9.0));
         assert_eq!(GameArea::new(nan, layer, 1.0), None);
+        // Under a pixel wide: a screen of no pixels.
+        let sliver = egui::Rect::from_min_max(egui::pos2(10.0, 10.0), egui::pos2(10.4, 900.0));
+        assert_eq!(GameArea::new(sliver, layer, 2.0), None);
+        let pixel = egui::Rect::from_min_max(egui::pos2(10.0, 10.0), egui::pos2(10.5, 10.5));
+        let area = GameArea::new(pixel, layer, 2.0).expect("one pixel is a screen");
+        assert_eq!(area.size(), Vec2::ONE);
         let whole = egui::Rect::from_min_max(egui::pos2(0.0, 0.0), egui::pos2(640.0, 360.0));
         for scale in [0.0, -2.0, f32::NAN, f32::INFINITY] {
             let area = GameArea::new(whole, layer, scale).expect("a view");

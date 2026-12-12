@@ -9,9 +9,11 @@
 //! ([`UiFrame::give_game_screen`]); until its next frame, a button pressed
 //! or the wheel turned over that area — or anywhere while the game view
 //! holds the cursor — reaches the game's input as well as egui. Over the
-//! area means what egui's own `rect_contains_pointer` means: egui's topmost
-//! layer under the cursor, asked when the event comes, is the game view's,
-//! so a click on a menu, a popup or a window over the view is egui's alone.
+//! area means what egui's own `rect_contains_pointer` means — but for the
+//! area's right and bottom edges, the next panel's first pixels: egui's
+//! topmost layer under the cursor, asked when the event comes, is the game
+//! view's, so a click on a menu, a popup or a window over the view is
+//! egui's alone.
 //! A button the game holds reaches it when it comes up, wherever that is,
 //! so a press dragged out of the view is not left held.
 //!
