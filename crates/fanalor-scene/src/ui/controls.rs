@@ -176,6 +176,20 @@ impl UiControls {
         self.show(world, layout, fonts);
     }
 
+    /// A frame the controls do not run — a game paused, or not on its
+    /// screen: it clicked, changed, submitted and cancelled nothing, and
+    /// nothing is hovered or held, so a press from before is not carried
+    /// into the frame they run again. The faces written, the focus, an
+    /// open list and the theme are kept.
+    pub fn idle(&mut self) {
+        self.clicked.clear();
+        self.changed.clear();
+        self.submitted.clear();
+        self.cancelled = false;
+        self.hovered = None;
+        self.pressed = None;
+    }
+
     /// The frame's input when no list has it: hover, press, drag, click,
     /// the wheel, the navigation, typing — and what clicks do to toggles,
     /// tabs and dropdowns.
