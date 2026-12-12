@@ -31,6 +31,13 @@ impl Headless {
             return Err(ScreenshotError::DeviceLost);
         }
         let gpu_timing = self.gpu_timing;
+        // The HUD at the scale a window this size draws it at, one pixel a
+        // point shrunk by the project's `UiScaling`, as `with_screen`'s
+        // controls read it.
+        let scale = self.app.ui_scaling.pixels_per_point(
+            fanalor_render::glam::Vec2::new(width as f32, height as f32),
+            1.0,
+        );
         if let Some(renderer) = self.app.renderer.as_mut() {
             renderer.set_gpu_timing(gpu_timing);
         }
@@ -76,7 +83,7 @@ impl Headless {
         let plan = frame::plan(&frame);
         let frame_shots = frame::flat_shots(&frame);
         if plan != frame::Plan::Flat || shots::needs_shots(&frame_shots) {
-            fanalor_scene::text::prepare(&app.world, fonts, 1.0);
+            fanalor_scene::text::prepare(&app.world, fonts, scale);
             fonts.upload(textures, &device, &queue);
         }
         if plan != frame::Plan::Flat {
@@ -105,7 +112,7 @@ impl Headless {
                 },
                 world3d: &mut app.world3d,
                 root: &root,
-                scale: 1.0,
+                scale,
             }
             .draw(&frame, plan, Some(&*graded), (width, height));
             let rgba =
@@ -143,7 +150,7 @@ impl Headless {
                 textures,
                 fonts,
                 (width, height),
-                1.0,
+                scale,
             );
             let hud_mesh = hud.upload(&device, &queue);
             let white = renderer.white_bind_group().clone();
@@ -181,7 +188,7 @@ impl Headless {
             materials: app.materials.as_ref(),
             material_bank: &mut app.material_bank,
             elapsed: app.elapsed,
-            scale: 1.0,
+            scale,
             controls: &app.ui_controls,
         }
         .into_targets(target, graded);

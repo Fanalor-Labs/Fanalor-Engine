@@ -22,10 +22,17 @@ pub(super) fn prepare_text(
     fonts.upload(textures, device, queue);
 }
 
-/// Physical pixels per point: the window's scale factor, or 1 before there
-/// is a window to ask.
-pub(super) fn ui_scale(window: Option<&winit::window::Window>) -> f32 {
-    window.map_or(1.0, |window| window.scale_factor() as f32)
+/// Physical pixels per UI point on a target `width` × `height` physical
+/// pixels: the window's scale factor (1 before there is a window to ask),
+/// shrunk by `scaling` on a small screen.
+pub(super) fn ui_scale(
+    window: Option<&winit::window::Window>,
+    scaling: &fanalor_scene::UiScaling,
+    (width, height): (u32, u32),
+) -> f32 {
+    let scale_factor = window.map_or(1.0, |window| window.scale_factor() as f32);
+    let pixels = fanalor_render::glam::Vec2::new(width as f32, height as f32);
+    scaling.pixels_per_point(pixels, scale_factor)
 }
 
 /// The screen-space batch for a target `width` × `height` physical pixels.

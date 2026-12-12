@@ -4,7 +4,7 @@
 use std::cell::RefCell;
 
 use fanalor_ecs::Entity;
-use fanalor_scene::{Sprite2D, UiButton, UiRect, UiSlider};
+use fanalor_scene::{Sprite2D, UiButton, UiRect, UiScaling, UiSlider};
 
 use super::*;
 
@@ -110,12 +110,12 @@ fn a_slider_held_into_a_pause_is_let_go_of() {
     assert_eq!(app.world.get::<UiSlider>(slider).map(|s| s.value), held);
 }
 
-#[test]
-fn on_a_high_density_display_the_hud_is_laid_out_in_points() {
-    // Two pixels a point, the window's scale factor as the view's: the
-    // 800 × 550 pixel screen is 400 × 275 points, and the cursor at its
-    // pixel (300, 250) is at point (150, 125).
+/// A 50-point button at (125, 100) points on the game view, clicked at
+/// window pixel `at` with the HUD scaled by `scaling`; whether every
+/// frame hovered it and one clicked it.
+fn clicked_on_the_view(scaling: UiScaling, at: (f64, f64)) -> bool {
     let mut app = App::default().with_ui(|_, _| {}).with_simulation();
+    app.set_ui_scaling(scaling);
     give_view(&mut app);
     let hud = app.world.spawn();
     app.world.insert(
@@ -124,9 +124,9 @@ fn on_a_high_density_display_the_hud_is_laid_out_in_points() {
     );
     app.world.insert(hud, Sprite2D::new([1.0; 4]));
     app.world.insert(hud, UiButton::default());
-    let mut clicked = false;
+    let (mut clicked, mut hovered) = (false, true);
     for event in [
-        moved(500.0, 300.0),
+        moved(at.0, at.1),
         button(ElementState::Pressed),
         button(ElementState::Released),
     ] {
@@ -135,10 +135,30 @@ fn on_a_high_density_display_the_hud_is_laid_out_in_points() {
         app.input.update_actions(&app.actions);
         app.update_ui_controls_at(FRAME, 2.0);
         clicked |= app.ui_controls.clicked(hud);
-        assert!(app.ui_controls.hovered(hud), "after {event:?}");
+        hovered &= app.ui_controls.hovered(hud);
         app.input.end_frame();
     }
-    assert!(clicked);
+    clicked && hovered
+}
+
+#[test]
+fn on_a_high_density_display_the_hud_is_laid_out_in_points() {
+    // Two pixels a point, the window's scale factor as the view's: the
+    // 800 × 550 pixel screen is 400 × 275 points, and the cursor at its
+    // pixel (300, 250) — window (500, 300) — is at point (150, 125).
+    // Unshrunk: the shrinking is below.
+    assert!(clicked_on_the_view(UiScaling::OFF, (500.0, 300.0)));
+}
+
+#[test]
+fn a_small_game_view_shrinks_the_hud_and_a_click_still_lands() {
+    // 275 points tall, under the default 540: 2 × 275 / 540 pixels a
+    // point, so the button's middle is at screen pixel (152.8, 127.3),
+    // window (352.8, 177.3) — and the unshrunk spot misses it.
+    let scale: f64 = 2.0 * 275.0 / 540.0;
+    let middle = (150.0 * scale + 200.0, 125.0 * scale + 50.0);
+    assert!(clicked_on_the_view(UiScaling::default(), middle));
+    assert!(!clicked_on_the_view(UiScaling::default(), (500.0, 300.0)));
 }
 
 #[test]

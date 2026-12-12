@@ -24,9 +24,13 @@ impl App {
     /// Updates hover, press, click, focus and typing before the tick reads
     /// them, laid out on the game's screen in points.
     ///
+    /// Laid out at the scale the HUD is drawn at: the window's scale
+    /// factor, shrunk on a small screen by the project's `UiScaling` —
+    /// so a click lands on what is drawn under it at every size.
+    ///
     /// In the editor only on the game view while the game plays — the
-    /// game's screen then (`app/game_screen.rs`), laid out at the scale the
-    /// HUD is drawn at there, the window's. Otherwise the editor's HUD is
+    /// game's screen then (`app/game_screen.rs`), its size what the scaling
+    /// reads. Otherwise the editor's HUD is
     /// being authored, not played — clicking it selects, it does not press —
     /// or the game is paused, and the controls sit the frame out
     /// ([`UiControls::idle`]): a click from the game view's last frame is not
@@ -36,37 +40,34 @@ impl App {
     ///
     /// [`UiControls::idle`]: fanalor_scene::ui::UiControls::idle
     pub(super) fn update_ui_controls(&mut self, delta: f32) {
-        let scale = self
+        let scale_factor = self
             .window
             .as_ref()
             .map_or(1.0, |w| w.scale_factor() as f32);
-        self.update_ui_controls_at(delta, scale);
+        self.update_ui_controls_at(delta, scale_factor);
     }
 
-    /// [`Self::update_ui_controls`] at `scale`, physical pixels a point —
-    /// the window's scale factor; one when it is not a positive number.
-    pub(super) fn update_ui_controls_at(&mut self, delta: f32, scale: f32) {
-        let scale = if scale.is_finite() && scale > 0.0 {
-            scale
-        } else {
-            1.0
-        };
+    /// [`Self::update_ui_controls`] at the window's `scale_factor`; one
+    /// when it is not a positive number.
+    pub(super) fn update_ui_controls_at(&mut self, delta: f32, scale_factor: f32) {
         let game_view = self.game_pointer.area();
-        let screen = match (game_view, self.ui.is_some(), self.window.as_ref()) {
-            (Some(view), _, _) => view.size() / scale,
+        let pixels = match (game_view, self.ui.is_some(), self.window.as_ref()) {
+            (Some(view), _, _) => view.size(),
             (None, true, _) => {
                 self.ui_controls.idle();
                 return;
             }
             (None, false, Some(window)) => {
                 let size = window.inner_size();
-                Vec2::new(size.width as f32, size.height as f32) / scale
+                Vec2::new(size.width as f32, size.height as f32)
             }
             (None, false, None) => match self.headless_screen {
                 Some(screen) => screen,
                 None => return,
             },
         };
+        let scale = self.ui_scaling.pixels_per_point(pixels, scale_factor);
+        let screen = pixels / scale;
         let layout = UiLayout::from_world(&self.world, screen);
         let mut pointer = pointer_of(&self.input, scale);
         // Off the game view the cursor is on no point of the screen.

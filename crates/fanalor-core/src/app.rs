@@ -49,6 +49,7 @@ mod tick_theme;
 mod tick_time;
 mod ui_frame;
 mod ui_input;
+mod ui_scaling;
 mod update;
 #[cfg(target_arch = "wasm32")]
 mod web;
@@ -250,6 +251,11 @@ pub struct App {
     /// What `set_physics_interpolation` chose, if it was called: what
     /// stands while the file does not name the field.
     physics_interpolation_from_code: Option<bool>,
+    /// How the UI shrinks on a small screen: `default.render.ron`'s
+    /// `ui_scaling`, else what `set_ui_scaling` chose, else the engine's.
+    ui_scaling: fanalor_scene::UiScaling,
+    /// What `set_ui_scaling` chose, if it was called.
+    ui_scaling_from_code: Option<fanalor_scene::UiScaling>,
     /// Overlay segments, emptied and rebuilt by the UI every frame.
     lines: LineBatch,
     /// Tilemap chunks kept from one frame's sprite batch to the next.

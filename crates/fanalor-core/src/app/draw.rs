@@ -82,7 +82,14 @@ impl App {
         // The editor's 3D pick, if it has come back, for this layout.
         self.world3d.picker.collect(renderer, &self.world);
 
-        let scale = window.scale_factor() as f32;
+        // The HUD's scale over the viewport, as the game's controls read it
+        // on the game view (`update_ui_controls`): its size, shrunk on a
+        // small one.
+        let scale = ui_scale(
+            Some(window),
+            &self.ui_scaling,
+            (graded.width(), graded.height()),
+        );
         // The game's whole frame, both dimensions, when the game view asked
         // for it in last frame's layout and a 3D camera draws to the screen;
         // otherwise the game view frames the 2D camera through the 2D path,
@@ -244,6 +251,7 @@ impl App {
             simulation: &mut self.simulation,
             viewport,
             viewport_size: (target.width(), target.height()),
+            hud_scale: scale,
             requested_size: &mut self.requested_size,
             thumbnails: self.thumbnails.ids(),
             graded,

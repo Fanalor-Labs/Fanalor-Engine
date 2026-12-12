@@ -7,6 +7,28 @@ break the API.
 
 ## [Unreleased]
 
+### Added
+- **A small screen shrinks the UI.** While the screen's shorter side is
+  under 540 points (a logical or CSS pixel each) every UI point is made
+  smaller by the same fraction, so a HUD authored on a desktop window
+  keeps its proportions on a phone: the web demos' ~360 × 203 letterboxed
+  screen draws it at 0.38, a ~700 × 390 landscape one at 0.72, a
+  960 × 540 window or larger as before. Layout, drawing, text raster
+  size, clicks, taps and the IME rect all use the one scale, in the
+  window, the editor's game view (and its HUD pick and the bridge's
+  `game_view.hud_scale`) and headless runs and screenshots; touch zones,
+  already in percent, are unchanged. `ui_scaling: (shorter_side: 540,
+  grow: false)` in `default.render.ron` changes it (`0` turns it off,
+  `grow` grows a big screen's HUD too), or `App::set_ui_scaling`;
+  `UiFrame::hud_scale` is the scale the viewport's HUD was drawn at
+  (docs/decisions/d155-a-small-screen-shrinks-the-ui-by-its-shorter.md).
+
+### Changed
+- **The courtyard's reference screenshot is re-digested** on purpose: at
+  640 × 360 its HUD is now drawn at 360 / 540 of a point a pixel.
+- `RenderSettings` has a new public field, `ui_scaling`: code that builds
+  one field by field adds it (or uses `..RenderSettings::default()`).
+
 ### Fixed
 - **A fast 2D body that bounces off something it never overlaps now
   reports the touch.** A speculative contact the solve closes — the body

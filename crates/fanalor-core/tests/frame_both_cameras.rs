@@ -13,7 +13,7 @@ use fanalor_assets::AssetPath;
 use fanalor_core::App;
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{
-    Camera2D, Camera3D, CameraClear, CameraTarget, SceneId, Sprite2D, UiRect, Viewport,
+    Camera2D, Camera3D, CameraClear, CameraTarget, SceneId, Sprite2D, UiRect, UiScaling, Viewport,
 };
 use fanalor_testkit::scratch_root;
 
@@ -142,20 +142,27 @@ fn a_3d_camera_into_a_render_texture_shows_on_a_sprite_and_in_the_hud() {
         "{:?}",
         at(&shot, sx - 45, sy - 45)
     );
-    // The HUD image: the same picture, 64 px in the corner.
+    // The HUD image: the same picture, 64 points in the corner — on this
+    // small screen a point is under a pixel (d155), so its middle is 32
+    // points in at that scale.
+    let scale = UiScaling::default().pixels_per_point(Vec2::new(WIDTH as f32, HEIGHT as f32), 1.0);
+    let points = |p: f32| (p * scale).round() as u32;
+    let (middle, side, edge) = (points(32.0), points(64.0), points(4.0).max(2));
     assert!(
-        near(at(&shot, WIDTH - 32, 32), CUBE, 3),
+        near(at(&shot, WIDTH - middle, middle), CUBE, 3),
         "{:?}",
-        at(&shot, WIDTH - 32, 32)
+        at(&shot, WIDTH - middle, middle)
     );
     assert!(
-        near(at(&shot, WIDTH - 60, 4), SKY, 3),
+        near(at(&shot, WIDTH - side + edge, edge), SKY, 3),
         "{:?}",
-        at(&shot, WIDTH - 60, 4)
+        at(&shot, WIDTH - side + edge, edge)
     );
-    let in_hud = count(&shot, WIDTH - 64..WIDTH, 0..64, CUBE);
+    // About a ninth of the image, as at a pixel a point (300..1000 of 64²).
+    let in_hud = count(&shot, WIDTH - side..WIDTH, 0..side, CUBE) as f32;
+    let area = scale * scale;
     assert!(
-        (300..1000).contains(&in_hud),
+        (300.0 * area..1000.0 * area).contains(&in_hud),
         "{in_hud} cube pixels in the HUD"
     );
 }

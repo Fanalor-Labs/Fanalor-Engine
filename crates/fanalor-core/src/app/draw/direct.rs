@@ -23,7 +23,12 @@ impl App {
         // the one the scene's camera describes. `aspect` is the window's and
         // stays the window's — `Renderer::resize` owns it.
         self.framing.apply(&self.world, &mut renderer.camera);
-        let scale = ui_scale(self.window.as_deref());
+        let config = renderer.context().config();
+        let scale = ui_scale(
+            self.window.as_deref(),
+            &self.ui_scaling,
+            (config.width, config.height),
+        );
         prepare_text(
             &self.world,
             fonts,
