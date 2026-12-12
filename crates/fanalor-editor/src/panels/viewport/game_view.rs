@@ -33,6 +33,12 @@ pub(super) fn show(
     // a game asks for the cursor below.
     if playing {
         frame.give_game_screen(scene.rect, ui.layer_id(), ui.ctx().pixels_per_point());
+        if let Some(shown) = editor.view.shown() {
+            editor.view.set_shown(crate::view::Shown {
+                game_screen: true,
+                ..shown
+            });
+        }
     }
     super::play_cursor::update(playing, ui, frame, scene);
 }
