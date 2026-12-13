@@ -2,13 +2,15 @@
 //! lost one is itself lost before anything is built on it. The try fails
 //! without a panic — on the strict headless device too — the lost renderer
 //! stays in place, and the next try draws the healthy frame again. And a
-//! hook installed for every loss runs on each.
+//! hook installed for every loss runs on each; a model's meshes keep
+//! their revisions.
 
 use std::cell::RefCell;
 use std::rc::Rc;
 
 use fanalor_assets::AssetPath;
 use fanalor_render::{wgpu, Renderer};
+use fanalor_scene::MeshInstance3D;
 
 use super::{Headless, ScreenshotError};
 use crate::app::App;
@@ -140,3 +142,50 @@ fn an_every_loss_hook_runs_on_each_loss_with_the_world_as_it_stands() {
     );
 }
 
+#[test]
+fn a_recovery_moves_no_mesh_revision_and_reads_no_model_whole() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let app = App::default().with_asset_root(root);
+    let scene = AssetPath::new("scenes/models3d.ron").expect("valid");
+    let mut session = Headless::open(app, &scene).expect("the models sample loads");
+    let healthy = match session.screenshot(SIZE, SIZE) {
+        Ok(shot) => shot,
+        Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => {
+            eprintln!("no GPU adapter; skipping");
+            return;
+        }
+        Err(e) => panic!("the healthy frame: {e}"),
+    };
+    let revisions = |session: &Headless| -> Vec<Option<u64>> {
+        let meshes = session
+            .app
+            .world3d
+            .meshes
+            .as_ref()
+            .expect("the meshes drawn");
+        session
+            .world()
+            .query::<MeshInstance3D>()
+            .map(|(_, instance)| meshes.revision_of(&instance.mesh))
+            .collect()
+    };
+    let before = revisions(&session);
+    assert!(
+        before.iter().filter(|revision| revision.is_some()).count() >= 2,
+        "the sample's model meshes: {before:?}"
+    );
+
+    lose(&session);
+    let again = until_drawn(&mut session);
+    assert_eq!(revisions(&session), before, "every mesh revision as it was");
+    let differing = healthy
+        .rgba
+        .chunks(4)
+        .zip(again.rgba.chunks(4))
+        .filter(|(a, b)| a != b)
+        .count();
+    assert_eq!(
+        differing, 0,
+        "the {SIZE}x{SIZE} frame again, its images too"
+    );
+}
