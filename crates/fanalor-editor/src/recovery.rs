@@ -5,9 +5,12 @@
 //! ask "save changes?" nor be saved from its menu, and a close goes ahead
 //! at once. The device is made again at once (decision d158) and the UI
 //! comes back with the scene as it was — but a device lost on every try is
-//! left lost (stage 165), and so `App::with_device_lost` runs
-//! [`Editor::recover`] once, on the frame the first loss is noticed: the
-//! safety net in case the UI never comes back. Saving a
+//! left lost (stage 165), and so `App::with_every_device_loss` runs
+//! [`Editor::recover`] on the frame each loss is noticed ([`on_every_loss`]):
+//! the safety net in case the UI never comes back. Every loss, not the
+//! first: the loss that leaves the device lost can come after recoveries
+//! and edits, and the file must hold the scene as that loss found it.
+//! Saving a
 //! scene needs no GPU, so the changes are written — to a recovery file
 //! next to the scene, not over it: the author never asked for that save,
 //! and opening the copy shows what it holds before anything is replaced.
@@ -15,7 +18,9 @@
 //! scene. Only the scene is written; an open atlas or surface document's
 //! unsaved edits are not (the decision's "Not yet").
 
+use std::cell::RefCell;
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
 use fanalor_assets::AssetPath;
 use fanalor_ecs::World;
@@ -25,14 +30,37 @@ use crate::editor::Editor;
 /// What a recovery file's name adds before `.ron`.
 const RECOVERED: &str = ".recovered";
 
+/// The hook each loss of the GPU device runs: the open scene's unsaved
+/// changes, as they stand then, written to its recovery file under
+/// `asset_root`. Shares `editor` with the UI, which does not run while the
+/// device is lost; the two are never called inside each other.
+pub(crate) fn on_every_loss(
+    editor: Rc<RefCell<Editor>>,
+    asset_root: PathBuf,
+) -> impl FnMut(&mut World) {
+    move |world| match editor.try_borrow() {
+        Ok(editor) => editor.recover(world, &asset_root),
+        Err(_) => log::error!("the GPU device was lost mid-frame; the scene was not recovered"),
+    }
+}
+
 impl Editor {
     /// Writes the open scene, if it has unsaved changes, to its recovery
     /// file under `asset_root`, and says where in the log. While playing,
     /// what is written is the authored scene Stop would put back, not the
     /// world play changed.
     pub(crate) fn recover(&self, world: &World, asset_root: &Path) {
+        let path = recovery_path(self.document.path(), asset_root);
         if !self.document.is_dirty(&self.history) {
-            log::info!("the GPU device was lost; the open scene had no unsaved changes");
+            if path.exists() {
+                log::warn!(
+                    "the GPU device was lost; the open scene has no unsaved changes, and {} \
+                     is older than what was saved since",
+                    path.display()
+                );
+            } else {
+                log::info!("the GPU device was lost; the open scene had no unsaved changes");
+            }
             return;
         }
         // Only while play runs over a copy: what Stop would put back.
@@ -53,7 +81,6 @@ impl Editor {
                 }
             },
         };
-        let path = recovery_path(self.document.path(), asset_root);
         // The scene's folder exists unless it was moved from under it.
         let written = path
             .parent()
@@ -62,8 +89,8 @@ impl Editor {
             .and_then(|()| fanalor_scene::format::write(file, &path).map_err(|e| e.to_string()));
         match written {
             Ok(()) => log::error!(
-                "the GPU device was lost: the scene's unsaved changes are in {}; the editor \
-                 draws nothing more, so close it and open that file",
+                "the GPU device was lost: the scene's unsaved changes are in {}; should the \
+                 editor draw nothing more, close it and open that file",
                 path.display()
             ),
             Err(e) => log::error!(
@@ -135,6 +162,31 @@ mod tests {
             !root.path().join("scenes/level.ron").exists(),
             "the scene's own file is left alone"
         );
+    }
+
+    #[test]
+    fn each_loss_writes_the_scene_as_it_stands_then() {
+        let root = fanalor_testkit::scratch_root();
+        let recovered = root.path().join("scenes/level.recovered.ron");
+        let mut world = World::new();
+        let editor = Rc::new(RefCell::new(dirty_editor(&mut world)));
+        let mut hook = on_every_loss(Rc::clone(&editor), root.path().to_path_buf());
+
+        hook(&mut world);
+        let first = std::fs::read_to_string(&recovered).expect("the first loss writes it");
+        assert_eq!(first.matches("Sprite2D").count(), 1, "{first}");
+
+        // Made again, edited on, lost again: the file holds the second edit.
+        let entity = world.spawn();
+        world.insert(entity, SceneId::new());
+        world.insert(entity, Sprite2D::default());
+        hook(&mut world);
+        let second = std::fs::read_to_string(&recovered).expect("the second loss writes it");
+        assert_eq!(second.matches("Sprite2D").count(), 2, "{second}");
+
+        // Borrowed by the UI: said, not a panic.
+        let _ui = editor.borrow_mut();
+        hook(&mut world);
     }
 
     #[test]

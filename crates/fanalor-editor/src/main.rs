@@ -116,17 +116,12 @@ fn main() {
             Err(e) => log::error!("could not start the editor bridge on port {port}: {e}"),
         }
     }
-    // Shared with the hook a lost GPU device runs: the UI does not run
-    // while the device is lost, and the two are never called inside each
-    // other.
+    // Shared with the hook each loss of the GPU device runs.
     let editor = Rc::new(RefCell::new(editor));
-    let recovering = Rc::clone(&editor);
+    let recovering = recovery::on_every_loss(Rc::clone(&editor), asset_root);
     app.with_ui(move |ui, frame| editor.borrow_mut().ui(ui, frame))
         // The unsaved scene, written to a recovery file (`recovery.rs`).
-        .with_device_lost(move |world| match recovering.try_borrow() {
-            Ok(editor) => editor.recover(world, &asset_root),
-            Err(_) => log::error!("the GPU device was lost mid-frame; the scene was not recovered"),
-        })
+        .with_every_device_loss(recovering)
         .with_hot_reload()
         // The close button asks "save changes?" when there are some.
         .with_close_guard()
