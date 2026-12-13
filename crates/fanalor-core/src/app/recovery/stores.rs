@@ -26,6 +26,12 @@ impl App {
             // As at startup: the window may have changed size meanwhile.
             let size = window.inner_size();
             renderer.resize(size.width, size.height);
+            // The resize shapes the camera for the window; the editor's
+            // scene is projected for its panel's target, which keeps its
+            // size (draw.rs sets it only when that target resizes).
+            if let Some(target) = self.scene_target.as_ref() {
+                renderer.camera.aspect = target.aspect();
+            }
         }
         let device = renderer.context().device().clone();
         let queue = renderer.context().queue().clone();
