@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Changelog — Fanalor Engine</title>
-  <meta name="description" content="What shipped in Fanalor 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="description" content="What shipped in Fanalor 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Changelog — Fanalor Engine">
-  <meta property="og:description" content="What shipped in Fanalor 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta property="og:description" content="What shipped in Fanalor 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog — Fanalor Engine">
-  <meta name="twitter:description" content="What shipped in Fanalor 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="twitter:description" content="What shipped in Fanalor 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,17 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.2">0.5.2</a> — 2026-12-13</h2>
+          <p>Fixes what the engine’s first test on a real Android phone found, with no new stage; the fixes themselves are not yet tried on a real phone. A few APIs change; the changelog marks each one and says what to edit. Scene files are unchanged. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.5/0.5.2.md">Full notes</a>.</p>
+          <ul>
+            <li><strong>The site on a phone.</strong> A game’s box fits a phone’s screen, upright or sideways, under the header. A Fullscreen button puts the game on the whole screen and holds a phone sideways while it lasts; browsers with no element fullscreen, such as Safari on an iPhone, do not show it.</li>
+            <li><strong>The UI on a small screen.</strong> A screen whose shorter side is under 540 points draws the HUD smaller, down to half, so it keeps on a phone the proportions it was made with on a desktop. <code>ui_scaling</code> in a project’s render settings changes it or turns it off.</li>
+            <li><strong>2D physics.</strong> Two solids a hair apart count as touching, so Breakout’s ball breaks the bricks it hits instead of sometimes bouncing off them whole. A sleeping body whose collider changes wakes.</li>
+            <li><strong>Sound.</strong> Courtyard’s footsteps start with a heel’s tap a phone’s speaker can play, and the fountain is quieter under them.</li>
+            <li><strong>Releases.</strong> A release checklist and <code>cargo xtask release-check</code>, so no release ships half-done, and the changelog is a file per release and a fragment per pull request. Every page’s footer names the release.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.1">0.5.1</a> — 2026-12-12</h2>
           <p>Pays the debt 0.5.0 left, with no new subsystem. A few APIs change; the changelog marks each one and says what to edit. Scene files are unchanged. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.5/0.5.1.md">Full notes</a>.</p>
@@ -119,7 +130,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.5.1 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.5.2 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
