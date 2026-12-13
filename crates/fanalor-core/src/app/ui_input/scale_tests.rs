@@ -79,20 +79,15 @@ fn a_screen_with_no_area_lays_out_nothing_and_breaks_nothing() {
 }
 
 #[test]
-fn a_ui_scale_set_in_a_frame_is_the_next_frames_layout_and_hit_test() {
-    // 1280 × 720 at one pixel a point: the button is 16..216 pixels in. A
-    // tick setting 1.5 (`tick.ui` is these controls) leaves this frame as
-    // it was laid out; the next is laid out on 853.3 × 480 points, the
-    // button 24..324 pixels in.
+fn a_ui_scale_set_between_frames_is_the_next_frames_layout_and_hit_test() {
+    // 1280 × 720 at one pixel a point: the button is 16..216 pixels in. At
+    // 1.5 (`tick.ui` is these controls) the next frame is laid out on
+    // 853.3 × 480 points, the button 24..324 pixels in. That the frame
+    // whose tick sets it keeps the old one is `tests/ui_scaling.rs`'s.
     let (mut app, button) = app_with_button(Vec2::new(1280.0, 720.0));
     let at = Vec2::new(250.0, 100.0);
     assert!(!clicks(&mut app, button, at, 1.0));
     app.ui_controls.set_scale(1.5);
-    assert_eq!(
-        app.hud.scale(),
-        1.0,
-        "this frame keeps the scale it drew at"
-    );
     assert!(clicks(&mut app, button, at, 1.0));
     assert_eq!(app.hud.scale(), 1.5);
     let points = app.hud.points();

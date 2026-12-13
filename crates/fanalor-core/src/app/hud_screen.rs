@@ -7,11 +7,13 @@
 use fanalor_render::glam::Vec2;
 use fanalor_scene::UiScaling;
 
-/// A frame's HUD screen: `pixels` across, `scale` physical pixels a point.
+/// A frame's HUD screen: `pixels` across, `scale` physical pixels a point,
+/// `ui_scale` of them the game's multiplier.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(crate) struct HudScreen {
     pixels: Vec2,
     scale: f32,
+    ui_scale: f32,
 }
 
 impl HudScreen {
@@ -35,6 +37,19 @@ impl HudScreen {
         Self {
             pixels,
             scale: scaling.pixels_per_point(pixels, scale_factor) * ui_scale,
+            ui_scale,
+        }
+    }
+
+    /// This frame's screen, or one `pixels` across laid out as this one
+    /// would be — the same rule and multiplier, at one pixel a logical one:
+    /// what a headless screenshot draws its HUD at, so a shot the size of
+    /// the frame's screen draws exactly what was hit-tested.
+    pub(crate) fn sized(&self, pixels: Vec2, scaling: &UiScaling) -> Self {
+        if pixels == self.pixels {
+            *self
+        } else {
+            Self::new(pixels, scaling, 1.0, self.ui_scale)
         }
     }
 
@@ -52,11 +67,12 @@ impl HudScreen {
 }
 
 impl Default for HudScreen {
-    /// No screen yet: no area, one pixel a point.
+    /// No screen yet: no area, one pixel a point, no multiplier.
     fn default() -> Self {
         Self {
             pixels: Vec2::ZERO,
             scale: 1.0,
+            ui_scale: 1.0,
         }
     }
 }
@@ -118,5 +134,15 @@ mod tests {
             let hud = HudScreen::new(desktop, &UiScaling::default(), 1.0, refused);
             assert_eq!(hud.scale(), 1.0, "{refused}");
         }
+    }
+
+    #[test]
+    fn a_shot_of_the_frames_size_is_the_frame_and_another_keeps_its_multiplier() {
+        let scaling = UiScaling::default();
+        let frame = HudScreen::new(Vec2::new(1280.0, 720.0), &scaling, 1.0, 1.5);
+        assert_eq!(frame.sized(Vec2::new(1280.0, 720.0), &scaling), frame);
+        // 700 × 390 shrinks to 390 / 540, times the frame's 1.5.
+        let phone = frame.sized(Vec2::new(700.0, 390.0), &scaling);
+        assert!((phone.scale() - 1.5 * 390.0 / 540.0).abs() < 1e-5);
     }
 }

@@ -248,7 +248,8 @@ fn a_screenshot_after_a_hud_size_change_draws_the_button_where_it_is_clicked() {
     // beside them are not.
     let (mut session, button, hud_size) = screen_with_hud_size(DESKTOP);
     hud_size.set(Some(1.5));
-    session.step(1, FRAME);
+    // The frame whose tick sets it, then the first laid out at it.
+    session.step(2, FRAME);
     let shot = match session.screenshot(DESKTOP.x as u32, DESKTOP.y as u32) {
         Ok(shot) => shot,
         Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => {
@@ -276,4 +277,42 @@ fn a_screenshot_after_a_hud_size_change_draws_the_button_where_it_is_clicked() {
             "a click at pixel {x} with the button drawn on {first}..={last}"
         );
     }
+}
+
+#[test]
+fn the_frame_whose_tick_sets_a_hud_size_draws_and_hit_tests_at_the_old_one() {
+    // d159's order: the frame's HUD screen is made before its tick runs.
+    // A click let go of in the frame whose tick sets 1.5 is hit-tested at
+    // 1: 20 pixels in is on the 16..216 button, not on the 24..324 one. A
+    // shot of that frame draws it at 16; one of the next frame at 24.
+    let (mut session, button, hud_size) = screen_with_hud_size(DESKTOP);
+    session.input_mut().on_cursor_moved(Vec2::new(20.0, 100.0));
+    session.input_mut().on_mouse_button(MouseButton::Left, true);
+    session.step(1, FRAME);
+    hud_size.set(Some(1.5));
+    session
+        .input_mut()
+        .on_mouse_button(MouseButton::Left, false);
+    session.step(1, FRAME);
+    assert_eq!(session.controls().scale(), 1.5, "set this frame");
+    assert!(
+        session.controls().clicked(button),
+        "hit-tested at the old scale"
+    );
+    let first_lit = |session: &mut Headless| -> Option<u32> {
+        match session.screenshot(DESKTOP.x as u32, DESKTOP.y as u32) {
+            Ok(shot) => Some(lit_span(&shot, 100).expect("the button is drawn").0),
+            Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => None,
+            Err(e) => panic!("{e}"),
+        }
+    };
+    let Some(this_frame) = first_lit(&mut session) else {
+        eprintln!("no GPU adapter; skipping the shots");
+        return;
+    };
+    assert!((15..=17).contains(&this_frame), "{this_frame}: drawn at 1");
+    session.step(1, FRAME);
+    let next = first_lit(&mut session).expect("a GPU a moment ago");
+    assert!((23..=25).contains(&next), "{next}: drawn at 1.5");
+    assert!(!clicks(&mut session, button, 20.0, 100.0), "and hit-tested");
 }
