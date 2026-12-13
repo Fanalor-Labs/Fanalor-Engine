@@ -19,7 +19,6 @@ use fanalor_scene::hierarchy;
 use fanalor_scene::{UiDropdown, UiSlider, UiToggle};
 
 use super::settings::Settings;
-use super::UiSettings;
 use crate::app::Tick;
 use crate::window::Fullscreen;
 use rows::Row;
@@ -75,8 +74,13 @@ pub struct OptionsScreen {
     /// The display modes offered, at the chosen size.
     modes: Vec<Fullscreen>,
     settings: Settings,
-    /// The HUD's size, kept beside `settings`.
-    ui: UiSettings,
+    /// The HUD size a held drag of its slider points at, applied when the
+    /// pointer lets go.
+    hud_size_dragged: Option<f32>,
+    /// The HUD size the player chose on the row, kept when the screen
+    /// closes; `None` keeps nothing — a scale the game set is not the
+    /// player's to keep.
+    hud_size_chosen: Option<f32>,
     /// The row whose action takes the next control pressed.
     waiting: Option<usize>,
 }
@@ -158,15 +162,14 @@ impl OptionsScreen {
         Outcome::Open
     }
 
-    /// Keeps the settings and the controls, and takes the screen away. A
-    /// save that fails is logged: the changes still hold for this run.
+    /// Keeps the settings, the HUD size if the player chose one, and the
+    /// controls, and takes the screen away. A save that fails is logged:
+    /// the changes still hold for this run.
     pub fn close(&mut self, tick: &mut Tick<'_>) {
         if let Err(e) = self.settings.save(tick.saves) {
             log::error!("could not keep the options: {e}");
         }
-        if let Err(e) = self.ui.save(tick.saves) {
-            log::error!("could not keep the HUD size: {e}");
-        }
+        self.keep_hud_size(tick);
         if let Err(e) = tick.save_controls() {
             log::error!("could not keep the controls: {e}");
         }

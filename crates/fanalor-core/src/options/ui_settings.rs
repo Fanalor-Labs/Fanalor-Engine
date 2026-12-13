@@ -83,13 +83,15 @@ impl UiSettings {
     /// [`Settings::apply_saved`](super::Settings::apply_saved) does — which
     /// calls this. Nothing kept is nothing to do; a file that will not read
     /// is a warning, and the UI is drawn as authored. Answers what was
-    /// applied.
+    /// applied: `None` with nothing kept, a file that will not read, or a
+    /// scale `UiControls::set_scale` refused (a file edited by hand, said
+    /// there), the scale left as it was.
     pub fn apply_saved(tick: &mut Tick<'_>) -> Option<Self> {
         tick.saves.dir()?;
         match Self::load(tick.saves) {
             Ok(Some(settings)) => {
                 settings.apply(tick);
-                Some(settings)
+                (tick.ui.scale() == settings.scale).then_some(settings)
             }
             Ok(None) => None,
             Err(e) => {

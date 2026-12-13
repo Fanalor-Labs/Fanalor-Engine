@@ -5,7 +5,6 @@ use fanalor_assets::AssetPath;
 use fanalor_scene::{PrefabInstance, PrefabPart, Text, Transform2D};
 
 use super::super::settings::Settings;
-use super::super::UiSettings;
 use super::{
     display, labels, rows, BindingRow, OptionsConfig, OptionsError, OptionsScreen, VolumeRow,
 };
@@ -111,7 +110,8 @@ impl OptionsScreen {
             resolutions,
             modes,
             settings,
-            ui: UiSettings::current(tick),
+            hud_size_dragged: None,
+            hud_size_chosen: None,
             waiting: None,
         };
         screen.fill_dropdowns(tick);
