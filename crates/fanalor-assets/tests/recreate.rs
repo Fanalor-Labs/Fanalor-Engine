@@ -3,12 +3,15 @@
 //! read again, a render texture made again from its file, a generated
 //! texture from the copy of its pixels — and the checker, marked broken,
 //! where there is no source: a file gone, a model's image until it is
-//! provided again.
+//! provided again. Each is then drawn on the second device through the
+//! bind group the store holds for it, so one left on the lost device fails
+//! (wgpu panics on an object of another device) and each draws its pixels.
 
 use fanalor_assets::{AssetPath, Textures};
 use fanalor_jobs::JobPool;
 use fanalor_render::texture::DecodedImage;
-use fanalor_testkit::{headless_device, scratch_root, write_png};
+use fanalor_render::wgpu;
+use fanalor_testkit::{headless_device, read_texture, scratch_root, write_png, Rgba};
 
 /// Set to `1`, a machine with no GPU adapter fails the test instead of
 /// skipping it.
@@ -16,6 +19,124 @@ const REQUIRE_GPU: &str = "FANALOR_REQUIRE_GPU";
 
 fn path(raw: &str) -> AssetPath {
     AssetPath::new(raw).expect("valid")
+}
+
+/// A full-screen triangle sampling group 0's texture at the frame's
+/// centre: what one bound through a store's bind group draws.
+const SHADER: &str = "
+@group(0) @binding(0) var image: texture_2d<f32>;
+@group(0) @binding(1) var image_sampler: sampler;
+
+@vertex
+fn vs_main(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
+    let uv = vec2<f32>(f32((index << 1u) & 2u), f32(index & 2u));
+    return vec4<f32>(uv * 2.0 - 1.0, 0.0, 1.0);
+}
+
+@fragment
+fn fs_main() -> @location(0) vec4<f32> {
+    return textureSample(image, image_sampler, vec2<f32>(0.5, 0.5));
+}
+";
+
+/// Draws textures on one device, one 4 x 4 frame each.
+struct Painter {
+    pipeline: wgpu::RenderPipeline,
+    target: wgpu::Texture,
+}
+
+impl Painter {
+    fn new(device: &wgpu::Device, layout: &wgpu::BindGroupLayout) -> Self {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("recreate-painter"),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("recreate-painter"),
+            bind_group_layouts: &[Some(layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("recreate-painter"),
+            layout: Some(&pipeline_layout),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_main"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_main"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: wgpu::TextureFormat::Rgba8Unorm,
+                    blend: None,
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let target = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("recreate-painter-target"),
+            size: wgpu::Extent3d {
+                width: 4,
+                height: 4,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Rgba8Unorm,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        });
+        Self { pipeline, target }
+    }
+
+    /// The colour `textures` draws `handle` in, through its bind group.
+    fn draw(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        textures: &Textures,
+        handle: fanalor_assets::Handle<fanalor_render::texture::Texture>,
+    ) -> Rgba {
+        let view = self.target.create_view(&Default::default());
+        let mut encoder = device.create_command_encoder(&Default::default());
+        {
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("recreate-painter"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                depth_stencil_attachment: None,
+                timestamp_writes: None,
+                occlusion_query_set: None,
+                multiview_mask: None,
+            });
+            pass.set_pipeline(&self.pipeline);
+            pass.set_bind_group(0, textures.bind_group(handle), &[]);
+            pass.draw(0..3, 0..1);
+        }
+        queue.submit([encoder.finish()]);
+        read_texture(device, queue, &self.target, 4, 4)[5]
+    }
+}
+
+/// `pixel`'s colour, its alpha left out.
+fn rgb(pixel: Rgba) -> [u8; 3] {
+    [pixel.r, pixel.g, pixel.b]
 }
 
 #[test]
@@ -95,7 +216,36 @@ fn every_texture_comes_back_under_its_handle_on_a_new_device() {
         .expect("a render texture still");
     assert_eq!((target.picture.width(), target.picture.height()), (16, 8));
 
+    // Each drawn on the new device through its bind group.
+    let painter = Painter::new(&device2, &layout2);
+    let draw = |textures: &Textures, handle| rgb(painter.draw(&device2, &queue2, textures, handle));
+    assert_eq!(
+        draw(&textures, hero),
+        [255, 0, 0],
+        "hero.png, red, read again"
+    );
+    assert_eq!(
+        draw(&textures, glyphs),
+        [0, 255, 0],
+        "the generated glyphs, green"
+    );
+    for (handle, what) in [
+        (gone, "gone.png"),
+        (missing, "missing.png"),
+        (provided, "the model's image"),
+    ] {
+        let colour = draw(&textures, handle);
+        assert_ne!(colour, [255, 0, 0], "{what} draws the checker: {colour:?}");
+        assert_ne!(colour, [0, 0, 255], "{what} draws the checker: {colour:?}");
+    }
+    draw(&textures, map);
+
     let again = textures.provide(&device2, &queue2, &model_image, Ok(image));
     assert_eq!(again, provided, "provided again under the same handle");
     assert!(!textures.is_broken(provided), "and real pixels again");
+    assert_eq!(
+        draw(&textures, provided),
+        [0, 0, 255],
+        "the model's image, blue"
+    );
 }
