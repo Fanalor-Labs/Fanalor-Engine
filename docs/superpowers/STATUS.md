@@ -1,32 +1,48 @@
-# After 0.5.1 — where to pick up
+# After 0.5.2 — where to pick up
 
 Working file. It holds what is next and what the user still has to
-decide; what 0.5.1 built is in `changelog/0.x/0.5/0.5.1.md`, the README's
-roadmap rows 164–172 and `docs/decisions/` 164–172 (stage 172's pass is
-decision 172). Rewrite it when 0.6 starts; delete it when nothing here is
-open.
+decide; what 0.5.2 fixed is in `changelog/0.x/0.5/0.5.2.md` and the
+README's 0.5.2 paragraph, what 0.5.1 built in
+`changelog/0.x/0.5/0.5.1.md`, the README's roadmap rows 164–172 and
+`docs/decisions/` 164–172. Rewrite it when 0.6 starts; delete it when
+nothing here is open.
 
-## 0.5.1: done
+## 0.5.2: done
 
-Stages 164–171 are built, reviewed and merged (PRs #199–#208, after the
-spec in #198, with #194–#197 on the way: the courtyard on the site, the
-`dist` profile, the site's per-game cache and this file's 0.5.1 list).
-Stage 172 is this release's PR, from the branch `release/0.5.1`, not
-merged yet: the dogfood pass (decision 172), the version bump, the
-changelog, the site, this rewrite and the spec deleted.
+A patch with no stages: the fixes after the user's first test
+on a real Android phone, merged as #210 (the site's game boxes fit a
+phone, a fullscreen button with a landscape lock), #211 (the release
+checklist and `cargo xtask release-check`), #212 (the changelog as a
+file per release and a fragment per pull request, decision d156) and
+#213 (the UI shrinks on a small screen, decision d155; 2D touching
+within a distance, decision d091 amended, which fixes breakout's bricks;
+footsteps heard on a phone, a quieter fountain; sleepers woken by a
+changed collider). The release PR, from `release/0.5.2`, is the version
+bump, the changelog, the site, these docs and the wasm sizes; its body
+holds the lighter dogfood pass (no decision, as a release with no
+stages has none). 0.5.2 breaks APIs in a patch, as 0.5.1 did
+(`RenderSettings.ui_scaling`, `SolverParams.touching_distance`,
+`Overlaps.near`).
 
 **By hand, the user's:**
 
-- The tag `v0.5.1` and the GitHub release (short notes were drafted with
-  the release; the full list is `changelog/0.x/0.5/0.5.1.md`).
-- **Courtyard on a real phone**, decision 171's checklist: an Android
-  phone in Chrome and an iPhone in Safari, on the hosted page and on a
-  local build — walk by the bottom-left thumb, look by dragging the right
-  half, tag by the button, portrait and a turn mid-touch, no page scroll
-  or zoom, sound from the first tap's lift; then networked, a
-  `courtyard-server` on the LAN and the phone at `?join=ws://HOST:7778`
-  beside a desktop player. The templates' phone controls (decision 170b)
-  are the same engine path and worth the same few minutes.
+- The tag `v0.5.2` and the GitHub release (short Spanish notes were
+  drafted with the release; the full list is
+  `changelog/0.x/0.5/0.5.2.md`).
+- **The phone, again** — none of 0.5.2's fixes is tried on a real phone
+  yet. On the Android phone in Chrome, on the hosted page: each game's
+  box whole in portrait and in landscape, under the header; the
+  Fullscreen button, the landscape lock and the way out; the HUD
+  readable at its shrunk size (about 0.72 on a landscape phone, 0.5 in
+  the letterboxed web demos); the courtyard's footsteps heard over the
+  fountain; breakout's bricks breaking on every hit. Then decision 171's
+  checklist for the courtyard (walk by the bottom-left thumb, look by
+  dragging the right half, tag by the button, portrait and a turn
+  mid-touch, no page scroll or zoom, sound from the first tap's lift;
+  networked, a `courtyard-server` on the LAN and the phone at
+  `?join=ws://HOST:7778` beside a desktop player) and the templates'
+  phone controls (decision 170b). An iPhone in Safari still has to be
+  tried at all; it shows no Fullscreen button, by design.
 
 ## Next: 0.6
 
@@ -42,6 +58,16 @@ more items there:
   engine side holds; what is left is the convention and the scene.
 - **Removing 0.4's deprecated aliases** (`#[deprecated(since = "0.5.0")]`
   in `fanalor-physics2d`, `fanalor-render` and `fanalor-scene`).
+
+## Carried from 0.5.2
+
+- **UI scaling** (decision d155): the scale cannot be changed from a
+  game's tick while it runs (a "HUD size" option in a menu);
+  `App::set_ui_scaling` is for start-up.
+- **The changelog** (decision d156): the site's changelog pages and the
+  GitHub release notes are written by hand from the release's file; a
+  fragment's words are checked only by a reviewer; a backport (a 0.5.3
+  after 0.6.0) is refused by `changelog release` and written by hand.
 
 ## Carried from 0.5.1's Not yets
 
@@ -83,13 +109,13 @@ likely to meet.
 
 ## Open questions for the user
 
-- **Breaking changes in a patch release.** 0.5.1 changed public APIs
-  (each **Breaking** entry in its changelog: the buffer constructors
-  taking the queue, `read_rgba8`'s `Result`, `ModelSinks`, `TouchZone`'s
-  and `Binding`'s new variants, …) under a patch number; before 1.0
-  semver lets a minor break, not a patch. Keep 0.6.x patches
-  API-compatible and leave breaking changes for 0.7, or accept them in
-  patches as 0.5.1 did?
+- **Breaking changes in a patch release.** 0.5.1 and 0.5.2 both changed
+  public APIs under a patch number (each **Breaking** entry in their
+  changelogs; 0.5.2's are new public fields on `RenderSettings`,
+  `SolverParams` and `Overlaps`); before 1.0 semver lets a minor break,
+  not a patch. Keep 0.6.x patches API-compatible (new fields behind
+  `#[non_exhaustive]` or a constructor, say) and leave breaking changes
+  for 0.7, or accept them in patches as 0.5.1 and 0.5.2 did?
 - **An on-screen touch control** (a stick and buttons the engine draws):
   0.6, later, or left to games as the platformer does?
 
@@ -112,7 +138,9 @@ starts.
 ## How a release is built
 
 Carried over from 0.5's spec and kept through 0.5.1's; both specs are
-deleted now that their decisions are in `docs/decisions/`.
+deleted now that their decisions are in `docs/decisions/`. A patch of
+fixes with no stages, as 0.5.2, has no spec: its pull requests carry
+their changelog fragments, and the release assembles them.
 
 - **A spec per release** in `docs/superpowers/specs/`: goal, non-goals,
   the rules every stage follows, the stages with their acceptance points,

@@ -1,15 +1,21 @@
 //! The README's roadmap rows for the release: every stage of its range has
 //! a row, done, with its decision (but the stages the rules list as having
-//! none).
+//! none). A release made of pull requests, not stages (a patch of fixes,
+//! as 0.5.2), declares `(no stages)` instead of a range.
 
 use super::finding::{At, Finding, Section};
 use super::repo::{join, Repo};
 use super::rules::Rules;
 use crate::version::{token_at, Version};
 
-/// The release's paragraph in the roadmap: `**Version <release> …` and,
-/// before the next blank line, `(stages A–B)`. The range and its line.
-pub fn range(readme: &str, release: &Version) -> Option<(u32, u32, usize)> {
+/// What a release's paragraph says when it has no stages, in place of
+/// `(stages A–B)`.
+pub const NO_STAGES: &str = "(no stages)";
+
+/// The release's paragraph in the roadmap: from the line holding
+/// `**Version <release> …` to the next blank line, joined into one line.
+/// The paragraph and its first line, 1-based.
+pub fn paragraph(readme: &str, release: &Version) -> Option<(String, usize)> {
     let lines: Vec<&str> = readme.lines().collect();
     let start = lines.iter().position(|line| {
         line.find("**Version ")
@@ -20,14 +26,18 @@ pub fn range(readme: &str, release: &Version) -> Option<(u32, u32, usize)> {
     let end = (start..lines.len())
         .find(|&i| lines[i].trim().is_empty())
         .unwrap_or(lines.len());
-    let paragraph = lines[start..end].join(" ");
+    Some((lines[start..end].join(" "), start + 1))
+}
+
+/// The `(stages A–B)` a paragraph names, if it names one.
+pub fn stages_in(paragraph: &str) -> Option<(u32, u32)> {
     let rest = &paragraph[paragraph.find("(stages ")? + "(stages ".len()..];
     let from = token_at(rest)?;
     let rest = rest[from.len()..]
         .strip_prefix('–')
         .or_else(|| rest[from.len()..].strip_prefix('-'))?;
     let to = token_at(rest)?;
-    Some((from.parse().ok()?, to.parse().ok()?, start + 1))
+    Some((from.parse().ok()?, to.parse().ok()?))
 }
 
 /// A roadmap row: `| 170a | what | done |`.
@@ -75,12 +85,41 @@ pub fn check(repo: &Repo, rules: &Rules, release: &Version) -> Vec<Finding> {
         Ok(text) => text,
         Err(error) => return vec![Finding::fail(Section::Docs, None, error)],
     };
-    let Some((from, to, line)) = range(&readme, release) else {
+    let Some((paragraph, line)) = paragraph(&readme, release) else {
         return vec![Finding::fail(
             Section::Docs,
             Some(At::file(path)),
-            format!("no roadmap paragraph `**Version {release} …` naming `(stages A–B)`"),
+            format!(
+                "no roadmap paragraph `**Version {release} …` naming `(stages A–B)` \
+                 or `{NO_STAGES}`"
+            ),
         )];
+    };
+    let at = Some(At::line(path, line));
+    let none = paragraph.contains(NO_STAGES);
+    let (from, to) = match (stages_in(&paragraph), none) {
+        (Some(_), true) => {
+            return vec![Finding::fail(
+                Section::Docs,
+                at,
+                format!("{release}'s paragraph names both `(stages A–B)` and `{NO_STAGES}`"),
+            )]
+        }
+        (None, true) => {
+            return vec![Finding::pass(
+                Section::Docs,
+                at,
+                format!("{release} declares `{NO_STAGES}`: no stage rows to check"),
+            )]
+        }
+        (None, false) => {
+            return vec![Finding::fail(
+                Section::Docs,
+                at,
+                format!("{release}'s paragraph names neither `(stages A–B)` nor `{NO_STAGES}`"),
+            )]
+        }
+        (Some(range), false) => range,
     };
     let decisions = repo.files_in(&rules.decisions);
     let rows: Vec<Row> = rows(&readme)
@@ -149,6 +188,13 @@ mod tests {
     use super::super::fixture::{rules, v, Fake};
     use super::*;
 
+    /// The release's paragraph's `(stages A–B)`: the range and its line.
+    fn range(readme: &str, release: &Version) -> Option<(u32, u32, usize)> {
+        let (paragraph, line) = paragraph(readme, release)?;
+        let (from, to) = stages_in(&paragraph)?;
+        Some((from, to, line))
+    }
+
     fn failures(fake: &Fake) -> Vec<Finding> {
         check(&fake.repo(), &rules(), &v("0.5.1"))
             .into_iter()
@@ -203,6 +249,35 @@ mod tests {
         assert!(messages[1].contains("stage 165 is `open`"));
         assert!(messages[2].contains("stage 166b has no decision"));
         assert_eq!(found[2].at, Some(At::line("README.md", 17)));
+    }
+
+    #[test]
+    fn a_release_may_declare_no_stages() {
+        let fake = Fake::create();
+        fake.edit(
+            "README.md",
+            "(stages 164–166), with no new\nsubsystem.",
+            "(no stages): fixes merged as pull\nrequests.",
+        );
+        let found = check(&fake.repo(), &rules(), &v("0.5.1"));
+        assert_eq!(found.len(), 1, "{found:#?}");
+        assert!(found[0].pass, "{found:#?}");
+        assert!(found[0].message.contains("declares `(no stages)`"));
+        assert_eq!(found[0].at, Some(At::line("README.md", 9)));
+    }
+
+    #[test]
+    fn no_stages_and_a_range_together_or_neither_fail() {
+        let fake = Fake::create();
+        fake.edit("README.md", "with no new\nsubsystem.", "(no stages)\n");
+        let both = failures(&fake);
+        assert_eq!(both.len(), 1, "{both:#?}");
+        assert!(both[0].message.contains("names both"), "{both:#?}");
+
+        fake.edit("README.md", " (stages 164–166), (no stages)", ",");
+        let neither = failures(&fake);
+        assert_eq!(neither.len(), 1, "{neither:#?}");
+        assert!(neither[0].message.contains("names neither"), "{neither:#?}");
     }
 
     #[test]

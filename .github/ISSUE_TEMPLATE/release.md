@@ -11,12 +11,12 @@ verified by `cargo xtask release-check`, which CI runs on the release PR;
 tick them when it passes. The rest are by hand.
 -->
 
-**Version:** X.Y.Z  ·  **Stages:** A–B  ·  **Release PR:** #  ·  **Branch:** `release/X.Y.Z`
+**Version:** X.Y.Z  ·  **Stages:** A–B (or none)  ·  **Release PR:** #  ·  **Branch:** `release/X.Y.Z`
 
 ## Before the release PR
 
-- [ ] Every stage of the release merged: a `done` README row each, a decision each (or listed in `docs/release-check.ron`'s `stages_without_decision`), its line in ARCHITECTURE.md's index
-- [ ] The dogfood pass, decision `NNN-the-X-Y-Z-stages-played-together.md` (the version's dots as dashes, as `162-the-0-5-…` and `172-the-0-5-1-…`):
+- [ ] Every stage of the release merged (a release with no stages has none): a `done` README row each, a decision each (or listed in `docs/release-check.ron`'s `stages_without_decision`), its line in ARCHITECTURE.md's index
+- [ ] The dogfood pass (a release with no stages: a lighter one, `cargo test --workspace`, `node website/test/phone.mjs`, `cargo xtask guide` and the wasm sizes, its results in the PR body, no decision), decision `NNN-the-X-Y-Z-stages-played-together.md` (the version's dots as dashes, as `162-the-0-5-…` and `172-the-0-5-1-…`):
   - [ ] `cargo test --workspace` with `FANALOR_REQUIRE_GPU=1` on lavapipe, none skipped (`LP_NUM_THREADS=1` only on Mesa older than 26.3)
   - [ ] the editor's bridge suites under Xvfb (`bridge`, `netplay`, `particle_preview`, `game_view`, `authoring`, `prefab_mode`, `prefab_variant`, `view3d`, `gizmo3d`, `place3d`)
   - [ ] the player on every scene in `assets/scenes`
@@ -31,9 +31,9 @@ tick them when it passes. The rest are by hand.
 
 ## The release PR (`release/X.Y.Z`)
 
-- [ ] The dogfood pass recorded: decision, README row, index line
+- [ ] The dogfood pass recorded: decision, README row, index line (a release with no stages: in the PR body)
 - [ ] Version bumped in `Cargo.toml`, `cargo update --workspace` (checked; the branch name's version is the one CI checks)
-- [ ] README: status line names X.Y.Z, roadmap paragraph `**Version X.Y.Z …** (stages A–B)`, plans from the next version (checked)
+- [ ] README: status line names X.Y.Z, roadmap paragraph `**Version X.Y.Z …** (stages A–B)`, or `(no stages)` for a release with none, plans from the next version (checked)
 - [ ] Bug report template's example version; SECURITY.md's supported line on a minor (checked)
 - [ ] Changelog (checked):
   - [ ] `cargo xtask changelog release X.Y.Z` run: the fragments assembled into `changelog/<major>.x/<major>.<minor>/X.Y.Z.md` under `## [X.Y.Z] — YYYY-MM-DD`, its line and the tag and compare links in `CHANGELOG.md`, `changelog/unreleased/` empty

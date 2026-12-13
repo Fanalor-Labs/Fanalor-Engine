@@ -28,6 +28,8 @@ release PR's merge.
   and its line in `docs/ARCHITECTURE.md`'s index. A stage that only fixes
   small things may have no decision; it is then listed in
   `stages_without_decision` in `docs/release-check.ron` (stage 168 is).
+  A release with no stages of its own, a patch of fixes merged as pull
+  requests (0.5.2), has none to merge.
 - **The dogfood pass**, the release's last stage: everything played
   together, not each stage alone in its tests. Its decision is
   `NNN-the-X-Y-Z-stages-played-together.md`, the version's dots as
@@ -57,6 +59,12 @@ release PR's merge.
 
   What it finds is fixed with a test or written under the decision's
   **Not yet** and in `docs/superpowers/STATUS.md`.
+- **A release with no stages** has no dogfood stage and no decision of
+  its own; its pass is lighter, as 0.5.2's was: `cargo test --workspace`
+  with `FANALOR_REQUIRE_GPU=1`, the site's phone test
+  (`node website/test/phone.mjs`) and `cargo xtask guide`, the wasm
+  sizes in `docs/WEB.md` when they can be built, and the results in the
+  release PR's body.
 - **On a minor release, the docs as built**, as the release stages did
   (README rows 87, 110, 131 and 163): the guide's chapters for the
   release's stages (`docs/guide/`), `docs/ARCHITECTURE.md`'s overview and
@@ -78,7 +86,10 @@ verifies.
   (`> **Status: X.Y.Z — …**`) names the release; the roadmap has a
   paragraph `**Version X.Y.Z …** (stages A–B)` and plans from the next
   version on. Every stage in A–B has a `done` row and a decision, but the
-  listed exceptions.
+  listed exceptions. A release with no stages declares `(no stages)` in
+  place of the range (`**Version 0.5.2 fixes what a phone found** (no
+  stages)`); the check then has no rows to see, and fails a paragraph
+  that names both or neither.
 - **The other places that name the release** *(checked)*: the bug report
   template's example version (`or X.Y.Z -->`), and on a minor release
   SECURITY.md's supported line (`latest release (X.Y.x)`).
