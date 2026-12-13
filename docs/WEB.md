@@ -75,7 +75,10 @@ a bucket behind a CDN. What the server should do:
   the courtyard was 22 559 412 bytes (6 681 711 gzipped), the platformer
   22 577 379 (6 673 075) and the arena 22 481 924 (6 659 407); at stage
   172 (0.5.1) the courtyard was 22 622 270 (6 709 795) and the platformer
-  22 633 543 (6 695 018). Those are `--release` builds; since d154
+  22 633 543 (6 695 018); at 0.5.2, with the UI's scaling and 2D's
+  touching distance, the courtyard was 22 640 545 (6 716 670, +0.1 %) and
+  the platformer 22 658 665 (6 706 593, +0.1 % and +0.2 %). Those are
+  `--release` builds; since d154
   `dist` builds with its own profile (fat LTO, one codegen unit), which
   took dodge from 22 177 288 to 18 813 343 bytes (−15.2 %) and 6 566 170
   to 6 084 450 gzipped (−7.3 %), for a link of a couple of minutes per
