@@ -55,9 +55,9 @@ fn a_kept_scale_out_of_range_is_refused_and_the_ui_drawn_as_authored() {
     crate::Saves::in_dir(&dir)
         .write_text(UI_OPTIONS_FILE, "(version: 1, scale: 40.0)")
         .expect("writes");
-    let app = App::default()
-        .with_save_dir(&dir)
-        .with_update(|tick| drop(UiSettings::apply_saved(tick)));
+    let app = App::default().with_save_dir(&dir).with_update(|tick| {
+        UiSettings::apply_saved(tick);
+    });
     let mut session = Headless::new(app).with_screen(Vec2::new(1280.0, 720.0));
     session.step(1, FRAME);
     assert_eq!(session.controls().scale(), 1.0);
