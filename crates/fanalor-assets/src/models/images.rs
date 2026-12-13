@@ -1,5 +1,6 @@
 //! A model's images into the texture store: when it is installed with a
-//! device, or when a device arrives for a model loaded without one.
+//! device, when a device arrives for a model loaded without one, or when
+//! the device they were on is made again.
 
 use std::path::Path;
 
@@ -13,6 +14,26 @@ use crate::handle::Handle;
 use crate::path::AssetPath;
 
 impl Models {
+    /// The device every model's images were on was lost and another made
+    /// (decision d158): each loaded model with images waits for
+    /// [`install_images`](Self::install_images) again, as a model loaded
+    /// without a device waits. Its meshes and materials stay, so no mesh's
+    /// [`revision`](crate::Meshes::revision_of) moves and no collider is
+    /// rebuilt; its images keep their handles. Answers how many wait.
+    pub fn images_lost(&mut self) -> usize {
+        for (path, &handle) in &self.by_path {
+            let Some(asset) = self.store.get(handle) else {
+                continue;
+            };
+            if !asset.images.is_empty() {
+                self.awaiting_images
+                    .entry(path.clone())
+                    .or_insert(asset.images.len());
+            }
+        }
+        self.awaiting_images.len()
+    }
+
     /// Uploads the images of every model loaded without a device — a
     /// headless run's mesh colliders' models — now that `sinks` has one
     /// (with no [`ModelSinks::images`] it does nothing). Only the images:
