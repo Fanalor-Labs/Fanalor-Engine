@@ -3,13 +3,21 @@
 
 use super::UiControls;
 
-/// A multiplier [`UiControls::check_scale`] has taken: `1` by default.
+/// A multiplier [`UiControls::check_scale`] has taken — `1` by default —
+/// and the last one it refused, said once however often it is asked for.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub(super) struct Scale(f32);
+pub(super) struct Scale {
+    value: f32,
+    /// The bits of the last refused value: `NaN` equal to itself.
+    refused: Option<u32>,
+}
 
 impl Default for Scale {
     fn default() -> Self {
-        Self(1.0)
+        Self {
+            value: 1.0,
+            refused: None,
+        }
     }
 }
 
@@ -45,20 +53,32 @@ impl UiControls {
     /// loop takes it from the next frame on, for the layout, the drawing,
     /// the text's raster size and the pointer's hit test alike, so a click
     /// lands on what is drawn under it. A value
-    /// [`check_scale`](Self::check_scale) refuses is said and not taken:
-    /// the scale stays what it was. A game that ends (the editor's Stop)
-    /// takes its scale with it.
+    /// [`check_scale`](Self::check_scale) refuses is not taken — the scale
+    /// stays what it was — and said once: asked for again every frame, as
+    /// a game's own slider past the range would, it is not said again until
+    /// another value is refused. The editor's Stop puts the scale back to
+    /// one; a hot reload of the game's code keeps it.
     pub fn set_scale(&mut self, scale: f32) {
         match Self::check_scale(scale) {
-            Ok(()) => self.scale = Scale(scale),
-            Err(why) => log::warn!("set_scale: {why}; keeping {}", self.scale.0),
+            Ok(()) => {
+                self.scale = Scale {
+                    value: scale,
+                    refused: None,
+                }
+            }
+            Err(why) => {
+                if self.scale.refused != Some(scale.to_bits()) {
+                    log::warn!("set_scale: {why}; keeping {}", self.scale.value);
+                    self.scale.refused = Some(scale.to_bits());
+                }
+            }
         }
     }
 
     /// The game's multiplier on every UI point: `1` until
     /// [`set_scale`](Self::set_scale) changes it.
     pub fn scale(&self) -> f32 {
-        self.scale.0
+        self.scale.value
     }
 }
 
@@ -82,5 +102,22 @@ mod tests {
             controls.set_scale(edge);
             assert_eq!(controls.scale(), edge);
         }
+    }
+
+    #[test]
+    fn a_refused_scale_asked_for_every_frame_is_remembered_once() {
+        let mut controls = UiControls::default();
+        controls.set_scale(5.0);
+        assert_eq!(controls.scale.refused, Some(5.0f32.to_bits()));
+        controls.set_scale(5.0);
+        assert_eq!(controls.scale.refused, Some(5.0f32.to_bits()), "not again");
+        controls.set_scale(f32::NAN);
+        assert_eq!(controls.scale.refused, Some(f32::NAN.to_bits()), "another");
+        controls.set_scale(1.25);
+        assert_eq!(
+            controls.scale.refused, None,
+            "taken: the next refusal is said"
+        );
+        assert_eq!(controls.scale(), 1.25);
     }
 }
