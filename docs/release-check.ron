@@ -229,6 +229,8 @@
 
     site_script: Some((script: "website/check.py", args: ["website"])),
 
+    // Its roadmap paragraph for the release names `(stages A–B)`, or
+    // `(no stages)` for a release of fixes alone (0.5.2).
     readme: "README.md",
     status: "docs/superpowers/STATUS.md",
     // A release's spec and plans, deleted once it ships.
