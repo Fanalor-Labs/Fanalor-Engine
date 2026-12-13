@@ -191,8 +191,10 @@ Rejected:
   finger on the button tags exactly once (alone, the tag "misses",
   logged), none more 2 s after it lifts.
 
-**Tried by hand on a phone**: not yet; what to try is the list below,
-for the user (the spec: "a real phone has to be tried by hand").
+**Tried by hand on a phone**: not yet at this stage; what to try is the
+list below, for the user (the spec: "a real phone has to be tried by
+hand"). *2026-12-13:* tried on an Android phone in Brave after 0.5.2, on
+the hosted page; an iPhone not yet.
 
 1. Landscape: the first touch turns the help line to the touch one; a
    key on an attached keyboard turns it back.
@@ -224,4 +226,6 @@ for the user (the spec: "a real phone has to be tried by hand").
 - **No pad line** in the help: a pad player reads the keys'.
 - **The lobby screen** (`-- --lobby`, `?lobby`) is pressed by a finger as
   a pointer, not laid out for a phone.
-- **Not tried on a real phone** (above).
+- **Not tried on a real phone** (above). *2026-12-13:* tried on an
+  Android phone in Brave after 0.5.2, on the hosted page; an iPhone not
+  yet.
