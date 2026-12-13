@@ -30,6 +30,14 @@ impl UiControls {
         self.hovered == Some(control)
     }
 
+    /// Whether the pointer holds `control` down: pressed on it and not yet
+    /// let go — a slider being dragged. False again on the update that
+    /// reads the release, which still moves a slider to where it was let
+    /// go.
+    pub fn held(&self, control: Entity) -> bool {
+        self.pressed == Some(control)
+    }
+
     /// The control holding the focus, if any.
     pub fn focused(&self) -> Option<Entity> {
         self.focused

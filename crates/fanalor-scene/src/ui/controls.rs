@@ -6,6 +6,7 @@ mod focus;
 mod list;
 mod navigate;
 mod reads;
+mod scale;
 mod scrolling;
 mod show;
 mod tips;
@@ -75,7 +76,8 @@ pub struct UiInput {
 /// [`UiTab`] and a [`UiDropdown`] are one too), a [`UiSlider`](super::UiSlider) or a
 /// [`UiTextField`]. They share one focus, moved by the pointer and by the
 /// navigation, as Godot's viewport keeps one focus owner for every
-/// `Control`. It also holds the [`UiTheme`] the controls take.
+/// `Control`. It also holds the [`UiTheme`] the controls take and the
+/// game's [`scale`](Self::scale) of the whole UI.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct UiControls {
     hovered: Option<Entity>,
@@ -101,6 +103,8 @@ pub struct UiControls {
     ///
     /// [`mesh::batch`]: super::mesh::batch
     faced: HashSet<Entity>,
+    /// The game's multiplier on every UI point: its "HUD size".
+    scale: scale::Scale,
 }
 
 impl UiControls {

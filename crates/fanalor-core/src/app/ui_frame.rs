@@ -28,7 +28,7 @@ mod window;
 
 pub(super) use resolve::{resolve_world_atlases, resolve_world_clips, resolve_world_textures};
 #[cfg(test)]
-pub(super) use simulation::replace_game;
+pub(super) use simulation::{replace_game, Session};
 
 /// What the UI may reach while it is being laid out.
 ///
@@ -156,6 +156,9 @@ pub struct UiFrame<'a> {
     pub registry: &'a mut fanalor_scene::ComponentRegistry,
     /// The game the turns run; see [`UiFrame::set_game`].
     pub(super) game: &'a mut Option<crate::game::Running>,
+    /// The game's controls, whose UI scale goes with the game
+    /// ([`UiFrame::set_game`]).
+    pub(super) ui_controls: &'a mut fanalor_scene::UiControls,
     /// The network session, which the editor hosts its in-process clients
     /// on when it plays with them.
     pub net: &'a mut crate::Net,
@@ -206,8 +209,9 @@ impl<'a> UiFrame<'a> {
 
     /// Physical pixels per point of the HUD drawn over the viewport this
     /// frame: the window's scale factor, shrunk on a small viewport by the
-    /// project's `UiScaling` — what a HUD point under the pointer is
-    /// measured in, for a pick or a handle.
+    /// project's `UiScaling`, times the game's own multiplier
+    /// (`tick.ui.set_scale`, one while editing) — what a HUD point under
+    /// the pointer is measured in, for a pick or a handle.
     pub fn hud_scale(&self) -> f32 {
         self.hud_scale
     }

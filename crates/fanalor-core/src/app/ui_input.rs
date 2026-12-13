@@ -27,8 +27,9 @@ impl App {
     /// Laid out on the frame's HUD screen, at the scale the HUD is drawn
     /// at: both set once this frame with the game's screen
     /// (`set_game_screen`) — the window's scale factor, shrunk on a small
-    /// screen by the project's `UiScaling` — so a click lands on what is
-    /// drawn under it at every size.
+    /// screen by the project's `UiScaling`, times the scale a tick set
+    /// (`tick.ui.set_scale`) — so a click lands on what is drawn under it
+    /// at every size and every HUD size.
     ///
     /// In the editor only on the game view while the game plays — the
     /// game's screen then (`app/game_screen.rs`), its size what the scaling

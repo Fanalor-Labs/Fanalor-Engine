@@ -34,6 +34,8 @@ impl OptionsScreen {
             toggle.on = vsync;
         }
         say(world, self.vsync_label, &labels::vsync(vsync, can_vsync));
+        self.show_hud_size(tick);
+        let world = &mut *tick.world;
         for volume in &self.volumes {
             let value = self.settings.volume(&volume.bus);
             if let Some(slider) = world.get_mut::<UiSlider>(volume.row.control) {

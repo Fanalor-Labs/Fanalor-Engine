@@ -96,9 +96,12 @@ Rejected:
   most frames, different ones across a resize, so a click could miss what
   was drawn under it. One `HudScreen` a frame makes that impossible.
 
-**Not yet**: changing the scale from a game's tick while it runs (a "HUD
-size" option in a menu): `App::set_ui_scaling` is for start-up, and the
-tick has no handle on it.
+**Not yet**: nothing left. Changing the scale from a game's tick while
+it runs (a "HUD size" option in a menu), which `App::set_ui_scaling`
+could not, is d159's: `tick.ui.set_scale`, a multiplier on top of this
+rule, taken by the next frame's `HudScreen` and kept by the options
+screen
+(`docs/decisions/d159-a-game-scales-the-ui-from-its-tick-on-top-of.md`).
 
 **Pinned by**:
 
