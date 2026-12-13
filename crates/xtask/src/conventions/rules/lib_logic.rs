@@ -47,12 +47,17 @@ pub fn check(krate: &Crate) -> Vec<Violation> {
 }
 
 /// The lines of each `fn` in `chars` that has a body: a `{` comes before a
-/// `;` outside its parameters. `fn(` is a function pointer's type.
+/// `;` outside its parameters. `fn(` is a function pointer's type; a `fn`
+/// in a `macro_rules!` body is a template, not a function of `lib.rs`.
 fn bodies(chars: &[(usize, char)]) -> Vec<usize> {
     let text: String = chars.iter().map(|&(_, c)| c).collect();
     let offsets: Vec<usize> = text.char_indices().map(|(at, _)| at).collect();
+    let in_macro = macro_bodies(&text);
     let mut found = Vec::new();
     for (i, &(line, _)) in chars.iter().enumerate() {
+        if in_macro[i] {
+            continue;
+        }
         let rest = &text[offsets[i]..];
         let before = i.checked_sub(1).map(|j| chars[j].1);
         if !rest.starts_with("fn")
@@ -78,6 +83,44 @@ fn bodies(chars: &[(usize, char)]) -> Vec<usize> {
     found
 }
 
+/// One flag per character of `text`: whether it is inside the body of a
+/// `macro_rules!`, from its opening bracket to the one that closes it.
+fn macro_bodies(text: &str) -> Vec<bool> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut inside = vec![false; chars.len()];
+    let mut i = 0;
+    while i < chars.len() {
+        let starts = chars[i..]
+            .starts_with(&['m', 'a', 'c', 'r', 'o', '_', 'r', 'u', 'l', 'e', 's', '!'])
+            && (i == 0 || !is_ident(chars[i - 1]));
+        if !starts {
+            i += 1;
+            continue;
+        }
+        let Some(open) = (i..chars.len()).find(|&j| matches!(chars[j], '{' | '(' | '[')) else {
+            break;
+        };
+        let mut depth = 0usize;
+        let mut end = chars.len() - 1;
+        for (j, &c) in chars.iter().enumerate().skip(open) {
+            match c {
+                '{' | '(' | '[' => depth += 1,
+                '}' | ')' | ']' => {
+                    depth = depth.saturating_sub(1);
+                    if depth == 0 {
+                        end = j;
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+        inside[open..=end].fill(true);
+        i = end + 1;
+    }
+    inside
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -96,6 +139,11 @@ pub trait T {
 }
 pub fn helper<T: Into<u32>>(value: T) -> u32 {
     value.into()
+}
+macro_rules! getter {
+    ($name:ident) => {
+        pub fn $name() -> u32 { 0 }
+    };
 }
 #[cfg(test)]
 mod tests {

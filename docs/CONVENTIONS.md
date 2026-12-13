@@ -75,13 +75,13 @@ follows a rule here or changes the rule in the same pull request.
   does one that grows a second concept, whatever its length. Split before
   growing, in a move-only commit.
 - A module with children is `foo.rs` beside `foo/`, never `foo/mod.rs`
-  **(checked)**. The one `mod.rs` is `tests/<dir>/mod.rs`: helpers several
-  integration tests share, which cargo would otherwise build as a test of
-  its own.
+  **(checked)**. The one `mod.rs` is `tests/<dir>/mod.rs` (or
+  `benches/<dir>/mod.rs`): helpers several integration tests (benchmarks)
+  share, which cargo would otherwise build as a target of its own.
 - Every crate root (`lib.rs`, `main.rs`, `src/bin/*.rs`) opens with a `//!`
   header **(checked)**, as every module does. Every public item has a
-  `///` doc comment: each library sets `#![warn(missing_docs)]`
-  **(checked)**, so clippy fails on one missing.
+  `///` doc comment: each library sets `#![warn(missing_docs)]` (or
+  `deny`, `forbid`) **(checked)**, so clippy fails on one missing.
 
 ## Dependencies
 
