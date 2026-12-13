@@ -258,6 +258,7 @@ impl App {
             game_pointer: &mut self.game_pointer,
             registry: &mut self.registry,
             game: &mut self.game,
+            ui_controls: &mut self.ui_controls,
             net: &mut self.net,
             gpu_particles,
             game_frame: &mut self.world3d.game_view,

@@ -151,10 +151,18 @@ impl Settings {
 
     /// Reads the kept settings and applies them: what a game calls when it
     /// starts. Nothing kept is nothing to do; a file that will not read is
-    /// a warning, and the game runs as it opens. Answers what was applied.
+    /// a warning, and the game runs as it opens.
+    ///
+    /// The HUD's size, kept in a file of its own, is applied first, and
+    /// whether or not these were kept
+    /// ([`UiSettings::apply_saved`](super::UiSettings::apply_saved), which
+    /// answers for it). The answer is the display and volumes applied —
+    /// `None` when none were kept, or would not read, even if the HUD size
+    /// was; read that with `tick.ui.scale()`.
     pub fn apply_saved(tick: &mut Tick<'_>) -> Option<Self> {
         // No folder (a test's `App::default`): nothing kept, nothing said.
         tick.saves.dir()?;
+        super::UiSettings::apply_saved(tick);
         match Self::load(tick.saves) {
             Ok(Some(settings)) => {
                 settings.apply(tick);

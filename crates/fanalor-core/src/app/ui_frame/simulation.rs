@@ -28,9 +28,35 @@ impl UiFrame<'_> {
     /// is earlier than the play that runs it.
     ///
     /// What the game before asked of the cursor goes with it: the next Play
-    /// holds nothing until its own game asks.
+    /// holds nothing until its own game asks. So does the UI scale it set
+    /// (`tick.ui.set_scale`): the HUD is drawn at one again. A hot reload,
+    /// the same session's game in new code, is
+    /// [`reload_game`](Self::reload_game).
     pub fn set_game(&mut self, game: Option<Box<dyn crate::Game>>) {
-        replace_game(self.game, self.game_window, game);
+        replace_game(
+            self.game,
+            self.game_window,
+            self.ui_controls,
+            game,
+            Session::Ends,
+        );
+    }
+
+    /// [`set_game`](Self::set_game) within one play session: a hot reload
+    /// of the game's code, `None` ending the old game's turns before its
+    /// types are written out, the new game (or the old one again, when the
+    /// swap failed) after. The cursor is let go of as `set_game` does — the
+    /// new game asks again — but the UI scale the session's game set stays:
+    /// a HUD size the player chose and has not kept yet is not lost to a
+    /// reload. Only Stop, `set_game`, puts it back to one.
+    pub fn reload_game(&mut self, game: Option<Box<dyn crate::Game>>) {
+        replace_game(
+            self.game,
+            self.game_window,
+            self.ui_controls,
+            game,
+            Session::GoesOn,
+        );
     }
 
     /// Whether a game is running its turns.
@@ -55,12 +81,27 @@ impl UiFrame<'_> {
     }
 }
 
-/// [`UiFrame::set_game`]'s work, on the two things it touches.
+/// Whether the play session the game ran in ends with it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(in crate::app) enum Session {
+    /// Stop, or another game: what the game set of the UI goes too.
+    Ends,
+    /// A hot reload: the UI's scale stays.
+    GoesOn,
+}
+
+/// [`UiFrame::set_game`]'s and [`UiFrame::reload_game`]'s work, on the
+/// three things they touch.
 pub(in crate::app) fn replace_game(
     running: &mut Option<crate::game::Running>,
     window: &mut crate::window::GameWindow,
+    controls: &mut fanalor_scene::UiControls,
     game: Option<Box<dyn crate::Game>>,
+    session: Session,
 ) {
     *running = game.map(crate::game::Running::new);
     window.forget_cursor();
+    if session == Session::Ends {
+        controls.set_scale(1.0);
+    }
 }

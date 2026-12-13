@@ -101,7 +101,8 @@ impl App {
     /// under a still cursor.
     ///
     /// And the frame's HUD screen ([`HudScreen`]), from the same size at the
-    /// window's scale factor: the one scale the controls hit-test and every
+    /// window's scale factor, times the scale a tick last set
+    /// (`tick.ui.set_scale`): the one scale the controls hit-test and every
     /// draw of the HUD this frame use.
     ///
     /// [`HudScreen`]: super::hud_screen::HudScreen
@@ -121,6 +122,7 @@ impl App {
             pixels.unwrap_or(Vec2::ZERO),
             &self.ui_scaling,
             scale_factor,
+            self.ui_controls.scale(),
         );
         let input_screen = match (self.game_pointer.area(), self.ui.is_some()) {
             // The editor not playing on its game view: the game reads no

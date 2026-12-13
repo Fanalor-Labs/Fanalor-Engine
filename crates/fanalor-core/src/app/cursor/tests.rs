@@ -1,5 +1,6 @@
 use fanalor_render::glam::Vec2;
 
+use super::super::ui_frame::Session;
 use super::*;
 use crate::window::fake::{Call, FakeWindow};
 use crate::window::CursorGrab;
@@ -245,24 +246,59 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
     super::super::ui_frame::replace_game(
         &mut app.game,
         &mut app.game_window,
+        &mut app.ui_controls,
         Some(Box::new(Looks(false))),
+        Session::Ends,
     );
     frame(&mut app, &mut window);
     app.game_window.capture_cursor();
     frame(&mut app, &mut window);
     assert_eq!(window.calls, vec![Call::CursorGrab(CursorGrab::Locked)]);
     assert!(app.game_window.wants_cursor());
+    app.ui_controls.set_scale(1.5);
 
     // Stop, then Play a game that asks for nothing.
-    super::super::ui_frame::replace_game(&mut app.game, &mut app.game_window, None);
+    super::super::ui_frame::replace_game(
+        &mut app.game,
+        &mut app.game_window,
+        &mut app.ui_controls,
+        None,
+        Session::Ends,
+    );
     assert!(!app.game_window.wants_cursor(), "forgotten on Stop");
+    assert_eq!(app.ui_controls.scale(), 1.0, "its HUD size too");
     frame(&mut app, &mut window);
     assert_eq!(app.game_window.cursor_grab(), CursorGrab::None);
     super::super::ui_frame::replace_game(
         &mut app.game,
         &mut app.game_window,
+        &mut app.ui_controls,
         Some(Box::new(Quiet)),
+        Session::Ends,
     );
     frame(&mut app, &mut window);
     assert!(!app.game_window.wants_cursor(), "until the game asks");
+}
+
+#[test]
+fn a_hot_reload_keeps_the_hud_size_and_stop_does_not() {
+    let mut app = App::default().with_simulation().with_ui(|_, _| {});
+    let replace = |app: &mut App, game: Option<Box<dyn crate::Game>>, session| {
+        super::super::ui_frame::replace_game(
+            &mut app.game,
+            &mut app.game_window,
+            &mut app.ui_controls,
+            game,
+            session,
+        );
+    };
+    replace(&mut app, Some(Box::new(Quiet)), Session::Ends);
+    app.ui_controls.set_scale(1.25);
+    // The editor's reload: the old game's turns end, the new code's begin
+    // — or the old code's again when the swap failed.
+    replace(&mut app, None, Session::GoesOn);
+    replace(&mut app, Some(Box::new(Quiet)), Session::GoesOn);
+    assert_eq!(app.ui_controls.scale(), 1.25, "kept over the reload");
+    replace(&mut app, None, Session::Ends);
+    assert_eq!(app.ui_controls.scale(), 1.0, "Stop puts it back");
 }
