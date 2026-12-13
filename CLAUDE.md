@@ -88,8 +88,9 @@ cargo fmt --all
 
 Before calling work done: `fmt`, then tests (and clippy) **scoped to what
 changed** when possible, then `cargo xtask conventions`; full workspace
-clippy when touching shared surfaces or before a PR. The editor and the player both have an infinite event loop —
-launch detached, check the log, kill it; never run one in the foreground.
+clippy when touching shared surfaces or before a PR. The editor and the
+player both have an infinite event loop — launch detached, check the log,
+kill it; never run one in the foreground.
 
 ## Layout
 
@@ -151,7 +152,9 @@ docs/                ARCHITECTURE.md (+ decisions/, api-notes/), CONVENTIONS.md,
 - Every public item has a doc comment: each library crate sets
   `#![warn(missing_docs)]`, so clippy `-D warnings` fails on one missing.
 - **One concept per file, one responsibility per folder.** Split a module into
-  a directory around ~300 lines or a second concept; prefer `foo.rs` + `foo/`
+  a directory around ~300 lines or a second concept — past 400 lines of code
+  (comments, blanks and tests aside) it must split, and `cargo xtask
+  conventions` fails it; prefer `foo.rs` + `foo/`
   over `foo/mod.rs`. If describing a file needs "and", it is two files. Do not
   pile subsystems into `fanalor-core` / `fanalor-editor` just because wiring lives
   there. Split *before* growing an oversized file, in a move-only commit.
@@ -258,7 +261,9 @@ or a doc comment next to the code.
 ## Git
 
 Branch off `main`: `feature/<topic>`, `fix/<topic>`, `refactor/<topic>`,
-`docs/<topic>`. Never commit straight to `main`; open a PR.
+`perf/<topic>`, `docs/<topic>`, `ci/<topic>`; a release is `release/X.Y.Z`
+(the full list: docs/CONVENTIONS.md, "Git"). Never commit straight to
+`main`; open a PR.
 
 [Conventional Commits](https://www.conventionalcommits.org/), scope = crate
 without the `fanalor-` prefix, subject imperative and ≤50 chars:
