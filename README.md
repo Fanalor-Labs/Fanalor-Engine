@@ -24,8 +24,9 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > the templates and `courtyard` play by touch. 0.5.2 fixes what a first
 > test on a real phone found: the site's games fit a phone and go
 > fullscreen, the UI shrinks on a small screen, breakout's bricks break
-> when hit and the courtyard's footsteps are heard. Touch play, with these
-> fixes, is not yet tried on a real phone. See
+> when hit and the courtyard's footsteps are heard. These fixes and the
+> site's touch play were tried on an Android phone after the release and
+> work; an iPhone is not yet tried. See
 > [CHANGELOG.md](CHANGELOG.md), which lists each release's notes.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
@@ -351,8 +352,8 @@ stage's detail in its decision.
 subsystem: CI's software GPU trusted, a lost GPU device that stops the
 drawing and says so, a model's mesh colliders on a headless server, the
 editor's game view as the game's screen, touch zones and a finger's drag
-so both templates and `courtyard` play by touch (not yet tried on a real
-phone), and `cargo xtask new-game` refusing a name the workspace already uses.
+so both templates and `courtyard` play by touch (since tried on an
+Android phone in `courtyard`, not yet in the templates or on an iPhone), and `cargo xtask new-game` refusing a name the workspace already uses.
 
 **Version 0.5.2 fixes what a phone found** (no stages): the fixes made
 after the engine's first test on a real Android phone, merged as pull
@@ -361,7 +362,8 @@ button that holds it in landscape; the UI shrinks on a small screen
 (decision d155); a 2D solid pair a hair apart touches, so breakout's
 bricks break when hit; the courtyard's footsteps are heard on a phone
 over a quieter fountain; a sleeping 2D body wakes when its collider
-changes. These fixes are not yet tried on a real phone. It also adds the
+changes. These fixes were tried on the same Android phone after the
+release and work; an iPhone is not yet tried. It also adds the
 release checklist with `cargo xtask release-check`, and the changelog
 as a file per release with a fragment per pull request.
 
