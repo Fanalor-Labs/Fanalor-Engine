@@ -3,6 +3,7 @@
 
 mod config;
 mod display;
+mod dropdowns;
 mod labels;
 mod rows;
 mod show;
@@ -14,7 +15,7 @@ use std::time::Duration;
 use fanalor_assets::AssetPath;
 use fanalor_ecs::Entity;
 use fanalor_scene::{hierarchy, PrefabInstance, PrefabPart, Text, Transform2D};
-use fanalor_scene::{UiButton, UiDropdown, UiSlider, UiToggle};
+use fanalor_scene::{UiDropdown, UiSlider, UiToggle};
 
 use super::settings::Settings;
 use crate::app::Tick;
@@ -290,55 +291,6 @@ impl OptionsScreen {
         // The press may have moved the focus on; it goes back to the row.
         tick.ui.focus(Some(control));
         self.show_everything(tick);
-    }
-
-    /// The size picked on the resolution row, else the windowed size.
-    fn chosen_size(&self, tick: &Tick<'_>) -> (u32, u32) {
-        self.settings
-            .windowed_size
-            .unwrap_or_else(|| tick.window.windowed_size())
-    }
-
-    fn pick_resolution(&mut self, tick: &mut Tick<'_>, index: usize) {
-        let Some(&size) = self.resolutions.get(index) else {
-            return;
-        };
-        self.settings.windowed_size = Some(size);
-        tick.window.set_size(size.0, size.1);
-        if let Some(mode) = display::exclusive_at(tick.window, self.settings.fullscreen, size) {
-            self.settings.fullscreen = mode;
-            tick.window.set_fullscreen(mode);
-        }
-        // The exclusive mode offered is the one at the new size.
-        self.modes = display::modes(tick.window, size);
-        self.fill_dropdowns(tick);
-    }
-
-    /// The dropdowns' lists: the modes and the sizes, as words. Where the
-    /// size is not the game's (the web) the resolution row says so and
-    /// takes no clicks.
-    fn fill_dropdowns(&self, tick: &mut Tick<'_>) {
-        let world = &mut *tick.world;
-        if let Some(dropdown) = self
-            .display_mode
-            .and_then(|e| world.get_mut::<UiDropdown>(e))
-        {
-            dropdown.options = self.modes.iter().map(|&m| labels::mode(m)).collect();
-        }
-        let Some(row) = self.resolution else {
-            return;
-        };
-        let fixed = self.resolutions.is_empty();
-        if let Some(dropdown) = world.get_mut::<UiDropdown>(row) {
-            dropdown.options = if fixed {
-                vec![labels::SIZE_SET_BY_PAGE.to_owned()]
-            } else {
-                self.resolutions.iter().map(|&s| labels::size(s)).collect()
-            };
-        }
-        if let Some(button) = world.get_mut::<UiButton>(row) {
-            button.disabled = fixed;
-        }
     }
 }
 
