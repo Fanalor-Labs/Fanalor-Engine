@@ -60,7 +60,9 @@ pub enum ScreenshotError {
     /// No usable GPU adapter on this machine.
     NoDevice,
     /// The device was lost — a driver reset, a browser taking it back —
-    /// and draws nothing more; the run goes on without pictures.
+    /// and nothing was drawn. The call that notices the loss makes the
+    /// device again, so a later one draws; a device lost on every try is
+    /// left lost, and the run goes on without pictures.
     DeviceLost,
     /// The frame was drawn but never read back: the wait for the copy
     /// failed, or its buffer would not map. A device lost before the copy

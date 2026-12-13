@@ -1,15 +1,24 @@
-//! A headless run whose device is lost (stage 165): the next screenshot is
-//! `Err(DeviceLost)` and draws nothing, the game keeps stepping, and the
-//! loss is logged exactly once however many screenshots follow.
+//! A headless run whose device is lost (stage 165, decision d158): the
+//! screenshot that notices the loss is `Err(DeviceLost)` and draws
+//! nothing, the device and every store are made again meanwhile, and the
+//! next screenshot is the healthy frame again, pixel for pixel; the game
+//! keeps stepping, and each loss is logged exactly once. A second and a
+//! third loss recover too; a device lost on every try is left lost.
 //!
-//! `scenes/mixed3d.ron` — both worlds in one frame — so the first,
-//! healthy screenshot has made every store a frame uses. Skips without a
-//! GPU adapter.
+//! 2D scenes (sprites, tiles, text, lights with normal maps and cookies)
+//! and 3D ones (a glTF model's images, a panorama sky) and both in one
+//! frame, so the first, healthy screenshot has made every store a frame
+//! uses. On the strict headless device a store left on the old device is
+//! a validation error, which panics. One test, its scenes one after
+//! another: the log capture sees every thread's lines, and each scene
+//! counts its own. Skips without a GPU adapter.
 
 use std::path::PathBuf;
+use std::time::{Duration, Instant};
 
 use fanalor_assets::AssetPath;
-use fanalor_core::{logging, App, Headless, ScreenshotError};
+use fanalor_core::logging::LogLine;
+use fanalor_core::{logging, App, Headless, Screenshot, ScreenshotError};
 use fanalor_render::wgpu;
 
 const SIZE: u32 = 64;
@@ -18,51 +27,176 @@ fn assets() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
 }
 
-#[test]
-fn a_lost_device_stops_the_screenshots_says_so_once_and_the_game_goes_on() {
-    logging::init_captured();
+/// `scene`, opened, and its healthy first frame; `None` without an adapter.
+fn open(scene: &str) -> Option<(Headless, Screenshot)> {
     let app = App::default().with_asset_root(assets());
-    let mut session = Headless::open(app, &AssetPath::new("scenes/mixed3d.ron").expect("valid"))
-        .expect("the mixed sample loads");
+    let mut session = Headless::open(app, &AssetPath::new(scene).expect("valid"))
+        .unwrap_or_else(|e| panic!("{scene} loads: {e}"));
     match session.screenshot(SIZE, SIZE) {
-        Ok(_) => {}
-        Err(ScreenshotError::NoDevice) => {
-            eprintln!("no GPU adapter; skipping");
-            return;
-        }
-        Err(e) => panic!("the healthy frame: {e}"),
+        Ok(shot) => Some((session, shot)),
+        Err(ScreenshotError::NoDevice) => None,
+        Err(e) => panic!("{scene}'s healthy frame: {e}"),
     }
-    session.take_logs();
+}
 
-    let gpu = session.gpu().expect("the screenshot made the device");
+/// Destroys the run's device and polls, as a driver reset would leave it.
+fn lose(session: &Headless) {
+    let gpu = session.gpu().expect("a screenshot made the device");
     gpu.device().destroy();
     let _ = gpu.poll(wgpu::PollType::Poll);
     assert!(gpu.is_lost(), "lost after one poll");
+}
+
+/// Screenshots until one draws, within `limit`: how many were nothing,
+/// and the first drawn one.
+fn until_drawn(session: &mut Headless, limit: Duration) -> (usize, Screenshot) {
+    let start = Instant::now();
+    let mut undrawn = 0;
+    loop {
+        match session.screenshot(SIZE, SIZE) {
+            Ok(shot) => return (undrawn, shot),
+            Err(ScreenshotError::DeviceLost) => undrawn += 1,
+            Err(e) => panic!("after the loss: {e}"),
+        }
+        assert!(
+            start.elapsed() < limit,
+            "nothing drawn {} s after the loss ({undrawn} screenshots)",
+            limit.as_secs()
+        );
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+/// How many pixels differ between two shots of one size.
+fn differing(a: &Screenshot, b: &Screenshot) -> usize {
+    assert_eq!((a.width, a.height), (b.width, b.height));
+    a.rgba
+        .chunks(4)
+        .zip(b.rgba.chunks(4))
+        .filter(|(x, y)| x != y)
+        .count()
+}
+
+/// Lines of `logs` containing `text`.
+fn said<'a>(logs: &'a [LogLine], text: &str) -> Vec<&'a LogLine> {
+    logs.iter()
+        .filter(|line| line.message.contains(text))
+        .collect()
+}
+
+/// Loses `scene`'s device once: the next screenshot is nothing, the one
+/// after the healthy frame again, the loss and the recovery said once
+/// each. `false` without an adapter.
+fn recovers_the_same_frame(scene: &str) -> bool {
+    let Some((mut session, healthy)) = open(scene) else {
+        return false;
+    };
+    session.take_logs();
+    lose(&session);
 
     assert_eq!(
         session.screenshot(SIZE, SIZE),
         Err(ScreenshotError::DeviceLost),
-        "the next screenshot"
+        "{scene}: the screenshot noticing the loss draws nothing"
     );
-    let frames = session.frames();
-    session.step(60, 1.0 / 60.0);
-    assert_eq!(session.frames(), frames + 60, "the game steps 60 frames on");
+    let (undrawn, again) = until_drawn(&mut session, Duration::from_secs(1));
+    assert_eq!(undrawn, 0, "{scene}: the very next screenshot draws");
     assert_eq!(
-        session.screenshot(SIZE, SIZE),
-        Err(ScreenshotError::DeviceLost),
-        "and every later one"
+        differing(&healthy, &again),
+        0,
+        "{scene}: the {SIZE}x{SIZE} frame again, pixel for pixel"
+    );
+    assert!(
+        !session.gpu().expect("a device").is_lost(),
+        "{scene}: on a live device"
     );
 
     let logs = session.take_logs();
-    let said: Vec<_> = logs
-        .iter()
-        .filter(|line| line.message.contains("the GPU device was lost"))
-        .collect();
-    assert_eq!(said.len(), 1, "the loss logged exactly once: {logs:#?}");
-    assert_eq!(said[0].level, log::Level::Error);
-    assert!(
-        said[0].message.contains("Destroyed"),
-        "with its reason: {}",
-        said[0].message
+    let lost = said(&logs, "the GPU device was lost");
+    assert_eq!(lost.len(), 1, "{scene}: the loss logged once: {logs:#?}");
+    assert_eq!(lost[0].level, log::Level::Error);
+    assert!(lost[0].message.contains("Destroyed"), "{}", lost[0].message);
+    let made = said(&logs, "the GPU device was made again");
+    assert_eq!(made.len(), 1, "{scene}: the recovery logged once");
+    assert_eq!(made[0].level, log::Level::Info);
+    true
+}
+
+/// mixed3d.ron's device lost four times: made again at once, after 1 s,
+/// after 2 s, the game stepping on; the fourth loss in a row is left lost.
+fn recovers_three_times_then_gives_up() {
+    let Some((mut session, healthy)) = open("scenes/mixed3d.ron") else {
+        return;
+    };
+    session.take_logs();
+
+    lose(&session);
+    assert_eq!(
+        session.screenshot(SIZE, SIZE),
+        Err(ScreenshotError::DeviceLost),
+        "the screenshot noticing the loss"
     );
+    let frames = session.frames();
+    session.step(60, 0.0);
+    assert_eq!(session.frames(), frames + 60, "the game steps 60 frames on");
+    let (_, first) = until_drawn(&mut session, Duration::from_secs(1));
+    assert_eq!(differing(&healthy, &first), 0, "the frame again");
+
+    // Soon after the recovery: the run's second try waits 1 s.
+    lose(&session);
+    let start = Instant::now();
+    let (undrawn, second) = until_drawn(&mut session, Duration::from_secs(5));
+    let waited = start.elapsed();
+    assert!(undrawn >= 1, "the screenshot noticing it is nothing");
+    assert!(
+        waited >= Duration::from_secs(1),
+        "the second try waits 1 s, not {waited:?}"
+    );
+    assert_eq!(differing(&healthy, &second), 0, "the frame again");
+
+    // The third waits 2 s; a fourth loss in a row is one too many.
+    lose(&session);
+    let (_, third) = until_drawn(&mut session, Duration::from_secs(6));
+    assert_eq!(differing(&healthy, &third), 0, "the frame again");
+    lose(&session);
+    for _ in 0..3 {
+        assert_eq!(
+            session.screenshot(SIZE, SIZE),
+            Err(ScreenshotError::DeviceLost),
+            "left lost after 3 tries"
+        );
+    }
+    let frames = session.frames();
+    session.step(10, 0.0);
+    assert_eq!(session.frames(), frames + 10, "the game still steps");
+
+    let logs = session.take_logs();
+    assert_eq!(
+        said(&logs, "the GPU device was lost").len(),
+        4,
+        "4 losses, each said once: {logs:#?}"
+    );
+    assert_eq!(said(&logs, "the GPU device was made again").len(), 3);
+    assert_eq!(
+        said(&logs, "gave up making the GPU device again").len(),
+        1,
+        "giving up said once"
+    );
+}
+
+#[test]
+fn a_lost_device_is_made_again_and_draws_the_same_2d_and_3d_frames() {
+    logging::init_captured();
+    for scene in [
+        "scenes/platformer.ron",
+        "scenes/lights.ron",
+        "scenes/models3d.ron",
+        "scenes/sky3d.ron",
+    ] {
+        if !recovers_the_same_frame(scene) {
+            eprintln!("no GPU adapter; skipping");
+            return;
+        }
+    }
+    recovers_three_times_then_gives_up();
 }

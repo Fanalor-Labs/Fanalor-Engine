@@ -116,8 +116,9 @@ fn main() {
             Err(e) => log::error!("could not start the editor bridge on port {port}: {e}"),
         }
     }
-    // Shared with the hook a lost GPU device runs: the UI no longer runs
-    // then, and the two are never called inside each other.
+    // Shared with the hook a lost GPU device runs: the UI does not run
+    // while the device is lost, and the two are never called inside each
+    // other.
     let editor = Rc::new(RefCell::new(editor));
     let recovering = Rc::clone(&editor);
     app.with_ui(move |ui, frame| editor.borrow_mut().ui(ui, frame))

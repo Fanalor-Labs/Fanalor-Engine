@@ -35,10 +35,16 @@ impl ApplicationHandler for App {
     }
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, (): ()) {
-        // The one event sent to the loop: the web's renderer, built.
+        // The one event sent to the loop: the web's renderer, built — the
+        // first, or one made again after a loss.
         #[cfg(target_arch = "wasm32")]
-        if let Some(renderer) = self.take_renderer() {
-            self.finish_resume(renderer);
+        {
+            if let Some(renderer) = self.take_renderer() {
+                self.finish_resume(renderer);
+            }
+            if let Some(made) = self.take_recovered() {
+                self.recovery_arrived(made);
+            }
         }
     }
 
@@ -64,8 +70,8 @@ impl ApplicationHandler for App {
 
         match event {
             WindowEvent::CloseRequested => {
-                // A UI that no longer runs, the device lost, cannot answer.
-                let ui_answers = self.ui.is_some() && self.gpu_usable();
+                // A UI that does not run, the device lost, cannot answer.
+                let ui_answers = self.ui.is_some() && !self.notice_loss();
                 if self.window_requests.on_close_requested(ui_answers) {
                     log::info!("close requested, shutting down");
                     event_loop.exit();
@@ -92,8 +98,8 @@ impl ApplicationHandler for App {
                 self.refresh_game_window_shown();
                 self.update();
 
-                // A lost device draws nothing more; the game keeps ticking
-                // (`device_lost`), paced by `next_frame`.
+                // A lost device draws nothing while it is made again; the
+                // game keeps ticking (`device_lost`), paced by `next_frame`.
                 let drew = self.gpu_usable();
                 if drew {
                     if self.ui.is_some() {

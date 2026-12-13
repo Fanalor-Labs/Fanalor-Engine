@@ -68,6 +68,26 @@ impl Thumbnails {
         egui.update_view(device, id, textures.get(handle).raw_view(), Filter::Linear);
     }
 
+    /// Points every id at its texture again: after the textures were made
+    /// again on a new device (`app/recovery.rs`), when every view egui held
+    /// belonged to the old one. The ids stay, so the panels holding them
+    /// need not ask again.
+    pub(super) fn repoint(
+        &mut self,
+        egui: &mut EguiLayer,
+        device: &wgpu::Device,
+        textures: &Textures,
+    ) {
+        for (&handle, &id) in &self.ids {
+            match textures.try_get(handle) {
+                Some(texture) => egui.update_view(device, id, texture.raw_view(), Filter::Linear),
+                None => egui.free_view(id),
+            }
+        }
+        self.ids
+            .retain(|&handle, _| textures.try_get(handle).is_some());
+    }
+
     /// What the UI reads. Empty until the first [`Self::sync`].
     pub(super) fn ids(&self) -> &HashMap<Handle<Texture>, TextureId> {
         &self.ids

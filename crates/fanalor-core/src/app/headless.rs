@@ -290,4 +290,6 @@ pub use records::HeadlessError;
 pub use screenshot::{Screenshot, ScreenshotError};
 
 #[cfg(test)]
+mod recovery_tests;
+#[cfg(test)]
 mod tests;

@@ -1,10 +1,13 @@
 //! The open scene's unsaved changes, written beside its file when the GPU
 //! device is lost.
 //!
-//! A lost device stops the drawing for good (stage 165): egui no longer
-//! runs, so the editor can neither ask "save changes?" nor be saved from
-//! its menu, and a close goes ahead at once. `App::with_device_lost` runs
-//! [`Editor::recover`] once, on the frame the loss is noticed. Saving a
+//! While the device is lost egui does not run, so the editor can neither
+//! ask "save changes?" nor be saved from its menu, and a close goes ahead
+//! at once. The device is made again at once (decision d158) and the UI
+//! comes back with the scene as it was — but a device lost on every try is
+//! left lost (stage 165), and so `App::with_device_lost` runs
+//! [`Editor::recover`] once, on the frame the first loss is noticed: the
+//! safety net in case the UI never comes back. Saving a
 //! scene needs no GPU, so the changes are written — to a recovery file
 //! next to the scene, not over it: the author never asked for that save,
 //! and opening the copy shows what it holds before anything is replaced.
