@@ -416,6 +416,7 @@ its line here, in order.
 - [Shipped builds use a `dist` profile, and `--release` keeps the defaults](decisions/d154-shipped-builds-use-a-dist-profile-and-release.md)
 - [A small screen shrinks the UI by its shorter side](decisions/d155-a-small-screen-shrinks-the-ui-by-its-shorter.md)
 - [The changelog is a file per release, and a fragment per pull request](decisions/d156-the-changelog-is-a-file-per-release-and-a.md)
+- [A game scales the UI from its tick, on top of the screen's rule](decisions/d159-a-game-scales-the-ui-from-its-tick-on-top-of.md)
 
 ### API notes
 
