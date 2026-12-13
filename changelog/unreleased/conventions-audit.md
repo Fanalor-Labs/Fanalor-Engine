@@ -13,9 +13,10 @@
   (decision d157).
 
 ### Changed
-- **Breaking, `platformer`:** the sample platformer's package, library
-  and binary are `platformer`, not `fanalor-platformer`, as every other
-  game is named after its folder: `cargo run -p platformer`,
+- **The sample platformer is renamed** (a sample, not an engine crate:
+  no engine API changes): its package, library and binary are
+  `platformer`, not `fanalor-platformer`, as every other game is named
+  after its folder: `cargo run -p platformer`,
   `use platformer::…`, and a build manifest naming it writes
   `game: (package: "platformer")`.
 - `docs/CONVENTIONS.md` says what the tree does: libraries log and
