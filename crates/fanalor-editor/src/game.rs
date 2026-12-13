@@ -167,9 +167,11 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
     let mut registry = ComponentRegistry::with_defaults();
     library.register(&mut registry);
     let playing = editor.play.state() != PlayState::Editing;
-    // The old game's turns end before its types are written out.
+    // The old game's turns end before its types are written out — within
+    // the play session, so what its game set of the UI (its HUD size)
+    // stays for the next.
     if playing {
-        frame.set_game(None);
+        frame.reload_game(None);
     }
     if !swap_registry(editor, frame, registry) {
         let problem = format!(
@@ -178,7 +180,7 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
         );
         editor.game.problem = Some(problem);
         if playing {
-            frame.set_game(editor.game.new_game());
+            frame.reload_game(editor.game.new_game());
         }
         // SAFETY: the swap was undone; nothing of the new library's is left.
         unsafe { library.close() };
@@ -187,12 +189,12 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
     *frame.registry = ComponentRegistry::with_defaults();
     library.register(frame.registry);
     if playing {
-        frame.set_game(Some(library.new_game()));
+        frame.reload_game(Some(library.new_game()));
     }
     editor.game.problem = None;
     if let Some(old) = editor.game.library.replace(library) {
         // SAFETY: the world and both registries were rebuilt through the new
-        // library; the old game was dropped by `set_game` above.
+        // library; the old game was dropped by `reload_game` above.
         unsafe { old.close() };
     }
     true
