@@ -50,6 +50,7 @@ tick them when it passes. The rest are by hand.
   - [ ] `python3 -I website/check.py website` (checked)
 - [ ] `docs/superpowers/STATUS.md` rewritten for after X.Y.Z, or deleted (checked)
 - [ ] The release's spec and plans under `docs/superpowers/specs/` and `plans/` deleted (checked)
+- [ ] The conventions: `cargo xtask conventions` clean (checked), and `docs/CONVENTIONS.md` read against what the release added — a new pattern either follows a rule or the rule changed in the same PR
 - [ ] `cargo xtask release-check` passes, locally and in CI; output pasted in the PR
 - [ ] The PR's whole CI green: clippy and tests on Linux and Windows, the editor's bridge suites, the web job with its wasm size budget, the benchmarks' regression check, the 3D physics gate
 
