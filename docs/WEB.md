@@ -123,11 +123,12 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   device, the canvas's surface and every texture, mesh and pipeline are
   made again from the pack; the console has the loss and the recovery
   once each, and the page's status line says "the GPU stopped;
-  restarting it" until the next frame is drawn. A device lost 3 times in
-  a row (within 10 s of each recovery) is left lost — ANGLE's GL path
-  loses every device on its first present — and the status line then
-  says "the GPU stopped; reload the page". A lost WebGL2 context is not
-  handled yet: the page just stops changing
+  restarting it" until the new device is in place. A failed try is
+  tried again after 1, 2, 4 and 8 s; a device lost again within 10 s of
+  each of 3 recoveries in a row, or one whose 5 tries all fail, is left
+  lost — ANGLE's GL path loses every device on its first present — and
+  the status line then says "the GPU stopped; reload the page". A lost
+  WebGL2 context is not handled yet: the page just stops changing
   (docs/decisions/d158-a-lost-device-is-made-again.md,
   docs/decisions/165-a-lost-device-stops-the-drawing.md).
 - **No hot reload**, and no files outside the pack.

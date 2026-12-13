@@ -206,7 +206,8 @@ below run; that is the claim, not "never".
   would need a rebuild path (0.5.1's non-goal). **Done in 0.5.3**:
   decision d158 (`d158-a-lost-device-is-made-again.md`) makes the device
   and every store again and draws on; this stage's behaviour is what a
-  device lost on 3 tries in a row falls back to, and the MCP bridge and
+  device that cannot be made again (5 failed tries, or lost again soon
+  after each of 3 recoveries) falls back to, and the MCP bridge and
   the editor's UI come back with the device (the last item below holds
   only while it is lost).
 - A loss after `destroy` but before the next poll: wgpu-core calls the

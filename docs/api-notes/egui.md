@@ -12,7 +12,7 @@ Same problem, same rule: read the source, not a tutorial.
 | Panel size | `default_size`, not `default_width` / `default_height` |
 | Menus | `MenuBar::new().ui(ui, …)`; close an open menu with `ui.close()` |
 | Images | `ImageData` has only the `Color` variant; the `Font` one is gone |
-| Font atlas deltas | egui sends a managed texture whole once (`ImageDelta::full`, `pos: None`) and then only patches (`pos: Some`) from `TextureAtlas::take_delta`; it is sent whole again only when the atlas is recreated (text options changed, or more than 80 % full: `Fonts::begin_pass`). A backend made again on a new device must keep its own CPU copy to re-upload it (`EguiBackend::recreate`, decision d158) |
+| Font atlas deltas | egui sends a managed texture whole once (`ImageDelta::full`, `pos: None`) and then only patches (`pos: Some`) from `TextureAtlas::take_delta`; it is sent whole again when the atlas grows (`TextureAtlas::allocate` doubles its height in `resize_to_min_height` and marks it all dirty) or is recreated (text options changed, or more than 80 % full: `Fonts::begin_pass`). epaint 0.35, `texture_atlas.rs`. A backend made again on a new device must keep its own CPU copy to re-upload it (`EguiBackend::recreate`, decision d158) |
 | Widget input | `egui::Image` is inert unless given `.sense(Sense::drag())`; without it the `Response` reports no drag and no hover |
 | Scroll | Read `InputState::smooth_scroll_delta`, not the raw one — a `ScrollArea` zeroes it once it has consumed it, which is what scopes the wheel to a panel |
 | Pointer position | `Response::hover_pos` is in global screen points; subtract `response.rect.min` for widget-local ones |
