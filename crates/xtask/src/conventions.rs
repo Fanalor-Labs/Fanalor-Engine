@@ -1,8 +1,9 @@
 //! `cargo xtask conventions`: the mechanical half of `docs/CONVENTIONS.md`,
 //! checked over every member under `crates/` and `games/`, each broken
 //! rule printed `path:line: rule: message`. CI runs it on every pull
-//! request, so a convention the code stops following fails there instead
-//! of drifting (docs/decisions/d157-the-conventions-are-checked-by-cargo-xtask.md).
+//! request and `release-check` before a release, so a convention the code
+//! stops following fails there instead of drifting
+//! (docs/decisions/d157-the-conventions-are-checked-by-cargo-xtask.md).
 //!
 //! In-house, as the changelog check is: the rules read this workspace's
 //! own layout (which target a file builds into, what `#[cfg(test)]`

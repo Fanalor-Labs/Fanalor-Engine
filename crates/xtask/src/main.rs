@@ -113,8 +113,8 @@ Tasks:
         module past 400 lines of code, a comment on every #[allow], a //!
         header on every crate root, no function in an engine crate's
         lib.rs, no -rs or rust- in a package's name. Each violation as
-        path:line: rule: message; fails if any. CI runs it on every pull
-        request
+        path:line: rule: message; fails if any. CI and release-check run
+        it
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
         the workspace's version): the version and the lockfile; the
@@ -125,7 +125,8 @@ Tasks:
         status, …); no older version left on the site outside its history
         pages and allowed places; the site's languages and check.py;
         STATUS.md, the spec and plans, the stage rows' decisions, the
-        decisions' index; and no tag on origin yet (--offline: the local
+        decisions' index; the code against docs/CONVENTIONS.md (cargo
+        xtask conventions); and no tag on origin yet (--offline: the local
         tags). Each item pass or FAIL with its file:line; fails if any
         failed. The rules are data in docs/release-check.ron;
         docs/RELEASE.md and the release checklist issue say the rest

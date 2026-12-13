@@ -1,6 +1,7 @@
 //! `cargo xtask release-check [--version X.Y.Z]`: everything mechanical a
 //! release must have done, each item passed or failed with its file and
-//! line, so no release ships half-done. The release checklist issue
+//! line, so no release ships half-done — `cargo xtask conventions` among
+//! them. The release checklist issue
 //! (`.github/ISSUE_TEMPLATE/release.md`) holds the rest, done by hand;
 //! `docs/RELEASE.md` says what each item means.
 //!
@@ -10,6 +11,7 @@
 
 mod cargo_version;
 mod changelog;
+mod conventions;
 mod finding;
 mod index;
 mod mirror;
@@ -132,6 +134,7 @@ fn check(
     findings.extend(spec::check(repo, &rules.working, release));
     findings.extend(stages::check(repo, rules, release));
     findings.extend(index::check(repo, &rules.index, &rules.decisions));
+    findings.extend(conventions::check(repo));
     findings.extend(tag::check(repo, &rules.tag_prefix, release, tags));
     findings
 }
