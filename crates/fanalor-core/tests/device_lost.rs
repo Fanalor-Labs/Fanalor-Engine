@@ -11,7 +11,8 @@
 //! uses. On the strict headless device a store left on the old device is
 //! a validation error, which panics. One test, its scenes one after
 //! another: the log capture sees every thread's lines, and each scene
-//! counts its own. Skips without a GPU adapter.
+//! counts its own. Skips without a GPU adapter, unless
+//! `FANALOR_REQUIRE_GPU=1`.
 
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
@@ -22,6 +23,9 @@ use fanalor_core::{logging, App, Headless, Screenshot, ScreenshotError};
 use fanalor_render::wgpu;
 
 const SIZE: u32 = 64;
+/// Set to `1`, a machine with no GPU adapter fails the test instead of
+/// skipping it.
+const REQUIRE_GPU: &str = "FANALOR_REQUIRE_GPU";
 
 fn assets() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
@@ -34,7 +38,7 @@ fn open(scene: &str) -> Option<(Headless, Screenshot)> {
         .unwrap_or_else(|e| panic!("{scene} loads: {e}"));
     match session.screenshot(SIZE, SIZE) {
         Ok(shot) => Some((session, shot)),
-        Err(ScreenshotError::NoDevice) => None,
+        Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => None,
         Err(e) => panic!("{scene}'s healthy frame: {e}"),
     }
 }

@@ -10,6 +10,9 @@ use super::{Headless, ScreenshotError};
 use crate::app::App;
 
 const SIZE: u32 = 48;
+/// Set to `1`, a machine with no GPU adapter fails the test instead of
+/// skipping it.
+const REQUIRE_GPU: &str = "FANALOR_REQUIRE_GPU";
 
 #[test]
 fn a_device_lost_before_it_is_installed_is_a_failed_try_and_the_next_draws() {
@@ -21,7 +24,7 @@ fn a_device_lost_before_it_is_installed_is_a_failed_try_and_the_next_draws() {
     let mut session = Headless::open(app, &scene).expect("the mixed sample loads");
     let healthy = match session.screenshot(SIZE, SIZE) {
         Ok(shot) => shot,
-        Err(ScreenshotError::NoDevice) => {
+        Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => {
             eprintln!("no GPU adapter; skipping");
             return;
         }

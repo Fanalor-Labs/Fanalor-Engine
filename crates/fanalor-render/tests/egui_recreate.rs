@@ -22,6 +22,10 @@ const SCREEN: ScreenDescriptor = ScreenDescriptor {
     pixels_per_point: 1.0,
 };
 
+/// Set to `1`, a machine with no GPU adapter fails the test instead of
+/// skipping it.
+const REQUIRE_GPU: &str = "FANALOR_REQUIRE_GPU";
+
 fn full_screen() -> Rect {
     Rect::from_min_max(pos2(0.0, 0.0), pos2(SIZE as f32, SIZE as f32))
 }
@@ -97,6 +101,10 @@ fn count(pixels: &[Rgba], channel: usize) -> usize {
 fn egui_textures_and_their_patches_come_back_on_a_new_device() {
     let (Some((device, queue)), Some((device2, queue2))) = (headless_device(), headless_device())
     else {
+        assert!(
+            std::env::var_os(REQUIRE_GPU).is_none(),
+            "{REQUIRE_GPU} is set and there is no GPU adapter"
+        );
         eprintln!("no GPU adapter available; skipping");
         return;
     };
@@ -147,6 +155,10 @@ fn egui_textures_and_their_patches_come_back_on_a_new_device() {
 fn a_registered_id_stays_and_draws_once_pointed_again() {
     let (Some((device, queue)), Some((device2, queue2))) = (headless_device(), headless_device())
     else {
+        assert!(
+            std::env::var_os(REQUIRE_GPU).is_none(),
+            "{REQUIRE_GPU} is set and there is no GPU adapter"
+        );
         eprintln!("no GPU adapter available; skipping");
         return;
     };
