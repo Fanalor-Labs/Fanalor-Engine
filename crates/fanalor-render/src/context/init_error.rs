@@ -5,6 +5,7 @@ use std::fmt;
 /// What [`GpuContext::try_new`](super::GpuContext::try_new) answers when
 /// there is no device to be had: the step that failed, in wgpu's words.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum GpuInitError {
     /// The window's surface could not be made.
     Surface(String),
