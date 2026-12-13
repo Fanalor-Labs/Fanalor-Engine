@@ -15,6 +15,9 @@ pub struct Line {
     pub comment: bool,
     /// It holds a doc comment: `///`, `//!`, `/** */` or `/*! */`.
     pub doc: bool,
+    /// It starts inside a string literal opened on an earlier line: text
+    /// the program holds, so it counts as code though `code` is blank.
+    pub literal: bool,
 }
 
 /// Where the lexer is when a line ends: comments and strings run on.
@@ -40,7 +43,9 @@ pub fn lines(text: &str) -> Vec<Line> {
     text.lines()
         .map(|line| {
             let chars: Vec<char> = line.chars().collect();
+            let literal = matches!(state, State::Str | State::Raw { .. });
             let (mut read, next) = lex(&chars, state);
+            read.literal = literal;
             state = next;
             read.text = line.to_owned();
             read
@@ -152,7 +157,7 @@ fn mark(line: &mut Line, doc: bool) {
 }
 
 /// The number of `#` when `chars[i]` starts a raw string's `r#…"` (or the
-/// `r` of `br"`), not an identifier ending in `r`.
+/// `r` of `br"` and `cr"`), not an identifier ending in `r`.
 fn raw_string(chars: &[char], i: usize) -> Option<usize> {
     if chars[i] != 'r' {
         return None;
@@ -160,7 +165,7 @@ fn raw_string(chars: &[char], i: usize) -> Option<usize> {
     let before = i.checked_sub(1).map(|j| chars[j]);
     let starts = match before {
         None => true,
-        Some('b') => i < 2 || !is_ident(chars[i - 2]),
+        Some('b' | 'c') => i < 2 || !is_ident(chars[i - 2]),
         Some(c) => !is_ident(c),
     };
     if !starts {
@@ -237,14 +242,25 @@ mod tests {
             [r#"f("            ", b" ");"#]
         );
         assert_eq!(
-            code("let bar = 1;"),
-            ["let bar = 1;"],
+            code(r###"f(cr"a.unwrap()", cr#"b"#, c"c");"###),
+            [r#"f(c"          ", c" ", c" ");"#]
+        );
+        assert_eq!(
+            code("let bar = 1; let cr = 2;"),
+            ["let bar = 1; let cr = 2;"],
             "an identifier ending in r"
         );
         assert_eq!(
             code("f(\"line one\nline // two\").g();"),
             ["f(\"        ", "           \").g();"]
         );
+    }
+
+    #[test]
+    fn a_line_inside_a_multi_line_string_is_marked() {
+        let read = lines("const S: &str = \"one\n\ntwo\";\nconst R: &str = r#\"\nx\n\"#;\n");
+        let literal: Vec<bool> = read.iter().map(|line| line.literal).collect();
+        assert_eq!(literal, [false, true, true, false, true, true]);
     }
 
     #[test]

@@ -18,7 +18,10 @@ pub fn check(krate: &Crate) -> Vec<Violation> {
         .filter(|file| file.role != Role::Test)
         .flat_map(|file| {
             file.non_test()
-                .filter(|(_, line)| line.code.contains(".unwrap()"))
+                .filter(|(_, line)| {
+                    let code: String = line.code.split_whitespace().collect();
+                    code.contains(".unwrap()")
+                })
                 .map(|(index, _)| {
                     Violation::at(
                         &file.path,
@@ -39,7 +42,7 @@ mod tests {
 
     #[test]
     fn an_unwrap_in_shipped_code_is_caught_and_not_in_tests_or_text() {
-        let lib = "fn a() { x.unwrap(); }\n\
+        let lib = "fn a() { x . unwrap (); }\n\
                    // x.unwrap() in a comment\n\
                    fn b() { log(\"never .unwrap()\"); }\n\
                    fn c() { x.unwrap_or(0); }\n\
