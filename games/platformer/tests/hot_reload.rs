@@ -6,7 +6,7 @@
 //! Ignored by default: the scratch crate is built outside this workspace,
 //! so the first run compiles the engine once more into its own target
 //! folder — minutes, and gigabytes — before the test is a few seconds.
-//! `cargo test -p fanalor-platformer --test hot_reload -- --ignored`.
+//! `cargo test -p platformer --test hot_reload -- --ignored`.
 //!
 //! The scratch crate is made a member of this workspace for the length
 //! of the test — `games/scratch-game-<pid>`, removed after, with

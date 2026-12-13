@@ -117,7 +117,7 @@ mod tests {
     #[test]
     fn this_workspace_knows_where_the_platformer_is() {
         let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-        let source = locate(&root, "fanalor-platformer").expect("cargo metadata answers");
+        let source = locate(&root, "platformer").expect("cargo metadata answers");
         assert!(source.dir.ends_with("games/platformer"), "{source:?}");
     }
 }

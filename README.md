@@ -78,7 +78,7 @@ cargo xtask guide               # run the guide's checked commands, as CI does
 cargo xtask pack-atlas <folder>                   # its PNGs into one sheet + .atlas.ron (--trim, --out)
 cargo xtask bench               # time the hot paths in release (--compare FILE: check for regressions)
 cargo xtask release-check       # a release's mechanical checklist, pass/FAIL per file:line (docs/RELEASE.md)
-cargo run -p breakout           # a sample game (also: dodge, fanalor-platformer)
+cargo run -p breakout           # a sample game (also: dodge, platformer)
 cargo run -p arena                                # the networked sample: its lobby — host, find on LAN, join
 cargo run -p arena -- --host                      # ... or skip it: host a match (UDP 7777, WS 7778)
 cargo run -p arena -- --join udp://127.0.0.1:7777 # ... and join it from another terminal
@@ -263,9 +263,9 @@ ray that starts inside a shape hits it at distance zero rather than reporting
 thin air. Queries skip sensors unless asked for them.
 
 ```sh
-cargo run -p fanalor-platformer                   # A/D to walk, Space to jump
+cargo run -p platformer                   # A/D to walk, Space to jump
 # The same game in the editor: built together, then loaded and played there.
-cargo build -p fanalor-editor -p fanalor-platformer
+cargo build -p fanalor-editor -p platformer
 cargo run -p fanalor-editor -- --game platformer.build.ron scenes/platformer.ron
 # Edit games/platformer/src while it plays: it is rebuilt and swapped in.
 ```

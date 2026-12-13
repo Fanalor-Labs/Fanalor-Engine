@@ -60,9 +60,9 @@ Rules:
 ```sh
 cargo run -p fanalor-editor                                  # launch the editor
 cargo run -p fanalor-player -- assets/scenes/sandbox.ron      # run a scene, no editor
-cargo build -p fanalor-editor -p fanalor-platformer            # editor + game, built together (game/stamp.rs)
+cargo build -p fanalor-editor -p platformer                 # editor + game, built together (game/stamp.rs)
 cargo run -p fanalor-editor -- --game platformer.build.ron    # the editor playing the game
-cargo test -p fanalor-platformer --test hot_reload -- --ignored  # hot reload end to end (slow)
+cargo test -p platformer --test hot_reload -- --ignored     # hot reload end to end (slow)
 cargo xtask dist                                            # package build.ron into dist/
 cargo xtask dist --web                                      # the same for the browser (docs/WEB.md)
 cargo xtask new-game my-game                                # a game crate in games/ (docs/decisions/d110-a-new-game-is-a-crate-in-the-engines-workspace.md, stage 78)

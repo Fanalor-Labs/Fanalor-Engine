@@ -4,10 +4,10 @@
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless};
 use fanalor_ecs::Entity;
-use fanalor_platformer::ladder::Climbing;
-use fanalor_platformer::{walker, Platformer, FIRST_LEVEL};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::Transform2D;
+use platformer::ladder::Climbing;
+use platformer::{walker, Platformer, FIRST_LEVEL};
 
 const FRAME: f32 = 1.0 / 60.0;
 

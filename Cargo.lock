@@ -1293,19 +1293,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fanalor-platformer"
-version = "0.5.2"
-dependencies = [
- "fanalor-assets",
- "fanalor-core",
- "fanalor-ecs",
- "fanalor-render",
- "fanalor-scene",
- "log",
- "serde",
-]
-
-[[package]]
 name = "fanalor-player"
 version = "0.5.2"
 dependencies = [
@@ -3155,6 +3142,19 @@ name = "plain"
 version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
+
+[[package]]
+name = "platformer"
+version = "0.5.2"
+dependencies = [
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-render",
+ "fanalor-scene",
+ "log",
+ "serde",
+]
 
 [[package]]
 name = "png"
