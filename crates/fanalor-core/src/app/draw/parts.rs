@@ -22,12 +22,6 @@ pub(super) fn prepare_text(
     fonts.upload(textures, device, queue);
 }
 
-/// Physical pixels per point: the window's scale factor, or 1 before there
-/// is a window to ask.
-pub(super) fn ui_scale(window: Option<&winit::window::Window>) -> f32 {
-    window.map_or(1.0, |window| window.scale_factor() as f32)
-}
-
 /// The screen-space batch for a target `width` × `height` physical pixels.
 ///
 /// Laid out in points — the size divided by `scale` — so a HUD authored at

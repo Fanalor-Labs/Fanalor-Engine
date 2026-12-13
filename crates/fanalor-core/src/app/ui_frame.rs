@@ -113,6 +113,9 @@ pub struct UiFrame<'a> {
     /// The rendered scene, ready for `egui::Image::new`.
     pub(super) viewport: TextureId,
     pub(super) viewport_size: (u32, u32),
+    /// Physical pixels per HUD point over the viewport this frame: what
+    /// [`hud_scale`](Self::hud_scale) answers.
+    pub(super) hud_scale: f32,
     pub(super) requested_size: &'a mut (u32, u32),
     /// Set by [`show_game_frame`](Self::show_game_frame): the next frame
     /// draws the viewport as the game draws its window.
@@ -199,6 +202,14 @@ impl<'a> UiFrame<'a> {
     /// Physical size the scene was rendered at this frame.
     pub fn viewport_size(&self) -> (u32, u32) {
         self.viewport_size
+    }
+
+    /// Physical pixels per point of the HUD drawn over the viewport this
+    /// frame: the window's scale factor, shrunk on a small viewport by the
+    /// project's `UiScaling` — what a HUD point under the pointer is
+    /// measured in, for a pick or a handle.
+    pub fn hud_scale(&self) -> f32 {
+        self.hud_scale
     }
 
     /// The id egui draws a loaded texture by, if it has one yet.

@@ -38,8 +38,25 @@ fn a_file_sets_msaa_and_a_missing_field_or_file_is_the_default() {
         })
     );
     assert_eq!(
+        parse_render_settings(
+            "(version: 1, ui_scaling: (shorter_side: 360, min: 0.75, grow: true))"
+        ),
+        Ok(RenderSettings {
+            ui_scaling: fanalor_scene::UiScaling {
+                shorter_side: 360,
+                min: 0.75,
+                grow: true
+            },
+            ..RenderSettings::default()
+        })
+    );
+    assert_eq!(
         parse_render_settings("(version: 1)"),
         Ok(RenderSettings::default())
+    );
+    assert_eq!(
+        RenderSettings::default().ui_scaling.shorter_side,
+        fanalor_scene::UiScaling::DEFAULT_SHORTER_SIDE
     );
     assert!(!RenderSettings::default().physics_interpolation);
     assert_eq!(RenderSettings::default().msaa, 4);
@@ -81,6 +98,16 @@ fn a_broken_file_is_refused_with_why() {
             "(version: 1, physics_interpolation: 1)",
             "not a render settings file",
         ),
+        (
+            "(version: 1, ui_scaling: (shorter: 360))",
+            "not a render settings file",
+        ),
+        (
+            "(version: 1, ui_scaling: (shorter_side: 100000))",
+            "ui_scaling shorter_side 100000",
+        ),
+        ("(version: 1, ui_scaling: (min: 0.0))", "ui_scaling min 0"),
+        ("(version: 1, ui_scaling: (min: 2.0))", "ui_scaling min 2"),
         (
             "(version: 1, radiance_size: Some(4096))",
             "radiance_size 4096",

@@ -73,7 +73,8 @@ pub struct View {
 pub struct Shown {
     /// `[x, y, width, height]`, the editor window's physical pixels.
     pub rect: [f32; 4],
-    /// Physical pixels a HUD point is: the window's scale factor.
+    /// Physical pixels a HUD point is: the window's scale factor, shrunk
+    /// on a small viewport by the project's `UiScaling`.
     pub hud_scale: f32,
     /// Whether the game view gave it to the playing game as its screen.
     pub game_screen: bool,

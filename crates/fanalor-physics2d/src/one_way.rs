@@ -8,6 +8,7 @@
 //! one-way sample keep the same state.
 
 use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::Vec2;
 use fanalor_scene::{OneWay, Transform2D};
 
 use crate::hash::FastSet;
@@ -32,23 +33,26 @@ impl OneWayPasses {
         b: Entity,
         manifold: &Manifold,
     ) -> bool {
+        let met = self.would_admit(world, a, b, manifold.normal);
+        if !met {
+            self.next.insert(ordered(a, b));
+        }
+        met
+    }
+
+    /// [`OneWayPasses::admits`] without recording anything: whether two
+    /// shapes a hair apart, `normal` the one their contact would have, are on
+    /// the side of every one-way collider between them that stops them —
+    /// and so touch it — rather than passing through.
+    pub(crate) fn would_admit(&self, world: &World, a: Entity, b: Entity, normal: Vec2) -> bool {
         let one_way_a = side(world, a);
         let one_way_b = side(world, b);
         if one_way_a.is_none() && one_way_b.is_none() {
             return true;
         }
-        let pair = if a.index() <= b.index() {
-            (a, b)
-        } else {
-            (b, a)
-        };
-        let met = !self.passing.contains(&pair)
-            && one_way_b.is_none_or(|(platform, at)| platform.admits(at, manifold.normal))
-            && one_way_a.is_none_or(|(platform, at)| platform.admits(at, -manifold.normal));
-        if !met {
-            self.next.insert(pair);
-        }
-        met
+        !self.passing.contains(&ordered(a, b))
+            && one_way_b.is_none_or(|(platform, at)| platform.admits(at, normal))
+            && one_way_a.is_none_or(|(platform, at)| platform.admits(at, -normal))
     }
 
     /// Ends a step: what was let through and still overlaps is remembered,
@@ -82,6 +86,15 @@ impl OneWayPasses {
     /// Whether no pair is passing through.
     pub fn is_empty(&self) -> bool {
         self.passing.is_empty()
+    }
+}
+
+/// A pair in one order, whichever it arrives in.
+fn ordered(a: Entity, b: Entity) -> (Entity, Entity) {
+    if a.index() <= b.index() {
+        (a, b)
+    } else {
+        (b, a)
     }
 }
 

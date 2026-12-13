@@ -173,3 +173,52 @@ fn a_kinematic_wall_moving_away_is_not_swept_where_it_started() {
         "the ball stopped at {x}"
     );
 }
+
+/// 2D's `a_fast_bounce_off_a_face_it_never_overlaps_still_began`, in 3D: a
+/// bouncy 0.2 m ball at 7 to 10 m/s — fast at 60 Hz, stopped ahead of the
+/// solve — into a static box from offsets that end each step a different
+/// rounding error from its face. 3D says a pair touches while it has a
+/// point within the speculative distance, so the stop is a `Began` (at
+/// the latest the step after, from where it stopped) and then an `Ended`.
+#[test]
+fn a_fast_bounce_off_a_face_is_a_began_and_an_ended() {
+    use fanalor_scene::Touch;
+
+    let mut silent = Vec::new();
+    for speed in [7.0, 8.5, 10.0] {
+        for start in 0..40 {
+            let mut scene = Scene::sleepless();
+            let brick = scene.spawn(Transform3D::from_translation(Vec3::new(0.0, 1.4, 0.0)));
+            scene
+                .world
+                .insert(brick, Collider3D::cuboid(Vec3::new(0.8, 0.22, 0.8)));
+            scene.surface(brick, 0.0, 1.0);
+            let ball = scene.body(
+                Vec3::new(0.0, start as f32 * 0.0137, 0.0),
+                Collider3D::sphere(0.2),
+                1.0,
+            );
+            scene.surface(ball, 0.0, 1.0);
+            scene.body_mut(ball).velocity = Vec3::new(0.0, speed, 0.0);
+            scene.body_mut(ball).gravity_scale = 0.0;
+            let (mut began, mut ended) = (0, 0);
+            for _ in 0..60 {
+                scene.step();
+                for event in scene.physics.events() {
+                    match event.touch {
+                        Touch::Began => began += 1,
+                        Touch::Ended => ended += 1,
+                    }
+                }
+            }
+            assert!(scene.velocity(ball).y < 0.0, "it bounced back");
+            if (began, ended) != (1, 1) {
+                silent.push((speed, start, began, ended));
+            }
+        }
+    }
+    assert!(
+        silent.is_empty(),
+        "(speed, start, began, ended): {silent:?}"
+    );
+}

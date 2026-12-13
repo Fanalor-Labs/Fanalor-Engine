@@ -99,17 +99,73 @@ impl App {
     /// headless run's — and the cursor placed on it where it is now,
     /// without counting it as movement: Play started, or the view moved,
     /// under a still cursor.
+    ///
+    /// And the frame's HUD screen ([`HudScreen`]), from the same size at the
+    /// window's scale factor: the one scale the controls hit-test and every
+    /// draw of the HUD this frame use.
+    ///
+    /// [`HudScreen`]: super::hud_screen::HudScreen
     pub(super) fn set_game_screen(&mut self) {
-        if let Some(area) = self.game_pointer.area() {
-            self.input.set_screen(area.size());
-        } else if let Some(window) = self.window.as_ref() {
-            let size = window.inner_size();
-            self.input
-                .set_screen(Vec2::new(size.width as f32, size.height as f32));
-        } else if let Some(screen) = self.headless_screen {
+        let scale_factor = self
+            .window
+            .as_ref()
+            .map_or(1.0, |w| w.scale_factor() as f32);
+        self.set_game_screen_at(scale_factor);
+    }
+
+    /// [`Self::set_game_screen`] at `scale_factor` physical pixels a
+    /// logical one; one when it is not a positive number.
+    pub(super) fn set_game_screen_at(&mut self, scale_factor: f32) {
+        let pixels = self.screen_pixels();
+        self.hud = super::hud_screen::HudScreen::new(
+            pixels.unwrap_or(Vec2::ZERO),
+            &self.ui_scaling,
+            scale_factor,
+        );
+        let input_screen = match (self.game_pointer.area(), self.ui.is_some()) {
+            // The editor not playing on its game view: the game reads no
+            // cursor, and its screen is the window, as it always was.
+            (None, true) => self.window.as_ref().map(|window| {
+                let size = window.inner_size();
+                Vec2::new(size.width as f32, size.height as f32)
+            }),
+            _ => pixels,
+        };
+        if let Some(screen) = input_screen {
             self.input.set_screen(screen);
         }
         self.place_game_cursor();
+    }
+
+    /// The pixels of the game's screen this frame, and so its HUD's: the
+    /// editor's game view while it plays (167's `GameArea::size` — whole
+    /// pixels down, as the viewport asks for its target, so the size its
+    /// next draw makes it); else, in the editor, the viewport's target the
+    /// HUD is authored over, the size its next draw makes it; standalone
+    /// the window's surface (its inner size before there is one); else a
+    /// headless run's screen. `None` with none of them.
+    fn screen_pixels(&self) -> Option<Vec2> {
+        if let Some(area) = self.game_pointer.area() {
+            return Some(area.size());
+        }
+        if self.ui.is_some() {
+            let (width, height) = self.requested_size;
+            return Some(Vec2::new(width as f32, height as f32));
+        }
+        if let Some(window) = self.window.as_ref() {
+            let (width, height) = match self.renderer.as_ref() {
+                Some(renderer) => {
+                    let config = renderer.context().config();
+                    (config.width, config.height)
+                }
+                None => {
+                    let size = window.inner_size();
+                    (size.width, size.height)
+                }
+            };
+            return Some(Vec2::new(width as f32, height as f32));
+        }
+        self.headless_screen
     }
 
     /// Puts the game's cursor where the window's cursor is on the game's

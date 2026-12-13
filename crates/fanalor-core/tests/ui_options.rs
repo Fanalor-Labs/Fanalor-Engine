@@ -10,8 +10,8 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::ui::{Edges, UiStack};
 use fanalor_scene::{
-    hierarchy, Align, Name, SceneId, Sprite2D, Text, UiButton, UiControls, UiRect, UiScroll,
-    UiSlider, UiSliderPart, UiTextField, UiToggle,
+    hierarchy, Align, Name, SceneId, Sprite2D, Text, UiButton, UiControls, UiRect, UiScaling,
+    UiScroll, UiSlider, UiSliderPart, UiTextField, UiToggle,
 };
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -137,7 +137,11 @@ fn options(world: &mut World) -> Screen {
 }
 
 fn session() -> (Headless, Screen) {
-    let mut session = Headless::new(App::default()).with_screen(SCREEN);
+    // A pixel a point, so the clicks below are at the points they name:
+    // shrinking a small screen's UI is `ui_scaling.rs`'s.
+    let mut app = App::default();
+    app.set_ui_scaling(UiScaling::OFF);
+    let mut session = Headless::new(app).with_screen(SCREEN);
     let screen = options(session.world_mut());
     session.step(1, FRAME);
     (session, screen)

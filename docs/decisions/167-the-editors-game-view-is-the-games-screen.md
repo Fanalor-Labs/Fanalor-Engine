@@ -57,7 +57,11 @@ Save and Fullscreen did nothing. While editing, a button drew its white
 - **The HUD's controls run on it.** `update_ui_controls` lays the controls
   out on the screen in points at the scale the HUD is drawn at there (the
   window's scale factor, as `redraw_with_ui` draws it), so a press and a
-  release over a button on the game view click it once. With a UI and no
+  release over a button on the game view click it once. *Amended by
+  d155:* that scale is the window's scale factor shrunk on a small game
+  view by the project's `UiScaling`, worked out once a frame from the
+  game view's size (`HudScreen`) for both the draw and the controls, and
+  read back by the HUD pick through `UiFrame::hud_scale`. With a UI and no
   area — editing, paused, the scene view — the controls sit the frame out
   (`UiControls::idle`): an authored HUD is selected by a click, not
   pressed; the last view frame's click is not read again by a game still

@@ -37,7 +37,8 @@ impl Headless {
     ///
     /// Does what the window's start does that needs no device: brings
     /// prefab instances in step, resolves slicings, faces and sounds, and
-    /// reads the input map and the sorting layers from the asset root.
+    /// reads the input map, the sorting layers and the UI's scaling from
+    /// the asset root.
     pub fn new(mut app: App) -> Self {
         let root = app
             .asset_root
@@ -53,6 +54,7 @@ impl Headless {
         app.load_input_map(&root);
         app.load_sorting_layers(&root);
         app.load_bus_layout(&root);
+        app.load_ui_scaling(&root);
         let mut fonts = Fonts::new(root.clone());
         fanalor_scene::text::resolve_fonts(&mut app.world, &mut fonts);
         app.fonts = Some(fonts);

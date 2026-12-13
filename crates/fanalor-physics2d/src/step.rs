@@ -7,7 +7,7 @@ use crate::events::JointBroken2D;
 use crate::integrate::{integrate_positions, integrate_velocities};
 use crate::narrow::Contact2D;
 use crate::one_way::OneWayPasses;
-use crate::sleep::Sleep;
+use crate::sleep::{RestingPair, Sleep};
 use crate::solver::{
     apply_restitution, break_joints, joint_ends, prepare, prepare_joints, solve, solve_joints,
     store_joints, warm_start, warm_start_joints, CachedImpulse, ImpulseCache, JointWarnings,
@@ -24,7 +24,8 @@ pub use overlaps::Overlaps;
 /// What a step found, and what it did besides moving bodies.
 #[derive(Debug, Default, Clone)]
 pub struct Stepped {
-    /// What overlapped as the step began.
+    /// What overlapped as the step began, and what was close enough to
+    /// touch ([`Overlaps::near`]).
     pub overlaps: Overlaps,
     /// The joints the step loaded past their `break_force` or
     /// `break_torque`, already removed from the world.
@@ -106,6 +107,7 @@ pub fn step_sleeping(
 
     let collide = fanalor_profile::scope("collide");
     sleep.wake_disturbed(world);
+    sleep.set_near_margin(params.touching_margin());
     let joints = joint_ends(world, |owner, why| warnings.say(owner, why));
     // A motor or a hand put on a sleeping body has to wake it: nothing else
     // about the body changed for the sleep to notice.
@@ -116,18 +118,25 @@ pub fn step_sleeping(
         }
     }
     let apart = unjoined(&joints);
+    // Pairs within the touching distance are found too, and touch without
+    // being solved: Box2D v3's rule (a manifold with a point kept within the
+    // speculative distance touches), so a fast body a speculative contact
+    // stopped exactly at a face, bounced or landed, is touching it as the
+    // next step begins rather than a rounding error either side of it.
     let overlaps = collide_with(
         world,
         |a, b| {
             if apart.contains(&ordered(a, b)) {
                 return Reuse::Skip;
             }
-            match sleep.resting_contact(world, a, b) {
-                Some(contact) => Reuse::Contact2D(*contact),
+            match sleep.resting_pair(world, a, b) {
+                Some(RestingPair::Contact(contact)) => Reuse::Contact2D(contact),
+                Some(RestingPair::Near(normal)) => Reuse::Near(normal),
                 None => Reuse::Test,
             }
         },
         passes,
+        params.touching_margin(),
     );
     drop(collide);
     let islands = fanalor_profile::scope("islands");
@@ -160,14 +169,22 @@ pub fn step_sleeping(
         }
     }
     sleep.keep_resting(&resting_pairs);
+    for &(a, b, normal) in &overlaps.near {
+        if !sleep.is_awake_dynamic(world, a) && !sleep.is_awake_dynamic(world, b) {
+            sleep.remember_near(world, a, b, normal);
+        }
+    }
+    sleep.keep_remembered_near(world);
+    let touching: crate::hash::FastSet<(Entity, Entity)> = overlaps
+        .contacts
+        .iter()
+        .map(|contact| ordered(contact.a, contact.b))
+        .collect();
     if params.continuous {
         let _continuous = fanalor_profile::scope("continuous");
-        let touching: crate::hash::FastSet<(Entity, Entity)> = overlaps
-            .contacts
-            .iter()
-            .map(|contact| ordered(contact.a, contact.b))
-            .collect();
-        // Solved, never reported: a contact about to happen is not one yet.
+        // Solved now, not reported: a contact about to happen is not one
+        // yet. A body it stops is within the touching distance as the next
+        // step begins, and touches then (`Overlaps::near`).
         solved.extend(crate::continuous::speculative_contacts(
             world, sleep, gravity, dt, passes, &apart, &touching,
         ));

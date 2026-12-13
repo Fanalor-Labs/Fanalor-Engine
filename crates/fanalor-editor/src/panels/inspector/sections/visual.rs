@@ -59,7 +59,7 @@ pub(in crate::panels::inspector) fn show(
         claim = claim.or(interpolated_pose::show(ui, frame.world, entity));
     }
     claim = claim.or(super::visual3d::show(editor, ui, frame, entity, multi));
-    let parent_rect = ui_parent_rect(ui, frame, entity);
+    let parent_rect = ui_parent_rect(frame, entity);
     let stacked = hierarchy::parent_of(frame.world, entity)
         .is_some_and(|parent| frame.world.get::<UiStack>(parent).is_some());
     if let Some(rect) = gate(frame.world.get_mut::<UiRect>(entity), multi, UiRect::NAME) {
@@ -269,9 +269,9 @@ pub(in crate::panels::inspector) fn show(
 
 /// The box `entity`'s `UiRect` is anchored in, as the viewport lays it out:
 /// its nearest UI ancestor's rect, or the whole viewport.
-fn ui_parent_rect(ui: &Ui, frame: &UiFrame<'_>, entity: Entity) -> ui::Rect {
+fn ui_parent_rect(frame: &UiFrame<'_>, entity: Entity) -> ui::Rect {
     let (width, height) = frame.viewport_size();
-    let screen = Vec2::new(width as f32, height as f32) / ui.ctx().pixels_per_point();
+    let screen = Vec2::new(width as f32, height as f32) / frame.hud_scale();
     let layout = UiLayout::from_world(frame.world, screen);
     hierarchy::ancestors(frame.world, entity)
         .into_iter()

@@ -1,0 +1,161 @@
+//! A HUD on a small screen (d155): laid out as if the screen's shorter
+//! side were the project's reference, down to its floor, and clicked where
+//! it is drawn — through the engine's own controls, on a headless screen
+//! of a phone's size and of a desktop window's, one that changes size
+//! while it runs, and against the edge of a button in a screenshot.
+
+use fanalor_core::{App, Headless, MouseButton, Screenshot, ScreenshotError};
+use fanalor_ecs::Entity;
+use fanalor_render::glam::Vec2;
+use fanalor_scene::{Sprite2D, UiButton, UiRect, UiScaling};
+
+const FRAME: f32 = 1.0 / 60.0;
+
+/// A phone's letterboxed game screen, in CSS pixels.
+const PHONE: Vec2 = Vec2::new(360.0, 203.0);
+/// A phone's landscape game screen, in CSS pixels.
+const LANDSCAPE: Vec2 = Vec2::new(700.0, 390.0);
+/// Set to `1`, a machine with no GPU adapter fails the screenshot test
+/// instead of skipping it.
+const REQUIRE_GPU: &str = "FANALOR_REQUIRE_GPU";
+/// The default window.
+const DESKTOP: Vec2 = Vec2::new(1280.0, 720.0);
+
+/// A screen of `size` with a 200-point button 16 points in from the top
+/// left: the courtyard's minimap's size.
+fn screen(size: Vec2, scaling: Option<UiScaling>) -> (Headless, Entity) {
+    let mut app = App::default();
+    if let Some(scaling) = scaling {
+        app.set_ui_scaling(scaling);
+    }
+    let mut session = Headless::new(app).with_screen(size);
+    let world = session.world_mut();
+    let button = world.spawn();
+    world.insert(
+        button,
+        UiRect::pinned(Vec2::ZERO, Vec2::splat(16.0), Vec2::splat(200.0)),
+    );
+    world.insert(button, Sprite2D::new([1.0; 4]));
+    world.insert(button, UiButton::default());
+    session.step(1, FRAME);
+    (session, button)
+}
+
+/// Clicks at `(x, y)` pixels; whether `button` took the click.
+fn clicks(session: &mut Headless, button: Entity, x: f32, y: f32) -> bool {
+    session.input_mut().on_cursor_moved(Vec2::new(x, y));
+    session.input_mut().on_mouse_button(MouseButton::Left, true);
+    session.step(1, FRAME);
+    let mut clicked = session.controls().clicked(button);
+    session
+        .input_mut()
+        .on_mouse_button(MouseButton::Left, false);
+    session.step(1, FRAME);
+    clicked |= session.controls().clicked(button);
+    clicked
+}
+
+#[test]
+fn a_desktop_window_lays_the_hud_out_a_pixel_a_point() {
+    let (mut session, button) = screen(DESKTOP, None);
+    // 16..216 pixels: its far corner in, a pixel past it out.
+    assert!(clicks(&mut session, button, 215.0, 215.0));
+    assert!(!clicks(&mut session, button, 217.0, 100.0));
+}
+
+#[test]
+fn a_landscape_phone_lays_the_hud_out_on_540_points_and_a_click_lands_where_it_is_drawn() {
+    let ppp = UiScaling::default().pixels_per_point(LANDSCAPE, 1.0);
+    assert!((ppp - 390.0 / 540.0).abs() < 1e-6, "{ppp}");
+    let (mut session, button) = screen(LANDSCAPE, None);
+    // The button is 11.6..156.0 pixels each way, not 16..216.
+    let (near, far) = (16.0 * ppp, 216.0 * ppp);
+    assert!(clicks(&mut session, button, far - 1.0, far - 1.0));
+    assert!(clicks(&mut session, button, near + 1.0, near + 1.0));
+    // Where the unscaled button would have been, and the scaled one is not.
+    assert!(!clicks(&mut session, button, far + 1.0, 50.0));
+}
+
+#[test]
+fn a_letterboxed_phone_stops_at_the_floor_and_a_click_lands_where_it_is_drawn() {
+    // 203 / 540 would be 0.38, where 14-point text is 5 pixels: it stops
+    // at half.
+    let ppp = UiScaling::default().pixels_per_point(PHONE, 1.0);
+    assert_eq!(ppp, UiScaling::DEFAULT_MIN);
+    let (mut session, button) = screen(PHONE, None);
+    // The button is 8..108 pixels each way.
+    assert!(clicks(&mut session, button, 107.0, 107.0));
+    assert!(clicks(&mut session, button, 9.0, 9.0));
+    assert!(!clicks(&mut session, button, 110.0, 50.0));
+    assert!(!clicks(&mut session, button, 150.0, 150.0));
+}
+
+#[test]
+fn a_screen_that_changes_size_while_it_runs_takes_the_new_scale() {
+    let (session, button) = screen(DESKTOP, None);
+    let mut session = session.with_screen(LANDSCAPE);
+    session.step(1, FRAME);
+    // 200 pixels in was on the button at a pixel a point; at 0.72 it is
+    // past its far edge, 156 pixels in.
+    assert!(!clicks(&mut session, button, 200.0, 100.0));
+    assert!(clicks(&mut session, button, 150.0, 100.0));
+    let mut session = session.with_screen(DESKTOP);
+    session.step(1, FRAME);
+    assert!(clicks(&mut session, button, 200.0, 100.0));
+}
+
+/// The first and last columns of the screenshot's row `y` brighter than
+/// half way from its corner's colour to the row's brightest: a button's
+/// drawn left and right edges, whatever face the theme gives it.
+fn lit_span(shot: &Screenshot, y: u32) -> Option<(u32, u32)> {
+    let red = |x: u32, y: u32| i32::from(shot.pixel(x, y).expect("on the image")[0]);
+    let corner = red(shot.width - 1, shot.height - 1);
+    let brightest = (0..shot.width).map(|x| red(x, y)).max()?;
+    if brightest - corner < 16 {
+        return None;
+    }
+    let lit = |x: u32| red(x, y) * 2 > corner + brightest;
+    let first = (0..shot.width).find(|&x| lit(x))?;
+    let last = (0..shot.width).rev().find(|&x| lit(x))?;
+    Some((first, last))
+}
+
+#[test]
+fn a_click_just_inside_a_drawn_edge_lands_and_just_outside_it_does_not() {
+    // At 0.72 a point, so the button's edges fall inside pixels: 11.6 and
+    // 156.0 pixels in. The pixels drawn are the ones whose middles the
+    // button covers, so a click on the first and last lit pixels' middles
+    // is inside it and one on the dark pixels' beside them is not —
+    // wherever the scale put the edges, if draw and hit test share it.
+    let (mut session, button) = screen(LANDSCAPE, None);
+    let shot = match session.screenshot(LANDSCAPE.x as u32, LANDSCAPE.y as u32) {
+        Ok(shot) => shot,
+        Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => {
+            eprintln!("no GPU adapter; skipping");
+            return;
+        }
+        Err(e) => panic!("{e}"),
+    };
+    let row = 80;
+    let (first, last) = lit_span(&shot, row).expect("the button is drawn on its middle row");
+    assert!(first > 0 && last + 1 < shot.width, "{first}..{last}");
+    let y = row as f32 + 0.5;
+    for (x, inside) in [
+        (first as f32 + 0.5, true),
+        (first as f32 - 0.5, false),
+        (last as f32 + 0.5, true),
+        (last as f32 + 1.5, false),
+    ] {
+        assert_eq!(
+            clicks(&mut session, button, x, y),
+            inside,
+            "a click at pixel {x} with the button drawn on {first}..={last}"
+        );
+    }
+}
+
+#[test]
+fn scaling_off_keeps_a_pixel_a_point_on_a_phone() {
+    let (mut session, button) = screen(PHONE, Some(UiScaling::OFF));
+    assert!(clicks(&mut session, button, 150.0, 150.0));
+}

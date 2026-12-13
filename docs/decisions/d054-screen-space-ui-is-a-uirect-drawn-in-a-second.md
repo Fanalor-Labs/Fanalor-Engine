@@ -12,7 +12,10 @@ Stage 26b. Display-only — a HUD; input, buttons and focus are later.
   the world's y-up would make "16 points below the top" negative. Points are
   physical pixels / window scale factor, so a HUD keeps its size on a dense
   display; in the editor that is egui's points, which is what makes the
-  viewport pick line up with the draw.
+  viewport pick line up with the draw. *Amended by d155:* a point is that
+  only on a screen at least 540 points on its shorter side; on a smaller
+  one it shrinks with the screen, to half at least, the scale worked out
+  once a frame for the draw and the hit test (`UiScaling`, `HudScreen`).
 - **Parent = the nearest ancestor with a `UiRect`, else the screen.** Through
   the existing `Parent` link — no second hierarchy. `UiLayout::from_world`
   resolves every rect once per frame (memoised, cycle-safe), so a resize is

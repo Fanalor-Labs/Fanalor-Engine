@@ -17,17 +17,6 @@ fn wall(world: &mut World) -> Entity {
     spawn_box(world, Vec2::new(5.05, 0.0), Vec2::new(0.05, 5.0), None)
 }
 
-fn shot(world: &mut World, collider: Collider2D, velocity: Vec2) -> Entity {
-    let entity = world.spawn();
-    world.insert(entity, Transform2D::default());
-    world.insert(entity, collider);
-    let mut body = RigidBody2D::new_dynamic(1.0);
-    body.velocity = velocity;
-    body.gravity_scale = 0.0;
-    world.insert(entity, body);
-    entity
-}
-
 fn steps(world: &mut World, physics: &mut PhysicsWorld2D, count: usize) {
     for _ in 0..count {
         physics.step_once(world, Vec2::ZERO);

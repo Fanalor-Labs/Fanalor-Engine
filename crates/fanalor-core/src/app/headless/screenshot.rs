@@ -24,6 +24,11 @@ impl Headless {
     /// nothing is drawn, and the first such call logs the loss —
     /// [`ScreenshotError::Readback`] where the GPU never handed the picture
     /// back.
+    ///
+    /// The HUD is laid out and scaled for `width` × `height`, as a window
+    /// that size would draw it. At the session's `with_screen` size that is
+    /// where its controls are hit-tested; a shot of another size shows them
+    /// elsewhere, so check a click against a shot at the `with_screen` size.
     pub fn screenshot(&mut self, width: u32, height: u32) -> Result<Screenshot, ScreenshotError> {
         let (width, height) = (width.max(1), height.max(1));
         self.ensure_renderer(width, height)?;
@@ -31,6 +36,20 @@ impl Headless {
             return Err(ScreenshotError::DeviceLost);
         }
         let gpu_timing = self.gpu_timing;
+        // The HUD at the scale a window this size draws it at, one pixel a
+        // point shrunk by the project's `UiScaling` — worked out as the
+        // frame's HUD screen is, but from this shot's size, not the
+        // session's. A shot the size of the session's `with_screen` draws
+        // the controls exactly where they are hit-tested (`App::hud`); one
+        // of another size lays the HUD out for itself, as a window that size
+        // would, so a click aimed off it can miss. Check a click against a
+        // shot taken at the `with_screen` size.
+        let scale = super::super::hud_screen::HudScreen::new(
+            fanalor_render::glam::Vec2::new(width as f32, height as f32),
+            &self.app.ui_scaling,
+            1.0,
+        )
+        .scale();
         if let Some(renderer) = self.app.renderer.as_mut() {
             renderer.set_gpu_timing(gpu_timing);
         }
@@ -76,7 +95,7 @@ impl Headless {
         let plan = frame::plan(&frame);
         let frame_shots = frame::flat_shots(&frame);
         if plan != frame::Plan::Flat || shots::needs_shots(&frame_shots) {
-            fanalor_scene::text::prepare(&app.world, fonts, 1.0);
+            fanalor_scene::text::prepare(&app.world, fonts, scale);
             fonts.upload(textures, &device, &queue);
         }
         if plan != frame::Plan::Flat {
@@ -105,7 +124,7 @@ impl Headless {
                 },
                 world3d: &mut app.world3d,
                 root: &root,
-                scale: 1.0,
+                scale,
             }
             .draw(&frame, plan, Some(&*graded), (width, height));
             let rgba =
@@ -143,7 +162,7 @@ impl Headless {
                 textures,
                 fonts,
                 (width, height),
-                1.0,
+                scale,
             );
             let hud_mesh = hud.upload(&device, &queue);
             let white = renderer.white_bind_group().clone();
@@ -181,7 +200,7 @@ impl Headless {
             materials: app.materials.as_ref(),
             material_bank: &mut app.material_bank,
             elapsed: app.elapsed,
-            scale: 1.0,
+            scale,
             controls: &app.ui_controls,
         }
         .into_targets(target, graded);

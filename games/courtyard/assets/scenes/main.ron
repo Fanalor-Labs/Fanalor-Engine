@@ -158,7 +158,7 @@
         (
             id: "00000000-0000-7403-a111-b8fbb090341b",
             components: {
-                "AudioSource": (clip:Some(Path("sounds/fountain.wav")),volume:0.8,pitch:1.0,looping:true,play_on_spawn:true,range:14.0,bus:"sfx"),
+                "AudioSource": (clip:Some(Path("sounds/fountain.wav")),volume:0.2,pitch:1.0,looping:true,play_on_spawn:true,range:14.0,bus:"sfx"),
                 "Name": "Fountain",
                 "Transform3D": (translation:(-6.0,0.6,2.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },

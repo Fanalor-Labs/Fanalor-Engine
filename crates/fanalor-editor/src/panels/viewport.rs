@@ -52,7 +52,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             let (at, size) = (scene.rect.min * scale, scene.rect.size() * scale);
             editor.view.set_shown(crate::view::Shown {
                 rect: [at.x, at.y, size.x.floor(), size.y.floor()],
-                hud_scale: ui.ctx().native_pixels_per_point().unwrap_or(1.0),
+                hud_scale: frame.hud_scale(),
                 game_screen: false,
             });
 

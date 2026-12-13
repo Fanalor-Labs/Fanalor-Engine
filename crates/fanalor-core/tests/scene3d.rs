@@ -12,13 +12,19 @@ use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless, Screenshot, ScreenshotError};
 use fanalor_ecs::World;
 use fanalor_render::glam::{Vec2, Vec3};
-use fanalor_scene::{Camera2D, SceneId, Sprite2D, Transform2D, UiRect};
+use fanalor_scene::{Camera2D, SceneId, Sprite2D, Transform2D, UiRect, UiScaling};
 
 const WIDTH: u32 = 480;
 const HEIGHT: u32 = 270;
 
 fn assets() -> PathBuf {
     std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets")
+}
+
+/// Pixels a HUD point is on the shot: a screen under the default
+/// shorter side shrinks its UI.
+fn hud_scale() -> f32 {
+    UiScaling::default().pixels_per_point(Vec2::new(WIDTH as f32, HEIGHT as f32), 1.0)
 }
 
 fn open() -> Headless {
@@ -183,8 +189,10 @@ fn the_hud_draws_over_the_3d_world() {
     let Some(shot) = shoot(&mut session, "shapes3d-hud") else {
         return;
     };
+    // 60 × 30 points, at this 270-pixel-tall screen's scale (d155).
+    let area = 60.0 * 30.0 * hud_scale().powi(2);
     let panel = count(&shot, PURPLE);
-    assert!((panel as i32 - 60 * 30).abs() <= 60, "{panel} HUD pixels");
+    assert!((panel as f32 - area).abs() <= 60.0, "{panel} HUD pixels");
 }
 
 #[test]
@@ -256,12 +264,14 @@ fn the_mixed_sample_draws_3d_through_agx_2d_over_it_and_the_hud_over_both() {
     let (bx, by) = (240 + 162, 135 - 81);
     let badge = shot.pixel(bx, by).expect("on screen");
     assert!(badge[2] > badge[0] && badge[2] > 120, "{badge:?}");
-    // The HUD panel, 180 × 44 at the top left, over everything.
+    // The HUD panel, 180 × 44 points at the top left, over everything, at
+    // this 270-pixel-tall screen's scale (d155).
     assert_eq!(
         count(&shot, [1.0, 0.0, 1.0]),
         0,
         "no missing asset's magenta"
     );
     let hud = count(&shot, HUD_PANEL);
-    assert!((hud as i32 - 180 * 44).abs() <= 100, "{hud} HUD pixels");
+    let area = 180.0 * 44.0 * hud_scale().powi(2);
+    assert!((hud as f32 - area).abs() <= 100.0, "{hud} HUD pixels");
 }

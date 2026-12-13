@@ -19,10 +19,13 @@ use fanalor_scene::{pick, ui, UiLayout};
 pub fn clicked_entity(response: &Response, frame: &UiFrame<'_>) -> Option<Entity> {
     let pointer = response.interact_pointer_pos()?;
     // The HUD first: it is drawn over the whole world, so whatever of it is
-    // under the pointer is what the click visibly landed on. In points from
-    // the viewport's corner, which is what the HUD is laid out in.
-    let local = pointer - response.rect.min;
-    let screen = Vec2::new(response.rect.width(), response.rect.height());
+    // under the pointer is what the click visibly landed on. In the HUD's
+    // points from the viewport's corner — egui's points into pixels, then
+    // into the points the HUD was drawn at, which a small viewport shrinks
+    // (`UiFrame::hud_scale`).
+    let hud = response.ctx.pixels_per_point() / frame.hud_scale();
+    let local = (pointer - response.rect.min) * hud;
+    let screen = Vec2::new(response.rect.width(), response.rect.height()) * hud;
     let layout = UiLayout::from_world(frame.world, screen);
     if let Some(element) = ui::element_at(frame.world, &layout, Vec2::new(local.x, local.y)) {
         return Some(element);
