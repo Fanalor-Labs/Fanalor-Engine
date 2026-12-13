@@ -21,6 +21,13 @@ use crate::error::AssetError;
 use crate::handle::Handle;
 use crate::path::AssetPath;
 
+/// A file to read again: its path, its handle, and once decoded its pixels.
+type FileSlot = (
+    AssetPath,
+    Handle<Texture>,
+    Option<Result<DecodedImage, AssetError>>,
+);
+
 /// The pixels a generated texture was last given, kept for
 /// [`Textures::recreate`]: nothing on disk stands behind them.
 #[derive(Debug, Clone)]
@@ -64,11 +71,7 @@ impl Textures {
     ) -> usize {
         self.layout = layout.clone();
         let handles: Vec<Handle<Texture>> = self.bind_groups.keys().copied().collect();
-        let mut files: Vec<(
-            AssetPath,
-            Handle<Texture>,
-            Option<Result<DecodedImage, AssetError>>,
-        )> = Vec::new();
+        let mut files: Vec<FileSlot> = Vec::new();
         let mut render_textures = Vec::new();
         let mut checkers = 0;
         // A handle a path names: a file, a render texture, or a model's image.
