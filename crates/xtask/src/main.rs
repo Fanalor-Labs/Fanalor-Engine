@@ -7,6 +7,7 @@
 
 mod bench;
 mod changelog;
+mod conventions;
 mod dist;
 mod files;
 mod guide;
@@ -104,6 +105,16 @@ Tasks:
         unless a commit since BASE has a `Changelog-Edit: <path> <why>`
         trailer naming that path or its folder (`changelog/0.x/`). CI runs
         it on pull requests from branches other than release/*
+  conventions
+        Check every member under crates/ and games/ against the
+        mechanical rules of docs/CONVENTIONS.md: no unwrap outside tests,
+        no print in a library, no version in a member's Cargo.toml, a
+        package named as its folder, no mod.rs but tests/<dir>/mod.rs, no
+        module past 400 lines of code, a comment on every #[allow], a //!
+        header on every crate root, no function in an engine crate's
+        lib.rs, no -rs or rust- in a package's name. Each violation as
+        path:line: rule: message; fails if any. CI runs it on every pull
+        request
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
         the workspace's version): the version and the lockfile; the
@@ -136,6 +147,7 @@ fn main() -> ExitCode {
         Some("bench") => bench::run(args, &workspace_root()),
         Some("web-size") => web_size::run(args),
         Some("changelog") => changelog::run(args, &workspace_root()),
+        Some("conventions") => conventions::run(args, &workspace_root()),
         Some("release-check") => release_check::run(args, &workspace_root()),
         Some("-h" | "--help") | None => {
             println!("{USAGE}");
