@@ -31,7 +31,9 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{BodyType, CollisionLayers, RigidBody2D, Transform2D};
+use fanalor_scene::{
+    BodyType, Collider2D, CollisionLayers, OneWay, RigidBody2D, Sensor, Transform2D,
+};
 
 use crate::geometry::{closest, Hull};
 use crate::hash::FastSet;
@@ -40,17 +42,42 @@ use crate::one_way::OneWayPasses;
 use crate::sleep::Sleep;
 use crate::solver::SolverBodies;
 
-mod mover;
-mod target;
 mod toi;
 
-use mover::{extents, mover, Mover};
-use target::{is_still, still_pose, targets, Target};
 use toi::{time_of_impact, Motion};
+
+/// A body is fast once it moves more than this share of its thinnest
+/// extent in a step: Box2D's safety factor.
+const FAST: f32 = 0.5;
 
 /// How much wider than the gap the speculative contact is measured, so the
 /// faces either side of the closest point are found too.
 const SLACK: f32 = 0.01;
+
+/// Something a fast body may be stopped by.
+struct Target {
+    entity: Entity,
+    collider: Collider2D,
+    at: Transform2D,
+    hull: Hull,
+    min: Vec2,
+    max: Vec2,
+    /// How far it moves in the step, for a bullet's sweep against it.
+    moves: Vec2,
+    layers: Option<CollisionLayers>,
+    one_way: Option<OneWay>,
+}
+
+/// A body moving fast enough to be swept, and its move.
+struct Mover {
+    entity: Entity,
+    collider: Collider2D,
+    start: Transform2D,
+    translation: Vec2,
+    rotation: f32,
+    bullet: bool,
+    layers: Option<CollisionLayers>,
+}
 
 /// The contacts the awake fast bodies are about to make, predicted from
 /// their velocities and gravity over `dt`, for the solver to stop them at.
@@ -169,6 +196,121 @@ pub(crate) fn sweep(
     for (index, mover) in &bullets {
         stop_at_first(bodies, *index, mover, all.iter().copied(), passes, apart);
     }
+}
+
+/// `entity` as a mover over `translation` and `rotation`, if it has a solid
+/// shape and that move is fast for it.
+fn mover(world: &World, entity: Entity, translation: Vec2, rotation: f32) -> Option<Mover> {
+    if translation == Vec2::ZERO && rotation == 0.0 {
+        return None;
+    }
+    let collider = world.get::<Collider2D>(entity)?;
+    let start = world.get::<Transform2D>(entity)?;
+    if world.get::<Sensor>(entity).is_some() || collider.is_degenerate(start) {
+        return None;
+    }
+    let (thinnest, widest) = collider_extents(collider, start);
+    let moved = translation.length() + rotation.abs() * widest;
+    if !(moved.is_finite() && moved > FAST * thinnest) {
+        return None;
+    }
+    Some(Mover {
+        entity,
+        collider: *collider,
+        start: *start,
+        translation,
+        rotation,
+        bullet: world
+            .get::<RigidBody2D>(entity)
+            .is_some_and(|body| body.bullet),
+        layers: world.get::<CollisionLayers>(entity).copied(),
+    })
+}
+
+/// Static geometry: a collider with no body, or a static one.
+fn is_still(body: Option<&RigidBody2D>) -> bool {
+    body.is_none_or(|b| b.body_type == BodyType::Static)
+}
+
+fn still_pose(world: &World, entity: Entity) -> Option<(Transform2D, Vec2)> {
+    Some((*world.get::<Transform2D>(entity)?, Vec2::ZERO))
+}
+
+/// [`extents`] about the shape's own origin, without building a hull for the
+/// two shapes most bodies are: this runs for every awake body every step.
+fn collider_extents(collider: &Collider2D, at: &Transform2D) -> (f32, f32) {
+    match collider {
+        Collider2D::Box { .. } => {
+            let half = collider.world_half_extents(at);
+            (half.min_element(), half.length())
+        }
+        Collider2D::Circle { .. } => {
+            let radius = collider.world_radius(at);
+            (radius, radius)
+        }
+        _ => extents(&Hull::of(collider, at), at.translation),
+    }
+}
+
+/// How thin and how wide a placed shape is about `origin`: the nearest any
+/// face comes to its middle, and the furthest any of it reaches from
+/// `origin`. Box2D's `b2ComputeShapeExtent`.
+fn extents(hull: &Hull, origin: Vec2) -> (f32, f32) {
+    let vertices = hull.vertices();
+    let widest = vertices
+        .iter()
+        .map(|v| v.distance(origin))
+        .fold(0.0, f32::max)
+        + hull.radius;
+    let thinnest = if vertices.len() < 3 {
+        hull.radius
+    } else {
+        let middle = vertices.iter().copied().sum::<Vec2>() / vertices.len() as f32;
+        hull.normals()
+            .iter()
+            .zip(vertices)
+            .map(|(n, v)| n.dot(*v - middle))
+            .fold(f32::INFINITY, f32::min)
+            + hull.radius
+    };
+    (thinnest.max(0.0), widest)
+}
+
+/// The colliders a fast body may meet, each where `pose` places it and with
+/// how far it moves; `pose` answers `None` for one to leave out. Sensors and
+/// shapes with no area are left out too.
+fn targets(
+    world: &World,
+    pose: impl Fn(Entity, Option<&RigidBody2D>) -> Option<(Transform2D, Vec2)>,
+) -> Vec<Target> {
+    let mut found = Vec::new();
+    for (entity, collider) in world.query::<Collider2D>() {
+        if world.get::<Sensor>(entity).is_some() {
+            continue;
+        }
+        let Some((at, moves)) = pose(entity, world.get::<RigidBody2D>(entity)) else {
+            continue;
+        };
+        if collider.is_degenerate(&at) {
+            continue;
+        }
+        let (min, max) = collider.world_aabb(&at);
+        if !(min.is_finite() && max.is_finite()) {
+            continue;
+        }
+        found.push(Target {
+            entity,
+            collider: *collider,
+            at,
+            hull: Hull::of(collider, &at),
+            min: min.min(min + moves),
+            max: max.max(max + moves),
+            moves,
+            layers: world.get::<CollisionLayers>(entity).copied(),
+            one_way: world.get::<OneWay>(entity).copied(),
+        });
+    }
+    found
 }
 
 /// The first of `targets` `mover`'s sweep meets: the share of the move free
