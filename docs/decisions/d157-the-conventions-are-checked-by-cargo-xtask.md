@@ -54,13 +54,15 @@ violation, so a release cannot ship with one.
 **How it reads code.** Each file is lexed line by line with comments and
 the inside of string and character literals blanked, so a message saying
 `.unwrap()` or a doc comment's `println!` is not code. A `#[cfg(test)]`
-item is test code from its attribute to its closing brace or semicolon.
+item is test code from its attribute to the item's end: its closing brace
+or semicolon, or the comma after a field, a variant or a match arm.
 Each file is placed in its target by following `mod name;` from the
 library's and each binary's root, so a module declared under
-`#[cfg(test)]` is a test file and a binary's modules are the binary's.
-The tree is clean with no allowlist; two of its rules lean on names the
-file states as conventions — a library's `cli` module is binary code, and
-a `…-testkit` package is test code.
+`#[cfg(test)]` or by a test file is a test file and a binary's modules
+are the binary's. The tree is clean with no allowlist; the `print` rule
+leans on two names the file states as conventions — the `cli` module of a
+library's root is binary code, and a `…-testkit` package prints as tests
+do (it may not unwrap).
 
 **Why in-house, as the changelog check is.** Clippy has
 `print_stdout`, `unwrap_used` and `mod_module_files`, but per crate,

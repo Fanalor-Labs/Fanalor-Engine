@@ -155,7 +155,8 @@ crate-wide `#![allow]` in `lib.rs` or `main.rs` **(checked)**.
   test binary, as `tests/character.rs` in both physics crates.
 - Anything needing a GPU skips without an adapter, so CI without one
   passes; `FANALOR_REQUIRE_GPU=1` makes a skip a failure.
-- Test code may `unwrap()` and print.
+- Test code may `unwrap()` and print. Examples and `fanalor-testkit` may
+  print (above) but not unwrap: people copy the one and call the other.
 
 ## Git
 

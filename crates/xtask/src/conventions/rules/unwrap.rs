@@ -1,6 +1,8 @@
 //! `unwrap`: code that ships never calls `.unwrap()`. A failure that can
 //! happen is handled or returned; an invariant that cannot fail says why in
-//! `.expect("…")`. Tests, and the test-support crate, may unwrap.
+//! `.expect("…")`. Only tests may unwrap: examples and the test-support
+//! crate are code people copy and call, and handle errors as shipped code
+//! does.
 
 use crate::conventions::krate::{Crate, Role};
 use crate::conventions::violation::Violation;
@@ -8,16 +10,12 @@ use crate::conventions::violation::Violation;
 /// The rule's name, as a violation prints it.
 pub const NAME: &str = "unwrap";
 
-/// Each `.unwrap()` in the member's code that is not test code or an
-/// example; none in a test-support crate.
+/// Each `.unwrap()` in the member's code that is not test code.
 pub fn check(krate: &Crate) -> Vec<Violation> {
-    if krate.is_test_support() {
-        return Vec::new();
-    }
     krate
         .files
         .iter()
-        .filter(|file| matches!(file.role, Role::Library | Role::Binary | Role::Build))
+        .filter(|file| file.role != Role::Test)
         .flat_map(|file| {
             file.non_test()
                 .filter(|(_, line)| line.code.contains(".unwrap()"))
@@ -65,6 +63,7 @@ mod tests {
         assert_eq!(
             found,
             [
+                ("crates/a/examples/e.rs".to_owned(), 1),
                 ("crates/a/src/lib.rs".to_owned(), 1),
                 ("crates/a/src/main.rs".to_owned(), 1),
             ]
@@ -72,12 +71,12 @@ mod tests {
     }
 
     #[test]
-    fn a_test_support_crate_unwraps_as_tests_do() {
+    fn a_test_support_crate_does_not_unwrap() {
         let kit = krate(
             "crates/a-testkit",
             "a-testkit",
             &[("src/lib.rs", "fn f() { x.unwrap(); }\n")],
         );
-        assert!(check(&kit).is_empty());
+        assert_eq!(check(&kit).len(), 1);
     }
 }
