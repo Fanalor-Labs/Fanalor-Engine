@@ -4,7 +4,8 @@
   outside tests, no printing in a library, no version in a member's
   `Cargo.toml`, a package named as its folder, no `mod.rs` but a shared
   test helper's, no module past 400 lines of code, a comment on every
-  `#[allow]`, a `//!` header on every crate root,
+  `#[allow]` (and `cfg_attr` allow, reasonless `#[expect]`), a `//!`
+  header on every crate root,
   `#![warn(missing_docs)]` in every library, no function in an engine
   crate's `lib.rs`, no `-rs` affix — printing each violation as
   `path:line: rule: message`. CI runs it on every pull request and
@@ -20,6 +21,8 @@
 - `docs/CONVENTIONS.md` says what the tree does: libraries log and
   binaries, build scripts, examples and tests print; an error a caller
   branches on is an enum, a message only a person reads may be a
-  `String`; the three shapes of unit tests; games' folders; the engine's
+  `String`; the four shapes of unit tests; games' folders; the engine's
   shaders compiled in from `fanalor-render`. The release checklist and
   the pull request template ask for the conventions check.
+- The hot-reload test's scratch game is `games/scratch-game`, its package
+  named as its folder, no longer `games/scratch-game-<pid>`.
