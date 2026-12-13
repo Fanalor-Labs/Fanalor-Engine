@@ -20,12 +20,29 @@ use super::App;
 #[cfg(target_arch = "wasm32")]
 pub(super) const STOPPED: &str = "the GPU stopped; reload the page";
 
-/// The hook [`App::with_device_lost`] installs.
-pub(super) type LostFn = Box<dyn FnOnce(&mut World)>;
+/// The hook [`App::with_device_lost`] or
+/// [`App::with_every_device_loss`] installs.
+pub(super) enum LostHook {
+    /// Run on the first loss only.
+    Once(Box<dyn FnOnce(&mut World)>),
+    /// Run on every loss.
+    Every(Box<dyn FnMut(&mut World)>),
+}
 
 impl App {
     /// Runs `hook` once, on the first frame after the GPU device is lost,
-    /// with the world as it stands then.
+    /// with the world as it stands then. The device is usually made again
+    /// right after (decision d158) and may be lost again later: a hook
+    /// that keeps work safe belongs in
+    /// [`with_every_device_loss`](Self::with_every_device_loss).
+    pub fn with_device_lost(mut self, hook: impl FnOnce(&mut World) + 'static) -> Self {
+        self.device_lost = Some(LostHook::Once(Box::new(hook)));
+        self
+    }
+
+    /// Runs `hook` on the frame each loss of the GPU device is noticed,
+    /// with the world as it stands then; replaces a hook installed with
+    /// [`with_device_lost`](Self::with_device_lost).
     ///
     /// For work that would otherwise be lost with the pictures: the editor
     /// writes the open scene's unsaved changes to a recovery file. The
@@ -33,9 +50,11 @@ impl App {
     /// again once it is; while it is not — nothing drawn, or the device
     /// left lost — a UI installed with [`with_ui`](Self::with_ui) does not
     /// run, and a close does not wait for it
-    /// ([`with_close_guard`](Self::with_close_guard)).
-    pub fn with_device_lost(mut self, hook: impl FnOnce(&mut World) + 'static) -> Self {
-        self.device_lost = Some(Box::new(hook));
+    /// ([`with_close_guard`](Self::with_close_guard)). Every loss, not
+    /// the first: the one that leaves the device lost may come after
+    /// recoveries and edits made since.
+    pub fn with_every_device_loss(mut self, hook: impl FnMut(&mut World) + 'static) -> Self {
+        self.device_lost = Some(LostHook::Every(Box::new(hook)));
         self
     }
 
@@ -74,8 +93,13 @@ impl App {
                 log::error!("{loss}");
                 self.say_given_up();
             }
-            if let Some(hook) = self.device_lost.take() {
-                hook(&mut self.world);
+            match self.device_lost.take() {
+                Some(LostHook::Once(hook)) => hook(&mut self.world),
+                Some(LostHook::Every(mut hook)) => {
+                    hook(&mut self.world);
+                    self.device_lost = Some(LostHook::Every(hook));
+                }
+                None => {}
             }
         }
         lost

@@ -1,7 +1,11 @@
 //! A loss during recovery (decision d158): the device made to replace a
 //! lost one is itself lost before anything is built on it. The try fails
 //! without a panic — on the strict headless device too — the lost renderer
-//! stays in place, and the next try draws the healthy frame again.
+//! stays in place, and the next try draws the healthy frame again. And a
+//! hook installed for every loss runs on each.
+
+use std::cell::RefCell;
+use std::rc::Rc;
 
 use fanalor_assets::AssetPath;
 use fanalor_render::{wgpu, Renderer};
@@ -77,3 +81,62 @@ fn a_device_lost_before_it_is_installed_is_a_failed_try_and_the_next_draws() {
         .count();
     assert_eq!(refused, 1, "the failed try said once");
 }
+
+/// Screenshots until one draws, within 5 s.
+fn until_drawn(session: &mut Headless) -> crate::Screenshot {
+    let start = std::time::Instant::now();
+    loop {
+        match session.screenshot(SIZE, SIZE) {
+            Ok(shot) => return shot,
+            Err(ScreenshotError::DeviceLost) => {}
+            Err(e) => panic!("after the loss: {e}"),
+        }
+        assert!(
+            start.elapsed().as_secs() < 5,
+            "nothing drawn 5 s after the loss"
+        );
+        std::thread::sleep(std::time::Duration::from_millis(50));
+    }
+}
+
+/// Destroys the session's device and polls, as a driver reset would.
+fn lose(session: &Headless) {
+    let gpu = session.gpu().expect("a screenshot made the device");
+    gpu.device().destroy();
+    let _ = gpu.poll(wgpu::PollType::Poll);
+}
+
+#[test]
+fn an_every_loss_hook_runs_on_each_loss_with_the_world_as_it_stands() {
+    let seen = Rc::new(RefCell::new(Vec::new()));
+    let record = Rc::clone(&seen);
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let app = App::default()
+        .with_asset_root(root)
+        .with_every_device_loss(move |world| record.borrow_mut().push(world.entity_count()));
+    let scene = AssetPath::new("scenes/platformer.ron").expect("valid");
+    let mut session = Headless::open(app, &scene).expect("the platformer loads");
+    match session.screenshot(SIZE, SIZE) {
+        Ok(_) => {}
+        Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => {
+            eprintln!("no GPU adapter; skipping");
+            return;
+        }
+        Err(e) => panic!("the healthy frame: {e}"),
+    }
+    let before = session.world().entity_count();
+
+    lose(&session);
+    until_drawn(&mut session);
+    // Edited on after the recovery, then lost again.
+    session.world_mut().spawn();
+    lose(&session);
+    until_drawn(&mut session);
+
+    assert_eq!(
+        *seen.borrow(),
+        [before, before + 1],
+        "run on both losses, each with the world as it stood"
+    );
+}
+
