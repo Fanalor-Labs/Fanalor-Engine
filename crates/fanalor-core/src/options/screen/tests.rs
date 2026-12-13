@@ -266,3 +266,5 @@ fn a_volume_slider_sets_its_bus() {
     let screen = h.screen.borrow();
     assert!((screen.as_ref().expect("open").settings().volume("music") - 0.95).abs() < 1e-4);
 }
+
+mod hud_size;

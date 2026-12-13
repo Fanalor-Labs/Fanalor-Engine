@@ -47,6 +47,11 @@ pub(super) fn volume(bus: &str, volume: f32) -> String {
     format!("{} {:.0}%", humanize(bus), volume.clamp(0.0, 1.0) * 100.0)
 }
 
+/// `HUD size 125%`.
+pub(super) fn hud_size(scale: f32) -> String {
+    format!("HUD size {:.0}%", scale * 100.0)
+}
+
 /// `Jump: Space / Pad South`, and the titles of the other listed actions
 /// sharing either of those, for the row to show the clash.
 pub(super) fn binding<'a>(

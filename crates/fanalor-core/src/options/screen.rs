@@ -4,6 +4,7 @@
 mod config;
 mod display;
 mod dropdowns;
+mod hud_size;
 mod labels;
 mod rows;
 mod show;
@@ -18,6 +19,7 @@ use fanalor_scene::{hierarchy, PrefabInstance, PrefabPart, Text, Transform2D};
 use fanalor_scene::{UiDropdown, UiSlider, UiToggle};
 
 use super::settings::Settings;
+use super::UiSettings;
 use crate::app::Tick;
 use crate::prefab_parts::Parts;
 use crate::window::Fullscreen;
@@ -51,9 +53,9 @@ struct VolumeRow {
 /// from the per-frame tick, and drop it when that answers
 /// [`Outcome::Closed`].
 ///
-/// Every change is carried out as it is made — the window from the next
-/// frame, a volume at once, a binding from the next frame — and kept when
-/// the screen closes.
+/// Every change is carried out as it is made — the window and the HUD's
+/// size from the next frame, a volume at once, a binding from the next
+/// frame — and kept when the screen closes.
 #[derive(Debug)]
 pub struct OptionsScreen {
     root: Entity,
@@ -63,6 +65,9 @@ pub struct OptionsScreen {
     resolution: Option<Entity>,
     vsync: Option<Entity>,
     vsync_label: Option<Entity>,
+    /// A slider whose value is the UI's scale.
+    hud_size: Option<Entity>,
+    hud_size_label: Option<Entity>,
     reset: Option<Entity>,
     back: Option<Entity>,
     volumes: Vec<VolumeRow>,
@@ -71,6 +76,8 @@ pub struct OptionsScreen {
     /// The display modes offered, at the chosen size.
     modes: Vec<Fullscreen>,
     settings: Settings,
+    /// The HUD's size, kept beside `settings`.
+    ui: UiSettings,
     /// The row whose action takes the next control pressed.
     waiting: Option<usize>,
 }
@@ -165,6 +172,8 @@ impl OptionsScreen {
             resolution: parts.get("Resolution"),
             vsync: parts.get("VSync"),
             vsync_label: parts.get("VSync label"),
+            hud_size: parts.get("HUD size"),
+            hud_size_label: parts.get("HUD size label"),
             reset: parts.get("Reset controls"),
             back: parts.get("Back"),
             volumes,
@@ -172,6 +181,7 @@ impl OptionsScreen {
             resolutions,
             modes,
             settings,
+            ui: UiSettings::current(tick),
             waiting: None,
         };
         screen.fill_dropdowns(tick);
@@ -226,6 +236,7 @@ impl OptionsScreen {
                 tick.window.set_vsync(self.settings.vsync);
             }
         }
+        self.take_hud_size(tick);
         for volume in &self.volumes {
             if !tick.ui.changed(volume.row.control) {
                 continue;
@@ -260,6 +271,9 @@ impl OptionsScreen {
     pub fn close(&mut self, tick: &mut Tick<'_>) {
         if let Err(e) = self.settings.save(tick.saves) {
             log::error!("could not keep the options: {e}");
+        }
+        if let Err(e) = self.ui.save(tick.saves) {
+            log::error!("could not keep the HUD size: {e}");
         }
         if let Err(e) = tick.save_controls() {
             log::error!("could not keep the controls: {e}");
