@@ -66,6 +66,15 @@ impl App {
         self.scene_target = remake(self.scene_target.take(), "scene-viewport");
         self.post_target = remake(self.post_target.take(), "scene-viewport-graded");
 
+        let images = self.textures.as_mut().map(|textures| ImageSink {
+            textures,
+            device: &device,
+            queue: &queue,
+        });
+        self.world3d.recreate(self.materials.as_mut(), images);
+
+        // After the models' images are provided again: a thumbnail of one
+        // points at its picture, not the checker it was until then.
         if let Some(egui) = self.egui.as_mut() {
             egui.recreate(&device, &queue, format);
             if let (Some(id), Some(graded)) = (self.viewport, self.post_target.as_ref()) {
@@ -75,12 +84,5 @@ impl App {
                 self.thumbnails.repoint(egui, &device, textures);
             }
         }
-
-        let images = self.textures.as_mut().map(|textures| ImageSink {
-            textures,
-            device: &device,
-            queue: &queue,
-        });
-        self.world3d.recreate(self.materials.as_mut(), images);
     }
 }
