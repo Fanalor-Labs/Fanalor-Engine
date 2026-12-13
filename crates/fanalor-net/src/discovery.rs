@@ -24,11 +24,14 @@
 // What only the native sockets use is dead code in a browser.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 mod limiter;
+// Native sockets only, as `limiter`.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
 mod packet;
+// Native sockets only, as `limiter`.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 mod responder;
 mod scope;
+// Native sockets only, as `limiter`.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 mod search;
 

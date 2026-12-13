@@ -133,9 +133,13 @@ if self.window.is_some() {
 ```
 
 Clippy is clean under `-D warnings`. A lint that is wrong for one item
-gets `#[allow(...)]` on that item with a `//` comment on or right above it
-saying why **(checked)**, or `#[expect(..., reason = "...")]`; never a
-crate-wide `#![allow]` in `lib.rs` or `main.rs` **(checked)**.
+gets `#[allow(...)]` on that item with a `//` comment saying why
+**(checked)**: on the attribute's line, or a block of `//` lines right
+above it (other attributes may sit between). A comment trailing other code
+or code commented out does not count; `#[cfg_attr(..., allow(...))]` is an
+allow too. `#[expect(..., reason = "...")]` carries its why; an `expect`
+without `reason` takes a comment like an allow. Never a crate-wide
+`#![allow]` in `lib.rs` or `main.rs` **(checked)**.
 
 ## Tests
 
