@@ -26,23 +26,24 @@ stages has none). 0.5.2 breaks APIs in a patch, as 0.5.1 did
 
 **By hand, the user's:**
 
-- The tag `v0.5.2` and the GitHub release (short Spanish notes were
-  drafted with the release; the full list is
-  `changelog/0.x/0.5/0.5.2.md`).
-- **The phone, again** — none of 0.5.2's fixes is tried on a real phone
-  yet. On the Android phone in Chrome, on the hosted page: each game's
-  box whole in portrait and in landscape, under the header; the
-  Fullscreen button, the landscape lock and the way out; the HUD
-  readable at its shrunk size (about 0.72 on a landscape phone, 0.5 in
-  the letterboxed web demos); the courtyard's footsteps heard over the
-  fountain; breakout's bricks breaking on every hit. Then decision 171's
-  checklist for the courtyard (walk by the bottom-left thumb, look by
-  dragging the right half, tag by the button, portrait and a turn
-  mid-touch, no page scroll or zoom, sound from the first tap's lift;
-  networked, a `courtyard-server` on the LAN and the phone at
-  `?join=ws://HOST:7778` beside a desktop player) and the templates'
-  phone controls (decision 170b). An iPhone in Safari still has to be
-  tried at all; it shows no Fullscreen button, by design.
+- Done: the tag `v0.5.2` on `8c68df5` and the GitHub release, the first
+  one not marked pre-release, so `releases/latest` (the site footer's
+  link) now resolves.
+- **The phone, again** — Android done: on 2026-12-13 the user tried the
+  hosted site on the same Android phone as the first test, in Brave,
+  after 0.5.2, and everything works. Still open: an iPhone in Safari has
+  to be tried at all, on the hosted page — each game's box whole in
+  portrait and in landscape, under the header (it shows no Fullscreen
+  button, by design); the HUD readable at its shrunk size (about 0.72 on
+  a landscape phone, 0.5 in the letterboxed web demos); the courtyard's
+  footsteps heard over the fountain; breakout's bricks breaking on every
+  hit; decision 171's checklist for the courtyard (walk by the
+  bottom-left thumb, look by dragging the right half, tag by the button,
+  portrait and a turn mid-touch, no page scroll or zoom, sound from the
+  first tap's lift). Not on the hosted page, so not tried on any phone
+  yet: the networked courtyard (a `courtyard-server` on the LAN and the
+  phone at `?join=ws://HOST:7778` beside a desktop player) and the
+  templates' phone controls (decision 170b).
 
 ## Next: 0.6
 
