@@ -3,8 +3,9 @@
 //!
 //! The meshes keep their triangles and handles and upload again on the
 //! next frame; the surface materials, the skies' maps, the editor's
-//! previews, picks and camera inset are made again when next asked for
-//! (their egui ids went with the old UI backend); each loaded model is
+//! previews and camera inset are made again when next asked for (their
+//! egui ids went with the old UI backend); a pick in flight is forgotten,
+//! those queued behind it kept; each loaded model is
 //! imported again, which provides its images to the textures under the
 //! handles they already have.
 
@@ -28,7 +29,7 @@ impl World3D {
         self.skies = Default::default();
         self.previews = Default::default();
         self.model_previews = Default::default();
-        self.picker = Default::default();
+        self.picker.forget_flight();
         self.inset = Default::default();
         let (Some(materials), Some(mut images)) = (materials, images) else {
             return 0;

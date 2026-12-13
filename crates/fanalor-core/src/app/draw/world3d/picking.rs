@@ -83,6 +83,13 @@ pub(in crate::app) struct Picker3D {
 }
 
 impl Picker3D {
+    /// Forgets the pick in flight, whose answer was to come back from a
+    /// device since lost (`recreate.rs`): it is never answered. The picks
+    /// queued behind it and the answers not yet taken are kept.
+    pub fn forget_flight(&mut self) {
+        self.flight = None;
+    }
+
     /// Queues the picks the editor view asked for, to be drawn one at a
     /// time with the views to come. Past [`MAX_QUEUED_PICKS`] waiting,
     /// the oldest is answered as nothing (said).
