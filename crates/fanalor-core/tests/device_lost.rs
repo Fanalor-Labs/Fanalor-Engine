@@ -127,7 +127,9 @@ fn recovers_the_same_frame(scene: &str) -> bool {
 }
 
 /// mixed3d.ron's device lost four times: made again at once, after 1 s,
-/// after 2 s, the game stepping on; the fourth loss in a row is left lost.
+/// after 2 s (each loss soon after a recovery waits longer), the game
+/// stepping on; the fourth loss in a row, the third quick one, is left
+/// lost.
 fn recovers_three_times_then_gives_up() {
     let Some((mut session, healthy)) = open("scenes/mixed3d.ron") else {
         return;
@@ -146,7 +148,7 @@ fn recovers_three_times_then_gives_up() {
     let (_, first) = until_drawn(&mut session, Duration::from_secs(1));
     assert_eq!(differing(&healthy, &first), 0, "the frame again");
 
-    // Soon after the recovery: the run's second try waits 1 s.
+    // Soon after the recovery: a quick loss, its first try after 1 s.
     lose(&session);
     let start = Instant::now();
     let (undrawn, second) = until_drawn(&mut session, Duration::from_secs(5));
@@ -158,7 +160,7 @@ fn recovers_three_times_then_gives_up() {
     );
     assert_eq!(differing(&healthy, &second), 0, "the frame again");
 
-    // The third waits 2 s; a fourth loss in a row is one too many.
+    // The second quick loss waits 2 s; a third is one too many.
     lose(&session);
     let (_, third) = until_drawn(&mut session, Duration::from_secs(6));
     assert_eq!(differing(&healthy, &third), 0, "the frame again");
@@ -167,7 +169,7 @@ fn recovers_three_times_then_gives_up() {
         assert_eq!(
             session.screenshot(SIZE, SIZE),
             Err(ScreenshotError::DeviceLost),
-            "left lost after 3 tries"
+            "left lost after 3 quick losses"
         );
     }
     let frames = session.frames();

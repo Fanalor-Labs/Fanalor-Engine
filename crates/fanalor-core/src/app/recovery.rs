@@ -149,9 +149,13 @@ impl App {
 
     /// Says the device is left lost: nothing more is drawn.
     pub(super) fn say_given_up(&self) {
+        let why = self
+            .recovery
+            .attempts
+            .gave_up()
+            .map_or_else(String::new, |why| format!(" {why}"));
         log::error!(
-            "gave up making the GPU device again after {} tries — nothing more is drawn; the game goes on",
-            attempts::TRIES
+            "gave up making the GPU device again{why} — nothing more is drawn; the game goes on"
         );
         #[cfg(target_arch = "wasm32")]
         crate::start::status(super::device_lost::STOPPED);
