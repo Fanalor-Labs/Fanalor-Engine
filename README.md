@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.5.1 — 3D beside 2D.** It has an editor, a player, native and
+> **Status: 0.5.2 — 3D beside 2D.** It has an editor, a player, native and
 > web export, multiplayer over UDP and WebSocket, and games written as Rust
 > crates the editor hot reloads. 0.5 adds 3D as a parallel subsystem in the
 > same engine and the same `World`: its own transform, cameras and
@@ -21,8 +21,11 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > …; `cargo xtask migrate` updates a project). 0.5.1 pays 0.5's debt: a
 > lost GPU device stops the drawing instead of panicking, a headless server
 > builds mesh colliders, the editor's game view is the game's screen, and
-> the templates and `courtyard` play by touch (not yet tried on a real
-> phone). See
+> the templates and `courtyard` play by touch. 0.5.2 fixes what a first
+> test on a real phone found: the site's games fit a phone and go
+> fullscreen, the UI shrinks on a small screen, breakout's bricks break
+> when hit and the courtyard's footsteps are heard. Touch play, with these
+> fixes, is not yet tried on a real phone. See
 > [CHANGELOG.md](CHANGELOG.md), which lists each release's notes.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
@@ -350,6 +353,17 @@ drawing and says so, a model's mesh colliders on a headless server, the
 editor's game view as the game's screen, touch zones and a finger's drag
 so both templates and `courtyard` play by touch (not yet tried on a real
 phone), and `cargo xtask new-game` refusing a name the workspace already uses.
+
+**Version 0.5.2 fixes what a phone found** (no stages): the fixes made
+after the engine's first test on a real Android phone, merged as pull
+requests #210–#213. The site's game boxes fit a phone, with a fullscreen
+button that holds it in landscape; the UI shrinks on a small screen
+(decision d155); a 2D solid pair a hair apart touches, so breakout's
+bricks break when hit; the courtyard's footsteps are heard on a phone
+over a quieter fountain; a sleeping 2D body wakes when its collider
+changes. These fixes are not yet tried on a real phone. It also adds the
+release checklist with `cargo xtask release-check`, and the changelog
+as a file per release with a fragment per pull request.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy. **0.6** is cleanup,
