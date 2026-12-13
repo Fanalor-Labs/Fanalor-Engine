@@ -125,6 +125,7 @@ fn bash() -> Result<PathBuf, String> {
 
 /// The first `bash.exe` in `dirs` that is neither under `system` (WSL's
 /// `System32\bash.exe`) nor an app-execution alias in `WindowsApps`.
+// Only Windows looks for `bash.exe`; elsewhere its tests are the callers.
 #[cfg_attr(not(windows), allow(dead_code))]
 fn pick_bash(
     dirs: impl IntoIterator<Item = PathBuf>,

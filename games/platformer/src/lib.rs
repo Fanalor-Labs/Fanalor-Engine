@@ -1,5 +1,5 @@
 //! The sample platformer, as a game crate: what the editor loads and plays,
-//! and what `fanalor-platformer` ships.
+//! and what `platformer` ships.
 //!
 //! What the two turns are for, in the smallest game that shows it. The edge
 //! — the frame the jump key went down — is read in [`Game::update`], because

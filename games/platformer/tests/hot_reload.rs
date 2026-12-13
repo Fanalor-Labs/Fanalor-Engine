@@ -6,11 +6,11 @@
 //! Ignored by default: the scratch crate is built outside this workspace,
 //! so the first run compiles the engine once more into its own target
 //! folder — minutes, and gigabytes — before the test is a few seconds.
-//! `cargo test -p fanalor-platformer --test hot_reload -- --ignored`.
+//! `cargo test -p platformer --test hot_reload -- --ignored`.
 //!
 //! The scratch crate is made a member of this workspace for the length
-//! of the test — `games/scratch-game-<pid>`, removed after, with
-//! `Cargo.lock` put back — because nothing else builds the engine's types
+//! of the test — `games/scratch-game`, removed after, with `Cargo.lock`
+//! put back — because nothing else builds the engine's types
 //! as this test's: cargo hashes a path dependency by its path *from the
 //! workspace's root*, and a `TypeId` hashes that in.
 
@@ -67,6 +67,11 @@ fanalor_core::export_game!(Scratch);
     )
 }
 
+/// The scratch crate's folder under `games/` and its package: one name, as
+/// docs/CONVENTIONS.md asks (and checks), so a run killed before it cleans
+/// up leaves a member that still follows it, which the next run reuses.
+const SCRATCH: &str = "scratch-game";
+
 /// The scratch crate in this workspace's `games/`, while it lives: made by
 /// [`Scratch::new`], and taken out again — with `Cargo.lock` as it was —
 /// when it drops, a failed assertion included.
@@ -78,12 +83,11 @@ struct Scratch {
 impl Scratch {
     fn new() -> Self {
         let root = workspace();
-        let dir = root
-            .join("games")
-            .join(format!("scratch-game-{}", std::process::id()));
+        let dir = root.join("games").join(SCRATCH);
         let lock = std::fs::read(root.join("Cargo.lock")).expect("the lockfile");
-        let manifest = r#"[package]
-name = "scratch-game"
+        let manifest = format!(
+            r#"[package]
+name = "{SCRATCH}"
 version.workspace = true
 edition.workspace = true
 publish = false
@@ -95,7 +99,8 @@ crate-type = ["cdylib"]
 fanalor-core.workspace = true
 fanalor-scene.workspace = true
 serde.workspace = true
-"#;
+"#
+        );
         std::fs::create_dir_all(dir.join("src")).expect("the scratch folder");
         std::fs::write(dir.join("Cargo.toml"), manifest).expect("the manifest");
         std::fs::write(dir.join("src/lib.rs"), source("1.0")).expect("the source");
@@ -123,7 +128,7 @@ fn build() -> BuildOutcome {
     let args = [
         "build",
         "--package",
-        "scratch-game",
+        SCRATCH,
         "--lib",
         "--target-dir",
         &target,
@@ -144,9 +149,7 @@ fn build() -> BuildOutcome {
 }
 
 fn library() -> PathBuf {
-    target_dir()
-        .join("debug")
-        .join(library_file("scratch-game"))
+    target_dir().join("debug").join(library_file(SCRATCH))
 }
 
 fn distance(session: &Headless, id: SceneId) -> f32 {

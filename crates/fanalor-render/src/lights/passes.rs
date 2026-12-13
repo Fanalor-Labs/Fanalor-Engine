@@ -20,6 +20,8 @@ impl LightPass {
     /// every pixel on every layer.
     /// Returns the lit frame's slot, or `None` when `lighting` is unlit and
     /// the caller should read `scene` itself.
+    // A pass's GPU handles, views and settings, each different per call; a
+    // struct made only to carry them would just rename them.
     #[allow(clippy::too_many_arguments)]
     pub fn add<'a>(
         &'a self,

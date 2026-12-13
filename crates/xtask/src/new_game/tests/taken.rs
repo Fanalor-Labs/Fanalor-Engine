@@ -237,16 +237,17 @@ fn a_name_the_workspace_uses_is_refused_and_nothing_is_written() {
     let taken = Taken::read(&workspace()).expect("cargo metadata of this workspace");
     assert!(taken.warnings().is_empty(), "{:?}", taken.warnings());
     let root = scratch_workspace();
-    // One of each kind this workspace has: a package whose folder is not
-    // its name, a package that is only a binary, a game's second binary,
+    // One of each kind this workspace has: a game's package, library and
+    // binary, a package that is only a binary, a game's second binary,
     // a library, a dependency the template gives every game, and a package
     // its Cargo.lock pins.
     for (name, says) in [
         (
-            "fanalor-platformer",
+            "platformer",
             [
-                "the package `fanalor-platformer`",
-                "the library `fanalor_platformer` of `fanalor-platformer`",
+                "the package `platformer`",
+                "the library `platformer` of `platformer`",
+                "the binary `platformer` of `platformer`",
             ]
             .as_slice(),
         ),

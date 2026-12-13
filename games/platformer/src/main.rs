@@ -1,6 +1,6 @@
 //! The platformer as a build: its first level, its game, a window.
 //!
-//! Run it with `cargo run -p fanalor-platformer`, or package it with
+//! Run it with `cargo run -p platformer`, or package it with
 //! `cargo xtask dist --manifest platformer.build.ron`. It also runs in a
 //! browser, built for `wasm32-unknown-unknown` beside the pack `cargo xtask
 //! pack --manifest platformer.build.ron` writes. In the editor the same
@@ -13,7 +13,7 @@
 
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, WindowConfig};
-use fanalor_platformer::{Platformer, FIRST_LEVEL};
+use platformer::{Platformer, FIRST_LEVEL};
 
 fn main() {
     fanalor_core::logging::init(cfg!(not(debug_assertions)));

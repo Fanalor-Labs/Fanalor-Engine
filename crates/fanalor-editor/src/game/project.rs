@@ -147,7 +147,7 @@ mod tests {
         assert_eq!(game_package(&root.join("build.ron")), Ok(None));
         assert_eq!(
             game_package(&root.join("platformer.build.ron")),
-            Ok(Some("fanalor-platformer".to_owned()))
+            Ok(Some("platformer".to_owned()))
         );
     }
 }

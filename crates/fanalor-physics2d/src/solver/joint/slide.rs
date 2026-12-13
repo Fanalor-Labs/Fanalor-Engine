@@ -30,6 +30,8 @@ pub(super) fn spring(
 }
 
 /// The limits along `line`'s axis: speculative inside, soft past them.
+// The solver's per-joint inputs, as every joint's solve takes them flat in the
+// hot loop.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn limits(
     joint: &mut JointConstraint,

@@ -157,6 +157,8 @@ impl AutoExposurePass {
     /// starts it at the metered exposure when `reset`. Afterwards
     /// [`eye.latest()`](AdaptedExposure3D::latest) holds this frame's
     /// exposure.
+    // A pass's GPU handles, views and settings, each different per call; a
+    // struct made only to carry them would just rename them.
     #[allow(clippy::too_many_arguments)]
     pub fn record(
         &self,

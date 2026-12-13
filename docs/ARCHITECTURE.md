@@ -416,6 +416,7 @@ its line here, in order.
 - [Shipped builds use a `dist` profile, and `--release` keeps the defaults](decisions/d154-shipped-builds-use-a-dist-profile-and-release.md)
 - [A small screen shrinks the UI by its shorter side](decisions/d155-a-small-screen-shrinks-the-ui-by-its-shorter.md)
 - [The changelog is a file per release, and a fragment per pull request](decisions/d156-the-changelog-is-a-file-per-release-and-a.md)
+- [The conventions are checked by `cargo xtask conventions`](decisions/d157-the-conventions-are-checked-by-cargo-xtask.md)
 - [A lost device is made again, and every store with it](decisions/d158-a-lost-device-is-made-again.md)
 
 ### API notes

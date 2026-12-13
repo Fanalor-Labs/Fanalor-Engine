@@ -2,100 +2,128 @@
 
 Baseline is [RFC 430](https://rust-lang.github.io/rfcs/0430-finalizing-naming-conventions.html)
 and the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/naming.html).
-This document only records what those leave open or where we are stricter.
+This file records what those leave open or where we are stricter, and
+every rule in it is one the tree follows. Rules marked **(checked)** are
+enforced by `cargo xtask conventions`, which CI and `release-check` run
+([decision d157](decisions/d157-the-conventions-are-checked-by-cargo-xtask.md));
+a reviewer checks the rest. A change that needs a new pattern either
+follows a rule here or changes the rule in the same pull request.
 
-## Casing
+## Names
 
 | Item | Case | Example |
 | --- | --- | --- |
 | Crate / package | `kebab-case` | `fanalor-render` |
-| Directory under `crates/` | same string as the package | `crates/fanalor-render/` |
 | Module / file | `snake_case` | `gpu_context.rs` |
 | Type, trait, enum variant | `UpperCamelCase` | `GpuContext`, `LoadOp` |
 | Function, method, field, variable | `snake_case` | `request_redraw` |
 | Constant, static | `SCREAMING_SNAKE_CASE` | `MAX_FRAMES_IN_FLIGHT` |
 | Shader file | `snake_case.wgsl` | `flat_color.wgsl` |
 
-Acronyms count as one word: `GpuContext`, not `GPUContext`; `Uuid`, not `UUID`.
+- Acronyms are one word: `GpuContext`, not `GPUContext`; `Uuid`, not `UUID`.
+- A package's folder is the same string as the package —
+  `crates/fanalor-render/`, `games/platformer/` — so a rename is one
+  `git mv` and one `Cargo.toml` line **(checked)**. Cargo imports
+  `fanalor-render` as `fanalor_render`; never rename a package to match
+  its import.
+- No package carries a `-rs` or `rust-` affix **(checked)**.
+- **Dimension suffixes.** A type whose twin in the other dimension exists
+  (or lands in the same release) carries `2D` / `3D`, uppercase `D`, on
+  both sides: `Transform2D`/`Transform3D`. A new 3D component always
+  carries `3D` (`MeshInstance3D`); a 2D one without a twin keeps its plain
+  name (`Tilemap`); a shared one has none (`AudioSource`). Functions follow
+  in `snake_case`: `world_matrix_2d`. A registered component's name is
+  spelled only by its type's `NAME` const (`Transform2D::NAME`), never as a
+  string literal. The full rules: "Naming" in
+  [decisions/3d-overview.md](decisions/3d-overview.md).
 
-**Dimension suffixes.** A type of one dimension whose twin in the other exists
-(or lands in the same release) carries `2D` / `3D`, uppercase `D`, on both
-sides: `Transform2D`/`Transform3D`, `PointLight2D`/`PointLight3D`, `View2D`.
-A new 3D component carries `3D` whether or not it has a twin
-(`MeshInstance3D`); a 2D one without a twin keeps its plain name (`Tilemap`);
-a shared one has no suffix (`AudioSource`). Functions follow their types in
-`snake_case`: `world_matrix_2d`. A registered component's file name is its
-type's `NAME` const (`Transform2D::NAME`), and code never spells the string.
-The full rules are "Naming" in [decisions/3d-overview.md](decisions/3d-overview.md).
+## Folders
 
-**The kebab/snake trap:** the package `fanalor-render` is imported as
-`fanalor_render`. Cargo does that translation for you — never rename the package
-to match the import.
-
-Crate names never carry a `-rs` or `rust-` affix.
-
-## Folder rules
-
-- The workspace root is a **virtual manifest**: no `src/` at the top level, ever.
-- Every crate lives at `crates/<name>/` and keeps its own `src/`, even when it
-  holds a single file.
-- Directory name and package name are identical strings, so a rename is one
-  `git mv` plus one `Cargo.toml` line.
-- `assets/` at the repo root is for runtime data (shaders, textures, scenes).
-  Never put assets inside a crate's `src/`.
+- The workspace root is a **virtual manifest**: no `src/` at the top level.
+- An engine crate is `crates/<name>/`, a game `games/<name>/`; each keeps
+  its own `src/`, even for a single file. A game keeps its own `assets/`
+  and `build.ron` beside it (the platformer, the oldest, uses the root
+  `assets/` and `platformer.build.ron`).
+- The root `assets/` is the runtime data the editor, the player and the
+  tests load: scenes, textures, fonts, audio, materials and their shaders.
+  Never put assets inside a crate's `src/`. The engine's own shaders are
+  code, not assets: `crates/fanalor-render/src/shaders/`, compiled in with
+  `include_str!`.
 - `docs/` holds prose. Code comments explain *why*; docs explain *shape*.
 
-## Module layout inside a crate
+## Modules
 
-`lib.rs` declares modules and re-exports the public surface. It contains no
-logic:
+- **One concept per file.** If a file needs "and" to describe it, split it.
+- An engine crate's `lib.rs` declares its modules, re-exports its public
+  surface and says what the crate is; it holds no function **(checked)**.
+  A game's `lib.rs` is the exception: it holds the game's `Game` value,
+  because a game is one value and its library is where the editor finds
+  it.
 
-```rust
-//! One-line crate purpose.
+  ```rust
+  //! One-line crate purpose.
 
-pub mod context;
-pub mod renderer;
+  mod context;
+  mod renderer;
 
-pub use context::GpuContext;
-pub use renderer::Renderer;
-```
+  pub use context::GpuContext;
+  pub use renderer::Renderer;
+  ```
 
-Split a module into a directory only once it exceeds roughly 300 lines or grows
-a second concept. Prefer `foo.rs` + `foo/` over `foo/mod.rs`.
-
-One concept per file. `context.rs` owns the device and swapchain; `renderer.rs`
-owns the frame. If a file needs "and" to describe it, split it.
+- Aim for about 300 lines a module. One whose code — comments, blank lines
+  and tests aside — passes 400 lines splits by concept **(checked)**; so
+  does one that grows a second concept, whatever its length. Split before
+  growing, in a move-only commit.
+- A module with children is `foo.rs` beside `foo/`, never `foo/mod.rs`
+  **(checked)**. The one `mod.rs` is `tests/<dir>/mod.rs` (or
+  `benches/<dir>/mod.rs`): helpers several integration tests (benchmarks)
+  share, which cargo would otherwise build as a target of its own.
+- Every crate root (`lib.rs`, `main.rs`, `src/bin/*.rs`) opens with a `//!`
+  header **(checked)**, as every module does. Every public item has a
+  `///` doc comment: each library sets `#![warn(missing_docs)]` (or
+  `deny`, `forbid`) **(checked)**, so clippy fails on one missing.
 
 ## Dependencies
 
-All third-party versions live in the root `[workspace.dependencies]`. Member
-crates write:
+All third-party versions live in the root `[workspace.dependencies]`. A
+member writes `wgpu.workspace = true`, never a version **(checked)**: that
+is how a workspace ends up compiling two copies of `wgpu`. A crate that
+wraps a third-party API re-exports it (`pub use wgpu;`) so other crates do
+not declare it; which crate owns which library is in `CLAUDE.md`'s hard
+rules.
 
-```toml
-[dependencies]
-wgpu.workspace = true
-```
+## Errors
 
-Never pin a version inside a member crate — that is how a workspace ends up
-compiling two copies of `wgpu`.
+- An error a caller branches on is an enum of the crate's own, with a
+  `Display` that says what failed (`SceneError`, `ServerError`).
+- A parse or validation failure only ever shown to a person — a material
+  file, an audio layout, the render settings — may be a `String` that
+  names what is wrong and where. Nobody matches on an error's text: once a
+  caller needs to branch on it, it becomes an enum.
+- No `.unwrap()` outside tests **(checked)**; `.expect("why it cannot
+  fail")` where the invariant is real. Panicking is for unrecoverable
+  startup failures (no GPU adapter), with a message that says what failed.
 
-A crate that wraps a third-party API re-exports it (`pub use wgpu;`) so
-downstream crates do not declare it themselves.
+## Logging and printing
 
-## Errors and logging
+Library code logs through the `log` crate and never prints **(checked)**:
+the program that links it decides where its messages go. Targets come from
+the module path, so `RUST_LOG=fanalor_render=debug` just works. Printing is
+for:
 
-- Library crates return `Result` with their own error enum. Panicking is
-  acceptable only for genuinely unrecoverable startup failures (no GPU adapter),
-  and the message must say what failed.
-- No `unwrap()` in committed code outside tests. `expect("why this cannot fail")`
-  is fine when the invariant is real.
-- Log through the `log` crate, never `println!`. Target names come free from the
-  module path, so `RUST_LOG=fanalor_render=debug` just works.
+- a binary's own output — `src/main.rs`, `src/bin/`, and the `cli` module a
+  library shares between its binaries' mains (`fanalor_server::cli`):
+  `--help` text, a CLI tool's report (`xtask`, `fanalor-bench`);
+- build scripts, whose `cargo::` lines are cargo's protocol;
+- examples, whose output is the point;
+- tests, and the test-support crate `fanalor-testkit` (a package named
+  `…-testkit`): libtest captures what a test prints and shows it when the
+  test fails.
 
-## Comments
+## Comments and lints
 
-Comment the non-obvious: why a branch exists, why an API is used oddly, what
-invariant holds. Do not narrate what the code already says.
+Comment the non-obvious: why a branch exists, why an API is used oddly,
+what invariant holds. Do not narrate what the code says.
 
 ```rust
 // Android and iOS resume more than once; only the first pass builds.
@@ -104,50 +132,79 @@ if self.window.is_some() {
 }
 ```
 
-Public items get `///` doc comments. Crates and modules get `//!` headers.
+Clippy is clean under `-D warnings`. A lint that is wrong for one item
+gets `#[allow(...)]` on that item with a `//` comment saying why
+**(checked)**: on the attribute's line, or a block of `//` lines right
+above it (other attributes may sit between). A comment trailing other code
+or code commented out does not count; `#[cfg_attr(..., allow(...))]` is an
+allow too. `#[expect(..., reason = "...")]` carries its why; an `expect`
+without `reason` takes a comment like an allow. Never a crate-wide
+`#![allow]` in `lib.rs` or `main.rs` **(checked)**.
 
 ## Tests
 
-- Unit tests live in the file they test, in `#[cfg(test)] mod tests`.
-- Integration tests live in `crates/<name>/tests/`.
-- Anything requiring a GPU device is gated so CI without an adapter still passes.
+- **Unit tests** sit beside the code they test, in one of four shapes:
+  inline, `#[cfg(test)] mod tests { … }`; moved to `<module>/tests.rs`
+  (`#[cfg(test)] mod tests;`) once they outgrow the file; a second set on
+  another topic in `<module>/<topic>_tests.rs`; and, when `tests.rs` itself
+  outgrows one file, its topics in `<module>/tests/<topic>.rs`, declared
+  by `tests.rs` (`mod topic;`). Every module a test file declares is test
+  code.
+- **Integration tests** are `tests/*.rs` in the crate or game, one file
+  per behaviour: a file splits on a second behaviour, not on its length.
+  Helpers they share are a `tests/<dir>/` module. One behaviour with many
+  cases may keep them in parts, `tests/<test>/<part>.rs`, declared by
+  `tests/<test>.rs` with `#[path = "<test>/<part>.rs"]` (a test's root
+  finds its modules beside it, not in a folder of its name): still one
+  test binary, as `tests/character.rs` in both physics crates.
+- Anything needing a GPU skips without an adapter, so CI without one
+  passes; `FANALOR_REQUIRE_GPU=1` makes a skip a failure.
+- Test code may `unwrap()` and print. Examples and `fanalor-testkit` may
+  print (above) but not unwrap: people copy the one and call the other.
 
 ## Git
 
-- Branch names: `feature/<topic>`, `fix/<topic>`, `refactor/<topic>`,
-  `docs/<topic>`.
-- [Conventional Commits](https://www.conventionalcommits.org/) with a scope
-  matching the crate, minus the `fanalor-` prefix:
+- Branch off `main`: `feature/<topic>`, `fix/<topic>`, `refactor/<topic>`,
+  `perf/<topic>`, `docs/<topic>`, `ci/<topic>`; a release is
+  `release/X.Y.Z` ([RELEASE.md](RELEASE.md)). Never commit straight to
+  `main`.
+- [Conventional Commits](https://www.conventionalcommits.org/), scope = the
+  crate without its `fanalor-` prefix (`render`, `xtask`, a game's name),
+  or `docs`, `ci`, `website`:
 
-```
-feat(render): add render pipeline and WGSL shader loading
-fix(core): skip redraw while the window is minimised
-docs(architecture): record wgpu 30 API differences
-```
+  ```
+  feat(render): add render pipeline and WGSL shader loading
+  fix(core): skip redraw while the window is minimised
+  ```
 
-- Subject in imperative mood, no trailing period, 50 characters or fewer. Body
-  only when the *why* is not obvious from the diff.
+- Subject imperative, no trailing period, 50 characters or fewer; a body
+  only when the *why* is not obvious from the diff. A split or a move is
+  a move-only commit of its own.
 
-## Before every commit
+## Before a commit, before a pull request
 
 ```sh
 cargo fmt --all
-cargo clippy --workspace --all-targets -- -D warnings
-cargo test --workspace
+cargo clippy -p <crate> --all-targets -- -D warnings   # each crate changed
+cargo test -p <crate>                                  # each crate changed
+cargo xtask conventions
 ```
 
-`cargo clippy` must be warning-free. A warning that is genuinely wrong gets an
-`#[allow(...)]` with a comment explaining why — never a blanket allow at crate
-level.
+Before a pull request, and for a change to a shared surface, clippy runs
+on the whole workspace (`--workspace`), as CI does. A user-visible change
+adds its changelog fragment, `changelog/unreleased/<topic>.md`
+([decision d156](decisions/d156-the-changelog-is-a-file-per-release-and-a.md)),
+which `cargo xtask changelog check` checks.
 
 ## Performance
 
 The engine's hot paths — the sprite batch, tilemap meshing, physics steps,
 UI and text layout, scene parsing, a headless frame — are timed by
-`crates/fanalor-bench`, and CI's `bench` job fails a PR that makes one
-slower than its threshold (each benchmark's own, measured from the
-runners' noise; `docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md`, stage 107). To check a change
-before it gets there, time the base, then the change, on the same machine:
+`crates/fanalor-bench`, and CI's `bench` job fails a pull request that
+makes one slower than its own threshold
+([decision d150](decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md),
+stage 107). To check a change first, time the base, then the change, on
+one machine:
 
 ```sh
 git switch main
@@ -157,14 +214,9 @@ cargo xtask bench --runs 3 --compare target/bench/base.json
 ```
 
 `--runs 3` keeps each benchmark's best of three runs — a busy machine only
-ever adds time — and `--compare` fails when one regressed. `--filter
-batch/` runs only the benchmarks whose name holds the text, `--threshold
-10` compares every benchmark at 10 % instead of its own, and `--quick` only
-checks that the suite runs. Reports from two machines, or from a debug
-build, are refused rather than compared. The suite builds in release, so
-the first run takes a while.
-
-A new hot path gets a benchmark in `crates/fanalor-bench/src/suite/` that
-builds its own input in code (not from a scene file someone may edit), so
-its number moves only when the code it times does.
-
+ever adds time — and `--compare` fails when one regressed; `--filter`,
+`--threshold` and `--quick` narrow it (`cargo xtask --help`). Reports from
+two machines, or from a debug build, are refused rather than compared. A
+new hot path gets a benchmark in `crates/fanalor-bench/src/suite/` that
+builds its own input in code, so its number moves only when the code it
+times does.

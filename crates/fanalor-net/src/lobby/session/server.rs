@@ -29,6 +29,8 @@ pub(super) struct Server {
 
 impl Server {
     /// The frame's joins, leaves and requests, applied to `lobby`.
+    // The lobby, the session's endpoint and the tick's messages and events,
+    // each owned by the session that calls this once per tick.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn receive(
         &mut self,

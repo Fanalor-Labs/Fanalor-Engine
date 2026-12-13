@@ -87,6 +87,8 @@ pub fn step(
 /// went to sleep touching must not say it ended. Beside them, the joints the
 /// step broke. A joint the step cannot solve as it is is said once through
 /// `warnings`.
+// Each argument is state the caller keeps between steps; bundling them would
+// hide which step reads or writes which.
 #[allow(clippy::too_many_arguments)]
 pub fn step_sleeping(
     world: &mut World,
