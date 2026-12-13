@@ -50,6 +50,7 @@ pub struct Scope<'scope, 'env: 'scope> {
     // reaches the queue or the scope's count.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     shared: &'scope Shared,
+    // Unread on the web, as `shared`.
     #[cfg_attr(target_arch = "wasm32", allow(dead_code))]
     state: &'scope ScopeState,
     _scope: PhantomData<&'scope mut &'scope ()>,

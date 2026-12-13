@@ -72,6 +72,7 @@ pub use world::PhysicsWorld2D;
 /// 0.5 only so a game moves at its own pace: each is the suffixed type, and
 /// using it warns with the new name.
 mod renamed {
+    // Each alias's doc is its deprecation note, which names the new type.
     #![allow(missing_docs)]
 
     #[deprecated(since = "0.5.0", note = "renamed `CollisionEvent2D`; removed in 0.6")]
@@ -93,6 +94,8 @@ mod renamed {
     #[deprecated(since = "0.5.0", note = "renamed `Slide2D`; removed in 0.6")]
     pub type Slide = crate::Slide2D;
 }
+// Re-exporting a deprecated alias warns at the export itself; a game's use
+// of it is what should warn.
 #[allow(deprecated)]
 pub use renamed::{
     CollisionEvent, Contact, JointBroken, PhysicsWorld, PoseHistory, RayHit, Rewound, ShapeHit,

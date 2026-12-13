@@ -167,6 +167,8 @@ macro_rules! export_game {
 
         /// A fresh game, once the host has checked the stamp.
         #[no_mangle]
+        // Rust's ABI on purpose: a `Box<dyn Game>` has no C form, and the
+        // stamp checked first guarantees one compiler built both sides.
         #[allow(clippy::no_mangle_with_rust_abi)]
         pub fn fanalor_game_new(
             host: $crate::game::plugin::HostLog,

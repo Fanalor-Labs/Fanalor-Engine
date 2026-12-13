@@ -1,5 +1,5 @@
 [package]
-name = "fanalor-platformer"
+name = "platformer"
 description = "The sample platformer: a game crate the editor plays and a binary that ships."
 version.workspace = true
 edition.workspace = true
@@ -15,7 +15,7 @@ publish = false
 crate-type = ["cdylib", "rlib"]
 
 [[bin]]
-name = "fanalor-platformer"
+name = "platformer"
 path = "src/main.rs"
 
 [dependencies]

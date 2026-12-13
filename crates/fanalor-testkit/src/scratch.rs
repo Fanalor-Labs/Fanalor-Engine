@@ -180,6 +180,8 @@ impl AsRef<std::ffi::OsStr> for Scratch {
 impl Drop for Scratch {
     fn drop(&mut self) {
         if std::thread::panicking() && keeping() {
+            // Printed, not logged: a test installs no logger, and libtest
+            // shows what a failed test printed beside its panic.
             eprintln!(
                 "kept the failed test's scratch folder {}",
                 self.path.display()

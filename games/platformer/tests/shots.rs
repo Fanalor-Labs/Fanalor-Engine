@@ -1,12 +1,12 @@
 //! Screenshots of a scripted run, for a person to look at: not a check.
-//! `cargo test -p fanalor-platformer --test shots -- --ignored`, then open
+//! `cargo test -p platformer --test shots -- --ignored`, then open
 //! `target/demo-shots/platformer-*.png`.
 
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless};
-use fanalor_platformer::{walker, Platformer, FIRST_LEVEL};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::Transform2D;
+use platformer::{walker, Platformer, FIRST_LEVEL};
 use std::path::PathBuf;
 
 const FRAME: f32 = 1.0 / 60.0;

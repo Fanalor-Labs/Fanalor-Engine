@@ -6,7 +6,9 @@ On demand (do not preload every task):
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — principles, layers, crate boundaries, and the
   index of `docs/decisions/` (one decision per file) and `docs/api-notes/`
   (one file per library)
-- [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — naming
+- [docs/CONVENTIONS.md](docs/CONVENTIONS.md) — the full rules: names, folders,
+  modules, dependencies, errors, logging, lints, tests, git; the mechanical
+  ones checked by `cargo xtask conventions`
 - [docs/RELEASE.md](docs/RELEASE.md) — how a version ships: the release
   checklist issue, each step, `cargo xtask release-check`
 
@@ -60,9 +62,9 @@ Rules:
 ```sh
 cargo run -p fanalor-editor                                  # launch the editor
 cargo run -p fanalor-player -- assets/scenes/sandbox.ron      # run a scene, no editor
-cargo build -p fanalor-editor -p fanalor-platformer            # editor + game, built together (game/stamp.rs)
+cargo build -p fanalor-editor -p platformer                 # editor + game, built together (game/stamp.rs)
 cargo run -p fanalor-editor -- --game platformer.build.ron    # the editor playing the game
-cargo test -p fanalor-platformer --test hot_reload -- --ignored  # hot reload end to end (slow)
+cargo test -p platformer --test hot_reload -- --ignored     # hot reload end to end (slow)
 cargo xtask dist                                            # package build.ron into dist/
 cargo xtask dist --web                                      # the same for the browser (docs/WEB.md)
 cargo xtask new-game my-game                                # a game crate in games/ (docs/decisions/d110-a-new-game-is-a-crate-in-the-engines-workspace.md, stage 78)
@@ -70,6 +72,7 @@ cargo xtask guide                                           # run docs/guide's <
 cargo xtask pack-atlas <folder>                             # PNGs into one sheet + .atlas.ron (stage 95)
 cargo xtask bench [--compare FILE]                          # benchmarks in release; regression check (stage 107)
 cargo xtask migrate [--check]                               # scenes, prefabs, clips to the current format (stage 132)
+cargo xtask conventions                                     # docs/CONVENTIONS.md's mechanical rules (d157)
 cargo xtask release-check [--version X.Y.Z]                 # a release's mechanical checklist, pass/FAIL per file:line (docs/RELEASE.md)
 cargo xtask changelog check                                 # the changelog's fragments, release files and index (CI, every PR)
 cargo xtask changelog release X.Y.Z [--date YYYY-MM-DD]     # fragments into changelog/<major>.x/<major>.<minor>/X.Y.Z.md
@@ -84,9 +87,10 @@ cargo fmt --all
 ```
 
 Before calling work done: `fmt`, then tests (and clippy) **scoped to what
-changed** when possible; full workspace clippy when touching shared surfaces
-or before a PR. The editor and the player both have an infinite event loop —
-launch detached, check the log, kill it; never run one in the foreground.
+changed** when possible, then `cargo xtask conventions`; full workspace
+clippy when touching shared surfaces or before a PR. The editor and the
+player both have an infinite event loop — launch detached, check the log,
+kill it; never run one in the foreground.
 
 ## Layout
 
@@ -94,7 +98,7 @@ launch detached, check the log, kill it; never run one in the foreground.
 Cargo.toml           virtual manifest — workspace members + shared dep versions
 CHANGELOG.md         the changelog's index: one line per release, its file and tag
 changelog/           a file per release (0.x/0.5/0.5.1.md); unreleased/<topic>.md, a fragment per PR
-assets/              runtime assets (shaders, textures, scenes)
+assets/              runtime assets (scenes, textures, fonts, audio, materials)
 crates/
   fanalor-render/     GPU layer: device, surface, passes     — owns wgpu
   fanalor-audio/      mixer, decoding, output device         — owns cpal+symphonia
@@ -143,11 +147,14 @@ docs/                ARCHITECTURE.md (+ decisions/, api-notes/), CONVENTIONS.md,
 - **New crates only when there is code for them.** Do not scaffold empty crates
   from the planned list in ARCHITECTURE.md.
 - No `unwrap()` outside tests. `expect("why this cannot fail")` when the
-  invariant is real. Log via `log`, never `println!`.
+  invariant is real. Libraries log via `log`, never `println!`; printing is
+  for a binary's own output, build scripts, examples and tests.
 - Every public item has a doc comment: each library crate sets
   `#![warn(missing_docs)]`, so clippy `-D warnings` fails on one missing.
 - **One concept per file, one responsibility per folder.** Split a module into
-  a directory around ~300 lines or a second concept; prefer `foo.rs` + `foo/`
+  a directory around ~300 lines or a second concept — past 400 lines of code
+  (comments, blanks and tests aside) it must split, and `cargo xtask
+  conventions` fails it; prefer `foo.rs` + `foo/`
   over `foo/mod.rs`. If describing a file needs "and", it is two files. Do not
   pile subsystems into `fanalor-core` / `fanalor-editor` just because wiring lives
   there. Split *before* growing an oversized file, in a move-only commit.
@@ -254,7 +261,9 @@ or a doc comment next to the code.
 ## Git
 
 Branch off `main`: `feature/<topic>`, `fix/<topic>`, `refactor/<topic>`,
-`docs/<topic>`. Never commit straight to `main`; open a PR.
+`perf/<topic>`, `docs/<topic>`, `ci/<topic>`; a release is `release/X.Y.Z`
+(the full list: docs/CONVENTIONS.md, "Git"). Never commit straight to
+`main`; open a PR.
 
 [Conventional Commits](https://www.conventionalcommits.org/), scope = crate
 without the `fanalor-` prefix, subject imperative and ≤50 chars:

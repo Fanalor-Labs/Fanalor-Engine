@@ -181,6 +181,8 @@ impl PostPass {
 
     /// Grades `source` — an sRGB view, so the shader reads linear values —
     /// into `target`, every pixel replaced.
+    // A pass's GPU handles, views and settings, each different per call; a
+    // struct made only to carry them would just rename them.
     #[allow(clippy::too_many_arguments)]
     pub fn record(
         &self,
@@ -211,6 +213,8 @@ impl PostPass {
     /// 2D overlay (unpremultiplied, graded, premultiplied again) or a 3D
     /// picture through its tone curve, exposed as `exposure` says (a 2D
     /// picture ignores it).
+    // A pass's GPU handles, views and settings, each different per call; a
+    // struct made only to carry them would just rename them.
     #[allow(clippy::too_many_arguments)]
     pub fn record_as(
         &self,

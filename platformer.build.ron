@@ -7,5 +7,5 @@
     name: "Fanalor Platformer",
     window: (width: 1280, height: 720),
     assets: "assets",
-    game: (package: "fanalor-platformer"),
+    game: (package: "platformer"),
 )

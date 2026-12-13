@@ -1,6 +1,7 @@
 //! What every test that launches the editor shares: a scratch project, the
 //! editor process on it, and its bridge.
 
+// Shared by several test binaries, each of which uses only part of it.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};

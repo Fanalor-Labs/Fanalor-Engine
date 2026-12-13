@@ -20,6 +20,8 @@ use crate::transform::Transform2D;
 pub use super::world_transforms::WorldTransforms2D;
 
 /// The 0.4 names, where 0.4 had them; see [`crate::renamed`].
+// Re-exporting a deprecated alias warns at the export; a game's use of it is
+// what should warn.
 #[allow(deprecated)]
 pub use crate::renamed::{
     parent_matrix, set_world_transform, world_matrix, world_transform, WorldTransforms,
