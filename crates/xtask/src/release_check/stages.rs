@@ -40,13 +40,6 @@ pub fn stages_in(paragraph: &str) -> Option<(u32, u32)> {
     Some((from.parse().ok()?, to.parse().ok()?))
 }
 
-/// The release's paragraph's `(stages A–B)`: the range and its line.
-pub fn range(readme: &str, release: &Version) -> Option<(u32, u32, usize)> {
-    let (paragraph, line) = paragraph(readme, release)?;
-    let (from, to) = stages_in(&paragraph)?;
-    Some((from, to, line))
-}
-
 /// A roadmap row: `| 170a | what | done |`.
 #[derive(Debug)]
 pub struct Row {
@@ -194,6 +187,13 @@ pub fn check(repo: &Repo, rules: &Rules, release: &Version) -> Vec<Finding> {
 mod tests {
     use super::super::fixture::{rules, v, Fake};
     use super::*;
+
+    /// The release's paragraph's `(stages A–B)`: the range and its line.
+    fn range(readme: &str, release: &Version) -> Option<(u32, u32, usize)> {
+        let (paragraph, line) = paragraph(readme, release)?;
+        let (from, to) = stages_in(&paragraph)?;
+        Some((from, to, line))
+    }
 
     fn failures(fake: &Fake) -> Vec<Finding> {
         check(&fake.repo(), &rules(), &v("0.5.1"))
