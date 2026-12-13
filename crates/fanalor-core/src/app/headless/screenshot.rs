@@ -37,7 +37,8 @@ impl Headless {
         }
         let gpu_timing = self.gpu_timing;
         // The HUD at the scale a window this size draws it at, one pixel a
-        // point shrunk by the project's `UiScaling` — worked out as the
+        // point shrunk by the project's `UiScaling`, times the game's own
+        // scale (`tick.ui.set_scale`) — worked out as the
         // frame's HUD screen is, but from this shot's size, not the
         // session's. A shot the size of the session's `with_screen` draws
         // the controls exactly where they are hit-tested (`App::hud`); one
@@ -48,6 +49,7 @@ impl Headless {
             fanalor_render::glam::Vec2::new(width as f32, height as f32),
             &self.app.ui_scaling,
             1.0,
+            self.app.ui_controls.scale(),
         )
         .scale();
         if let Some(renderer) = self.app.renderer.as_mut() {

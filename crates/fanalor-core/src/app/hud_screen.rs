@@ -17,17 +17,24 @@ pub(crate) struct HudScreen {
 impl HudScreen {
     /// A screen `pixels` across at `scale_factor` physical pixels a logical
     /// one, shrunk on a small screen by `scaling`
-    /// ([`UiScaling::pixels_per_point`]). A size that is not a number, or
-    /// negative, is no area.
-    pub(crate) fn new(pixels: Vec2, scaling: &UiScaling, scale_factor: f32) -> Self {
+    /// ([`UiScaling::pixels_per_point`]), then times the game's `ui_scale`
+    /// (`UiControls::scale`, its "HUD size"). A size that is not a number,
+    /// or negative, is no area; a `ui_scale` `UiControls::check_scale`
+    /// refuses — which `set_scale` never stores — is taken as one.
+    pub(crate) fn new(pixels: Vec2, scaling: &UiScaling, scale_factor: f32, ui_scale: f32) -> Self {
         let pixels = if pixels.is_finite() {
             pixels.max(Vec2::ZERO)
         } else {
             Vec2::ZERO
         };
+        let ui_scale = if fanalor_scene::UiControls::check_scale(ui_scale).is_ok() {
+            ui_scale
+        } else {
+            1.0
+        };
         Self {
             pixels,
-            scale: scaling.pixels_per_point(pixels, scale_factor),
+            scale: scaling.pixels_per_point(pixels, scale_factor) * ui_scale,
         }
     }
 
@@ -61,7 +68,7 @@ mod tests {
     #[test]
     fn the_points_are_the_pixels_over_the_scale() {
         // A phone's 700 × 390 points at two pixels each.
-        let hud = HudScreen::new(Vec2::new(1400.0, 780.0), &UiScaling::default(), 2.0);
+        let hud = HudScreen::new(Vec2::new(1400.0, 780.0), &UiScaling::default(), 2.0, 1.0);
         assert!((hud.scale() - 2.0 * 390.0 / 540.0).abs() < 1e-5);
         assert!((hud.points().y - 540.0).abs() < 1e-3, "{}", hud.points());
     }
@@ -69,9 +76,47 @@ mod tests {
     #[test]
     fn no_area_is_a_screen_of_none_at_the_scale_factor() {
         for pixels in [Vec2::ZERO, Vec2::new(-5.0, 10.0), Vec2::NAN] {
-            let hud = HudScreen::new(pixels, &UiScaling::default(), 1.5);
+            let hud = HudScreen::new(pixels, &UiScaling::default(), 1.5, 1.0);
             assert_eq!(hud.scale(), 1.5, "{pixels}");
             assert!(hud.points().is_finite(), "{pixels}: {}", hud.points());
+        }
+    }
+
+    #[test]
+    fn the_games_scale_multiplies_what_the_screen_makes_of_a_point() {
+        // 1280 × 720 at one pixel a logical one is not shrunk: a HUD size
+        // of 0.75 lays the HUD out on 1706.7 × 960 points, 1.5 on
+        // 853.3 × 480.
+        let desktop = Vec2::new(1280.0, 720.0);
+        let small = HudScreen::new(desktop, &UiScaling::default(), 1.0, 0.75);
+        assert_eq!(small.scale(), 0.75);
+        assert!(
+            (small.points() - Vec2::new(1706.667, 960.0))
+                .abs()
+                .max_element()
+                < 1e-2
+        );
+        let big = HudScreen::new(desktop, &UiScaling::default(), 1.0, 1.5);
+        assert_eq!(big.scale(), 1.5);
+        assert!(
+            (big.points() - Vec2::new(853.333, 480.0))
+                .abs()
+                .max_element()
+                < 1e-2
+        );
+        // A phone's 700 × 390 points at two pixels each, shrunk to
+        // 2 × 390 / 540, then 1.25 times that: 432 points tall.
+        let phone = HudScreen::new(Vec2::new(1400.0, 780.0), &UiScaling::default(), 2.0, 1.25);
+        assert!((phone.scale() - 1.25 * 2.0 * 390.0 / 540.0).abs() < 1e-5);
+        assert!(
+            (phone.points().y - 432.0).abs() < 1e-3,
+            "{}",
+            phone.points()
+        );
+        // A multiplier set_scale would refuse is one.
+        for refused in [0.0, -2.0, 9.0, f32::NAN] {
+            let hud = HudScreen::new(desktop, &UiScaling::default(), 1.0, refused);
+            assert_eq!(hud.scale(), 1.0, "{refused}");
         }
     }
 }

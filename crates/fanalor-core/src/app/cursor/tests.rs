@@ -245,6 +245,7 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
     super::super::ui_frame::replace_game(
         &mut app.game,
         &mut app.game_window,
+        &mut app.ui_controls,
         Some(Box::new(Looks(false))),
     );
     frame(&mut app, &mut window);
@@ -252,15 +253,23 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
     frame(&mut app, &mut window);
     assert_eq!(window.calls, vec![Call::CursorGrab(CursorGrab::Locked)]);
     assert!(app.game_window.wants_cursor());
+    app.ui_controls.set_scale(1.5);
 
     // Stop, then Play a game that asks for nothing.
-    super::super::ui_frame::replace_game(&mut app.game, &mut app.game_window, None);
+    super::super::ui_frame::replace_game(
+        &mut app.game,
+        &mut app.game_window,
+        &mut app.ui_controls,
+        None,
+    );
     assert!(!app.game_window.wants_cursor(), "forgotten on Stop");
+    assert_eq!(app.ui_controls.scale(), 1.0, "its HUD size too");
     frame(&mut app, &mut window);
     assert_eq!(app.game_window.cursor_grab(), CursorGrab::None);
     super::super::ui_frame::replace_game(
         &mut app.game,
         &mut app.game_window,
+        &mut app.ui_controls,
         Some(Box::new(Quiet)),
     );
     frame(&mut app, &mut window);

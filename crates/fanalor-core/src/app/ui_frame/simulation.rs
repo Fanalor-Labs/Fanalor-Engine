@@ -28,9 +28,10 @@ impl UiFrame<'_> {
     /// is earlier than the play that runs it.
     ///
     /// What the game before asked of the cursor goes with it: the next Play
-    /// holds nothing until its own game asks.
+    /// holds nothing until its own game asks. So does the UI scale it set
+    /// (`tick.ui.set_scale`): the HUD is drawn at one again.
     pub fn set_game(&mut self, game: Option<Box<dyn crate::Game>>) {
-        replace_game(self.game, self.game_window, game);
+        replace_game(self.game, self.game_window, self.ui_controls, game);
     }
 
     /// Whether a game is running its turns.
@@ -55,12 +56,14 @@ impl UiFrame<'_> {
     }
 }
 
-/// [`UiFrame::set_game`]'s work, on the two things it touches.
+/// [`UiFrame::set_game`]'s work, on the three things it touches.
 pub(in crate::app) fn replace_game(
     running: &mut Option<crate::game::Running>,
     window: &mut crate::window::GameWindow,
+    controls: &mut fanalor_scene::UiControls,
     game: Option<Box<dyn crate::Game>>,
 ) {
     *running = game.map(crate::game::Running::new);
     window.forget_cursor();
+    controls.set_scale(1.0);
 }

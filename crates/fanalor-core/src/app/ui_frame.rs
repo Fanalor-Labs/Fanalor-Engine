@@ -156,6 +156,9 @@ pub struct UiFrame<'a> {
     pub registry: &'a mut fanalor_scene::ComponentRegistry,
     /// The game the turns run; see [`UiFrame::set_game`].
     pub(super) game: &'a mut Option<crate::game::Running>,
+    /// The game's controls, whose UI scale goes with the game
+    /// ([`UiFrame::set_game`]).
+    pub(super) ui_controls: &'a mut fanalor_scene::UiControls,
     /// The network session, which the editor hosts its in-process clients
     /// on when it plays with them.
     pub net: &'a mut crate::Net,

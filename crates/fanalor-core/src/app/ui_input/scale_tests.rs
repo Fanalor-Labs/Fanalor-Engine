@@ -1,6 +1,6 @@
 //! The controls on the frame's HUD screen as it changes under them: a
-//! scale factor that changes while the game runs, and a screen with no
-//! area — a headless 0 × 0 screen.
+//! scale factor that changes while the game runs, a UI scale a tick sets,
+//! and a screen with no area — a headless 0 × 0 screen.
 
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Sprite2D, UiButton, UiRect};
@@ -76,4 +76,50 @@ fn a_screen_with_no_area_lays_out_nothing_and_breaks_nothing() {
             "{pixels}"
         );
     }
+}
+
+#[test]
+fn a_ui_scale_set_in_a_frame_is_the_next_frames_layout_and_hit_test() {
+    // 1280 × 720 at one pixel a point: the button is 16..216 pixels in. A
+    // tick setting 1.5 (`tick.ui` is these controls) leaves this frame as
+    // it was laid out; the next is laid out on 853.3 × 480 points, the
+    // button 24..324 pixels in.
+    let (mut app, button) = app_with_button(Vec2::new(1280.0, 720.0));
+    let at = Vec2::new(250.0, 100.0);
+    assert!(!clicks(&mut app, button, at, 1.0));
+    app.ui_controls.set_scale(1.5);
+    assert_eq!(
+        app.hud.scale(),
+        1.0,
+        "this frame keeps the scale it drew at"
+    );
+    assert!(clicks(&mut app, button, at, 1.0));
+    assert_eq!(app.hud.scale(), 1.5);
+    let points = app.hud.points();
+    assert!(
+        (points - Vec2::new(853.333, 480.0)).abs().max_element() < 1e-2,
+        "{points}"
+    );
+    // The drawn middle, 174 pixels in, lands; 330 is past the far edge.
+    assert!(clicks(&mut app, button, Vec2::splat(174.0), 1.0));
+    assert!(!clicks(&mut app, button, Vec2::new(330.0, 100.0), 1.0));
+    // A refused scale keeps 1.5.
+    app.ui_controls.set_scale(f32::NAN);
+    assert!(clicks(&mut app, button, at, 1.0));
+    assert_eq!(app.hud.scale(), 1.5);
+}
+
+#[test]
+fn a_resize_recomputes_the_shrink_under_the_games_scale() {
+    // At 1.5, a window resized to a phone's 700 × 390 shrinks by
+    // 390 / 540 first: 1.0833 pixels a point, 360 points tall — the button
+    // 17.3..234 pixels in.
+    let (mut app, button) = app_with_button(Vec2::new(1280.0, 720.0));
+    app.ui_controls.set_scale(1.5);
+    assert!(clicks(&mut app, button, Vec2::new(230.0, 100.0), 1.0));
+    app.headless_screen = Some(Vec2::new(700.0, 390.0));
+    assert!(clicks(&mut app, button, Vec2::new(230.0, 100.0), 1.0));
+    assert!((app.hud.scale() - 1.5 * 390.0 / 540.0).abs() < 1e-5);
+    assert!((app.hud.points().y - 360.0).abs() < 1e-3);
+    assert!(!clicks(&mut app, button, Vec2::new(240.0, 100.0), 1.0));
 }
