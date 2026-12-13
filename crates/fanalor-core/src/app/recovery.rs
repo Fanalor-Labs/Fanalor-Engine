@@ -15,7 +15,7 @@
 mod attempts;
 mod stores;
 
-use fanalor_render::{wgpu, GpuInitError, Lighting, Renderer, View2D};
+use fanalor_render::{wgpu, GpuInitError, Renderer, View2D};
 // `std::time::Instant` panics on the web; `web-time`'s is the same type
 // natively and `performance.now()` there.
 #[cfg(not(target_arch = "wasm32"))]
@@ -38,10 +38,11 @@ pub(super) struct Recovery {
 }
 
 /// What the game set on the lost renderer and keeps no GPU object of:
-/// carried onto the new one.
+/// carried onto the new one. Not its 2D `lighting`: the frame gathers it
+/// from the world again, and its cookies are bind groups of the lost
+/// device.
 struct Kept {
     camera: View2D,
-    lighting: Lighting,
     clear_color: wgpu::Color,
     vsync: bool,
 }
@@ -50,7 +51,6 @@ impl Kept {
     fn of(renderer: &Renderer) -> Self {
         Self {
             camera: renderer.camera,
-            lighting: renderer.lighting.clone(),
             clear_color: renderer.clear_color,
             vsync: renderer.vsync(),
         }
@@ -58,7 +58,6 @@ impl Kept {
 
     fn onto(self, renderer: &mut Renderer) {
         renderer.camera = self.camera;
-        renderer.lighting = self.lighting;
         renderer.clear_color = self.clear_color;
         renderer.set_vsync(self.vsync);
     }
