@@ -252,6 +252,19 @@ impl Meshes {
         }
     }
 
+    /// Lets go of every mesh's GPU buffers, keeping its triangles and its
+    /// handle: the next [`upload`](Self::upload) makes them again — on a new
+    /// device, after the old one was lost. Answers how many were on the GPU.
+    pub fn forget_gpu(&mut self) -> usize {
+        let mut forgotten = 0;
+        for handle in self.builtins.iter().chain(self.files.values()) {
+            if let Some(entry) = self.store.get_mut(*handle) {
+                forgotten += usize::from(entry.gpu.take().is_some());
+            }
+        }
+        forgotten
+    }
+
     /// `handle`'s GPU buffers, once [`upload`](Self::upload)ed.
     pub fn gpu(&self, handle: Handle<Mesh3D>) -> Option<&Mesh3D> {
         self.entry(handle).and_then(|entry| entry.gpu.as_ref())

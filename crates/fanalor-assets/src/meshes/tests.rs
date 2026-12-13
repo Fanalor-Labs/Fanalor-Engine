@@ -88,6 +88,33 @@ fn the_builtins_upload_once() {
 }
 
 #[test]
+fn forgotten_meshes_keep_their_handles_and_upload_again_on_a_new_device() {
+    let (Some((device, queue)), Some((device2, queue2))) = (
+        fanalor_testkit::headless_device(),
+        fanalor_testkit::headless_device(),
+    ) else {
+        return;
+    };
+    let mut meshes = Meshes::new();
+    meshes.upload(&device, &queue);
+    let cube = meshes.builtin(BuiltinMesh::Cube);
+    assert_eq!(
+        meshes.forget_gpu(),
+        BuiltinMesh::ALL.len(),
+        "every built-in was on the GPU"
+    );
+    assert!(meshes.gpu(cube).is_none(), "gone from the GPU");
+    assert!(meshes.bounds(cube).is_some(), "its triangles kept");
+    meshes.upload(&device2, &queue2);
+    let gpu = meshes.gpu(cube).expect("uploaded again");
+    assert_eq!(
+        gpu.index_count() as usize,
+        BuiltinMesh::Cube.generate().indices.len()
+    );
+    assert_eq!(meshes.forget_gpu(), BuiltinMesh::ALL.len(), "and again");
+}
+
+#[test]
 fn a_mesh_s_revision_changes_with_its_triangles_and_never_comes_back() {
     let mut meshes = Meshes::new();
     let path = AssetPath::new("models/level.glb#Mesh0/Primitive0").expect("a path");

@@ -18,6 +18,7 @@ mod decode;
 mod generated;
 mod preload;
 mod provided;
+mod recreate;
 mod reload;
 mod render_texture;
 
@@ -66,6 +67,11 @@ pub struct Textures {
     /// The targets render textures are drawn into, by the handle sprites
     /// show them through.
     targets: HashMap<Handle<Texture>, RenderTexture>,
+    /// The pixels each generated texture was last given: all
+    /// [`recreate`](Self::recreate) has to make it from.
+    generated: HashMap<Handle<Texture>, recreate::Generated>,
+    /// Handles holding an image a model provided: no file of their own.
+    provided: HashSet<Handle<Texture>>,
 }
 
 impl Textures {
@@ -102,6 +108,8 @@ impl Textures {
             filter: Filter::Linear,
             target_format: fanalor_render::wgpu::TextureFormat::Rgba8UnormSrgb,
             targets: HashMap::new(),
+            generated: HashMap::new(),
+            provided: HashSet::new(),
         }
     }
 

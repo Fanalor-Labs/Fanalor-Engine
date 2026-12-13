@@ -93,7 +93,7 @@ impl Textures {
         }
     }
 
-    fn read_render_texture(
+    pub(super) fn read_render_texture(
         &self,
         device: &Device,
         path: &AssetPath,
