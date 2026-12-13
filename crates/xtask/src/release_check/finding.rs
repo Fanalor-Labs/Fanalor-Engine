@@ -13,6 +13,8 @@ pub enum Section {
     Website,
     /// The README, the working files and the decisions' index.
     Docs,
+    /// The code against `docs/CONVENTIONS.md`.
+    Conventions,
     /// The release's git tag.
     Tag,
 }
@@ -24,6 +26,7 @@ impl fmt::Display for Section {
             Section::Changelog => "CHANGELOG",
             Section::Website => "Website",
             Section::Docs => "Docs",
+            Section::Conventions => "Conventions",
             Section::Tag => "Not yet tagged",
         })
     }

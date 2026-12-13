@@ -143,6 +143,12 @@ verifies.
 - **The spec and plans deleted** *(checked)*: the release's working files
   under `docs/superpowers/specs/` and `plans/` (`X.Y.Z-….md`, or
   `X.Y-….md` for a minor), once its decisions hold what was built.
+- **The conventions** *(checked, but the reading)*: `cargo xtask
+  conventions` is clean (release-check runs it, under **Conventions**),
+  and, by hand, `docs/CONVENTIONS.md` read against what the release
+  added: a new pattern either follows a rule or the rule changed in the
+  same pull request, so the file keeps saying what the tree does
+  (decision d157).
 - **`cargo xtask release-check` passes**, locally and in the PR's CI.
 - **The PR's whole CI is green**, not only the release check: clippy and
   tests on Linux and Windows, the editor's bridge suites, the web job

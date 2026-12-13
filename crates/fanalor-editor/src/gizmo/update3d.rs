@@ -43,6 +43,8 @@ impl Gizmo {
     /// drag's start (not with Alt, which orbits), follows a live drag —
     /// snapped by `snap`, Ctrl flipping it — and ends it on the release.
     /// A turn shows its angles through `hints`.
+    // The frame's input, world, selection and view, each owned by a different
+    // part of the editor; a struct would exist for this one call.
     #[allow(clippy::too_many_arguments)]
     pub fn update_3d(
         &mut self,

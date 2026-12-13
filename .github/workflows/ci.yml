@@ -233,6 +233,15 @@ jobs:
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: cargo xtask changelog check
 
+      # The mechanical half of docs/CONVENTIONS.md: no unwrap outside
+      # tests, no print in a library, no version in a member, a package
+      # named as its folder, no module past 400 lines of code, a comment on
+      # every #[allow], … (docs/decisions/d157-…). Seconds, like the step
+      # above, and it runs even when clippy failed.
+      - name: Conventions
+        if: ${{ !cancelled() && runner.os == 'Linux' }}
+        run: cargo xtask conventions
+
       # A pull request adds its own fragment and edits no other, nor a
       # release's file (docs/decisions/d156-…); a commit's
       # `Changelog-Edit: <path> <why>` trailer allows a path. A release's

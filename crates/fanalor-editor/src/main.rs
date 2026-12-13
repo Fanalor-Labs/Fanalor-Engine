@@ -1,3 +1,10 @@
+//! The editor: the engine's window with a scene view, hierarchy, inspector
+//! and undo around it, and a game's own library loaded to play in it.
+//!
+//! `cargo run -p fanalor-editor [scene.ron] [--bridge [port]] [--game
+//! library-or-build.ron]`. A binary only: every subsystem it shares with
+//! the player lives in the engine's crates; what is here is the editing.
+
 mod atlas_doc;
 mod bridge;
 mod camera2d;

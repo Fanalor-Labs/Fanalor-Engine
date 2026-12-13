@@ -4,10 +4,10 @@
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless, KeyCode};
 use fanalor_ecs::World;
-use fanalor_platformer::components::{Coin, CoinCounter};
-use fanalor_platformer::{walker, Platformer, FIRST_LEVEL};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Text, Transform2D};
+use platformer::components::{Coin, CoinCounter};
+use platformer::{walker, Platformer, FIRST_LEVEL};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -31,7 +31,7 @@ fn the_second_level_loads_with_every_component_known() {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../assets/scenes/platformer-2.ron");
     let mut registry = fanalor_scene::ComponentRegistry::with_defaults();
-    fanalor_platformer::components::register(&mut registry);
+    platformer::components::register(&mut registry);
     let mut world = World::new();
     fanalor_scene::format::load(&path, &registry, &mut world).expect("the shipped level loads");
     assert!(world.entity_count() >= 4);
@@ -165,7 +165,7 @@ fn the_goals_lead_to_level_two_then_a_win_and_r_starts_again() {
 fn hints_hidden(session: &Headless) -> Vec<bool> {
     let world = session.world();
     world
-        .query::<fanalor_platformer::components::TouchHint>()
+        .query::<platformer::components::TouchHint>()
         .map(|(entity, _)| fanalor_scene::ui::hidden::is_hidden(world, entity))
         .collect()
 }

@@ -303,8 +303,8 @@ mod tests {
 
     #[test]
     fn a_library_is_named_as_cargo_names_it() {
-        let name = library_file("fanalor-platformer");
-        assert!(name.contains("fanalor_platformer"), "{name}");
+        let name = library_file("my-game");
+        assert!(name.contains("my_game"), "{name}");
         assert!(name.ends_with(std::env::consts::DLL_SUFFIX), "{name}");
     }
 

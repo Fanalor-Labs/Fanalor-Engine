@@ -39,6 +39,8 @@ impl Textures {
     /// A new texture and bind group rather than a write into the old one, so
     /// a size change is the same call as a content change. Pixels that do not
     /// match the size are logged and the previous texture stays.
+    // Device, queue, handle and the pixels with their size: the same inputs as
+    // creating the texture, which takes them flat too.
     #[allow(clippy::too_many_arguments)]
     pub fn replace(
         &mut self,

@@ -273,6 +273,8 @@ impl Context<'_, '_> {
 
     /// A fan round `at` from `start` (a unit vector) turning by `angle`,
     /// `half` out, between the existing corners `from` and `to`.
+    // A fan is its centre, sweep, radius, UVs, colour and vertex range: every
+    // argument is part of the shape.
     #[allow(clippy::too_many_arguments)]
     fn fan(
         &self,

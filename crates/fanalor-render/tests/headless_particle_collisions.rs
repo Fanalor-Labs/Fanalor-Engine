@@ -86,6 +86,8 @@ impl Gpu {
 
 /// One particle born at `origin` heading `direction` at `speed`, then one
 /// step of `dt` with `response`.
+// Each case varies a different one of these; spelling them at the call reads
+// better than a struct per case.
 #[allow(clippy::too_many_arguments)]
 fn fire(
     gpu: &Gpu,

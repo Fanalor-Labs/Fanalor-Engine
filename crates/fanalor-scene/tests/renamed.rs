@@ -1,5 +1,7 @@
 //! The 0.4 names still name the 0.5 types, on every path 0.4 code wrote
 //! them, for 0.5 only: an out-of-tree game compiles, warned.
+// This test uses the deprecated 0.4 names on purpose: it pins that they still
+// work.
 #![allow(deprecated)]
 
 use std::any::TypeId;

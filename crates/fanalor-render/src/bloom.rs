@@ -191,6 +191,8 @@ impl BloomPass {
     ///
     /// `None` when bloom is off or the frame is too small for one level; the
     /// caller then adds nothing.
+    // A pass's GPU handles, views and settings, each different per call; a
+    // struct made only to carry them would just rename them.
     #[allow(clippy::too_many_arguments)]
     pub fn add<'a>(
         &'a self,
@@ -265,6 +267,8 @@ impl BloomPass {
         Some(slots[0])
     }
 
+    // One blur step's GPU handles, each different per call; a struct
+    // made for this one private caller would only rename them.
     #[allow(clippy::too_many_arguments)]
     fn draw(
         &self,

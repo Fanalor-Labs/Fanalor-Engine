@@ -7,10 +7,10 @@ use std::path::Path;
 use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless, KeyCode};
 use fanalor_ecs::{Entity, World};
-use fanalor_platformer::components::Walker;
-use fanalor_platformer::{Platformer, FIRST_LEVEL};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Name, Text, Transform2D};
+use platformer::components::Walker;
+use platformer::{Platformer, FIRST_LEVEL};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -161,7 +161,7 @@ fn fanalor_testkit_free_scratch() -> Folder {
     use std::sync::atomic::{AtomicU32, Ordering};
     static NEXT: AtomicU32 = AtomicU32::new(0);
     let dir = std::env::temp_dir().join(format!(
-        "fanalor-platformer-options-{}-{}",
+        "platformer-options-{}-{}",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
     ));

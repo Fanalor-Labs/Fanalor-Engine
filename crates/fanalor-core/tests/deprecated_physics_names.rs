@@ -3,6 +3,8 @@
 //! its `…2D` successor (the warning is allowed here, as a game would see
 //! it), so the two are one type.
 
+// This test uses the deprecated 0.4 names on purpose: it pins that they still
+// work.
 #![allow(deprecated)]
 
 use fanalor_core::{CollisionEvent, Contact, RayHit, Rewound, ShapeHit, Slide};

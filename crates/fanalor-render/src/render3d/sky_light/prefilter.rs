@@ -206,6 +206,8 @@ impl Prefilter {
     /// Records every face of every mip of `cube` (`size`², `mips` levels,
     /// six layers) from `source` — a panorama of `source_texels` texels at
     /// level 0 and `source_mips` levels — read through `sampler`.
+    // A pass's GPU handles, views and settings, each different per call; a
+    // struct made only to carry them would just rename them.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn record(
         &self,

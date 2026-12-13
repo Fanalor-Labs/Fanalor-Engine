@@ -45,6 +45,8 @@
 //! });
 //! ```
 
+#![warn(missing_docs)]
+
 mod job;
 mod maybe;
 mod pool;

@@ -37,6 +37,7 @@ Alternatives rejected, in a line each.
 - [ ] A changelog fragment, `changelog/unreleased/<topic>.md` (the branch's topic), for a user-visible change; no other fragment or release file edited; `cargo xtask changelog check`
 - [ ] `cargo fmt --all`
 - [ ] `cargo clippy --workspace --all-targets -- -D warnings`
+- [ ] `cargo xtask conventions` clean; a new pattern follows `docs/CONVENTIONS.md`, or the PR changes the rule
 - [ ] `cargo test --workspace` — <!-- N passing -->
 - [ ] GPU tests ran on an adapter, not skipped <!-- which: hardware, lavapipe, DX12/FXC -->
 - [ ] Checked in the editor / player window <!-- or say why not -->

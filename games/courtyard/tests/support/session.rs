@@ -6,6 +6,7 @@
 //!
 //! Each test file includes it with `#[path = "support/session.rs"]`; not
 //! every one uses every part.
+// Shared by several test binaries, each of which uses only part of it.
 #![allow(dead_code)]
 
 use std::path::Path;

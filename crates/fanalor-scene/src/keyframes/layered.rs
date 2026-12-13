@@ -78,6 +78,8 @@ struct Slot<'c> {
 /// layers ([`Underneath`](super::underneath::Underneath)) — writes the
 /// result once, and warns of what found nothing to write to, under the
 /// motion or layer it is from.
+// The animator's per-entity state, borrowed apart so the borrow checker sees
+// the clips and the buffers as disjoint.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn write<'c>(
     world: &mut World,

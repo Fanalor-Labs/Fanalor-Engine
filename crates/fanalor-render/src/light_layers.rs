@@ -108,6 +108,8 @@ impl LayerPass {
     /// Clears `target` to "on every layer" and draws every mesh range and
     /// GPU emitter of `draws` into it, in order — emitters only when the
     /// pass was made with particle pipelines, as the scene pass draws them.
+    // A pass's GPU handles, views and settings, each different per call; a
+    // struct made only to carry them would just rename them.
     #[allow(clippy::too_many_arguments)]
     pub fn record(
         &self,

@@ -218,14 +218,9 @@ mod tests {
         let web = plan(&native, Path::new("out"));
         assert_eq!(
             web.cargo_args,
-            [
-                "--package",
-                "fanalor-platformer",
-                "--bin",
-                "fanalor-platformer"
-            ]
+            ["--package", "platformer", "--bin", "platformer"]
         );
-        assert_eq!(web.wasm, PathBuf::from("fanalor-platformer.wasm"));
+        assert_eq!(web.wasm, PathBuf::from("platformer.wasm"));
     }
 
     #[test]

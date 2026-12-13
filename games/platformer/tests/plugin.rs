@@ -12,8 +12,8 @@ use fanalor_assets::AssetPath;
 use fanalor_core::game::built::open_built;
 use fanalor_core::game::library::GameLibrary;
 use fanalor_core::{App, Headless};
-use fanalor_platformer::FIRST_LEVEL;
 use fanalor_scene::{ComponentRegistry, Text};
+use platformer::FIRST_LEVEL;
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -21,11 +21,8 @@ const FRAME: f32 = 1.0 / 60.0;
 /// of the copies cargo has left (one per feature set it built the game
 /// with), the newest this build's stamp accepts.
 fn built_library() -> GameLibrary {
-    open_built(
-        Path::new(env!("CARGO_BIN_EXE_fanalor-platformer")),
-        "fanalor-platformer",
-    )
-    .unwrap_or_else(|e| panic!("{e}"))
+    open_built(Path::new(env!("CARGO_BIN_EXE_platformer")), "platformer")
+        .unwrap_or_else(|e| panic!("{e}"))
 }
 
 #[test]
