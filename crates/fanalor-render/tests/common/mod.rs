@@ -1,6 +1,7 @@
 //! What the 3D pass tests share: meshes made by hand, instances, a
 //! headless renderer drawing a scene and reading it back.
 
+// Shared by several test binaries, each of which uses only part of it.
 #![allow(dead_code)]
 
 pub mod custom;

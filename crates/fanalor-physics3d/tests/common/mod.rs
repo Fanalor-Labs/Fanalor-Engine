@@ -1,5 +1,6 @@
 //! What every 3D physics test builds its scene from.
 
+// Shared by several test binaries, each of which uses only part of it.
 #![allow(dead_code)]
 
 use fanalor_assets::Meshes;

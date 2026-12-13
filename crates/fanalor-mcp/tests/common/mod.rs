@@ -1,5 +1,6 @@
 //! A real MCP client talking to the server over an in-process pipe.
 
+// Shared by several test binaries, each of which uses only part of it.
 #![allow(dead_code)]
 
 use std::path::Path;

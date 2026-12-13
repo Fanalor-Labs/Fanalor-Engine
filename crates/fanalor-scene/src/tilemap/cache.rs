@@ -186,6 +186,8 @@ impl LayerCache {
     /// Appends `chunk`'s quads, placed by `matrix`, to `batch`, building or
     /// reusing what is cached for it. `inside` says the whole chunk is in
     /// view, which is what lets its quads skip the per-quad cull.
+    // The chunk, its map and where and how it is drawn, borrowed apart from
+    // the cache that calls this for every chunk.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn push_chunk(
         &mut self,

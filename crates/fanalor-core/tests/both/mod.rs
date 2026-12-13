@@ -1,6 +1,7 @@
 //! What the one-frame-of-both-worlds tests share: a 3D camera on a cube,
 //! 2D cameras and sprites, a screenshot and colours read off it.
 
+// Shared by several test binaries, each of which uses only part of it.
 #![allow(dead_code)]
 
 use std::path::PathBuf;

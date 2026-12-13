@@ -162,6 +162,8 @@ impl<I: Serialize> Prediction<I> {
     /// carried, and which no snapshot carries (`tick.predict` re-derives
     /// both dimensions' with a move of nothing). Not run on a step with no
     /// correction: the entity is where its own last `simulate` left it.
+    // The world, the client, the registry, the input and the game's two
+    // callbacks: each a separate thing the game hands over.
     #[allow(clippy::too_many_arguments)]
     pub fn step_with(
         &mut self,
@@ -189,6 +191,7 @@ impl<I: Serialize> Prediction<I> {
     /// one after a correction ([`Pass::Replay`]): what a step does beyond
     /// the predicted entity — a push given to a body, a sound — is done on
     /// its first pass alone.
+    // As `step_with`, whose arguments these are.
     #[allow(clippy::too_many_arguments)]
     pub fn step_with_pass(
         &mut self,

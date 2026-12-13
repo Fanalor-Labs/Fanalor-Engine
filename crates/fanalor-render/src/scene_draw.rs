@@ -45,6 +45,8 @@ pub enum SceneDraw<'a> {
 /// without compute, whose caller simulates them on the CPU instead — and
 /// mesh ranges when there is no mesh. The clear is recorded either way, as
 /// [`draw_mesh_batches`](crate::pass::draw_mesh_batches) does.
+// A pass's GPU handles, views and settings, each different per call; a struct
+// made only to carry them would just rename them.
 #[allow(clippy::too_many_arguments)]
 pub fn draw_scene(
     encoder: &mut wgpu::CommandEncoder,

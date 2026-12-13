@@ -2,6 +2,7 @@
 //!
 //! Integration-test binaries each compile this module separately, so a helper
 //! only one of them needs would otherwise be dead code in the others.
+// Shared by several test binaries, each of which uses only part of it.
 #![allow(dead_code)]
 
 use fanalor_ecs::{Entity, World};

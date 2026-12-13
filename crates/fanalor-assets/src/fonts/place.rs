@@ -156,6 +156,8 @@ pub(crate) fn line(
 /// left in left-to-right text, right in right-to-left — a cluster's width
 /// shared among its characters (an `ffi` ligature has three stops inside
 /// one glyph, as browsers give it).
+// The line being placed, in the pieces its caller already holds; a struct for
+// this one private helper would only rename them.
 #[allow(clippy::too_many_arguments)]
 fn carets(
     para: &Paragraph<'_>,

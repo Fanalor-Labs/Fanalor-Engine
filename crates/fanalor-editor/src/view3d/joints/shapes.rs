@@ -20,6 +20,8 @@ pub fn cross(out: &mut Vec<Segment3D>, at: Vec3, half: f32, color: [u8; 4]) {
 /// radians to `to` measured from `zero` (unit, across the axis) — in as
 /// many pieces as its share of a turn needs, at least one. Nothing for an
 /// arc of no number.
+// An arc is its centre, axis, zero direction, radius and two angles: every
+// argument is part of the shape.
 #[allow(clippy::too_many_arguments)]
 pub fn arc(
     out: &mut Vec<Segment3D>,

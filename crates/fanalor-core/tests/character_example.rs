@@ -12,6 +12,7 @@ use fanalor_render::glam::Vec2;
 use fanalor_scene::{CharacterBody2D, Collider2D, Name, RigidBody2D, Transform2D};
 
 #[path = "../examples/character.rs"]
+// The example's `main` goes unused: the test drives only its `game`.
 #[allow(dead_code)]
 mod example;
 

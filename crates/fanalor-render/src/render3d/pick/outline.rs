@@ -145,6 +145,8 @@ impl OutlinePass3D {
     /// `encoder` through `bank` (the ID pass's). With nothing to outline,
     /// draws nothing and counts toward letting the mask go. `false` when
     /// nothing was drawn.
+    // A pass's GPU handles, views and settings, each different per call; a
+    // struct made only to carry them would just rename them.
     #[allow(clippy::too_many_arguments)]
     pub fn record(
         &mut self,

@@ -33,6 +33,8 @@ pub(super) struct Chain<'a> {
 /// curve with it. A graph that will not
 /// validate is a bug in the passes above; it is logged and the frame is
 /// left as it was rather than recorded half-built.
+// A pass's GPU handles, views and settings, each different per call; a struct
+// made only to carry them would just rename them.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn record_post(
     ctx: &GpuContext,

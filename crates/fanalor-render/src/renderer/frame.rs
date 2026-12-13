@@ -123,6 +123,8 @@ impl Renderer {
     /// [`clear_color`](Self::clear_color) — a 2D shot over another
     /// dimension's picture — so its light map lights only what it draws,
     /// and grades it unpremultiplied.
+    // The frame's targets, draws, UI and post settings, each from a different
+    // caller; the plain `render_scene` fills most of them in.
     #[allow(clippy::too_many_arguments)]
     pub fn render_scene_as(
         &mut self,
