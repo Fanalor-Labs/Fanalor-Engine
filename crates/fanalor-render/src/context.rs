@@ -6,11 +6,13 @@ mod adapter;
 mod create;
 mod errors;
 mod formats;
+mod init_error;
 mod lost;
 mod poll;
 
 use adapter::present_mode;
 pub use formats::TargetSupport;
+pub use init_error::GpuInitError;
 pub use lost::DeviceLoss;
 pub use poll::PollError;
 
@@ -41,10 +43,16 @@ pub struct GpuContext {
 }
 
 impl GpuContext {
-
     /// Whether there is a window to present to.
     pub fn has_surface(&self) -> bool {
         self.surface.is_some()
+    }
+
+    /// Lets go of the window's surface: for a lost device's context, kept
+    /// until the one made after it is ready, so the window has one surface
+    /// at a time. Nothing is acquired or presented afterwards.
+    pub fn release_surface(&mut self) {
+        self.surface = None;
     }
 
     /// The GPU device.

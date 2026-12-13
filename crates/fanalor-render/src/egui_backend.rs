@@ -10,6 +10,8 @@
 
 mod buffer;
 mod draw;
+mod mirror;
+mod recreate;
 mod texture;
 
 use std::collections::HashMap;
@@ -56,6 +58,8 @@ pub struct EguiBackend {
     samplers: HashMap<TextureOptions, wgpu::Sampler>,
     /// Freed one frame late — see [`EguiBackend::prepare`].
     pending_free: Vec<TextureId>,
+    /// egui's own textures on the CPU, for [`EguiBackend::recreate`].
+    mirror: mirror::Mirror,
     next_user_id: u64,
 
     vertices: wgpu::Buffer,
@@ -173,6 +177,7 @@ impl EguiBackend {
             textures: HashMap::new(),
             samplers: HashMap::new(),
             pending_free: Vec::new(),
+            mirror: mirror::Mirror::default(),
             next_user_id: 0,
             vertices: empty_buffer(device, "egui-vertices", wgpu::BufferUsages::VERTEX),
             indices: empty_buffer(device, "egui-indices", wgpu::BufferUsages::INDEX),
@@ -195,6 +200,7 @@ impl EguiBackend {
     ) {
         for id in self.pending_free.drain(..) {
             self.textures.remove(&id);
+            self.mirror.free(id);
         }
         self.pending_free.extend_from_slice(&delta.free);
 

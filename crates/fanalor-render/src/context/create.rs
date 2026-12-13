@@ -3,7 +3,7 @@
 use wgpu::SurfaceTarget;
 
 use super::adapter::{optional_features, present_mode, required_limits, srgb_format};
-use super::{errors, lost, GpuContext, TargetSupport};
+use super::{errors, lost, GpuContext, GpuInitError, TargetSupport};
 use crate::frame_buffers::FrameBuffers;
 
 impl GpuContext {
@@ -13,10 +13,25 @@ impl GpuContext {
     ///
     /// Native only: a browser cannot block, so the web builds its context
     /// through [`GpuContext::new_async`].
+    ///
+    /// Panics when there is no device to be had — at startup the game has
+    /// nothing to fall back to; [`GpuContext::try_new`] answers instead.
     #[cfg(not(target_arch = "wasm32"))]
     pub fn new(target: impl Into<SurfaceTarget<'static>>, width: u32, height: u32) -> Self {
+        Self::try_new(target, width, height).unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// [`GpuContext::new`], answering why when there is no device to be had
+    /// rather than panicking: what recreating one after a loss needs, where
+    /// the GPU may really be gone.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn try_new(
+        target: impl Into<SurfaceTarget<'static>>,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, GpuInitError> {
         let _opening = crate::device_open::opening();
-        pollster::block_on(Self::new_async(target, width, height))
+        pollster::block_on(Self::try_new_async(target, width, height))
     }
 
     /// [`GpuContext::new`], awaited rather than blocked on: what a browser
@@ -30,6 +45,18 @@ impl GpuContext {
         width: u32,
         height: u32,
     ) -> Self {
+        Self::try_new_async(target, width, height)
+            .await
+            .unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// [`GpuContext::new_async`], answering why when there is no device to
+    /// be had rather than panicking — see [`GpuContext::try_new`].
+    pub async fn try_new_async(
+        target: impl Into<SurfaceTarget<'static>>,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, GpuInitError> {
         // `_from_env` honours WGPU_BACKEND / WGPU_POWER_PREF for debugging.
         let descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
         #[cfg(target_arch = "wasm32")]
@@ -39,7 +66,7 @@ impl GpuContext {
 
         let surface = instance
             .create_surface(target)
-            .expect("failed to create surface");
+            .map_err(|e| GpuInitError::Surface(e.to_string()))?;
 
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
@@ -48,7 +75,7 @@ impl GpuContext {
                 ..Default::default()
             })
             .await
-            .expect("no compatible GPU adapter found");
+            .map_err(|e| GpuInitError::Adapter(e.to_string()))?;
 
         log::info!("adapter: {:?}", adapter.get_info());
 
@@ -60,13 +87,13 @@ impl GpuContext {
                 ..Default::default()
             })
             .await
-            .expect("failed to request device");
+            .map_err(|e| GpuInitError::Device(e.to_string()))?;
         let lost = lost::Lost::install(&device);
         let errors = errors::UncapturedErrors::install(&device, false, &lost);
 
         let mut config = surface
             .get_default_config(&adapter, width.max(1), height.max(1))
-            .expect("surface not supported by adapter");
+            .ok_or(GpuInitError::Unsupported)?;
         let format = srgb_format(&surface.get_capabilities(&adapter).formats, &mut config);
         // Said rather than left to the default config, which takes the
         // first mode the adapter lists: vsync on, the one mode every
@@ -76,7 +103,7 @@ impl GpuContext {
         let downlevel = adapter.get_downlevel_capabilities().flags;
         let targets = TargetSupport::of(&adapter, device.features(), format);
 
-        Self {
+        Ok(Self {
             surface: Some(surface),
             device,
             queue,
@@ -87,7 +114,7 @@ impl GpuContext {
             targets,
             errors,
             lost,
-        }
+        })
     }
 
     /// A device with no window, for drawing offscreen: a test, a screenshot,

@@ -5,8 +5,9 @@
 //! can. Every GPU call after that fails on its own terms, far from the
 //! cause, so the loss is recorded once, here, from the device's lost
 //! callback, and the frame's caller asks [`GpuContext::is_lost`] before
-//! drawing. Recreating the device is not done (stage 165): every GPU-side
-//! store would need a rebuild path. Godot and Unreal stop and say so too.
+//! drawing. Making a device again is the platform's (`fanalor-core`,
+//! decision d158): this crate offers the fallible constructors
+//! ([`GpuContext::try_new`]) and [`GpuContext::release_surface`].
 //!
 //! What saying it means is the caller's: `fanalor-core` logs it natively
 //! and puts it in the page's status line on the web.
