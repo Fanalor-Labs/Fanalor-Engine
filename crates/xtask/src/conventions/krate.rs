@@ -175,40 +175,43 @@ impl Crate {
         roots
     }
 
-    /// Each file's target: its folder's (`tests/`, `examples/`, …), or the
-    /// target whose root its module tree hangs from. A module declared in
-    /// test code is test code; a file under `src/` no root reaches belongs
-    /// to the library when there is one.
+    /// Each file's target: its folder's (`tests/`, `examples/`, …) or its
+    /// name's (`tests.rs`, `*_tests.rs`), else the target whose root its
+    /// module tree hangs from. A module declared in test code, or by a test
+    /// file, is test code; the library root's `mod cli;` is a binary's; a
+    /// file under `src/` no root reaches belongs to the library when there
+    /// is one.
     fn roles(&self, files: &[RustFile]) -> Vec<Role> {
-        let mut roles: Vec<Option<Role>> = files
-            .iter()
-            .map(|file| {
-                let name = file.local.rsplit('/').next().unwrap_or(&file.local);
-                if file.local.starts_with("tests/")
-                    || file.local.starts_with("benches/")
-                    || name == "tests.rs"
-                    || name.ends_with("_tests.rs")
-                {
-                    Some(Role::Test)
-                } else if file.local.starts_with("examples/") {
-                    Some(Role::Example)
-                } else if file.local == "build.rs" {
-                    Some(Role::Build)
-                } else {
-                    None
-                }
-            })
-            .collect();
+        let mut roles: Vec<Option<Role>> = files.iter().map(|file| placed(&file.local)).collect();
         let index = |local: &str| files.iter().position(|file| file.local == local);
         let roots = self.roots_among(files);
+        let mut visited = vec![false; files.len()];
         let mut queue: VecDeque<(usize, bool)> = VecDeque::new();
         for (root, role) in &roots {
             if let Some(i) = index(root) {
                 roles[i].get_or_insert(*role);
+                visited[i] = true;
                 queue.push_back((i, true));
             }
         }
-        while let Some((i, is_root)) = queue.pop_front() {
+        // Then every test file no root reached, so its own modules
+        // (`<module>/tests/<topic>.rs`) are test code too.
+        let mut tests = (0..files.len())
+            .filter(|&i| roles[i] == Some(Role::Test))
+            .collect::<Vec<_>>()
+            .into_iter();
+        loop {
+            let next = match queue.pop_front() {
+                Some(next) => next,
+                None => match tests.by_ref().find(|&i| !visited[i]) {
+                    Some(i) => {
+                        visited[i] = true;
+                        (i, false)
+                    }
+                    None => break,
+                },
+            };
+            let (i, is_root) = next;
             let parent = &files[i];
             let parent_role = roles[i].unwrap_or(Role::Library);
             let test = test_lines(&parent.lines);
@@ -219,16 +222,19 @@ impl Crate {
                 else {
                     continue;
                 };
-                if roles[child].is_some() {
+                if visited[child] {
                     continue;
                 }
-                roles[child] = Some(if test[line] {
+                visited[child] = true;
+                let role = if test[line] || parent_role == Role::Test {
                     Role::Test
-                } else if name == CLI_MODULE && parent_role == Role::Library {
+                } else if is_root && parent_role == Role::Library && name == CLI_MODULE {
                     Role::Binary
                 } else {
                     parent_role
-                });
+                };
+                // A file its name or folder places keeps that place.
+                roles[child].get_or_insert(role);
                 queue.push_back((child, false));
             }
         }
@@ -241,6 +247,25 @@ impl Crate {
             .into_iter()
             .map(|role| role.unwrap_or(unreached))
             .collect()
+    }
+}
+
+/// The target a file's folder or name places it in, before any module tree
+/// is followed.
+fn placed(local: &str) -> Option<Role> {
+    let name = local.rsplit('/').next().unwrap_or(local);
+    if local.starts_with("tests/")
+        || local.starts_with("benches/")
+        || name == "tests.rs"
+        || name.ends_with("_tests.rs")
+    {
+        Some(Role::Test)
+    } else if local.starts_with("examples/") {
+        Some(Role::Example)
+    } else if local == "build.rs" {
+        Some(Role::Build)
+    } else {
+        None
     }
 }
 
@@ -296,16 +321,23 @@ mod tests {
                 ),
                 ("src/cli.rs", "mod usage;\n"),
                 ("src/cli/usage.rs", ""),
-                ("src/a.rs", "pub mod deep;\n#[cfg(test)]\nmod tests;\n"),
+                (
+                    "src/a.rs",
+                    "pub mod deep;\n#[cfg(test)]\nmod tests;\nmod panels;\n",
+                ),
                 ("src/a/deep.rs", ""),
-                ("src/a/tests.rs", ""),
+                ("src/a/tests.rs", "mod topic;\n"),
+                ("src/a/tests/topic.rs", ""),
+                ("src/a/panels.rs", "mod cli;\n"),
+                ("src/a/panels/cli.rs", ""),
                 ("src/fixture.rs", "mod helper;\n"),
                 ("src/fixture/helper.rs", ""),
                 ("src/main.rs", "mod run;\n"),
                 ("src/run.rs", ""),
                 ("src/bin/tool.rs", ""),
                 ("src/orphan.rs", ""),
-                ("src/topic_tests.rs", ""),
+                ("src/topic_tests.rs", "mod part;\n"),
+                ("src/topic_tests/part.rs", ""),
                 ("tests/it.rs", ""),
                 ("examples/show.rs", ""),
                 ("build.rs", ""),
@@ -316,6 +348,9 @@ mod tests {
             ("src/a.rs", Role::Library),
             ("src/a/deep.rs", Role::Library),
             ("src/a/tests.rs", Role::Test),
+            ("src/a/tests/topic.rs", Role::Test),
+            ("src/a/panels.rs", Role::Library),
+            ("src/a/panels/cli.rs", Role::Library),
             ("src/fixture.rs", Role::Test),
             ("src/fixture/helper.rs", Role::Test),
             ("src/cli.rs", Role::Binary),
@@ -325,6 +360,7 @@ mod tests {
             ("src/bin/tool.rs", Role::Binary),
             ("src/orphan.rs", Role::Library),
             ("src/topic_tests.rs", Role::Test),
+            ("src/topic_tests/part.rs", Role::Test),
             ("tests/it.rs", Role::Test),
             ("examples/show.rs", Role::Example),
             ("build.rs", Role::Build),

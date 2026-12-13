@@ -139,13 +139,20 @@ crate-wide `#![allow]` in `lib.rs` or `main.rs` **(checked)**.
 
 ## Tests
 
-- **Unit tests** sit beside the code they test, in one of three shapes:
+- **Unit tests** sit beside the code they test, in one of four shapes:
   inline, `#[cfg(test)] mod tests { … }`; moved to `<module>/tests.rs`
   (`#[cfg(test)] mod tests;`) once they outgrow the file; a second set on
-  another topic in `<module>/<topic>_tests.rs`.
+  another topic in `<module>/<topic>_tests.rs`; and, when `tests.rs` itself
+  outgrows one file, its topics in `<module>/tests/<topic>.rs`, declared
+  by `tests.rs` (`mod topic;`). Every module a test file declares is test
+  code.
 - **Integration tests** are `tests/*.rs` in the crate or game, one file
   per behaviour: a file splits on a second behaviour, not on its length.
-  Helpers they share are a `tests/<dir>/` module.
+  Helpers they share are a `tests/<dir>/` module. One behaviour with many
+  cases may keep them in parts, `tests/<test>/<part>.rs`, declared by
+  `tests/<test>.rs` with `#[path = "<test>/<part>.rs"]` (a test's root
+  finds its modules beside it, not in a folder of its name): still one
+  test binary, as `tests/character.rs` in both physics crates.
 - Anything needing a GPU skips without an adapter, so CI without one
   passes; `FANALOR_REQUIRE_GPU=1` makes a skip a failure.
 - Test code may `unwrap()` and print.

@@ -98,6 +98,29 @@ mod tests {
     }
 
     #[test]
+    fn a_test_files_own_modules_are_test_code() {
+        // `src/a/tests.rs` is test code by its name; the topics it declares
+        // are test code too, for every rule.
+        let long = "fn t() { let _ = Some(1).unwrap(); println!(); }\n".repeat(450);
+        let member = krate::fixture::krate(
+            "crates/a",
+            "a",
+            &[
+                ("src/lib.rs", "//! A.\n\n#![warn(missing_docs)]\n\nmod a;\n"),
+                ("src/a.rs", "#[cfg(test)]\nmod tests;\n"),
+                ("src/a/tests.rs", "mod topic;\n"),
+                ("src/a/tests/topic.rs", &long),
+            ],
+        );
+        let found: Vec<String> = rules::RULES
+            .iter()
+            .flat_map(|(_, rule)| rule(&member))
+            .map(|violation| violation.to_string())
+            .collect();
+        assert!(found.is_empty(), "{found:#?}");
+    }
+
+    #[test]
     fn an_extra_argument_is_refused() {
         let error = run(["--fix".to_owned()].into_iter(), Path::new(".")).expect_err("refused");
         assert!(error.contains("unknown argument `--fix`"), "{error}");

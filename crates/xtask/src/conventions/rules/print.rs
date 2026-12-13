@@ -80,6 +80,21 @@ mod tests {
     }
 
     #[test]
+    fn only_the_library_roots_cli_module_prints() {
+        let member = krate(
+            "crates/a",
+            "a",
+            &[
+                ("src/lib.rs", "mod panels;\n"),
+                ("src/panels.rs", "mod cli;\n"),
+                ("src/panels/cli.rs", "fn show() { println!(); }\n"),
+            ],
+        );
+        let found: Vec<String> = check(&member).into_iter().map(|v| v.path).collect();
+        assert_eq!(found, ["crates/a/src/panels/cli.rs"]);
+    }
+
+    #[test]
     fn a_test_support_crate_prints_as_tests_do() {
         let kit = krate(
             "crates/a-testkit",
