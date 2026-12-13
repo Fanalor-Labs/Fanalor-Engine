@@ -111,6 +111,21 @@ impl EguiLayer {
         self.backend.free_view(id);
     }
 
+    /// Makes the drawing half again on `device`, after the old one was
+    /// lost: egui's own textures come back, its memory (panels, scroll,
+    /// focus) is untouched, and every id
+    /// [`register_view`](Self::register_view) gave stays, drawing nothing
+    /// until [`update_view`](Self::update_view) points it at a view on the
+    /// new device.
+    pub fn recreate(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        format: wgpu::TextureFormat,
+    ) {
+        self.backend.recreate(device, queue, format);
+    }
+
     /// The egui context.
     pub fn context(&self) -> &Context {
         &self.ctx

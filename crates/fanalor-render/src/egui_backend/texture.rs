@@ -84,6 +84,7 @@ impl EguiBackend {
         id: TextureId,
         delta: &ImageDelta,
     ) {
+        self.mirror.apply(id, delta);
         let ImageData::Color(image) = &delta.image;
         let width = image.width() as u32;
         let height = image.height() as u32;

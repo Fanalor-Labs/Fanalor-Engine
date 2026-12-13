@@ -27,6 +27,7 @@ mod light_layers;
 mod normals;
 mod pick3d;
 mod post_chain;
+mod remake;
 mod shadow3d;
 mod sky3d;
 mod state3d;

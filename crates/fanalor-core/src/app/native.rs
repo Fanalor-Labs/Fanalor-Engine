@@ -23,6 +23,18 @@ pub(super) fn start_renderer(app: &mut App, window: Arc<Window>) {
     app.finish_resume(renderer);
 }
 
+/// Builds a renderer for `window` again, blocking, after the device was
+/// lost (`recovery.rs`): its frame draws nothing either way.
+pub(super) fn start_recovery(app: &mut App, window: Arc<Window>) {
+    let size = window.inner_size();
+    let made = Renderer::try_new(window, size.width, size.height);
+    app.recovery_arrived(made);
+    // The frame waited for the device and the stores, as startup's did:
+    // the game did not live through that wait, so its next step does not
+    // jump over it.
+    app.clock.skip_stall();
+}
+
 /// Asks for the frame after one that `drew` or not. A drawn frame was paced
 /// by `present`, so the next follows at once; an undrawn one waits for the
 /// next 1/60 s (`pacer.rs`), and [`resume_time_reached`] asks for it then.

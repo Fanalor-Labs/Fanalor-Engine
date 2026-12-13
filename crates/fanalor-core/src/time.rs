@@ -85,6 +85,13 @@ impl Clock {
         self.start.elapsed()
     }
 
+    /// Leaves the time since the last tick out of the next delta, for a
+    /// stall the game did not live through: the device made again while
+    /// the frame waits for it. [`elapsed`](Self::elapsed) still counts it.
+    pub fn skip_stall(&mut self) {
+        self.last_tick = Instant::now();
+    }
+
     /// Number of times [`Clock::tick`] has been called.
     pub fn frame_count(&self) -> u64 {
         self.frame_count
@@ -126,6 +133,17 @@ mod tests {
         let dt = clock.tick();
         assert!(dt.as_secs_f32() > 0.0);
         assert!(dt.as_secs_f32() < MAX_DELTA_SECS);
+    }
+
+    #[test]
+    fn a_skipped_stall_is_left_out_of_the_next_delta_not_the_elapsed_time() {
+        let mut clock = Clock::new();
+        clock.last_tick -= Duration::from_secs(5);
+        clock.start -= Duration::from_secs(5);
+        clock.skip_stall();
+        let dt = clock.tick();
+        assert!(dt.as_secs_f32() < 0.05, "{} s", dt.as_secs_f32());
+        assert!(clock.elapsed() >= Duration::from_secs(5));
     }
 
     #[test]

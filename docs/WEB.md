@@ -117,14 +117,20 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   slot. Clearing the site's data clears them.
 - **The log** goes to the browser's console (F12), and a game that cannot
   start says why on the page.
-- **A lost GPU device on WebGPU stops the drawing and says so.** A
-  browser can take the device back — Chromium does when its ANGLE GL path
-  cannot share the canvas, a driver can reset. Nothing more is drawn, the
-  game keeps running unseen, the console has the loss once and the page's
-  status line says "the GPU stopped; reload the page". The device is not
-  made again: reloading is the way back. A lost WebGL2 context is not
-  handled yet: the page just stops changing
-  (docs/decisions/165-a-lost-device-stops-the-drawing.md).
+- **A lost GPU device on WebGPU is made again.** A browser can take the
+  device back — Chromium does when its ANGLE GL path cannot share the
+  canvas, a driver can reset. The game keeps running unseen while a new
+  device, the canvas's surface and every texture, mesh and pipeline are
+  made again from the pack; the console has the loss and the recovery
+  once each, and the page's status line says "the GPU stopped;
+  restarting it" until the new device is in place. A failed try is
+  tried again after 1, 2, 4 and 8 s; a device lost again within 10 s of
+  each of 3 recoveries in a row, or one whose 5 tries all fail, is left
+  lost — ANGLE's GL path loses every device on its first present — and
+  the status line then says "the GPU stopped; reload the page". A lost
+  WebGL2 context is not handled yet: the page just stops changing
+  (docs/decisions/d158-a-lost-device-is-made-again.md,
+  docs/decisions/165-a-lost-device-stops-the-drawing.md).
 - **No hot reload**, and no files outside the pack.
 - **The network is WebSockets only.** A page joins a server by its
   address (`ws://` or `wss://`); it cannot host, and it cannot look for
@@ -282,7 +288,7 @@ Playwright with a Chromium):
 ```sh
 node crates/fanalor-player/web/test/first-frame.mjs   # the sandbox draws, on WebGPU and WebGL2
 node crates/fanalor-player/web/test/play.mjs          # the platformer walks, takes a coin, sounds
-node crates/fanalor-player/web/test/device-lost.mjs   # the platformer's device destroyed: no panic, the status line says so
+node crates/fanalor-player/web/test/device-lost.mjs   # the platformer's device destroyed: no panic, made again, drawn again
 node crates/fanalor-player/web/test/shapes3d.mjs      # a 3D scene, and WebGL2's depth at 50 m
 node crates/fanalor-player/web/test/mixed3d.mjs       # 3D through AgX, a 2D overlay and the HUD over it
 node crates/fanalor-player/web/test/materials3d.mjs   # surface materials lit as natively, on both

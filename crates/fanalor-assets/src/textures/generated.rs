@@ -25,7 +25,11 @@ impl Textures {
         height: u32,
     ) -> Handle<Texture> {
         match Texture::from_rgba8(device, queue, label, rgba, width, height, Filter::Linear) {
-            Ok(texture) => self.insert(device, texture),
+            Ok(texture) => {
+                let handle = self.insert(device, texture);
+                self.keep_generated(handle, label, rgba, width, height);
+                handle
+            }
             Err(e) => {
                 log::warn!("{label}: {e}; drawing the missing-texture checker instead");
                 self.insert_broken(device, queue)
@@ -65,6 +69,32 @@ impl Textures {
                 }
             };
         self.swap(device, handle, texture);
+        self.keep_generated(handle, label, rgba, width, height);
         true
+    }
+
+    /// Keeps a copy of `handle`'s pixels for [`recreate`](Self::recreate).
+    fn keep_generated(
+        &mut self,
+        handle: Handle<Texture>,
+        label: &str,
+        rgba: &[u8],
+        width: u32,
+        height: u32,
+    ) {
+        let kept = self
+            .generated
+            .entry(handle)
+            .or_insert_with(|| super::recreate::Generated {
+                label: String::new(),
+                rgba: Vec::new(),
+                width,
+                height,
+            });
+        label.clone_into(&mut kept.label);
+        kept.rgba.clear();
+        kept.rgba.extend_from_slice(rgba);
+        kept.width = width;
+        kept.height = height;
     }
 }

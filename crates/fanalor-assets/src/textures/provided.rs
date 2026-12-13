@@ -29,7 +29,9 @@ impl Textures {
         let texture: Result<Texture, AssetError> =
             image.and_then(|image| self.upload(device, queue, path, &image));
         let Some(&handle) = self.by_path.get(path) else {
-            return self.admit(device, queue, path, texture);
+            let handle = self.admit(device, queue, path, texture);
+            self.provided.insert(handle);
+            return handle;
         };
         match texture {
             Ok(texture) => self.swap(device, handle, texture),

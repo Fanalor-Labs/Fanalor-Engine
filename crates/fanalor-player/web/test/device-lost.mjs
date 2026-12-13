@@ -1,15 +1,15 @@
-// A lost GPU device in the browser (stage 165): the platformer on WebGPU,
-// its device destroyed from the page after the first frame — what
-// Chromium's ANGLE GL path does on its own when it cannot share the
-// canvas. Five seconds later the page has logged no panic, and the status
-// line tells the player what happened. WebGL2 has no device to destroy, so
-// only WebGPU runs.
+// A lost GPU device in the browser (stage 165, decision d158): the
+// platformer on WebGPU, its device destroyed from the page after the first
+// frame — what Chromium's ANGLE GL path does on its own when it cannot
+// share the canvas. The engine makes a device again and draws on: the page
+// logs no panic, says the loss and the recovery once each, its status line
+// is hidden again, and the level is on screen again. WebGL2 has no device
+// to destroy, so only WebGPU runs.
 //
 // The platformer because its HUD (Save, Fullscreen) is a sprite batch
 // uploaded fresh each frame, the upload that panicked on the live page
-// (ANGLE's GL path). Destroyed here, on Vulkan, Chromium still hands out
-// a mapped buffer and the old upload did not panic: what fails without
-// the stage is the status line, which said nothing.
+// (ANGLE's GL path), and because its sprites, tiles and text all need
+// their textures made again.
 //
 //   node crates/fanalor-player/web/test/device-lost.mjs [--skip-build] [--out DIR]
 //
@@ -21,11 +21,11 @@ import { BACKENDS, build, encode, onEveryBackend, options, serve, waitFor } from
 const { skipBuild, out } = options("web-play");
 const site = build({ out, manifest: "platformer.build.ron", skipBuild });
 
-/// What the engine puts in the page's status line once the device is lost
-/// (`fanalor-core`, `app/device_lost.rs`).
-const STOPPED = "the GPU stopped; reload the page";
-/// How long the page runs on after the loss.
-const AFTER_MS = 5_000;
+/// What the engine logs once the device is made again
+/// (`fanalor-core`, `app/recovery.rs`).
+const MADE_AGAIN = "the GPU device was made again";
+/// How long the page may take to draw again after the loss.
+const RECOVER_MS = 10_000;
 
 const server = await serve(site);
 // The two crates left of the start, as the frame stores them (play.mjs).
@@ -62,16 +62,28 @@ try {
       });
       console.log(`destroyed ${destroyed} device(s)`);
       if (destroyed < 1) return "the page asked for no WebGPU device to destroy";
-      await page.waitForTimeout(AFTER_MS);
+      const lostAt = Date.now();
+      while (Date.now() - lostAt < RECOVER_MS
+        && !consoleLines.some((line) => line.includes(MADE_AGAIN))) {
+        await page.waitForTimeout(250);
+      }
+      const recoveredMs = Date.now() - lostAt;
+      // A few frames drawn on the new device.
+      await page.waitForTimeout(1_000);
+      const again = await waitFor(page, colours, (f) => f.crates.count > 300, 5_000);
 
       const panics = consoleLines.filter((line) => line.includes("panicked"));
       const [text, state] = await page.$eval("#fanalor-status", (e) => [e.textContent, e.dataset.state]);
       const said = consoleLines.filter((line) => line.includes("the GPU device was lost"));
-      console.log(`${AFTER_MS / 1000} s on: ${panics.length} panic line(s); status "${text}" (${state}); `
-        + `the loss said ${said.length} time(s)`);
+      const made = consoleLines.filter((line) => line.includes(MADE_AGAIN));
+      console.log(`${recoveredMs} ms to recover: ${panics.length} panic line(s); status "${text}" (${state}); `
+        + `the loss said ${said.length} time(s), the recovery ${made.length}; `
+        + `after: ${JSON.stringify(again.found)}`);
       if (panics.length > 0) return `${panics.length} "panicked" line(s) after the loss`;
-      if (text !== STOPPED || state !== "shown") return `the status line says "${text}" (${state})`;
       if (said.length !== 1) return `the loss was said ${said.length} times, not once`;
+      if (made.length !== 1) return `the recovery was said ${made.length} times, not once`;
+      if (state !== "hidden") return `the status line still says "${text}" (${state})`;
+      if (!again.ok) return "the level was not on screen again after the recovery";
       return null;
     },
   });

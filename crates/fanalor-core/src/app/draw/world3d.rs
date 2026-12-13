@@ -28,6 +28,7 @@ mod outline;
 mod picking;
 mod previews;
 mod readout;
+mod recreate;
 mod shadows;
 mod shot;
 mod skies;

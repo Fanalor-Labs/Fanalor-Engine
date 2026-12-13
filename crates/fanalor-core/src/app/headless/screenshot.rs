@@ -20,8 +20,9 @@ impl Headless {
     /// The first call makes a device (a software one in CI) and uploads the
     /// world's textures; later calls reuse them, resizing the targets if the
     /// size changed. [`ScreenshotError::NoDevice`] where there is no adapter
-    /// at all, [`ScreenshotError::DeviceLost`] once the device is lost —
-    /// nothing is drawn, and the first such call logs the loss —
+    /// at all, [`ScreenshotError::DeviceLost`] while the device is lost —
+    /// nothing is drawn; the call noticing a loss logs it and makes the
+    /// device and every store again, so the next call draws (decision d158) —
     /// [`ScreenshotError::Readback`] where the GPU never handed the picture
     /// back.
     ///
