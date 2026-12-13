@@ -22,6 +22,7 @@ casing and acronyms, shader names, no version in a member's manifest, no
 | --- | --- | --- |
 | A comment on every `#[allow]` | 47 allows without one: GPU passes' and solver steps' `too_many_arguments`, re-exported deprecated 0.4 aliases, test helpers several binaries share in part | **Code**: a `//` why on each (comments only) |
 | Every crate root has a `//!` header | `fanalor-editor`'s `main.rs` had none | **Code** |
+| Each library sets `#![warn(missing_docs)]` (`CLAUDE.md`) | `fanalor-jobs` did not; its items were all documented already | **Code**: the attribute added |
 | `lib.rs` holds no logic | `fanalor-server` (18 functions), `fanalor-replication` (the `Replication` enum's methods), `fanalor-testkit` (9) | **Code**, move-only: each concept to its own file, every public path re-exported. The rule now says *engine* crates: a game's `lib.rs` holds its `Game` value on purpose — a game is one value, and its library is where the editor finds it |
 | Split around 300 lines | "roughly 300" checked nothing; by total length ~30 modules sat at 300–360 and `fanalor-bridge/src/protocol.rs` at 458 | **Doc**: aim at 300; a module whose *code* — comments, blank lines and tests aside — passes 400 must split. `protocol.rs` is one serde enum of the bridge's 50 commands, 245 lines of code and the rest their docs; splitting it would change its wire format and every match on it. `fanalor-physics2d/src/continuous.rs` (402 lines) was split anyway, move-only, along the concepts it held (which bodies are fast, what they may hit) |
 | Directory and package are one string | `games/platformer` was the package `fanalor-platformer`, the project's old prefix; every other game is named as its folder | **Code**: the package, library and binary are `platformer`. Nothing depended on the prefix: the web build renames the wasm `game_bg.wasm`, no save or asset path uses the package, and decision 169 only cited the mismatch as a case its folder check missed. Released changelogs and decisions keep the old name as history |
@@ -42,9 +43,10 @@ each marked **(checked)** when the machine checks it.
 `cargo xtask conventions` walks every member under `crates/` and
 `games/` (not `target/`, `node_modules/` or `new-game`'s template) and
 prints each violation as `path:line: rule: message`, failing if there is
-one. Ten rules, one file each under `crates/xtask/src/conventions/rules/`:
+one. Eleven rules, one file each under `crates/xtask/src/conventions/rules/`:
 `unwrap`, `print`, `pinned-version`, `package-name`, `crate-affix`,
-`mod-rs`, `module-size`, `allow-comment`, `crate-doc`, `lib-logic`. It
+`mod-rs`, `module-size`, `allow-comment`, `crate-doc`, `missing-docs`,
+`lib-logic`. It
 runs in CI's Linux job beside `changelog check` (even when clippy failed)
 and as `release-check`'s **Conventions** section, one failed item per
 violation, so a release cannot ship with one.

@@ -50,7 +50,10 @@ mod tests {
     fn a_violation_fails_at_its_line_and_a_clean_tree_passes() {
         let fake = Fake::create();
         fake.write("crates/demo/Cargo.toml", "[package]\nname = \"demo\"\n");
-        fake.write("crates/demo/src/lib.rs", "//! A demo.\n\nmod parse;\n");
+        fake.write(
+            "crates/demo/src/lib.rs",
+            "//! A demo.\n\n#![warn(missing_docs)]\n\nmod parse;\n",
+        );
         fake.write("crates/demo/src/parse.rs", "//! Parsing.\n");
         let found = check(&fake.repo());
         assert_eq!(found.len(), 1);

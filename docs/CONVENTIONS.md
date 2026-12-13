@@ -79,8 +79,9 @@ follows a rule here or changes the rule in the same pull request.
   integration tests share, which cargo would otherwise build as a test of
   its own.
 - Every crate root (`lib.rs`, `main.rs`, `src/bin/*.rs`) opens with a `//!`
-  header **(checked)**, as every module does, and every public item has a
-  `///` doc comment (each library sets `#![warn(missing_docs)]`).
+  header **(checked)**, as every module does. Every public item has a
+  `///` doc comment: each library sets `#![warn(missing_docs)]`
+  **(checked)**, so clippy fails on one missing.
 
 ## Dependencies
 

@@ -6,6 +6,7 @@ mod allow_comment;
 mod crate_affix;
 mod crate_doc;
 mod lib_logic;
+mod missing_docs;
 mod mod_rs;
 mod module_size;
 mod package_name;
@@ -20,11 +21,12 @@ use super::violation::Violation;
 pub type Rule = fn(&Crate) -> Vec<Violation>;
 
 /// Every rule, by name, in the order a member is checked.
-pub const RULES: [(&str, Rule); 10] = [
+pub const RULES: [(&str, Rule); 11] = [
     (package_name::NAME, package_name::check),
     (crate_affix::NAME, crate_affix::check),
     (pinned_version::NAME, pinned_version::check),
     (crate_doc::NAME, crate_doc::check),
+    (missing_docs::NAME, missing_docs::check),
     (lib_logic::NAME, lib_logic::check),
     (mod_rs::NAME, mod_rs::check),
     (module_size::NAME, module_size::check),

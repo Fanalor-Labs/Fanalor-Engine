@@ -111,8 +111,9 @@ Tasks:
         no print in a library, no version in a member's Cargo.toml, a
         package named as its folder, no mod.rs but tests/<dir>/mod.rs, no
         module past 400 lines of code, a comment on every #[allow], a //!
-        header on every crate root, no function in an engine crate's
-        lib.rs, no -rs or rust- in a package's name. Each violation as
+        header on every crate root, #![warn(missing_docs)] in every
+        library, no function in an engine crate's lib.rs, no -rs or rust-
+        in a package's name. Each violation as
         path:line: rule: message; fails if any. CI and release-check run
         it
   release-check [--version X.Y.Z] [--offline]

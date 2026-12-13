@@ -4,8 +4,9 @@
   outside tests, no printing in a library, no version in a member's
   `Cargo.toml`, a package named as its folder, no `mod.rs` but a shared
   test helper's, no module past 400 lines of code, a comment on every
-  `#[allow]`, a `//!` header on every crate root, no function in an
-  engine crate's `lib.rs`, no `-rs` affix — printing each violation as
+  `#[allow]`, a `//!` header on every crate root,
+  `#![warn(missing_docs)]` in every library, no function in an engine
+  crate's `lib.rs`, no `-rs` affix — printing each violation as
   `path:line: rule: message`. CI runs it on every pull request and
   `cargo xtask release-check` reports it under **Conventions**
   (decision d157).
