@@ -1,8 +1,10 @@
 //! Headless GPU scaffolding shared by every crate's integration tests, and
 //! the few measurements several crates' tests make the same way.
 //!
-//! A dev-dependency, never shipped: `publish = false`, and no member crate
-//! depends on it outside `[dev-dependencies]`. It exists because each
+//! Never shipped: `publish = false`, a dev-dependency of every crate but
+//! `fanalor-bench`, whose GPU benchmarks make their device the same way.
+//! Its code is test code, so it may print and unwrap as tests do
+//! (docs/CONVENTIONS.md, "Logging and printing"). It exists because each
 //! integration test is its own binary and each crate its own `tests/` tree, so
 //! the alternative is the same adapter-acquisition and readback code copied
 //! once per crate — which is what it was until three copies were due.
