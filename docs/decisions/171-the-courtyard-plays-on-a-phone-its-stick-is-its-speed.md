@@ -191,8 +191,10 @@ Rejected:
   finger on the button tags exactly once (alone, the tag "misses",
   logged), none more 2 s after it lifts.
 
-**Tried by hand on a phone**: not yet; what to try is the list below,
-for the user (the spec: "a real phone has to be tried by hand").
+**Tried by hand on a phone**: not yet at this stage; what to try is the
+list below, for the user (the spec: "a real phone has to be tried by
+hand"). *2026-12-13:* tried on an Android phone in Brave after 0.5.2, on
+the hosted page; an iPhone not yet.
 
 1. Landscape: the first touch turns the help line to the touch one; a
    key on an attached keyboard turns it back.

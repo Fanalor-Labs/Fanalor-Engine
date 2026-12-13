@@ -26,9 +26,9 @@ stages has none). 0.5.2 breaks APIs in a patch, as 0.5.1 did
 
 **By hand, the user's:**
 
-- The tag `v0.5.2` and the GitHub release (short Spanish notes were
-  drafted with the release; the full list is
-  `changelog/0.x/0.5/0.5.2.md`).
+- Done: the tag `v0.5.2` on `8c68df5` and the GitHub release, the first
+  one not marked pre-release, so `releases/latest` (the site footer's
+  link) now resolves.
 - **The phone, again** — Android done: on 2026-12-13 the user tried the
   hosted site on the same Android phone as the first test, in Brave,
   after 0.5.2, and everything works. Still open: an iPhone in Safari has

@@ -353,7 +353,9 @@ subsystem: CI's software GPU trusted, a lost GPU device that stops the
 drawing and says so, a model's mesh colliders on a headless server, the
 editor's game view as the game's screen, touch zones and a finger's drag
 so both templates and `courtyard` play by touch (since tried on an
-Android phone in `courtyard`, not yet in the templates or on an iPhone), and `cargo xtask new-game` refusing a name the workspace already uses.
+Android phone in `courtyard`, not yet in the templates or on an
+iPhone), and `cargo xtask new-game` refusing a name the workspace
+already uses.
 
 **Version 0.5.2 fixes what a phone found** (no stages): the fixes made
 after the engine's first test on a real Android phone, merged as pull
