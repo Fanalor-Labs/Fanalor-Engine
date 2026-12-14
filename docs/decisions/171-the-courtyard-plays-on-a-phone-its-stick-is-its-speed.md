@@ -117,17 +117,43 @@ on a touch's down, which a browser does not allow (below).
     code: the engine's rule does the fitting, the prefab only keeps
     inside it. Portrait (390 × 844) is the same 540 points across.
   - **Every control a finger presses is 72 points tall**: 52.0 CSS
-    pixels on a 390-pixel-tall phone, 48 on a 360 (an Android phone held
-    sideways), 45 under Safari's bars at about 340 — Material's 48 dp and
-    Apple's 44 pt both, a CSS pixel being a dp and a point there. The
-    menu is Name; Host and Find on LAN side by side; the server list
-    (rows 72 tall, two in view, the rest scrolled); Address and Join side
-    by side. The room is the players (40-point rows, not pressed: four,
-    the courtyard's most, show without scrolling); Ready and Start side
-    by side; Leave. Labels are centred about the middle — a UI text
-    hangs from its box's top, so a label's box is one line tall about
-    the control's middle — and texts are 18 to 28 points, 13 to 20 CSS
-    pixels on the phone.
+    pixels on a 390-pixel-tall phone and 48.0 on a 360 (an Android phone
+    held sideways) — Material's 48 dp and Apple's 44 pt both there, a
+    CSS pixel being a dp and a point. Under Safari's bars, about 340 CSS
+    pixels tall in landscape, it is 45: past Apple's 44 pt, short of
+    Material's 48 dp (an Android browser's bars leave more).
+  - **One column the arrows can walk.** The menu runs Name, Address,
+    Join by address, the server list (one 72-point row in view, the rest
+    scrolled, which the focus does as it moves), and Host and Find on
+    LAN side by side at its foot; the room the players, Ready and Start
+    side by side, Leave. The navigation scores a control by how far
+    ahead it is plus twice how far aside (`focus::next`, Godot's rule),
+    so a pair side by side between two whole-width rows is passed over:
+    from a whole-width control the next whole-width one wins over either
+    half of a pair just below it. A pair at the column's foot (or between
+    rows that are not controls, as in the room) is only ever the next
+    thing that way. In a browser, where Host and Find are off, Name,
+    Address and Join are one column: Join is reached from the address by
+    Down, as Enter in the address already joins. (Address and Join side
+    by side, the first try, left Join unreachable there: a focused text
+    field keeps Left and Right for its caret.)
+  - **Rows say the longest the engine writes.** A server's row is two
+    lines — the name ("<name>'s game", the name field holding 16
+    characters) above the screen's words ("16/16 · playing · another
+    version") — and a player's the same in a 58-point row ("you · host ·
+    not ready"): side by side at 18 points, a server's longest words
+    ran past their column over the name, as they do in the engine's
+    prefab. Four player rows, the courtyard's most, show whole.
+  - **Text sits in the middle.** Labels are centred: a UI text hangs from
+    its box's top, so a label's box is one line tall about the control's
+    middle. A text field draws its text from its own box's top-left, so
+    each field sits inset in a slot (12 points in, one line tall about
+    the middle) with its background a child, `Name box` /
+    `Address box`, filling the slot under it: a press on a child picks
+    as the control above it (`control_owning`), so the whole slot is the
+    field's to a finger, and the field's text is drawn over its box
+    (`sort_order` 101 to the box's 100). Texts are 18 to 28 points, 13
+    to 20 CSS pixels on the phone.
   - **The text fields cannot be typed in on a phone's browser.** winit
     0.30's web backend does nothing on `set_ime_allowed` (its
     `platform_impl/web/window.rs`), and a canvas raises no soft keyboard,
@@ -150,6 +176,10 @@ on a touch's down, which a browser does not allow (below).
   - The engine's own `assets/prefabs/lobby.prefab.ron` (what
     `cargo xtask new-game` copies) and the arena's copy are unchanged:
     the courtyard is the sample played on a phone.
+  - The panel is drawn over the HUD while it shows: on a phone held
+    sideways it covers the middle of the keys' line along the foot (a
+    1200 × 600 window, its last 2 points), never the minimap or the gem
+    count. The lobby is a screen the player is in, not a HUD beside play.
 
   **What the engines do.** Unreal's default DPI rule scales the UI by
   the viewport's shortest side — ours (d155), so a menu authored for
@@ -255,13 +285,22 @@ Rejected:
   each, and 1200 × 600 at one: the phones laid out on 540 points across
   their shorter side, 0.722 CSS pixels a point; **every control of the
   menu and of the room 52.0 CSS pixels tall on either phone** (72 on the
-  desktop), at least 48 either way, a server row too; the panel inside
-  the screen, each control inside the panel, no two overlapping; each
-  label inside its control and its words, measured with the face,
-  narrower than it; no text under 12 CSS pixels; four player rows in the
-  list without scrolling; a finger near the address field's corner, 2
-  CSS pixels in, focuses it on either phone. Checked by mutation: with
-  the controls back at 34 points it fails at 24.6 CSS pixels.
+  desktop), a field counted with its background child, at least 48
+  either way, a server row too; the panel inside the screen, each
+  control inside the panel, no two overlapping; each button's label
+  inside it and its words, measured with the face, narrower than it; a
+  server row's name and words, and a player row's, at the longest the
+  engine writes, each inside its line and the lines apart; no text under
+  12 CSS pixels; four player rows laid out whole inside the list; the
+  scaling the app loads from the project, not the default. A finger near
+  the address box's corner, 2 CSS pixels in and outside the field's own
+  inset box, focuses it on either phone. The arrows: Down from Name
+  reaches Address, Join, then Host or Find, Right or Left the other, Up
+  Join and on to Name; with Host and Find off, as in a browser, Down
+  stops at Join and Up comes back to Name. Checked by mutation: with
+  the controls back at 34 points it fails at 24.6 CSS pixels; with
+  Address and Join side by side, the arrows' test fails, Down from the
+  address missing Join.
 - `games/courtyard/tests/pad_line.rs` (*2026-12-14*), the whole game on
   1200 × 600: the keys' line on the first frame; a pad's South button
   shows the pad's, kept 30 frames after it lets go; `W` the keys'; the

@@ -4,8 +4,11 @@
   the 540 points `UiScaling` lays a screen's shorter side out on, held
   either way; every control a finger presses is 72 points tall — 52 CSS
   pixels on a 390-pixel-tall phone, past Material's 48 dp and Apple's
-  44 pt — with Host and Find, Address and Join, Ready and Start side by
-  side, labels centred and no text under 13 CSS pixels. On a 1200 × 600
+  44 pt — in one column the arrows and a pad walk (Host and Find side by
+  side at its foot, Ready and Start in the room), labels and the fields'
+  text centred, a row's name and the screen's words about it on two
+  lines that fit the longest the engine writes, and no text under 13
+  CSS pixels. On a 1200 × 600
   window the panel now fits (the old 620-point one ran past the top and
   the foot). A phone's browser still raises no keyboard for the name and
   address fields (winit 0.30's web backend has none): a phone joins with
