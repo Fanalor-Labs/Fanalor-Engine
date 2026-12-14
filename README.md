@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.5.2 — 3D beside 2D.** It has an editor, a player, native and
+> **Status: 0.5.3 — 3D beside 2D.** It has an editor, a player, native and
 > web export, multiplayer over UDP and WebSocket, and games written as Rust
 > crates the editor hot reloads. 0.5 adds 3D as a parallel subsystem in the
 > same engine and the same `World`: its own transform, cameras and
@@ -26,7 +26,10 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > fullscreen, the UI shrinks on a small screen, breakout's bricks break
 > when hit and the courtyard's footsteps are heard. These fixes and the
 > site's touch play were tried on an Android phone after the release and
-> work; an iPhone is not yet tried. See
+> work; an iPhone is not yet tried. 0.5.3 makes a lost GPU device again so
+> the game draws on, lets a game set its HUD's size, keeps a finger on a
+> touch zone off the UI and lays the courtyard's lobby out for a phone
+> (the last two not yet tried on a real phone). See
 > [CHANGELOG.md](CHANGELOG.md), which lists each release's notes.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
@@ -368,6 +371,19 @@ changes. These fixes were tried on the same Android phone after the
 release and work; an iPhone is not yet tried. It also adds the
 release checklist with `cargo xtask release-check`, and the changelog
 as a file per release with a fragment per pull request.
+
+**Version 0.5.3 brings a lost GPU back** (no stages): fixes and small
+additions merged as pull requests #216–#221, every change to the
+engine's API an addition. A lost GPU device is made again and the game
+draws on (decision d158); a game sets its HUD's size from its tick, and
+the options screen has a HUD size slider (d159); a finger on a touch
+zone never presses or hovers the UI (170a); the courtyard's lobby is
+laid out for a phone and its help line names a pad (171); `cargo xtask
+new-game` refuses Rust's keywords and built-in crates (169); and `cargo
+xtask conventions` checks `docs/CONVENTIONS.md`'s mechanical rules on
+every pull request (d157), which renamed the sample platformer's package
+`platformer`. The lobby on a phone and the finger fix are not yet tried
+on a real phone.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy. **0.6** is cleanup,

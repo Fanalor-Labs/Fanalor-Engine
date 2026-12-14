@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hoja de ruta — Fanalor Engine</title>
-  <meta name="description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor, la 0.5.1 salda su deuda y la 0.5.2 corrige lo que encontró un móvil. Después: la 0.6, la 0.7 y la 0.8.">
+  <meta name="description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor, la 0.5.1 salda su deuda, la 0.5.2 corrige lo que encontró un móvil y la 0.5.3 recupera una GPU perdida. Después: la 0.6, la 0.7 y la 0.8.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Hoja de ruta — Fanalor Engine">
-  <meta property="og:description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor, la 0.5.1 salda su deuda y la 0.5.2 corrige lo que encontró un móvil. Después: la 0.6, la 0.7 y la 0.8.">
+  <meta property="og:description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor, la 0.5.1 salda su deuda, la 0.5.2 corrige lo que encontró un móvil y la 0.5.3 recupera una GPU perdida. Después: la 0.6, la 0.7 y la 0.8.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hoja de ruta — Fanalor Engine">
-  <meta name="twitter:description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor, la 0.5.1 salda su deuda y la 0.5.2 corrige lo que encontró un móvil. Después: la 0.6, la 0.7 y la 0.8.">
+  <meta name="twitter:description" content="Fanalor 0.5 añade el 3D junto al 2D en un solo motor, la 0.5.1 salda su deuda, la 0.5.2 corrige lo que encontró un móvil y la 0.5.3 recupera una GPU perdida. Después: la 0.6, la 0.7 y la 0.8.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Dónde está</p>
         <h1>Hoja de ruta</h1>
-        <p class="lede">La versión 0.5.2 es la actual: 2D y 3D, uno junto al otro, en un solo motor, con la deuda de la 0.5 saldada y corregido lo que encontró una primera prueba en un móvil. Después vienen la 0.6, la 0.7 y la 0.8.</p>
+        <p class="lede">La versión 0.5.3 es la actual: 2D y 3D, uno junto al otro, en un solo motor, con la deuda de la 0.5 saldada, corregido lo que encontró una primera prueba en un móvil y una GPU perdida recuperada. Después vienen la 0.6, la 0.7 y la 0.8.</p>
       </div>
     </section>
     <article class="section prose">
@@ -84,6 +84,7 @@
         <p>La etapa 163 es la propia versión: los capítulos de la guía para la 0.5, el registro de cambios con una guía para migrar desde la 0.4 y los documentos de diseño diciendo qué se construyó.</p>
         <p>La 0.5.1 reúne las etapas 164 a 172 y salda la deuda que dejó la 0.5, sin ningún subsistema nuevo. La GPU por software de la CI vuelve a ser fiable, y una prueba de GPU que falla deja sus capturas y su registro. Un dispositivo de GPU perdido detiene el dibujo y lo dice en lugar de cerrar el juego. Un servidor sin ventana construye los colisionadores de malla de un modelo. La vista de juego del editor es la pantalla del juego que se ejecuta, con su cursor y una interfaz que responde. Las zonas táctiles y el arrastre de un dedo permiten jugar con los dedos (probados después en un móvil Android en Courtyard, aún no en las plantillas ni en un iPhone) a las dos plantillas de <code>cargo xtask new-game</code> y a Courtyard, y las plantillas saltan. <code>cargo xtask new-game</code> rechaza un nombre que ya usa el espacio de trabajo. La etapa 172 lo jugó todo junto antes de la versión.</p>
         <p>La 0.5.2 es un parche sin etapas propias: corrige lo que encontró la primera prueba del motor en un móvil Android real. Las cajas de los juegos del sitio caben en un móvil, con un botón de pantalla completa que lo mantiene en horizontal; la interfaz se encoge en una pantalla pequeña; dos sólidos 2D a un pelo de distancia se tocan, así que los ladrillos de Breakout se rompen cuando la bola los golpea; los pasos de Courtyard se oyen en un móvil; y un cuerpo 2D dormido se despierta cuando cambia su colisionador. Estas correcciones se probaron en el mismo móvil Android después de la versión y funcionan; aún no se han probado en un iPhone. También añade una lista de comprobación de versión con <code>cargo xtask release-check</code>, y convierte el registro de cambios en un archivo por versión.</p>
+        <p>La 0.5.3 es otro parche sin etapas propias, y no rompe ninguna API. Un dispositivo de GPU perdido se crea de nuevo y el juego sigue dibujando, donde la 0.5.1 dejaba de dibujar; un juego elige el tamaño de su HUD mientras se ejecuta, y la pantalla de opciones tiene un control deslizante para ese tamaño; un pulgar en un stick virtual ya no pulsa los botones por los que se desliza; la sala de Courtyard está pensada para un móvil, y su línea de ayuda nombra los controles del mando. <code>cargo xtask conventions</code> comprueba las convenciones del código en cada pull request, y <code>cargo xtask new-game</code> rechaza un nombre que el propio Rust usa. La sala en un móvil y la corrección táctil aún no se han probado en un móvil real.</p>
         <h2>Después — de la 0.6 a la 0.8</h2>
         <p>Planeado, no construido. Cada versión tiene su propia especificación, escrita tras ver cómo lo hacen Godot, Unity, Unreal y Bevy, y sus etapas empiezan cuando se acuerda.</p>
         <p><strong>La 0.6</strong> es limpieza, animación, el editor 3D y la interacción 2.5D: se quitan los nombres de la 0.4, que la 0.5 mantiene como alias obsoletos, y se revisa la API pública; cinemática inversa, ragdolls y eventos en los clips; ajuste a la rejilla en 3D, edición de prefabs 3D y miniaturas de recursos; clics sobre superficies 3D e interfaz en el mundo.</p>
@@ -95,7 +96,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.5.2 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.5.3 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>

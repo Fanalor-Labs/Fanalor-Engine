@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Roadmap — Fanalor Engine</title>
-  <meta name="description" content="Fanalor 0.5 adds 3D beside 2D in one engine, 0.5.1 pays its debt and 0.5.2 fixes what a phone found. Next: 0.6, 0.7 and 0.8.">
+  <meta name="description" content="Fanalor 0.5 adds 3D beside 2D in one engine, 0.5.1 pays its debt, 0.5.2 fixes what a phone found and 0.5.3 brings a lost GPU back. Next: 0.6, 0.7 and 0.8.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/roadmap.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Roadmap — Fanalor Engine">
-  <meta property="og:description" content="Fanalor 0.5 adds 3D beside 2D in one engine, 0.5.1 pays its debt and 0.5.2 fixes what a phone found. Next: 0.6, 0.7 and 0.8.">
+  <meta property="og:description" content="Fanalor 0.5 adds 3D beside 2D in one engine, 0.5.1 pays its debt, 0.5.2 fixes what a phone found and 0.5.3 brings a lost GPU back. Next: 0.6, 0.7 and 0.8.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/roadmap.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Roadmap — Fanalor Engine">
-  <meta name="twitter:description" content="Fanalor 0.5 adds 3D beside 2D in one engine, 0.5.1 pays its debt and 0.5.2 fixes what a phone found. Next: 0.6, 0.7 and 0.8.">
+  <meta name="twitter:description" content="Fanalor 0.5 adds 3D beside 2D in one engine, 0.5.1 pays its debt, 0.5.2 fixes what a phone found and 0.5.3 brings a lost GPU back. Next: 0.6, 0.7 and 0.8.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Where it stands</p>
         <h1>Roadmap</h1>
-        <p class="lede">Version 0.5.2 is the current release: 2D and 3D side by side in one engine, with 0.5’s debt paid and what a first phone test found fixed. 0.6, 0.7 and 0.8 come next.</p>
+        <p class="lede">Version 0.5.3 is the current release: 2D and 3D side by side in one engine, with 0.5’s debt paid, what a first phone test found fixed, and a lost GPU brought back. 0.6, 0.7 and 0.8 come next.</p>
       </div>
     </section>
     <article class="section prose">
@@ -84,6 +84,7 @@
         <p>Stage 163 is the release itself: the guide’s chapters for 0.5, the changelog with a guide to migrating from 0.4, and the design documents saying what was built.</p>
         <p>0.5.1 holds stages 164 through 172 and pays the debt 0.5 left, with no new subsystem. CI’s software GPU is trusted again, and a failed GPU test leaves its evidence. A lost GPU device stops the drawing and says so instead of crashing. A headless server builds a model’s mesh colliders. The editor’s game view is the playing game’s screen, with its cursor and a HUD that answers. Touch zones and a finger’s drag let both <code>cargo xtask new-game</code> templates and Courtyard play by touch (since tried on an Android phone in Courtyard, not yet in the templates or on an iPhone), and the templates jump. <code>cargo xtask new-game</code> refuses a name the workspace already uses. Stage 172 played everything together before the release.</p>
         <p>0.5.2 is a patch with no stage of its own: it fixes what the engine’s first test on a real Android phone found. The site’s game boxes fit a phone, with a Fullscreen button that holds it sideways; the UI shrinks on a small screen; two 2D solids a hair apart touch, so Breakout’s bricks break when the ball hits them; Courtyard’s footsteps are heard on a phone; and a sleeping 2D body wakes when its collider changes. These fixes were tried on the same Android phone after the release and work; an iPhone is not yet tried. It also adds a release checklist with <code>cargo xtask release-check</code>, and makes the changelog a file per release.</p>
+        <p>0.5.3 is another patch with no stage of its own, and breaks no API. A lost GPU device is made again and the game draws on, where 0.5.1 stopped drawing; a game sets the size of its HUD while it runs, and the options screen has a HUD size slider; a thumb on a virtual stick no longer presses the buttons it slides over; Courtyard’s lobby is laid out for a phone, and its help line names a pad’s controls. <code>cargo xtask conventions</code> checks the code’s conventions on every pull request, and <code>cargo xtask new-game</code> refuses a name Rust itself takes. The lobby on a phone and the touch fix are not yet tried on a real phone.</p>
         <h2>Next — 0.6 to 0.8</h2>
         <p>Planned, not built. Each release gets a spec of its own, after a look at how Godot, Unity, Unreal and Bevy do the same, and the stages start once it is agreed.</p>
         <p><strong>0.6</strong> is cleanup, animation, the 3D editor and 2.5D interaction: the names 0.4 used, kept as deprecated aliases through 0.5, are removed and the public API reviewed; inverse kinematics, ragdolls and events on clips; 3D snapping, editing 3D prefabs and asset thumbnails; clicks on 3D surfaces and UI in the world.</p>
@@ -95,7 +96,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.5.2 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.5.3 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
