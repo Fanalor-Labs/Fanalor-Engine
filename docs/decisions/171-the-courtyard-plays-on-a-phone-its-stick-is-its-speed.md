@@ -59,7 +59,8 @@ on a touch's down, which a browser does not allow (below).
   look   Tap low right: tag") from a frame in which a finger went down,
   and the keys' again from a frame in which a key, a pad button or a
   stick past half way went down (`Input::pressed_binding`'s key, and
-  the pads' own reads). A frame that asks for nothing touches nothing,
+  the pads' own reads) — since 2026-12-14 a pad's own line from the
+  pad's (below). A frame that asks for nothing touches nothing,
   so the line is kept — and the first frame, untouched, is the reference
   picture's. A frame with a finger and a key is the finger's.
   - **The touch line moves off the thumbs.** The keys' line runs along
@@ -82,8 +83,112 @@ on a touch's down, which a browser does not allow (below).
     touch (`platform_impl/windows/event_loop.rs`). The web backend does
     not (pointer events of type touch become `Touch`, nothing else:
     `platform_impl/web/web_sys/pointer.rs`), nor do Android and iOS.
-  - **A pad brings back the keys' line**: there is no pad line, and the
-    keys' is what a pad player saw before.
+  - **A pad has its own line** (*2026-12-14*, 0.5.3; it brought back
+    the keys' line until then): `controls::PAD`, "Left stick walk   Left
+    trigger run   Right stick look   Right trigger tag", named from the
+    map's pad bindings (the West face button also tags; the line leaves
+    it out as the keys' line leaves out the arrows), from a frame in
+    which a pad button or a stick past half way went down; a key brings
+    back the keys' line, a finger the touch line. A key and a pad in one
+    frame are the keys' (`Input::pressed_binding` reads a key first); a
+    finger still wins over both. It sits **in the keys' place,
+    unwrapped**, not in the touch line's box: a pad player's thumbs are on the pad, so
+    nothing covers the bottom-left, and a player moving between the
+    keyboard and a pad reads the new words where the old ones were —
+    CommonUI swaps a prompt's glyphs in the same widget. It is no wider
+    than the keys' line (498.9 points to 520.5, measured with the face),
+    so it fits wherever that one does. It does not wrap: a UI text hangs
+    from its box's top, so a second line in the bottom-left box would run
+    below the screen's foot, and growing the box upward would lift the
+    single line off its place on every wide screen. A portrait phone with
+    a pad runs it past the edge, as it does the keys' line.
+
+- **The lobby screen is laid out for a phone** (*2026-12-14*, 0.5.3).
+  The courtyard's copy of the engine's prefab
+  (`assets/prefabs/lobby.prefab.ron`) was a 520 × 620-point column of
+  34-point controls: on a phone held sideways (844 × 390 CSS pixels,
+  laid out on 1168.6 × 540 points, 0.722 CSS pixels a point, d155) its
+  top and foot ran off the screen and each control was 24.6 CSS pixels
+  tall; even a 1200 × 600 window cut 10 points off either end. Now:
+  - **A 524-point square**, centred. `UiScaling`'s default lays a
+    screen's shorter side out on 540 points whenever that side is under
+    540 (and over the floor), and on more when it is not, so the square
+    fits a phone held either way and any window from 540 up, with no
+    code: the engine's rule does the fitting, the prefab only keeps
+    inside it. Portrait (390 × 844) is the same 540 points across.
+  - **Every control a finger presses is 72 points tall**: 52.0 CSS
+    pixels on a 390-pixel-tall phone and 48.0 on a 360 (an Android phone
+    held sideways) — Material's 48 dp and Apple's 44 pt both there, a
+    CSS pixel being a dp and a point. Under Safari's bars, about 340 CSS
+    pixels tall in landscape, it is 45: past Apple's 44 pt, short of
+    Material's 48 dp (an Android browser's bars leave more).
+  - **One column the arrows can walk.** The menu runs Name, Address,
+    Join by address, the server list (one 72-point row in view, the rest
+    scrolled, which the focus does as it moves), and Host and Find on
+    LAN side by side at its foot; the room the players, Ready and Start
+    side by side, Leave. The navigation scores a control by how far
+    ahead it is plus twice how far aside (`focus::next`, Godot's rule),
+    so a pair side by side between two whole-width rows is passed over:
+    from a whole-width control the next whole-width one wins over either
+    half of a pair just below it. A pair at the column's foot (or between
+    rows that are not controls, as in the room) is only ever the next
+    thing that way. In a browser, where Host and Find are off, Name,
+    Address and Join are one column: Join is reached from the address by
+    Down, as Enter in the address already joins. (Address and Join side
+    by side, the first try, left Join unreachable there: a focused text
+    field keeps Left and Right for its caret.)
+  - **Rows say the longest the engine writes.** A server's row is two
+    lines — the name ("<name>'s game", the name field holding 16
+    characters) above the screen's words ("16/16 · playing · another
+    version") — and a player's the same in a 58-point row ("you · host ·
+    not ready"): side by side at 18 points, a server's longest words
+    ran past their column over the name, as they do in the engine's
+    prefab. Four player rows, the courtyard's most, show whole.
+  - **Text sits in the middle.** Labels are centred: a UI text hangs from
+    its box's top, so a label's box is one line tall about the control's
+    middle. A text field draws its text from its own box's top-left, so
+    each field sits inset in a slot (12 points in, one line tall about
+    the middle) with its background a child, `Name box` /
+    `Address box`, filling the slot under it: a press on a child picks
+    as the control above it (`control_owning`), so the whole slot is the
+    field's to a finger, and the field's text is drawn over its box
+    (`sort_order` 101 to the box's 100). Texts are 18 to 28 points, 13
+    to 20 CSS pixels on the phone.
+  - **The text fields cannot be typed in on a phone's browser.** winit
+    0.30's web backend does nothing on `set_ime_allowed` (its
+    `platform_impl/web/window.rs`), and a canvas raises no soft keyboard,
+    so a finger focuses the name or the address and no keyboard comes.
+    Typing there is engine work bigger than this item: a hidden `<input>`
+    (or `contenteditable`) the web player focuses while a field has the
+    focus, inside the tap's own handler (iOS shows a keyboard only for a
+    focus inside a user gesture), its `input` and composition events fed
+    to `Input::typing`, its caret and value kept in step with the
+    field's, and the page kept from scrolling to it — what eframe's web
+    backend does with its hidden text agent. Until then a phone joins by
+    `?join=ws://HOST:7778`, which opens the screen on the room, and
+    presses Ready there; on the hosted pages there is no server to join.
+  - **Not by game code.** The tick is not handed the frame's points
+    (d159's Not yet), so a layout switched by orientation would be the
+    game's pixel arithmetic on `Input::screen`; the square needs none.
+    Below the floor — a shorter side under 270 CSS pixels, such as a 16:9
+    box letterboxed in a portrait phone — the points stop shrinking and
+    the square overflows; the courtyard's web page fills the screen.
+  - The engine's own `assets/prefabs/lobby.prefab.ron` (what
+    `cargo xtask new-game` copies) and the arena's copy are unchanged:
+    the courtyard is the sample played on a phone.
+  - The panel is drawn over the HUD while it shows: on a phone held
+    sideways it covers the middle of the keys' line along the foot (a
+    1200 × 600 window, its last 2 points), never the minimap or the gem
+    count. The lobby is a screen the player is in, not a HUD beside play.
+
+  **What the engines do.** Unreal's default DPI rule scales the UI by
+  the viewport's shortest side — ours (d155), so a menu authored for
+  that side fits both orientations. Godot's containers and Unity's
+  layout groups place the controls; neither picks a size for a finger,
+  which Apple's HIG (44 × 44 pt) and Material (48 × 48 dp) do. Unity's
+  `TouchScreenKeyboard` and Godot's `DisplayServer.virtual_keyboard_show`
+  raise the platform's keyboard on a phone; on the web both export a
+  hidden input element for it — the work above.
 
 - **A touch starts the sound in a browser** (`fanalor-core`,
   `app/web.rs`; `fanalor-audio`, `Audio::is_running`). The web player
@@ -166,11 +271,43 @@ Rejected:
   link, the client agreeing within 0.05 m (0.0000) once it stops. Without
   the run on the stick it fails: at most 2 m/s.
 - `games/courtyard/src/controls/tests.rs`: a finger asks for the touch
-  line, a key, a pad button or a stick past half way for the keys', a
-  repeat, a click or the mouse's motion for nothing; a finger and a key
-  in one frame, the touch line; words, wrap and place follow and are
+  line, a key for the keys', a pad button (the left trigger too) or a
+  stick at 0.9 for the pad's, a stick at 0.4, a held or let-go button, a
+  repeat, a click or the mouse's motion for nothing; a key and a pad in
+  one frame, the keys'; a finger with both, the touch line; the pad's
+  line kept 60 frames, the touch line's after a finger, the pad's again
+  after a stick, the keys' after `W`; every control the pad line names
+  bound to it in the shipped map, its place the keys', unwrapped; words, wrap and place follow and are
   kept between; the touch line's box is under the gem count, above 216,
   16 short of the minimap; a scene without the line is left alone.
+- `games/courtyard/tests/lobby.rs` (*2026-12-14*), the lobby screen
+  headless on 844 × 390 and 390 × 844 CSS pixels at three device pixels
+  each, and 1200 × 600 at one: the phones laid out on 540 points across
+  their shorter side, 0.722 CSS pixels a point; **every control of the
+  menu and of the room 52.0 CSS pixels tall on either phone** (72 on the
+  desktop), a field counted with its background child, at least 48
+  either way, a server row too; the panel inside the screen, each
+  control inside the panel, no two overlapping; each button's label
+  inside it and its words, measured with the face, narrower than it; a
+  server row's name and words, and a player row's, at the longest the
+  engine writes, each inside its line and the lines apart; no text under
+  12 CSS pixels; four player rows laid out whole inside the list; the
+  scaling the app loads from the project, not the default. A finger near
+  the address box's corner, 2 CSS pixels in and outside the field's own
+  inset box, focuses it on either phone. The arrows: Down from Name
+  reaches Address, Join, then Host or Find, Right or Left the other, Up
+  Join and on to Name; with Host and Find off, as in a browser, Down
+  stops at Join and Up comes back to Name. Checked by mutation: with
+  the controls back at 34 points it fails at 24.6 CSS pixels; with
+  Address and Join side by side, the arrows' test fails, Down from the
+  address missing Join.
+- `games/courtyard/tests/pad_line.rs` (*2026-12-14*), the whole game on
+  1200 × 600: the keys' line on the first frame; a pad's South button
+  shows the pad's, kept 30 frames after it lets go; `W` the keys'; the
+  right stick at 0.8 the pad's again. Set in the line's own style the
+  pad's words are **498.9 points across, the keys' 520.5**, so the pad's
+  fits wherever the keys' does. Checked by mutation: a pad asking for
+  the keys' line fails the unit tests above.
 - `games/courtyard/tests/screenshot.rs`: the first frame still matches
   its lavapipe reference (0 pixels differ), the keys' line in it.
 - `crates/fanalor-core/tests/shipped_input_maps.rs` pins only 0.5.0's
@@ -216,6 +353,13 @@ the hosted page; an iPhone not yet.
 7. Networked: a `courtyard-server` on the LAN and the phone at
    `?join=ws://HOST:7778`, beside a desktop player; walk, tag each
    other.
+8. *2026-12-14:* the lobby on the phone, from step 7's `?join=`: the
+   room whole in landscape and portrait, and turned between; Ready and
+   Start pressed by a thumb at once, the names readable; Leave, then the
+   menu whole too (its fields take a tap but no keyboard comes — known).
+9. *2026-12-14:* a pad (on a desktop, or paired to the phone): the
+   first stick push or button turns the help line to the pad's in the
+   bottom-left, a key turns it back, a touch to the touch line.
 
 ## Not yet
 
@@ -223,9 +367,11 @@ the hosted page; an iPhone not yet.
   button are where thumbs fall, named by the help line, not shown (the
   spec's non-goal, an engine on-screen control; the platformer draws its
   own outlines).
-- **No pad line** in the help: a pad player reads the keys'.
-- **The lobby screen** (`-- --lobby`, `?lobby`) is pressed by a finger as
-  a pointer, not laid out for a phone.
+- **The lobby's text fields on a phone's browser**: a tap focuses them
+  and no keyboard comes (above: a hidden input the web player would
+  focus). A phone joins by `?join=`.
+- *2026-12-14:* the pad line and the lobby laid out for a phone are in
+  (above, pinned by `controls/tests.rs` and `tests/lobby.rs`).
 - **Not tried on a real phone** (above). *2026-12-13:* tried on an
   Android phone in Brave after 0.5.2, on the hosted page; an iPhone not
   yet.
