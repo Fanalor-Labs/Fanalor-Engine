@@ -1,7 +1,8 @@
 //! The HUD's controls line, the screen-space text named [`CONTROLS`]: the
 //! keys' and the mouse's to begin with, the touch screen's from the first
-//! finger on it, and the keys' again from the next key or pad button — the
-//! line names what the player last played with (stage 171).
+//! finger on it, a pad's from the next pad button or stick, and the keys'
+//! again from the next key — the line names what the player last played
+//! with (stage 171).
 //!
 //! Not a mouse button: a mouse alone cannot walk, so a click is no sign
 //! the player left the touch screen, and a platform may click for a tap
@@ -9,9 +10,11 @@
 //! Windows backend passes on unasked). Not the mouse's motion either, for
 //! the same reason and because a nudged mouse is no choice.
 //!
-//! The keys' line sits where the scene puts it, along the bottom-left; the
-//! touch screen's goes up under the gem count, out from under the left
-//! thumb, and wraps beside the minimap on a narrow screen.
+//! The keys' line sits where the scene puts it, along the bottom-left, and
+//! so does the pad's, which is no wider: a pad player's thumbs are on the
+//! pad, not over that corner. The touch screen's goes up under the gem
+//! count, out from under the left thumb, and wraps beside the minimap on a
+//! narrow screen.
 
 use fanalor_core::{Binding, Input};
 use fanalor_ecs::World;
@@ -29,6 +32,12 @@ pub const KEYS: &str = "WASD walk   Shift run   E tag   click: mouse look   Esc:
 /// finger dragged on the right half; the tag button low in that half.
 pub const TOUCH: &str = "Left thumb: walk, push far to run   Drag right: look   Tap low right: tag";
 
+/// A pad's line, as `assets/default.input.ron` binds it: the left stick
+/// walks, the left trigger runs, the right stick looks, the right trigger
+/// tags (as does the West face button, which the line leaves out, as the
+/// keys' line leaves out the arrows).
+pub const PAD: &str = "Left stick walk   Left trigger run   Right stick look   Right trigger tag";
+
 /// The widest the touch line runs before it wraps, in points: the keys'
 /// line's own box, on a screen wide enough.
 const TOUCH_WIDTH: f32 = 720.0;
@@ -40,6 +49,8 @@ pub enum Line {
     Keys,
     /// A touch screen: [`TOUCH`], under the gem count.
     Touch,
+    /// A pad: [`PAD`], in the keys' place.
+    Pad,
 }
 
 impl Line {
@@ -48,17 +59,20 @@ impl Line {
         match self {
             Self::Keys => KEYS,
             Self::Touch => TOUCH,
+            Self::Pad => PAD,
         }
     }
 
     /// Where it sits. The keys' line along the bottom-left, 16 points in,
-    /// as the scene generator places it. The touch line from 16 points in
-    /// to 16 short of the minimap (200 points wide, 16 in from the
-    /// top-right), from under the gem count (34 points tall, 16 down) to
-    /// the minimap's foot — off the bottom corners the thumbs cover.
+    /// as the scene generator places it, and the pad's in the same place —
+    /// the words change where the player already reads them. The touch
+    /// line from 16 points in to 16 short of the minimap (200 points wide,
+    /// 16 in from the top-right), from under the gem count (34 points
+    /// tall, 16 down) to the minimap's foot — off the bottom corners the
+    /// thumbs cover.
     pub fn place(self) -> UiRect {
         match self {
-            Self::Keys => UiRect::pinned(
+            Self::Keys | Self::Pad => UiRect::pinned(
                 Vec2::new(0.0, 1.0),
                 Vec2::new(16.0, -16.0),
                 Vec2::new(720.0, 24.0),
@@ -73,36 +87,41 @@ impl Line {
         }
     }
 
-    /// Where it wraps: the keys' line never (the scene's), the touch line
-    /// at its box's width, at most [`TOUCH_WIDTH`].
+    /// Where it wraps: the keys' line never (the scene's), nor the pad's,
+    /// which is no wider; the touch line at its box's width, at most
+    /// [`TOUCH_WIDTH`]. (A wrapped line in the bottom-left box would hang
+    /// its second line below the screen's foot: a UI text runs down from
+    /// its box's top.)
     pub fn max_width(self) -> Option<f32> {
         match self {
-            Self::Keys => None,
+            Self::Keys | Self::Pad => None,
             Self::Touch => Some(TOUCH_WIDTH),
         }
     }
 }
 
 /// The line `input` asks for this frame: [`Line::Touch`] if a finger went
-/// down in it, else [`Line::Keys`] if a key, a pad button or a stick past
-/// half way did; `None` if nothing did, the line kept. A frame with both
-/// is the finger's: the line follows the screen being touched.
+/// down in it, else [`Line::Keys`] if a key did, else [`Line::Pad`] if a
+/// pad button or a stick past half way did; `None` if nothing did, the
+/// line kept. A frame with a finger is the finger's, whatever else went
+/// down: the line follows the screen being touched. A key and a pad in
+/// one frame are the keys'.
 pub fn asked(input: &Input) -> Option<Line> {
     if input.touches().iter().any(|touch| touch.began) {
         return Some(Line::Touch);
     }
+    if matches!(input.pressed_binding(), Some(Binding::Key(_))) {
+        return Some(Line::Keys);
+    }
     let pads = input.pads();
-    let keys = matches!(input.pressed_binding(), Some(Binding::Key(_)))
-        || pads.pressed_button().is_some()
-        || pads.pushed_axis().is_some();
-    keys.then_some(Line::Keys)
+    (pads.pressed_button().is_some() || pads.pushed_axis().is_some()).then_some(Line::Pad)
 }
 
 /// Shows the line `input` asks for ([`asked`]) in the [`CONTROLS`] text,
 /// if the scene has one: its words, its wrap and, if the text has a
 /// `UiRect`, its place. A frame that asks for none, or for the line
 /// already shown, touches nothing — so the scene's own line stands until
-/// the first finger.
+/// the first finger or pad.
 pub fn show(world: &mut World, input: &Input) {
     let Some(line) = asked(input) else {
         return;
