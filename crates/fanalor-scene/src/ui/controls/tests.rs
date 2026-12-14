@@ -280,5 +280,6 @@ fn a_button_without_frames_leaves_the_frame_alone() {
     assert_eq!(world.get::<Sprite2D>(ok).expect("a sprite").frame, 3);
 }
 
+mod hit;
 mod popups;
 mod widgets;

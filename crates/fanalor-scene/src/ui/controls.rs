@@ -3,6 +3,7 @@
 
 mod drag;
 mod focus;
+mod hit;
 mod list;
 mod navigate;
 mod reads;
@@ -204,13 +205,10 @@ impl UiControls {
         fonts: Option<&Fonts>,
         input: &UiInput,
     ) {
-        let usable = |world: &World, e: Entity| focus::usable(world, layout, e);
         let pointer = input.pointer;
         self.hovered = pointer
             .position
-            .and_then(|at| super::element_at(world, layout, at))
-            .and_then(|hit| focus::control_owning(world, hit))
-            .filter(|&e| usable(world, e));
+            .and_then(|at| hit::control_at(world, layout, at));
         if pointer.went_down {
             self.pressed = self.hovered;
             if self.hovered.is_some() {
