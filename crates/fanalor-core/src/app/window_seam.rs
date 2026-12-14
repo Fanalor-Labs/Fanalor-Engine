@@ -85,6 +85,14 @@ impl WindowSeam for WinitWindow<'_> {
                 None => (Some(Winit::Borderless(None)), Fullscreen::Borderless),
             },
         };
+        // Windowed already is nothing to do. winit's web backend leaves
+        // fullscreen by `document.exitFullscreen()` whatever the page is,
+        // and a browser rejects that promise when nothing is fullscreen —
+        // an uncaught error on the page, as a kept `Settings` applied at
+        // start asks for windowed (docs/api-notes/winit.md).
+        if asked.is_none() && self.window.fullscreen().is_none() {
+            return granted;
+        }
         self.window.set_fullscreen(asked);
         granted
     }
