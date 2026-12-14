@@ -207,6 +207,95 @@ Rejected:
   −1.0. `crates/xtask/src/new_game/tests/three_d.rs` keeps the 3D
   template's map the engine's plus looks.
 
+## The UI pointer is a finger no zone has (*2026-12-14*, 0.5.3)
+
+Closes this stage's "Not yet": the UI pointer followed the finger with
+the lowest id wherever it went down, so a thumb on a stick slid onto
+the pause button pressed it, and a stick's finger hovered every button
+it crossed.
+
+- **A finger is the UI's or a zone's, for its life, decided where it
+  went down** (`input/touch/pointer.rs`). Before `Input::update_actions`
+  gives the frame's new fingers their owners, the App asks the controls
+  about each (`app/ui_touch.rs`, `UiControls::takes_press_at`, on the
+  frame's HUD screen as the controls lay it out): **one down on a usable
+  control** — a button (toggle, tab, dropdown), a slider, a text field,
+  a label or handle inside one — **or anywhere while a dropdown's list is
+  open** is the UI's, and is given no bound zone, whatever is under it.
+  One down in a bound zone and on no control is that zone's, and never
+  hovers, presses or lets go of a control, wherever it slides. One down
+  in neither is the UI's, as every finger was before, so a tap on a
+  menu's background still ends typing in a text field.
+- **The pointer is the first finger down that no bound zone has**, still
+  on the screen this frame (a lift in it included, so it is seen):
+  earliest down, not lowest id — an id a platform reuses lower must not
+  take the pointer from a finger mid-press. With fingers down and all of
+  them a zone's the pointer is on no point and has no edges; the mouse
+  is not read while a finger is down, as before (some platforms also
+  report a touch as a mouse). The UI's pointer is still one finger: a
+  second finger on a button while a first (no zone's) is down is not
+  seen until the first lifts.
+- **Kept with the owner**: the screen resized or turned, or the map
+  swapped for one with no zones, leave a zone's finger a zone's until it
+  lifts (as 170a keeps its owner); a cancelled finger is a lift, a
+  zone's presses nothing, the pointer's is a release as before. A finger
+  a tool drives (`Touches::place`) is its zone's, so a held touch action
+  no longer hovers the UI. While the controls do not run (the editor
+  authoring its HUD, a screen of no area) they take no finger. Native
+  and web share the path (`App::advance`); the editor's game view reads
+  touch as it did (167's "Not yet").
+- **What a raw read sees is unchanged**: a zone the map does not bind —
+  `was_binding_pressed(Touch(Anywhere, Hold))` for "tap to start" — sees
+  every finger that went down in it, the UI's included.
+
+**What the engines do.** Unity's on-screen controls are UI elements, and
+the `EventSystem` raycasts the UI top first; a game keeps a finger on a
+button out of its world with `IsPointerOverGameObject(fingerId)`.
+Unreal's virtual joystick is a Slate widget in the viewport's overlay:
+a UMG widget above it takes the hit test first, and the joystick
+captures only a touch that lands on one of its controls. Bevy's picking
+orders UI hits above the world's, and a UI node blocks what is under it
+(`should_block_lower`). Godot's `emulate_mouse_from_touch` makes only
+the first touch a mouse for `Control`s — our old rule — and a
+`TouchScreenButton` reads raw touches beside it, so the two are kept
+apart by hand. Ours is the first three: the UI is on top and is hit
+first, at the press; then 170a's capture for the finger's life. Only a
+*control* takes a finger, as Godot's labels ignore the mouse and Bevy's
+`Pickable` is per node: a HUD's whole-screen root or a score label must
+not swallow the stick under it.
+
+Rejected:
+
+- **Any UI element takes the finger**: a full-screen container or a
+  panel behind the HUD would take every stick.
+- **Zones first** (a control under a zone pressed only by a finger down
+  in no zone): a map binding `Touch(Anywhere, …)` could press no menu.
+- **The pointer re-chosen as a finger slides** (a stick's finger that
+  reaches a button presses it): 170a's reason, a finger changing hands
+  mid-gesture.
+- **One pointer per finger** (Unity's): the controls keep one hover and
+  one press; two fingers on two buttons at once is not this fix.
+
+**Pinned by**: `input/touch/pointer.rs` (a stick's finger is no pointer
+and the next one is; the first down stays the pointer over ids 7 then
+3; a finger the UI took reads 0 on the stick slid 100 px left, is the
+pointer, and a raw `Touch(Anywhere, Hold)` still sees it);
+`ui/controls/tests/hit.rs` (scene: a button and its label take a press,
+a point beside does not; a whole-screen panel and a disabled button do
+not; an open list takes a press anywhere, closed it does not);
+`app/ui_input/touch_tests.rs`, whole frames at 1280 × 720 with a stick
+on the left half: **a stick's finger slid onto a button and lifted —
+ended or cancelled — clicks 0 and hovers 0 frames**; **a second finger
+taps a button while the stick steers: 1 click, and the stick's finger
+then slid onto the other button and lifted adds none** (hovered 2
+frames, the tap's); a finger down in no zone clicks 1, and with a map
+of no touch both buttons 1 each; **a finger down on a button inside the
+stick's half, slid 80 px (past the 60 px radius), steers 0, does not
+press a bound `Touch(Anywhere, Hold)`, and clicks 1**, while one down
+beside it steers 1.0; a stick's finger through a turn to portrait and a
+map with no zones clicks 0, the next finger 1; the pointer lifting with
+the stick held leaves the stick pressing nothing.
+
 ## Not yet
 
 - **No map ships a drag or an area**: 170b gives the 3D template its
@@ -216,8 +305,6 @@ Rejected:
   pixels (167's "Not yet"); its zones divide the view's screen.
 - **No on-screen drawing of zones**: a game draws its own hints, as the
   platformer does (the spec's non-goal, an engine on-screen control).
-- **The UI pointer** still follows the first finger by id wherever it
-  went down; a finger on a stick can press a button under it.
 - **`MouseAxis` keeps its name** for the drag's axis; a neutral name with
   a deprecated alias would churn every look map's code for no change in
   any file.

@@ -95,9 +95,10 @@ likely to meet.
   calls a listen server's own player "the server", seen again in stage
   172's logs; a peer's name is a number, not its lobby name.
 - **Touch** (decisions 170a, 170b, 171): no on-screen drawing of touch
-  controls (an engine control component was 0.5.1's non-goal); the UI
-  pointer follows the first finger wherever it went down, so a finger on
-  a stick can press a button under it; the courtyard's lobby screen is
+  controls (an engine control component was 0.5.1's non-goal); the UI's
+  pointer is one finger, so two buttons are not pressed at once (a
+  zone's finger is never the pointer since 0.5.3); the courtyard's lobby
+  screen is
   not laid out for a phone and its help has no pad line; the 2D
   template's camera does not follow and its floor ends; no short hop,
   buffered jump or coyote time.
