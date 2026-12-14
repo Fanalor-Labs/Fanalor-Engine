@@ -52,6 +52,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 170b (0.5.1) | The `--3d` template on a phone, and a jump ("Mouse look") | [The templates play on a phone and jump off the floor](170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md) |
 | 171 (0.5.1) | The courtyard on a phone ("The sample") | [The courtyard plays on a phone: its stick is its speed](171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md) |
 | 172 (0.5.1) | Everything in 0.5.1, played together | [The 0.5.1 stages played together](172-the-0-5-1-stages-played-together.md) |
+| 174 (0.6) | A model's collision meshes by name; the courtyard's level by them ("Models: glTF", "The sample") | [A model's collision meshes are named `-col` and `UCX_`](174-a-models-collision-meshes-are-named-col-and-ucx.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -547,7 +548,12 @@ path, through a palette of 256 joints*. **Built (stage 166, 0.5.1)**
 for a world with no device — its meshes and materials load, only for
 the models mesh colliders name, its images wait for a renderer and leave
 the meshes alone when one arrives — see *A model loads without a device;
-its images wait for one*.
+its images wait for one*. **Built (stage 174, 0.6)** for colliders by
+node name — Godot's `-col`/`-convcol`/`-colonly`/`-convcolonly` in any
+case, Unreal's `UCX_`/`UBX_`/`USP_`/`UCP_` in capitals, the fitted
+shapes sized from the `POSITION` accessors' declared bounds, the
+collision-only nodes never drawn, `collision_names: false` to read none —
+see *A model's collision meshes are named `-col` and `UCX_`*.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -579,8 +585,9 @@ its images wait for one*.
   instance root and the record, which are UUID v7 carrying the root's
   timestamp, so they sort among their instance as every derived id does.
 - **Import settings beside the file**: `crate.glb.import.ron` (scale,
-  colliders to generate — convex hulls or a static mesh —, material
-  overrides by name), Godot's `.import` files. Missing means defaults.
+  colliders to generate — convex hulls or a static mesh —, whether node
+  names make colliders, material overrides by name), Godot's `.import`
+  files. Missing means defaults.
   Saving them re-imports the model and re-syncs every instance, as a
   prefab's save does.
 - **Untrusted input.** A buffer URI may name only a file under the asset
@@ -990,6 +997,13 @@ rig's look actions) and tags by a button inside it, which owns its
 finger; the HUD's controls line names the touch screen from the first
 finger and the keys again from the next key. A client's finger becomes
 the same `Steer` a key does.
+
+**Built (stage 174, 0.6)**, decision 174: the level collides by its own
+node names — the paving and the garden `-col` triangles, each wall,
+tower floor and wall, flight (turned by its node) and the TV's body a
+`UBX_` box, the basin a `UCX_Basin` hull — and the scene places no level
+collider of its own; a dedicated server loads the level's meshes for
+them (stage 166).
 
 ## WebGL2 is the floor
 

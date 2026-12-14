@@ -186,6 +186,7 @@ missing file means every default, and a default is not written:
         "Wood": "materials/oak.material.ron",
     },
     colliders: Convex,
+    collision_names: false,
     looping: ["Walk"],
 )
 ```
@@ -200,10 +201,45 @@ missing file means every default, and a default is not written:
   `Mesh` (the triangles, for level geometry): a `Collider3D` beside each
   of the model's meshes, naming it. With no body the model is static
   geometry; a `RigidBody3D` on an instance's root makes it one moving
-  compound of `Convex` hulls (chapter 4, "Models with colliders").
+  compound of `Convex` hulls (chapter 4, "Models with colliders"). It
+  applies to every node not named for collision (below).
+- **`collision_names`**: true, the default, reads a node's name for
+  its collider (below); `false` reads every name as a plain node, drawn.
 - **`looping`**: the animations that start over at their end, by name —
   or `Animation1` for one the file left unnamed. The others play once
   and hold their last pose.
+
+### Colliders by name
+
+Name a node in your modelling tool and it makes its own collider, as
+Godot's and Unreal's importers read names. Godot's suffixes, in any case,
+after `-`, `_` or `$`:
+
+| Node name | Drawn | Collides as |
+| --- | --- | --- |
+| `Wall-col` | yes | its triangles |
+| `Rock-convcol` | yes | the hull round it |
+| `Floor-colonly` | no | its triangles |
+| `Hull-convcolonly` | no | its hull |
+
+Unreal's prefixes, in capitals (`ubx_Box` is a plain node), name a node
+that is never drawn:
+
+| Node name | Collides as |
+| --- | --- |
+| `UCX_Crate_01` | its hull |
+| `UBX_Crate_01` | a box round its mesh, centred on it |
+| `USP_Ball` | a sphere round its mesh |
+| `UCP_Pole` | a capsule standing along y; one lying along x or z is its hull, said in the log |
+
+The entity is named without the suffix or prefix (`Wall`, `Crate_01`),
+and a collision node stays where the file has it: a `UCX_Crate_01` beside
+`Crate` collides beside it, and under the instance's `RigidBody3D` it is
+part of the body's compound. A triangle collider is for level geometry —
+floors, walls — and refused on a moving body; a hull or a shape can move.
+The courtyard's level collides this way: its paving and garden are
+`-col`, its walls, tower and flights `UBX_` boxes, its basin a
+`UCX_Basin` hull.
 
 Select an instance's root and the inspector shows them: edit, then
 **Save import settings** — the file is written and every instance of the
@@ -321,6 +357,9 @@ loaded again.
 
 - A variant of a model, replacing a material that has no name, per-node
   import options.
+- Godot's other suffixes (`-rigid`, `-navmesh`, `-noimp`, …), Unreal's
+  legacy `MCDCX_`, a `-convcolonly` decomposed into several hulls, and
+  colliders from glTF's physics extensions (`OMI_physics_shape`).
 - Loading a large model without a hitch: its first load is parsed on the
   frame it is first drawn (thumbnails: two a frame).
 - Telling same-named siblings apart when they are reordered; undoing a
