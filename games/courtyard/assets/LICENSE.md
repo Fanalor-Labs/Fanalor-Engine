@@ -25,7 +25,7 @@ sine and WAV writer.
 | `sounds/fountain.wav` | a 2 s seamless fountain loop | synthesized by the generator (`sounds.rs`) | CC0 |
 | `scenes/main.ron` | the courtyard scene | generator (`scene.rs`) | CC0 |
 | `prefabs/player.prefab.ron` | a player, spawned per peer | generator (`scene.rs`, cut out of the scene) | CC0 |
-| `prefabs/lobby.prefab.ron` | the lobby screen | the engine's `assets/prefabs/lobby.prefab.ron`, as arena ships it | CC0 |
+| `prefabs/lobby.prefab.ron` | the lobby screen | the engine's `assets/prefabs/lobby.prefab.ron`, as arena ships it, laid out for a phone (decision 171) | CC0 |
 | `animations/character.animator.ron` | idle / walk / run blend tree | hand-written | CC0 |
 | `materials/*.material.ron` | gem and TV screen materials | hand-written | CC0 |
 | `textures/*.rendertexture.ron` | minimap and TV render targets | hand-written | CC0 |

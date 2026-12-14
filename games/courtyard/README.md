@@ -36,8 +36,12 @@ What shows what:
   bottom-left corner walks — the further, the faster, a full push runs —
   a finger dragged on the right half looks, and a button low in that
   half (75–95 % across, 55–90 % down) tags without looking. The HUD's
-  controls line names the touch screen from the first finger, and the
-  keys again from the next key (`src/controls.rs`).
+  controls line names the touch screen from the first finger, a pad from
+  the next pad button or stick, and the keys again from the next key
+  (`src/controls.rs`). The lobby screen (`prefabs/lobby.prefab.ron`) is a
+  square that fits a phone held either way, its buttons a finger's size;
+  a phone's browser raises no keyboard for its fields, so a phone joins
+  with `?join=ws://HOST:7778` and readies up in the room.
 - **The character** plays idle, walk and run through a `Blend1D` tree on
   its speed (`animations/character.animator.ron`, `src/animate.rs`).
 - **Gems** are sensors: a touch is a `CollisionEvent3D` (`src/gems.rs`).
