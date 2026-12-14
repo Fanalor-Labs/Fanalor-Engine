@@ -21,9 +21,12 @@ A name the workspace already uses is refused before anything is written —
 a package (`fanalor-core`), a library or a binary (`xtask`,
 `courtyard-server`), a dependency every game gets (`log`, `serde`) or any
 package in `Cargo.lock` (`glam`) — as are the names cargo forbids a binary
-(`deps`, `build`, `examples`, `incremental`) and Windows a folder (`con`,
-`nul`, `com1`, …): a game of such a name would break or confuse the
-workspace's build. The error says what uses it.
+(`deps`, `build`, `examples`, `incremental`), Windows a folder (`con`,
+`nul`, `com1`, …) and Rust a crate its code names — a keyword (`fn`,
+`self`, `gen`) or a crate of the built-in library (`std`, `core`,
+`test`): a game of such a name would break or confuse the workspace's
+build, or not build itself. The error says what uses it. A name that
+only contains one is fine: `fn2`, `my-std`, `test-game`.
 
 ## The game
 
