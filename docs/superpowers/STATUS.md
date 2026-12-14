@@ -71,16 +71,14 @@ d159 chose for a patch.
 
 ## Next: 0.6
 
-Specified, not started: `docs/superpowers/specs/0.6-animation-and-interaction.md`
-— stages 173a–184 (15 sessions, against the plan's 11 with the dogfood:
-the API policy, ragdolls and world-space UI are two sessions each, and
-a world drawn on its own — for in-context prefab editing and prefab
-thumbnails — is a stage), written after a look at Godot, Unity, Unreal
-and Bevy and revised after a cold review. It is shown to the user
-before 173a starts; its "To decide with the user" holds 17 choices, the
-three open questions below among them and a cut back to 12 sessions,
-each with a recommendation. The plan agreed (below) gives its scope;
-0.5.1's spec put two more items there, both in it (173a, 174):
+Approved by the user on 2026-12-14, every recommendation taken, nothing
+cut: `docs/superpowers/specs/0.6-animation-and-interaction.md` — stages
+173a–184, 15 sessions (the plan's 11 with the dogfood, plus the API
+policy, a second ragdoll and world-UI session each, and a world drawn on
+its own for in-context prefab editing and prefab thumbnails). Its
+"Decided with the user (2026-12-14)" records 17 choices. **173a is
+next.** The plan agreed (below) gives its scope; 0.5.1's spec put two
+more items there, both in it (173a, 174):
 
 - **The courtyard's level as mesh colliders**, with a collision-mesh
   naming convention (`-col`, `UCX_`). Stage 172 tried it: a copy of the
@@ -155,24 +153,16 @@ likely to meet.
 
 ## Open questions for the user
 
-- **The benchmarks' sensitivity to code layout.** A move-only change can
-  cross a benchmark's threshold (stage 160's `encode-diff-postcard`,
-  d157's `lag/record` split). Either build the benchmarks with
-  `codegen-units = 1` (with thin LTO, as d150 measured: it took the
-  postcard benchmark's layout effect out and made the suite 4 % faster,
-  for a clean bench build of 606 s against 471 and a relink of 67–103 s
-  against 2–8) — recommended — or keep the default profile and set each threshold from
-  the runners' own noise (`fanalor-bench noise` over CI's artifacts),
-  wider where layout moves it.
-- **An on-screen touch control** (a stick and buttons the engine draws):
-  0.6, later, or left to games as the platformer does?
-- **Breaking changes in a patch release.** 0.5.1 and 0.5.2 changed
-  public APIs under a patch number (each **Breaking** entry in their
-  changelogs); 0.5.3 kept to semver, every change additive (d158, d159),
-  but by its pull requests' choice, not a recorded rule. Keep 0.6.x
-  patches API-compatible (new fields behind `#[non_exhaustive]` or a
-  constructor, a second file as `UiSettings`) and leave breaking changes
-  for 0.7, or accept them in patches as 0.5.1 and 0.5.2 did?
+Answered on 2026-12-14 with the 0.6 spec's approval (its "Decided with
+the user", items 1–3):
+
+- **The benchmarks' sensitivity to code layout** — answered: the
+  benchmarks build with `codegen-units = 1` and thin LTO (stage 173b).
+- **An on-screen touch control** — answered: not in 0.6; games draw
+  their own, an engine one goes with d159's panel for any screen.
+- **Breaking changes in a patch release** — answered: from 0.6.0, 0.6.x
+  patches keep the API (`#[non_exhaustive]`, constructors,
+  `cargo semver-checks` in 173b); breaking changes wait for 0.7.
 
 ## After 0.5.1: the plan the user agreed
 
