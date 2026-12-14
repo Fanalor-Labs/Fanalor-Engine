@@ -221,20 +221,35 @@ it crossed.
   frame's HUD screen as the controls lay it out): **one down on a usable
   control** — a button (toggle, tab, dropdown), a slider, a text field,
   a label or handle inside one — **or anywhere while a dropdown's list is
-  open** is the UI's, and is given no bound zone, whatever is under it.
-  One down in a bound zone and on no control is that zone's, and never
-  hovers, presses or lets go of a control, wherever it slides. One down
-  in neither is the UI's, as every finger was before, so a tap on a
-  menu's background still ends typing in a text field.
+  open or a text field is typed in** is the UI's, and is given no bound
+  zone, whatever is under it: a tap off the list closes it, a tap off
+  the field ends the typing (a lobby's name field over the stick's half
+  on a phone), and a player typing is not steering. The open list and
+  the typed-in field count only while alive and usable (laid out, not
+  hidden), as the controls' update keeps them, so a dropdown hidden with
+  its list open takes no stick's finger. Each finger is asked once where
+  it sits in the list, not by id: Android reuses id 0, and a tap lifted
+  and a thumb put down in one frame are two fingers. One down in a bound
+  zone and on no control is that zone's, and never hovers, presses or
+  lets go of a control, wherever it slides. One down in neither is the
+  UI's, as every finger was before.
 - **The pointer is the first finger down that no bound zone has**, still
   on the screen this frame (a lift in it included, so it is seen):
   earliest down, not lowest id — an id a platform reuses lower must not
-  take the pointer from a finger mid-press. With fingers down and all of
-  them a zone's the pointer is on no point and has no edges; the mouse
-  is not read while a finger is down, as before (some platforms also
-  report a touch as a mouse). The UI's pointer is still one finger: a
-  second finger on a button while a first (no zone's) is down is not
-  seen until the first lifts.
+  take the pointer from a finger mid-press. In the frame it goes down
+  the pointer is read where it went down, where the UI was asked about
+  it, so a finger on a button's edge that slides off within that frame
+  presses the button rather than being neither the button's nor the
+  zone's. With fingers down and all of them a zone's the pointer is on
+  no point and has no edges. **The mouse is not read while any finger is
+  down**, as before: winit 0.30's Windows backend sends a left button's
+  press for every `WM_LBUTTONDOWN`, promoted from a touch or not (171's
+  note on the courtyard's controls line), so reading the mouse while a
+  zone's finger is down would let a thumb on the stick click through the
+  emulated mouse. The UI's pointer is still one finger: a second finger
+  that goes down on a button while a first (no zone's) is down is
+  dropped — when the first lifts it becomes the pointer already down, so
+  it hovers but presses nothing (behaviour from before, kept).
 - **Kept with the owner**: the screen resized or turned, or the map
   swapped for one with no zones, leave a zone's finger a zone's until it
   lifts (as 170a keeps its owner); a cancelled finger is a lift, a
@@ -279,10 +294,14 @@ Rejected:
 **Pinned by**: `input/touch/pointer.rs` (a stick's finger is no pointer
 and the next one is; the first down stays the pointer over ids 7 then
 3; a finger the UI took reads 0 on the stick slid 100 px left, is the
-pointer, and a raw `Touch(Anywhere, Hold)` still sees it);
+pointer, and a raw `Touch(Anywhere, Hold)` still sees it; id 0 tapped,
+lifted and put down on the stick in one frame is asked about twice and
+marks only the tap, the thumb reading 1.0);
 `ui/controls/tests/hit.rs` (scene: a button and its label take a press,
 a point beside does not; a whole-screen panel and a disabled button do
-not; an open list takes a press anywhere, closed it does not);
+not; an open list takes a press anywhere, closed it does not; hidden
+with its list open, or despawned, it takes none, shown again it does; a
+field typed in takes a press anywhere, hidden it does not);
 `app/ui_input/touch_tests.rs`, whole frames at 1280 × 720 with a stick
 on the left half: **a stick's finger slid onto a button and lifted —
 ended or cancelled — clicks 0 and hovers 0 frames**; **a second finger
@@ -294,7 +313,13 @@ stick's half, slid 80 px (past the 60 px radius), steers 0, does not
 press a bound `Touch(Anywhere, Hold)`, and clicks 1**, while one down
 beside it steers 1.0; a stick's finger through a turn to portrait and a
 map with no zones clicks 0, the next finger 1; the pointer lifting with
-the stick held leaves the stick pressing nothing.
+the stick held leaves the stick pressing nothing. `touch_tests/edges.rs`:
+**a tap on the stick's half off a field being typed in ends the typing
+and, slid 80 px, steers 0**, the next finger there 1.0; **id 0 tapped on
+a button, lifted and put on the stick in one frame clicks 1 and the
+thumb steers 1.0**, then clicks nothing; **a finger down on a button's
+edge (210 of 16..216 px) and at 240 by the frame's end holds the
+button**, and lifted back on it clicks 1 and steers 0.
 
 ## Not yet
 

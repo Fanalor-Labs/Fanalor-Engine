@@ -98,8 +98,7 @@ likely to meet.
   controls (an engine control component was 0.5.1's non-goal); the UI's
   pointer is one finger, so two buttons are not pressed at once (a
   zone's finger is never the pointer since 0.5.3); the courtyard's lobby
-  screen is
-  not laid out for a phone and its help has no pad line; the 2D
+  screen is not laid out for a phone and its help has no pad line; the 2D
   template's camera does not follow and its floor ends; no short hop,
   buffered jump or coyote time.
 - **CI** (decision 164): `fanalor-render`'s and `fanalor-core`'s
