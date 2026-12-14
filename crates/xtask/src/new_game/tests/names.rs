@@ -98,7 +98,8 @@ fn a_name_whose_type_the_template_uses_is_refused_in_that_dimension() {
             assert!(!reserved.contains(free), "{dimension:?} leaves {free} free");
         }
         // Every reserved name a package can spell is refused, saying why,
-        // and writes nothing.
+        // and writes nothing — by the template's code, so against no other
+        // taken name: `self`, for `Self`, is a Rust keyword too.
         let mut refused = 0;
         for name in &reserved {
             let Some(package) = package_for(name) else {
@@ -106,7 +107,7 @@ fn a_name_whose_type_the_template_uses_is_refused_in_that_dimension() {
             };
             let names = Names::new(&package, None).expect("a well-formed name");
             assert_eq!(names.type_name, *name, "{package}");
-            let error = create(&root, &names, dimension, &Taken::always()).expect_err(&package);
+            let error = create(&root, &names, dimension, &Taken::default()).expect_err(&package);
             assert!(error.contains(&format!("`{name}`")), "{error}");
             assert!(!root.join("games").join(&package).exists(), "{package}");
             refused += 1;

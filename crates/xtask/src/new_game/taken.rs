@@ -17,12 +17,16 @@
 //! - a binary called after cargo's build directories (`deps`): cargo
 //!   refuses the manifest, and with it every command in the workspace;
 //! - a Windows device name (`con`): no folder or file of that name can be
-//!   made there.
+//!   made there;
+//! - a Rust keyword (`fn`, `self`, `gen`): the game's binary and tests name
+//!   its library by it (`use fn::…`), and do not build;
+//! - a crate of Rust's built-in library (`std`, `test`): the game's library
+//!   stands for it in its binary and tests, which do not build.
 //!
 //! So a name is refused if a member package, library or binary uses it
 //! (`cargo metadata`), a package in `Cargo.lock`, a dependency the
-//! template's `Cargo.toml` gives every game ([`manifest`]), or a name cargo
-//! or Windows forbids ([`forbidden`]).
+//! template's `Cargo.toml` gives every game ([`manifest`]), or a name cargo,
+//! Windows or Rust forbids ([`forbidden`]).
 //!
 //! Names are compared as cargo and Rust fold them: lowercase, `-` as `_`.
 //! A library's name is its package's with `_`, so a package `my_game`
@@ -75,9 +79,10 @@ struct Target {
 const LIBRARY_KINDS: [&str; 6] = ["lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"];
 
 impl Taken {
-    /// What any workspace takes: the names cargo forbids a binary and
-    /// Windows a file, and the dependencies the template's `Cargo.toml`
-    /// gives every game, in either dimension.
+    /// What any workspace takes: the names cargo forbids a binary, Windows
+    /// a file and Rust a crate the template's code names, and the
+    /// dependencies the template's `Cargo.toml` gives every game, in either
+    /// dimension.
     pub(super) fn always() -> Self {
         let mut taken = Self::default();
         for name in forbidden::CARGO_BUILD_DIRECTORIES {
@@ -86,6 +91,26 @@ impl Taken {
         for name in forbidden::windows_devices() {
             let device = name.to_ascii_uppercase();
             taken.add(&name, format!("the Windows device name `{device}`"));
+        }
+        for (keywords, kind) in [
+            (forbidden::RUST_KEYWORDS.as_slice(), "the Rust keyword"),
+            (
+                &forbidden::RUST_RESERVED_KEYWORDS,
+                "the reserved Rust keyword",
+            ),
+        ] {
+            for name in keywords {
+                taken.add(
+                    name,
+                    format!("{kind} `{name}`, by which the game's binary and tests could not name its library (`use {name}::…`)"),
+                );
+            }
+        }
+        for name in forbidden::BUILT_IN_CRATES {
+            taken.add(
+                name,
+                format!("the crate `{name}` of Rust's built-in library, which the game's library would stand for in its binary and tests"),
+            );
         }
         for dimension in [super::Dimension::D2, super::Dimension::D3] {
             for (path, text) in dimension.files() {
