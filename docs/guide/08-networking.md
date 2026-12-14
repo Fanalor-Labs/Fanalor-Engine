@@ -488,7 +488,11 @@ A game whose `build.ron` names its server — `game: (package:
 dist`, natively or `--web`, in `dist/<name>-server/` beside its own copy
 of the assets, where it runs with no arguments. A web build's players
 join it with `index.html?join=ws://HOST:7778` (and `?lobby` for the
-courtyard's lobby screen).
+courtyard's lobby screen). The courtyard's lobby is laid out for a
+phone held either way, every button a finger's size, but a phone's
+browser raises no keyboard for its name and address fields (winit's web
+backend has none to raise): a phone joins with `?join=` and readies up
+in the room.
 
 A server can stream a big world around every player it hosts, and its
 clients stream the same scenery: [chapter 10](10-big-worlds.md).

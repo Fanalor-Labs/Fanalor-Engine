@@ -42,8 +42,9 @@ stages has none). 0.5.2 breaks APIs in a patch, as 0.5.1 did
   portrait and a turn mid-touch, no page scroll or zoom, sound from the
   first tap's lift). Not on the hosted page, so not tried on any phone
   yet: the networked courtyard (a `courtyard-server` on the LAN and the
-  phone at `?join=ws://HOST:7778` beside a desktop player) and the
-  templates' phone controls (decision 170b).
+  phone at `?join=ws://HOST:7778` beside a desktop player — its lobby
+  room, laid out for a phone since 2026-12-14, pressed by a finger, held
+  either way) and the templates' phone controls (decision 170b).
 
 ## Next: 0.6
 
@@ -97,8 +98,11 @@ likely to meet.
 - **Touch** (decisions 170a, 170b, 171): no on-screen drawing of touch
   controls (an engine control component was 0.5.1's non-goal); the UI's
   pointer is one finger, so two buttons are not pressed at once (a
-  zone's finger is never the pointer since 0.5.3); the courtyard's lobby
-  screen is not laid out for a phone and its help has no pad line; the 2D
+  zone's finger is never the pointer since 0.5.3); the courtyard's lobby's
+  text fields cannot be typed in on a phone's browser — winit 0.30's web
+  backend raises no soft keyboard (`set_ime_allowed` does nothing
+  there), so a phone joins by `?join=` and presses the room's buttons
+  (decision 171, 2026-12-14); the 2D
   template's camera does not follow and its floor ends; no short hop,
   buffered jump or coyote time.
 - **CI** (decision 164): `fanalor-render`'s and `fanalor-core`'s

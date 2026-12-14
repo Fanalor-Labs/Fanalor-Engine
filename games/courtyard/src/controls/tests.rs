@@ -33,7 +33,7 @@ fn line(line: Line) -> (String, Option<f32>, UiRect) {
 }
 
 #[test]
-fn a_finger_asks_for_the_touch_line_and_a_key_or_a_pad_for_the_keys() {
+fn a_finger_asks_for_the_touch_line_a_key_for_the_keys_and_a_pad_for_its_own() {
     let mut input = Input::new();
     assert_eq!(asked(&input), None, "nothing happened");
 
@@ -61,19 +61,37 @@ fn a_finger_asks_for_the_touch_line_and_a_key_or_a_pad_for_the_keys() {
     input.end_frame();
 
     input.on_pad_button(0, PadButton::South, true);
-    assert_eq!(asked(&input), Some(Line::Keys));
+    assert_eq!(asked(&input), Some(Line::Pad));
+    input.end_frame();
+    // Held, no new word; let go, none either.
+    assert_eq!(asked(&input), None);
+    input.on_pad_button(0, PadButton::South, false);
+    assert_eq!(asked(&input), None);
+    input.end_frame();
+    // A stick under half way is a nudge, not a word.
+    input.on_pad_axis(0, PadAxis::LeftStickX, 0.4);
+    assert_eq!(asked(&input), None, "a stick at 0.4");
     input.end_frame();
     input.on_pad_axis(0, PadAxis::LeftStickX, 0.9);
-    assert_eq!(
-        asked(&input),
-        Some(Line::Keys),
-        "a stick pushed past half way"
-    );
+    assert_eq!(asked(&input), Some(Line::Pad), "a stick at 0.9");
+    input.end_frame();
+    input.on_pad_axis(0, PadAxis::LeftStickX, 0.0);
+    input.end_frame();
+    // The trigger that runs.
+    input.on_pad_button(0, PadButton::LeftTrigger, true);
+    assert_eq!(asked(&input), Some(Line::Pad));
     input.end_frame();
 
-    // A finger and a key in one frame: the finger's.
+    // A key and a pad in one frame: the keys'.
+    input.on_pad_button(0, PadButton::West, true);
+    input.on_key(KeyCode::KeyA, true, false);
+    assert_eq!(asked(&input), Some(Line::Keys));
+    input.end_frame();
+
+    // A finger with a key and a pad in one frame: the finger's.
     input.on_touch(2, TouchPhase::Started, Vec2::new(100.0, 400.0));
     input.on_key(KeyCode::KeyE, true, false);
+    input.on_pad_button(0, PadButton::East, true);
     assert_eq!(asked(&input), Some(Line::Touch));
 }
 
@@ -116,6 +134,74 @@ fn the_line_follows_what_was_last_played_with_and_is_kept_between() {
     input.on_key(KeyCode::KeyD, true, false);
     show(&mut world, &input);
     assert_eq!(shown(&world, text), line(Line::Keys), "back where it was");
+    input.end_frame();
+
+    // A pad: its line, in the keys' place, kept while the pad is held and
+    // after; a finger takes it to the touch line, a pad back, a key home.
+    input.on_pad_button(0, PadButton::RightTrigger, true);
+    show(&mut world, &input);
+    assert_eq!(shown(&world, text), line(Line::Pad));
+    input.end_frame();
+    for _ in 0..60 {
+        show(&mut world, &input);
+        input.end_frame();
+    }
+    assert_eq!(shown(&world, text), line(Line::Pad), "kept 60 frames");
+    input.on_touch(3, TouchPhase::Started, Vec2::new(100.0, 400.0));
+    show(&mut world, &input);
+    assert_eq!(shown(&world, text), line(Line::Touch));
+    input.end_frame();
+    input.on_pad_axis(0, PadAxis::RightStickY, -0.8);
+    show(&mut world, &input);
+    assert_eq!(
+        shown(&world, text),
+        line(Line::Pad),
+        "a stick past half way"
+    );
+    input.end_frame();
+    input.on_key(KeyCode::KeyW, true, false);
+    show(&mut world, &input);
+    assert_eq!(shown(&world, text), line(Line::Keys));
+}
+
+#[test]
+fn the_pad_line_names_the_pad_s_bindings_in_the_keys_place() {
+    // Every control it names is bound to what it says, in the shipped map.
+    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("assets/default.input.ron");
+    let ron = std::fs::read_to_string(&path).expect("the shipped map reads");
+    let map = fanalor_core::ActionMap::from_ron(&ron, &path).expect("the shipped map loads");
+    let bound = |action: &str, binding: Binding| map.bindings(action).contains(&binding);
+    use fanalor_core::Binding::{Pad, PadAxis as Axis};
+    use fanalor_core::Direction::{Negative, Positive};
+    assert!(PAD.contains("Left stick walk"));
+    for (action, axis, way) in [
+        ("move_forward", PadAxis::LeftStickY, Positive),
+        ("move_back", PadAxis::LeftStickY, Negative),
+        ("move_left", PadAxis::LeftStickX, Negative),
+        ("move_right", PadAxis::LeftStickX, Positive),
+    ] {
+        assert!(bound(action, Axis(axis, way)), "{action}");
+    }
+    assert!(PAD.contains("Left trigger run"));
+    assert!(bound("run", Pad(PadButton::LeftTrigger)));
+    assert!(PAD.contains("Right stick look"));
+    for (action, axis, way) in [
+        ("look_left", PadAxis::RightStickX, Negative),
+        ("look_right", PadAxis::RightStickX, Positive),
+        ("look_up", PadAxis::RightStickY, Positive),
+        ("look_down", PadAxis::RightStickY, Negative),
+    ] {
+        assert!(bound(action, Axis(axis, way)), "{action}");
+    }
+    assert!(PAD.contains("Right trigger tag"));
+    assert!(bound("tag", Pad(PadButton::RightTrigger)));
+
+    // In the keys' place, never wrapped: the bottom-left is free while
+    // the thumbs are on a pad, and a wrapped line there would hang below
+    // the screen's foot.
+    assert_eq!(Line::Pad.place(), Line::Keys.place());
+    assert_eq!(Line::Pad.max_width(), None);
+    assert_ne!(Line::Pad.text(), Line::Keys.text());
 }
 
 #[test]
