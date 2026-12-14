@@ -30,8 +30,8 @@ use crate::{Player, Steer, TAG_COOLDOWN};
 /// push them N more times.
 ///
 /// Answers the velocity it kept on the player ([`Player::velocity`]):
-/// over the ground what it asked for, which its animation shows and its
-/// footsteps follow, and the fall the slide left — or `None`, moving
+/// over the ground what it asked for, which its animation shows (and its
+/// clips' footfalls sound), and the fall the slide left — or `None`, moving
 /// nothing, for an entity that is not a player with a character body.
 pub fn walk(
     world: &mut World,

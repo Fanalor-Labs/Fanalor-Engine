@@ -2,7 +2,8 @@
 //! skinned body on eleven joints with `Idle`, `Walk` and `Run`, imports
 //! through the model import as one, and its clips loop — read by
 //! `#Animation/Name` — at the lengths the game counts its footfalls by,
-//! walking and running at different cadences.
+//! walking and running at different cadences, each foot saying when it
+//! comes down.
 
 use fanalor_assets::fanalor_gltf::{self, Limits};
 use fanalor_assets::AssetPath;
@@ -193,4 +194,42 @@ fn idle_walk_and_run_loop_at_their_cadences() {
     // Run leans in, Walk barely.
     assert!(pitch(&run, "Spine", 0.2) > 10.0);
     assert!(pitch(&walk, "Spine", 0.2) < 5.0);
+}
+
+#[test]
+fn walk_and_run_say_a_footfall_at_each_foot_where_it_comes_down() {
+    let mut clips = AnimationClips::new(assets());
+    for (name, seconds) in [("Walk", WALK_SECONDS), ("Run", RUN_SECONDS)] {
+        let clip = clip(&mut clips, name);
+        let feet: Vec<(&str, &str)> = clip
+            .events
+            .iter()
+            .map(|e| (e.name.as_str(), e.arg.as_str()))
+            .collect();
+        assert_eq!(feet.len(), 2, "{name}: {feet:?}");
+        assert!(feet.contains(&("footfall", "left")) && feet.contains(&("footfall", "right")));
+        for event in &clip.events {
+            assert!(
+                (0.0..seconds).contains(&event.time),
+                "{name}: {}",
+                event.time
+            );
+            // The sound plays at the shin the clip turns: a target its
+            // tracks name, so it is under every instance's player.
+            assert!(
+                clip.tracks.iter().any(|t| t.target == event.target),
+                "{name}: {} is no track's target",
+                event.target
+            );
+            let sound = event.sound.as_ref().expect("a footstep");
+            assert_eq!(
+                sound.clip.as_ref().map(AssetPath::as_str),
+                Some("sounds/footstep.wav")
+            );
+        }
+    }
+    assert!(
+        clip(&mut clips, "Idle").events.is_empty(),
+        "standing is silent"
+    );
 }

@@ -8,13 +8,13 @@ use super::{IDLE_SECONDS, JOINTS, RUN_SECONDS, WALK_SECONDS};
 
 /// A turn of one joint in a clip: about which axis, and by how many
 /// degrees at each of the clip's keys.
-type Track = (usize, Axis, &'static [f64]);
+pub(super) type Track = (usize, Axis, &'static [f64]);
 
 /// The axis a joint turns about. A limb hanging down swings back for a
 /// positive turn about X (and forward for a negative one); a left arm
 /// lifts outward for a positive turn about Z.
-#[derive(Clone, Copy)]
-enum Axis {
+#[derive(Clone, Copy, PartialEq)]
+pub(super) enum Axis {
     X,
     Z,
 }
@@ -24,10 +24,10 @@ enum Axis {
 /// never leaves a joint where a third put it. The first and last keys are
 /// equal: each loops without a seam.
 pub(super) struct ClipSpec {
-    name: &'static str,
-    times: &'static [f32],
-    hips_height: &'static [f32],
-    tracks: [Track; 11],
+    pub(super) name: &'static str,
+    pub(super) times: &'static [f32],
+    pub(super) hips_height: &'static [f32],
+    pub(super) tracks: [Track; 11],
 }
 
 pub(super) const CLIPS: [ClipSpec; 3] = [

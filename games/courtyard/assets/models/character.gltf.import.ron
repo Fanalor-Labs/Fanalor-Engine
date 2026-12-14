@@ -4,4 +4,58 @@
         "Run",
         "Walk",
     ],
+    events: {
+        "Run": [
+            (
+                time: 0.122,
+                name: "footfall",
+                arg: "left",
+                sound: Some((
+                    clip: Some(Path("sounds/footstep.wav")),
+                    volume: 0.6,
+                    range: 15.0,
+                    bus: "sfx",
+                )),
+                target: "Import/Hips/ThighL/ShinL",
+            ),
+            (
+                time: 0.422,
+                name: "footfall",
+                arg: "right",
+                sound: Some((
+                    clip: Some(Path("sounds/footstep.wav")),
+                    volume: 0.6,
+                    range: 15.0,
+                    bus: "sfx",
+                )),
+                target: "Import/Hips/ThighR/ShinR",
+            ),
+        ],
+        "Walk": [
+            (
+                time: 0.34,
+                name: "footfall",
+                arg: "right",
+                sound: Some((
+                    clip: Some(Path("sounds/footstep.wav")),
+                    volume: 0.6,
+                    range: 15.0,
+                    bus: "sfx",
+                )),
+                target: "Import/Hips/ThighR/ShinR",
+            ),
+            (
+                time: 0.84,
+                name: "footfall",
+                arg: "left",
+                sound: Some((
+                    clip: Some(Path("sounds/footstep.wav")),
+                    volume: 0.6,
+                    range: 15.0,
+                    bus: "sfx",
+                )),
+                target: "Import/Hips/ThighL/ShinL",
+            ),
+        ],
+    },
 )

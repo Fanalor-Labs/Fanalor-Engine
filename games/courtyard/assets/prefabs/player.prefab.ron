@@ -18,15 +18,6 @@
             },
         ),
         (
-            id: "00000000-0000-7112-afe1-87a38e5142c7",
-            components: {
-                "AudioSource": (clip:Some(Path("sounds/footstep.wav")),volume:0.6,pitch:1.0,looping:false,play_on_spawn:false,range:15.0,bus:"sfx"),
-                "Name": "Feet",
-                "Parent": "00000000-0000-75ab-9c52-797a77e53a27",
-                "Transform3D": (translation:(0.0,-0.9,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
             id: "00000000-0000-7198-9b2b-e1fe40a843e3",
             components: {
                 "Name": "UpperArmR",

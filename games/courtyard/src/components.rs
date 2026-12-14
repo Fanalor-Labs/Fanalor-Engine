@@ -50,7 +50,7 @@ impl Player {
     pub const NAME: &'static str = "Player";
 
     /// The velocity it keeps over the ground, world `x` and `z`, metres a
-    /// second: what its animation shows and its footsteps follow.
+    /// second: what its animation shows, and so what its footsteps follow.
     pub fn ground_velocity(&self) -> Vec2 {
         Vec2::new(self.velocity.x, self.velocity.z)
     }

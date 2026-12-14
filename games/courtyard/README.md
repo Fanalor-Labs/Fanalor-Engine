@@ -50,9 +50,11 @@ What shows what:
 - **The minimap** is a top-down orthographic `Camera3D` drawing into a
   render texture the HUD shows; **the TV** is a `Camera2D` drawing a 2D
   scene (`src/tv.rs`) into a render texture on a 3D plane.
-- **Sounds**: a footstep each footfall of the walk or run the character
-  plays, from the player's `Feet` (`src/footsteps.rs`), and the fountain's
-  looping `AudioSource`.
+- **Sounds**: a footstep each time a foot comes down in the walk or run
+  the character plays — a footfall event at each foot's lowest point in
+  the `Walk` and `Run` clips, kept in
+  `models/character.gltf.import.ron`, whose sound the engine plays at the
+  foot (no game code) — and the fountain's looping `AudioSource`.
 - **Networked** (`src/session.rs`, `src/authority.rs`): the server moves
   every player by its input, steps the crates and the door, and takes the
   gems; a player is spawned per peer from `prefabs/player.prefab.ron`. A

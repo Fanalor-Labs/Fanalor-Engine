@@ -45,7 +45,6 @@ mod authority;
 mod components;
 pub mod controls;
 pub mod follow;
-pub mod footsteps;
 pub mod gems;
 pub mod hud;
 mod lobby;
@@ -77,13 +76,12 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::ComponentRegistry;
 
-use footsteps::Footsteps;
-
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";
 
-/// The prefab every player is spawned from: its capsule, its model, its
-/// feet.
+/// The prefab every player is spawned from: its capsule and its model,
+/// whose `Walk` and `Run` clips sound its footsteps
+/// (`models/character.gltf.import.ron`).
 pub const PLAYER_PREFAB: &str = "prefabs/player.prefab.ron";
 
 /// Where players start, their capsules' centres, by peer number: the
@@ -164,8 +162,6 @@ impl Game for Courtyard {
         registry
             .register::<TvPaddle>(TvPaddle::NAME)
             .with_template();
-        // Put on each player as it walks, not authored: no template.
-        registry.register::<Footsteps>(Footsteps::NAME);
     }
 
     fn start(&mut self, tick: &mut Tick<'_>) {
@@ -212,7 +208,6 @@ impl Game for Courtyard {
         } else {
             self.predict(tick);
         }
-        footsteps::step(tick);
     }
 }
 
