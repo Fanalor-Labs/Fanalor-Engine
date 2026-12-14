@@ -96,10 +96,10 @@ likely to meet.
   number, not its lobby name. (`new-game` refuses Rust keywords and the
   built-in library's crates since 0.5.3.)
 - **Touch** (decisions 170a, 170b, 171): no on-screen drawing of touch
-  controls (an engine control component was 0.5.1's non-goal); the UI
-  pointer follows the first finger wherever it went down, so a finger on
-  a stick can press a button under it; the courtyard's lobby's text
-  fields cannot be typed in on a phone's browser — winit 0.30's web
+  controls (an engine control component was 0.5.1's non-goal); the UI's
+  pointer is one finger, so two buttons are not pressed at once (a
+  zone's finger is never the pointer since 0.5.3); the courtyard's lobby's
+  text fields cannot be typed in on a phone's browser — winit 0.30's web
   backend raises no soft keyboard (`set_ime_allowed` does nothing
   there), so a phone joins by `?join=` and presses the room's buttons
   (decision 171, 2026-12-14); the 2D

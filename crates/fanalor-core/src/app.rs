@@ -52,6 +52,7 @@ mod tick_time;
 mod ui_frame;
 mod ui_input;
 mod ui_scaling;
+mod ui_touch;
 mod update;
 #[cfg(target_arch = "wasm32")]
 mod web;

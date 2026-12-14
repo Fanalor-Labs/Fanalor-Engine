@@ -44,23 +44,15 @@ impl App {
     ///
     /// [`UiControls::idle`]: fanalor_scene::ui::UiControls::idle
     pub(super) fn update_ui_controls(&mut self, delta: f32) {
-        let game_view = self.game_pointer.area();
-        match (game_view, self.ui.is_some()) {
-            (None, true) => {
+        match self.ui_controls_run() {
+            Run::Yes => {}
+            Run::Idle => {
                 self.ui_controls.idle();
                 return;
             }
-            (None, false) if self.window.is_none() && self.headless_screen.is_none() => return,
-            _ => {}
+            Run::NoScreen => return,
         }
-        // A screen with no area — a headless 0 × 0 screen — has no point on
-        // it to press: the controls sit the frame out, as while editing. (A
-        // minimised window keeps its surface's last size, and the editor's
-        // game view gives no area at all, so neither reaches here.)
-        if !self.hud.points().cmpgt(Vec2::ZERO).all() {
-            self.ui_controls.idle();
-            return;
-        }
+        let game_view = self.game_pointer.area();
         let scale = self.hud.scale();
         let layout = UiLayout::from_world(&self.world, self.hud.points());
         let mut pointer = pointer_of(&self.input, scale);
@@ -100,6 +92,41 @@ impl App {
     }
 }
 
+/// Whether the controls run this frame.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Run {
+    /// They run on the frame's HUD screen.
+    Yes,
+    /// They sit the frame out: the editor's HUD authored, the game paused
+    /// in it, or a screen with no area.
+    Idle,
+    /// There is no screen yet to lay them out on.
+    NoScreen,
+}
+
+impl App {
+    /// Whether the controls run this frame, by the rules
+    /// [`update_ui_controls`](Self::update_ui_controls) gives: what a
+    /// finger going down is also asked by (`app/ui_touch.rs`).
+    pub(super) fn ui_controls_run(&self) -> Run {
+        match (self.game_pointer.area(), self.ui.is_some()) {
+            (None, true) => return Run::Idle,
+            (None, false) if self.window.is_none() && self.headless_screen.is_none() => {
+                return Run::NoScreen
+            }
+            _ => {}
+        }
+        // A screen with no area — a headless 0 × 0 screen — has no point on
+        // it to press: the controls sit the frame out, as while editing. (A
+        // minimised window keeps its surface's last size, and the editor's
+        // game view gives no area at all, so neither reaches here.)
+        if !self.hud.points().cmpgt(Vec2::ZERO).all() {
+            return Run::Idle;
+        }
+        Run::Yes
+    }
+}
+
 #[cfg(test)]
 impl App {
     /// A frame's game screen at `scale_factor`, then its controls: what a
@@ -112,10 +139,25 @@ impl App {
 
 /// The mouse in points, with this frame's left-button edges, the wheel and
 /// whether Shift is held — or, while a finger is on the screen, the first
-/// finger: down when it touches, up when it lifts, so a tap is a click.
+/// finger down that no touch zone has (`input/touch/pointer.rs`): down
+/// when it touches, up when it lifts, so a tap is a click. With fingers
+/// down and every one a zone's — a thumb on the stick — the pointer is on
+/// no point and presses nothing.
 pub(super) fn pointer_of(input: &Input, scale: f32) -> Pointer {
-    if let Some(finger) = input.touches().iter().min_by_key(|t| t.id) {
-        let position = finger.position / scale;
+    if !input.touches().is_empty() {
+        let Some(finger) = input.pointer_finger() else {
+            return Pointer::default();
+        };
+        // Where it went down, the frame it does: where the UI was asked
+        // whether it takes the finger (`app/ui_touch.rs`), so a finger on a
+        // button's edge that slides off within its first frame still
+        // presses it rather than being neither the button's nor the zone's.
+        let at = if finger.began {
+            finger.start
+        } else {
+            finger.position
+        };
+        let position = at / scale;
         return Pointer {
             position: position.is_finite().then_some(position),
             went_down: finger.began,
@@ -159,6 +201,8 @@ pub(super) fn navigation_of(input: &Input, actions: &ActionMap) -> Navigation {
 
 #[cfg(test)]
 mod scale_tests;
+#[cfg(test)]
+mod touch_tests;
 
 #[cfg(test)]
 mod tests {
