@@ -215,6 +215,63 @@ pasted onto another's, and otherwise each key back into its own track.
 **Set rest** on a bone and **Fit to sprite** on a collider use the scene's
 own values, not the pose. **Save** writes the clip.
 
+## Events on clips
+
+A clip can say when something happens — a foot comes down, a sword
+swing lands — with **events**: a name at a time, an optional argument,
+and an optional sound played where it happens.
+
+```ron
+(looping: true, length: 1.0, tracks: [ /* … */ ], events: [
+    (time: 0.34, name: "footfall", arg: "right",
+     sound: Some((clip: Some(Path("sounds/footstep.wav")), volume: 0.6, range: 15.0,
+                  bus: "sfx")),
+     target: "Hips/ThighR/ShinR"),
+    (time: 0.84, name: "footfall", arg: "left", target: "Hips/ThighL/ShinL"),
+])
+```
+
+An event fires once each time its clip's clock passes it, whatever the
+frame rate: forward play fires what the frame crossed, a loop's wrap
+fires the end's events then the start's, a clip started from the
+beginning fires the ones at `0`, and a clip played backwards fires them
+backwards. Seeking, a paused clip and scrubbing the Timeline fire
+nothing.
+
+Your game reads them in the next frame's `update`, from
+`tick.clip_events` — each with the player's entity, the clip, the name,
+the argument and the weight the clip had:
+
+```rust
+for event in tick.clip_events {
+    if event.name == "footfall" {
+        log::info!("{:?} stepped with its {} foot", event.player, event.arg);
+    }
+}
+```
+
+A `sound` plays by itself at its `target` — an entity found by its path
+under the player, as a track names one (empty: the player itself) — at
+`volume`, heard out to `range` (the scene's units: metres in 3D; `0` is not
+positional: full volume, centred), on the mixer's `bus` (empty: the
+master). There is no need to handle the event too.
+
+**Blending.** An event weighs what its clip weighs at the moment it
+fires: during a crossfade, the fading clip's share at that instant; in a
+layer, times the layer's weight. It fires only above its `min_weight`
+(default `0`: whenever its clip shows at all) — `min_weight: 0.5` keeps
+a fading-out clip's footsteps quiet. In a blend tree only the heaviest
+clip fires its events, so a walk blended with a run steps once, not
+twice.
+
+In the **Timeline** the events lane sits under the ruler: **add** puts
+an event at the playhead, a click opens its popup — name, argument,
+time and minimum weight — a drag moves it, and a right click deletes
+it; the clip's Undo covers all of it. A model's animations keep their
+events in the model's import settings (`hero.gltf.import.ron`, under
+`events`, by animation name): the Timeline writes them there as you
+edit, the one thing it changes in a model's clip.
+
 ## 3D properties
 
 Everything above works on a 3D entity too: give it an **AnimationPlayer**
