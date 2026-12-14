@@ -1,11 +1,13 @@
 //! The options screen from the pause menu, played headless: Escape, Options,
 //! the Controls tab, jump rebound to J, Back — and in the next session, with the same player
-//! folder, J jumps and Space does not.
+//! folder, J jumps and Space does not. The HUD size the same way, through
+//! the one options file, and 0.5's pair of files read as one.
 
 use std::path::Path;
 
 use fanalor_assets::AssetPath;
-use fanalor_core::{App, Headless, KeyCode};
+use fanalor_core::options::OPTIONS_FILE;
+use fanalor_core::{App, Headless, KeyCode, Saves};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Name, Text, Transform2D};
@@ -141,6 +143,63 @@ fn the_level_stands_still_under_the_pause_menu() {
         "no jump while paused"
     );
     assert!((height(&paused) - start).abs() < 0.05);
+}
+
+#[test]
+fn the_hud_size_chosen_in_the_options_is_the_next_sessions() {
+    let scratch = fanalor_testkit_free_scratch();
+    let dir = scratch.0.clone();
+    {
+        let mut first = session(&dir);
+        assert_eq!(first.controls().scale(), 1.0, "nothing kept yet");
+        tap(&mut first, KeyCode::Escape);
+        press(&mut first, "Options button");
+        // Three steps of 0.05 along the HUD size row, on the Display tab.
+        let row = named(first.world(), "HUD size");
+        first.focus(Some(row));
+        for _ in 0..3 {
+            tap(&mut first, KeyCode::ArrowRight);
+        }
+        assert_eq!(first.controls().scale(), 1.15);
+        press(&mut first, "Back");
+        tap(&mut first, KeyCode::Escape);
+    }
+    let saves = Saves::in_dir(&dir);
+    let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
+    assert!(text.contains("version: 2"), "{text}");
+    assert!(text.contains("ui_scale: 1.15"), "{text}");
+
+    // A new session: `Platformer::start` applies what was kept.
+    let second = session(&dir);
+    assert_eq!(second.controls().scale(), 1.15);
+}
+
+#[test]
+fn a_0_5_pair_is_read_as_one_and_kept_as_one_file() {
+    let scratch = fanalor_testkit_free_scratch();
+    let dir = scratch.0.clone();
+    let saves = Saves::in_dir(&dir);
+    saves
+        .write_text(OPTIONS_FILE, "(version: 1, volumes: {\"music\": 0.4})")
+        .expect("writes");
+    saves
+        .write_text("ui.settings.ron", "(version: 1, scale: 1.15)")
+        .expect("writes");
+    {
+        let mut first = session(&dir);
+        assert_eq!(first.controls().scale(), 1.15, "the pair, read as one");
+        tap(&mut first, KeyCode::Escape);
+        press(&mut first, "Options button");
+        press(&mut first, "Back");
+        tap(&mut first, KeyCode::Escape);
+    }
+    let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
+    assert!(text.contains("version: 2"), "{text}");
+    assert!(text.contains("ui_scale: 1.15"), "{text}");
+    assert_eq!(saves.read_text("ui.settings.ron").expect("reads"), None);
+
+    let second = session(&dir);
+    assert_eq!(second.controls().scale(), 1.15, "from version 2 alone");
 }
 
 /// A folder removed when dropped (kept for a failed test when
