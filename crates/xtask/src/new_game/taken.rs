@@ -1,5 +1,6 @@
 //! The names a new game cannot take: those the workspace already uses, and
-//! those cargo or Windows forbid.
+//! those cargo, Windows or Rust forbid — Rust's keywords and its built-in
+//! library's crates.
 //!
 //! A game is a package of this workspace (`games/*` is a member glob), so
 //! its name is the package's, its library's (`my_game`), its binary's
@@ -17,12 +18,16 @@
 //! - a binary called after cargo's build directories (`deps`): cargo
 //!   refuses the manifest, and with it every command in the workspace;
 //! - a Windows device name (`con`): no folder or file of that name can be
-//!   made there.
+//!   made there;
+//! - a Rust keyword (`fn`, `self`, `gen`): the game's binary and tests name
+//!   its library by it (`use fn::…`), and do not build;
+//! - a crate of Rust's built-in library (`std`, `test`): the game's library
+//!   stands for it in its binary and tests, which do not build.
 //!
 //! So a name is refused if a member package, library or binary uses it
 //! (`cargo metadata`), a package in `Cargo.lock`, a dependency the
-//! template's `Cargo.toml` gives every game ([`manifest`]), or a name cargo
-//! or Windows forbids ([`forbidden`]).
+//! template's `Cargo.toml` gives every game ([`manifest`]), or a name cargo,
+//! Windows or Rust forbids ([`forbidden`]).
 //!
 //! Names are compared as cargo and Rust fold them: lowercase, `-` as `_`.
 //! A library's name is its package's with `_`, so a package `my_game`
@@ -38,11 +43,14 @@ use std::path::Path;
 
 use serde::Deserialize;
 
-/// What uses each name the workspace, the template, cargo and Windows
-/// take, by the name folded ([`fold`]).
+/// What uses each name the workspace, the template, cargo, Windows and
+/// Rust take, by the name folded ([`fold`]).
 #[derive(Debug, Clone, Default)]
 pub struct Taken {
     by: BTreeMap<String, Vec<String>>,
+    /// Rust's own names, refused for what the language makes of them rather
+    /// than for what uses them.
+    rust: BTreeMap<String, RustName>,
     /// The workspace's own packages, which `Cargo.lock` lists too.
     members: BTreeSet<String>,
     /// What could not be checked, for the terminal.
@@ -69,15 +77,27 @@ struct Target {
     kind: Vec<String>,
 }
 
+/// Why Rust takes a name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum RustName {
+    /// A strict keyword.
+    Keyword,
+    /// A reserved keyword.
+    Reserved,
+    /// A crate of the built-in library.
+    BuiltIn,
+}
+
 /// The target kinds whose name a game's library or binary would share an
 /// output with. Tests, benches, examples and build scripts are built apart
 /// per package.
 const LIBRARY_KINDS: [&str; 6] = ["lib", "rlib", "dylib", "cdylib", "staticlib", "proc-macro"];
 
 impl Taken {
-    /// What any workspace takes: the names cargo forbids a binary and
-    /// Windows a file, and the dependencies the template's `Cargo.toml`
-    /// gives every game, in either dimension.
+    /// What any workspace takes: the names cargo forbids a binary, Windows
+    /// a file and Rust a crate the template's code names, and the
+    /// dependencies the template's `Cargo.toml` gives every game, in either
+    /// dimension.
     pub(super) fn always() -> Self {
         let mut taken = Self::default();
         for name in forbidden::CARGO_BUILD_DIRECTORIES {
@@ -86,6 +106,16 @@ impl Taken {
         for name in forbidden::windows_devices() {
             let device = name.to_ascii_uppercase();
             taken.add(&name, format!("the Windows device name `{device}`"));
+        }
+        let rust = [
+            (forbidden::RUST_KEYWORDS.as_slice(), RustName::Keyword),
+            (&forbidden::RUST_RESERVED_KEYWORDS, RustName::Reserved),
+            (&forbidden::BUILT_IN_CRATES, RustName::BuiltIn),
+        ];
+        for (names, why) in rust {
+            for name in names {
+                taken.rust.insert(fold(name), why);
+            }
         }
         for dimension in [super::Dimension::D2, super::Dimension::D3] {
             for (path, text) in dimension.files() {
@@ -203,9 +233,30 @@ impl Taken {
         &self.warnings
     }
 
-    /// Refuses `package` if anything here uses its name, saying what does.
+    /// Refuses `package` if Rust takes its name or anything here uses it,
+    /// saying what does.
     pub(super) fn refuses(&self, package: &str) -> Result<(), String> {
-        match self.by.get(&fold(package)) {
+        let krate = fold(package);
+        let library = "the game's binary and tests cannot name its library";
+        match self.rust.get(&krate) {
+            Some(RustName::Keyword) => {
+                return Err(format!(
+                    "`{package}` is a Rust keyword: {library} `{krate}`; choose another name"
+                ));
+            }
+            Some(RustName::Reserved) => {
+                return Err(format!(
+                    "`{package}` is a reserved Rust keyword: {library} `{krate}`; choose another name"
+                ));
+            }
+            Some(RustName::BuiltIn) => {
+                return Err(format!(
+                    "`{package}` is Rust's built-in crate `{krate}`: the game's library would shadow it in its binary and tests; choose another name"
+                ));
+            }
+            None => {}
+        }
+        match self.by.get(&krate) {
             None => Ok(()),
             Some(users) => Err(format!(
                 "`{package}` is taken by {}; a game of that name would clash with it in the workspace's build, so choose another",

@@ -36,6 +36,19 @@ game:
 - a **Windows device name** (`con`, `prn`, `aux`, `nul`, `com0`–`com9`,
   `lpt0`–`lpt9`, in any case): Windows makes no folder or file of that
   name, so `games/con` cannot be checked out or built there.
+- a **Rust keyword** (*2026-12-14*, 0.5.3): the game's binary and tests
+  name its library by its crate ident (`use my_game::…`), so a game
+  called `fn`, `dyn` or `try` does not parse there ("expected
+  identifier, found keyword"), and `self`, `super` and `crate` name
+  another module (E0432, E0433). The workspace still loads; only that
+  game fails, and with it `cargo build --workspace`;
+- a **crate of Rust's built-in library** (*2026-12-14*): the game's
+  library is passed to its binary and tests by its name, and stands for
+  the built-in crate there. `std` fails at once (`std::path` not found)
+  and `test` at its tests' harness (`test::test_main_env_args` not
+  found); `core`, `alloc` and `proc_macro` build until the binary or a
+  test spells `core::mem` or `alloc::vec`, or a dependency's macro
+  expands to `::core::…` there.
 
 Now, before anything is written:
 
@@ -61,8 +74,41 @@ Now, before anything is written:
   and, renamed with `package = "…"`, the package's name as well. So a
   dependency the template gains is refused the day it does, as 159's
   reserved type names are read from its code.
-- **Cargo's and Windows's names** are a list in
-  `new_game/taken/forbidden.rs`, in `Taken::always` with them.
+- **Cargo's, Windows's and Rust's names** are lists in
+  `new_game/taken/forbidden.rs`, in `Taken::always` with them. Rust's
+  (*2026-12-14*): the Reference's 37 strict keywords a game's name can
+  spell (not `_`, not `Self`, which a lowercase name cannot spell and
+  159 refuses as a type) and its 14 reserved keywords — every edition's
+  up to 2024, `gen` included though the workspace is on 2021: a game
+  inherits the workspace's edition, and should not stop building the day
+  it moves. The weak keywords (`union`, `raw`, `safe`, `macro_rules`)
+  are identifiers as a path's first segment and build in 2021 and 2024,
+  so they are free. And the built-in library's crates a program names
+  without a dependency: `std`, `core`, `alloc`, `proc_macro`, `test`.
+  The rest of the sysroot (`libc`, `hashbrown`, `compiler_builtins`,
+  `panic_unwind`, …) stable Rust cannot name, and a game of their name
+  builds (those on crates.io are in `Cargo.lock` when the workspace uses
+  them, and refused for that). Each was tried in a workspace of one
+  game shaped as the template's — a `cdylib` + `rlib` library, a binary
+  and a test naming it by its crate — with cargo 1.100.
+- **What `cargo new` refuses** (`check_name` in cargo's
+  `src/ops/cargo_new.rs` and `is_keyword` in `src/util/restricted_names.rs`,
+  read on cargo's master on 2026-12-14; cargo's source is not vendored
+  here): a keyword, from its own list of 51, which has `Self` and not
+  `gen`; `test`;
+  `deps`, `examples`, `build` and `incremental` for a package with a
+  binary; Windows's devices on Windows only, a warning elsewhere, without
+  `com0` and `lpt0`. It only warns for `std`, `core`, `alloc` and
+  `proc_macro` ("may be confused with the package with that name in
+  Rust's standard library"). Ours refuses all of these, everywhere: a
+  game is made to build at once in the workspace and on every platform
+  its folder is checked out on, and a name that builds only until the
+  first `core::mem` is a trap the task has no reason to set; it also
+  refuses `gen`, and the names the workspace itself takes, which `cargo
+  new` does not look for. Godot does the same for a script's
+  `class_name`: a keyword does not parse, and a name a built-in class has
+  is refused ("hides a native class") — the language's own names, not
+  only the project's, before the code that would collide is written.
 - **Names are compared as cargo and Rust fold them**: lowercase, `-` as
   `_`. A library is its package's name with `_`, so `beta-gamma` meets a
   library `beta_gamma`; and on Windows a binary's debug file is named with
@@ -156,6 +202,27 @@ the four it is, so it, not each game, says the name.
   `windows-sys` folded, and names the member as a package only. A
   leftover `games/left-over` with no manifest is "there already" before
   cargo is asked.
+- `crates/xtask/src/new_game/tests/rust_names.rs` (*2026-12-14*): the
+  Reference's 37 strict and 14 reserved keywords, written out apart from
+  the task's list, and the 5 built-in crates (`proc-macro` as the crate
+  `proc_macro`) each refused through `create` in both dimensions, 112
+  refusals, each message checked whole — "`fn` is a Rust keyword: the
+  game's binary and tests cannot name its library `fn`; choose another
+  name", "`proc-macro` is Rust's built-in crate `proc_macro`: the game's
+  library would shadow it in its binary and tests; …" — with 0 files
+  written (`games/` never made); and
+  `fn`, `self`, `gen`, `std`, `test` and `proc-macro` refused by this
+  workspace's `Taken::read` too. 16 names that only look close — `fn2`,
+  `my-std`, `test-game`, `selfie`, `core-wars`, `async-game`, `gen-z`,
+  `type1`, the weak keywords `union`, `raw`, `safe` and `macro-rules`,
+  and the sysroot's `libc`, `hashbrown`, `compiler-builtins` and
+  `panic-unwind` — are made in both dimensions, 32 games. Against
+  over-refusal: 12 common game words (`game`, `player`, `world`, `level`,
+  `enemy`, `score`, `app`, `main`, `lib`, `engine`, `demo`, `my-game`) are
+  free in `Taken::always`, and made — 17 games — but for `game`,
+  `player` and `app`, and `world` in 3D, which the template's types
+  refuse (159); `main` and `lib` were tried to build in the template's
+  shape.
 - `crates/fanalor-core/tests/net.rs`: `who(PeerId::SERVER)` is "the
   player" with no session, "the server" hosting dedicated, "the host"
   once the host plays, "the server" on a client (even one told to play);
@@ -174,9 +241,10 @@ the four it is, so it, not each game, says the name.
 
 ## Not yet
 
-- **Rust keywords and the built-in library's names** (`fn`, `std`,
-  `core`, `test`) are not refused: the workspace still loads, only that
-  game fails to build.
+*2026-12-14* (0.5.3): Rust's keywords and the built-in library's crates,
+the first item here, are refused (*Cargo's, Windows's and Rust's names*,
+above).
+
 - **A client cannot tell that its server plays**, so to a listen
   server's clients the host's player is "the server", and its lines are
   not matched with the host's by name. A later stage could learn it from

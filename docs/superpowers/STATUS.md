@@ -90,10 +90,10 @@ likely to meet.
   window's size; a game's saves go to the editor's folder. Started with
   `--game` and no scene, the editor opens an empty 2D scene, even for a
   3D game (decision 172).
-- **Names** (decision 169): `new-game` does not refuse Rust keywords and
-  the built-in library's names (`fn`, `std`, `core`, `test`); a client
-  calls a listen server's own player "the server", seen again in stage
-  172's logs; a peer's name is a number, not its lobby name.
+- **Names** (decision 169): a client calls a listen server's own player
+  "the server", seen again in stage 172's logs; a peer's name is a
+  number, not its lobby name. (`new-game` refuses Rust keywords and the
+  built-in library's crates since 0.5.3.)
 - **Touch** (decisions 170a, 170b, 171): no on-screen drawing of touch
   controls (an engine control component was 0.5.1's non-goal); the UI's
   pointer is one finger, so two buttons are not pressed at once (a
