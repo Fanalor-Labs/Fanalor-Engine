@@ -36,17 +36,18 @@ fn rust_s_keywords_and_built_in_crates_are_refused_in_both_dimensions() {
     for dimension in [Dimension::D2, Dimension::D3] {
         let root = scratch_workspace();
         for (keywords, kind) in [
-            (STRICT.as_slice(), "the Rust keyword"),
-            (&RESERVED, "the reserved Rust keyword"),
+            (STRICT.as_slice(), "a Rust keyword"),
+            (&RESERVED, "a reserved Rust keyword"),
         ] {
             for name in keywords {
                 // Well-formed: only what it collides with refuses it.
                 let names = Names::new(name, None).expect("a well-formed name");
                 let error = create(&root, &names, dimension, &taken).expect_err(name);
-                let says = format!(
-                    "`{name}` is taken by {kind} `{name}`, by which the game's binary and tests could not name its library (`use {name}::…`); "
+                assert_eq!(
+                    error,
+                    format!("`{name}` is {kind}: the game's binary and tests cannot name its library `{name}`; choose another name"),
+                    "{dimension:?}"
                 );
-                assert!(error.starts_with(&says), "{dimension:?}: {error}");
                 refused += 1;
             }
         }
@@ -54,10 +55,11 @@ fn rust_s_keywords_and_built_in_crates_are_refused_in_both_dimensions() {
             let names = Names::new(name, None).expect("a well-formed name");
             assert_eq!(names.krate, krate);
             let error = create(&root, &names, dimension, &taken).expect_err(name);
-            let says = format!(
-                "`{name}` is taken by the crate `{krate}` of Rust's built-in library, which the game's library would stand for in its binary and tests; "
+            assert_eq!(
+                error,
+                format!("`{name}` is Rust's built-in crate `{krate}`: the game's library would shadow it in its binary and tests; choose another name"),
+                "{dimension:?}"
             );
-            assert!(error.starts_with(&says), "{dimension:?}: {error}");
             refused += 1;
         }
         assert!(
@@ -66,11 +68,14 @@ fn rust_s_keywords_and_built_in_crates_are_refused_in_both_dimensions() {
         );
     }
     assert_eq!(refused, 2 * (37 + 14 + 5));
-    // The whole sentence, once.
-    let error = taken.refuses("fn").expect_err("fn");
+    // Spelled out, once each.
     assert_eq!(
-        error,
-        "`fn` is taken by the Rust keyword `fn`, by which the game's binary and tests could not name its library (`use fn::…`); a game of that name would clash with it in the workspace's build, so choose another"
+        taken.refuses("self").expect_err("self"),
+        "`self` is a Rust keyword: the game's binary and tests cannot name its library `self`; choose another name"
+    );
+    assert_eq!(
+        taken.refuses("proc-macro").expect_err("proc-macro"),
+        "`proc-macro` is Rust's built-in crate `proc_macro`: the game's library would shadow it in its binary and tests; choose another name"
     );
     // And by what this workspace takes, which is read with them.
     let workspace = Taken::read(&workspace()).expect("cargo metadata of this workspace");
@@ -117,4 +122,44 @@ fn names_that_only_look_like_rust_s_are_made_in_both_dimensions() {
         }
     }
     assert_eq!(made, 2 * 16);
+}
+
+#[test]
+fn common_game_words_are_not_refused_by_what_any_workspace_takes() {
+    // Over-refusal: words a game is likely called. `main` and `lib` too: a
+    // crate `main` beside the binary's `fn main` and a crate `lib` both
+    // build (tried as the template's shape, cargo 1.100).
+    let taken = Taken::always();
+    let words = [
+        "game", "player", "world", "level", "enemy", "score", "app", "main", "lib", "engine",
+        "demo", "my-game",
+    ];
+    for word in words {
+        assert!(
+            taken.refuses(word).is_ok(),
+            "{word}: {:?}",
+            taken.refuses(word)
+        );
+    }
+    assert_eq!(words.len(), 12);
+    // And made in both dimensions, but for those whose type the template's
+    // code already has (159), refused for that, not for Rust's names.
+    let mut made = 0;
+    for (dimension, its_types) in [
+        (Dimension::D2, ["game", "player", "app"].as_slice()),
+        (Dimension::D3, &["game", "player", "app", "world"]),
+    ] {
+        let root = scratch_workspace();
+        for word in words {
+            let names = Names::new(word, None).expect("a well-formed name");
+            match create(&root, &names, dimension, &taken) {
+                Ok(_) => made += 1,
+                Err(error) => {
+                    assert!(its_types.contains(&word), "{dimension:?} {word}: {error}");
+                    assert!(error.contains("template's code already uses"), "{error}");
+                }
+            }
+        }
+    }
+    assert_eq!(made, (12 - 3) + (12 - 4));
 }

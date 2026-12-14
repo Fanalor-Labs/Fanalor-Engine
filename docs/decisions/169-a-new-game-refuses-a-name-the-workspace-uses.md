@@ -91,8 +91,11 @@ Now, before anything is written:
   them, and refused for that). Each was tried in a workspace of one
   game shaped as the template's — a `cdylib` + `rlib` library, a binary
   and a test naming it by its crate — with cargo 1.100.
-- **What `cargo new` refuses** (`check_name`, `restricted_names.rs`):
-  a keyword, from its own list, which has `Self` and not `gen`; `test`;
+- **What `cargo new` refuses** (`check_name` in cargo's
+  `src/ops/cargo_new.rs` and `is_keyword` in `src/util/restricted_names.rs`,
+  read on cargo's master on 2026-12-14; cargo's source is not vendored
+  here): a keyword, from its own list of 51, which has `Self` and not
+  `gen`; `test`;
   `deps`, `examples`, `build` and `incremental` for a package with a
   binary; Windows's devices on Windows only, a warning elsewhere, without
   `com0` and `lpt0`. It only warns for `std`, `core`, `alloc` and
@@ -203,14 +206,23 @@ the four it is, so it, not each game, says the name.
   Reference's 37 strict and 14 reserved keywords, written out apart from
   the task's list, and the 5 built-in crates (`proc-macro` as the crate
   `proc_macro`) each refused through `create` in both dimensions, 112
-  refusals, each naming the keyword or crate and why, with 0 files
-  written (`games/` never made); the whole sentence for `fn` once; and
+  refusals, each message checked whole — "`fn` is a Rust keyword: the
+  game's binary and tests cannot name its library `fn`; choose another
+  name", "`proc-macro` is Rust's built-in crate `proc_macro`: the game's
+  library would shadow it in its binary and tests; …" — with 0 files
+  written (`games/` never made); and
   `fn`, `self`, `gen`, `std`, `test` and `proc-macro` refused by this
   workspace's `Taken::read` too. 16 names that only look close — `fn2`,
   `my-std`, `test-game`, `selfie`, `core-wars`, `async-game`, `gen-z`,
   `type1`, the weak keywords `union`, `raw`, `safe` and `macro-rules`,
   and the sysroot's `libc`, `hashbrown`, `compiler-builtins` and
-  `panic-unwind` — are made in both dimensions, 32 games.
+  `panic-unwind` — are made in both dimensions, 32 games. Against
+  over-refusal: 12 common game words (`game`, `player`, `world`, `level`,
+  `enemy`, `score`, `app`, `main`, `lib`, `engine`, `demo`, `my-game`) are
+  free in `Taken::always`, and made — 17 games — but for `game`,
+  `player` and `app`, and `world` in 3D, which the template's types
+  refuse (159); `main` and `lib` were tried to build in the template's
+  shape.
 - `crates/fanalor-core/tests/net.rs`: `who(PeerId::SERVER)` is "the
   player" with no session, "the server" hosting dedicated, "the host"
   once the host plays, "the server" on a client (even one told to play);
