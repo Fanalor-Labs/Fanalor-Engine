@@ -59,11 +59,6 @@ pub use fanalor_physics2d::{
     character, move_and_slide, query, rewind, CollisionEvent2D, Contact2D, JointBroken2D,
     QueryFilter, RayHit2D, Rewound2D, ShapeHit2D, Slide2D, Touch,
 };
-// The 0.4 names, deprecated for 0.5 and gone in 0.6, as in `fanalor-physics2d`.
-#[allow(deprecated)]
-pub use fanalor_physics2d::{
-    CollisionEvent, Contact, JointBroken, RayHit, Rewound, ShapeHit, Slide,
-};
 // 3D the same way: what `Tick::events_3d` and `Tick::broken_joints_3d`
 // hand a game, what its 3D queries and `move_and_slide` answer, and the
 // camera's arm cast. The 3D `move_and_slide` and `character` share 2D's
