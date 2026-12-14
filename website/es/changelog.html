@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de cambios — Fanalor Engine</title>
-  <meta name="description" content="Qué publicaron Fanalor 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="description" content="Qué publicaron Fanalor 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Registro de cambios — Fanalor Engine">
-  <meta property="og:description" content="Qué publicaron Fanalor 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta property="og:description" content="Qué publicaron Fanalor 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Registro de cambios — Fanalor Engine">
-  <meta name="twitter:description" content="Qué publicaron Fanalor 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="twitter:description" content="Qué publicaron Fanalor 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,17 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.3">0.5.3</a> — 2026-12-14</h2>
+          <p>Correcciones y pequeñas novedades tras la 0.5.2, sin ninguna etapa nueva: una GPU perdida vuelve, un juego elige el tamaño de su HUD y un pulgar en un stick virtual ya no pulsa los botones. No rompe ninguna API: cada cambio en la API del motor es un añadido. Los archivos de escena no cambian. La sala de Courtyard en un móvil y la corrección táctil aún no se han probado en un móvil real. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.5/0.5.3.md">Notas completas</a>.</p>
+          <ul>
+            <li><strong>Una GPU perdida vuelve.</strong> Si se pierde el dispositivo de la GPU, porque el controlador se reinicia o el navegador lo reclama, el reproductor, el reproductor web, el editor y una ejecución sin ventana lo crean de nuevo y, tras un fotograma o unos pocos, dibujan la misma imagen, en lugar de detenerse para siempre. Un dispositivo que se vuelve a perder cada vez que vuelve se queda perdido, como antes.</li>
+            <li><strong>Tamaño del HUD.</strong> Un juego elige el tamaño de su HUD mientras se ejecuta, además de lo que lo encoge una pantalla pequeña, y la pantalla de opciones del motor tiene un control deslizante para el tamaño del HUD, que se guarda para la siguiente partida.</li>
+            <li><strong>Táctil.</strong> Un dedo que se apoya en una zona táctil, como un stick virtual, nunca pulsa ni resalta un botón, se deslice por donde se deslice; un segundo dedo sigue pudiendo pulsar uno mientras se sujeta el stick.</li>
+            <li><strong>Courtyard.</strong> Su sala está pensada para un móvil, con botones que se pulsan bien con el pulgar, y su línea de ayuda nombra los sticks y los gatillos del mando cuando se juega con uno.</li>
+            <li><strong>Herramientas.</strong> <code>cargo xtask conventions</code> comprueba las convenciones del código en cada pull request, y <code>cargo xtask new-game</code> rechaza un nombre que el propio Rust usa, como <code>fn</code> o <code>std</code>. El paquete del juego de ejemplo de plataformas se llama ahora <code>platformer</code>.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.2">0.5.2</a> — 2026-12-13</h2>
           <p>Corrige lo que encontró la primera prueba del motor en un móvil Android real, sin ninguna etapa nueva; las correcciones aún no se han probado en un móvil real. Después de la versión se han probado en ese móvil Android y funcionan; un iPhone sigue sin probarse. Cambian algunas API; el registro de cambios marca cada una y dice qué editar. Los archivos de escena no cambian. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.5/0.5.2.md">Notas completas</a>.</p>
@@ -130,7 +141,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.5.2 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.5.3 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
