@@ -1,50 +1,73 @@
-# After 0.5.2 — where to pick up
+# After 0.5.3 — where to pick up
 
 Working file. It holds what is next and what the user still has to
-decide; what 0.5.2 fixed is in `changelog/0.x/0.5/0.5.2.md` and the
-README's 0.5.2 paragraph, what 0.5.1 built in
+decide; what 0.5.3 fixed and added is in `changelog/0.x/0.5/0.5.3.md` and
+the README's 0.5.3 paragraph, what 0.5.2 fixed in
+`changelog/0.x/0.5/0.5.2.md`, what 0.5.1 built in
 `changelog/0.x/0.5/0.5.1.md`, the README's roadmap rows 164–172 and
-`docs/decisions/` 164–172. Rewrite it when 0.6 starts; delete it when
-nothing here is open.
+`docs/decisions/` 164–172 and d155–d159. Rewrite it when 0.6 starts;
+delete it when nothing here is open.
 
-## 0.5.2: done
+## 0.5.3: done
 
-A patch with no stages: the fixes after the user's first test
-on a real Android phone, merged as #210 (the site's game boxes fit a
-phone, a fullscreen button with a landscape lock), #211 (the release
-checklist and `cargo xtask release-check`), #212 (the changelog as a
-file per release and a fragment per pull request, decision d156) and
-#213 (the UI shrinks on a small screen, decision d155; 2D touching
-within a distance, decision d091 amended, which fixes breakout's bricks;
-footsteps heard on a phone, a quieter fountain; sleepers woken by a
-changed collider). The release PR, from `release/0.5.2`, is the version
-bump, the changelog, the site, these docs and the wasm sizes; its body
-holds the lighter dogfood pass (no decision, as a release with no
-stages has none). 0.5.2 breaks APIs in a patch, as 0.5.1 did
-(`RenderSettings.ui_scaling`, `SolverParams.touching_distance`,
-`Overlaps.near`).
+A patch with no stages, merged as #216 (`cargo xtask conventions` and
+`docs/CONVENTIONS.md` read against the tree, decision d157; the sample
+platformer's package renamed `platformer`), #217 (a lost GPU device made
+again with every store, decision d158), #218 (a HUD size from the
+game's tick and the options screen's slider, decision d159), #219
+(`new-game` refuses Rust's keywords and built-in crates, decision 169), #220
+(the courtyard's lobby laid out for a phone, its pad line, decision 171)
+and #221 (a touch zone's finger is never the UI pointer, decision
+170a). The release PR, from `release/0.5.3`, is the version bump, the
+changelog, the site, these docs and the wasm sizes; its body holds the
+lighter pass (no decision, as a release with no stages has none). 0.5.3
+breaks no API: every change to the engine's is an addition, as d158 and
+d159 chose for a patch.
 
 **By hand, the user's:**
 
-- Done: the tag `v0.5.2` on `8c68df5` and the GitHub release, the first
-  one not marked pre-release, so `releases/latest` (the site footer's
-  link) now resolves.
-- **The phone, again** — Android done: on 2026-12-13 the user tried the
-  hosted site on the same Android phone as the first test, in Brave,
-  after 0.5.2, and everything works. Still open: an iPhone in Safari has
-  to be tried at all, on the hosted page — each game's box whole in
-  portrait and in landscape, under the header (it shows no Fullscreen
-  button, by design); the HUD readable at its shrunk size (about 0.72 on
-  a landscape phone, 0.5 in the letterboxed web demos); the courtyard's
-  footsteps heard over the fountain; breakout's bricks breaking on every
-  hit; decision 171's checklist for the courtyard (walk by the
-  bottom-left thumb, look by dragging the right half, tag by the button,
-  portrait and a turn mid-touch, no page scroll or zoom, sound from the
-  first tap's lift). Not on the hosted page, so not tried on any phone
-  yet: the networked courtyard (a `courtyard-server` on the LAN and the
-  phone at `?join=ws://HOST:7778` beside a desktop player — its lobby
-  room, laid out for a phone since 2026-12-14, pressed by a finger, held
-  either way) and the templates' phone controls (decision 170b).
+- **The tag `v0.5.3`** on the commit whose CI on `main` is green, bench
+  included, and the GitHub release on it (short Spanish notes drafted
+  with the release; the full list is `changelog/0.x/0.5/0.5.3.md`).
+- **The phone, for 0.5.3** — none of its phone items is tried on a real
+  phone yet. On the Android phone (Brave, as on 2026-12-13) and an
+  iPhone in Safari:
+  - *the lobby on a phone* (decision 171's checklist, item 8): a local
+    build of the networked courtyard, a `courtyard-server` on the LAN and
+    the phone at `?join=ws://HOST:7778` (the hosted page plays alone and
+    shows no lobby): the room whole in landscape and in portrait and
+    turned between; Ready and Start pressed by a thumb at once, the names
+    readable; Leave, then the menu whole too (its fields take a tap but
+    raise no keyboard — known);
+  - *the pointer against the stick* (decision 170a), on that lobby: a
+    thumb put down in the stick's bottom-left quarter and slid over the
+    menu's or the room's buttons presses and highlights none of them; a
+    tap on a button there presses it once; a second finger taps a button
+    once while a thumb holds the stick; a tap off the name field ends the
+    typing and steers nothing;
+  - *the pad line* (171's item 9), on a desktop or a pad paired to the
+    phone: the first stick push or button turns the help line to the
+    pad's, a key turns it back, a touch to the touch line.
+- **The HUD size slider** (decision d159) by a person, on a desktop: the
+  platformer's pause menu (Escape or a pad's Start), Options, Display —
+  the HUD grows and shrinks at once, and the size is back on the next
+  run. A phone cannot open that menu by touch, and its landscape screen
+  overflows the options panel at 100 % already (d159's Not yet).
+- **The phone, still open from 0.5.2** — Android done (2026-12-13, the
+  hosted site in Brave, everything works). An iPhone in Safari has to be
+  tried at all, on the hosted page: each game's box whole in portrait and
+  in landscape, under the header (no Fullscreen button, by design); the
+  HUD readable at its shrunk size (about 0.72 on a landscape phone, 0.5
+  in the letterboxed web demos); the courtyard's footsteps over the
+  fountain; breakout's bricks breaking on every hit; decision 171's
+  checklist items 1–6 for the courtyard. Not on the hosted page, so not
+  tried on any phone yet: the networked courtyard (171's item 7, a
+  `courtyard-server` on the LAN beside a desktop player) and the
+  templates' phone controls (decision 170b).
+- **A real GPU's loss** (decision d158): the windowed recovery was
+  checked by hand under Xvfb on llvmpipe only, with a throwaway patch
+  destroying the device; a real driver reset (a Windows TDR) under the
+  editor and the player has not been tried.
 
 ## Next: 0.6
 
@@ -61,26 +84,30 @@ more items there:
 - **Removing 0.4's deprecated aliases** (`#[deprecated(since = "0.5.0")]`
   in `fanalor-physics2d`, `fanalor-render` and `fanalor-scene`).
 
-## Carried from 0.5.2
-
-- **UI scaling** (decision d155): the scale cannot be changed from a
-  game's tick while it runs (a "HUD size" option in a menu);
-  `App::set_ui_scaling` is for start-up.
-- **The changelog** (decision d156): the site's changelog pages and the
-  GitHub release notes are written by hand from the release's file; a
-  fragment's words are checked only by a reviewer; a backport (a 0.5.3
-  after 0.6.0) is refused by `changelog release` and written by hand.
-
-## Carried from 0.5.1's Not yets
+## Carried Not yets
 
 Each is in its decision's **Not yet**; these are the ones a user is
 likely to meet.
 
-- **A lost device** (decision 165): the device is not recreated (the
-  game stops drawing until a reload); the poll that first meets a
-  driver's own loss can still panic inside wgpu; a lost WebGL2 context
-  (`webglcontextlost`) is not handled; the editor's MCP bridge goes
-  silent after a loss, since it is polled from the UI frame.
+- **UI scaling** (decisions d155, d159): the options panel does not fit
+  every screen — the HUD size slider stops at 115 % for a 1280 × 720
+  window, and a phone's 540-point landscape screen overflows it at
+  100 % already; `UiSettings` is a file beside `Settings` because
+  `Settings` could not grow in a patch: folding it in is a breaking
+  change for 0.6, with a row in its migration.
+- **The changelog** (decision d156): the site's changelog pages and the
+  GitHub release notes are written by hand from the release's file; a
+  fragment's words are checked only by a reviewer; a backport (a 0.5.4
+  after 0.6.0) is refused by `changelog release` and written by hand.
+- **A lost device** (decisions 165, d158): a loss during the stores'
+  rebuild, after the new device's first poll, panics on the strict
+  headless device (only a loss before the install is pinned), and the
+  poll that first meets a driver's own loss can still panic inside wgpu;
+  a lost WebGL2 context (`webglcontextlost`) is not handled (no callback
+  in wgpu's GL backend); the windowed recovery path has no test (no test
+  drives the winit loop); a GPU emitter's particles, a pick in flight
+  and a render texture's last picture start over; the thumbnails'
+  order after the models' images is pinned by no test.
 - **Models** (decision 166): loading off the frame thread; a server
   still copies a model's embedded images and charges them to
   `Limits::image_bytes`, so a heavily textured model can be refused on a
@@ -93,18 +120,26 @@ likely to meet.
   3D game (decision 172).
 - **Names** (decision 169): a client calls a listen server's own player
   "the server", seen again in stage 172's logs; a peer's name is a
-  number, not its lobby name. (`new-game` refuses Rust keywords and the
-  built-in library's crates since 0.5.3.)
+  number, not its lobby name.
 - **Touch** (decisions 170a, 170b, 171): no on-screen drawing of touch
   controls (an engine control component was 0.5.1's non-goal); the UI's
-  pointer is one finger, so two buttons are not pressed at once (a
-  zone's finger is never the pointer since 0.5.3); the courtyard's lobby's
-  text fields cannot be typed in on a phone's browser — winit 0.30's web
-  backend raises no soft keyboard (`set_ime_allowed` does nothing
-  there), so a phone joins by `?join=` and presses the room's buttons
-  (decision 171, 2026-12-14); the 2D
-  template's camera does not follow and its floor ends; no short hop,
-  buffered jump or coyote time.
+  pointer is one finger, so two buttons are not pressed at once; the
+  courtyard's lobby's text fields cannot be typed in on a phone's
+  browser — winit 0.30's web backend raises no soft keyboard
+  (`set_ime_allowed` does nothing there), so a phone joins by `?join=`
+  and presses the room's buttons; the 2D template's camera does not
+  follow and its floor ends; no short hop, buffered jump or coyote time.
+- **Conventions** (decision d157): one concept per file, names, the
+  dimension suffixes, the error shape and comments that explain why are
+  a reviewer's; `print` and `unwrap` are read line by line, not as
+  syntax, so a macro that prints or an `unwrap` behind a helper is not
+  seen; integration tests over 400 lines are unchecked.
+- **Benchmarks and code layout** (decisions d150, d157): a move-only
+  split of `fanalor-physics2d/src/continuous.rs` made CI's
+  `lag/record/100-entities` 15 % slower on the runners' CPU twice, a
+  code-layout effect in the default release build, so the split was
+  undone and the file stays at 402 lines; the regression check measures
+  the linker as well as the engine (below).
 - **CI** (decision 164): `fanalor-render`'s and `fanalor-core`'s
   headless GPU tests run in CI before lavapipe is installed and skip
   there (the courtyard's frame tests draw); only the sandbox player's
@@ -114,15 +149,24 @@ likely to meet.
 
 ## Open questions for the user
 
-- **Breaking changes in a patch release.** 0.5.1 and 0.5.2 both changed
-  public APIs under a patch number (each **Breaking** entry in their
-  changelogs; 0.5.2's are new public fields on `RenderSettings`,
-  `SolverParams` and `Overlaps`); before 1.0 semver lets a minor break,
-  not a patch. Keep 0.6.x patches API-compatible (new fields behind
-  `#[non_exhaustive]` or a constructor, say) and leave breaking changes
-  for 0.7, or accept them in patches as 0.5.1 and 0.5.2 did?
+- **The benchmarks' sensitivity to code layout.** A move-only change can
+  cross a benchmark's threshold (stage 160's `encode-diff-postcard`,
+  d157's `lag/record` split). Either build the benchmarks with
+  `codegen-units = 1` (with thin LTO, as d150 measured: it took the
+  postcard benchmark's layout effect out and made the suite 4 % faster,
+  for a clean bench build of 606 s against 471 and a relink of 67–103 s
+  against 2–8) — recommended — or keep the default profile and set each threshold from
+  the runners' own noise (`fanalor-bench noise` over CI's artifacts),
+  wider where layout moves it.
 - **An on-screen touch control** (a stick and buttons the engine draws):
   0.6, later, or left to games as the platformer does?
+- **Breaking changes in a patch release.** 0.5.1 and 0.5.2 changed
+  public APIs under a patch number (each **Breaking** entry in their
+  changelogs); 0.5.3 kept to semver, every change additive (d158, d159),
+  but by its pull requests' choice, not a recorded rule. Keep 0.6.x
+  patches API-compatible (new fields behind `#[non_exhaustive]` or a
+  constructor, a second file as `UiSettings`) and leave breaking changes
+  for 0.7, or accept them in patches as 0.5.1 and 0.5.2 did?
 
 ## After 0.5.1: the plan the user agreed
 
@@ -144,8 +188,8 @@ starts.
 
 Carried over from 0.5's spec and kept through 0.5.1's; both specs are
 deleted now that their decisions are in `docs/decisions/`. A patch of
-fixes with no stages, as 0.5.2, has no spec: its pull requests carry
-their changelog fragments, and the release assembles them.
+fixes with no stages, as 0.5.2 and 0.5.3, has no spec: its pull requests
+carry their changelog fragments, and the release assembles them.
 
 - **A spec per release** in `docs/superpowers/specs/`: goal, non-goals,
   the rules every stage follows, the stages with their acceptance points,
