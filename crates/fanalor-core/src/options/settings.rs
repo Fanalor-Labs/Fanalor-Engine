@@ -1,5 +1,8 @@
-//! What an options screen keeps besides the controls: the display and the
-//! volumes, one file in the player's folder, applied when the game starts.
+//! What an options screen keeps besides the controls: the display, the
+//! volumes and the HUD's size, one file in the player's folder, applied
+//! when the game starts.
+
+mod v1;
 
 use std::collections::BTreeMap;
 use std::time::Duration;
@@ -12,16 +15,17 @@ use crate::window::Fullscreen;
 /// the key `/<game>/saves/options.settings.ron`.
 pub const OPTIONS_FILE: &str = "options.settings.ron";
 
-/// The format version this build reads and writes.
-pub const VERSION: u32 = 1;
+/// The format version this build writes. It reads this one and version 1,
+/// 0.5's, whose HUD size was a file of its own beside it.
+pub const VERSION: u32 = 2;
 
-/// The display and the volumes as the player chose them.
+/// The display, the volumes and the HUD's size as the player chose them.
 ///
 /// Every field but the version has a default, so a file written before a
 /// field existed still reads.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Settings {
-    /// The format version; must equal [`VERSION`].
+    /// The format version; [`VERSION`] once read.
     pub version: u32,
     /// How the window fills the screen.
     #[serde(default)]
@@ -36,10 +40,19 @@ pub struct Settings {
     /// Each bus's volume, by name, `0` to `1`.
     #[serde(default)]
     pub volumes: BTreeMap<String, f32>,
+    /// The player's HUD size: the multiplier on every UI point
+    /// ([`UiControls::set_scale`](fanalor_scene::UiControls::set_scale)).
+    /// `1` draws the HUD as authored.
+    #[serde(default = "one")]
+    pub ui_scale: f32,
 }
 
 fn on() -> bool {
     true
+}
+
+fn one() -> f32 {
+    1.0
 }
 
 impl Default for Settings {
@@ -50,6 +63,7 @@ impl Default for Settings {
             windowed_size: None,
             vsync: true,
             volumes: BTreeMap::new(),
+            ui_scale: 1.0,
         }
     }
 }
@@ -59,7 +73,7 @@ impl Default for Settings {
 pub enum SettingsError {
     /// The file could not be reached or did not parse.
     Storage(SaveError),
-    /// The file is another version.
+    /// The file is a version this build does not read.
     UnsupportedVersion(u32),
 }
 
@@ -69,7 +83,8 @@ impl std::fmt::Display for SettingsError {
             Self::Storage(e) => write!(f, "the options: {e}"),
             Self::UnsupportedVersion(found) => write!(
                 f,
-                "the options file is version {found}; this build reads {VERSION}"
+                "the options file is version {found}; this build reads {} and {VERSION}",
+                v1::VERSION
             ),
         }
     }
@@ -86,26 +101,41 @@ impl std::error::Error for SettingsError {
 
 impl Settings {
     /// The settings `saves`' folder holds, or `None` before any were kept.
+    ///
+    /// A version 1 file is read with the `ui.settings.ron` 0.5 kept the
+    /// HUD's size in beside it (on the web, both keys), as one version
+    /// [`VERSION`] value; the next [`save`](Self::save) writes it so.
     pub fn load(saves: &Saves) -> Result<Option<Self>, SettingsError> {
-        let Some(settings) = saves
+        let Some(mut settings) = saves
             .load_file::<Self>(OPTIONS_FILE)
             .map_err(SettingsError::Storage)?
         else {
+            v1::warn_if_alone(saves);
             return Ok(None);
         };
-        if settings.version != VERSION {
-            return Err(SettingsError::UnsupportedVersion(settings.version));
+        match settings.version {
+            VERSION => {}
+            v1::VERSION => {
+                settings.ui_scale = v1::ui_scale(saves);
+                settings.version = VERSION;
+            }
+            other => return Err(SettingsError::UnsupportedVersion(other)),
         }
         Ok(Some(settings))
     }
 
-    /// Keeps these settings in `saves`' folder.
+    /// Keeps these settings in `saves`' folder; once they are written,
+    /// removes 0.5's `ui.settings.ron`, which they hold now. A write that
+    /// fails leaves both files as they were.
     pub fn save(&self, saves: &Saves) -> Result<(), SaveError> {
-        saves.save_file(OPTIONS_FILE, self)
+        saves.save_file(OPTIONS_FILE, self)?;
+        v1::forget(saves);
+        Ok(())
     }
 
-    /// The settings the game runs with now: the window as it is, and every
-    /// bus's volume. What a screen starts from when nothing was kept.
+    /// The settings the game runs with now: the window as it is, every
+    /// bus's volume and the UI's scale. What a screen starts from when
+    /// nothing was kept.
     pub fn current(tick: &Tick<'_>) -> Self {
         let buses = tick.audio.buses();
         let volumes = buses
@@ -121,6 +151,7 @@ impl Settings {
             windowed_size: None,
             vsync: tick.window.vsync(),
             volumes,
+            ui_scale: tick.ui.scale(),
         }
     }
 
@@ -129,9 +160,11 @@ impl Settings {
         self.volumes.get(bus).copied().unwrap_or(1.0)
     }
 
-    /// Asks the window for the display and sets every bus kept — from the
-    /// next frame on, as `tick.window` does. A volume out of `0..=1`, or not
-    /// a number, is kept in range.
+    /// Asks the window for the display, sets every bus kept and the UI's
+    /// scale — from the next frame on, as `tick.window` and `tick.ui` do. A
+    /// volume out of `0..=1`, or not a number, is kept in range; a scale
+    /// [`UiControls::check_scale`](fanalor_scene::UiControls::check_scale)
+    /// refuses — a file edited by hand — is said once, and the scale stays.
     pub fn apply(&self, tick: &mut Tick<'_>) {
         if let Some((width, height)) = self.windowed_size {
             tick.window.set_size(width, height);
@@ -147,26 +180,27 @@ impl Settings {
             let bus = tick.audio.bus(name);
             tick.audio.set_bus_volume(bus, volume, Duration::ZERO);
         }
+        tick.ui.set_scale(self.ui_scale);
     }
 
     /// Reads the kept settings and applies them: what a game calls when it
     /// starts. Nothing kept is nothing to do; a file that will not read is
     /// a warning, and the game runs as it opens.
     ///
-    /// The HUD's size, kept in a file of its own, is applied first, and
-    /// whether or not these were kept
-    /// ([`UiSettings::apply_saved`](super::UiSettings::apply_saved), which
-    /// answers for it). The answer is the display and volumes applied —
-    /// `None` when none were kept, or would not read, even if the HUD size
-    /// was; read that with `tick.ui.scale()`.
+    /// Answers what was applied — `None` when nothing was kept or it would
+    /// not read — its `ui_scale` the scale the UI now has: the one kept,
+    /// or, when `check_scale` refused it, the one the UI already had.
     pub fn apply_saved(tick: &mut Tick<'_>) -> Option<Self> {
         // No folder (a test's `App::default`): nothing kept, nothing said.
         tick.saves.dir()?;
-        super::UiSettings::apply_saved(tick);
         match Self::load(tick.saves) {
-            Ok(Some(settings)) => {
+            Ok(Some(mut settings)) => {
                 settings.apply(tick);
-                log::info!("applied the player's options");
+                settings.ui_scale = tick.ui.scale();
+                log::info!(
+                    "applied the player's options, the HUD size {}",
+                    settings.ui_scale
+                );
                 Some(settings)
             }
             Ok(None) => None,
@@ -179,44 +213,4 @@ impl Settings {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn settings_round_trip_and_another_version_is_refused() {
-        let scratch = fanalor_testkit::scratch_root();
-        let saves = Saves::in_dir(&scratch);
-        assert!(Settings::load(&saves).expect("reads").is_none());
-        let mut settings = Settings {
-            fullscreen: Fullscreen::Borderless,
-            windowed_size: Some((1600, 900)),
-            vsync: false,
-            ..Settings::default()
-        };
-        settings.volumes.insert("music".to_owned(), 0.4);
-        settings.save(&saves).expect("saves");
-        assert_eq!(
-            Settings::load(&saves).expect("reads"),
-            Some(settings.clone())
-        );
-
-        settings.version = 7;
-        settings.save(&saves).expect("saves");
-        assert!(matches!(
-            Settings::load(&saves),
-            Err(SettingsError::UnsupportedVersion(7))
-        ));
-    }
-
-    #[test]
-    fn a_file_with_fields_missing_reads_with_their_defaults() {
-        let scratch = fanalor_testkit::scratch_root();
-        let saves = Saves::in_dir(&scratch);
-        saves
-            .write_text(OPTIONS_FILE, "(version: 1)")
-            .expect("writes");
-        let settings = Settings::load(&saves).expect("reads").expect("one");
-        assert!(settings.vsync);
-        assert_eq!(settings.volume("music"), 1.0);
-    }
-}
+mod tests;

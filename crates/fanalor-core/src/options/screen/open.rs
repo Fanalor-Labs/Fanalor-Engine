@@ -32,10 +32,19 @@ impl OptionsScreen {
         }
         let parts = Parts::of(tick.world, &instance.entities, "options");
 
-        let mut settings = Settings::current(tick);
+        // The HUD size kept is the one kept again unless the player moves
+        // the row: a scale the game set itself is not the player's to keep
+        // (d159), and with nothing kept that is the HUD as authored.
+        let mut settings = Settings {
+            ui_scale: 1.0,
+            ..Settings::current(tick)
+        };
         if tick.saves.dir().is_some() {
             match Settings::load(tick.saves) {
-                Ok(Some(kept)) => settings.windowed_size = kept.windowed_size,
+                Ok(Some(kept)) => {
+                    settings.windowed_size = kept.windowed_size;
+                    settings.ui_scale = kept.ui_scale;
+                }
                 Ok(None) => {}
                 Err(e) => log::warn!("{e}; the screen starts from the game as it runs"),
             }
@@ -111,7 +120,6 @@ impl OptionsScreen {
             modes,
             settings,
             hud_size_dragged: None,
-            hud_size_chosen: None,
             waiting: None,
         };
         screen.fill_dropdowns(tick);

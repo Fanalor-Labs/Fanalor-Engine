@@ -5,7 +5,7 @@
 use fanalor_scene::{UiLayout, UiSlider};
 
 use super::*;
-use crate::options::{UiSettings, UI_OPTIONS_FILE};
+use crate::options::OPTIONS_FILE;
 use crate::MouseButton;
 
 /// The desktop window every harness opens on.
@@ -64,22 +64,17 @@ fn stepping_to_the_top_keeps_the_panel_on_screen_and_back_keeps_it() {
     press(&mut h, "Back");
     assert!(h.screen.borrow().is_none(), "Back closes the screen");
     let saves = crate::Saves::in_dir(&dir);
-    let text = saves
-        .read_text(UI_OPTIONS_FILE)
-        .expect("reads")
-        .expect("kept");
-    assert!(text.contains("scale: 1.15"), "{text}");
+    let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
+    assert!(text.contains("version: 2"), "{text}");
+    assert!(text.contains("ui_scale: 1.15"), "{text}");
 
     // The next run: `Settings::apply_saved` in its first tick puts the
-    // HUD size back, though the display and volumes were never kept.
-    let removed = saves
-        .remove_file(crate::options::OPTIONS_FILE)
-        .expect("removes");
-    assert!(removed, "Back kept the display and volumes too");
+    // HUD size back with the display and volumes, and answers it.
     let mut started = false;
     let app = App::default().with_save_dir(&dir).with_update(move |tick| {
         if !std::mem::replace(&mut started, true) {
-            assert!(Settings::apply_saved(tick).is_none(), "no display kept");
+            let applied = Settings::apply_saved(tick).expect("kept");
+            assert_eq!(applied.ui_scale, 1.15);
             assert_eq!(tick.ui.scale(), 1.15, "the HUD size applied");
         }
     });
@@ -89,20 +84,20 @@ fn stepping_to_the_top_keeps_the_panel_on_screen_and_back_keeps_it() {
 }
 
 #[test]
-fn a_kept_scale_out_of_range_is_refused_and_answered_as_none() {
+fn a_kept_scale_out_of_range_is_refused_and_answered_as_the_one_it_has() {
     let dir = fanalor_testkit::scratch_root();
     crate::Saves::in_dir(&dir)
-        .write_text(UI_OPTIONS_FILE, "(version: 1, scale: 40.0)")
+        .write_text(OPTIONS_FILE, "(version: 2, ui_scale: 40.0)")
         .expect("writes");
     let answered = Rc::new(RefCell::new(None));
     let seen = answered.clone();
     let app = App::default().with_save_dir(&dir).with_update(move |tick| {
-        *seen.borrow_mut() = Some(UiSettings::apply_saved(tick));
+        *seen.borrow_mut() = Settings::apply_saved(tick).map(|s| s.ui_scale);
     });
     let mut session = Headless::new(app).with_screen(DESKTOP);
     session.step(1, FRAME);
     assert_eq!(session.controls().scale(), 1.0);
-    assert_eq!(*answered.borrow(), Some(None), "nothing was applied");
+    assert_eq!(*answered.borrow(), Some(1.0), "the scale it has, not 40");
 }
 
 #[test]
@@ -156,8 +151,8 @@ fn a_held_drag_never_rescales_and_its_release_applies_once() {
 #[test]
 fn a_scale_the_game_set_is_shown_within_the_slider_and_not_kept() {
     // The game set 2.0 before opening the screen: the slider stops at its
-    // 1.15 and the label says what the slider shows. Leaving keeps
-    // nothing: the player chose no HUD size.
+    // 1.15 and the label says what the slider shows. Leaving keeps the
+    // HUD as authored: the player chose no HUD size.
     let dir = fanalor_testkit::scratch_root();
     let screen: Shared = Rc::new(RefCell::new(None));
     let held = screen.clone();
@@ -185,8 +180,28 @@ fn a_scale_the_game_set_is_shown_within_the_slider_and_not_kept() {
     assert!(h.screen.borrow().is_none(), "Escape closes the screen");
     assert_eq!(hud_size(&h), 2.0, "the game's scale stands");
     let saves = crate::Saves::in_dir(&dir);
-    assert!(
-        UiSettings::load(&saves).expect("reads").is_none(),
-        "not kept"
-    );
+    let kept = Settings::load(&saves).expect("reads").expect("kept");
+    assert_eq!(kept.ui_scale, 1.0, "the game's 2.0 is not kept");
+}
+
+#[test]
+fn a_kept_hud_size_the_player_did_not_touch_is_kept_again_in_one_file() {
+    // 0.5's pair: the display in a version 1 options file, the HUD size
+    // beside it. Opened and left by Back, the screen writes version 2
+    // holding the 1.25 the player chose then, and the second file goes.
+    let dir = fanalor_testkit::scratch_root();
+    let saves = crate::Saves::in_dir(&dir);
+    saves
+        .write_text(OPTIONS_FILE, "(version: 1, vsync: false)")
+        .expect("writes");
+    saves
+        .write_text("ui.settings.ron", "(version: 1, scale: 1.25)")
+        .expect("writes");
+    let mut h = harness(&dir);
+    press(&mut h, "Back");
+    assert!(h.screen.borrow().is_none(), "Back closes the screen");
+    let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
+    assert!(text.contains("version: 2"), "{text}");
+    assert!(text.contains("ui_scale: 1.25"), "{text}");
+    assert_eq!(saves.read_text("ui.settings.ron").expect("reads"), None);
 }
