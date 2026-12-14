@@ -69,12 +69,6 @@ pub use target::RenderTarget;
 pub use texture::{Filter, Texture, TextureError};
 pub use upload::upload_buffer;
 
-// The names 0.4 used, for out-of-tree code moving to 0.5 (`mesh.rs`).
-// `Camera2D` has none: it is `fanalor_scene::Camera2D` now, and an alias
-// here would make a glob import of both crates ambiguous.
-#[allow(deprecated)]
-pub use mesh::{Mesh, Vertex};
-
 // Re-exported so downstream crates never declare their own `wgpu` dependency
 // and can't drift onto a different version.
 pub use epaint;
