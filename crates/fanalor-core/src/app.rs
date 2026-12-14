@@ -5,6 +5,7 @@ mod audio;
 mod builder;
 mod bus_layout;
 mod camera_rig;
+mod clip_events;
 mod cursor;
 mod device_lost;
 pub(crate) mod draw;
@@ -290,6 +291,9 @@ pub struct App {
     animation_clips: Option<fanalor_scene::AnimationClips>,
     /// Animation state machines, made on first use like the clips.
     state_machines: Option<fanalor_scene::StateMachines>,
+    /// What the frame's clips fired, for the next tick; see
+    /// `app/clip_events.rs`.
+    clip_events: clip_events::ClipEvents,
     /// Entities a tick spawned whose asset handles the loop has not resolved
     /// yet. Emptied right after every tick.
     spawned: Vec<Entity>,

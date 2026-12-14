@@ -10,7 +10,9 @@ use crate::app::App;
 impl App {
     /// Advances every playing [`SpriteAnimation`] and [`AnimationPlayer`] by
     /// the frame's delta — the players second, so a clip that keys a frame
-    /// wins over a flipbook on the same sprite.
+    /// wins over a flipbook on the same sprite. The events the clips cross
+    /// are kept for the next tick, and their sounds played
+    /// (`app/clip_events.rs`).
     ///
     /// Per *frame*, not per fixed step: what is drawn is not what is
     /// simulated, and a clip on the physics clock would show two frames at
@@ -34,7 +36,8 @@ impl App {
         // starts plays from this frame.
         let machines = machine_store(&mut self.state_machines, &self.asset_root);
         animator::evaluate(&mut self.world, machines, clips);
-        keyframes::advance(&mut self.world, clips, delta);
+        keyframes::advance_firing(&mut self.world, clips, delta, &mut self.clip_events.fired);
+        self.play_clip_sounds();
         // After the clips: a clip poses a limb, and IK has the last word on
         // the bones it bends.
         fanalor_scene::skeleton::ik::apply(&mut self.world);
