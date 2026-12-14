@@ -71,10 +71,13 @@ d159 chose for a patch.
 
 ## Next: 0.6
 
-Not specified yet. As before, the spec is written after a look at
-Godot, Unity, Unreal and Bevy and shown to the user before any stage
-starts. The plan agreed (below) gives its scope; 0.5.1's spec put two
-more items there:
+Specified, not started: `docs/superpowers/specs/0.6-animation-and-interaction.md`
+— stages 173–183 (13 sessions, against the plan's ~9: ragdolls and
+world-space UI are two each), written after a look at Godot, Unity,
+Unreal and Bevy. It is shown to the user before 173 starts; its "To
+decide with the user" holds 16 choices, the three open questions below
+among them, each with a recommendation. The plan agreed (below) gives
+its scope; 0.5.1's spec put two more items there, both in it (173, 174):
 
 - **The courtyard's level as mesh colliders**, with a collision-mesh
   naming convention (`-col`, `UCX_`). Stage 172 tried it: a copy of the
