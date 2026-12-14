@@ -53,15 +53,7 @@ pub use walk::{
     MAX_DEPTH,
 };
 
-/// The 0.4 name, where 0.4 had it; see [`crate::renamed`].
-// Re-exporting a deprecated alias warns at the export; a game's use of it is
-// what should warn.
-#[allow(deprecated)]
-pub use crate::renamed::WorldTransforms;
 pub use parent::Parent;
-// The 0.4 names, where 0.4 had them.
-#[allow(deprecated)]
-pub use crate::renamed::{parent_matrix, set_world_transform, world_matrix, world_transform};
 pub use resolve::resolve_parents;
 pub use world_transform::{
     is_root, parent_matrix_2d, set_world_transform_2d, world_matrix_2d, world_transform_2d,
