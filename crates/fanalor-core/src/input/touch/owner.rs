@@ -72,6 +72,12 @@ impl Owner {
     pub(crate) fn went_down_in(&self, zone: TouchZone) -> bool {
         zone.contains(self.start, self.screen)
     }
+
+    /// Whether a bound zone has the finger: it went down in one. Kept for
+    /// its life with the rest, so a map swapped under it changes nothing.
+    pub(crate) fn is_a_zones(&self) -> bool {
+        self.area.is_some()
+    }
 }
 
 #[cfg(test)]

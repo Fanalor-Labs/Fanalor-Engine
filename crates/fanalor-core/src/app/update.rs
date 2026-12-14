@@ -59,6 +59,9 @@ impl App {
         self.set_game_screen();
         // What turns the frame's mouse motion into a look action's rate.
         self.input.set_frame_seconds(delta);
+        // Before the zones are given the new fingers: one down on a
+        // control is the UI's, not a stick's under it.
+        self.give_ui_its_fingers();
         self.input.update_actions(&self.actions);
         // After the actions, which navigate the focus, and before the tick,
         // which reads this frame's clicks.

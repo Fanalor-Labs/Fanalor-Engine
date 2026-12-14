@@ -1,6 +1,7 @@
 //! Fingers on the screen: where each went down, where it is and was when
 //! the frame began, whether it went down or up this frame, and the bound
-//! zones it belongs to (`touch/owner.rs`).
+//! zones it belongs to (`touch/owner.rs`) — or the UI, which is the only
+//! one a zone's finger never points for (`touch/pointer.rs`).
 
 use fanalor_render::glam::Vec2;
 
@@ -8,6 +9,7 @@ use super::binding::has_size;
 use super::TouchZone;
 
 mod owner;
+mod pointer;
 
 use owner::Owner;
 
@@ -35,6 +37,10 @@ pub struct Touch {
     /// The bound zones it belongs to; `None` until actions are derived on a
     /// screen of some size after it went down.
     owner: Option<Owner>,
+    /// It went down on what the UI takes — a control, or anywhere while a
+    /// dropdown's list is open — so no zone is given it
+    /// (`touch/pointer.rs`).
+    ui: bool,
     /// The screen changed size since it last moved: its next report is
     /// where the same finger is on the new screen, and places it rather
     /// than moves it.
@@ -101,6 +107,7 @@ impl Touches {
                     began: true,
                     ended: false,
                     owner: None,
+                    ui: false,
                     resized: false,
                 });
             }
@@ -138,8 +145,8 @@ impl Touches {
 
     /// Keeps `bound`, the zones the map binds, and chooses the owner of
     /// every finger that has none yet among them, where it went down on
-    /// `screen`. A screen of no size has no zones: those fingers wait for
-    /// one.
+    /// `screen` — none for a finger the UI took. A screen of no size has
+    /// no zones: those fingers wait for one.
     pub(super) fn choose_owners(&mut self, bound: impl Iterator<Item = TouchZone>, screen: Vec2) {
         self.bound.clear();
         self.bound.extend(bound);
@@ -149,11 +156,10 @@ impl Touches {
             return;
         }
         for touch in self.list.iter_mut().filter(|t| t.owner.is_none()) {
-            touch.owner = Some(Owner::choose(
-                touch.start,
-                screen,
-                self.bound.iter().copied(),
-            ));
+            // The UI's finger is in no bound zone: it went down on top of
+            // them.
+            let bound = self.bound.iter().copied().filter(|_| !touch.ui);
+            touch.owner = Some(Owner::choose(touch.start, screen, bound));
         }
     }
 
