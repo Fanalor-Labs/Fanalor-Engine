@@ -18,6 +18,8 @@ use super::{Bench, Outcome};
 use crate::harness::{iter, measure};
 use fanalor_testkit::Scratch;
 
+mod events;
+
 /// Named children each clip animates: a small rig, a limb or two each.
 const TARGETS: usize = 8;
 
@@ -32,7 +34,7 @@ const FRAME: f32 = 1.0 / 60.0;
 
 pub(super) fn benches() -> Vec<Bench> {
     let tracks = TARGETS * 3;
-    vec![
+    let mut benches = vec![
         // Under two microseconds each: steadied (`Config::steady`).
         Bench::new(
             format!("keyframes/sample/{tracks}-tracks"),
@@ -187,7 +189,9 @@ pub(super) fn benches() -> Vec<Bench> {
                 .into()
             },
         ),
-    ]
+    ];
+    benches.extend(events::benches());
+    benches
 }
 
 fn unwritable() -> Outcome {
