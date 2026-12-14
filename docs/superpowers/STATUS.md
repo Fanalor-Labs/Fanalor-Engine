@@ -76,9 +76,10 @@ cut: `docs/superpowers/specs/0.6-animation-and-interaction.md` — stages
 173a–184, 15 sessions (the plan's 11 with the dogfood, plus the API
 policy, a second ragdoll and world-UI session each, and a world drawn on
 its own for in-context prefab editing and prefab thumbnails). Its
-"Decided with the user (2026-12-14)" records 17 choices. **173a is
-next.** The plan agreed (below) gives its scope; 0.5.1's spec put two
-more items there, both in it (173a, 174):
+"Decided with the user (2026-12-14)" records 17 choices; its
+"Execution" runs the stages up to 3 at a time in 6 rounds. **Round 1 —
+173a, 174 and 175 — is next.** The plan agreed (below) gives its
+scope; 0.5.1's spec put two more items there, both in it (173a, 174):
 
 - **The courtyard's level as mesh colliders**, with a collision-mesh
   naming convention (`-col`, `UCX_`). Stage 172 tried it: a copy of the
@@ -202,10 +203,14 @@ carry their changelog fragments, and the release assembles them.
   path; every new field `#[serde(default)]` and `cargo xtask migrate
   --check` clean; `docs/WEB.md` when the web build's abilities change;
   `cargo fmt`, the touched crates' tests and workspace clippy clean.
-- **Execution**: one stage at a time, in order. An implementer builds it
+- **Execution**: from 0.6 (decided 2026-12-14), independent stages run
+  in parallel, at most 3 at a time, each in its own worktree, branch and
+  `CARGO_TARGET_DIR`; the spec's "Execution" says which wait for which.
+  Before its PR a stage merges `main` (never a rebase) and reruns its
+  tests; PRs merge one at a time. For each stage, an implementer builds it
   and commits; a reviewer starting cold reviews its commits against the
   spec, the decisions and CLAUDE.md; findings go back to the implementer;
-  then the next stage. Mechanical stages suit a cheaper implementer,
+  then its PR. Mechanical stages suit a cheaper implementer,
   stages that design under uncertainty the strongest (CLAUDE.md, "Models
   and delegation").
 - **Stops**: a stage whose robust version turns out much larger than the
