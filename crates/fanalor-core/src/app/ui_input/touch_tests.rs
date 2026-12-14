@@ -9,6 +9,8 @@ use fanalor_scene::{Sprite2D, UiButton, UiRect};
 use crate::input::{ActionMap, Binding, TouchDir, TouchPhase, TouchZone};
 use crate::App;
 
+mod edges;
+
 const FRAME: f32 = 1.0 / 60.0;
 
 /// 1280 × 720 pixels, one a point: the left half is 0..640 px.

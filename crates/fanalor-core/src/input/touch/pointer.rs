@@ -12,8 +12,7 @@
 //! UI's, so a menu's background still takes a tap off a text field.
 //!
 //! The App asks the UI about each finger not yet given an owner
-//! ([`Input::fingers_to_place`]), marks those it takes
-//! ([`Input::give_finger_to_ui`]) before `Input::update_actions` chooses
+//! ([`Input::has_fingers_to_place`], [`Input::give_fingers_to_ui`]) before `Input::update_actions` chooses
 //! owners, and reads the pointer after ([`Input::pointer_finger`]).
 
 use fanalor_render::glam::Vec2;
@@ -34,28 +33,27 @@ impl Touches {
 }
 
 impl Input {
-    /// The fingers no zone has been given yet and the UI has not taken,
-    /// by id and where each went down in pixels: those the UI is asked
-    /// about before [`Input::update_actions`] gives them owners.
-    pub(crate) fn fingers_to_place(&self) -> impl Iterator<Item = (u64, Vec2)> + '_ {
+    /// Whether a finger waits for an owner that the UI has not taken:
+    /// what the UI is asked about before [`Input::update_actions`] gives
+    /// owners.
+    pub(crate) fn has_fingers_to_place(&self) -> bool {
         self.touches
             .list
             .iter()
-            .filter(|touch| touch.owner.is_none() && !touch.ui)
-            .map(|touch| (touch.id, touch.start))
+            .any(|touch| touch.owner.is_none() && !touch.ui)
     }
 
-    /// The finger `id`, not yet given an owner, went down on what the UI
-    /// takes: no bound zone has it, for its life.
-    pub(crate) fn give_finger_to_ui(&mut self, id: u64) {
-        if let Some(touch) = self
-            .touches
-            .list
-            .iter_mut()
-            .rev()
-            .find(|touch| touch.id == id && touch.owner.is_none())
-        {
-            touch.ui = true;
+    /// Gives the UI each finger no zone has been given yet and the UI has
+    /// not taken that `takes`, asked where it went down in pixels, says it
+    /// went down on what the UI takes: no bound zone has it, for its life.
+    /// Each finger is asked once and marked where it is in the list, so an
+    /// id a platform reuses within a frame (a tap lifted, a thumb down with
+    /// the same id) marks only the finger asked about.
+    pub(crate) fn give_fingers_to_ui(&mut self, mut takes: impl FnMut(Vec2) -> bool) {
+        for touch in self.touches.list.iter_mut() {
+            if touch.owner.is_none() && !touch.ui && takes(touch.start) {
+                touch.ui = true;
+            }
         }
     }
 
@@ -112,15 +110,39 @@ mod tests {
     fn a_finger_the_ui_took_is_in_no_zone() {
         let mut input = input();
         input.on_touch(1, TouchPhase::Started, Vec2::new(100.0, 300.0));
-        let placed: Vec<u64> = input.fingers_to_place().map(|(id, _)| id).collect();
-        assert_eq!(placed, [1]);
-        input.give_finger_to_ui(1);
-        assert_eq!(input.fingers_to_place().count(), 0);
+        assert!(input.has_fingers_to_place());
+        input.give_fingers_to_ui(|_| true);
+        assert!(!input.has_fingers_to_place());
         input.on_touch(1, TouchPhase::Moved, Vec2::new(0.0, 300.0));
         input.update_actions(&map());
         assert_eq!(input.action("move_left").strength(), 0.0);
         assert_eq!(input.pointer_finger().map(|t| t.id), Some(1));
         // Still read by a zone the map does not bind, as every finger is.
         assert!(input.was_binding_pressed(Binding::Touch(TouchZone::Anywhere, TouchDir::Hold)));
+    }
+
+    #[test]
+    fn an_id_reused_in_one_frame_marks_only_the_finger_asked_about() {
+        let mut input = input();
+        // A tap on a button at (900, 100), lifted, then a thumb on the
+        // stick: both id 0, in one frame.
+        let button = Vec2::new(900.0, 100.0);
+        input.on_touch(0, TouchPhase::Started, button);
+        input.on_touch(0, TouchPhase::Ended, button);
+        input.on_touch(0, TouchPhase::Started, Vec2::new(300.0, 300.0));
+        let mut asked = 0;
+        input.give_fingers_to_ui(|start| {
+            asked += 1;
+            start == button
+        });
+        assert_eq!(asked, 2);
+        input.on_touch(0, TouchPhase::Moved, Vec2::new(200.0, 300.0));
+        input.update_actions(&map());
+        assert_eq!(input.action("move_left").strength(), 1.0, "the stick's");
+        let pointer = input.pointer_finger().expect("the tap");
+        assert_eq!(pointer.start, button);
+        assert!(pointer.ended);
+        // Asked again, a finger already taken or placed is not.
+        input.give_fingers_to_ui(|_| panic!("every finger is placed"));
     }
 }

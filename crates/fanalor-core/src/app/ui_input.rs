@@ -148,7 +148,16 @@ pub(super) fn pointer_of(input: &Input, scale: f32) -> Pointer {
         let Some(finger) = input.pointer_finger() else {
             return Pointer::default();
         };
-        let position = finger.position / scale;
+        // Where it went down, the frame it does: where the UI was asked
+        // whether it takes the finger (`app/ui_touch.rs`), so a finger on a
+        // button's edge that slides off within its first frame still
+        // presses it rather than being neither the button's nor the zone's.
+        let at = if finger.began {
+            finger.start
+        } else {
+            finger.position
+        };
+        let position = at / scale;
         return Pointer {
             position: position.is_finite().then_some(position),
             went_down: finger.began,
