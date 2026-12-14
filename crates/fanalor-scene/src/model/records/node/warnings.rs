@@ -3,38 +3,58 @@
 use super::Build;
 
 impl Build<'_> {
-    /// What the file left to defaults, said once for the whole model.
-    pub(in crate::model::records) fn warn_once(&self) {
+    /// What the file left to defaults or could not have as it asked, each
+    /// a line to say once for the whole model.
+    pub(in crate::model::records) fn warnings(&self) -> Vec<String> {
+        let model = self.model.as_str();
+        let mut said = Vec::new();
         if self.no_range > 0 {
-            log::warn!(
-                "{}: {} light(s) have no range; each ends at {} m (set it in the instance)",
-                self.model.as_str(),
+            said.push(format!(
+                "{model}: {} light(s) have no range; each ends at {} m (set it in the instance)",
                 self.no_range,
                 crate::PointLight3D::DEFAULT_RANGE
-            );
+            ));
         }
         if self.joints_unnamed > 0 {
-            log::warn!(
-                "{}: {} joint(s) share a name with a sibling or hold a '/', so no path reaches \
+            said.push(format!(
+                "{model}: {} joint(s) share a name with a sibling or hold a '/', so no path reaches \
                  them; their vertices are held with the mesh (rename them in the file)",
-                self.model.as_str(),
                 self.joints_unnamed
-            );
+            ));
         }
         if self.skins_unread > 0 {
-            log::warn!(
-                "{}: the skins of {} primitive(s) could not be read; they are drawn unbent",
-                self.model.as_str(),
+            said.push(format!(
+                "{model}: the skins of {} primitive(s) could not be read; they are drawn unbent",
                 self.skins_unread
-            );
+            ));
         }
         if self.cameras_fixed > 0 {
-            log::warn!(
-                "{}: {} camera(s) had a field of view or planes the view cannot draw; \
+            said.push(format!(
+                "{model}: {} camera(s) had a field of view or planes the view cannot draw; \
                  those values are the defaults",
-                self.model.as_str(),
                 self.cameras_fixed
-            );
+            ));
         }
+        if self.named_without_mesh > 0 {
+            said.push(format!(
+                "{model}: {} node(s) named for collision have no mesh; they collide with nothing",
+                self.named_without_mesh
+            ));
+        }
+        if self.capsules_lying > 0 {
+            said.push(format!(
+                "{model}: {} UCP_ node(s) are longer in x or z than in y, and a capsule stands \
+                 along y; each collides as its hull instead",
+                self.capsules_lying
+            ));
+        }
+        if self.unbounded > 0 {
+            said.push(format!(
+                "{model}: {} UBX_, USP_ or UCP_ node(s) have a mesh whose bounds the file does not \
+                 declare; each collides as its hull instead",
+                self.unbounded
+            ));
+        }
+        said
     }
 }
