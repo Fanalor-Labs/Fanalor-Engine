@@ -122,4 +122,26 @@ mod tests {
         history.settle(&clip, true);
         assert!(!history.can_redo(), "a new edit drops what was undone");
     }
+
+    #[test]
+    fn an_event_added_dragged_and_named_is_one_entry_undone_whole() {
+        use fanalor_scene::ClipEvent;
+        let mut clip = AnimationClip::default();
+        let mut history = ClipHistory::new(&clip);
+        clip.events.push(ClipEvent::new(0.25, "event"));
+        clip.events[0].time = 0.5;
+        assert!(!history.settle(&clip, false), "still dragged");
+        clip.events[0].name = "footfall".to_owned();
+        assert!(history.settle(&clip, true));
+        clip.events.clear();
+        assert!(history.settle(&clip, true), "a delete is its own entry");
+
+        assert!(history.undo(&mut clip));
+        assert_eq!(clip.events[0].name, "footfall");
+        assert_eq!(clip.events[0].time, 0.5);
+        assert!(history.undo(&mut clip));
+        assert!(clip.events.is_empty());
+        assert!(history.redo(&mut clip));
+        assert_eq!(clip.events.len(), 1);
+    }
 }

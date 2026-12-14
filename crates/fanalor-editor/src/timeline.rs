@@ -18,10 +18,13 @@
 //! A clip read out of a model (`hero.glb#Animation/Walk`) is shown,
 //! previewed and copied from, never edited: its file is its exporter's,
 //! and an edit could not be saved (Unity shows an imported clip read-only
-//! too). Each edit below refuses one, saying so.
+//! too). Each edit below refuses one, saying so. Its events are the one
+//! exception: they are the game's, kept in the model's import settings,
+//! and written there ([`import_events`]).
 
 pub(crate) mod clipboard;
 mod history;
+pub(crate) mod import_events;
 mod record;
 
 use std::collections::{HashMap, HashSet};
@@ -48,6 +51,13 @@ pub(crate) struct Timeline {
     pub preview: bool,
     /// The selected key, as (track, key) indices into the open clip.
     pub selected: Option<(usize, usize)>,
+    /// The selected event, an index into the open clip's events.
+    pub event: Option<usize>,
+    /// Whether the selected event's popup is open.
+    pub event_popup: bool,
+    /// Models' clips whose events were edited and are written to their
+    /// import settings once the edit settles.
+    pub events_due: HashSet<AssetPath>,
     /// Clips edited since they were last saved or reverted.
     pub dirty: HashSet<AssetPath>,
     /// The "add track" row's choices.
@@ -114,6 +124,8 @@ impl Timeline {
         }
         self.open = Some(clip.clone());
         self.selected = None;
+        self.event = None;
+        self.event_popup = false;
         self.key_hints.clear();
         self.new_target.clear();
         self.new_property = None;
@@ -161,6 +173,10 @@ impl Timeline {
                 .is_some_and(|(t, k)| clip.tracks.get(t).is_none_or(|track| k >= track.keys.len()));
             if gone {
                 self.selected = None;
+            }
+            if self.event.is_some_and(|e| e >= clip.events.len()) {
+                self.event = None;
+                self.event_popup = false;
             }
         } else {
             log::info!(
