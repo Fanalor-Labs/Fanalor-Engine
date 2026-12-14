@@ -141,7 +141,8 @@ Rejected:
   the frame's points, which the tick is not handed yet.
 - `UiSettings` is a second file because `Settings` cannot grow in a
   patch; folding it into `Settings` is a breaking change for a minor
-  release, with a row in its migration.
+  release, with a row in its migration. **Done in 0.6** (stage 173a):
+  `Settings::ui_scale`, options format version 2.
 
 **Pinned by**:
 

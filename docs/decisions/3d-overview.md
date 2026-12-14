@@ -52,6 +52,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 170b (0.5.1) | The `--3d` template on a phone, and a jump ("Mouse look") | [The templates play on a phone and jump off the floor](170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md) |
 | 171 (0.5.1) | The courtyard on a phone ("The sample") | [The courtyard plays on a phone: its stick is its speed](171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md) |
 | 172 (0.5.1) | Everything in 0.5.1, played together | [The 0.5.1 stages played together](172-the-0-5-1-stages-played-together.md) |
+| 173a (0.6) | The 0.4 aliases removed ("Naming", "The migration") | [The 0.4 names go; the options are one file](173a-the-0-4-names-go-and-the-options-are-one-file.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -136,7 +137,7 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
    `PointLight2D`/`PointLight3D`. Godot's rule, which is also why its users
    can guess our names. Events follow it too: `CollisionEvent2D`/`3D`, and
    (stage 153) `JointBroken2D`/`JointBroken3D`, the 2D one renamed with a
-   deprecated alias.
+   deprecated alias, removed in 0.6 (173a).
 2. **A 2D component with no twin keeps its name** (`Tilemap`, `Parallax`,
    `ParticleEmitter`, `Text`). When its twin lands, both are renamed
    through the migration table stage 132 built — one more entry, not a
@@ -153,8 +154,8 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
 5. **Render-level twins follow the scene's**: the view maths in
    `fanalor-render` is `View2D` / `View3D` (the scene's `Camera2D` is the
    component; `fanalor-render`'s old `Camera2D` became `View2D`, with **no**
-   deprecated alias — it would collide with `fanalor_scene::Camera2D` in a
-   glob import), vertex types are `Vertex2D` / `Vertex3D`.
+   deprecated alias — it would have collided with `fanalor_scene::Camera2D`
+   in a glob import), vertex types are `Vertex2D` / `Vertex3D`.
 6. **Functions follow their types**: the hierarchy's `world_matrix`,
    `world_transform`, `set_world_transform` and `parent_matrix` became
    `…_2d` in stage 132, so their `…_3d` twins are guessable.
@@ -176,21 +177,26 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
    `NAME` const (as `Replicated::NAME` already is) and no code spells the
    string — so a rename is one line, and stage 132's is the last big one.
 
+Every Rust alias below was `#[deprecated]` for 0.5 only and **removed in
+0.6** (stage 173a): code on a 0.4 name no longer compiles. The scene keys
+and clip properties are data, not API: a 0.4 file still loads, renamed as
+it is read.
+
 | 0.4 | 0.5 | Migration |
 | --- | --- | --- |
-| `Transform` | `Transform2D` | scene key renamed; `#[deprecated]` Rust alias for 0.5 only |
-| `Camera` (scene) | `Camera2D` | scene key renamed; alias |
+| `Transform` | `Transform2D` | scene key renamed; Rust alias for 0.5, removed in 0.6 |
+| `Camera` (scene) | `Camera2D` | scene key renamed; alias removed in 0.6 |
 | `Camera2D` (render) | `View2D` | Rust only, no alias |
-| `Vertex`, `Mesh` (render) | `Vertex2D`, `Mesh2D` | Rust only; alias |
-| `Sprite` | `Sprite2D` | scene key renamed; alias |
-| `RigidBody`, `Collider` | `RigidBody2D`, `Collider2D` | scene keys renamed; aliases |
-| `WorldTransforms`, `world_matrix`, `world_transform`, `set_world_transform`, `parent_matrix` | `WorldTransforms2D`, `…_2d` | Rust only; aliases |
-| `Property::{Translation, Rotation, Scale}` | `Translation2D`, `Rotation2D`, `Scale2D` | `#[serde(alias)]` on the variants |
-| `Property::{LightColor, LightIntensity, LightRadius}` | `PointLight2DColor`, `…Intensity`, `…Radius` | `#[serde(alias)]` |
-| `CharacterContact` | `CharacterContact2D` (stage 152) | Rust only; alias |
-| `JointBroken` | `JointBroken2D` (stage 153) | Rust only; alias |
+| `Vertex`, `Mesh` (render) | `Vertex2D`, `Mesh2D` | Rust only; aliases removed in 0.6 |
+| `Sprite` | `Sprite2D` | scene key renamed; alias removed in 0.6 |
+| `RigidBody`, `Collider` | `RigidBody2D`, `Collider2D` | scene keys renamed; aliases removed in 0.6 |
+| `WorldTransforms`, `world_matrix`, `world_transform`, `set_world_transform`, `parent_matrix` | `WorldTransforms2D`, `…_2d` | Rust only; aliases removed in 0.6 |
+| `Property::{Translation, Rotation, Scale}` | `Translation2D`, `Rotation2D`, `Scale2D` | `#[serde(alias)]` on the variants (data: kept) |
+| `Property::{LightColor, LightIntensity, LightRadius}` | `PointLight2DColor`, `…Intensity`, `…Radius` | `#[serde(alias)]` (data: kept) |
+| `CharacterContact` | `CharacterContact2D` (stage 152) | Rust only; alias removed in 0.6 |
+| `JointBroken` | `JointBroken2D` (stage 153) | Rust only; alias removed in 0.6 |
 | `voltra-physics` | `fanalor-physics2d` (stage 148, after the project's rename) | crate rename, move-only commit; no alias |
-| `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases |
+| `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases removed in 0.6 |
 
 ## The migration: format version 2
 
@@ -210,10 +216,12 @@ is version 1 with the components renamed; nothing else changes.
   through the engine's own loader and writer, so the output is
   byte-identical to an editor save; `--check` lists what is out of date and
   fails, which CI runs over `assets/` and `games/`.
-- **Rust callers** get `#[deprecated]` type aliases (`pub type Transform =
-  Transform2D;`) for 0.5 only, so an out-of-tree game compiles with
-  warnings and is told the new name; the tree itself uses none of them
-  (clippy `-D warnings`).
+- **Rust callers** got `#[deprecated]` type aliases (`pub type Transform =
+  Transform2D;`) for 0.5 only, so an out-of-tree game compiled with
+  warnings and was told the new name; they were **removed in 0.6**
+  (stage 173a), with the two tests that pinned them. The loader's renames
+  (`format/migrate.rs`, version 1 → 2) are data, not API, and stay:
+  `OLDEST` is still 1.
 - A v1 fixture is kept under `crates/fanalor-scene/tests/fixtures/` so "old
   files still load" is pinned rather than remembered.
 
