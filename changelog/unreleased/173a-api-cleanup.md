@@ -29,3 +29,10 @@
   beside it (both `localStorage` keys on the web) as one `Settings`, and
   the next save writes version 2 and only then removes
   `ui.settings.ron`; a save that fails leaves both as they were.
+
+### Fixed
+- **Kept options applied on the web no longer raise a page error**: a
+  windowed `Settings` applied at start asked winit to leave fullscreen,
+  which calls `document.exitFullscreen()` with nothing fullscreen, and
+  Chromium's rejected promise went uncaught. Asking for windowed while
+  windowed is now nothing to do, natively too.

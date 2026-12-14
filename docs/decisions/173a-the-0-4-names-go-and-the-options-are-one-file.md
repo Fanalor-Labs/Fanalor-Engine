@@ -60,6 +60,13 @@ one breaking cleanup a decision's *Not yet* asked a minor for (d159).
   `Settings::apply_saved` gets the kept one (1 if the player never
   chose), where 0.5 left it alone with no `ui.settings.ron`. A game
   sets its own after `apply_saved`, as the guide's order already says.
+- **Windowed while windowed asks nothing of the window.** The web test
+  found what 0.5 had too: a kept `Settings` applied at start asks for
+  windowed, winit's web backend answers with `document.exitFullscreen()`
+  whatever the page is, and Chromium rejects that with nothing
+  fullscreen — an uncaught page error on every start with kept options.
+  `app/window_seam.rs` skips the call while winit says the window is not
+  fullscreen (docs/api-notes/winit.md).
 
 **What the engines do.** Godot keeps a project's player settings in one
 `ConfigFile` per user (`user://settings.cfg`) with sections, and Unity's
@@ -122,6 +129,8 @@ Rejected:
   web with 0.5's two `localStorage` keys at 1.15 says it applied 1.15 at
   start; the options screen opened and left writes one version 2 key
   holding it and the music volume and removes the second; reloaded, 1.15
-  is applied from that key alone. On WebGPU and WebGL2.
+  is applied from that key alone, and the page logs no error — before
+  the window seam's fix, two uncaught `exitFullscreen` rejections. On
+  WebGPU and WebGL2.
 - `rg '#\[deprecated' crates games` finds nothing;
   `#[allow(deprecated)]` appears only in `xtask`'s conventions fixture.
