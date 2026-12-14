@@ -119,7 +119,9 @@ pub use joint::{
     TranslationLimit,
 };
 pub use joint3d::{Joint3D, JointImpulses3D, JointKind3D};
-pub use keyframes::{AnimationClip, AnimationClips, AnimationPlayer};
+pub use keyframes::{
+    AnimationClip, AnimationClips, AnimationPlayer, ClipEvent, ClipEventFired, ClipSound,
+};
 pub use lag_compensated::LagCompensated;
 pub use light::{LightCone, LightShadows, PointLight2D};
 pub use light_units::{LightUnits, Photometric};

@@ -2,14 +2,25 @@
 
 use super::player::AnimationPlayer;
 
+/// Where a clock was and where a frame took it, before a wrap or a clamp:
+/// what the events it passed are found from ([`crossing`](super::crossing)).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Moved {
+    /// Where it was.
+    pub from: f32,
+    /// `from` plus the frame's move, as the clock added it.
+    pub to: f32,
+}
+
 impl AnimationPlayer {
     /// Runs the clock `delta` seconds on a clip `duration` long. Answers
-    /// whether to sample it — while playing, and on the frame it ends.
+    /// how it moved when it is to be sampled — while playing, and on the
+    /// frame it ends; `None` when not.
     ///
     /// A looping clip wraps on the elapsed time, so a stalled frame lands on
     /// the phase it would have reached; a clip of no length loops on its
     /// one pose. A speed that is not finite holds still.
-    pub(super) fn step(&mut self, duration: f32, looping: bool, delta: f32) -> bool {
+    pub(super) fn step(&mut self, duration: f32, looping: bool, delta: f32) -> Option<Moved> {
         run_counted(
             &mut self.time,
             &mut self.played,
@@ -33,10 +44,10 @@ pub(super) fn run_counted(
     duration: f32,
     looping: bool,
     delta: f32,
-) -> bool {
+) -> Option<Moved> {
     let before = *time;
     let sampled = run_clock(time, playing, speed, duration, looping, delta);
-    if sampled {
+    if sampled.is_some() {
         let moved = (delta.max(0.0) * speed).abs();
         *played += if looping {
             moved
@@ -56,26 +67,28 @@ pub(super) fn run_clock(
     duration: f32,
     looping: bool,
     delta: f32,
-) -> bool {
+) -> Option<Moved> {
     if !*playing || !speed.is_finite() {
-        return false;
+        return None;
     }
+    let from = *time;
     *time += delta.max(0.0) * speed;
+    let moved = Moved { from, to: *time };
     if duration <= 0.0 {
         *time = 0.0;
         *playing = looping;
-        return true;
+        return Some(moved);
     }
     if looping {
         *time = time.rem_euclid(duration);
-        return true;
+        return Some(moved);
     }
     let ended = (speed > 0.0 && *time >= duration) || (speed < 0.0 && *time <= 0.0);
     *time = time.clamp(0.0, duration);
     if ended {
         *playing = false;
     }
-    true
+    Some(moved)
 }
 
 #[cfg(test)]
@@ -85,10 +98,10 @@ mod tests {
     #[test]
     fn a_clip_that_does_not_loop_stops_on_its_end_and_one_that_does_wraps() {
         let mut player = AnimationPlayer::default();
-        assert!(player.step(1.0, false, 0.4));
-        assert!(player.step(1.0, false, 0.9), "the end is applied");
+        assert!(player.step(1.0, false, 0.4).is_some());
+        assert!(player.step(1.0, false, 0.9).is_some(), "the end is applied");
         assert_eq!((player.time(), player.playing), (1.0, false));
-        assert!(!player.step(1.0, false, 0.1));
+        assert!(player.step(1.0, false, 0.1).is_none());
 
         player.restart();
         player.step(1.0, true, 2.25);

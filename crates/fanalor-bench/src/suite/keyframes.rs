@@ -246,6 +246,7 @@ fn clip(n: usize, three_d: bool) -> AnimationClip {
         length: 1.0,
         looping: true,
         tracks,
+        ..AnimationClip::default()
     }
 }
 

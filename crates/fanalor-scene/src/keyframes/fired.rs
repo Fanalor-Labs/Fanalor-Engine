@@ -1,0 +1,65 @@
+//! What a frame of players fired: each event as a game is handed it, and
+//! the sounds due to play where their events say.
+
+use fanalor_assets::{AssetPath, ClipSound};
+use fanalor_ecs::Entity;
+
+/// One [`ClipEvent`](fanalor_assets::ClipEvent) a playing clip fired: its
+/// clock passed the event's time at a weight above its threshold.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClipEventFired {
+    /// The entity whose [`AnimationPlayer`](super::AnimationPlayer) plays
+    /// the clip — the event of a layer's clip is its player's too.
+    pub player: Entity,
+    /// The clip it is on, as the player names it.
+    pub clip: AssetPath,
+    /// The event's name.
+    pub name: String,
+    /// The event's argument.
+    pub arg: String,
+    /// Its clip's weight at the event's moment: its fade's weight, its share
+    /// of a synced blend and its layer's weight, multiplied. 1 for a clip
+    /// played alone.
+    pub weight: f32,
+}
+
+/// A fired event's sound, due to be played at its target.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ClipSoundDue {
+    /// The player whose clip fired it.
+    pub player: Entity,
+    /// The entity it plays at: the event's target under the player, or
+    /// `None` when no entity has that path.
+    pub at: Option<Entity>,
+    /// The target as the event names it, for a warning.
+    pub target: String,
+    /// The clip whose event it is, for a warning.
+    pub clip: AssetPath,
+    /// What to play, and how.
+    pub sound: ClipSound,
+}
+
+/// What [`advance_firing`](super::advance_firing) adds to: every event a
+/// frame fired, in the order the players' clocks passed them, and their
+/// sounds.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct FiredEvents {
+    /// The events, player by player, each player's in the order its clocks
+    /// passed them.
+    pub events: Vec<ClipEventFired>,
+    /// The sounds of the events that have one, in the same order.
+    pub sounds: Vec<ClipSoundDue>,
+}
+
+impl FiredEvents {
+    /// Empties both lists, keeping their room.
+    pub fn clear(&mut self) {
+        self.events.clear();
+        self.sounds.clear();
+    }
+
+    /// Whether nothing fired.
+    pub fn is_empty(&self) -> bool {
+        self.events.is_empty() && self.sounds.is_empty()
+    }
+}

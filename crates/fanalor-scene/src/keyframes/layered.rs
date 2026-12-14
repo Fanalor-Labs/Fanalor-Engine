@@ -6,6 +6,7 @@ use std::borrow::Cow;
 use fanalor_ecs::{Entity, World};
 
 use super::composite::composite_into;
+use super::firing::Crossing;
 use super::frame::{held, step as step_one, Frame};
 use super::layer::LayerBlend;
 use super::player::AnimationPlayer;
@@ -26,20 +27,29 @@ pub(super) struct Frames {
 
 /// Runs the clocks of `player`'s motion and of each layer's. A layer that is
 /// paused or has ended holds its pose, rather than vanishing from over the
-/// motion as an ended player's values are left alone.
+/// motion as an ended player's values are left alone. The events each
+/// crossed go onto `crossings`, a layer's weighed by the layer's weight.
 pub(super) fn step(
     player: &mut AnimationPlayer,
     clips: &mut AnimationClips,
     delta: f32,
     picks: &mut Vec<Pick>,
+    crossings: &mut Vec<Crossing>,
 ) -> Frames {
-    let base = step_one(player, clips, delta, picks);
+    let base = step_one(player, clips, delta, picks, crossings);
     let layers = player
         .layers
         .iter_mut()
         .map(|layer| {
+            let weight = layer.effective_weight();
+            let first = crossings.len();
             let player = &mut layer.player;
-            step_one(player, clips, delta, picks).or_else(|| held(player, clips, picks))
+            let frame = step_one(player, clips, delta, picks, crossings)
+                .or_else(|| held(player, clips, picks));
+            for crossing in &mut crossings[first..] {
+                crossing.weight *= weight;
+            }
+            frame
         })
         .collect();
     Frames { base, layers }

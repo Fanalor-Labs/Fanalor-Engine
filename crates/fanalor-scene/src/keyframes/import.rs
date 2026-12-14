@@ -10,6 +10,11 @@
 //! as every 2D clip does. How the keys are made from glTF's three
 //! interpolations is [`convert`]'s.
 //!
+//! A clip's events are the game's, not the file's: they live in the
+//! model's import settings by animation name
+//! ([`ModelImport::events`](fanalor_assets::ModelImport::events)), Unity's
+//! place for an imported clip's events.
+//!
 //! The file is read once for all its animations, and again when it, a
 //! buffer it read, or its import settings change; what it holds that is
 //! left out is said once a read — a reload says only what it had not
@@ -82,6 +87,18 @@ impl ModelClips {
         })
     }
 
+    /// The model a clip read out of one comes from, and what that model's
+    /// import settings call its animation ([`AnimationLabel::setting_name`]:
+    /// where its looping and its events are kept). `None` for a path that
+    /// names no model's animation, or one not read yet or not in its model.
+    pub fn setting_name(&self, path: &AssetPath) -> Option<(AssetPath, String)> {
+        let (model, label) = AnimationLabel::split(path)?;
+        let names = &self.files.get(&model)?.names;
+        let index = label.find(names)?;
+        let name = AnimationLabel::setting_name(index, names[index].as_deref());
+        Some((model, name))
+    }
+
     /// [`animations_of`](Self::animations_of), reading `model` under
     /// `root` first if none of its animations has been read — for a menu
     /// shown before anything plays. Empty for a model that will not read
@@ -140,6 +157,7 @@ impl ModelClips {
         let mut capped = false;
         let mut rough = false;
         let mut budget = MAX_KEYS;
+        let mut named = HashSet::new();
         let clips = file
             .animations
             .iter()
@@ -151,9 +169,20 @@ impl ModelClips {
                 unknown += made.unknown;
                 capped |= made.capped;
                 rough |= made.rough;
-                made.clip
+                let mut clip = made.clip;
+                // Checked with the clip, when the store reads it.
+                clip.events = settings.events.get(&setting).cloned().unwrap_or_default();
+                named.insert(setting);
+                clip
             })
             .collect();
+        for name in settings.events.keys().filter(|name| !named.contains(*name)) {
+            warnings.push(format!(
+                "{} has events for an animation `{name}` the model does not have; they fire \
+                 nowhere",
+                ModelImport::path_for(model).as_str()
+            ));
+        }
         if unknown > 0 {
             warnings.push(format!(
                 "animation channels on nodes a clip cannot name — outside the model's scene, \
