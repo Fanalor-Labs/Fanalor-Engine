@@ -7,7 +7,10 @@
 //! the model were last changed as it read them, and reads them again when
 //! either changes — untouched, it becomes the new file; edited, it keeps
 //! the edits and says the file moved under them. Save is not an undo
-//! entry (`crate::instance::reimport`).
+//! entry (`crate::instance::reimport`). The clips' events in the same file
+//! are the Timeline's, never the draft's ([`events`]).
+
+mod events;
 
 use std::path::Path;
 use std::time::SystemTime;
@@ -98,13 +101,20 @@ impl Draft {
         if self.settings == self.saved {
             return fresh;
         }
-        Self {
-            problem: Some(fresh.problem.unwrap_or_else(|| {
+        // The Timeline writing events is not a change under an edit here.
+        let moved = events::differ_besides(&self.saved, &fresh.saved);
+        let problem = if moved {
+            Some(fresh.problem.clone().unwrap_or_else(|| {
                 "the settings changed on disk while edited here: Save writes these over them, \
                  Discard takes the file's"
                     .to_owned()
-            })),
-            settings: self.settings,
+            }))
+        } else {
+            fresh.problem.clone()
+        };
+        Self {
+            problem,
+            settings: events::of_disk(self.settings, &fresh.saved),
             ..fresh
         }
     }
@@ -182,9 +192,10 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, mo
             )
             .clicked()
         {
-            match fanalor_scene::model::write_import(frame.prefabs.root(), model, &draft.settings) {
-                Ok(()) => {
-                    draft.saved = draft.settings.clone();
+            match events::save(frame.prefabs.root(), model, &draft.settings) {
+                Ok(written) => {
+                    draft.settings = written.clone();
+                    draft.saved = written;
                     draft.stamp = stamp(frame.prefabs.root(), model);
                     let report = crate::instance::reimport(editor, frame, model);
                     draft.problem = lost_said(&report.lost);
