@@ -24,6 +24,11 @@
 //! meshes — `builtin:plane` placed for the view, through the
 //! [`SpriteSurface3D`] its fields make — so it is culled, sorted, lit,
 //! shadowed and picked as a mesh is ([`Stores3D`] finds its image).
+//!
+//! **Merged worlds**: [`DrawList3D::rebuild_merged`] draws other worlds'
+//! meshes and sprites among the list's own, tinted ([`Merged3D`]) — a
+//! world drawn around another as context (stage 181) — sorted, lit and
+//! shadowed with them, never picked ([`DrawList3D::merged`]).
 
 mod casters;
 #[cfg(test)]
@@ -33,6 +38,8 @@ mod group;
 mod lights;
 #[cfg(test)]
 mod material_tests;
+#[cfg(test)]
+mod merge_tests;
 mod rebuild;
 mod skins;
 #[cfg(test)]
@@ -44,8 +51,8 @@ mod sprites_tests;
 mod surface;
 #[cfg(test)]
 mod tests;
+mod warnings;
 
-use std::collections::HashSet;
 use std::ops::Range;
 
 use fanalor_assets::{Atlases, Handle, Materials, Meshes};
@@ -56,6 +63,7 @@ use fanalor_render::render3d::{
 };
 
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
+pub use rebuild::Merged3D;
 pub use surface::{DrawSurface3D, SpriteImages3D, SpriteSurface3D};
 
 /// From how many instances culling is split across a [`JobPool`].
@@ -88,8 +96,13 @@ pub struct DrawList3D {
     /// The instances drawn, in draw order.
     pub instances: Vec<Instance3D>,
     /// The entity each of `instances` draws, beside it: what the editor's
-    /// ID pass (stage 146) names a picked pixel by.
+    /// ID pass (stage 146) names a picked pixel by — an entity of a merged
+    /// world's ([`merged`](Self::merged)) is that world's, not the list's.
     pub entities: Vec<Entity>,
+    /// Whether each of `instances` is a merged world's
+    /// ([`rebuild_merged`](Self::rebuild_merged)), beside it: drawn, but
+    /// never picked or outlined, as it names no entity of the list's world.
+    pub merged: Vec<bool>,
     /// The draws over them, in order.
     pub draws: Vec<Draw3D>,
     /// The shadow casters' instances, a cascade's after another's
@@ -105,8 +118,6 @@ pub struct DrawList3D {
     /// Last frame's palettes, kept for their storage while the next are
     /// posed.
     spare_skins: Vec<JointPalette3D>,
-    /// Skins warned about once.
-    warned_skins: skins::SkinWarnings,
     /// A cascade's casters sorted: order, mesh, candidate. Kept for its
     /// storage.
     caster_keys: Vec<(u64, u32, u32)>,
@@ -121,12 +132,10 @@ pub struct DrawList3D {
     runs: Vec<group::Run>,
     /// How many mesh and sprite instances the last rebuild culled.
     culled: usize,
-    /// Entities already warned about, so a broken one is said once.
-    warned: HashSet<Entity>,
-    /// Entities whose material was warned about, once each.
-    warned_materials: HashSet<Entity>,
-    /// Sprites warned about, by entity and reason, while it holds.
-    warned_sprites: sprite_warnings::SpriteWarnings,
+    /// What was said about each world's entities, so a broken one is said
+    /// once: the list's world's first, then each merged world's, by its
+    /// place among them.
+    warnings: Vec<warnings::Warnings>,
     /// This frame's sprite surfaces and their slots; kept for its storage.
     sprite_slots: sprites::SpriteSlots,
 }

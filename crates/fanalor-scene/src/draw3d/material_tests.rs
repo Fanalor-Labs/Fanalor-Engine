@@ -177,11 +177,11 @@ fn a_sprite_material_or_one_not_loaded_draws_as_the_default() {
     assert_eq!(list.draws[0].material.material(), None);
     assert_eq!(list.instances.len(), 2);
     assert!(
-        list.warned_materials.contains(&sprite),
+        list.warnings[0].materials.contains(&sprite),
         "the sprite's said once"
     );
     assert_eq!(
-        list.warned_materials.len(),
+        list.warnings[0].materials.len(),
         1,
         "one not loaded yet is not wrong"
     );

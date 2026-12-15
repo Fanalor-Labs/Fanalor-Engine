@@ -44,7 +44,10 @@ struct Picture {
 /// (the frame's resolve loads it); one with a pixel size that draws
 /// nothing, or a transform that is not finite, is left out and warned
 /// about in `warned`, as is a frame past its atlas's last (drawn as the
-/// placeholder): each once per entity while it holds.
+/// placeholder): each once per entity while it holds. Its surfaces take
+/// their slots in `slots`, which every world of one rebuild shares — so
+/// two worlds' sprites of one surface draw together — and which the
+/// rebuild empties, as it starts `warned`'s gather.
 pub(super) fn gather(
     world: &World,
     transforms: &WorldTransforms3D,
@@ -54,8 +57,6 @@ pub(super) fn gather(
     (out, slots): (&mut Vec<Candidate>, &mut SpriteSlots),
     warned: &mut SpriteWarnings,
 ) {
-    slots.clear();
-    warned.begin();
     if world.components::<Sprite3D>().is_none() {
         return;
     }
@@ -105,6 +106,7 @@ pub(super) fn gather(
         let slot = *slots.entry(surface).or_insert(next);
         out.push(Candidate {
             entity,
+            source: 0,
             mesh: plane.handle,
             material: DrawSurface3D::Sprite(surface),
             slot,
