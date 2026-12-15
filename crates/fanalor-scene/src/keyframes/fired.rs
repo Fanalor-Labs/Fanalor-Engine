@@ -24,6 +24,11 @@ pub struct ClipEventFired {
 }
 
 /// A fired event's sound, due to be played at its target.
+///
+/// Plumbing between the clips and the core that plays the sounds, public
+/// only because the two are separate crates: a game hears the sound, and
+/// reads the event ([`ClipEventFired`]).
+#[doc(hidden)]
 #[derive(Debug, Clone, PartialEq)]
 pub struct ClipSoundDue {
     /// The player whose clip fired it.
@@ -47,7 +52,9 @@ pub struct FiredEvents {
     /// The events, player by player, each player's in the order its clocks
     /// passed them.
     pub events: Vec<ClipEventFired>,
-    /// The sounds of the events that have one, in the same order.
+    /// The sounds of the events that have one, in the same order: the
+    /// core's to play.
+    #[doc(hidden)]
     pub sounds: Vec<ClipSoundDue>,
 }
 

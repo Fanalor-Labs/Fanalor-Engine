@@ -3,6 +3,8 @@
 //! seeked; weighed by a crossfade at the event's moment, by a layer, and in
 //! a synced blend only the heaviest clip's.
 
+mod synced;
+
 use fanalor_ecs::{Entity, World};
 
 use super::*;
@@ -146,6 +148,24 @@ fn backwards_fires_in_reverse_and_paused_or_seeked_fires_nothing() {
         frame(&mut world, &mut clips, 0.1).is_empty(),
         "nothing between where it was put and where it went"
     );
+    // A seek onto an event, or onto the start, fires it neither there nor
+    // on the next move; a start from 0 does.
+    let mut edges = store(&[(
+        "edge.anim.ron",
+        clip(1.0, true, &[(0.0, "start"), (0.25, "left")]),
+    )]);
+    let mut edge = World::new();
+    let seeked = player(&mut edge, "edge.anim.ron");
+    for time in [0.25, 0.0] {
+        playing(&mut edge, seeked).seek(time);
+        assert!(frame(&mut edge, &mut edges, 0.0).is_empty());
+        assert!(
+            frame(&mut edge, &mut edges, 0.1).is_empty(),
+            "seeked to {time}"
+        );
+    }
+    playing(&mut edge, seeked).restart();
+    assert_eq!(names(&frame(&mut edge, &mut edges, 0.1)), ["start"]);
     // A scrub samples the clip without a player's clock.
     let handle = clips.load(&path("step.anim.ron"));
     for time in [0.25, 0.75, 0.0] {

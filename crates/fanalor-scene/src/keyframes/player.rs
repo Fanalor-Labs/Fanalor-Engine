@@ -45,6 +45,12 @@ pub struct AnimationPlayer {
     /// what an exit time above one counts. Never saved.
     #[serde(skip)]
     pub(super) played: f32,
+    /// Whether its clock has left where it started — run, or moved by
+    /// [`seek`](Self::seek) — so its next move fires no event where it
+    /// is. A clip started from 0 fires the events at 0; one seeked there
+    /// does not. Never saved.
+    #[serde(skip)]
+    pub(super) past_start: bool,
     /// The fade into [`clip`](Self::clip) from what played before, while
     /// one runs. Never saved: a scene loads on its clip, not mid-fade.
     #[serde(skip)]
@@ -78,6 +84,7 @@ impl Default for AnimationPlayer {
             speed: 1.0,
             time: 0.0,
             played: 0.0,
+            past_start: false,
             fade: None,
             synced: None,
             reported: None,
@@ -119,10 +126,12 @@ impl AnimationPlayer {
     }
 
     /// Moves the clock to `time` without playing — an editor's scrub. The
-    /// next sample clamps or wraps it to the clip.
+    /// next sample clamps or wraps it to the clip. Fires no event, there or
+    /// on the next move: the events at `time` were not crossed.
     pub fn seek(&mut self, time: f32) {
         self.time = if time.is_finite() { time } else { 0.0 };
         self.played = self.time.abs();
+        self.past_start = true;
     }
 
     /// Plays `clip` from its start, cutting to it: whatever played before
@@ -239,6 +248,7 @@ impl AnimationPlayer {
     pub fn restart(&mut self) {
         self.time = 0.0;
         self.played = 0.0;
+        self.past_start = false;
         self.playing = true;
         self.fade = None;
         if let Some(set) = &mut self.synced {

@@ -4,8 +4,8 @@
 //!
 //! Unreal's blending rules: an event fires when its clip's weight at its
 //! moment is above the event's `min_weight`, and of a synced set only the
-//! heaviest clip's fire — a walk and a run mixed are one gait, and do not
-//! step twice.
+//! leader's fire — the heaviest clip with events — a walk and a run mixed
+//! are one gait, and do not step twice.
 
 use fanalor_assets::{AssetPath, Handle};
 use fanalor_ecs::{Entity, World};
@@ -74,9 +74,15 @@ pub(super) fn of_clip(
     );
 }
 
-/// The events the heaviest clip of `set` crossed as its phase moved
-/// (`moved`, from `played_before` lengths played), onto `out`, at its share
-/// of the set's weight.
+/// The events the leader of `set` crossed as its phase moved (`moved`,
+/// from `played_before` lengths played; `fresh`, its first move since it
+/// started), onto `out`, at the leader's share of the set's weight.
+///
+/// The leader is the heaviest clip *that has events*: Unreal's sync
+/// leader, the heaviest member, with a clip that says nothing — an idle —
+/// left out, so a slow walk mixed mostly with an idle still steps, quietly
+/// (its share is its weight, and `min_weight` still gates it). A tie goes
+/// to the first.
 ///
 /// A clip that does not loop, in a set that does, fires through its one
 /// play forward, and holds silent after.
@@ -85,33 +91,31 @@ pub(super) fn of_synced(
     clips: &mut AnimationClips,
     moved: Moved,
     played_before: f32,
+    fresh: bool,
     outgoing: bool,
     out: &mut Vec<Crossing>,
 ) {
     let mut total = 0.0;
-    let mut heaviest: Option<(usize, f32, Handle<AnimationClip>)> = None;
+    let mut leader: Option<(usize, f32, Handle<AnimationClip>)> = None;
     for (i, (path, &weight)) in set.clips().iter().zip(set.weights()).enumerate() {
         if !(weight.is_finite() && weight > 0.0) {
             continue;
         }
         let handle = clips.load(path);
-        if clips.get(handle).is_empty() {
+        let clip = clips.get(handle);
+        if clip.is_empty() {
             continue;
         }
         total += weight;
-        if heaviest.is_none_or(|(_, best, _)| weight > best) {
-            heaviest = Some((i, weight, handle));
+        if !clip.events.is_empty() && leader.is_none_or(|(_, best, _)| weight > best) {
+            leader = Some((i, weight, handle));
         }
     }
-    let Some((i, weight, handle)) = heaviest else {
+    let Some((i, weight, handle)) = leader else {
         return;
     };
-    if clips.get(handle).events.is_empty() {
-        return;
-    }
     let set_loops = set.looping(clips);
     let clip = clips.get(handle);
-    let fresh = played_before == 0.0;
     let span = if clip.looping || !set_loops {
         Span {
             moved,

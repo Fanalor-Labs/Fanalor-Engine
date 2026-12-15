@@ -118,7 +118,7 @@ pub(super) fn step(
         } => {
             let before = set.played();
             if let Some(moved) = set.step(clips, playing, *speed, delta) {
-                firing::of_synced(set, clips, moved, before, true, crossings);
+                firing::of_synced(set, clips, moved, before, false, true, crossings);
             }
             let start = picks.len();
             set.pick(clips, picks);
@@ -177,10 +177,11 @@ fn run(
         Now::Clip(handle) => {
             let clip = clips.get(*handle);
             // Its first move since it started fires the events at its start.
-            let fresh = player.played == 0.0;
+            let fresh = !player.past_start;
             let Some(moved) = player.step(clip.duration(), clip.looping, delta) else {
                 return false;
             };
+            player.past_start = true;
             if let Some(path) = &player.clip {
                 firing::of_clip(clips, path, *handle, moved, fresh, false, crossings);
             }
@@ -192,7 +193,9 @@ fn run(
                 let Some(moved) = set.step(clips, &mut player.playing, player.speed, delta) else {
                     return false;
                 };
-                firing::of_synced(set, clips, moved, before, false, crossings);
+                let fresh = !player.past_start;
+                player.past_start = true;
+                firing::of_synced(set, clips, moved, before, fresh, false, crossings);
                 true
             }
             None => false,
