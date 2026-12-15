@@ -18,7 +18,25 @@ pub use seam::Abilities;
 use winit::window::WindowAttributes;
 
 /// How the window opens.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::WindowConfig as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         title: s.title,
+///         width: s.width,
+///         height: s.height,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub struct WindowConfig {
     /// The window title; also names the game's default save directory.
     pub title: String,
@@ -39,6 +57,28 @@ impl Default for WindowConfig {
 }
 
 impl WindowConfig {
+    /// A window titled `title`, at the default size (1280 × 720).
+    pub fn new(title: impl Into<String>) -> Self {
+        Self {
+            title: title.into(),
+            ..Self::default()
+        }
+    }
+
+    /// This, with [`title`](Self::title) set.
+    pub fn with_title(mut self, title: impl Into<String>) -> Self {
+        self.title = title.into();
+        self
+    }
+
+    /// This, [`width`](Self::width) × [`height`](Self::height) logical
+    /// pixels.
+    pub fn with_size(mut self, width: u32, height: u32) -> Self {
+        self.width = width;
+        self.height = height;
+        self
+    }
+
     /// A desktop window of `width` × `height` logical pixels.
     #[cfg(not(target_arch = "wasm32"))]
     pub(crate) fn to_attributes(&self) -> WindowAttributes {

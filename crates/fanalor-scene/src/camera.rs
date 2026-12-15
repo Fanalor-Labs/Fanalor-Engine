@@ -21,7 +21,7 @@ pub use frame::{
     FrameShots, Shot3D,
 };
 pub use placement::{aspect, eye, normalised_turn, placement, UPRIGHT};
-pub use shots::{shots, Shot};
+pub use shots::{shots, Shot2D};
 pub use target::CameraTarget;
 pub use viewport::Viewport;
 

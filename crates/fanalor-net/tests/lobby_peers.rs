@@ -14,11 +14,9 @@ use fanalor_net::{
 const TICK: Duration = Duration::from_millis(16);
 
 fn rules() -> LobbyConfig {
-    LobbyConfig {
-        max_players: 2,
-        min_players: 1,
-        ..LobbyConfig::default()
-    }
+    LobbyConfig::default()
+        .with_max_players(2)
+        .with_min_players(1)
 }
 
 /// A dedicated server's endpoint and lobby on a clean in-memory link.
@@ -69,13 +67,7 @@ fn a_hello_and_a_goodbye_in_one_receive_leave_no_entry_behind() {
     // frame: a ghost each time would fill it for good.
     for round in 0..4 {
         let mut endpoint = Endpoint::client(network.endpoint(), address, config.clone());
-        let mut client = LobbySession::new(
-            LobbyConfig {
-                name: format!("Ghost {round}"),
-                ..rules()
-            },
-            &endpoint,
-        );
+        let mut client = LobbySession::new(rules().with_name(format!("Ghost {round}")), &endpoint);
         let mut now = Duration::from_secs(round * 10);
         // Connected on both ends; the client's hello not yet sent.
         for _ in 0..20 {
@@ -130,10 +122,7 @@ fn a_hello_and_a_goodbye_in_one_receive_leave_no_entry_behind() {
 fn a_peer_that_never_says_hello_is_cut_off_at_the_join_deadline() {
     let network = MemoryNetwork::new();
     // A short session timeout, so the deadline it sets is short too.
-    let session = NetConfig {
-        timeout: Duration::from_secs(1),
-        ..NetConfig::default()
-    };
+    let session = NetConfig::default().with_timeout(Duration::from_secs(1));
     let deadline = session.timeout + JOIN_GRACE;
     let (mut server, address) = Server::with(&network, session.clone());
     // A session of the right shape, with no lobby on it: it never asks in,
@@ -176,13 +165,7 @@ fn an_outage_the_session_survives_does_not_cost_the_join() {
     let link = transport.control();
     let mut endpoint =
         Endpoint::client(transport, address, rules().net_config(NetConfig::default()));
-    let mut client = LobbySession::new(
-        LobbyConfig {
-            name: "Ada".into(),
-            ..rules()
-        },
-        &endpoint,
-    );
+    let mut client = LobbySession::new(rules().with_name("Ada"), &endpoint);
 
     let mut now = Duration::ZERO;
     let mut outage_until = None;
@@ -240,20 +223,8 @@ fn a_lobby_made_on_a_session_under_way_catches_up() {
     }
     assert!(guest.is_connected(PeerId::SERVER));
 
-    let mut on_host = LobbySession::new(
-        LobbyConfig {
-            name: "Host".into(),
-            ..rules()
-        },
-        &host,
-    );
-    let mut on_guest = LobbySession::new(
-        LobbyConfig {
-            name: "Guest".into(),
-            ..rules()
-        },
-        &guest,
-    );
+    let mut on_host = LobbySession::new(rules().with_name("Host"), &host);
+    let mut on_guest = LobbySession::new(rules().with_name("Guest"), &guest);
     assert!(
         on_host.is_in() && on_host.is_host(),
         "the host's own player is in at once"

@@ -10,7 +10,7 @@ use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
 use fanalor_render::graph::{RenderGraph, TexturePool};
 use fanalor_render::{
-    pass, wgpu, Filter, LightPass, Lighting, Occluder, PointLight, PostPass, PostSettings,
+    pass, wgpu, Filter, LightPass, Lighting2D, Occluder, PointLight, PostPass, PostSettings,
     RenderTarget, Shadow,
 };
 use fanalor_testkit::{headless_device, read_texture, Rgba};
@@ -20,7 +20,7 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
 /// A white frame — the camera sees -1..1, 32 pixels a unit — lit by
 /// `lighting`, and how many textures the graph's pool ended with.
-fn frame(lighting: &Lighting) -> Option<(Vec<Rgba>, usize)> {
+fn frame(lighting: &Lighting2D) -> Option<(Vec<Rgba>, usize)> {
     let (device, queue) = headless_device()?;
     let scene = RenderTarget::new(&device, "scene", FORMAT, SIZE, SIZE, Filter::Linear);
     let output = RenderTarget::new(&device, "output", FORMAT, SIZE, SIZE, Filter::Linear);
@@ -137,12 +137,12 @@ fn block(self_shadow: bool) -> Occluder {
     }
 }
 
-fn dark(lights: Vec<PointLight>, occluders: Vec<Occluder>) -> Lighting {
-    Lighting {
+fn dark(lights: Vec<PointLight>, occluders: Vec<Occluder>) -> Lighting2D {
+    Lighting2D {
         ambient: Some([0.0; 3]),
         lights,
         occluders,
-        ..Lighting::default()
+        ..Lighting2D::default()
     }
 }
 

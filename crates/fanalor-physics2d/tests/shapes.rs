@@ -6,7 +6,7 @@ mod common;
 
 use common::*;
 use fanalor_ecs::{Entity, World};
-use fanalor_physics2d::query::{self, QueryFilter};
+use fanalor_physics2d::query2d::{self, QueryFilter};
 use fanalor_physics2d::{move_and_slide, ImpulseCache, PhysicsWorld2D};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
@@ -88,28 +88,28 @@ fn every_query_answers_for_every_shape() {
         let any = QueryFilter::default();
 
         assert_eq!(
-            query::point(&world, Vec2::new(0.1, 0.1), any),
+            query2d::point(&world, Vec2::new(0.1, 0.1), any),
             Some(target),
             "{name}"
         );
         assert_eq!(
-            query::point(&world, Vec2::new(0.7, 0.0), any),
+            query2d::point(&world, Vec2::new(0.7, 0.0), any),
             None,
             "{name}"
         );
 
-        let hit = query::ray(&world, Vec2::new(-5.0, 0.0), Vec2::X, 10.0, any)
+        let hit = query2d::ray(&world, Vec2::new(-5.0, 0.0), Vec2::X, 10.0, any)
             .unwrap_or_else(|| panic!("{name}: the ray misses"));
         assert!((hit.distance - 4.5).abs() < 1e-4, "{name}: {hit:?}");
         assert!(
             (hit.normal - Vec2::NEG_X).length() < 1e-4,
             "{name}: {hit:?}"
         );
-        assert!(query::ray(&world, Vec2::new(-5.0, 0.0), Vec2::X, 4.4, any).is_none());
+        assert!(query2d::ray(&world, Vec2::new(-5.0, 0.0), Vec2::X, 4.4, any).is_none());
 
-        let inside = query::overlap_aabb(&world, Vec2::new(0.3, -0.1), Vec2::new(0.4, 0.1), any);
+        let inside = query2d::overlap_aabb(&world, Vec2::new(0.3, -0.1), Vec2::new(0.4, 0.1), any);
         assert_eq!(inside, vec![target], "{name}");
-        let beside = query::overlap_aabb(&world, Vec2::new(0.6, -0.1), Vec2::new(0.8, 0.1), any);
+        let beside = query2d::overlap_aabb(&world, Vec2::new(0.6, -0.1), Vec2::new(0.8, 0.1), any);
         assert!(beside.is_empty(), "{name}: {beside:?}");
     }
 }
@@ -121,7 +121,7 @@ fn every_shape_is_cast_against_every_shape() {
             let mut world = World::new();
             let target = spawn(&mut world, still, Transform2D::default());
             let from = Transform2D::from_translation(Vec2::new(-5.0, 0.0));
-            let hit = query::cast(
+            let hit = query2d::cast(
                 &world,
                 &moved,
                 &from,
@@ -154,7 +154,7 @@ fn a_capsule_cast_onto_a_turned_polygon_meets_its_face() {
         Transform2D::default().with_rotation(slope),
     );
     let from = Transform2D::from_translation(Vec2::new(0.0, 3.0));
-    let hit = query::cast(
+    let hit = query2d::cast(
         &world,
         &capsule(0.5, 0.25),
         &from,
@@ -187,7 +187,7 @@ fn a_cast_from_inside_reports_the_way_out_and_a_slide_along_a_touch_hits_nothing
 
     let sunk = Transform2D::from_translation(Vec2::new(0.0, 0.4));
     let hit =
-        query::cast(&world, &shape, &sunk, Vec2::X, QueryFilter::default()).expect("overlapping");
+        query2d::cast(&world, &shape, &sunk, Vec2::X, QueryFilter::default()).expect("overlapping");
     assert_eq!((hit.entity, hit.fraction), (floor, 0.0));
     assert!((hit.depth - 0.1).abs() < 1e-4, "{hit:?}");
     assert!((hit.normal - Vec2::Y).length() < 1e-4, "{hit:?}");
@@ -195,11 +195,11 @@ fn a_cast_from_inside_reports_the_way_out_and_a_slide_along_a_touch_hits_nothing
     // Resting a hair above the floor, sliding along it and lifting off it.
     let resting = Transform2D::from_translation(Vec2::new(0.0, 0.5 + 2e-6));
     for motion in [Vec2::X, Vec2::new(1.0, 0.2)] {
-        let hit = query::cast(&world, &shape, &resting, motion, QueryFilter::default());
+        let hit = query2d::cast(&world, &shape, &resting, motion, QueryFilter::default());
         assert!(hit.is_none(), "{motion}: {hit:?}");
     }
     assert!(
-        query::cast(
+        query2d::cast(
             &world,
             &shape,
             &resting,
@@ -217,17 +217,17 @@ fn a_ray_meets_a_capsules_cap_and_misses_past_it() {
     spawn(&mut world, capsule(1.0, 0.5), Transform2D::default());
     let any = QueryFilter::default();
 
-    let down = query::ray(&world, Vec2::new(0.0, 5.0), Vec2::NEG_Y, 10.0, any).expect("the cap");
+    let down = query2d::ray(&world, Vec2::new(0.0, 5.0), Vec2::NEG_Y, 10.0, any).expect("the cap");
     assert!((down.distance - 4.0).abs() < 1e-5, "{down:?}");
     assert!((down.normal - Vec2::Y).length() < 1e-5, "{down:?}");
 
     let slanted =
-        query::ray(&world, Vec2::new(0.3, 5.0), Vec2::NEG_Y, 10.0, any).expect("off-centre");
+        query2d::ray(&world, Vec2::new(0.3, 5.0), Vec2::NEG_Y, 10.0, any).expect("off-centre");
     let expected = 5.0 - (0.5 + (0.25f32 - 0.09).sqrt());
     assert!((slanted.distance - expected).abs() < 1e-4, "{slanted:?}");
     assert!(slanted.normal.x > 0.0, "{slanted:?}");
 
-    assert!(query::ray(&world, Vec2::new(0.51, 5.0), Vec2::NEG_Y, 10.0, any).is_none());
+    assert!(query2d::ray(&world, Vec2::new(0.51, 5.0), Vec2::NEG_Y, 10.0, any).is_none());
 }
 
 /// A static polygon floor whose top is at y = 0.

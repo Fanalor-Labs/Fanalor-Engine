@@ -9,8 +9,8 @@
 //! idea: the game, minus the window, plus the sockets.
 //!
 //! A game that hosts *and plays* — a listen server — needs none of this:
-//! it calls `tick.net.host(&HostOptions { listen: true, .. })` from its own
-//! player.
+//! it calls `tick.net.host(&HostOptions::default().with_listen(true))`
+//! from its own player.
 
 #![warn(missing_docs)]
 

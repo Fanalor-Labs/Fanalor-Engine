@@ -77,10 +77,7 @@ fn an_entity_back_in_interest_carries_what_changed_and_keeps_what_was_its_own() 
 #[test]
 fn relevant_entities_share_the_budget_and_far_ones_cost_nothing() {
     let budget = 600;
-    let config = ReplicationConfig {
-        bytes_per_snapshot: budget,
-        ..interest(10.0)
-    };
+    let config = interest(10.0).with_bytes_per_snapshot(budget);
     let mut rig = Rig::new(LinkConditions::default(), config);
     let peer = rig.join(|_| {});
     owned(rig.world(), Vec2::ZERO, peer);

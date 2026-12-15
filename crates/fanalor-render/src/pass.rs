@@ -70,7 +70,7 @@ pub fn draw_mesh(
 /// does not know what a texture cache is, only that group 1 needs something
 /// bindable. Building the bind group from a path or a `Handle` is the
 /// caller's job.
-pub struct MeshDraw<'a> {
+pub struct MeshDraw2D<'a> {
     /// The texture the range is drawn with, bound at group 1.
     pub texture: &'a wgpu::BindGroup,
     /// The range's normal map, bound through its linear view, for the
@@ -121,7 +121,7 @@ impl<'p> Binder<'p> {
     /// Binds what `range` is drawn with: its material's pipeline and block,
     /// or the default pipeline — the half for its primitives; then its
     /// texture.
-    pub(crate) fn bind(&mut self, pass: &mut wgpu::RenderPass<'_>, range: &MeshDraw<'_>) {
+    pub(crate) fn bind(&mut self, pass: &mut wgpu::RenderPass<'_>, range: &MeshDraw2D<'_>) {
         let pipeline = range
             .material
             .map_or(self.default, |m| m.pipeline)
@@ -160,7 +160,7 @@ pub fn draw_mesh_batches(
     pipeline: &SpritePipeline,
     camera: &wgpu::BindGroup,
     mesh: Option<&Mesh2D>,
-    draws: &[MeshDraw<'_>],
+    draws: &[MeshDraw2D<'_>],
     clear: wgpu::Color,
 ) {
     record_batches(
@@ -185,7 +185,7 @@ pub fn draw_mesh_batches_over(
     pipeline: &SpritePipeline,
     camera: &wgpu::BindGroup,
     mesh: Option<&Mesh2D>,
-    draws: &[MeshDraw<'_>],
+    draws: &[MeshDraw2D<'_>],
 ) {
     if mesh.is_none() || draws.is_empty() {
         return;
@@ -207,7 +207,7 @@ fn record_batches(
     pipeline: &SpritePipeline,
     camera: &wgpu::BindGroup,
     mesh: Option<&Mesh2D>,
-    draws: &[MeshDraw<'_>],
+    draws: &[MeshDraw2D<'_>],
     load: wgpu::LoadOp<wgpu::Color>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

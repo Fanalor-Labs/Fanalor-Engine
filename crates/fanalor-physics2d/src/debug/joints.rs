@@ -6,7 +6,7 @@
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 use fanalor_render::LineBatch;
-use fanalor_scene::{Joint2D, JointKind, Transform2D};
+use fanalor_scene::{Joint2D, JointKind2D, Transform2D};
 
 use crate::solver::joint_ends;
 
@@ -47,7 +47,7 @@ pub fn draw(world: &World, lines: &mut LineBatch) {
         // A line joint with no axis joins nothing in the solver: nothing is
         // drawn for it either.
         let axis = match joint.kind {
-            JointKind::Wheel { axis, .. } | JointKind::Prismatic { axis, .. } => {
+            JointKind2D::Wheel { axis, .. } | JointKind2D::Prismatic { axis, .. } => {
                 match axis.try_normalize() {
                     Some(axis) => axis,
                     None => continue,
@@ -77,7 +77,7 @@ pub fn draw(world: &World, lines: &mut LineBatch) {
         mark(lines, a, JOINT_COLOR);
         mark(lines, b, b_color);
         match joint.kind {
-            JointKind::Wheel { limit, .. } | JointKind::Prismatic { limit, .. } => {
+            JointKind2D::Wheel { limit, .. } | JointKind2D::Prismatic { limit, .. } => {
                 let axis = Vec2::from_angle(b_turn).rotate(axis);
                 let (lower, upper) = limit.map_or((-REACH, REACH), |l| (l.lower, l.upper));
                 lines.push(b + axis * lower, b + axis * upper, WIDTH, LIMIT_COLOR);
@@ -88,7 +88,7 @@ pub fn draw(world: &World, lines: &mut LineBatch) {
                     }
                 }
             }
-            JointKind::Revolute {
+            JointKind2D::Revolute {
                 reference_angle,
                 limit: Some(limit),
                 ..
@@ -110,7 +110,7 @@ pub fn draw(world: &World, lines: &mut LineBatch) {
             _ => {}
         }
         // A weld's ends coincide; a square says it holds the angle too.
-        if matches!(joint.kind, JointKind::Weld { .. }) {
+        if matches!(joint.kind, JointKind2D::Weld { .. }) {
             let corners = [
                 a + Vec2::new(-MARK, -MARK),
                 a + Vec2::new(MARK, -MARK),
@@ -153,7 +153,7 @@ mod tests {
 
     /// The segments `kind` draws in the limits' colour, on a body at the
     /// origin held to the world there.
-    fn limit_segments(kind: JointKind) -> Vec<(Vec2, Vec2)> {
+    fn limit_segments(kind: JointKind2D) -> Vec<(Vec2, Vec2)> {
         let joint = Joint2D {
             kind,
             ..Joint2D::default()
@@ -167,7 +167,7 @@ mod tests {
 
     #[test]
     fn a_slider_draws_its_axis_between_its_limits_and_marks_them() {
-        let segments = limit_segments(JointKind::Prismatic {
+        let segments = limit_segments(JointKind2D::Prismatic {
             axis: Vec2::new(0.0, 2.0),
             reference_angle: 0.0,
             limit: Some(TranslationLimit {
@@ -185,20 +185,20 @@ mod tests {
 
     #[test]
     fn a_hinge_draws_its_limits_and_a_free_one_does_not() {
-        let limited = JointKind::Revolute {
+        let limited = JointKind2D::Revolute {
             reference_angle: 0.0,
             limit: Some(AngleLimit::default()),
             motor: None,
             spring: None,
         };
         assert_eq!(limit_segments(limited).len(), 2, "a ray to each limit");
-        assert!(limit_segments(JointKind::default()).is_empty());
+        assert!(limit_segments(JointKind2D::default()).is_empty());
     }
 
     #[test]
     fn a_zero_axis_draws_nothing_as_the_solver_joins_nothing() {
         let joint = Joint2D {
-            kind: JointKind::prismatic(Vec2::ZERO),
+            kind: JointKind2D::prismatic(Vec2::ZERO),
             ..Joint2D::default()
         };
         assert!(drawn(Transform2D::default(), joint).is_empty());

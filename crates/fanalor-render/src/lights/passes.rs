@@ -7,7 +7,7 @@ use super::global::GlobalInstance;
 use super::instance::LightInstance;
 use super::occluder::Edges;
 use super::shadows::{self, ShadowPlan, SHADOW_FORMAT};
-use super::{GlobalLight, LightPass, Lighting, LIT_FORMAT};
+use super::{GlobalLight, LightPass, Lighting2D, LIT_FORMAT};
 use crate::frame_buffers::FrameBuffers;
 use crate::graph::{RenderGraph, Slot, TextureDesc};
 
@@ -33,7 +33,7 @@ impl LightPass {
         scene: Slot,
         width: u32,
         height: u32,
-        lighting: &Lighting,
+        lighting: &Lighting2D,
         normals: Option<&'a wgpu::TextureView>,
         layers: Option<&'a wgpu::TextureView>,
     ) -> Option<Slot> {

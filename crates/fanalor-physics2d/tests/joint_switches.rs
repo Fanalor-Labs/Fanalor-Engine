@@ -11,13 +11,13 @@ use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::ImpulseCache;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    AngleLimit, Collider2D, Joint2D, JointKind, LinearMotor, Motor, RestSpring, RigidBody2D,
+    AngleLimit, Collider2D, Joint2D, JointKind2D, LinearMotor, Motor, RestSpring, RigidBody2D,
     SceneId, Transform2D, TranslationLimit,
 };
 
 /// A dynamic ball of radius 0.2 and a kilogram at the origin, `kind` on it,
 /// held to the world there.
-fn held_ball(world: &mut World, kind: JointKind) -> Entity {
+fn held_ball(world: &mut World, kind: JointKind2D) -> Entity {
     let entity = world.spawn();
     world.insert(entity, SceneId::new());
     world.insert(entity, Transform2D::default());
@@ -35,7 +35,7 @@ fn held_ball(world: &mut World, kind: JointKind) -> Entity {
 
 /// A bar a unit long and a kilogram, from the origin to the right, hinged
 /// to the world at the origin by `kind`.
-fn hinged_bar(world: &mut World, kind: JointKind) -> Entity {
+fn hinged_bar(world: &mut World, kind: JointKind2D) -> Entity {
     let bar = spawn_box(world, Vec2::new(0.5, 0.0), Vec2::new(0.5, 0.05), Some(1.0));
     world.insert(
         bar,
@@ -50,7 +50,7 @@ fn hinged_bar(world: &mut World, kind: JointKind) -> Entity {
 
 /// Swaps the kind of `entity`'s joint for `kind`, as an inspector or a
 /// game editing the component does.
-fn switch(world: &mut World, entity: Entity, kind: JointKind) {
+fn switch(world: &mut World, entity: Entity, kind: JointKind2D) {
     world.get_mut::<Joint2D>(entity).expect("its joint").kind = kind;
 }
 
@@ -60,7 +60,7 @@ fn falls_after(
     world: &mut World,
     cache: &mut ImpulseCache,
     entity: Entity,
-    kind: JointKind,
+    kind: JointKind2D,
 ) -> f32 {
     let before = translation(world, entity).y;
     switch(world, entity, kind);
@@ -70,7 +70,12 @@ fn falls_after(
 
 /// The lowest a hinged bar turns to in the second after `kind` replaces
 /// its joint's: a bar let go swings down past a radian.
-fn swings_after(world: &mut World, cache: &mut ImpulseCache, bar: Entity, kind: JointKind) -> f32 {
+fn swings_after(
+    world: &mut World,
+    cache: &mut ImpulseCache,
+    bar: Entity,
+    kind: JointKind2D,
+) -> f32 {
     switch(world, bar, kind);
     let mut lowest = f32::INFINITY;
     for _ in 0..60 {
@@ -93,8 +98,8 @@ fn wheel(
     spring: Option<RestSpring>,
     limit: Option<TranslationLimit>,
     motor: Option<Motor>,
-) -> JointKind {
-    JointKind::Wheel {
+) -> JointKind2D {
+    JointKind2D::Wheel {
         axis: Vec2::Y,
         spring,
         limit,
@@ -107,8 +112,8 @@ fn slider(
     spring: Option<RestSpring>,
     limit: Option<TranslationLimit>,
     motor: Option<LinearMotor>,
-) -> JointKind {
-    JointKind::Prismatic {
+) -> JointKind2D {
+    JointKind2D::Prismatic {
         axis,
         reference_angle: 0.0,
         limit,
@@ -117,8 +122,12 @@ fn slider(
     }
 }
 
-fn hinge(limit: Option<AngleLimit>, motor: Option<Motor>, spring: Option<RestSpring>) -> JointKind {
-    JointKind::Revolute {
+fn hinge(
+    limit: Option<AngleLimit>,
+    motor: Option<Motor>,
+    spring: Option<RestSpring>,
+) -> JointKind2D {
+    JointKind2D::Revolute {
         reference_angle: 0.0,
         limit,
         motor,
@@ -139,7 +148,7 @@ const SHORT: TranslationLimit = TranslationLimit {
 
 /// Spins a wheel up on `on`'s motor for a second, switches to `off`, and
 /// gives the spin at the switch and a second later.
-fn spin_after(on: JointKind, off: JointKind) -> (f32, f32) {
+fn spin_after(on: JointKind2D, off: JointKind2D) -> (f32, f32) {
     let mut world = World::new();
     let body = held_ball(&mut world, on);
     let mut cache = ImpulseCache::default();

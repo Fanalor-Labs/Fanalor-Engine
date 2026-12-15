@@ -3,7 +3,7 @@
 //! world, and a tick's recording.
 
 use fanalor_ecs::World;
-use fanalor_physics2d::{query, PoseHistory2D, QueryFilter};
+use fanalor_physics2d::{query2d, PoseHistory2D, QueryFilter};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Collider2D, LagCompensated, Transform2D};
 
@@ -42,7 +42,7 @@ pub(super) fn benches() -> Vec<Bench> {
                 &config.steady(),
                 1,
                 iter(|| {
-                    query::ray(
+                    query2d::ray(
                         &world,
                         Vec2::new(-60.0, 0.5),
                         Vec2::X,

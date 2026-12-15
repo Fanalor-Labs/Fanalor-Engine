@@ -9,7 +9,7 @@ use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
 use fanalor_render::graph::{RenderGraph, TexturePool};
 use fanalor_render::{
-    pass, wgpu, Cone, Cookie, Filter, LightPass, Lighting, PointLight, PostPass, PostSettings,
+    pass, wgpu, Cone, Cookie, Filter, LightPass, Lighting2D, PointLight, PostPass, PostSettings,
     RenderTarget,
 };
 use fanalor_testkit::{headless_device, read_texture, Rgba};
@@ -19,14 +19,14 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
 /// A white frame — the camera sees -1..1, 32 pixels a unit — lit by `lighting`, and how
 /// many textures the graph's pool ended with.
-fn frame(lighting: &Lighting) -> Option<(Vec<Rgba>, usize)> {
+fn frame(lighting: &Lighting2D) -> Option<(Vec<Rgba>, usize)> {
     lit_by(|_, _| lighting.clone())
 }
 
 /// [`frame`], its lighting made on the frame's device by `lighting` — for
 /// lighting that holds GPU resources, as cookies do.
 fn lit_by(
-    lighting: impl FnOnce(&wgpu::Device, &wgpu::Queue) -> Lighting,
+    lighting: impl FnOnce(&wgpu::Device, &wgpu::Queue) -> Lighting2D,
 ) -> Option<(Vec<Rgba>, usize)> {
     let (device, queue) = headless_device()?;
     let lighting = &lighting(&device, &queue);
@@ -107,10 +107,10 @@ fn at(pixels: &[Rgba], x: u32, y: u32) -> Rgba {
 }
 
 /// A quarter-grey ambient: 0.25 linear, 137 in sRGB.
-fn dim() -> Lighting {
-    Lighting {
+fn dim() -> Lighting2D {
+    Lighting2D {
         ambient: Some([0.25; 3]),
-        ..Lighting::default()
+        ..Lighting2D::default()
     }
 }
 
@@ -128,7 +128,7 @@ fn a_lamp_lights_its_disc_and_the_ambient_lights_the_rest() {
         layers: fanalor_render::ALL_LIGHT_LAYERS,
         cookie: None,
     };
-    let Some((pixels, pool)) = frame(&Lighting {
+    let Some((pixels, pool)) = frame(&Lighting2D {
         lights: vec![lamp],
         ..dim()
     }) else {
@@ -149,7 +149,7 @@ fn a_lamp_lights_its_disc_and_the_ambient_lights_the_rest() {
 
 #[test]
 fn an_unlit_frame_is_as_drawn_and_makes_no_texture() {
-    let Some((pixels, pool)) = frame(&Lighting::default()) else {
+    let Some((pixels, pool)) = frame(&Lighting2D::default()) else {
         eprintln!("no GPU adapter; skipping");
         return;
     };
@@ -171,7 +171,7 @@ fn a_light_that_gives_nothing_leaves_the_ambient() {
         layers: fanalor_render::ALL_LIGHT_LAYERS,
         cookie: None,
     };
-    let Some((pixels, _)) = frame(&Lighting {
+    let Some((pixels, _)) = frame(&Lighting2D {
         lights: vec![dark],
         ..dim()
     }) else {
@@ -203,7 +203,7 @@ fn spot(softness: f32) -> PointLight {
 
 #[test]
 fn a_spot_light_lights_its_cone_and_leaves_the_rest_to_the_ambient() {
-    let Some((pixels, _)) = frame(&Lighting {
+    let Some((pixels, _)) = frame(&Lighting2D {
         lights: vec![spot(0.0)],
         ..dim()
     }) else {
@@ -228,13 +228,13 @@ fn a_spot_light_lights_its_cone_and_leaves_the_rest_to_the_ambient() {
 
 #[test]
 fn a_soft_cone_fades_towards_its_edge() {
-    let Some((hard, _)) = frame(&Lighting {
+    let Some((hard, _)) = frame(&Lighting2D {
         lights: vec![spot(0.0)],
         ..dim()
     }) else {
         return;
     };
-    let (soft, _) = frame(&Lighting {
+    let (soft, _) = frame(&Lighting2D {
         lights: vec![spot(1.0)],
         ..dim()
     })
@@ -261,7 +261,7 @@ fn a_wide_spot_light_draws_round_behind_its_centre() {
         }),
         ..spot(0.0)
     };
-    let Some((pixels, _)) = frame(&Lighting {
+    let Some((pixels, _)) = frame(&Lighting2D {
         lights: vec![wide],
         ..dim()
     }) else {
@@ -300,7 +300,7 @@ fn wearing(texels: &'static [u8], width: u32, x: Vec2, y: Vec2) -> Option<Vec<Rg
             Filter::Nearest,
         )
         .expect("the texels fill the image");
-        Lighting {
+        Lighting2D {
             lights: vec![PointLight {
                 cookie: Some(Cookie { index: 0, x, y }),
                 ..round()
@@ -358,7 +358,7 @@ fn a_cookie_tints_the_light_by_its_colour() {
 
 #[test]
 fn a_cookie_the_frame_does_not_hold_is_no_cookie() {
-    let missing = Lighting {
+    let missing = Lighting2D {
         lights: vec![PointLight {
             cookie: Some(Cookie {
                 index: 3,
@@ -372,7 +372,7 @@ fn a_cookie_the_frame_does_not_hold_is_no_cookie() {
     let Some((pixels, _)) = frame(&missing) else {
         return;
     };
-    let plain = frame(&Lighting {
+    let plain = frame(&Lighting2D {
         lights: vec![round()],
         ..dim()
     })

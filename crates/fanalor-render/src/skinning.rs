@@ -11,7 +11,7 @@
 mod mesh;
 mod pipeline;
 
-pub use mesh::{SkinVertex, SkinnedMesh};
+pub use mesh::{SkinVertex2D, SkinnedMesh};
 pub use pipeline::SkinPipeline;
 
 /// The most bones one mesh is deformed by.

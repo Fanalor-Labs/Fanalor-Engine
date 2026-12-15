@@ -20,12 +20,9 @@ fn main() {
 
 fn start() -> Result<(), String> {
     let scene = AssetPath::new(FIRST_SCENE).map_err(|e| e.to_string())?;
-    let mut app = App::new(WindowConfig {
-        title: "Breakout".into(),
-        ..Default::default()
-    })
-    .with_game_name("Breakout")
-    .with_game(Breakout::default());
+    let mut app = App::new(WindowConfig::new("Breakout"))
+        .with_game_name("Breakout")
+        .with_game(Breakout::default());
     app.load_scene(&scene);
     app.with_simulation().run();
     Ok(())

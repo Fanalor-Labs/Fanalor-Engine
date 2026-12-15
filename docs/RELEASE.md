@@ -52,7 +52,12 @@ release PR's merge.
     base CI compares with: the previous tag's suite in a worktree
     (`git worktree add ../prev vX.Y.Z` and, there,
     `cargo xtask bench --save ../prev.json`), then
-    `cargo xtask bench --compare ../prev.json` on the release branch;
+    `cargo xtask bench --compare ../prev.json` on the release branch. A
+    tag's own `cargo xtask bench` builds as that tag did: 0.6.0's dogfood
+    compares v0.5.3 built `--release` with 0.6.0 built with the `bench`
+    profile (thin LTO, one codegen unit; decision 173b), so it measures
+    the profile with the code and says so; from 0.6.0 on both sides use
+    the profile;
   - **wasm sizes** measured against the last pass, and recorded in two
     places: the dogfood decision and `docs/WEB.md`'s "Compress" paragraph
     (where 162's and 172's numbers are).
@@ -117,6 +122,9 @@ verifies.
   ("This patch release breaks APIs", as 0.5.1's does), and each such
   entry sits under `### Changed` and says what to edit. On a minor
   release, a "Migrating from" section for what users must change.
+  From 0.6.0 a patch keeps the API by machine too: CI's `semver` job
+  compares a patch's release PR with the newest tag of its minor (below,
+  "In CI"); a patch is not released red.
 - **The site, in English and in Spanish** *(checked, but the words)*:
   - every page's footer: `Fanalor Engine X.Y.Z · MIT`;
   - the home page: its structured data's `"version"`, the kicker
@@ -250,3 +258,22 @@ is the one the branch names, so a branch whose workspace was not bumped
 fails, and so does a branch name that is not `release/X.Y.Z`. Other pull
 requests skip it. A release PR is not green until every mechanical item
 holds; the checklist issue holds the rest.
+
+`.github/workflows/ci.yml`'s `semver` job (stage 173b,
+[decision 173b](decisions/173b-from-0-6-a-patch-keeps-the-api.md),
+`.github/scripts/semver.sh`) runs `cargo semver-checks --release-type
+patch` on pull requests to `main` once the workspace's version is 0.6.0
+or later; before that it says so and passes. Every pull request is
+compared with its own base, so it answers for exactly its change. A
+patch's release PR (a `release/*` branch, or a version other than the
+newest tag's) is also compared with the newest tag of its minor, so
+everything merged since that release is checked at once; with no such
+tag it says so. The sample games, and any crate the baseline does not
+have yet, are left out by name. Adding a field to a marked type or a
+variant to a marked enum passes; removing or renaming anything fails.
+Work for the next minor that breaks the API on purpose expects the job
+red on its own pull request: its body says so and names what broke, and
+its `**Breaking**` changelog entry says what to edit. The pull requests
+after it compare with a base that already has the break, so the job is
+green again for them; the minor's release PR has no tag of its minor to
+compare with until it is tagged.

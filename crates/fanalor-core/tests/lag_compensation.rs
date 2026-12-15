@@ -208,10 +208,7 @@ fn slower_links_and_sparser_snapshots_still_hit() {
     // 200 ms cap, past it, and a long round trip.
     for (latency, interval) in [(40, 3), (60, 3), (100, 1)] {
         let shots = play(
-            ReplicationConfig {
-                snapshot_interval: interval,
-                ..ReplicationConfig::default()
-            },
+            ReplicationConfig::default().with_snapshot_interval(interval),
             latency,
         );
         assert!(shots.len() > 150, "{latency} ms, every {interval}");
@@ -229,13 +226,9 @@ fn slower_links_and_sparser_snapshots_still_hit() {
 #[test]
 fn a_rewind_stops_at_max_rewind() {
     let shots = play(
-        ReplicationConfig {
-            lag_compensation: Some(LagCompensation {
-                max_rewind: Duration::from_millis(50),
-                ..LagCompensation::default()
-            }),
-            ..ReplicationConfig::default()
-        },
+        ReplicationConfig::default().with_lag_compensation(Some(
+            LagCompensation::default().with_max_rewind(Duration::from_millis(50)),
+        )),
         40,
     );
     // Three ticks back at most, where the client looked further.
@@ -251,23 +244,14 @@ fn a_rewind_stops_at_max_rewind() {
 
 #[test]
 fn without_a_history_every_query_is_live() {
-    let shots = play(
-        ReplicationConfig {
-            lag_compensation: None,
-            ..ReplicationConfig::default()
-        },
-        40,
-    );
+    let shots = play(ReplicationConfig::default().with_lag_compensation(None), 40);
     assert!(shots.iter().all(|s| s.rewound == s.live && s.back == 0.0));
 }
 
 #[test]
 fn what_the_client_was_not_sent_it_cannot_hit() {
     let shots = play(
-        ReplicationConfig {
-            interest: Some(Interest::new(10.0)),
-            ..ReplicationConfig::default()
-        },
+        ReplicationConfig::default().with_interest(Some(Interest::new(10.0))),
         40,
     );
     assert!(shots.iter().all(|s| !s.far), "the far target is hidden");

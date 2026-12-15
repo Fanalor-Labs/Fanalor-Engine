@@ -110,7 +110,26 @@ impl fmt::Debug for Stamp {
 }
 
 /// Why a game library was refused.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it
+/// outside this crate keeps a `_` arm. One naming every variant does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::game::stamp::Mismatch as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Protocol { .. }
+///         | E::Compiler { .. }
+///         | E::Engine { .. }
+///         | E::Profile { .. }
+///         | E::Types => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Mismatch {
     /// Another version of the plugin protocol.
     Protocol {

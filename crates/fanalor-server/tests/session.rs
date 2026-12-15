@@ -13,16 +13,14 @@ use fanalor_core::App;
 use fanalor_server::{Server, ServerOptions};
 
 fn loopback() -> ServerOptions {
-    ServerOptions {
-        host: HostOptions {
-            bind: [127, 0, 0, 1].into(),
-            udp_port: Some(0),
-            websocket_port: Some(0),
-            ..HostOptions::default()
-        },
-        tick_rate: 60,
-        lobby: None,
-    }
+    let mut options = ServerOptions::default();
+    options.host = HostOptions::default()
+        .with_bind([127, 0, 0, 1].into())
+        .with_udp_port(Some(0))
+        .with_websocket_port(Some(0));
+    options.tick_rate = 60;
+    options.lobby = None;
+    options
 }
 
 fn url(address: Address) -> String {
@@ -179,12 +177,12 @@ fn the_binary_hosts_a_scene_and_a_client_joins_it() {
     let port = read("udp ").expect("the server wrote its ports");
     let probe_port = read("discovery ").expect("the server answers probes");
 
-    let mut search = net::LanSearch::start(net::SearchOptions {
-        broadcast: false,
-        targets: vec![([127, 0, 0, 1], probe_port).into()],
-        timeout: Duration::from_secs(5),
-        ..net::SearchOptions::default()
-    })
+    let mut search = net::LanSearch::start(
+        net::SearchOptions::default()
+            .with_broadcast(false)
+            .with_targets(vec![([127, 0, 0, 1], probe_port).into()])
+            .with_timeout(Duration::from_secs(5)),
+    )
     .expect("a socket");
     let start = Instant::now();
     while search.servers().is_empty() && !search.is_finished() {

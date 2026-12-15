@@ -8,7 +8,27 @@ use std::time::Duration;
 
 /// The answer budget of a [`DiscoveryResponder`](super::DiscoveryResponder):
 /// token buckets, one per source address and one for everyone.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::DiscoveryLimits as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         per_source: s.per_source,
+///         source_burst: s.source_burst,
+///         total: s.total,
+///         total_burst: s.total_burst,
+///         max_sources: s.max_sources,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct DiscoveryLimits {
     /// Answers a second to one source, once its burst is spent.
     pub per_source: f32,

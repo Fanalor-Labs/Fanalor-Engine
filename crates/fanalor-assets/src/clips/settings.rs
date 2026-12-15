@@ -21,7 +21,25 @@ pub const VERSION: u32 = 1;
 ///
 /// `file` is a plain string, the way an atlas names its texture, rather than
 /// the `Path("…")` a scene writes: this is a file people write by hand.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so a struct literal outside
+/// this crate does not compile (stage 173b,
+/// docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_assets::ClipSettings as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         file: s.file,
+///         stream: s.stream,
+///         loop_start: s.loop_start,
+///         loop_end: s.loop_end,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ClipSettings {
     /// The sound, relative to the asset root.
     pub file: AssetPath,

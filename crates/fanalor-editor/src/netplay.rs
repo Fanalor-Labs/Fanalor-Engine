@@ -99,12 +99,9 @@ pub(crate) fn begin(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     let root = frame.textures.root().to_path_buf();
     let mut clients = Vec::with_capacity(wanted);
     for n in 0..wanted {
-        let mut app = App::new(WindowConfig {
-            title: format!("client {}", n + 1),
-            ..WindowConfig::default()
-        })
-        .with_asset_root(root.clone())
-        .with_replication(ReplicationConfig::default());
+        let mut app = App::new(WindowConfig::new(format!("client {}", n + 1)))
+            .with_asset_root(root.clone())
+            .with_replication(ReplicationConfig::default());
         if let Some(game) = editor.game.new_game() {
             app = app.with_game(game);
         }

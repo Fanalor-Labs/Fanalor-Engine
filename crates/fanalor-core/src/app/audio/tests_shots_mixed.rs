@@ -49,10 +49,7 @@ pub(super) fn play_at(
 }
 
 fn loud(volume: f32) -> PlayParams {
-    PlayParams {
-        volume,
-        ..PlayParams::default()
-    }
+    PlayParams::default().with_volume(volume)
 }
 
 /// Whether `got` is within 1 % of `want`, channel by channel (and within

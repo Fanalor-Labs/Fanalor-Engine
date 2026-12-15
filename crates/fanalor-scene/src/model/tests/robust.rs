@@ -99,10 +99,8 @@ fn deep_and_wide(depth: usize, name_bytes: usize, siblings: usize) -> String {
 fn a_deep_tree_of_long_names_with_many_siblings_is_read_in_linear_time() {
     // Past the default depth on purpose: what is measured is the work per
     // node, which a quadratic path would make 4000 × 1000 bytes each.
-    let limits = Limits {
-        node_depth: 4_096,
-        ..Limits::DEFAULT
-    };
+    let mut limits = Limits::DEFAULT;
+    limits.node_depth = 4_096;
     let json = deep_and_wide(4_000, 1_000, 20_000);
     let started = Instant::now();
     let outline =

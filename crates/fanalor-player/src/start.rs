@@ -22,11 +22,7 @@ pub fn app(launch: Launch) -> Option<App> {
 
     let defaults = WindowConfig::default();
     let (width, height) = launch.size.unwrap_or((defaults.width, defaults.height));
-    let mut app = App::new(WindowConfig {
-        title: launch.title.clone(),
-        width,
-        height,
-    });
+    let mut app = App::new(WindowConfig::new(launch.title.clone()).with_size(width, height));
     app.world = world;
 
     // Physics from the first frame, and no hot reload: a game simulates the

@@ -57,7 +57,7 @@ pub use fanalor_nav as nav;
 pub use fanalor_net as net;
 // What the server sends its clients, and the prediction a game steps.
 pub use fanalor_physics2d::{
-    character, move_and_slide, query, rewind, CollisionEvent2D, Contact2D, JointBroken2D,
+    character, move_and_slide, query2d, rewind, CollisionEvent2D, Contact2D, JointBroken2D,
     QueryFilter, RayHit2D, Rewound2D, ShapeHit2D, Slide2D, Touch,
 };
 // 3D the same way: what `Tick::events_3d` and `Tick::broken_joints_3d`

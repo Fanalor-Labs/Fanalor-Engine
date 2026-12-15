@@ -70,7 +70,7 @@ cargo xtask dist --web                                      # the same for the b
 cargo xtask new-game my-game                                # a game crate in games/ (docs/decisions/d110-a-new-game-is-a-crate-in-the-engines-workspace.md, stage 78)
 cargo xtask guide                                           # run docs/guide's <!-- ci --> blocks, as CI does
 cargo xtask pack-atlas <folder>                             # PNGs into one sheet + .atlas.ron (stage 95)
-cargo xtask bench [--compare FILE]                          # benchmarks in release; regression check (stage 107)
+cargo xtask bench [--compare FILE]                          # benchmarks, bench profile (thin LTO); regression check (stage 107)
 cargo xtask migrate [--check]                               # scenes, prefabs, clips to the current format (stage 132)
 cargo xtask conventions                                     # docs/CONVENTIONS.md's mechanical rules (d157)
 cargo xtask release-check [--version X.Y.Z]                 # a release's mechanical checklist, pass/FAIL per file:line (docs/RELEASE.md)

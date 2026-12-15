@@ -16,7 +16,7 @@ use fanalor_assets::{AssetPath, Handle, Textures};
 use fanalor_ecs::World;
 use fanalor_render::glam::{Mat3, Vec2};
 use fanalor_render::{
-    Cone, Lighting, PointLight, Shadow, Texture, ALL_LIGHT_LAYERS, DEFAULT_LIGHT_LAYERS,
+    Cone, Lighting2D, PointLight, Shadow, Texture, ALL_LIGHT_LAYERS, DEFAULT_LIGHT_LAYERS,
 };
 
 use crate::camera::{self, Camera2D};
@@ -210,10 +210,10 @@ pub fn gather(
     view_max: Vec2,
     sprites: Option<crate::shadow_caster::SpriteShapes<'_>>,
     textures: Option<&Textures>,
-) -> Lighting {
+) -> Lighting2D {
     let Some(camera) = camera::active(world).and_then(|entity| world.get::<Camera2D>(entity))
     else {
-        return Lighting::default();
+        return Lighting2D::default();
     };
     gather_through(world, camera, view_min, view_max, sprites, textures)
 }
@@ -227,10 +227,10 @@ pub fn gather_through(
     view_max: Vec2,
     sprites: Option<crate::shadow_caster::SpriteShapes<'_>>,
     textures: Option<&Textures>,
-) -> Lighting {
+) -> Lighting2D {
     let ambient = camera.ambient;
     if ambient.is_none() {
-        return Lighting::default();
+        return Lighting2D::default();
     }
     // Where the frame draws its lights and casters: between ticks.
     let transforms = WorldTransforms2D::drawn(world);
@@ -266,7 +266,7 @@ pub fn gather_through(
     } else {
         Vec::new()
     };
-    Lighting {
+    Lighting2D {
         ambient,
         lights,
         globals: crate::global_light::gather(world),

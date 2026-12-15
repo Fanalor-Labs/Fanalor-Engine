@@ -1,7 +1,7 @@
 //! What a frame draws over its scene in the target's own pixels: the HUD.
 
 use crate::mesh::Mesh2D;
-use crate::pass::MeshDraw;
+use crate::pass::MeshDraw2D;
 
 /// Geometry drawn in a target's own pixels over the scene - y down, origin
 /// top-left - with the sprite pipeline. [`Layer::EMPTY`] draws nothing.
@@ -10,7 +10,7 @@ pub struct Layer<'a> {
     /// The mesh the draws index into, or `None` for nothing.
     pub mesh: Option<&'a Mesh2D>,
     /// The index ranges to draw, in order.
-    pub draws: &'a [MeshDraw<'a>],
+    pub draws: &'a [MeshDraw2D<'a>],
 }
 
 impl Layer<'_> {

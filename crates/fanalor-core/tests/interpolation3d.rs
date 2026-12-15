@@ -65,10 +65,7 @@ fn along(tick: u32) -> Transform3D {
 fn a_3d_remote_entity_is_drawn_between_snapshots() {
     // A snapshot every third tick: a copy snapped to each would hold still
     // two frames in three.
-    let config = ReplicationConfig {
-        snapshot_interval: 3,
-        ..ReplicationConfig::default()
-    };
+    let config = ReplicationConfig::default().with_snapshot_interval(3);
     let network = MemoryNetwork::new();
     let server_transport = link(1, &network, 40);
     let address = server_transport.inner().address();

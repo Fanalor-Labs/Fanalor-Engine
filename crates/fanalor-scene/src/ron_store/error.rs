@@ -7,7 +7,26 @@ use fanalor_assets::AssetPath;
 use serde::Serialize;
 
 /// Why a file could not be read or written.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::ron_store::RonAssetError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Io(..)
+///         | E::Parse(..)
+///         | E::Serialize(..)
+///         | E::Imported(..)
+///         | E::Import(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum RonAssetError {
     /// The file could not be read or written.
     Io(std::io::Error),

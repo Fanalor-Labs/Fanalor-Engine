@@ -9,7 +9,7 @@ use fanalor_render::glam::Vec2;
 use fanalor_render::particles::PARTICLE_SIZE;
 use fanalor_render::scene_draw::{draw_scene, SceneDraw};
 use fanalor_render::{
-    pipeline, texture, wgpu, Filter, GpuParticles, LayerPass, Mesh2D, MeshDraw, ParticleLook,
+    pipeline, texture, wgpu, Filter, GpuParticles, LayerPass, Mesh2D, MeshDraw2D, ParticleLook,
     ParticlePipelines, ParticleTables, RenderTarget, SimStep, Texture, Vertex2D,
 };
 use fanalor_testkit::{headless_device, read_buffer, read_texture};
@@ -208,7 +208,7 @@ fn particles_draw_between_the_sprites_around_them() {
     particles.set_look(&queue, &ParticleLook::default());
 
     let draws = [
-        SceneDraw::Mesh(MeshDraw {
+        SceneDraw::Mesh(MeshDraw2D {
             texture: &white,
             normal: None,
             light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,
@@ -220,7 +220,7 @@ fn particles_draw_between_the_sprites_around_them() {
             texture: &white,
             light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,
         },
-        SceneDraw::Mesh(MeshDraw {
+        SceneDraw::Mesh(MeshDraw2D {
             texture: &white,
             normal: None,
             light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,
@@ -311,7 +311,7 @@ fn particles_are_drawn_into_the_light_layers_on_their_emitter_s() {
     );
     particles.set_look(&queue, &ParticleLook::default());
     let draws = [
-        SceneDraw::Mesh(MeshDraw {
+        SceneDraw::Mesh(MeshDraw2D {
             texture: &white,
             normal: None,
             light_layers: 0b1,

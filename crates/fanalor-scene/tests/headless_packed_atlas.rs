@@ -14,7 +14,7 @@ use fanalor_assets::packer::{pack_folder, PackOptions};
 use fanalor_assets::{AssetPath, Atlases, Textures};
 use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::{UVec2, Vec2};
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{pipeline, texture, wgpu, Filter, Texture};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::{Sprite2D, SpriteBatch, Transform2D};
@@ -115,10 +115,10 @@ fn render(
         pipeline::create_flat_color(device, FORMAT, camera_binding.layout(), &layout);
 
     let mesh = batch.upload(device, queue);
-    let draws: Vec<MeshDraw> = batch
+    let draws: Vec<MeshDraw2D> = batch
         .ranges
         .iter()
-        .map(|range| MeshDraw {
+        .map(|range| MeshDraw2D {
             texture: match range.texture {
                 Some(handle) => textures.bind_group(handle),
                 None => &white,
@@ -163,10 +163,8 @@ fn packed_draws_like_loose(filter: Filter) {
     let folder = root.join("sprites/samples");
     let pictures = samples(&folder);
     let atlas_file = root.join("sprites/samples.atlas.ron");
-    let options = PackOptions {
-        trim: true,
-        ..PackOptions::default()
-    };
+    let mut options = PackOptions::default();
+    options.trim = true;
     let report = pack_folder(&folder, &atlas_file, Some(&root), &options).expect("packs");
     assert_eq!(report.regions, pictures.len());
 

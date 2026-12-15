@@ -72,11 +72,9 @@ impl Net {
             return Ok(());
         };
         let fingerprint = endpoint.config().fingerprint();
-        let options = HostOptions {
-            bind,
-            discovery: Some(advertise.clone()),
-            ..HostOptions::default()
-        };
+        let options = HostOptions::default()
+            .with_bind(bind)
+            .with_discovery(Some(advertise.clone()));
         if let Some(responder) = fanalor_net::advertise(&options)? {
             log::info!(
                 "answering LAN probes on udp://{} as {:?}",

@@ -37,7 +37,7 @@ mod wheel;
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Joint2D, JointImpulses, JointKind};
+use fanalor_scene::{Joint2D, JointImpulses2D, JointKind2D};
 
 use super::{Softness, SolverBodies};
 pub use ends::{joint_ends, JointEnds};
@@ -52,7 +52,7 @@ pub struct JointConstraint {
     pub owner: Entity,
     /// The bodies it joins, as the world names them: what a break reports.
     ends: (Entity, Option<Entity>),
-    kind: JointKind,
+    kind: JointKind2D,
     a: usize,
     /// `None` for the world.
     b: Option<usize>,
@@ -70,7 +70,7 @@ pub struct JointConstraint {
     /// The kind's own spring — a distance's, a revolute's, a wheel's
     /// suspension, a prismatic's, a mouse's pull — solved at, this step.
     spring: Softness,
-    impulses: JointImpulses,
+    impulses: JointImpulses2D,
 }
 
 /// Applies every joint's impulses from last step, before the sub-steps.
@@ -85,17 +85,17 @@ pub fn warm_start_joints(joints: &[JointConstraint], bodies: &mut SolverBodies) 
         // The angular part turns `a` and `b` the other way: the joint's angle
         // is `a`'s against `b`'s.
         let (linear, angular) = match joint.kind {
-            JointKind::Revolute { .. } => (i.linear, -(i.spring + i.motor + i.lower - i.upper)),
-            JointKind::Weld { .. } => (i.linear, -i.angular),
-            JointKind::Mouse { .. } => (i.linear, 0.0),
-            JointKind::Wheel { .. } | JointKind::Prismatic { .. } => {
+            JointKind2D::Revolute { .. } => (i.linear, -(i.spring + i.motor + i.lower - i.upper)),
+            JointKind2D::Weld { .. } => (i.linear, -i.angular),
+            JointKind2D::Mouse { .. } => (i.linear, 0.0),
+            JointKind2D::Wheel { .. } | JointKind2D::Prismatic { .. } => {
                 // A line's arm on `b` reaches to `a`'s anchor, not `b`'s.
                 line::warm_start(joint, &mut a, &mut b);
                 a.store(bodies, Some(joint.a));
                 b.store(bodies, joint.b);
                 continue;
             }
-            JointKind::Distance { .. } => {
+            JointKind2D::Distance { .. } => {
                 let d = (b.dp - a.dp) + joint.delta_center + rb - ra;
                 let axis = d.normalize_or_zero();
                 (axis * (i.axial + i.lower - i.upper), 0.0)
@@ -125,7 +125,7 @@ pub fn solve_joints(
             Side::load(bodies, joint.b),
         );
         match joint.kind {
-            JointKind::Revolute {
+            JointKind2D::Revolute {
                 limit,
                 motor,
                 spring,
@@ -143,13 +143,13 @@ pub fn solve_joints(
                 h,
                 use_bias,
             ),
-            JointKind::Wheel { .. } => wheel::solve(joint, &mut a, &mut b, softness, h, use_bias),
-            JointKind::Prismatic { .. } => {
+            JointKind2D::Wheel { .. } => wheel::solve(joint, &mut a, &mut b, softness, h, use_bias),
+            JointKind2D::Prismatic { .. } => {
                 prismatic::solve(joint, &mut a, &mut b, softness, h, use_bias)
             }
-            JointKind::Mouse { .. } => mouse::solve(joint, &mut a, &mut b, softness, h, use_bias),
-            JointKind::Weld { .. } => weld::solve(joint, &mut a, &mut b, softness, use_bias),
-            JointKind::Distance { .. } => {
+            JointKind2D::Mouse { .. } => mouse::solve(joint, &mut a, &mut b, softness, h, use_bias),
+            JointKind2D::Weld { .. } => weld::solve(joint, &mut a, &mut b, softness, use_bias),
+            JointKind2D::Distance { .. } => {
                 distance::solve(joint, &mut a, &mut b, softness, h, use_bias)
             }
         }

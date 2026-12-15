@@ -23,7 +23,28 @@ pub const VERSION: u32 = 2;
 ///
 /// Every field but the version has a default, so a file written before a
 /// field existed still reads.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::options::Settings as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         version: s.version,
+///         fullscreen: s.fullscreen,
+///         windowed_size: s.windowed_size,
+///         vsync: s.vsync,
+///         volumes: s.volumes,
+///         ui_scale: s.ui_scale,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct Settings {
     /// The format version; [`VERSION`] once read.
     pub version: u32,
@@ -67,7 +88,22 @@ impl Default for Settings {
 }
 
 /// Why the settings could not be read.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::options::SettingsError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Storage(..) | E::UnsupportedVersion(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum SettingsError {
     /// The file could not be reached or did not parse.
     Storage(SaveError),

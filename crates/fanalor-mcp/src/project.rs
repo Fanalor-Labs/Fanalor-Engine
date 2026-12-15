@@ -13,7 +13,22 @@ pub struct Project {
 }
 
 /// Why a path was refused.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_mcp::project::PathError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Invalid(..) | E::Outside(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PathError {
     /// Not an asset path: absolute, empty, or climbing out with `..`.
     Invalid(String),

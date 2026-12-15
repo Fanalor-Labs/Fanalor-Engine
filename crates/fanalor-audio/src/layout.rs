@@ -8,7 +8,24 @@ use crate::effect::EffectDesc;
 /// `AudioMixer` per group: a name, a volume and the effects in order. The
 /// engine reads a list of these from a project file and hands it to
 /// [`Audio::apply_layout`](crate::Audio::apply_layout).
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so a struct literal outside
+/// this crate does not compile (stage 173b,
+/// docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_audio::BusSettings as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         name: s.name,
+///         volume: s.volume,
+///         effects: s.effects,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[non_exhaustive]
 pub struct BusSettings {
     /// The bus, by the name sources and ticks use.
     pub name: String,

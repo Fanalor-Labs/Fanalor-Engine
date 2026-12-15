@@ -3,7 +3,7 @@
 
 use fanalor_assets::{Materials, Textures};
 use fanalor_render::material::{MaterialBank, MaterialRequest};
-use fanalor_render::{wgpu, MeshDraw, Renderer, SceneDraw};
+use fanalor_render::{wgpu, MeshDraw2D, Renderer, SceneDraw};
 use fanalor_scene::SpriteBatch;
 
 use super::gpu_particles::GpuParticleRings;
@@ -75,7 +75,7 @@ pub(super) fn scene_draws<'a>(
             .get(index)
             .filter(|r| skip.is_none() || r.texture != skip)
         {
-            draws.push(SceneDraw::Mesh(MeshDraw {
+            draws.push(SceneDraw::Mesh(MeshDraw2D {
                 texture: bind(range.texture),
                 // A normal map that would not load is drawn flat, not as
                 // the checker's colours read as normals.

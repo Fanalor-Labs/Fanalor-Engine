@@ -6,7 +6,7 @@ use fanalor_assets::{Atlases, Fonts, Materials, Silhouettes, Textures};
 use fanalor_ecs::World;
 use fanalor_render::material::MaterialBank;
 use fanalor_render::{Grade, Layer, RenderTarget, Renderer};
-use fanalor_scene::camera::{AnyShot, FrameShot, Shot};
+use fanalor_scene::camera::{AnyShot, FrameShot, Shot2D};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::{SortingLayers, SpriteBatch, TileMeshCache};
 
@@ -44,7 +44,7 @@ impl ShotDraw<'_> {
     /// picture the size of its viewport on a `screen` of that many pixels.
     /// Answers, for the screen's shots in order, which of `pool`'s pictures
     /// holds it and where on the screen it goes.
-    pub fn draw(&mut self, shots: &[Shot], screen: (u32, u32)) -> Vec<(usize, [f32; 4])> {
+    pub fn draw(&mut self, shots: &[Shot2D], screen: (u32, u32)) -> Vec<(usize, [f32; 4])> {
         let mut placed = Vec::new();
         for shot in shots {
             let Some((width, height, at)) =
@@ -166,7 +166,14 @@ impl ShotDraw<'_> {
 
     /// One shot through its view, into its render texture or `pool[at]`,
     /// graded as `grade` says.
-    fn draw_one(&mut self, shot: &Shot, width: u32, height: u32, at: Option<usize>, grade: Grade) {
+    fn draw_one(
+        &mut self,
+        shot: &Shot2D,
+        width: u32,
+        height: u32,
+        at: Option<usize>,
+        grade: Grade,
+    ) {
         let view = shot.view(width, height);
         self.renderer.camera = view;
         let sheets = Sheets::new(self.atlases, self.textures)
@@ -241,7 +248,7 @@ impl ShotDraw<'_> {
 /// Whether `shots` need the several-camera path: more than one, a render
 /// texture, a part of the screen, or pixel-perfect snapping. One plain
 /// full-screen camera keeps the direct path, as before.
-pub(in crate::app) fn needs_shots(shots: &[Shot]) -> bool {
+pub(in crate::app) fn needs_shots(shots: &[Shot2D]) -> bool {
     match shots {
         [] => false,
         [one] => {

@@ -5,7 +5,7 @@ use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{CharacterBody2D, Collider2D, Transform2D};
 
-use crate::query::{self, QueryFilter, ShapeHit2D};
+use crate::query2d::{self, QueryFilter, ShapeHit2D};
 
 use super::push::{record, Push};
 use super::slope::along_floor;
@@ -24,13 +24,13 @@ pub(super) struct Mover<'w> {
 
 impl Mover<'_> {
     pub(super) fn cast(&self, at: &Transform2D, motion: Vec2) -> Option<ShapeHit2D> {
-        query::cast(self.world, &self.shape, at, motion, self.filter)
+        query2d::cast(self.world, &self.shape, at, motion, self.filter)
     }
 
     /// [`cast`](Self::cast), meeting only a floor: a wall or a ceiling
     /// the shape overlaps does not hide one behind it.
     pub(super) fn cast_floor(&self, at: &Transform2D, motion: Vec2) -> Option<ShapeHit2D> {
-        query::cast_where(
+        query2d::cast_where(
             self.world,
             None,
             &self.shape,

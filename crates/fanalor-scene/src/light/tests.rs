@@ -31,7 +31,7 @@ fn without_an_ambient_the_frame_is_unlit_whatever_lights_there_are() {
     lamp(&mut world, Vec2::ZERO);
     assert_eq!(
         gather(&world, VIEW.0, VIEW.1, None, None),
-        Lighting::default()
+        Lighting2D::default()
     );
 }
 

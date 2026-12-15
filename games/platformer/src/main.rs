@@ -23,13 +23,10 @@ fn main() {
 
 fn start() -> Result<(), String> {
     let level = AssetPath::new(FIRST_LEVEL).map_err(|e| e.to_string())?;
-    let mut app = App::new(WindowConfig {
-        title: "Fanalor — platformer".into(),
-        ..Default::default()
-    })
-    // Its saves folder: `%APPDATA%/Fanalor Platformer/saves` on Windows.
-    .with_game_name("Fanalor Platformer")
-    .with_game(Platformer::default());
+    let mut app = App::new(WindowConfig::new("Fanalor — platformer"))
+        // Its saves folder: `%APPDATA%/Fanalor Platformer/saves` on Windows.
+        .with_game_name("Fanalor Platformer")
+        .with_game(Platformer::default());
     app.load_scene(&level);
     app.with_simulation().run();
     Ok(())
