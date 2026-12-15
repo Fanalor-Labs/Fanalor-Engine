@@ -4,8 +4,10 @@
 //! 174): the paving and the garden are `-col`, their triangles; each wall,
 //! each of the tower's floors and walls, each flight (turned by its node)
 //! and the TV's body is a `UBX_` box (`solids`, `tower::flights`); the
-//! fountain's basin a `UCX_Basin` hull. The scene places no collider of
-//! its own for the level.
+//! fountain's basin a `UCX_Fountain_01` hull. Each is named for the render
+//! mesh it collides for (`UBX_Tower_12` the tower's), so each stands for
+//! that mesh's collision and none is said to pair with nothing. The scene
+//! places no collider of its own for the level.
 
 use fanalor_testkit::gltf::GltfBuilder;
 
@@ -48,19 +50,19 @@ pub fn solids() -> Vec<Solid> {
     solids
 }
 
-/// `solids` as `UBX_<name>_NN` nodes, numbered from 1.
+/// `solids` as `UBX_<name>_NN` nodes, numbered from 1: the render mesh
+/// `name`'s own collision.
 fn boxes(builder: &mut GltfBuilder, name: &str, solids: &[Solid]) {
     for (i, &(min, max)) in solids.iter().enumerate() {
         let mut block = Mesh::default();
         block.block(min, max);
-        collision_node(
-            builder,
-            &format!("UBX_{name}_{:02}", i + 1),
-            &block,
-            [0.0; 3],
-            0.0,
-        );
+        collision_node(builder, &box_name(name, i + 1), &block, [0.0; 3], 0.0);
     }
+}
+
+/// The `n`th of the render mesh `name`'s boxes: `UBX_Tower_03`.
+fn box_name(name: &str, n: usize) -> String {
+    format!("UBX_{name}_{n:02}")
 }
 
 /// The level's file.
@@ -97,14 +99,16 @@ pub fn glb() -> Vec<u8> {
     }
     node(&mut builder, "Tower", &[(stone, &tower_mesh)], [0.0; 3]);
     boxes(&mut builder, "Tower", &tower::solids());
-    // Each flight a box about its node, the node turned up its slope.
+    // Each flight a box about its node, the node turned up its slope: the
+    // tower's boxes after its solids.
+    let solids = tower::solids().len();
     for (i, flight) in tower::flights().iter().enumerate() {
         let [hx, hy, hz] = flight.half_extents();
         let mut block = Mesh::default();
         block.block([-hx, -hy, -hz], [hx, hy, hz]);
         collision_node(
             &mut builder,
-            &format!("UBX_Flight_{:02}", i + 1),
+            &box_name("Tower", solids + i + 1),
             &block,
             flight.centre(),
             flight.angle(),
@@ -129,7 +133,7 @@ pub fn glb() -> Vec<u8> {
     // The basin's hull: its outer wall, as high as its rim.
     let mut hull = Mesh::default();
     hull.ring([0.0, 0.0], 0.0, outer, [0.0, height], 16);
-    collision_node(&mut builder, "UCX_Basin", &hull, [fx, 0.0, fz], 0.0);
+    collision_node(&mut builder, "UCX_Fountain_01", &hull, [fx, 0.0, fz], 0.0);
 
     let mut tv = Mesh::default();
     tv.cuboid(TV_BODY.0, TV_BODY.1);

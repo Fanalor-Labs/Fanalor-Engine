@@ -77,7 +77,7 @@ fn acceptance_3_the_scene_places_no_level_collider_the_level_s_names_do() {
         }
     }
     assert!(
-        level.iter().any(|(n, _)| n == "Basin") && level.iter().any(|(n, _)| n == "Paving"),
+        level.iter().any(|(n, _)| n == "Fountain_01") && level.iter().any(|(n, _)| n == "Paving"),
         "named without their suffix and prefix: {level:?}"
     );
     assert_eq!(layout::FLIGHTS, tower::flights().len());

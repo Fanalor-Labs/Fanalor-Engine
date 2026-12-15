@@ -121,16 +121,16 @@ fn the_fountain_at_its_closest_is_quieter_than_a_footstep_at_its_farthest() {
             .get(session::named(world, name))
             .unwrap_or_else(|| panic!("{name} is placed"))
     };
-    // The basin is the level's `UCX_Basin` hull (stage 174): its top is
+    // The basin is the level's `UCX_Fountain_01` hull (stage 174): its top is
     // its mesh's, loaded headless because a collider names it.
-    let basin = session::named(world, "Basin");
+    let basin = session::named(world, "Fountain_01");
     let top = match world.get::<Collider3D>(basin).map(|c| &c.shape) {
         Some(ColliderShape3D::Mesh { mesh, convex: true }) => {
             let bounds = session
                 .meshes()
                 .and_then(|meshes| meshes.bounds_of(mesh))
                 .expect("the basin's mesh is loaded");
-            at("Basin").transform_point3(bounds.max * Vec3::Y).y
+            at("Fountain_01").transform_point3(bounds.max * Vec3::Y).y
         }
         other => panic!("the basin is a hull: {other:?}"),
     };
