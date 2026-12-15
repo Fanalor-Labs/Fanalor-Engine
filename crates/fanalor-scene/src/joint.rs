@@ -19,8 +19,8 @@ mod impulses;
 mod kind;
 mod parts;
 
-pub use impulses::JointImpulses;
-pub use kind::JointKind;
+pub use impulses::JointImpulses2D;
+pub use kind::JointKind2D;
 pub use parts::{AngleLimit, LinearMotor, Motor, RestSpring, Spring, TranslationLimit};
 
 /// Holds two bodies together by `kind`.
@@ -45,7 +45,7 @@ pub struct Joint2D {
     /// default — so a hinge's two halves can overlap where they meet.
     pub collide_connected: bool,
     /// Which constraint this is, and its own parameters.
-    pub kind: JointKind,
+    pub kind: JointKind2D,
     /// The force, in newtons, past which the joint breaks: the physics
     /// removes the component and reports a `JointBroken2D`. `None` — the
     /// default, and not written — never breaks. Measured, as Box2D does,
@@ -61,7 +61,7 @@ pub struct Joint2D {
     /// from — warm starting, as the contacts do. Never saved: a loaded
     /// joint starts from rest.
     #[serde(skip)]
-    pub impulses: JointImpulses,
+    pub impulses: JointImpulses2D,
 }
 
 impl Default for Joint2D {
@@ -74,10 +74,10 @@ impl Default for Joint2D {
             anchor_a: Vec2::ZERO,
             anchor_b: Vec2::ZERO,
             collide_connected: false,
-            kind: JointKind::default(),
+            kind: JointKind2D::default(),
             break_force: None,
             break_torque: None,
-            impulses: JointImpulses::default(),
+            impulses: JointImpulses2D::default(),
         }
     }
 }
@@ -122,7 +122,7 @@ mod tests {
         assert_eq!(back, Joint2D::default());
         let rope = Joint2D {
             b: Some(SceneId::new()),
-            kind: JointKind::rope(2.0),
+            kind: JointKind2D::rope(2.0),
             ..Joint2D::default()
         };
         let back: Joint2D = ron::from_str(&ron::to_string(&rope).expect("writes")).expect("reads");
@@ -131,9 +131,9 @@ mod tests {
 
     #[test]
     fn every_kind_and_a_break_round_trip() {
-        for name in JointKind::NAMES {
+        for name in JointKind2D::NAMES {
             let joint = Joint2D {
-                kind: JointKind::named(name),
+                kind: JointKind2D::named(name),
                 break_force: Some(50.0),
                 break_torque: Some(5.0),
                 ..Joint2D::default()
@@ -153,7 +153,7 @@ mod tests {
         let joint: Joint2D = ron::from_str(old).expect("reads");
         assert_eq!(
             joint.kind,
-            JointKind::Revolute {
+            JointKind2D::Revolute {
                 reference_angle: 0.5,
                 limit: None,
                 motor: Some(Motor {
@@ -175,19 +175,19 @@ mod tests {
     fn a_line_joint_written_short_takes_its_kinds_axis() {
         let wheel: Joint2D = ron::from_str("(kind: Wheel())").expect("reads");
         assert!(
-            matches!(wheel.kind, JointKind::Wheel { axis, spring: None, .. } if axis == Vec2::Y)
+            matches!(wheel.kind, JointKind2D::Wheel { axis, spring: None, .. } if axis == Vec2::Y)
         );
         let slider: Joint2D = ron::from_str("(kind: Prismatic())").expect("reads");
-        assert!(matches!(slider.kind, JointKind::Prismatic { axis, .. } if axis == Vec2::X));
+        assert!(matches!(slider.kind, JointKind2D::Prismatic { axis, .. } if axis == Vec2::X));
     }
 
     #[test]
     fn a_mouse_joint_written_short_takes_the_testbed_tuning() {
         let joint: Joint2D = ron::from_str("(kind: Mouse())").expect("reads");
-        assert_eq!(joint.kind, JointKind::mouse());
+        assert_eq!(joint.kind, JointKind2D::mouse());
         let weak: Joint2D = ron::from_str("(kind: Mouse(max_force: 5.0))").expect("reads");
         assert!(
-            matches!(weak.kind, JointKind::Mouse { max_force, hertz, .. }
+            matches!(weak.kind, JointKind2D::Mouse { max_force, hertz, .. }
                 if max_force == 5.0 && hertz == 5.0)
         );
     }

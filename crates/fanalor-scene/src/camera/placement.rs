@@ -79,7 +79,7 @@ pub fn eye(world: &World, entity: Entity) -> (Vec2, f32) {
 /// The width over the height of what `entity`'s camera draws into, on a
 /// screen of `screen` aspect: its render texture's, when it has one
 /// resolved in `textures`, or its viewport's share of the screen — what
-/// [`Shot::view`](super::Shot::view) draws it at. The screen's aspect for
+/// [`Shot2D::view`](super::Shot2D::view) draws it at. The screen's aspect for
 /// an entity without a camera.
 pub fn aspect(world: &World, entity: Entity, screen: f32, textures: Option<&Textures>) -> f32 {
     let screen = if screen.is_finite() && screen > 0.0 {

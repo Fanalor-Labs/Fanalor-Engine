@@ -217,10 +217,7 @@ fn a_rewound_ray_hits_a_3d_body_where_the_client_saw_it_and_not_where_it_is() {
 #[test]
 fn what_the_client_was_not_sent_it_cannot_hit_nor_its_pieces() {
     let shots = play(
-        ReplicationConfig {
-            interest: Some(Interest::new(10.0)),
-            ..ReplicationConfig::default()
-        },
+        ReplicationConfig::default().with_interest(Some(Interest::new(10.0))),
         40,
     );
     assert!(shots.len() > 150, "{} shots", shots.len());
@@ -238,13 +235,9 @@ fn what_the_client_was_not_sent_it_cannot_hit_nor_its_pieces() {
 #[test]
 fn a_3d_rewind_stops_at_max_rewind() {
     let shots = play(
-        ReplicationConfig {
-            lag_compensation: Some(LagCompensation {
-                max_rewind: Duration::from_millis(50),
-                ..LagCompensation::default()
-            }),
-            ..ReplicationConfig::default()
-        },
+        ReplicationConfig::default().with_lag_compensation(Some(
+            LagCompensation::default().with_max_rewind(Duration::from_millis(50)),
+        )),
         40,
     );
     // Three ticks back at most, where the client looked further.
@@ -260,13 +253,7 @@ fn a_3d_rewind_stops_at_max_rewind() {
 
 #[test]
 fn without_a_history_every_3d_query_is_live() {
-    let shots = play(
-        ReplicationConfig {
-            lag_compensation: None,
-            ..ReplicationConfig::default()
-        },
-        40,
-    );
+    let shots = play(ReplicationConfig::default().with_lag_compensation(None), 40);
     assert!(shots.len() > 150);
     assert!(shots.iter().all(|s| s.rewound == s.live && s.back == 0.0));
 }

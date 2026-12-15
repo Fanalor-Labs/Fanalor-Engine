@@ -14,7 +14,22 @@ pub const MAX_JOINTS: usize = 256;
 pub const PALETTE_BYTES: u64 = (MAX_JOINTS * 48) as u64;
 
 /// Why a skin cannot be posed on the GPU.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it
+/// outside this crate keeps a `_` arm. One naming every variant does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_render::render3d::SkinRefused as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::TooManyJoints { .. } => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum SkinRefused {
     /// It names more joints than a palette holds.
     TooManyJoints {

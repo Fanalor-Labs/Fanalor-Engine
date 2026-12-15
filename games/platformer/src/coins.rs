@@ -43,13 +43,7 @@ pub fn take(tick: &mut Tick<'_>, walker: Entity) -> u32 {
                 // On the source's own bus, so a game's effects slider reaches
                 // the pickup the same way it reaches everything else.
                 let bus = tick.audio.bus(&source.bus);
-                tick.audio.play_with(
-                    clip,
-                    PlayParams {
-                        bus,
-                        ..PlayParams::default()
-                    },
-                );
+                tick.audio.play_with(clip, PlayParams::new().with_bus(bus));
             }
         }
         if let Some(at) = tick.world.get::<Transform2D>(coin).map(|t| t.translation) {

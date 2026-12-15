@@ -4,7 +4,7 @@
 
 use super::post_chain::{record_post, Chain};
 use super::{Layer, Renderer};
-use crate::lights::Lighting;
+use crate::lights::Lighting2D;
 use crate::post::{Grade, PictureAlpha};
 use crate::render3d::{
     CustomShading, Hdr3D, Look3D, Pass3D, Scene3D, StandardSurface, SurfaceLayouts,
@@ -190,7 +190,7 @@ impl Renderer {
         // Bloom's threshold is in light as exposed: the bloom pass moves
         // it by the fixed or adapted exposure.
         let post = look.post;
-        let unlit = Lighting::default();
+        let unlit = Lighting2D::default();
         record_post(
             &self.ctx,
             Chain {

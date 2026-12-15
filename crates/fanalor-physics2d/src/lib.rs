@@ -16,7 +16,7 @@
 //!
 //! Bodies at rest sleep, by island, and wake when disturbed — [`sleep`].
 //!
-//! [`query`] asks the world without stepping it — rays, points, boxes and
+//! [`query2d`] asks the world without stepping it — rays, points, boxes and
 //! shape casts — and [`character`] moves a game's character with them.
 //! [`rewind`] asks the same of the world as it was a moment ago: a ring of
 //! past collider poses, for a server's lag-compensated hit tests.
@@ -47,7 +47,7 @@ pub use fanalor_ecs::hash;
 pub mod integrate;
 pub mod narrow;
 pub mod one_way;
-pub mod query;
+pub mod query2d;
 pub mod rewind;
 pub mod sleep;
 pub mod solver;
@@ -57,11 +57,11 @@ pub mod world;
 pub use broad::{candidate_pairs, sweep, Sweep};
 pub use character::{move_and_slide, refresh_contact, Slide2D};
 pub use clock::PhysicsClock;
-pub use events::{CollisionEvent2D, JointBroken2D, Touch, Touching};
+pub use events::{CollisionEvent2D, JointBroken2D, Touch, Touching2D};
 pub use integrate::{integrate_positions, integrate_velocities};
 pub use narrow::{Contact2D, Manifold, ManifoldPoint};
 pub use one_way::OneWayPasses;
-pub use query::{QueryFilter, RayHit2D, ShapeHit2D};
+pub use query2d::{QueryFilter, RayHit2D, ShapeHit2D};
 pub use rewind::{PoseHistory2D, Rewound2D};
 pub use sleep::{Sleep, SleepParams};
 pub use solver::{ImpulseCache, Softness, SolverBodies, SolverParams};

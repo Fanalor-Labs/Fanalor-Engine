@@ -64,7 +64,20 @@ const COMPONENT: u64 = (1 << 15) - 1;
 pub struct SmallestThree([u8; 6]);
 
 /// Six bytes that are not a [`SmallestThree`].
+///
+/// Non-exhaustive: a 0.6.x patch may give it a field, so outside this crate
+/// it is only received, never made (stage 173b,
+/// docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::transform3d::wire::NotSmallestThree as S;
+///
+/// fn made() -> S {
+///     S
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct NotSmallestThree;
 
 impl fmt::Display for NotSmallestThree {

@@ -42,10 +42,8 @@ fn a_viewless_accessor_is_refused_as_missing_data() {
 
 #[test]
 fn an_accessor_read_by_many_primitives_is_charged_each_time() {
-    let limits = Limits {
-        vertices: 3_000,
-        ..Limits::DEFAULT
-    };
+    let mut limits = Limits::DEFAULT;
+    limits.vertices = 3_000;
     let mut builder = GltfBuilder::new();
     let positions = builder.add_positions(&vec![[0.0, 0.0, 0.0]; 900]);
     let once = primitive(&[("POSITION", positions)], None, None);
@@ -98,16 +96,12 @@ fn a_strips_list_is_charged_against_the_indices() {
     );
     let gltf = builder.to_gltf();
     // Four made for the unindexed strip, then its two triangles' six.
-    let exact = Limits {
-        indices: 10,
-        ..Limits::DEFAULT
-    };
+    let mut exact = Limits::DEFAULT;
+    exact.indices = 10;
     let model = read_with(gltf.as_bytes(), exact).expect("read");
     assert_eq!(model.meshes[0].primitives[0].indices.len(), 6);
-    let tight = Limits {
-        indices: 9,
-        ..Limits::DEFAULT
-    };
+    let mut tight = Limits::DEFAULT;
+    tight.indices = 9;
     let e = read_with(gltf.as_bytes(), tight).expect_err("refused");
     over_cap(&e, "the indices together");
 }
@@ -131,10 +125,8 @@ fn a_file_named_by_many_buffers_is_fetched_once_and_charged_as_read() {
     assert_eq!(asked, vec![Limits::DEFAULT.buffer_bytes], "fetched once");
 
     // A fetch that hands back more than it was allowed is refused anyway.
-    let small = Limits {
-        buffer_bytes: 40,
-        ..Limits::DEFAULT
-    };
+    let mut small = Limits::DEFAULT;
+    small.buffer_bytes = 40;
     let mut fetch = |_: &str, allowed: usize| {
         assert_eq!(allowed, 40);
         Ok(vec![7; 50])
@@ -142,10 +134,8 @@ fn a_file_named_by_many_buffers_is_fetched_once_and_charged_as_read() {
     let e = parse(gltf.as_bytes(), &small, &mut fetch).expect_err("refused");
     over_cap(&e, "the buffers read");
 
-    let few = Limits {
-        buffers: 5,
-        ..Limits::DEFAULT
-    };
+    let mut few = Limits::DEFAULT;
+    few.buffers = 5;
     let e = read_with(gltf.as_bytes(), few).expect_err("refused");
     over_cap(&e, "the buffer count");
 }
@@ -161,10 +151,8 @@ fn images_sharing_one_view_are_each_charged() {
             "bufferViews":[{{"buffer":0,"byteLength":100}}],"images":[{images}]}}"#
         )
     };
-    let limits = Limits {
-        image_bytes: 250,
-        ..Limits::DEFAULT
-    };
+    let mut limits = Limits::DEFAULT;
+    limits.image_bytes = 250;
     let model = read_with(images(2).as_bytes(), limits).expect("read");
     assert_eq!(model.images.len(), 2);
     let e = read_with(images(3).as_bytes(), limits).expect_err("refused");
@@ -175,18 +163,14 @@ fn images_sharing_one_view_are_each_charged() {
 fn the_json_and_the_counts_are_capped() {
     let mut builder = GltfBuilder::new();
     builder.add_quad(None);
-    let small_json = Limits {
-        json_bytes: 64,
-        ..Limits::DEFAULT
-    };
+    let mut small_json = Limits::DEFAULT;
+    small_json.json_bytes = 64;
     for file in [builder.to_gltf().into_bytes(), builder.to_glb()] {
         let e = read_with(&file, small_json).expect_err("refused");
         over_cap(&e, "the JSON");
     }
-    let no_accessors = Limits {
-        accessors: 0,
-        ..Limits::DEFAULT
-    };
+    let mut no_accessors = Limits::DEFAULT;
+    no_accessors.accessors = 0;
     let e = read_with(builder.to_gltf().as_bytes(), no_accessors).expect_err("refused");
     over_cap(&e, "the accessor count");
 }
@@ -242,10 +226,8 @@ fn chain(depth: usize, name: &str) -> GltfBuilder {
 
 #[test]
 fn a_tree_deeper_than_its_cap_is_refused_and_one_at_it_read() {
-    let limits = Limits {
-        node_depth: 8,
-        ..Limits::DEFAULT
-    };
+    let mut limits = Limits::DEFAULT;
+    limits.node_depth = 8;
     let model = read_with(chain(8, "Bone").to_gltf().as_bytes(), limits).expect("read");
     assert_eq!(model.nodes.len(), 8);
     let e = read_with(chain(9, "Bone").to_gltf().as_bytes(), limits).expect_err("refused");
@@ -265,10 +247,8 @@ fn a_tree_deeper_than_its_cap_is_refused_and_one_at_it_read() {
 
 #[test]
 fn a_node_name_longer_than_its_cap_is_refused() {
-    let limits = Limits {
-        node_name_bytes: 16,
-        ..Limits::DEFAULT
-    };
+    let mut limits = Limits::DEFAULT;
+    limits.node_name_bytes = 16;
     read_with(chain(2, &"x".repeat(16)).to_gltf().as_bytes(), limits).expect("at the cap");
     let e = read_with(chain(2, &"x".repeat(17)).to_gltf().as_bytes(), limits).expect_err("refused");
     over_cap(&e, "node 0's name");

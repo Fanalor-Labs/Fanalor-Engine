@@ -55,7 +55,22 @@ impl Screenshot {
 }
 
 /// Why a screenshot could not be taken.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::ScreenshotError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::NoDevice | E::DeviceLost | E::Readback(..) | E::Write(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum ScreenshotError {
     /// No usable GPU adapter on this machine.
     NoDevice,

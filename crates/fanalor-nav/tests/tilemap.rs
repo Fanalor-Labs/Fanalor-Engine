@@ -21,11 +21,9 @@ fn a_solid_layer_blocks_its_tiles_and_a_path_goes_round_them() {
     world.insert(layer, map);
     sync_colliders(&mut world);
 
-    let settings = NavSettings {
-        cell_size: 0.5,
-        clearance: Vec2::splat(0.2),
-        ..NavSettings::default()
-    };
+    let settings = NavSettings::default()
+        .with_cell_size(0.5)
+        .with_clearance(Vec2::splat(0.2));
     let grid = NavGrid::bake(&world, Vec2::ZERO, Vec2::splat(8.0), &settings);
     let blocked = grid.cell_of(Vec2::new(3.5, 2.5)).expect("on the grid");
     assert!(grid.is_blocked(blocked));

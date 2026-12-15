@@ -28,7 +28,20 @@ pub const STRUCTURE: [&str; 3] = [
 ];
 
 /// Why an edit was refused, in words for whoever asked.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so a struct literal outside
+/// this crate does not compile (stage 173b,
+/// docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::edit::EditError as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S(s.0)
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct EditError(pub String);
 
 impl fmt::Display for EditError {

@@ -15,9 +15,9 @@
 use fanalor_core::egui::{PointerButton, Response};
 use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
-use fanalor_physics2d::{query, QueryFilter};
+use fanalor_physics2d::{query2d, QueryFilter};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{BodyType, Joint2D, JointKind, RigidBody2D, SceneId, Transform2D};
+use fanalor_scene::{BodyType, Joint2D, JointKind2D, RigidBody2D, SceneId, Transform2D};
 
 use crate::picking::world_at;
 
@@ -110,7 +110,7 @@ fn holds(world: &World, joint: Entity) -> bool {
 /// it; the entity carrying it, or `None` with nothing there to pull.
 fn grab(world: &mut World, at: Vec2) -> Option<Entity> {
     let reach = Vec2::splat(REACH);
-    let body = query::overlap_aabb(world, at - reach, at + reach, QueryFilter::default())
+    let body = query2d::overlap_aabb(world, at - reach, at + reach, QueryFilter::default())
         .into_iter()
         .find(|&entity| {
             world
@@ -128,7 +128,7 @@ fn grab(world: &mut World, at: Vec2) -> Option<Entity> {
             a: Some(id),
             anchor_a: on_body,
             anchor_b: at,
-            kind: JointKind::Mouse {
+            kind: JointKind2D::Mouse {
                 max_force: FORCE_PER_KILOGRAM * mass,
                 hertz: HERTZ,
                 damping_ratio: DAMPING_RATIO,

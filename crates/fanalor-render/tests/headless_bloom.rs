@@ -7,7 +7,7 @@
 use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
 use fanalor_render::graph::{RenderGraph, Slot, TexturePool};
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{
     pipeline, texture, wgpu, BloomPass, BloomSettings, Filter, Mesh2D, PostPass, PostSettings,
     RenderTarget, Texture, Vertex2D,
@@ -50,7 +50,7 @@ fn frame(post: PostSettings) -> Option<(Vec<Rgba>, usize)> {
         &sprites,
         camera.bind_group(),
         Some(&mesh),
-        &[MeshDraw {
+        &[MeshDraw2D {
             texture: &white,
             normal: None,
             light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,

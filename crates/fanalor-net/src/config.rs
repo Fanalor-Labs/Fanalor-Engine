@@ -21,7 +21,33 @@ pub const MAX_MESSAGE_LIMIT: usize = 16 * 1024 * 1024;
 /// [`channel_budget`](Self::channel_budget): together they make the
 /// fingerprint checked at the handshake, so a mismatch is refused there
 /// rather than discovered as a broken message later.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::NetConfig as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         protocol: s.protocol,
+///         layer_version: s.layer_version,
+///         lobby_version: s.lobby_version,
+///         channels: s.channels,
+///         max_clients: s.max_clients,
+///         max_message_size: s.max_message_size,
+///         channel_budget: s.channel_budget,
+///         keepalive: s.keepalive,
+///         timeout: s.timeout,
+///         connect_timeout: s.connect_timeout,
+///         max_packets_per_flush: s.max_packets_per_flush,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct NetConfig {
     /// The game's own protocol: a number it changes whenever its messages
     /// do, so an old client is refused instead of misreading a new server.
@@ -79,6 +105,74 @@ impl Default for NetConfig {
             connect_timeout: Duration::from_secs(5),
             max_packets_per_flush: 64,
         }
+    }
+}
+
+impl NetConfig {
+    /// This, with [`protocol`](Self::protocol) set.
+    pub fn with_protocol(mut self, protocol: u64) -> Self {
+        self.protocol = protocol;
+        self
+    }
+
+    /// This, with [`layer_version`](Self::layer_version) set.
+    pub fn with_layer_version(mut self, layer_version: u32) -> Self {
+        self.layer_version = layer_version;
+        self
+    }
+
+    /// This, with [`lobby_version`](Self::lobby_version) set.
+    pub fn with_lobby_version(mut self, lobby_version: u32) -> Self {
+        self.lobby_version = lobby_version;
+        self
+    }
+
+    /// This, with [`channels`](Self::channels) set.
+    pub fn with_channels(mut self, channels: Vec<ChannelKind>) -> Self {
+        self.channels = channels;
+        self
+    }
+
+    /// This, with [`max_clients`](Self::max_clients) set.
+    pub fn with_max_clients(mut self, max_clients: usize) -> Self {
+        self.max_clients = max_clients;
+        self
+    }
+
+    /// This, with [`max_message_size`](Self::max_message_size) set.
+    pub fn with_max_message_size(mut self, max_message_size: usize) -> Self {
+        self.max_message_size = max_message_size;
+        self
+    }
+
+    /// This, with [`channel_budget`](Self::channel_budget) set.
+    pub fn with_channel_budget(mut self, channel_budget: usize) -> Self {
+        self.channel_budget = channel_budget;
+        self
+    }
+
+    /// This, with [`keepalive`](Self::keepalive) set.
+    pub fn with_keepalive(mut self, keepalive: Duration) -> Self {
+        self.keepalive = keepalive;
+        self
+    }
+
+    /// This, with [`timeout`](Self::timeout) set.
+    pub fn with_timeout(mut self, timeout: Duration) -> Self {
+        self.timeout = timeout;
+        self
+    }
+
+    /// This, with [`connect_timeout`](Self::connect_timeout) set.
+    pub fn with_connect_timeout(mut self, connect_timeout: Duration) -> Self {
+        self.connect_timeout = connect_timeout;
+        self
+    }
+
+    /// This, with [`max_packets_per_flush`](Self::max_packets_per_flush) set.
+    pub fn with_max_packets_per_flush(mut self, max_packets_per_flush: usize) -> Self {
+        self.max_packets_per_flush = max_packets_per_flush;
+        self
     }
 }
 

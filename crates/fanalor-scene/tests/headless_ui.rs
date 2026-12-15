@@ -6,7 +6,7 @@
 use fanalor_ecs::World;
 use fanalor_render::camera::{screen_projection, CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{pipeline, texture, wgpu, Texture};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::{ui, Sprite2D, SpriteBatch, Transform2D, UiLayout, UiRect};
@@ -78,11 +78,11 @@ fn the_hud_lands_in_pixels_over_a_world_it_does_not_clear() {
     let white = Texture::white(&device, &queue).create_bind_group(&device, &layout);
     let render_pipeline =
         pipeline::create_flat_color(&device, FORMAT, world_camera.layout(), &layout);
-    let draws = |batch: &SpriteBatch| -> Vec<MeshDraw<'_>> {
+    let draws = |batch: &SpriteBatch| -> Vec<MeshDraw2D<'_>> {
         batch
             .ranges
             .iter()
-            .map(|range| MeshDraw {
+            .map(|range| MeshDraw2D {
                 texture: &white,
                 normal: None,
                 light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,

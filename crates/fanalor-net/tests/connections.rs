@@ -25,10 +25,7 @@ fn bad_link() -> LinkConditions {
 }
 
 fn config() -> NetConfig {
-    NetConfig {
-        protocol: 0xC0FFEE,
-        ..NetConfig::default()
-    }
+    NetConfig::default().with_protocol(0xC0FFEE)
 }
 
 /// A server and its clients on one memory network, stepped together.
@@ -277,10 +274,7 @@ fn typed_messages_round_trip() {
 
 #[test]
 fn the_largest_message_goes_and_a_longer_one_is_refused() {
-    let small = NetConfig {
-        max_message_size: 10_000,
-        ..config()
-    };
+    let small = config().with_max_message_size(10_000);
     let mut sim = Sim::new(bad_link(), small.clone());
     sim.join(bad_link(), small);
     sim.connect_all();
@@ -327,19 +321,10 @@ fn client_events(sim: &mut Sim, ticks: usize) -> Vec<(Option<usize>, NetEvent)> 
 #[test]
 fn another_protocol_or_version_is_refused() {
     let mut sim = Sim::new(LinkConditions::default(), config());
+    sim.join(LinkConditions::default(), config().with_protocol(1));
     sim.join(
         LinkConditions::default(),
-        NetConfig {
-            protocol: 1,
-            ..config()
-        },
-    );
-    sim.join(
-        LinkConditions::default(),
-        NetConfig {
-            channels: vec![ChannelKind::ReliableOrdered],
-            ..config()
-        },
+        config().with_channels(vec![ChannelKind::ReliableOrdered]),
     );
 
     let events = client_events(&mut sim, 20);
@@ -361,13 +346,7 @@ fn another_protocol_or_version_is_refused() {
 
 #[test]
 fn a_full_server_refuses_one_more() {
-    let mut sim = Sim::new(
-        LinkConditions::default(),
-        NetConfig {
-            max_clients: 2,
-            ..config()
-        },
-    );
+    let mut sim = Sim::new(LinkConditions::default(), config().with_max_clients(2));
     for _ in 0..3 {
         sim.join(LinkConditions::default(), config());
     }
@@ -440,11 +419,9 @@ fn leaving_and_kicking_are_seen_by_both_ends_with_their_reasons() {
 
 #[test]
 fn silence_times_a_connection_out_and_a_missing_server_never_answers() {
-    let quick = NetConfig {
-        timeout: Duration::from_millis(500),
-        connect_timeout: Duration::from_millis(400),
-        ..config()
-    };
+    let quick = config()
+        .with_timeout(Duration::from_millis(500))
+        .with_connect_timeout(Duration::from_millis(400));
     let mut sim = Sim::new(LinkConditions::default(), quick.clone());
     sim.join(LinkConditions::default(), quick.clone());
     sim.connect_all();

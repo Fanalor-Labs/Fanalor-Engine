@@ -12,7 +12,7 @@
 use fanalor_render::glam::Vec2;
 use fanalor_scene::Transform2D;
 
-use crate::query::ShapeHit2D;
+use crate::query2d::ShapeHit2D;
 
 use super::slide::Mover;
 use super::TOUCH;

@@ -6,7 +6,7 @@ use fanalor_assets::Handle;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::Texture;
 
-use super::{CameraTarget, Shot, Viewport};
+use super::{CameraTarget, Shot2D, Viewport};
 use crate::camera3d::{Camera3D, CameraClear};
 
 mod order;
@@ -15,7 +15,7 @@ use order::*;
 
 pub use order::shown_by_3d;
 
-/// One 3D camera's part of a frame: the twin of [`Shot`].
+/// One 3D camera's part of a frame: the twin of [`Shot2D`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Shot3D {
     /// The camera's entity.
@@ -30,7 +30,7 @@ pub struct Shot3D {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub enum AnyShot {
     /// A [`Camera2D`](super::Camera2D)'s.
-    D2(Shot),
+    D2(Shot2D),
     /// A [`Camera3D`]'s.
     D3(Shot3D),
 }

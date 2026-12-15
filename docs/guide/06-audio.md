@@ -70,6 +70,13 @@ last was. It plays once: a sound that loops at an entity is an
 `AudioSource` on it, which stops when the entity goes. A pitch of zero or
 less plays nothing (the log says so once): such a voice would never end.
 
+A quieter, higher step is `PlayParams::new().with_volume(0.6).with_pitch(1.1)`.
+From 0.6 the engine's settings, params and options types are built this
+way — through their setters, or from `Default` and changed field by
+field — never as a `PlayParams { … }` literal: they are
+`#[non_exhaustive]`, so a 0.6.x patch can give one a field without
+breaking your game.
+
 ## Music
 
 A sound file is decoded whole when it loads — right for a coin, megabytes

@@ -5,7 +5,7 @@
 
 use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{pipeline, texture, wgpu, Mesh2D, Texture, Vertex2D};
 use fanalor_testkit::{headless_device, read_texture};
 
@@ -54,7 +54,7 @@ fn half_alpha_red_over_black_is_half_red() {
         &vertices,
         &[0, 1, 2, 0, 2, 3],
     );
-    let draws = [MeshDraw {
+    let draws = [MeshDraw2D {
         texture: &white,
         normal: None,
         light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,

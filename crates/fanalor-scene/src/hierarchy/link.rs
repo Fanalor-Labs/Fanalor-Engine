@@ -25,7 +25,27 @@ pub use super::walk::{
 /// Refused rather than clamped: every one of these means the caller asked for
 /// something with no correct interpretation, and picking one silently is how an
 /// editor loses a user's work while reporting success.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::hierarchy::link::HierarchyError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Itself
+///         | E::Cycle
+///         | E::ParentHasNoIdentity
+///         | E::PhysicsBody
+///         | E::MixedDimensions
+///         | E::SecondTransform => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum HierarchyError {
     /// The child and the parent are the same entity.
     Itself,

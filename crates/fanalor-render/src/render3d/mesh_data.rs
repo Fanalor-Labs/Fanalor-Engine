@@ -23,7 +23,26 @@ pub struct MeshData3D {
 }
 
 /// Why a [`MeshData3D`] cannot be drawn.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_render::render3d::MeshDataError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Empty
+///         | E::PartialTriangle(..)
+///         | E::IndexOutOfRange { .. }
+///         | E::NonFinite(..)
+///         | E::SkinLength { .. } => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MeshDataError {
     /// No triangle at all.
     Empty,

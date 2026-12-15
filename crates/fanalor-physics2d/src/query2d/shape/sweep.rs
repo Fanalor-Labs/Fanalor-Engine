@@ -8,7 +8,7 @@ use fanalor_scene::{Collider2D, Transform2D};
 use super::advance::advance;
 use super::{PARALLEL, TOUCH};
 use crate::geometry::Hull;
-use crate::query::{rotated, to_local};
+use crate::query2d::{rotated, to_local};
 
 type Shape<'a> = (&'a Collider2D, &'a Transform2D);
 

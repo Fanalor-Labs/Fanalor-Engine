@@ -3,7 +3,7 @@
 
 use fanalor_assets::{Fonts, Textures};
 use fanalor_ecs::World;
-use fanalor_render::{wgpu, MeshDraw};
+use fanalor_render::{wgpu, MeshDraw2D};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::{ui, SpriteBatch, UiLayout};
 
@@ -54,11 +54,11 @@ pub(super) fn mesh_draws<'a>(
     batch: &SpriteBatch,
     textures: &'a Textures,
     white: &'a wgpu::BindGroup,
-) -> Vec<MeshDraw<'a>> {
+) -> Vec<MeshDraw2D<'a>> {
     batch
         .ranges
         .iter()
-        .map(|range| MeshDraw {
+        .map(|range| MeshDraw2D {
             texture: match range.texture {
                 Some(handle) => textures.bind_group(handle),
                 None => white,
@@ -80,7 +80,7 @@ pub(super) fn lighting(
     sheets: Sheets<'_>,
     silhouettes: Option<&mut fanalor_assets::Silhouettes>,
     textures: &fanalor_assets::Textures,
-) -> fanalor_render::Lighting {
+) -> fanalor_render::Lighting2D {
     let silhouettes = silhouettes.map(|silhouettes| {
         fanalor_scene::shadow_caster::prepare(world, sheets, silhouettes);
         &*silhouettes

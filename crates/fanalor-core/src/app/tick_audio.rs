@@ -126,11 +126,9 @@ impl<'a> TickAudio<'a> {
     /// are decoded while it plays rather than held resident; the settings
     /// file is also where its loop points go.
     pub fn play_music(&mut self, clip: Handle<Clip>, fade: Duration) -> VoiceId {
-        let params = PlayParams {
-            looping: true,
-            bus: self.audio.bus("music"),
-            ..Default::default()
-        };
+        let params = PlayParams::new()
+            .with_looping(true)
+            .with_bus(self.audio.bus("music"));
         self.play_music_with(clip, params, fade)
     }
 

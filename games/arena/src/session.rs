@@ -19,29 +19,20 @@ pub const GAME_ID: &str = "arena";
 /// per corner), and drop-in — a player joining a match under way plays at
 /// once, as a race for a coin allows. Only the server's rules are read.
 pub fn lobby_config() -> LobbyConfig {
-    LobbyConfig {
-        max_players: 4,
-        min_players: 2,
-        late_join: LateJoin::Play,
-        ..LobbyConfig::default()
-    }
+    LobbyConfig::default()
+        .with_max_players(4)
+        .with_min_players(2)
+        .with_late_join(LateJoin::Play)
 }
 
 /// How the arena is found on the LAN when it hosts: as `name`.
 pub fn advertise(name: &str) -> Advertise {
-    Advertise {
-        name: name.to_owned(),
-        game: GAME_ID.to_owned(),
-        ..Advertise::default()
-    }
+    Advertise::new(name, GAME_ID)
 }
 
 /// The session config every end of an arena match uses.
 pub fn net_config() -> NetConfig {
-    NetConfig {
-        protocol: PROTOCOL,
-        ..NetConfig::default()
-    }
+    NetConfig::default().with_protocol(PROTOCOL)
 }
 
 /// How far a player is sent the match, in world units: the floor is 17 by
@@ -55,10 +46,7 @@ pub const INTEREST_RADIUS: f32 = 20.0;
 /// interest management on ([`INTEREST_RADIUS`]). Only the server's is
 /// read; the clients carry the same for symmetry.
 pub fn replication_config() -> ReplicationConfig {
-    ReplicationConfig {
-        interest: Some(Interest::new(INTEREST_RADIUS)),
-        ..ReplicationConfig::default()
-    }
+    ReplicationConfig::default().with_interest(Some(Interest::new(INTEREST_RADIUS)))
 }
 
 /// How this run plays.
@@ -121,12 +109,10 @@ impl Session {
 
 /// How the arena hosts on these ports: a listen server, found on the LAN.
 pub fn host_options(udp: u16, websocket: u16) -> HostOptions {
-    HostOptions {
-        udp_port: Some(udp),
-        websocket_port: Some(websocket),
-        listen: true,
-        config: net_config(),
-        discovery: Some(advertise("Arena")),
-        ..HostOptions::default()
-    }
+    HostOptions::default()
+        .with_udp_port(Some(udp))
+        .with_websocket_port(Some(websocket))
+        .with_listen(true)
+        .with_config(net_config())
+        .with_discovery(Some(advertise("Arena")))
 }

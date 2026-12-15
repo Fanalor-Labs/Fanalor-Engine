@@ -38,22 +38,16 @@ fn loopback() -> IpAddr {
 fn config(name: &str, min_players: usize) -> LobbyScreenConfig {
     LobbyScreenConfig {
         game: "lobby-test".into(),
-        host: HostOptions {
-            bind: loopback(),
-            udp_port: Some(0),
-            websocket_port: None,
-            discovery: Some(Advertise {
-                port: 0,
-                name: String::new(),
-                ..Advertise::default()
-            }),
-            ..HostOptions::default()
-        },
-        lobby: LobbyConfig {
-            name: name.into(),
-            min_players,
-            ..LobbyConfig::default()
-        },
+        host: HostOptions::default()
+            .with_bind(loopback())
+            .with_udp_port(Some(0))
+            .with_websocket_port(None)
+            .with_discovery(Some(
+                Advertise::default().with_port(0).with_name(String::new()),
+            )),
+        lobby: LobbyConfig::default()
+            .with_name(name)
+            .with_min_players(min_players),
         ..LobbyScreenConfig::default()
     }
 }
@@ -210,12 +204,10 @@ fn a_host_found_on_the_lan_is_joined_from_its_row() {
         .expect("answering probes");
 
     let mut guest_config = config("Bob", 2);
-    guest_config.search = SearchOptions {
-        broadcast: false,
-        targets: vec![probe_at],
-        timeout: Duration::from_secs(3),
-        ..SearchOptions::default()
-    };
+    guest_config.search = SearchOptions::default()
+        .with_broadcast(false)
+        .with_targets(vec![probe_at])
+        .with_timeout(Duration::from_secs(3));
     let mut guest = harness(guest_config);
     press(&mut guest, "Find on LAN");
     let rows = |g: &Harness| {

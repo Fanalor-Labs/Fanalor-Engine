@@ -9,9 +9,6 @@ use fanalor_core::{App, WindowConfig};
 
 fn main() -> ExitCode {
     fanalor_server::cli::main("fanalor-server", |_| {
-        App::new(WindowConfig {
-            title: "fanalor-server".into(),
-            ..WindowConfig::default()
-        })
+        App::new(WindowConfig::new("fanalor-server"))
     })
 }

@@ -8,7 +8,7 @@
 //! that is left out, so a body picked off its centre swings about the grip
 //! as it would hanging from one.
 
-use fanalor_scene::JointKind;
+use fanalor_scene::JointKind2D;
 
 use super::{point, JointConstraint, Side};
 use crate::solver::Softness;
@@ -24,7 +24,7 @@ pub(super) fn solve(
     h: f32,
     use_bias: bool,
 ) {
-    let JointKind::Mouse {
+    let JointKind2D::Mouse {
         max_force, hertz, ..
     } = joint.kind
     else {

@@ -1,15 +1,15 @@
-//! The queries of [`crate::query`], asked of the world as it was.
+//! The queries of [`crate::query2d`], asked of the world as it was.
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Collider2D, Transform2D};
 
-use crate::query::{self, Poses, QueryFilter, RayHit2D, ShapeHit2D};
+use crate::query2d::{self, Poses, QueryFilter, RayHit2D, ShapeHit2D};
 
 /// The world with its lag-compensated colliders put back to one moment of
 /// the past — or the world as it is ([`live`](Self::live)). Made by
 /// [`PoseHistory2D::rewound`](super::PoseHistory2D::rewound); every query here
-/// is [`crate::query`]'s, reading the past poses in place of the world's
+/// is [`crate::query2d`]'s, reading the past poses in place of the world's
 /// and the world for everything else.
 ///
 /// It borrows the world and changes nothing in it.
@@ -30,7 +30,7 @@ impl std::fmt::Debug for Rewound2D<'_> {
 }
 
 impl<'w> Rewound2D<'w> {
-    /// The world as it is: every query is [`crate::query`]'s own.
+    /// The world as it is: every query is [`crate::query2d`]'s own.
     pub fn live(world: &'w World) -> Self {
         Self {
             world,
@@ -83,7 +83,7 @@ impl<'w> Rewound2D<'w> {
             .insert(entity, None);
     }
 
-    /// [`query::ray`] at this moment.
+    /// [`query2d::ray`] at this moment.
     pub fn ray(
         &self,
         origin: Vec2,
@@ -91,7 +91,7 @@ impl<'w> Rewound2D<'w> {
         max: f32,
         filter: QueryFilter,
     ) -> Option<RayHit2D> {
-        query::ray_among(
+        query2d::ray_among(
             self.world,
             self.poses.as_ref(),
             origin,
@@ -101,7 +101,7 @@ impl<'w> Rewound2D<'w> {
         )
     }
 
-    /// [`query::cast`] at this moment.
+    /// [`query2d::cast`] at this moment.
     pub fn cast(
         &self,
         shape: &Collider2D,
@@ -109,16 +109,16 @@ impl<'w> Rewound2D<'w> {
         motion: Vec2,
         filter: QueryFilter,
     ) -> Option<ShapeHit2D> {
-        query::cast_among(self.world, self.poses.as_ref(), shape, at, motion, filter)
+        query2d::cast_among(self.world, self.poses.as_ref(), shape, at, motion, filter)
     }
 
-    /// [`query::point`] at this moment.
+    /// [`query2d::point`] at this moment.
     pub fn point(&self, at: Vec2, filter: QueryFilter) -> Option<Entity> {
-        query::point_among(self.world, self.poses.as_ref(), at, filter)
+        query2d::point_among(self.world, self.poses.as_ref(), at, filter)
     }
 
-    /// [`query::overlap_aabb`] at this moment.
+    /// [`query2d::overlap_aabb`] at this moment.
     pub fn overlap_aabb(&self, min: Vec2, max: Vec2, filter: QueryFilter) -> Vec<Entity> {
-        query::overlap_aabb_among(self.world, self.poses.as_ref(), min, max, filter)
+        query2d::overlap_aabb_among(self.world, self.poses.as_ref(), min, max, filter)
     }
 }

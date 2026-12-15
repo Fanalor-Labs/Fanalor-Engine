@@ -18,11 +18,7 @@ use fanalor_core::{App, Headless};
 const FRAME: f32 = 1.0 / 60.0;
 
 fn lobby(name: &str) -> LobbyConfig {
-    LobbyConfig {
-        name: name.into(),
-        min_players: 2,
-        ..LobbyConfig::default()
-    }
+    LobbyConfig::default().with_name(name).with_min_players(2)
 }
 
 type Seen = Rc<RefCell<Vec<LobbyEvent>>>;
@@ -135,25 +131,23 @@ fn loopback() -> IpAddr {
 
 #[test]
 fn a_host_is_found_on_the_lan_and_one_of_another_build_is_listed_but_refused() {
-    let config = NetConfig {
-        protocol: 0xD15C,
-        ..NetConfig::default()
-    };
+    let config = NetConfig::default().with_protocol(0xD15C);
     let mut host = Headless::new(App::default().with_lobby(lobby("Host")));
     host.net_mut()
-        .host(&HostOptions {
-            bind: loopback(),
-            udp_port: Some(0),
-            websocket_port: None,
-            listen: true,
-            config: config.clone(),
-            discovery: Some(Advertise {
-                port: 0,
-                name: "Ada's room".into(),
-                game: "test-game".into(),
-                ..Advertise::default()
-            }),
-        })
+        .host(
+            &HostOptions::default()
+                .with_bind(loopback())
+                .with_udp_port(Some(0))
+                .with_websocket_port(None)
+                .with_listen(true)
+                .with_config(config.clone())
+                .with_discovery(Some(
+                    Advertise::default()
+                        .with_port(0)
+                        .with_name("Ada's room")
+                        .with_game("test-game"),
+                )),
+        )
         .expect("hosts");
     let probe_at: SocketAddr = host.net().discovery_addr().expect("answering probes");
 
@@ -161,14 +155,14 @@ fn a_host_is_found_on_the_lan_and_one_of_another_build_is_listed_but_refused() {
     let search = |game: &mut Headless| {
         let fingerprint = game.net().session_fingerprint(config.clone());
         game.net_mut()
-            .discover(SearchOptions {
-                broadcast: false,
-                targets: vec![probe_at],
-                timeout: Duration::from_secs(3),
-                game: "test-game".into(),
-                fingerprint,
-                ..SearchOptions::default()
-            })
+            .discover(
+                SearchOptions::default()
+                    .with_broadcast(false)
+                    .with_targets(vec![probe_at])
+                    .with_timeout(Duration::from_secs(3))
+                    .with_game("test-game")
+                    .with_fingerprint(fingerprint),
+            )
             .expect("a socket");
     };
     // One that would join as the host does, with the lobby; one built
@@ -247,20 +241,14 @@ fn with_a_lobby_the_match_is_replicated_to_its_players_only() {
     let network = MemoryNetwork::new();
     let transport = network.endpoint();
     let address = transport.address();
-    let rules = LobbyConfig {
-        min_players: 1,
-        ..lobby("Server")
-    };
+    let rules = lobby("Server").with_min_players(1);
     let mut server = Headless::new(
         App::default()
             .with_lobby(rules.clone())
             .with_replication(ReplicationConfig::default()),
     );
     // A short session timeout: the join deadline is it plus JOIN_GRACE.
-    let short = NetConfig {
-        timeout: Duration::from_secs(1),
-        ..NetConfig::default()
-    };
+    let short = NetConfig::default().with_timeout(Duration::from_secs(1));
     server.net_mut().host_on(transport, short);
     let session = server.net().endpoint().expect("hosting").config().clone();
 
@@ -314,10 +302,7 @@ fn turning_the_lobby_on_again_mid_session_keeps_the_room() {
     let network = MemoryNetwork::new();
     let transport = network.endpoint();
     let address = transport.address();
-    let short = NetConfig {
-        timeout: Duration::from_secs(1),
-        ..NetConfig::default()
-    };
+    let short = NetConfig::default().with_timeout(Duration::from_secs(1));
     let mut host = Headless::new(App::default().with_lobby(lobby("Host")));
     host.net_mut().host_on(transport, short.clone());
     if let Some(endpoint) = host.net_mut().endpoint_mut() {
@@ -334,10 +319,8 @@ fn turning_the_lobby_on_again_mid_session_keeps_the_room() {
 
     // The game turns it on again, with other rules: the live room stays,
     // nobody is cut off at a join deadline (3 s here), the rules wait.
-    host.net_mut().enable_lobby(LobbyConfig {
-        max_players: 3,
-        ..lobby("Host")
-    });
+    host.net_mut()
+        .enable_lobby(lobby("Host").with_max_players(3));
     for _ in 0..300 {
         host.step(1, FRAME);
         guest.step(1, FRAME);

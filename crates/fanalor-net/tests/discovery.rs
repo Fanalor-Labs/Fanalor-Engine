@@ -30,15 +30,15 @@ fn advert(fingerprint: u64) -> Advert {
 }
 
 fn search_for(responders: &[&DiscoveryResponder], game: &str, fingerprint: u64) -> LanSearch {
-    LanSearch::start(SearchOptions {
-        broadcast: false,
-        targets: responders.iter().map(|r| r.local_socket()).collect(),
-        game: game.to_owned(),
-        fingerprint,
-        timeout: Duration::from_secs(3),
-        resend: Duration::from_millis(200),
-        ..SearchOptions::default()
-    })
+    LanSearch::start(
+        SearchOptions::default()
+            .with_broadcast(false)
+            .with_targets(responders.iter().map(|r| r.local_socket()).collect())
+            .with_game(game.to_owned())
+            .with_fingerprint(fingerprint)
+            .with_timeout(Duration::from_secs(3))
+            .with_resend(Duration::from_millis(200)),
+    )
     .expect("a socket")
 }
 
@@ -130,11 +130,11 @@ fn a_flood_of_probes_from_one_source_gets_a_trickle_of_answers_no_larger() {
     catcher
         .set_read_timeout(Some(Duration::from_secs(2)))
         .expect("a timeout");
-    let mut search = LanSearch::start(SearchOptions {
-        broadcast: false,
-        targets: vec![catcher.local_addr().expect("bound")],
-        ..SearchOptions::default()
-    })
+    let mut search = LanSearch::start(
+        SearchOptions::default()
+            .with_broadcast(false)
+            .with_targets(vec![catcher.local_addr().expect("bound")]),
+    )
     .expect("a socket");
     search.poll(Duration::ZERO);
     let mut probe = [0u8; 512];
@@ -203,12 +203,12 @@ fn junk_is_dropped_unanswered_and_a_real_probe_still_gets_through() {
 
 #[test]
 fn a_search_with_nobody_there_finishes_empty_at_its_timeout() {
-    let mut search = LanSearch::start(SearchOptions {
-        broadcast: false,
-        targets: vec![SocketAddr::from((LOOPBACK, 9))],
-        timeout: Duration::from_millis(300),
-        ..SearchOptions::default()
-    })
+    let mut search = LanSearch::start(
+        SearchOptions::default()
+            .with_broadcast(false)
+            .with_targets(vec![SocketAddr::from((LOOPBACK, 9))])
+            .with_timeout(Duration::from_millis(300)),
+    )
     .expect("a socket");
     search.poll(Duration::ZERO);
     assert!(!search.is_finished());
@@ -254,15 +254,15 @@ fn a_responder_answers_the_local_network_unless_told_otherwise() {
     assert_eq!(server.stats().out_of_scope, 0);
 
     // A host's options carry the scope to the socket it opens.
-    let public = advertise(&HostOptions {
-        bind: LOOPBACK.into(),
-        discovery: Some(Advertise {
-            port: 0,
-            scope: DiscoveryScope::Anyone,
-            ..Advertise::default()
-        }),
-        ..HostOptions::default()
-    })
+    let public = advertise(
+        &HostOptions::default()
+            .with_bind(LOOPBACK.into())
+            .with_discovery(Some(
+                Advertise::default()
+                    .with_port(0)
+                    .with_scope(DiscoveryScope::Anyone),
+            )),
+    )
     .expect("a socket")
     .expect("asked for");
     assert_eq!(public.scope(), DiscoveryScope::Anyone);

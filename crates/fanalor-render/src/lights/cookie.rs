@@ -12,7 +12,7 @@ use glam::{Mat2, Vec2};
 /// Which cookie a light wears and which way it is laid.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Cookie {
-    /// Into [`Lighting::cookies`](super::Lighting::cookies). One past the
+    /// Into [`Lighting2D::cookies`](super::Lighting2D::cookies). One past the
     /// end is no cookie: the light shines as if it had none.
     pub index: u32,
     /// The image's right, in the world. Its length does not matter.

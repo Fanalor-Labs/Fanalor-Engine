@@ -10,7 +10,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::solver::joint::breaking::load;
 use fanalor_physics2d::{JointBroken2D, PhysicsWorld2D};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{AngleLimit, Joint2D, JointKind, RigidBody2D, SceneId};
+use fanalor_scene::{AngleLimit, Joint2D, JointKind2D, RigidBody2D, SceneId};
 
 /// The rod's mass, its length, and the force gravity puts on its pivot.
 const MASS: f32 = 10.0;
@@ -30,7 +30,7 @@ fn rod(world: &mut World, lower: f32) -> Entity {
         Joint2D {
             anchor_a: Vec2::new(-LENGTH / 2.0, 0.0),
             anchor_b: Vec2::ZERO,
-            kind: JointKind::Revolute {
+            kind: JointKind2D::Revolute {
                 reference_angle: 0.0,
                 limit: Some(AngleLimit {
                     lower,
@@ -153,7 +153,7 @@ fn with_warm_starting_off_a_revolute_on_its_limit_holds_and_pushes() {
                 "warm {warm}: it holds {torque} N·m of {lever}"
             );
         } else {
-            world.get_mut::<Joint2D>(rod).expect("the joint").kind = JointKind::default();
+            world.get_mut::<Joint2D>(rod).expect("the joint").kind = JointKind2D::default();
         }
         let start = rotation(&world, rod);
         let spin = 3.0;

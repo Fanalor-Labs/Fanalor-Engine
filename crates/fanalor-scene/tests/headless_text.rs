@@ -13,7 +13,7 @@ use fanalor_assets::{Fonts, Textures, DEFAULT_FONT};
 use fanalor_ecs::World;
 use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{pipeline, texture, wgpu, Texture};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::text::{prepare, resolve_fonts};
@@ -58,10 +58,10 @@ fn render(
         pipeline::create_flat_color(device, FORMAT, camera_binding.layout(), layout);
 
     let mesh = batch.upload(device, queue);
-    let draws: Vec<MeshDraw> = batch
+    let draws: Vec<MeshDraw2D> = batch
         .ranges
         .iter()
-        .map(|range| MeshDraw {
+        .map(|range| MeshDraw2D {
             texture: match range.texture {
                 Some(handle) => textures.bind_group(handle),
                 None => &white,

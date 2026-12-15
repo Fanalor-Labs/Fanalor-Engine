@@ -1,7 +1,8 @@
 //! `fanalor-bench`: runs the suite, compares two runs, measures the noise.
 //!
-//! Usually reached through `cargo xtask bench`, which builds it in
-//! release. CI runs the binary directly (`.github/workflows/ci.yml`, the
+//! Usually reached through `cargo xtask bench`, which builds it with the
+//! `bench` profile (release, thin LTO, one codegen unit). CI runs the
+//! binary directly (`.github/workflows/ci.yml`, the
 //! `bench` job), since it builds the base's and the head's.
 
 use std::path::PathBuf;
@@ -87,7 +88,9 @@ fn run(mut args: impl Iterator<Item = String>) -> Result<ExitCode, String> {
         }
     }
     if cfg!(debug_assertions) {
-        log::warn!("an unoptimized build: its numbers will not compare; build with --release");
+        log::warn!(
+            "an unoptimized build: its numbers will not compare; build with --profile bench"
+        );
     }
     let benches = suite::all();
     let mut reports = Vec::with_capacity(runs);

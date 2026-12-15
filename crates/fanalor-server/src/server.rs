@@ -4,7 +4,7 @@
 use std::time::{Duration, Instant};
 
 use fanalor_assets::AssetPath;
-use fanalor_core::net::{Address, HostOptions, NetEvent, PeerId};
+use fanalor_core::net::{Address, NetEvent, PeerId};
 use fanalor_core::{App, Headless};
 
 use crate::{Pacer, ServerError, ServerOptions};
@@ -32,10 +32,7 @@ impl Server {
     }
 
     fn host(mut session: Headless, options: &ServerOptions) -> Result<Self, ServerError> {
-        let host = HostOptions {
-            listen: false,
-            ..options.host.clone()
-        };
+        let host = options.host.clone().with_listen(false);
         if let Some(lobby) = &options.lobby {
             session.net_mut().enable_lobby(lobby.clone());
         }

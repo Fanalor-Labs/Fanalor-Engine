@@ -173,9 +173,20 @@ opt-level = 3
 # What `cargo xtask dist` ships with (crates/xtask/src/profile.rs): release
 # with fat LTO and one codegen unit — the wasm 7 % smaller gzipped, the
 # native binary 16 % smaller, about 7 % faster, for a relink of minutes
-# instead of seconds. `--release` keeps the defaults for benchmarks and
-# everyday builds (docs/decisions/d154-shipped-builds-use-a-dist-profile-and-release.md).
+# instead of seconds. `--release` keeps the defaults for everyday builds
+# (docs/decisions/d154-shipped-builds-use-a-dist-profile-and-release.md);
+# the benchmarks have their own, `bench`, below.
 [profile.dist]
 inherits = "release"
 lto = "fat"
 codegen-units = 1
+
+# What `cargo xtask bench` and CI's bench job build the suite with: release
+# with thin LTO and one codegen unit, so where the linker places a function
+# no longer moves a benchmark (d150 measured `encode-diff-postcard` 29 %
+# slower under the defaults from a suite added beside it, and 3 % under
+# this). `cargo bench` and `--profile bench` builds land in target/release
+# (docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md).
+[profile.bench]
+codegen-units = 1
+lto = "thin"

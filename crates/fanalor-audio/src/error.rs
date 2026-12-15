@@ -10,7 +10,27 @@ use std::path::PathBuf;
 /// naming a sound that will not decode must still open, the same way a scene
 /// naming a broken PNG still draws. `NoDevice` and `Device` are per session:
 /// they disable audio and leave the app running.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_audio::AudioError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Read { .. }
+///         | E::Decode { .. }
+///         | E::Unsupported { .. }
+///         | E::NoDevice
+///         | E::Device(..)
+///         | E::NoFloatConfig => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum AudioError {
     /// A file that could not be read.
     Read {

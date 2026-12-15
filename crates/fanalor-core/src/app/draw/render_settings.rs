@@ -36,7 +36,28 @@ const SHADOW_RESOLUTIONS: std::ops::RangeInclusive<u32> = 256..=8192;
 const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 
 /// What `default.render.ron` sets.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::RenderSettings as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         msaa: s.msaa,
+///         shadow_resolution: s.shadow_resolution,
+///         radiance_size: s.radiance_size,
+///         light_units: s.light_units,
+///         physics_interpolation: s.physics_interpolation,
+///         ui_scaling: s.ui_scaling,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct RenderSettings {
     /// Samples a pixel of a 3D shot: 1 (off) or 4, the default.
     pub msaa: u32,

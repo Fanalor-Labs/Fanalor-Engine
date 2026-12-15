@@ -10,7 +10,7 @@ use fanalor_physics2d::solver::joint::Refused;
 use fanalor_physics2d::PhysicsWorld2D;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    AngleLimit, Collider2D, Joint2D, JointKind, RestSpring, RigidBody2D, SceneId, Spring,
+    AngleLimit, Collider2D, Joint2D, JointKind2D, RestSpring, RigidBody2D, SceneId, Spring,
     Transform2D, TranslationLimit,
 };
 
@@ -54,7 +54,7 @@ fn fell_whole(world: &World, ball: Entity, case: &str) {
     assert!(at.y < 0.0, "{case}: it was held at {at}");
 }
 
-fn held(kind: JointKind) -> impl FnOnce(&World, Entity) -> Joint2D {
+fn held(kind: JointKind2D) -> impl FnOnce(&World, Entity) -> Joint2D {
     move |_, _| Joint2D {
         anchor_b: Vec2::new(0.0, 2.0),
         kind,
@@ -93,7 +93,7 @@ fn a_joint_with_an_end_it_cannot_find_says_so_once() {
 #[test]
 fn a_joint_with_a_broken_axis_or_anchor_says_so_once() {
     for (case, axis) in [("a zero axis", Vec2::ZERO), ("a NaN axis", Vec2::NAN)] {
-        let (physics, world, ball) = stepped(held(JointKind::prismatic(axis)));
+        let (physics, world, ball) = stepped(held(JointKind2D::prismatic(axis)));
         said_once(&physics, ball, Refused::NoAxis, case);
         fell_whole(&world, ball, case);
     }
@@ -115,7 +115,7 @@ fn a_kind_with_a_number_that_is_not_one_says_so_and_never_nans_the_body() {
     let cases = [
         (
             "a NaN revolute rest",
-            JointKind::Revolute {
+            JointKind2D::Revolute {
                 reference_angle: 0.0,
                 limit: None,
                 motor: None,
@@ -124,7 +124,7 @@ fn a_kind_with_a_number_that_is_not_one_says_so_and_never_nans_the_body() {
         ),
         (
             "an infinite revolute limit",
-            JointKind::Revolute {
+            JointKind2D::Revolute {
                 reference_angle: 0.0,
                 limit: Some(AngleLimit {
                     lower: f32::NEG_INFINITY,
@@ -136,13 +136,13 @@ fn a_kind_with_a_number_that_is_not_one_says_so_and_never_nans_the_body() {
         ),
         (
             "a NaN weld reference",
-            JointKind::Weld {
+            JointKind2D::Weld {
                 reference_angle: f32::NAN,
             },
         ),
         (
             "a NaN slider rest",
-            JointKind::Prismatic {
+            JointKind2D::Prismatic {
                 axis: Vec2::Y,
                 reference_angle: 0.0,
                 limit: None,
@@ -152,7 +152,7 @@ fn a_kind_with_a_number_that_is_not_one_says_so_and_never_nans_the_body() {
         ),
         (
             "a NaN wheel limit",
-            JointKind::Wheel {
+            JointKind2D::Wheel {
                 axis: Vec2::Y,
                 spring: None,
                 limit: Some(TranslationLimit {
@@ -164,7 +164,7 @@ fn a_kind_with_a_number_that_is_not_one_says_so_and_never_nans_the_body() {
         ),
         (
             "a NaN rod",
-            JointKind::Distance {
+            JointKind2D::Distance {
                 length: f32::NAN,
                 min: 0.0,
                 max: 1.0,
@@ -173,7 +173,7 @@ fn a_kind_with_a_number_that_is_not_one_says_so_and_never_nans_the_body() {
         ),
         (
             "an infinite spring",
-            JointKind::Distance {
+            JointKind2D::Distance {
                 length: 1.0,
                 min: 0.0,
                 max: 1.0,
@@ -185,7 +185,7 @@ fn a_kind_with_a_number_that_is_not_one_says_so_and_never_nans_the_body() {
         ),
         (
             "a NaN mouse pull",
-            JointKind::Mouse {
+            JointKind2D::Mouse {
                 max_force: 100.0,
                 hertz: f32::NAN,
                 damping_ratio: 0.7,

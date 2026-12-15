@@ -198,10 +198,7 @@ fn a_region_unloaded_lets_go_of_what_was_swept_of_it_and_no_more() {
     let root = scratch_root();
     let far = Vec2::new(500.0, 500.0);
     let file = write_lone_region(&root, far);
-    let config = ReplicationConfig {
-        interest: Some(Interest::new(10.0)),
-        ..ReplicationConfig::default()
-    };
+    let config = ReplicationConfig::default().with_interest(Some(Interest::new(10.0)));
     // The level both ends load: a door far from the client's player, with
     // a sprite of the level's own that the wire does not bring.
     let door_id = SceneId::new();
