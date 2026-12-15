@@ -94,7 +94,9 @@ pub fn problem(world: &World, lower: Entity) -> Option<IkProblem2D> {
 
 /// The upper bone and the target of `lower`'s IK.
 fn chain(world: &World, lower: Entity) -> Result<(Entity, Entity), IkProblem2D> {
-    let ik = world.get::<TwoBoneIk2D>(lower).ok_or(IkProblem2D::NotABone)?;
+    let ik = world
+        .get::<TwoBoneIk2D>(lower)
+        .ok_or(IkProblem2D::NotABone)?;
     world.get::<Bone2D>(lower).ok_or(IkProblem2D::NotABone)?;
     let upper = parent_of(world, lower)
         .filter(|&p| world.get::<Bone2D>(p).is_some())

@@ -31,6 +31,7 @@ pub mod format;
 pub mod global_light;
 pub mod gradient;
 pub mod hierarchy;
+pub mod ik3d;
 pub mod interpolate;
 pub mod interpolated_pose;
 pub mod joint;
@@ -111,6 +112,7 @@ pub use format::{ComponentRegistry, ReplicateError, ReplicatedComponent, SceneEr
 pub use global_light::GlobalLight2D;
 pub use gradient::{Gradient, GradientKey};
 pub use hierarchy::{Parent, WorldTransforms2D, WorldTransforms3D};
+pub use ik3d::{LookAt3D, TwoBoneIk3D};
 pub use interpolate::Interpolate;
 pub use interpolated_pose::InterpolatedPose;
 pub use joint::{

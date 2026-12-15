@@ -224,6 +224,12 @@ impl ComponentRegistry {
             .register::<crate::TwoBoneIk2D>(crate::TwoBoneIk2D::NAME)
             .with_template();
         registry
+            .register::<crate::TwoBoneIk3D>(crate::TwoBoneIk3D::NAME)
+            .with_template();
+        registry
+            .register::<crate::LookAt3D>(crate::LookAt3D::NAME)
+            .with_template();
+        registry
             .register::<crate::SkinnedSprite>(crate::SkinnedSprite::NAME)
             .with_template();
         registry
