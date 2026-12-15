@@ -40,7 +40,7 @@ impl OptionsScreen {
         let value = (value * 10_000.0).round() / 10_000.0;
         tick.ui.set_scale(value);
         if tick.ui.scale() == value {
-            self.settings.ui_scale = value;
+            self.settings.ui_scale = Some(value);
         }
     }
 

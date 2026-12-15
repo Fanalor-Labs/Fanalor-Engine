@@ -40,19 +40,17 @@ pub struct Settings {
     /// Each bus's volume, by name, `0` to `1`.
     #[serde(default)]
     pub volumes: BTreeMap<String, f32>,
-    /// The player's HUD size: the multiplier on every UI point
-    /// ([`UiControls::set_scale`](fanalor_scene::UiControls::set_scale)).
-    /// `1` draws the HUD as authored.
-    #[serde(default = "one")]
-    pub ui_scale: f32,
+    /// The HUD size the player chose: the multiplier on every UI point
+    /// ([`UiControls::set_scale`](fanalor_scene::UiControls::set_scale)),
+    /// `1` the HUD as authored. `None` — the player never chose one — keeps
+    /// whatever scale the game set: a scale the game set is not the
+    /// player's to keep (d159), so it is never written here.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui_scale: Option<f32>,
 }
 
 fn on() -> bool {
     true
-}
-
-fn one() -> f32 {
-    1.0
 }
 
 impl Default for Settings {
@@ -63,7 +61,7 @@ impl Default for Settings {
             windowed_size: None,
             vsync: true,
             volumes: BTreeMap::new(),
-            ui_scale: 1.0,
+            ui_scale: None,
         }
     }
 }
@@ -104,13 +102,13 @@ impl Settings {
     ///
     /// A version 1 file is read with the `ui.settings.ron` 0.5 kept the
     /// HUD's size in beside it (on the web, both keys), as one version
-    /// [`VERSION`] value; the next [`save`](Self::save) writes it so.
+    /// [`VERSION`] value; the next [`save`](Self::save) writes it so. A
+    /// version 2 file is read alone, whatever is beside it.
     pub fn load(saves: &Saves) -> Result<Option<Self>, SettingsError> {
         let Some(mut settings) = saves
             .load_file::<Self>(OPTIONS_FILE)
             .map_err(SettingsError::Storage)?
         else {
-            v1::warn_if_alone(saves);
             return Ok(None);
         };
         match settings.version {
@@ -133,9 +131,15 @@ impl Settings {
         Ok(())
     }
 
-    /// The settings the game runs with now: the window as it is, every
-    /// bus's volume and the UI's scale. What a screen starts from when
-    /// nothing was kept.
+    /// The settings the game runs with now: the window as it is and every
+    /// bus's volume. What a screen starts from when nothing was kept.
+    ///
+    /// Its `ui_scale` is `None` whatever the UI's scale is: the scale a
+    /// game set is the game's, and a screen that saved it would put it
+    /// back over the game's own at the next start. A screen sets
+    /// `ui_scale` when the player chooses a HUD size, and carries over
+    /// the one [`load`](Self::load) or [`kept_ui_scale`](Self::kept_ui_scale)
+    /// found.
     pub fn current(tick: &Tick<'_>) -> Self {
         let buses = tick.audio.buses();
         let volumes = buses
@@ -151,8 +155,19 @@ impl Settings {
             windowed_size: None,
             vsync: tick.window.vsync(),
             volumes,
-            ui_scale: tick.ui.scale(),
+            ui_scale: None,
         }
+    }
+
+    /// The HUD size kept in `saves`' folder with nothing to hold it in
+    /// version 2: the scale a `ui.settings.ron` holds when there is no
+    /// options file beside it, or one that will not read — 0.5 kept and
+    /// applied the HUD size alone so. `None` when there is none, or it
+    /// will not read either (said). What [`apply_saved`](Self::apply_saved)
+    /// applies and a screen carries into its next save, which removes the
+    /// file; said once a run.
+    pub fn kept_ui_scale(saves: &Saves) -> Option<f32> {
+        v1::lone_ui_scale(saves)
     }
 
     /// The volume kept for `bus`, `1` when none was.
@@ -161,9 +176,10 @@ impl Settings {
     }
 
     /// Asks the window for the display, sets every bus kept and the UI's
-    /// scale — from the next frame on, as `tick.window` and `tick.ui` do. A
-    /// volume out of `0..=1`, or not a number, is kept in range; a scale
-    /// [`UiControls::check_scale`](fanalor_scene::UiControls::check_scale)
+    /// scale if one is — from the next frame on, as `tick.window` and
+    /// `tick.ui` do. A volume out of `0..=1`, or not a number, is kept in
+    /// range. A `ui_scale` of `None` leaves the UI's scale as the game set
+    /// it; one [`UiControls::check_scale`](fanalor_scene::UiControls::check_scale)
     /// refuses — a file edited by hand — is said once, and the scale stays.
     pub fn apply(&self, tick: &mut Tick<'_>) {
         if let Some((width, height)) = self.windowed_size {
@@ -180,35 +196,50 @@ impl Settings {
             let bus = tick.audio.bus(name);
             tick.audio.set_bus_volume(bus, volume, Duration::ZERO);
         }
-        tick.ui.set_scale(self.ui_scale);
+        if let Some(scale) = self.ui_scale {
+            tick.ui.set_scale(scale);
+        }
     }
 
     /// Reads the kept settings and applies them: what a game calls when it
-    /// starts. Nothing kept is nothing to do; a file that will not read is
-    /// a warning, and the game runs as it opens.
+    /// starts, before or after setting a scale of its own — a HUD size the
+    /// player never chose leaves the game's. Nothing kept is nothing to
+    /// do; a file that will not read is a warning, and the game runs as it
+    /// opens. With no options file, or one that will not read, a HUD size
+    /// kept alone ([`kept_ui_scale`](Self::kept_ui_scale)) is still
+    /// applied, as 0.5 did.
     ///
-    /// Answers what was applied — `None` when nothing was kept or it would
-    /// not read — its `ui_scale` the scale the UI now has: the one kept,
-    /// or, when `check_scale` refused it, the one the UI already had.
+    /// Answers the settings applied — `None` when no options file was
+    /// kept or it would not read, even if a HUD size kept alone was; read
+    /// that with `tick.ui.scale()`. Its `ui_scale`, when one was kept, is
+    /// the scale the UI has now: the kept one, or, when `check_scale`
+    /// refused it, the one the UI already had.
     pub fn apply_saved(tick: &mut Tick<'_>) -> Option<Self> {
         // No folder (a test's `App::default`): nothing kept, nothing said.
         tick.saves.dir()?;
-        match Self::load(tick.saves) {
+        let failed = match Self::load(tick.saves) {
             Ok(Some(mut settings)) => {
                 settings.apply(tick);
-                settings.ui_scale = tick.ui.scale();
-                log::info!(
-                    "applied the player's options, the HUD size {}",
-                    settings.ui_scale
-                );
-                Some(settings)
+                match settings.ui_scale {
+                    Some(_) => {
+                        let scale = tick.ui.scale();
+                        settings.ui_scale = Some(scale);
+                        log::info!("applied the player's options, the HUD size {scale}");
+                    }
+                    None => log::info!("applied the player's options; the HUD size is the game's"),
+                }
+                return Some(settings);
             }
             Ok(None) => None,
-            Err(e) => {
-                log::warn!("{e}; running with the defaults");
-                None
-            }
+            Err(e) => Some(e),
+        };
+        if let Some(e) = failed {
+            log::warn!("{e}; running with the defaults");
         }
+        if let Some(scale) = Self::kept_ui_scale(tick.saves) {
+            tick.ui.set_scale(scale);
+        }
+        None
     }
 }
 

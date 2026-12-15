@@ -167,7 +167,7 @@ fn the_hud_size_chosen_in_the_options_is_the_next_sessions() {
     let saves = Saves::in_dir(&dir);
     let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
     assert!(text.contains("version: 2"), "{text}");
-    assert!(text.contains("ui_scale: 1.15"), "{text}");
+    assert!(text.contains("ui_scale: Some(1.15)"), "{text}");
 
     // A new session: `Platformer::start` applies what was kept.
     let second = session(&dir);
@@ -195,7 +195,7 @@ fn a_0_5_pair_is_read_as_one_and_kept_as_one_file() {
     }
     let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
     assert!(text.contains("version: 2"), "{text}");
-    assert!(text.contains("ui_scale: 1.15"), "{text}");
+    assert!(text.contains("ui_scale: Some(1.15)"), "{text}");
     assert_eq!(saves.read_text("ui.settings.ron").expect("reads"), None);
 
     let second = session(&dir);

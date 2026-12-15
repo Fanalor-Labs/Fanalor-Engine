@@ -1,17 +1,11 @@
 //! The options file: version 2 round-trips; 0.5's version 1 pair reads as
 //! one `Settings`, its second file removed only once a save succeeded; a
-//! kept scale out of range is refused and said once.
+//! `ui.settings.ron` that will not read, or is stale, is not read.
 
-use std::cell::RefCell;
-use std::rc::Rc;
-
-use fanalor_render::glam::Vec2;
+mod apply;
 
 use super::v1::UI_FILE;
 use super::*;
-use crate::{App, Headless};
-
-const FRAME: f32 = 1.0 / 60.0;
 
 /// 0.5's pair: the display and a volume, and the HUD size beside them.
 const V1_OPTIONS: &str =
@@ -27,7 +21,7 @@ fn settings_round_trip_and_another_version_is_refused() {
         fullscreen: Fullscreen::Borderless,
         windowed_size: Some((1600, 900)),
         vsync: false,
-        ui_scale: 0.75,
+        ui_scale: Some(0.75),
         ..Settings::default()
     };
     settings.volumes.insert("music".to_owned(), 0.4);
@@ -55,7 +49,7 @@ fn a_file_with_fields_missing_reads_with_their_defaults() {
     let settings = Settings::load(&saves).expect("reads").expect("one");
     assert!(settings.vsync);
     assert_eq!(settings.volume("music"), 1.0);
-    assert_eq!(settings.ui_scale, 1.0);
+    assert_eq!(settings.ui_scale, None, "the game's");
 }
 
 #[test]
@@ -70,7 +64,7 @@ fn a_version_1_pair_loads_as_one_and_its_save_is_version_2_alone() {
     assert_eq!(settings.fullscreen, Fullscreen::Borderless);
     assert!(!settings.vsync);
     assert_eq!(settings.volume("music"), 0.4);
-    assert_eq!(settings.ui_scale, 1.25);
+    assert_eq!(settings.ui_scale, Some(1.25));
     assert_eq!(
         saves.read_text(UI_FILE).expect("reads").as_deref(),
         Some(V1_UI),
@@ -80,7 +74,7 @@ fn a_version_1_pair_loads_as_one_and_its_save_is_version_2_alone() {
     settings.save(&saves).expect("saves");
     let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
     assert!(text.contains("version: 2"), "{text}");
-    assert!(text.contains("ui_scale: 1.25"), "{text}");
+    assert!(text.contains("ui_scale: Some(1.25)"), "{text}");
     assert_eq!(saves.read_text(UI_FILE).expect("reads"), None, "gone");
     assert_eq!(
         Settings::load(&saves).expect("reads"),
@@ -111,42 +105,77 @@ fn a_save_that_fails_leaves_both_files_byte_for_byte() {
 }
 
 #[test]
-fn a_version_1_file_alone_loads_at_a_scale_of_one() {
+fn a_version_1_file_alone_loads_with_no_scale_of_its_own() {
     let scratch = fanalor_testkit::scratch_root();
     let saves = Saves::in_dir(&scratch);
     saves.write_text(OPTIONS_FILE, V1_OPTIONS).expect("writes");
     let settings = Settings::load(&saves).expect("reads").expect("one");
     assert_eq!(settings.version, 2);
     assert_eq!(settings.fullscreen, Fullscreen::Borderless);
-    assert_eq!(settings.ui_scale, 1.0);
+    assert_eq!(settings.ui_scale, None, "the game's");
+}
+
+/// The lines logged since `capture` last read that mention `dir`.
+fn said_about(capture: &mut crate::logging::LogCapture, dir: &std::path::Path) -> Vec<String> {
+    let dir = dir.display().to_string();
+    capture
+        .drain()
+        .into_iter()
+        .filter(|line| line.message.contains(&dir))
+        .map(|line| line.message)
+        .collect()
 }
 
 #[test]
-fn a_kept_scale_of_4_5_is_refused_drawn_at_1_and_said_once() {
+fn a_ui_file_that_will_not_read_beside_a_version_1_file_is_said_and_none() {
+    crate::logging::init(false);
+    let mut capture = crate::logging::capture();
+    for ui in ["(version: 1, scale: \"big\")", "(version: 7, scale: 1.25)"] {
+        let scratch = fanalor_testkit::scratch_root();
+        let saves = Saves::in_dir(&scratch);
+        saves.write_text(OPTIONS_FILE, V1_OPTIONS).expect("writes");
+        saves.write_text(UI_FILE, ui).expect("writes");
+        let settings = Settings::load(&saves).expect("reads").expect("one");
+        assert_eq!(settings.ui_scale, None, "{ui}");
+        assert_eq!(settings.volume("music"), 0.4, "{ui}: the rest is read");
+        let said = said_about(&mut capture, &scratch);
+        let warned = said.iter().filter(|line| line.contains("not read")).count();
+        assert_eq!(warned, 1, "{ui}: {said:?}");
+    }
+}
+
+#[test]
+fn a_version_2_file_reads_alone_and_its_save_removes_a_stale_ui_file() {
+    let scratch = fanalor_testkit::scratch_root();
+    let saves = Saves::in_dir(&scratch);
+    saves
+        .write_text(OPTIONS_FILE, "(version: 2, vsync: false)")
+        .expect("writes");
+    saves.write_text(UI_FILE, V1_UI).expect("writes");
+    let settings = Settings::load(&saves).expect("reads").expect("one");
+    assert_eq!(settings.ui_scale, None, "the stale 1.25 is not read");
+    settings.save(&saves).expect("saves");
+    assert_eq!(saves.read_text(UI_FILE).expect("reads"), None, "removed");
+}
+
+#[test]
+fn a_removal_that_fails_is_said_and_harmless() {
     crate::logging::init(false);
     let mut capture = crate::logging::capture();
     let scratch = fanalor_testkit::scratch_root();
-    Saves::in_dir(&scratch)
-        .write_text(OPTIONS_FILE, "(version: 2, ui_scale: 4.5)")
-        .expect("writes");
-    let answers = Rc::new(RefCell::new(Vec::new()));
-    let seen = answers.clone();
-    // A game that applies what was kept every frame, three times over.
-    let app = App::default()
-        .with_save_dir(&scratch)
-        .with_update(move |tick| {
-            let answer = Settings::apply_saved(tick).map(|s| s.ui_scale);
-            seen.borrow_mut().push(answer);
-        });
-    let mut session = Headless::new(app).with_screen(Vec2::new(1280.0, 720.0));
-    session.step(3, FRAME);
-
-    assert_eq!(session.controls().scale(), 1.0, "drawn at 1");
-    assert_eq!(*answers.borrow(), vec![Some(1.0); 3], "the scale it has");
-    let said = capture
-        .drain()
-        .into_iter()
-        .filter(|line| line.message.contains("ui scale 4.5"))
-        .count();
-    assert_eq!(said, 1, "said once");
+    let saves = Saves::in_dir(&scratch);
+    // A folder where `ui.settings.ron` would be: it cannot be removed as a
+    // file, whoever runs the test.
+    std::fs::create_dir_all(scratch.join(UI_FILE).join("inside")).expect("blocks");
+    let settings = Settings {
+        ui_scale: Some(1.25),
+        ..Settings::default()
+    };
+    settings.save(&saves).expect("the save itself succeeds");
+    let said = said_about(&mut capture, &scratch);
+    assert!(
+        said.iter().any(|line| line.contains("could not remove")),
+        "{said:?}"
+    );
+    assert_eq!(Settings::load(&saves).expect("reads"), Some(settings));
 }

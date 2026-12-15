@@ -74,8 +74,8 @@ pub struct OptionsScreen {
     /// The display modes offered, at the chosen size.
     modes: Vec<Fullscreen>,
     /// What the screen keeps when it closes. Its `ui_scale` is the HUD
-    /// size the player chose on the row, or the one kept before: a scale
-    /// the game set is not the player's to keep.
+    /// size the player chose on the row, or the one kept before, or
+    /// `None`: a scale the game set is not the player's to keep.
     settings: Settings,
     /// The HUD size a held drag of its slider points at, applied when the
     /// pointer lets go.

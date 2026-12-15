@@ -80,7 +80,7 @@ try {
       );
       console.log(`localStorage[${OPTIONS}] = ${kept}`);
       if (!kept || !kept.includes("version: 2")) return "the options screen did not write version 2";
-      if (!kept.includes("ui_scale: 1.15")) return "version 2 does not hold the HUD size 1.15";
+      if (!kept.includes("ui_scale: Some(1.15)")) return "version 2 does not hold the HUD size 1.15";
       if (!kept.includes("\"music\": 0.4")) return "version 2 lost the music volume";
       if (old !== null) return `${UI} is still there after the save`;
 
