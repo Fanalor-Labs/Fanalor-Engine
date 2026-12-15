@@ -6,7 +6,7 @@ use fanalor_core::egui::{RichText, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
 use fanalor_physics3d::colliders::owner;
-use fanalor_scene::{Collider2D, Collider3D, CollisionLayers, Name, RigidBody3D, Sensor};
+use fanalor_scene::{Collider2D, Collider3D, CollisionLayers, Name, Pickable, RigidBody3D, Sensor};
 
 use super::super::collision::{self, Offer};
 use super::super::{character3d, collider3d, joint3d, mixed, rigid_body3d};
@@ -48,11 +48,11 @@ pub(super) fn show(
         ui.label(RichText::new(joins).small().weak());
     }
     // Layers on a collider, or on a body for its whole compound; the
-    // sensor mark on a collider. A 2D collider on the same entity has the
+    // sensor mark on a collider; the pickable mark on either. A 2D collider on the same entity has the
     // widget already.
     let has_collider = frame.world.get::<Collider3D>(entity).is_some();
     let has_body = frame.world.get::<RigidBody3D>(entity).is_some();
-    let filter = [CollisionLayers::NAME, Sensor::NAME];
+    let filter = [CollisionLayers::NAME, Sensor::NAME, Pickable::NAME];
     if (has_collider || has_body)
         && frame.world.get::<Collider2D>(entity).is_none()
         && multi.editable(&filter)
@@ -62,6 +62,7 @@ pub(super) fn show(
         let offer = Offer {
             sensor: has_collider,
             one_way: false,
+            pickable: true,
         };
         claim = claim.or(collision::show(ui, frame.world, entity, offer));
     }

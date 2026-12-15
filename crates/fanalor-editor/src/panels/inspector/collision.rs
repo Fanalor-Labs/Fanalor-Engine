@@ -3,7 +3,7 @@
 use fanalor_core::egui::DragValue;
 use fanalor_core::egui::{RichText, Ui};
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::{CollisionLayers, OneWay, Sensor};
+use fanalor_scene::{CollisionLayers, OneWay, Pickable, Sensor};
 
 use super::active;
 
@@ -14,6 +14,8 @@ pub(super) struct Offer {
     pub(super) sensor: bool,
     /// One-way: 2D only, a platform jumped up through.
     pub(super) one_way: bool,
+    /// The pickable mark: 3D only so far, on a collider or a body.
+    pub(super) pickable: bool,
 }
 
 impl Offer {
@@ -21,6 +23,7 @@ impl Offer {
     pub(super) const COLLIDER_2D: Self = Self {
         sensor: true,
         one_way: true,
+        pickable: false,
     };
 }
 
@@ -60,6 +63,10 @@ pub(super) fn show(
         claim = Some("Toggle sensor");
     }
 
+    if offer.pickable {
+        claim = claim.or(pickable(ui, world, entity));
+    }
+
     if offer.one_way {
         claim = claim.or(one_way(ui, world, entity));
     }
@@ -82,6 +89,26 @@ pub(super) fn show(
     }
 
     claim
+}
+
+/// Whether pointers tell the game about it: the mark's checkbox.
+fn pickable(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str> {
+    let mut on = world.get::<Pickable>(entity).is_some();
+    if !ui
+        .checkbox(&mut on, "pickable")
+        .on_hover_text(
+            "the mouse and fingers over it, pressing and clicking it, are told to the game",
+        )
+        .changed()
+    {
+        return None;
+    }
+    if on {
+        world.insert(entity, Pickable);
+    } else {
+        world.remove::<Pickable>(entity);
+    }
+    Some("Toggle pickable")
 }
 
 /// Whether it is solid from one side only, which side, and how wide a
@@ -182,5 +209,27 @@ mod tests {
         assert_eq!(claim, None, "nothing was interacted with");
         assert_eq!(world.get::<CollisionLayers>(entity), None);
         assert_eq!(world.get::<Sensor>(entity), None);
+    }
+
+    #[test]
+    fn a_3d_collider_is_offered_the_pickable_mark_and_not_given_it() {
+        let mut world = World::new();
+        let entity = world.spawn();
+        world.insert(
+            entity,
+            fanalor_scene::Collider3D::cuboid(fanalor_render::glam::Vec3::ONE),
+        );
+        let offer = Offer {
+            sensor: true,
+            one_way: false,
+            pickable: true,
+        };
+        let mut claim = Some("unset");
+        let ctx = Context::default();
+        let _ = ctx.run_ui(Default::default(), |ui| {
+            claim = show(ui, &mut world, entity, offer);
+        });
+        assert_eq!(claim, None);
+        assert_eq!(world.get::<Pickable>(entity), None);
     }
 }
