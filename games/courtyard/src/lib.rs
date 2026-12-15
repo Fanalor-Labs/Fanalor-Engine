@@ -21,7 +21,10 @@
 //! player is shown (`animate.rs`: its model turned, its animator's blend
 //! tree told its speed), the camera follows this run's own player and the
 //! HUD counts its gems and names the controls last played with — the
-//! keys', or a touch screen's from its first finger ([`controls`]).
+//! keys', or a touch screen's from its first finger ([`controls`]). Once
+//! the clips have posed them, each player's feet are set on the ground
+//! under them ([`feet`]) and its head turned to whoever is near
+//! ([`gaze`]), by the engine's 3D IK.
 //! Everything else is the engine's, set up in the scene: the
 //! `CharacterBody3D` that pushes crates, the hinged door (`Joint3D`), the
 //! `CameraFollow3D` the mouse, the stick or a finger turns (with an
@@ -44,7 +47,9 @@ pub mod animate;
 mod authority;
 mod components;
 pub mod controls;
+pub mod feet;
 pub mod follow;
+pub mod gaze;
 pub mod gems;
 pub mod hud;
 mod lobby;
@@ -99,6 +104,9 @@ pub const SPAWN_POINTS: [Vec3; 4] = [
 #[derive(Default)]
 pub struct Courtyard {
     session: Session,
+    /// What the feet changed last frame, put back before they are placed
+    /// again.
+    feet: feet::Feet,
     pilot: Pilot,
     prediction: Prediction<Steer>,
     /// The ticks this run's player has held the tag, wrapping: each tag's
@@ -201,6 +209,13 @@ impl Game for Courtyard {
         }
         hud::draw(tick.world, mine);
         controls::show(tick.world, tick.input);
+    }
+
+    /// Every player's feet on the ground under them and its head turned
+    /// to whoever is near, on every end, once the clips have posed them.
+    fn late_update(&mut self, tick: &mut Tick<'_>) {
+        self.feet.place(tick.world, tick.physics_3d);
+        gaze::look(tick.world, tick.delta);
     }
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
