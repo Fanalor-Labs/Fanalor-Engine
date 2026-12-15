@@ -199,7 +199,7 @@ fn acceptance_1_named_nodes_make_their_colliders_and_are_drawn_or_not() {
 }
 
 #[test]
-fn acceptance_1_suffixes_match_in_any_case_prefixes_only_in_capitals() {
+fn acceptance_1_suffixes_and_prefixes_match_in_any_case() {
     let nodes = [
         ("Rock-CONVCOL", [-0.5; 3], [0.5; 3]),
         ("ubx_Box", [-0.5; 3], [0.5; 3]),
@@ -211,10 +211,13 @@ fn acceptance_1_suffixes_match_in_any_case_prefixes_only_in_capitals() {
         shape(&world, "Rock").map(|c| c.shape),
         Some(ColliderShape3D::Mesh { convex: true, .. })
     ));
-    // Unreal's importer finds its prefixes in capitals only: a plain node.
-    let plain = named(&world, "ubx_Box");
-    assert!(world.get::<Collider3D>(plain).is_none());
-    assert!(world.get::<MeshInstance3D>(plain).is_some());
+    // Unreal's Interchange importer finds its prefixes in any case.
+    let boxed = named(&world, "Box");
+    assert!(matches!(
+        world.get::<Collider3D>(boxed).map(|c| &c.shape),
+        Some(ColliderShape3D::Box { .. })
+    ));
+    assert!(world.get::<MeshInstance3D>(boxed).is_none());
 }
 
 #[test]

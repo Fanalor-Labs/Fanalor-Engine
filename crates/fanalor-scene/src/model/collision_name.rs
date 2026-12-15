@@ -5,9 +5,10 @@
 //!   `-convcolonly` — are matched as Godot documents them: in any case,
 //!   after a `-`, `_` or `$` (`Rock-CONVCOL`, `Wall_col`).
 //! - **Unreal's prefixes** — `UCX_`, `UBX_`, `USP_`, `UCP_` — are matched
-//!   in capitals only, as Unreal's FBX importer finds them
-//!   (`docs/decisions/174-a-models-collision-meshes-are-named-col-and-ucx.md`):
-//!   `ubx_Box` is a plain node. A prefix is read before a suffix, so
+//!   at the start of the name in any case, as UE5's Interchange importer
+//!   finds them (`StartsWith`, which ignores case:
+//!   `docs/decisions/174-a-models-collision-meshes-are-named-col-and-ucx.md`):
+//!   `ubx_Box` is a box. A prefix is read before a suffix, so
 //!   `UBX_Wall-col` is a box named `Wall-col`.
 //!
 //! What is left of the name is the entity's `Name`; the record's id stays
@@ -48,7 +49,7 @@ pub(crate) struct CollisionName<'a> {
     pub(crate) name: &'a str,
 }
 
-/// Unreal's prefixes, in capitals.
+/// Unreal's prefixes, matched in any case.
 const PREFIXES: [(&str, CollisionKind); 4] = [
     ("UCX_", CollisionKind::HullOnly),
     ("UBX_", CollisionKind::Box),
@@ -69,12 +70,17 @@ const SEPARATORS: &[u8; 3] = b"-_$";
 
 /// `name` read for collision: `None` for a plain node.
 pub(crate) fn parse(name: &str) -> Option<CollisionName<'_>> {
+    let bytes = name.as_bytes();
     for (prefix, kind) in PREFIXES {
-        if let Some(rest) = name.strip_prefix(prefix) {
-            return Some(CollisionName { kind, name: rest });
+        let len = prefix.len();
+        if bytes.len() >= len && bytes[..len].eq_ignore_ascii_case(prefix.as_bytes()) {
+            // The prefix is ASCII, so `len` is a character boundary.
+            return Some(CollisionName {
+                kind,
+                name: &name[len..],
+            });
         }
     }
-    let bytes = name.as_bytes();
     for (suffix, kind) in SUFFIXES {
         let Some(at) = bytes.len().checked_sub(suffix.len() + 1) else {
             continue;
@@ -116,13 +122,18 @@ mod tests {
     }
 
     #[test]
-    fn suffixes_in_any_case_after_any_separator_prefixes_in_capitals() {
+    fn suffixes_and_prefixes_in_any_case_prefixes_only_at_the_start() {
         use CollisionKind::*;
         assert_eq!(read("Rock-CONVCOL"), Some((Hull, "Rock")));
         assert_eq!(read("Wall_col"), Some((Triangles, "Wall")));
         assert_eq!(read("Wall$ColOnly"), Some((TrianglesOnly, "Wall")));
-        assert_eq!(read("ubx_Box"), None, "Unreal's prefixes are capitals");
-        assert_eq!(read("Ucx_Crate"), None);
+        assert_eq!(
+            read("ubx_Box"),
+            Some((Box, "Box")),
+            "Interchange ignores case"
+        );
+        assert_eq!(read("Ucx_Crate"), Some((HullOnly, "Crate")));
+        assert_eq!(read("Crate_UCX_01"), None, "a prefix starts the name");
         assert_eq!(
             read("UBX_Wall-col"),
             Some((Box, "Wall-col")),
