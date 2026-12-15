@@ -179,10 +179,7 @@ fn two_clients_see_the_servers_world_after_spawns_moves_and_despawns_under_loss(
 #[test]
 fn snapshots_stay_inside_the_budget_and_priorities_share_it() {
     let budget = 600;
-    let config = ReplicationConfig {
-        bytes_per_snapshot: budget,
-        ..ReplicationConfig::default()
-    };
+    let config = ReplicationConfig::default().with_bytes_per_snapshot(budget);
     let mut rig = Rig::new(1, LinkConditions::default(), config);
     rig.step(30, |_, _| {});
 

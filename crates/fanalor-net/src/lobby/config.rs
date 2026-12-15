@@ -2,6 +2,8 @@
 
 use std::time::Duration;
 
+mod setters;
+
 #[cfg(test)]
 use super::wire::largest_snapshot;
 use super::wire::{ENTRY_FIXED, SNAPSHOT_FIXED};
@@ -49,7 +51,30 @@ pub enum LateJoin {
 /// depends on nothing else, so ends with other rules still meet. Only the
 /// server's rules (slots, the minimum, names, late joins, the join
 /// deadline) are applied; a client reads its own [`name`](Self::name).
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::LobbyConfig as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         channel: s.channel,
+///         max_players: s.max_players,
+///         min_players: s.min_players,
+///         max_name_chars: s.max_name_chars,
+///         late_join: s.late_join,
+///         name: s.name,
+///         refusal_grace: s.refusal_grace,
+///         join_timeout: s.join_timeout,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct LobbyConfig {
     /// The lobby's channel: reliable-ordered, its own, so the game's
     /// [`received`](crate::Endpoint::messages) never holds a lobby message.

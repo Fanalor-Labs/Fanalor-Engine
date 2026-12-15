@@ -163,10 +163,8 @@ fn packed_draws_like_loose(filter: Filter) {
     let folder = root.join("sprites/samples");
     let pictures = samples(&folder);
     let atlas_file = root.join("sprites/samples.atlas.ron");
-    let options = PackOptions {
-        trim: true,
-        ..PackOptions::default()
-    };
+    let mut options = PackOptions::default();
+    options.trim = true;
     let report = pack_folder(&folder, &atlas_file, Some(&root), &options).expect("packs");
     assert_eq!(report.regions, pictures.len());
 

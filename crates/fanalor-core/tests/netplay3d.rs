@@ -163,12 +163,9 @@ fn two_clients_draw_a_3d_mover_smoothly_and_predict_their_own_characters() {
     let mut server = Headless::new(
         App::default()
             .with_registry(registry())
-            .with_replication(ReplicationConfig {
-                // A snapshot every other tick: a copy snapped to each would
-                // stand still every other frame.
-                snapshot_interval: 2,
-                ..ReplicationConfig::default()
-            })
+            // A snapshot every other tick: a copy snapped to each would
+            // stand still every other frame.
+            .with_replication(ReplicationConfig::default().with_snapshot_interval(2))
             .with_update(move |tick| {
                 for event in tick.net.events().to_vec() {
                     if let NetEvent::Connected(peer) = event {

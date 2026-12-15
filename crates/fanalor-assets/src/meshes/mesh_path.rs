@@ -33,7 +33,22 @@ impl Default for MeshPath {
 }
 
 /// Why a string names no mesh.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_assets::meshes::mesh_path::MeshPathError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::UnknownBuiltin(..) | E::Path(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum MeshPathError {
     /// `builtin:` followed by a name no built-in mesh has.
     UnknownBuiltin(String),

@@ -14,18 +14,16 @@ fn a_model_is_read_under_the_caps_it_is_given() {
     let spin = path(&format!("{MODEL}#Animation/Spin"));
 
     let mut tight = AnimationClips::new(root.to_path_buf());
-    tight.importer_mut().1.set_limits(Limits {
-        animation_keys: 4,
-        ..Limits::DEFAULT
-    });
+    let mut caps = Limits::DEFAULT;
+    caps.animation_keys = 4;
+    tight.importer_mut().1.set_limits(caps);
     let handle = tight.load(&spin);
     assert!(tight.get(handle).is_empty(), "refused under its caps");
 
     let mut raised = AnimationClips::new(root.to_path_buf());
-    raised.importer_mut().1.set_limits(Limits {
-        animation_keys: Limits::DEFAULT.animation_keys * 2,
-        ..Limits::DEFAULT
-    });
+    let mut caps = Limits::DEFAULT;
+    caps.animation_keys = Limits::DEFAULT.animation_keys * 2;
+    raised.importer_mut().1.set_limits(caps);
     let handle = raised.load(&spin);
     assert!(!raised.get(handle).is_empty());
 }

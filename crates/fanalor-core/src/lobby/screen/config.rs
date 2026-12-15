@@ -9,7 +9,28 @@ use fanalor_scene::SceneError;
 use crate::lobby::LOBBY_PREFAB;
 
 /// How the screen hosts, looks for and joins games.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::lobby::LobbyScreenConfig as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         prefab: s.prefab,
+///         game: s.game,
+///         host: s.host,
+///         lobby: s.lobby,
+///         search: s.search,
+///         address: s.address,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct LobbyScreenConfig {
     /// The prefab, under the asset root: [`LOBBY_PREFAB`] unless a game has
     /// its own.
@@ -38,13 +59,8 @@ impl Default for LobbyScreenConfig {
         Self {
             prefab: LOBBY_PREFAB.to_owned(),
             game: String::new(),
-            host: HostOptions {
-                discovery: Some(Advertise {
-                    name: String::new(),
-                    ..Advertise::default()
-                }),
-                ..HostOptions::default()
-            },
+            host: HostOptions::default()
+                .with_discovery(Some(Advertise::default().with_name(String::new()))),
             lobby: LobbyConfig::default(),
             search: SearchOptions::default(),
             address: if cfg!(target_arch = "wasm32") {
@@ -53,6 +69,44 @@ impl Default for LobbyScreenConfig {
                 format!("udp://127.0.0.1:{}", fanalor_net::DEFAULT_UDP_PORT)
             },
         }
+    }
+}
+
+impl LobbyScreenConfig {
+    /// This, with [`prefab`](Self::prefab) set.
+    pub fn with_prefab(mut self, prefab: impl Into<String>) -> Self {
+        self.prefab = prefab.into();
+        self
+    }
+
+    /// This, with [`game`](Self::game) set.
+    pub fn with_game(mut self, game: impl Into<String>) -> Self {
+        self.game = game.into();
+        self
+    }
+
+    /// This, with [`host`](Self::host) set.
+    pub fn with_host(mut self, host: HostOptions) -> Self {
+        self.host = host;
+        self
+    }
+
+    /// This, with [`lobby`](Self::lobby) set.
+    pub fn with_lobby(mut self, lobby: LobbyConfig) -> Self {
+        self.lobby = lobby;
+        self
+    }
+
+    /// This, with [`search`](Self::search) set.
+    pub fn with_search(mut self, search: SearchOptions) -> Self {
+        self.search = search;
+        self
+    }
+
+    /// This, with [`address`](Self::address) set.
+    pub fn with_address(mut self, address: impl Into<String>) -> Self {
+        self.address = address.into();
+        self
     }
 }
 
@@ -67,7 +121,22 @@ impl LobbyScreenConfig {
 }
 
 /// Why the screen could not open.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::lobby::LobbyScreenError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::BadPath(..) | E::Spawn(..) | E::Empty(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum LobbyScreenError {
     /// The prefab path is not an asset path.
     BadPath(String),

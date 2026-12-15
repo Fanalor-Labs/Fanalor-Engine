@@ -77,12 +77,10 @@ fn play(mixer: &mut Mixer, raw: u64, clip: Clip, feed: Option<stream::Feed>, bus
         id: VoiceId::forge(raw),
         clip,
         feed,
-        params: PlayParams {
-            bus,
-            looping: true,
-            volume: 0.3,
-            ..Default::default()
-        },
+        params: PlayParams::default()
+            .with_bus(bus)
+            .with_looping(true)
+            .with_volume(0.3),
         fade_in: Duration::from_millis(20),
         curve: Curve::EqualPower,
     });

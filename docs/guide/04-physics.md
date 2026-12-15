@@ -193,10 +193,7 @@ use fanalor_core::nav::{NavGrid, NavSettings, Path};
 // In `start`: bake once. A game whose walls move bakes again.
 self.grid = Some(NavGrid::bake_all(
     tick.world,
-    &NavSettings {
-        clearance: Vec2::splat(0.3), // half the chaser's size
-        ..NavSettings::default()
-    },
+    &NavSettings::default().with_clearance(Vec2::splat(0.3)), // half the chaser's size
 ));
 
 // In `fixed_update`: a new path now and then, a step along it every tick.

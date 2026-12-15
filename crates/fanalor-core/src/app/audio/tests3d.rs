@@ -36,12 +36,10 @@ fn heard_in_world(world: &World, entity: Entity) -> (f32, f32) {
 
 /// The two channel gains a volume and pan come to, by the mixer's law.
 fn gains((volume, pan): (f32, f32)) -> (f32, f32) {
-    PlayParams {
-        volume,
-        pan,
-        ..PlayParams::default()
-    }
-    .gains()
+    PlayParams::default()
+        .with_volume(volume)
+        .with_pan(pan)
+        .gains()
 }
 
 /// Turns enough to cover yaw, pitch, roll and a mix of the three.

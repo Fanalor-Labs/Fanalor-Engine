@@ -59,7 +59,32 @@ impl Default for ReplicationChannels {
 }
 
 /// How the server replicates, and how a client shows what it is sent.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_replication::ReplicationConfig as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         channels: s.channels,
+///         bytes_per_snapshot: s.bytes_per_snapshot,
+///         snapshot_interval: s.snapshot_interval,
+///         history: s.history,
+///         max_buffered_inputs: s.max_buffered_inputs,
+///         max_input_size: s.max_input_size,
+///         input_redundancy: s.input_redundancy,
+///         min_delay_snapshots: s.min_delay_snapshots,
+///         interest: s.interest,
+///         lag_compensation: s.lag_compensation,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ReplicationConfig {
     /// The channels it travels on: [`ReplicationChannels::DEFAULT`].
     pub channels: ReplicationChannels,
@@ -112,6 +137,68 @@ impl Default for ReplicationConfig {
             interest: None,
             lag_compensation: Some(LagCompensation::default()),
         }
+    }
+}
+
+impl ReplicationConfig {
+    /// This, with [`channels`](Self::channels) set.
+    pub fn with_channels(mut self, channels: ReplicationChannels) -> Self {
+        self.channels = channels;
+        self
+    }
+
+    /// This, with [`bytes_per_snapshot`](Self::bytes_per_snapshot) set.
+    pub fn with_bytes_per_snapshot(mut self, bytes_per_snapshot: usize) -> Self {
+        self.bytes_per_snapshot = bytes_per_snapshot;
+        self
+    }
+
+    /// This, with [`snapshot_interval`](Self::snapshot_interval) set.
+    pub fn with_snapshot_interval(mut self, snapshot_interval: u32) -> Self {
+        self.snapshot_interval = snapshot_interval;
+        self
+    }
+
+    /// This, with [`history`](Self::history) set.
+    pub fn with_history(mut self, history: usize) -> Self {
+        self.history = history;
+        self
+    }
+
+    /// This, with [`max_buffered_inputs`](Self::max_buffered_inputs) set.
+    pub fn with_max_buffered_inputs(mut self, max_buffered_inputs: usize) -> Self {
+        self.max_buffered_inputs = max_buffered_inputs;
+        self
+    }
+
+    /// This, with [`max_input_size`](Self::max_input_size) set.
+    pub fn with_max_input_size(mut self, max_input_size: usize) -> Self {
+        self.max_input_size = max_input_size;
+        self
+    }
+
+    /// This, with [`input_redundancy`](Self::input_redundancy) set.
+    pub fn with_input_redundancy(mut self, input_redundancy: usize) -> Self {
+        self.input_redundancy = input_redundancy;
+        self
+    }
+
+    /// This, with [`min_delay_snapshots`](Self::min_delay_snapshots) set.
+    pub fn with_min_delay_snapshots(mut self, min_delay_snapshots: f32) -> Self {
+        self.min_delay_snapshots = min_delay_snapshots;
+        self
+    }
+
+    /// This, with [`interest`](Self::interest) set.
+    pub fn with_interest(mut self, interest: Option<Interest>) -> Self {
+        self.interest = interest;
+        self
+    }
+
+    /// This, with [`lag_compensation`](Self::lag_compensation) set.
+    pub fn with_lag_compensation(mut self, lag_compensation: Option<LagCompensation>) -> Self {
+        self.lag_compensation = lag_compensation;
+        self
     }
 }
 

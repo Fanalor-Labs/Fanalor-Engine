@@ -15,7 +15,7 @@ fn start(&mut self, tick: &mut Tick<'_>) {
     tick.net.enable_replication(ReplicationConfig::default());
     // A listen server: this run hosts on UDP 7777 (native players) and
     // WebSocket 7778 (browsers), and plays too.
-    tick.net.host(&HostOptions { listen: true, ..HostOptions::default() })
+    tick.net.host(&HostOptions::default().with_listen(true))
         .expect("the ports are free");
     // Or, elsewhere: tick.net.join("udp://192.168.1.20:7777", NetConfig::default())
 }
@@ -82,10 +82,7 @@ and sending it costs every player bandwidth. Turn interest management on
 and each client is sent only the entities near what it watches:
 
 ```rust
-ReplicationConfig {
-    interest: Some(Interest::new(30.0)), // world units
-    ..ReplicationConfig::default()
-}
+ReplicationConfig::default().with_interest(Some(Interest::new(30.0))) // world units
 ```
 
 What a client watches is, by default, the entities it owns (`NetOwner`).
@@ -334,13 +331,13 @@ holds the room: who is in, under what name, who is ready, and who starts
 it.
 
 ```rust
-tick.net.enable_lobby(LobbyConfig {
-    name: "Ada".into(),   // this player's name: cut, cleaned, made unique
-    min_players: 2,       // a match starts with at least two
-    max_players: 4,       // one more is refused: "the lobby is full"
-    late_join: LateJoin::Refuse, // or Play: drop into a match under way
-    ..LobbyConfig::default()
-});
+tick.net.enable_lobby(
+    LobbyConfig::default()
+        .with_name("Ada")   // this player's name: cut, cleaned, made unique
+        .with_min_players(2) // a match starts with at least two
+        .with_max_players(4) // one more is refused: "the lobby is full"
+        .with_late_join(LateJoin::Refuse), // or Play: drop into a match under way
+);
 ```
 
 `tick.net.lobby()` is the room as this end knows it, and what this end's
@@ -393,11 +390,11 @@ A host that sets `HostOptions::discovery` answers probes on UDP 7779
 client asks the whole network and lists what answers:
 
 ```rust
-tick.net.host(&HostOptions {
-    listen: true,
-    discovery: Some(Advertise { name: "Ada's game".into(), game: "my-game".into(), ..Advertise::default() }),
-    ..HostOptions::default()
-})?;
+tick.net.host(
+    &HostOptions::default()
+        .with_listen(true)
+        .with_discovery(Some(Advertise::new("Ada's game", "my-game"))),
+)?;
 // Elsewhere:
 tick.net.discover_game("my-game", NetConfig::default())?;
 // ...frames later:

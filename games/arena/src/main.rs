@@ -83,13 +83,10 @@ fn page_query(key: &str) -> Option<String> {
 fn start() -> Result<(), String> {
     let (session, pilot) = chosen()?;
     let scene = AssetPath::new(FIRST_SCENE).map_err(|e| e.to_string())?;
-    let mut app = App::new(WindowConfig {
-        title: "Arena".into(),
-        ..Default::default()
-    })
-    .with_game_name("Arena")
-    .with_replication(replication_config())
-    .with_game(Arena::new(session, pilot));
+    let mut app = App::new(WindowConfig::new("Arena"))
+        .with_game_name("Arena")
+        .with_replication(replication_config())
+        .with_game(Arena::new(session, pilot));
     // A top-down arena: nothing falls.
     app.gravity = fanalor_render::glam::Vec2::ZERO;
     app.load_scene(&scene);

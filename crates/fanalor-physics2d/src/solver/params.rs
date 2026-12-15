@@ -11,7 +11,33 @@ use crate::sleep::SleepParams;
 /// crates and a scene that fires projectiles want different numbers, and the
 /// engine needs the parameter either way. The defaults are Box2D v3's, from
 /// `b2DefaultWorldDef`.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_physics2d::SolverParams as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         sub_steps: s.sub_steps,
+///         contact_hertz: s.contact_hertz,
+///         contact_damping_ratio: s.contact_damping_ratio,
+///         joint_damping_ratio: s.joint_damping_ratio,
+///         max_push_speed: s.max_push_speed,
+///         restitution_threshold: s.restitution_threshold,
+///         max_rotation: s.max_rotation,
+///         warm_starting: s.warm_starting,
+///         sleep: s.sleep,
+///         continuous: s.continuous,
+///         touching_distance: s.touching_distance,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct SolverParams {
     /// Sub-steps per fixed step. TGS spends its budget here rather than on
     /// iterations: four short steps beat four passes over one long one.

@@ -15,7 +15,28 @@ pub const DEFAULT_UDP_PORT: u16 = 7777;
 pub const DEFAULT_WEBSOCKET_PORT: u16 = 7778;
 
 /// How a game hosts a session.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::HostOptions as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         bind: s.bind,
+///         udp_port: s.udp_port,
+///         websocket_port: s.websocket_port,
+///         listen: s.listen,
+///         config: s.config,
+///         discovery: s.discovery,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct HostOptions {
     /// The interface to listen on: `0.0.0.0` for every one, `127.0.0.1` for
     /// this machine only.
@@ -54,8 +75,61 @@ impl Default for HostOptions {
     }
 }
 
+impl HostOptions {
+    /// This, with [`bind`](Self::bind) set.
+    pub fn with_bind(mut self, bind: std::net::IpAddr) -> Self {
+        self.bind = bind;
+        self
+    }
+
+    /// This, with [`udp_port`](Self::udp_port) set.
+    pub fn with_udp_port(mut self, udp_port: Option<u16>) -> Self {
+        self.udp_port = udp_port;
+        self
+    }
+
+    /// This, with [`websocket_port`](Self::websocket_port) set.
+    pub fn with_websocket_port(mut self, websocket_port: Option<u16>) -> Self {
+        self.websocket_port = websocket_port;
+        self
+    }
+
+    /// This, with [`listen`](Self::listen) set.
+    pub fn with_listen(mut self, listen: bool) -> Self {
+        self.listen = listen;
+        self
+    }
+
+    /// This, with [`config`](Self::config) set.
+    pub fn with_config(mut self, config: NetConfig) -> Self {
+        self.config = config;
+        self
+    }
+
+    /// This, with [`discovery`](Self::discovery) set.
+    pub fn with_discovery(mut self, discovery: Option<crate::Advertise>) -> Self {
+        self.discovery = discovery;
+        self
+    }
+}
+
 /// Why a game could not host or join.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::SessionError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Io(..) | E::NoTransport | E::BadAddress(..) | E::Unsupported => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum SessionError {
     /// A socket would not open: the port is taken, or not ours to use.
     Io(std::io::Error),

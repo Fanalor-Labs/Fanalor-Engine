@@ -151,10 +151,7 @@ fn layout(clients: usize) -> (Vec<Vec2>, Vec<Vec2>) {
 /// snapshots encoded and sent. The clients step outside the clock, so the
 /// server works from their acknowledgements as it would in a match.
 fn server_frame(config: &Config, interest: Option<Interest>) -> super::Outcome {
-    let replication = ReplicationConfig {
-        interest,
-        ..ReplicationConfig::default()
-    };
+    let replication = ReplicationConfig::default().with_interest(interest);
     let network = MemoryNetwork::new();
     let transport = network.endpoint();
     let address = transport.address();

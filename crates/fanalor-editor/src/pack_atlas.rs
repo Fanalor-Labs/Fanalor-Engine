@@ -22,10 +22,8 @@ pub(crate) fn pack(
     if !dir.is_dir() {
         return Err(format!("{} is not a folder", folder.as_str()));
     }
-    let options = PackOptions {
-        trim,
-        ..PackOptions::default()
-    };
+    let mut options = PackOptions::default();
+    options.trim = trim;
     let atlas_file = default_atlas_path(&dir);
     let report =
         pack_folder(&dir, &atlas_file, Some(&root), &options).map_err(|e| e.to_string())?;

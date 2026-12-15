@@ -61,10 +61,8 @@ mod tests {
         let outline = read_outline(root.path(), &path, &Limits::DEFAULT).expect("outlined");
         assert_eq!(outline.nodes[0].name.as_deref(), Some("Quad"));
 
-        let tight = Limits {
-            json_bytes: json - 1,
-            ..Limits::DEFAULT
-        };
+        let mut tight = Limits::DEFAULT;
+        tight.json_bytes = json - 1;
         let refused = read_outline(root.path(), &path, &tight).expect_err("over the cap");
         assert!(refused.contains("JSON"), "{refused}");
 

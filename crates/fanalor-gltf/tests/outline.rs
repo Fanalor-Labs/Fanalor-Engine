@@ -86,10 +86,8 @@ fn an_outline_refuses_what_the_json_shows() {
         other => panic!("expected a refusal, got {other:?}"),
     }
 
-    let few_nodes = Limits {
-        nodes: 2,
-        ..Limits::DEFAULT
-    };
+    let mut few_nodes = Limits::DEFAULT;
+    few_nodes.nodes = 2;
     assert!(matches!(
         outline(&crate_with_lid().to_glb(), &few_nodes),
         Err(GltfError::OverCap {
@@ -132,21 +130,14 @@ fn a_glbs_outline_needs_only_its_json_chunk() {
 fn an_outline_is_held_to_the_json_cap() {
     let glb = crate_with_lid().to_glb();
     let json = u32::from_le_bytes([glb[12], glb[13], glb[14], glb[15]]) as usize;
-    let tight = Limits {
-        json_bytes: json - 1,
-        ..Limits::DEFAULT
-    };
+    let mut tight = Limits::DEFAULT;
+    tight.json_bytes = json - 1;
+    let mut small = Limits::DEFAULT;
+    small.json_bytes = 64;
     for refused in [
         fanalor_gltf::glb_json_range(&glb[..fanalor_gltf::GLB_HEAD_BYTES], &tight).map(|_| ()),
         outline(&glb, &tight).map(|_| ()),
-        outline(
-            crate_with_lid().to_gltf().as_bytes(),
-            &Limits {
-                json_bytes: 64,
-                ..Limits::DEFAULT
-            },
-        )
-        .map(|_| ()),
+        outline(crate_with_lid().to_gltf().as_bytes(), &small).map(|_| ()),
     ] {
         assert!(
             matches!(&refused, Err(GltfError::OverCap { what, .. }) if what == "the JSON"),

@@ -48,10 +48,7 @@ struct Rig {
 
 impl Rig {
     fn new() -> Self {
-        let config = ReplicationConfig {
-            interest: Some(Interest::new(10.0)),
-            ..ReplicationConfig::default()
-        };
+        let config = ReplicationConfig::default().with_interest(Some(Interest::new(10.0)));
         let network = MemoryNetwork::new();
         let transport = link(5, &network, 10);
         let address = transport.inner().address();

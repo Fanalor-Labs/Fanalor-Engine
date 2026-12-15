@@ -23,14 +23,11 @@ fn main() -> std::process::ExitCode {
             advertise.game = GAME_ID.to_owned();
             advertise.name = "Arena server".to_owned();
         }
-        App::new(WindowConfig {
-            title: "Arena server".into(),
-            ..WindowConfig::default()
-        })
-        .with_replication(replication_config())
-        // The server hosts before the game's first turn, so the game's own
-        // session is never started; a server has no player of its own.
-        .with_game(Arena::new(Session::Solo, Pilot::Bot))
+        App::new(WindowConfig::new("Arena server"))
+            .with_replication(replication_config())
+            // The server hosts before the game's first turn, so the game's own
+            // session is never started; a server has no player of its own.
+            .with_game(Arena::new(Session::Solo, Pilot::Bot))
     })
 }
 

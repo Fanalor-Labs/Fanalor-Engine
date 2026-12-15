@@ -16,24 +16,16 @@ const FRAME: f32 = 1.0 / 60.0;
 
 #[test]
 fn the_lobby_screen_hosts_and_starts_a_match() {
-    let config = LobbyScreenConfig {
-        host: HostOptions {
-            bind: [127, 0, 0, 1].into(),
-            udp_port: Some(0),
-            websocket_port: None,
-            discovery: Some(Advertise {
-                port: 0,
-                ..Advertise::default()
-            }),
-            ..HostOptions::default()
-        },
+    let config = LobbyScreenConfig::for_game("{{package}}")
+        .with_host(
+            HostOptions::default()
+                .with_bind([127, 0, 0, 1].into())
+                .with_udp_port(Some(0))
+                .with_websocket_port(None)
+                .with_discovery(Some(Advertise::default().with_port(0))),
+        )
         // A match of one, so a test alone can start it.
-        lobby: LobbyConfig {
-            min_players: 1,
-            ..LobbyConfig::default()
-        },
-        ..LobbyScreenConfig::for_game("{{package}}")
-    };
+        .with_lobby(LobbyConfig::default().with_min_players(1));
     let outcomes: Rc<RefCell<Vec<LobbyOutcome>>> = Rc::default();
     let seen = outcomes.clone();
     let mut screen: Option<LobbyScreen> = None;

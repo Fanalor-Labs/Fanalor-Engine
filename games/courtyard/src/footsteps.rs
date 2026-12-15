@@ -133,12 +133,10 @@ pub fn play_footstep(tick: &mut Tick<'_>, feet: Entity) {
         return;
     };
     let range = source.range;
-    let params = PlayParams {
-        volume: source.volume,
-        pitch: source.pitch,
-        bus: tick.audio.bus(&source.bus),
-        ..PlayParams::default()
-    };
+    let params = PlayParams::new()
+        .with_volume(source.volume)
+        .with_pitch(source.pitch)
+        .with_bus(tick.audio.bus(&source.bus));
     tick.audio.play_at(tick.world, feet, clip, range, params);
 }
 
