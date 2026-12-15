@@ -81,6 +81,9 @@ impl App {
             let _tick = fanalor_profile::scope("tick");
             self.run_update(delta);
         }
+        // Handed to that tick, or to none while the simulation is off:
+        // each clip event reaches one tick at most.
+        self.clear_clip_events();
         // After the tick, which may have switched the language or spawned a
         // keyed text, and before anything draws one.
         self.locale.localize(&mut self.world);

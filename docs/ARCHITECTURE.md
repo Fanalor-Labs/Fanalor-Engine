@@ -405,6 +405,7 @@ its line here, in order.
 - [The courtyard plays on a phone: its stick is its speed, and its controls line names what was last played with (stage 171)](decisions/171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md)
 - [The 0.5.1 stages played together (stage 172)](decisions/172-the-0-5-1-stages-played-together.md)
 - [The 0.4 names go; the options are one file (stage 173a)](decisions/173a-the-0-4-names-go-and-the-options-are-one-file.md)
+- [A clip fires named events as its clock passes them: once a crossing at any frame rate, at its weight in a blend, a footstep's sound built in (stage 175)](decisions/175-a-clip-fires-named-events-as-its-clock-passes-them.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

@@ -85,8 +85,19 @@ impl Fade {
     /// The weight of the clip faded in, `0..=1`, linear in time; the
     /// outgoing side weighs the rest.
     pub fn weight(&self) -> f32 {
+        self.weight_at(self.elapsed)
+    }
+
+    /// Seconds since it began.
+    pub fn elapsed(&self) -> f32 {
+        self.elapsed
+    }
+
+    /// [`weight`](Self::weight) once `elapsed` seconds have run: an event's
+    /// moment within a frame.
+    pub fn weight_at(&self, elapsed: f32) -> f32 {
         if self.duration > 0.0 {
-            (self.elapsed / self.duration).clamp(0.0, 1.0)
+            (elapsed / self.duration).clamp(0.0, 1.0)
         } else {
             1.0
         }

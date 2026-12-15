@@ -1,16 +1,20 @@
 //! `models/character.gltf`: a small humanoid the player walks as — blocks
 //! bound rigidly to eleven joints, and three looping clips, `Idle`, `Walk`
-//! and `Run` — and its import settings, which loop them. Made here with
-//! `fanalor-testkit`'s `GltfBuilder`, so CC0 by construction.
+//! and `Run` — and its import settings, which loop them and put a footfall
+//! event where each foot comes down in `Walk` and `Run` (`footfalls.rs`).
+//! Made here with `fanalor-testkit`'s `GltfBuilder`, so CC0 by
+//! construction.
 
 use courtyard::animate::{RUN_SECONDS, WALK_SECONDS};
 use fanalor_assets::ModelImport;
 use fanalor_testkit::gltf::{primitive, translation, GltfBuilder};
 
 mod clips;
+mod footfalls;
 mod imports;
 
 use clips::{add_clip, CLIPS};
+use footfalls::footfalls;
 
 /// Where the model is, under the asset root.
 pub const MODEL: &str = "models/character.gltf";
@@ -92,10 +96,18 @@ pub fn character_gltf() -> String {
     builder.to_gltf()
 }
 
-/// Its import settings: the three clips loop (glTF says nothing of it).
+/// Its import settings: the three clips loop (glTF says nothing of it),
+/// and `Walk` and `Run` say a footfall where each foot is lowest, playing
+/// the footstep at that foot.
 pub fn character_import() -> String {
+    let events = CLIPS
+        .iter()
+        .filter(|clip| clip.name != "Idle")
+        .map(|clip| (clip.name.to_owned(), footfalls(clip)))
+        .collect();
     let settings = ModelImport {
         looping: ["Idle", "Walk", "Run"].map(String::from).into(),
+        events,
         ..ModelImport::default()
     };
     settings.file_text().expect("valid settings")
