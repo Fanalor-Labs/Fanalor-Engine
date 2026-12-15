@@ -4,7 +4,7 @@
 // between. What crates/fanalor-core/tests/sky3d.rs and
 // crates/fanalor-player/web/test/sky3d.mjs draw.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe300-0141-7000-8000-000000000001",

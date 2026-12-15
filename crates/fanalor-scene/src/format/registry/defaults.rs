@@ -221,7 +221,7 @@ impl ComponentRegistry {
             .register::<crate::Bone2D>(crate::Bone2D::NAME)
             .with_template();
         registry
-            .register::<crate::TwoBoneIk>(crate::TwoBoneIk::NAME)
+            .register::<crate::TwoBoneIk2D>(crate::TwoBoneIk2D::NAME)
             .with_template();
         registry
             .register::<crate::SkinnedSprite>(crate::SkinnedSprite::NAME)

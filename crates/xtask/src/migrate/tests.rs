@@ -40,27 +40,32 @@ fn check_fails_on_version_one_and_passes_after_a_migration() {
 }
 
 #[test]
-fn a_migration_writes_the_version_two_twin_byte_for_byte() {
+fn a_migration_writes_the_current_twin_byte_for_byte() {
     let registry = ComponentRegistry::with_defaults();
-    let folder = copy_of("v1", "twin");
-    let (_, outdated) = survey(&folder, &registry).expect("reads");
-    for file in outdated {
-        let relative = file.path.strip_prefix(&folder).expect("under the copy");
-        let twin = std::fs::read_to_string(Path::new(FIXTURES).join("v2").join(relative))
-            .expect("every v1 fixture has a v2 twin")
-            .replace("\r\n", "\n");
-        let text = file.text.replace("\r\n", "\n");
-        // The header says which version it is; the rest is the engine's.
-        assert_eq!(
-            body(&text),
-            body(&twin),
-            "{} is not its twin",
-            relative.display()
-        );
+    for (old, name) in [("v1", "twin-v1"), ("v2", "twin-v2")] {
+        let folder = copy_of(old, name);
+        let (_, outdated) = survey(&folder, &registry).expect("reads");
+        // v1: three scene files and a clip of old property names. v2: four
+        // scene files; its clip, which has no version, is current already.
+        assert_eq!(outdated.len(), 4, "{old}: {outdated:#?}");
+        for file in outdated {
+            let relative = file.path.strip_prefix(&folder).expect("under the copy");
+            let twin = std::fs::read_to_string(Path::new(FIXTURES).join("v3").join(relative))
+                .expect("every older fixture has a v3 twin")
+                .replace("\r\n", "\n");
+            let text = file.text.replace("\r\n", "\n");
+            // The header says which version it is; the rest is the engine's.
+            assert_eq!(
+                body(&text),
+                body(&twin),
+                "{old}/{} is not its twin",
+                relative.display()
+            );
+        }
     }
     // And the twins are what this build writes already.
-    let (seen, outdated) = survey(&Path::new(FIXTURES).join("v2"), &registry).expect("reads");
-    assert_eq!((seen, outdated.len()), (4, 0), "{outdated:#?}");
+    let (seen, outdated) = survey(&Path::new(FIXTURES).join("v3"), &registry).expect("reads");
+    assert_eq!((seen, outdated.len()), (5, 0), "{outdated:#?}");
 }
 
 fn body(text: &str) -> &str {
@@ -99,9 +104,9 @@ fn a_broken_scene_is_an_error_not_a_skip() {
     .expect("written");
     let error = survey(&folder, &registry).expect_err("a scene that will not read");
     assert!(error.contains("level.ron"), "{error}");
-    std::fs::write(folder.join("level.ron"), "(version: 3, entities: [])").expect("written");
+    std::fs::write(folder.join("level.ron"), "(version: 4, entities: [])").expect("written");
     let error = survey(&folder, &registry).expect_err("a newer version");
-    assert!(error.contains("version 3"), "{error}");
+    assert!(error.contains("version 4"), "{error}");
 }
 
 #[test]
@@ -129,10 +134,10 @@ fn with_endings(dir: &Path, ending: &str) {
 fn a_crlf_checkout_is_neither_out_of_date_nor_mixed_by_a_migration() {
     let registry = ComponentRegistry::with_defaults();
     // Current files, as Git for Windows' `core.autocrlf` checks them out.
-    let current = copy_of("v2", "crlf-current");
+    let current = copy_of("v3", "crlf-current");
     with_endings(&current, "\r\n");
     let (seen, outdated) = survey(&current, &registry).expect("reads");
-    assert_eq!((seen, outdated.len()), (4, 0), "{outdated:#?}");
+    assert_eq!((seen, outdated.len()), (5, 0), "{outdated:#?}");
 
     // Old files in CRLF are migrated in CRLF, every line of them.
     let old = copy_of("v1", "crlf-old");
@@ -148,7 +153,7 @@ fn a_crlf_checkout_is_neither_out_of_date_nor_mixed_by_a_migration() {
     assert!(outdated.is_empty(), "{outdated:#?}");
 
     // A file of both is rewritten in one: here, mostly CRLF.
-    let mixed = copy_of("v2", "crlf-mixed");
+    let mixed = copy_of("v3", "crlf-mixed");
     let scene = mixed.join("scene.ron");
     let text = std::fs::read_to_string(&scene)
         .expect("reads")
@@ -191,4 +196,17 @@ fn an_old_name_in_a_current_file_is_reported_with_file_and_entity() {
     assert!(stale::stale_names(&path, &scene(2, "Transform2D"), &registry).is_empty());
     assert!(stale::stale_names(&path, &scene(1, "Transform"), &registry).is_empty());
     assert!(stale::stale_names(&path, &scene(2, "Health"), &registry).is_empty());
+    // Version 3's rename the same way: `TwoBoneIk` in a version 3 file is
+    // reported, in a version 2 file it is renamed on load.
+    let ik = |version: u32, name: &str| {
+        format!(
+            "(version: {version}, entities: [(id: \"{id}\", components: \
+             {{\"{name}\": (target: \"goal\")}})])"
+        )
+    };
+    let found = stale::stale_names(&path, &ik(3, "TwoBoneIk"), &registry);
+    assert_eq!(found.len(), 1, "{found:?}");
+    assert!(found[0].contains("`TwoBoneIk2D` in version 3"), "{found:?}");
+    assert!(stale::stale_names(&path, &ik(2, "TwoBoneIk"), &registry).is_empty());
+    assert!(stale::stale_names(&path, &ik(3, "TwoBoneIk2D"), &registry).is_empty());
 }

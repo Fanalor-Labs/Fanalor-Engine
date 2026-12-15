@@ -143,7 +143,7 @@ pub use replicated::Replicated;
 pub use scene_id::{SceneId, UnknownComponents};
 pub use shadow_caster::{CasterShape, ShadowCaster2D};
 pub use shadows3d::Shadows3D;
-pub use skeleton::{Bone2D, Skeleton2D, TwoBoneIk};
+pub use skeleton::{Bone2D, Skeleton2D, TwoBoneIk2D};
 pub use skin3d::Skin3D;
 pub use skinned::SkinnedSprite;
 pub use sleep_params::SleepParams;

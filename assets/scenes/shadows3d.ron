@@ -5,7 +5,7 @@
 // crates/fanalor-core/tests/shadows3d.rs and
 // crates/fanalor-player/web/test/shadows3d.mjs draw.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe300-0140-7000-8000-000000000001",

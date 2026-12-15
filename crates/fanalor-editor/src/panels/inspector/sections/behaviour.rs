@@ -55,7 +55,7 @@ pub(in crate::panels::inspector) fn show(
     let bones = [
         fanalor_scene::Skeleton2D::NAME,
         fanalor_scene::Bone2D::NAME,
-        fanalor_scene::TwoBoneIk::NAME,
+        fanalor_scene::TwoBoneIk2D::NAME,
     ];
     let asked = if multi.editable(&bones) {
         mixed::marker(ui, multi, &bones);

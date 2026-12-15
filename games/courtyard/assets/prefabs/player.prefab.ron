@@ -4,7 +4,7 @@
 // by tick on the server (LagCompensated), so a tag is tested where its
 // shooter saw it. Generated with the scene (tests/assets/scene.rs).
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "00000000-0000-70bc-aea9-d0c1f6d42fd9",
