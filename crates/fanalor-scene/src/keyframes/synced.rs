@@ -3,7 +3,7 @@
 use fanalor_assets::{AssetPath, Handle};
 
 use super::clip::AnimationClip;
-use super::clock;
+use super::clock::{self, Moved};
 use super::store::AnimationClips;
 
 /// Clips played together on one clock in normalized time, mixed by weight —
@@ -150,7 +150,8 @@ impl SyncedClips {
     }
 
     /// Runs the clock `delta` seconds at `speed`, on the player's `playing`
-    /// rules. Answers whether to sample it.
+    /// rules. Answers how its phase moved when it is to be sampled, `None`
+    /// when not.
     ///
     /// A set with nothing that would be written — no clip that reads, at a
     /// weight — neither moves its clock nor ends, as a player of an empty
@@ -161,14 +162,14 @@ impl SyncedClips {
         playing: &mut bool,
         speed: f32,
         delta: f32,
-    ) -> bool {
+    ) -> Option<Moved> {
         let Survey {
             length,
             looping,
             audible,
         } = self.survey(store);
         if !audible {
-            return false;
+            return None;
         }
         if speed.is_finite() && speed != 0.0 {
             self.backwards = speed < 0.0;
@@ -178,10 +179,13 @@ impl SyncedClips {
             // where it was (a weight that brings a clip with a length back
             // finds it there); a set that does not loop has ended.
             if !*playing || !speed.is_finite() {
-                return false;
+                return None;
             }
             *playing = looping;
-            return true;
+            return Some(Moved {
+                from: self.phase,
+                to: self.phase,
+            });
         }
         // In lengths: a second of a set three quarters of a second long
         // moves it one and a third.
@@ -280,7 +284,7 @@ mod tests {
             "a pose has none"
         );
         let mut playing = true;
-        assert!(set.step(&mut clips, &mut playing, 1.0, 0.375));
+        assert!(set.step(&mut clips, &mut playing, 1.0, 0.375).is_some());
         assert!((set.phase() - 0.5).abs() < 1e-6);
         let mut picks = Vec::new();
         set.pick(&mut clips, &mut picks);
@@ -310,7 +314,7 @@ mod tests {
 
         set.weights_mut().copy_from_slice(&[f32::NAN, 0.0]);
         assert!(
-            !set.step(&mut clips, &mut playing, 1.0, 0.5),
+            set.step(&mut clips, &mut playing, 1.0, 0.5).is_none(),
             "nothing weighs"
         );
         assert_eq!(set.phase(), 0.25, "nor moves");
@@ -351,7 +355,7 @@ mod tests {
         set.step(&mut clips, &mut playing, 1.0, 0.25);
         set.weights_mut().copy_from_slice(&[0.0, 1.0]);
         assert!(
-            set.step(&mut clips, &mut playing, 1.0, 0.5),
+            set.step(&mut clips, &mut playing, 1.0, 0.5).is_some(),
             "the pose is sampled"
         );
         assert_eq!(set.phase(), 0.25, "no length to move through");

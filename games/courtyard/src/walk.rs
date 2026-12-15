@@ -30,8 +30,9 @@ use crate::{Player, Steer, TAG_COOLDOWN};
 /// push them N more times.
 ///
 /// Answers the velocity it kept on the player ([`Player::velocity`]):
-/// over the ground what it asked for, which its animation shows and its
-/// footsteps follow, and the fall the slide left — or `None`, moving
+/// over the ground what it asked for, which its animation shows (and its
+/// clips' footfalls sound) while the slide ends on a floor
+/// ([`Player::grounded`]), and the fall the slide left — or `None`, moving
 /// nothing, for an entity that is not a player with a character body.
 pub fn walk(
     world: &mut World,
@@ -95,8 +96,12 @@ pub fn walk(
     // push at one tick's acceleration. The fall is the slide's: a landing
     // ends it.
     let velocity = Vec3::new(ground.x, kept.y, ground.y);
+    let grounded = world
+        .get::<CharacterBody3D>(player)
+        .is_some_and(CharacterBody3D::is_on_floor);
     if let Some(player) = world.get_mut::<Player>(player) {
         player.velocity = velocity;
+        player.grounded = grounded;
         player.stunned = (tuning.stunned - delta).max(0.0);
         player.reload = if steer.tag.is_some() && tuning.can_tag() {
             TAG_COOLDOWN

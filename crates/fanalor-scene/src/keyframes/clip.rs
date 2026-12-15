@@ -1,5 +1,6 @@
-//! A clip: tracks of keys, a length, and whether it loops.
+//! A clip: tracks of keys, a length, whether it loops, and its events.
 
+use fanalor_assets::ClipEvent;
 use fanalor_ecs::{Entity, World};
 use serde::{Deserialize, Serialize};
 
@@ -20,6 +21,12 @@ pub struct AnimationClip {
     pub looping: bool,
     /// The properties it animates, one track each.
     pub tracks: Vec<Track>,
+    /// What it says as its clock passes a moment — a footfall, a hit — in
+    /// time order once [`checked`](Self::checked). Fired by the players
+    /// ([`advance_firing`](super::advance_firing)); empty, the default, is
+    /// not written.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub events: Vec<ClipEvent>,
 }
 
 fn not_positive(length: &f32) -> bool {
@@ -48,7 +55,8 @@ impl AnimationClip {
     /// is not finite, a rotation with no usable length, a value of another
     /// kind than the property's — dropped, with a warning naming `source`,
     /// and a rotation off unit length made unit
-    /// ([`Value::usable`](super::value::Value::usable)).
+    /// ([`Value::usable`](super::value::Value::usable)); its events as
+    /// [`ClipEvent::checked`] leaves them.
     ///
     /// Dropped rather than refusing the file: an author mid-edit with one
     /// bad key should still see the rest move.
@@ -75,6 +83,7 @@ impl AnimationClip {
             // the later one is the value from then on.
             track.keys.sort_by(|a, b| a.time.total_cmp(&b.time));
         }
+        self.events = ClipEvent::checked(std::mem::take(&mut self.events), source);
         if !self.length.is_finite() {
             log::warn!("{source}: a length that is not finite; using the last key's time");
             self.length = 0.0;

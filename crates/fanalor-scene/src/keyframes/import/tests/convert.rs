@@ -75,10 +75,12 @@ fn a_node_named_as_its_siblings_mesh_part_cannot_be_named() {
                 PrimitiveOutline {
                     index: 0,
                     material: None,
+                    bounds: None,
                 },
                 PrimitiveOutline {
                     index: 1,
                     material: None,
+                    bounds: None,
                 },
             ],
         }],
@@ -91,7 +93,7 @@ fn a_node_named_as_its_siblings_mesh_part_cannot_be_named() {
         ..Outline::default()
     };
     assert_eq!(
-        node_paths(&outline),
+        node_paths(&outline, true),
         [
             Some("Import/Cube".to_owned()),
             None,

@@ -43,11 +43,13 @@ fn an_outline_is_the_whole_reads_tree_and_primitives() {
         vec![
             PrimitiveOutline {
                 index: 0,
-                material: None
+                material: None,
+                bounds: Some([[0.0; 3], [1.0, 1.0, 0.0]]),
             },
             PrimitiveOutline {
                 index: 2,
-                material: Some(0)
+                material: Some(0),
+                bounds: Some([[0.0; 3], [1.0, 1.0, 0.0]]),
             },
         ]
     );
@@ -163,4 +165,53 @@ fn an_outline_is_held_to_the_json_cap() {
         fanalor_gltf::glb_json_range(&glb[..10], &Limits::DEFAULT),
         Err(GltfError::Malformed(_))
     ));
+}
+
+#[test]
+fn an_outlines_bounds_are_the_whole_reads_vertices_box() {
+    let mut builder = GltfBuilder::new();
+    let points = [[-1.5, 0.25, 2.0], [3.0, -0.75, 0.5], [0.0, 4.0, -2.5]];
+    let floats = builder.add_positions(&points);
+    let indices = builder.add_indices(&[0, 1, 2]);
+    // Normalized unsigned shorts: their declared min and max are in the
+    // accessor's own units, as its elements are.
+    let shorts: Vec<u8> = [0u16, 0, 0, 65_535, 32_768, 0, 0, 0, 65_535]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    let view = builder.add_view(&shorts);
+    let packed = builder.add_accessor_json(format!(
+        r#"{{"bufferView":{view},"componentType":5123,"normalized":true,"count":3,"type":"VEC3","min":[0,0,0],"max":[65535,32768,65535]}}"#
+    ));
+    let mesh = builder.add_mesh(
+        "Both",
+        &[
+            primitive(&[("POSITION", floats)], Some(indices), None),
+            primitive(&[("POSITION", packed)], Some(indices), None),
+        ],
+    );
+    builder.add_node_json(format!(r#"{{"name":"Both","mesh":{mesh}}}"#));
+    let glb = builder.to_glb();
+    let shape = outline(&glb, &Limits::DEFAULT).expect("outlined");
+    let model = parse(&glb, &Limits::DEFAULT, &mut no_files).expect("read");
+
+    for (outlined, read) in shape.meshes[0]
+        .primitives
+        .iter()
+        .zip(&model.meshes[0].primitives)
+    {
+        let mut least = [f32::INFINITY; 3];
+        let mut most = [f32::NEG_INFINITY; 3];
+        for p in &read.positions {
+            for k in 0..3 {
+                least[k] = least[k].min(p[k]);
+                most[k] = most[k].max(p[k]);
+            }
+        }
+        let [min, max] = outlined.bounds.expect("declared");
+        for k in 0..3 {
+            assert!((min[k] - least[k]).abs() < 1e-6, "{min:?} {least:?}");
+            assert!((max[k] - most[k]).abs() < 1e-6, "{max:?} {most:?}");
+        }
+    }
 }

@@ -509,6 +509,7 @@ fn an_instance_of_a_model_is_never_written_over_its_file() {
     );
 }
 
+mod collision_names;
 mod compose;
 mod robust;
 mod skins;

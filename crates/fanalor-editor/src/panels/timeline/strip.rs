@@ -1,5 +1,5 @@
-//! The ruler and one row per track: its name, its two buttons, and its keys
-//! as diamonds on a strip of time under one playhead.
+//! The ruler, the events lane, and one row per track: its name, its two
+//! buttons, and its keys as diamonds on a strip of time under one playhead.
 
 use fanalor_core::egui::{self, pos2, vec2, Pos2, Rect, Sense, Stroke, Ui};
 use fanalor_ecs::{Entity, World};
@@ -11,9 +11,9 @@ use super::ruler::{draw_ruler, playhead, Scale};
 use crate::timeline::Timeline;
 
 /// Width of the names and buttons left of the strip.
-const LABELS: f32 = 210.0;
+pub(super) const LABELS: f32 = 210.0;
 /// Height of a row.
-const ROW: f32 = 20.0;
+pub(super) const ROW: f32 = 20.0;
 /// Answers whether the clip changed.
 pub(super) fn show(
     ui: &mut Ui,
@@ -35,6 +35,7 @@ pub(super) fn show(
         timeline.playhead = scale.time(at.x);
     }
     playhead(ui, strip, scale, timeline.playhead);
+    let mut changed = super::events::show(ui, timeline, clip, scale);
 
     if clip.tracks.is_empty() {
         ui.label(
@@ -43,7 +44,6 @@ pub(super) fn show(
                 .small(),
         );
     }
-    let mut changed = false;
     let mut remove = None;
     for t in 0..clip.tracks.len() {
         let (row, background) =

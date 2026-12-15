@@ -11,8 +11,13 @@
 //! A clip read out of a model is shown read-only: its keys can be looked
 //! at, previewed and copied — into a `.anim.ron` — but nothing that would
 //! change it is offered, and a field moved changes a copy dropped at once.
+//! Its events are the exception: the game's, not the model's, they are
+//! edited and written to the model's import settings once the edit settles,
+//! with an undo of their own that writes the file again.
 
 mod add_track;
+mod event_popup;
+mod events;
 mod header;
 mod key;
 mod ruler;
@@ -55,12 +60,10 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             header::show(ui, timeline, frame, &path, handle, imported);
             tools::show(ui, timeline, frame.animation_clips, &path, imported);
             ui.separator();
-            let mut copy;
-            let clip = if imported {
-                copy = frame.animation_clips.get(handle).clone();
-                &mut copy
-            } else {
-                frame.animation_clips.get_mut(handle)
+            let mut copy = imported.then(|| frame.animation_clips.get(handle).clone());
+            let clip = match copy.as_mut() {
+                Some(copy) => copy,
+                None => frame.animation_clips.get_mut(handle),
             };
             let mut changed = false;
             egui::ScrollArea::vertical()
@@ -74,10 +77,27 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
             if changed && !imported {
                 timeline.dirty.insert(path.clone());
             }
+            // Of a copy, only the events are kept: into the store at once,
+            // so they fire as edited, and into the file once settled.
+            if let Some(copy) = copy {
+                let stored = frame.animation_clips.get_mut(handle);
+                if copy.events != stored.events {
+                    stored.events = copy.events;
+                    timeline.events_due.insert(path.clone());
+                }
+            }
             // One entry per gesture: once nothing is held or typed.
             let settled =
                 !ui.input(|i| i.pointer.any_down()) && !ui.ctx().egui_wants_keyboard_input();
-            timeline.settle(&path, frame.animation_clips.get(handle), settled);
+            let clip = frame.animation_clips.get(handle);
+            if imported {
+                timeline.settle_events(&path, &clip.events, settled);
+            } else {
+                timeline.settle(&path, clip, settled);
+            }
+            if settled {
+                timeline.write_due_events(frame.animation_clips);
+            }
         });
     timeline.rect = Some(shown.response.rect);
 }

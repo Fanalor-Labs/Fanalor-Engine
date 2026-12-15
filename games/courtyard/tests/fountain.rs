@@ -8,8 +8,8 @@
 //! above the water, its arm's radius over the basin's top (the arm keeps
 //! that far from what it meets); the farthest from the feet is its whole
 //! arm past the pivot it orbits — the player's origin plus the camera's
-//! offset — plus the pivot's distance to the feet, which hang below that
-//! origin.
+//! offset — plus the pivot's distance to the shin a footstep is played
+//! at, below that origin.
 //!
 //! A-weighted because the two clips are nothing alike: a footstep's thump
 //! is 45–120 Hz, which an ear (and a phone's speaker) hears some 20 dB
@@ -20,11 +20,11 @@
 
 use std::path::Path;
 
+use fanalor_assets::{AssetPath, ModelImport};
 use fanalor_audio::spatial;
 use fanalor_render::glam::Vec3;
 use fanalor_scene::{
-    AudioSource, CameraFollow3D, Collider3D, ColliderShape3D, FollowMode3D, Transform3D,
-    WorldTransforms3D,
+    AudioSource, CameraFollow3D, Collider3D, ColliderShape3D, FollowMode3D, WorldTransforms3D,
 };
 
 #[path = "support/session.rs"]
@@ -114,24 +114,32 @@ fn the_fountain_at_its_closest_is_quieter_than_a_footstep_at_its_farthest() {
             .clone()
     };
     let fountain = source("Fountain");
-    let feet = source(courtyard::footsteps::FEET);
+    // A footstep is the `Walk` clip's footfall sound, played at a shin.
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("assets");
+    let model = AssetPath::new("models/character.gltf").expect("valid");
+    let import = ModelImport::read(&root, &model).expect("the character's settings");
+    let feet = import.events["Walk"][0]
+        .sound
+        .clone()
+        .expect("a footfall's sound");
     let placed = WorldTransforms3D::from_world(world);
     let at = |name: &str| {
         placed
             .get(session::named(world, name))
             .unwrap_or_else(|| panic!("{name} is placed"))
     };
-    let basin = session::named(world, "Basin");
-    let top = match world
-        .get::<Collider3D>(basin)
-        .map(|c| (c.shape.clone(), c.offset))
-    {
-        Some((ColliderShape3D::Cylinder { half_height, .. }, offset)) => {
-            at("Basin")
-                .transform_point3(offset + Vec3::Y * half_height)
-                .y
+    // The basin is the level's `UCX_Fountain_01` hull (stage 174): its top is
+    // its mesh's, loaded headless because a collider names it.
+    let basin = session::named(world, "Fountain_01");
+    let top = match world.get::<Collider3D>(basin).map(|c| &c.shape) {
+        Some(ColliderShape3D::Mesh { mesh, convex: true }) => {
+            let bounds = session
+                .meshes()
+                .and_then(|meshes| meshes.bounds_of(mesh))
+                .expect("the basin's mesh is loaded");
+            at("Fountain_01").transform_point3(bounds.max * Vec3::Y).y
         }
-        other => panic!("the basin is a cylinder: {other:?}"),
+        other => panic!("the basin is a hull: {other:?}"),
     };
     let (arm, arm_radius, pivot) = world
         .query::<CameraFollow3D>()
@@ -143,12 +151,9 @@ fn the_fountain_at_its_closest_is_quieter_than_a_footstep_at_its_farthest() {
             FollowMode3D::FirstPerson => None,
         })
         .expect("a third-person camera");
-    // Where the feet sit in the player: the steps are heard from there, the
-    // camera hangs off the pivot at `offset`.
-    let feet_local = world
-        .get::<Transform3D>(session::named(world, courtyard::footsteps::FEET))
-        .expect("the feet are placed")
-        .translation;
+    // Where a shin sits in the player, standing: the steps are heard from
+    // there, the camera hangs off the pivot at `offset`.
+    let feet_local = Vec3::from(at("ShinL").translation - at("Player").translation);
     // Straight over the water, the arm's radius above the basin's top.
     let closest = (top + arm_radius - at("Fountain").translation.y).max(0.0);
     // The whole arm out from the pivot, and the pivot to the feet.

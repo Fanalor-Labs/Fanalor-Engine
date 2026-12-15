@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::clip_event::ClipEvent;
 use crate::path::AssetPath;
 
 /// The most bytes an import settings file may hold: it is a handful of
@@ -36,12 +37,27 @@ pub struct ModelImport {
     /// is not written.
     #[serde(default, skip_serializing_if = "ModelColliders::is_none")]
     pub colliders: ModelColliders,
+    /// Whether nodes named for collision make their own colliders (stage
+    /// 174): Godot's suffixes (`Wall-col`, `-convcol`, `-colonly`,
+    /// `-convcolonly`) and Unreal's prefixes (`UCX_`, `UBX_`, `USP_`,
+    /// `UCP_`), whatever [`colliders`](Self::colliders) says — which then
+    /// applies to the rest. True, the default (Godot's), is not written;
+    /// false reads every name as a plain node, drawn.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub collision_names: bool,
     /// The model's animations that loop when played, by name — an
     /// unnamed one by its label, `Animation0` — as Unity's per-clip "Loop
     /// Time": glTF says nothing about looping. Every other one plays once
     /// and holds its last frame. Empty, the default, is not written.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub looping: BTreeSet<String>,
+    /// Events on the model's animations, by name as
+    /// [`looping`](Self::looping) names them — Unity's place for an
+    /// imported clip's events: the file is its exporter's, the events the
+    /// game's. Each list is read as a clip file's are
+    /// ([`ClipEvent::checked`]). Empty, the default, is not written.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub events: BTreeMap<String, Vec<ClipEvent>>,
 }
 
 /// What colliders a model's meshes get.
@@ -77,6 +93,14 @@ impl ModelColliders {
     }
 }
 
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(value: &bool) -> bool {
+    *value
+}
+
 fn one() -> f32 {
     1.0
 }
@@ -91,7 +115,9 @@ impl Default for ModelImport {
             scale: 1.0,
             materials: BTreeMap::new(),
             colliders: ModelColliders::None,
+            collision_names: true,
             looping: BTreeSet::new(),
+            events: BTreeMap::new(),
         }
     }
 }
@@ -190,9 +216,28 @@ mod tests {
             .materials
             .insert("Wood".to_owned(), path("materials/oak.material.ron"));
         settings.looping.insert("Walk".to_owned());
+        settings
+            .events
+            .insert("Walk".to_owned(), vec![ClipEvent::new(0.5, "footfall")]);
         let text = settings.to_ron().expect("writes");
-        assert!(text.contains("looping"), "{text}");
+        assert!(
+            text.contains("looping") && text.contains("footfall"),
+            "{text}"
+        );
         assert_eq!(ModelImport::parse(&text), Ok(settings));
+    }
+
+    #[test]
+    fn collision_names_are_read_unless_turned_off_and_only_off_is_written() {
+        assert!(ModelImport::default().collision_names);
+        assert!(ModelImport::parse("()").expect("reads").collision_names);
+        let off = ModelImport {
+            collision_names: false,
+            ..ModelImport::default()
+        };
+        let text = off.to_ron().expect("writes");
+        assert!(text.contains("collision_names: false"), "{text}");
+        assert_eq!(ModelImport::parse(&text), Ok(off));
     }
 
     #[test]

@@ -30,7 +30,7 @@ pub struct Outline {
 }
 
 /// One mesh's primitives, as a scene names them.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq)]
 pub struct MeshOutline {
     /// The name the file gives it, if any.
     pub name: Option<String>,
@@ -40,11 +40,17 @@ pub struct MeshOutline {
     pub primitives: Vec<PrimitiveOutline>,
 }
 
-/// One primitive: which it is, and its material.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// One primitive: which it is, its material, and the box round it.
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct PrimitiveOutline {
     /// Which of its mesh's primitives in the file this is.
     pub index: usize,
     /// The material's index; `None` for glTF's default material.
     pub material: Option<usize>,
+    /// Its vertices' least and greatest corners in its mesh's own space,
+    /// metres, as its `POSITION` accessor's `min` and `max` give them —
+    /// glTF requires both there, so they are read without a buffer; what
+    /// a collider fitted to a node's mesh is sized by (stage 174). `None`
+    /// when they are not three finite numbers each, least first.
+    pub bounds: Option<[[f32; 3]; 2]>,
 }
