@@ -182,6 +182,62 @@ jobs:
       - name: The release checklist's mechanical items
         run: cargo xtask release-check --version "${GITHUB_HEAD_REF#release/}"
 
+  # From 0.6.0 a 0.6.x patch keeps the API (stage 173b,
+  # docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md): every pull
+  # request to main is compared with the newest v0.6.* tag by
+  # cargo-semver-checks, the engine's library crates only (the sample
+  # games are not API). Until 0.6.0 is tagged there is nothing to compare
+  # with and the job says so; a minor's pull request (0.7) expects it red
+  # and says so in its body (docs/RELEASE.md).
+  semver:
+    name: API kept (cargo semver-checks)
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    env:
+      # The tag's code is built by today's compiler, whose new warnings
+      # are not this pull request's to fix.
+      RUSTFLAGS: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: The newest 0.6 tag
+        id: tag
+        run: |
+          git fetch --tags --force --quiet
+          tag=$(git tag --list 'v0.6.*' --sort=-version:refname | head -n 1)
+          if [ -z "$tag" ]; then
+            echo "::notice::no v0.6.* tag yet: the API is checked from 0.6.0's tag on"
+          else
+            echo "baseline: $tag"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@stable
+        if: steps.tag.outputs.tag != ''
+      - uses: Swatinem/rust-cache@v2
+        if: steps.tag.outputs.tag != ''
+        with:
+          key: semver
+      - name: ALSA and udev headers
+        if: steps.tag.outputs.tag != ''
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - uses: taiki-e/install-action@v2
+        if: steps.tag.outputs.tag != ''
+        with:
+          tool: cargo-semver-checks@0.52.0
+      # Crates with `publish = false` (xtask, the bench, the testkit) are
+      # skipped by the tool itself; the games are left out by name, each
+      # package named as its folder (d157). Always judged as a patch: the
+      # workspace's version moves only in a release PR, and before 1.0 the
+      # tool would let a "minor" break anything.
+      - name: Against the tag
+        if: steps.tag.outputs.tag != ''
+        run: |
+          games=$(for dir in games/*/; do printf -- '--exclude %s ' "$(basename "$dir")"; done)
+          # shellcheck disable=SC2086
+          cargo semver-checks --workspace $games --release-type patch \
+            --baseline-rev "${{ steps.tag.outputs.tag }}"
+
   check:
     # One name for both, though Windows skips clippy: required checks are
     # matched by name.

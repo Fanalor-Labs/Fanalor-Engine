@@ -104,6 +104,27 @@ rules.
   fail")` where the invariant is real. Panicking is for unrecoverable
   startup failures (no GPU adapter), with a message that says what failed.
 
+## Public types a patch may grow
+
+From 0.6.0 a 0.6.x patch keeps the API
+([decision 173b](decisions/173b-from-0-6-a-patch-keeps-the-api.md); CI's
+`semver` job checks it):
+
+- Every public error enum and error struct of an engine library is
+  `#[non_exhaustive]`, and so is every settings, params, config, options
+  or limits struct whose fields are all public. A component is not — it
+  grows in a minor, and a scene literal is how a game builds it — nor is
+  a pass's input that mirrors one (`PostSettings`), nor a struct with a
+  private field already (`Tick`).
+- Each marked type carries a `compile_fail` doctest that a literal of it
+  (a struct) or a `match` naming every variant (an enum) does not
+  compile from outside the crate; the doctest must compile once the mark
+  is taken away, or it pins nothing.
+- A marked struct a game builds has a constructor taking what has no
+  sensible default, or `Default`, and `with_…` setters for its public
+  fields:
+  `WindowConfig::new(title).with_size(1280, 720)`.
+
 ## Logging and printing
 
 Library code logs through the `log` crate and never prints **(checked)**:

@@ -117,6 +117,9 @@ verifies.
   ("This patch release breaks APIs", as 0.5.1's does), and each such
   entry sits under `### Changed` and says what to edit. On a minor
   release, a "Migrating from" section for what users must change.
+  From 0.6.0 a patch keeps the API by machine too: CI's `semver` job
+  compares every pull request to `main` with the newest `v0.6.*` tag
+  (below, "In CI"); a patch is not released red.
 - **The site, in English and in Spanish** *(checked, but the words)*:
   - every page's footer: `Fanalor Engine X.Y.Z · MIT`;
   - the home page: its structured data's `"version"`, the kicker
@@ -250,3 +253,16 @@ is the one the branch names, so a branch whose workspace was not bumped
 fails, and so does a branch name that is not `release/X.Y.Z`. Other pull
 requests skip it. A release PR is not green until every mechanical item
 holds; the checklist issue holds the rest.
+
+`.github/workflows/ci.yml`'s `semver` job (stage 173b,
+[decision 173b](decisions/173b-from-0-6-a-patch-keeps-the-api.md)) runs
+`cargo semver-checks --release-type patch` on every pull request to
+`main`, the engine's library crates against the newest `v0.6.*` tag; the
+sample games are not API and are left out. Before 0.6.0 is tagged it
+says so and passes. A pull request for a patch, or for anything merged
+between patches, must keep it green: the public types a patch may grow
+are `#[non_exhaustive]`, so adding a field or a variant passes, and
+removing or renaming anything fails. Work for the next minor (0.7) that
+breaks the API expects it red: its pull request says so in its body,
+names what broke and adds the `**Breaking**` changelog entry; once a
+`v0.7.*` tag exists the job's pattern moves to it with the release.

@@ -53,6 +53,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 171 (0.5.1) | The courtyard on a phone ("The sample") | [The courtyard plays on a phone: its stick is its speed](171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md) |
 | 172 (0.5.1) | Everything in 0.5.1, played together | [The 0.5.1 stages played together](172-the-0-5-1-stages-played-together.md) |
 | 173a (0.6) | The 0.4 aliases removed ("Naming", "The migration") | [The 0.4 names go; the options are one file](173a-the-0-4-names-go-and-the-options-are-one-file.md) |
+| 173b (0.6) | The 2D names whose twin exists suffixed, the API a patch keeps ("Naming") | [From 0.6, a patch keeps the API](173b-from-0-6-a-patch-keeps-the-api.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -176,6 +177,19 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
 9. **A registered name is written once**: every registered type has a
    `NAME` const (as `Replicated::NAME` already is) and no code spells the
    string — so a rename is one line, and stage 132's is the last big one.
+10. **The rule reaches every public type, not only components** (stage
+    173b): a type whose twin of the same role exists *in the same crate*
+    is suffixed on both sides — `JointKind2D`/`JointKind3D`,
+    `JointImpulses2D`, `ContactPoint2D`, `Touching2D`, physics2d's
+    `query2d` module beside physics3d's `query3d`, `Shot2D`/`Shot3D`,
+    and render's `Lighting2D`/`Lighting3D`, `SkinVertex2D`/`SkinVertex3D`
+    and `MeshDraw2D`/`MeshDraw3D`. A pass's own vocabulary with no
+    same-named twin keeps its name: render's 2D `PointLight` (the 3D pass
+    has `PunctualLight`, spots included), `render3d::DirectionalLight`
+    and `render3d::Fog` (no 2D pass has either); so does what both
+    dimensions share, the camera's `Viewport`. Each judgement is in
+    [173b](173b-from-0-6-a-patch-keeps-the-api.md)'s table. None is a key
+    a file stores, so none has a migration row.
 
 Every Rust alias below was `#[deprecated]` for 0.5 only and **removed in
 0.6** (stage 173a): code on a 0.4 name no longer compiles. The scene keys
@@ -197,6 +211,16 @@ it is read.
 | `JointBroken` | `JointBroken2D` (stage 153) | Rust only; alias removed in 0.6 |
 | `voltra-physics` | `fanalor-physics2d` (stage 148, after the project's rename) | crate rename, move-only commit; no alias |
 | `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases removed in 0.6 |
+
+The 0.6 renames (stage 173b), Rust only, with no alias — 0.6.0 breaks
+API by design, and the changelog's "Migrating from 0.5" names each:
+
+| 0.5 | 0.6 |
+| --- | --- |
+| `JointKind`, `JointImpulses` (scene) | `JointKind2D`, `JointImpulses2D` |
+| `ContactPoint`, `Touching`, `query` (physics2d; core's `query` re-export) | `ContactPoint2D`, `Touching2D`, `query2d` |
+| `Shot` (scene's camera) | `Shot2D` |
+| `Lighting`, `SkinVertex`, `MeshDraw` (render) | `Lighting2D`, `SkinVertex2D`, `MeshDraw2D` |
 
 ## The migration: format version 2
 
