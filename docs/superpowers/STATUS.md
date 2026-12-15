@@ -97,9 +97,8 @@ likely to meet.
 - **UI scaling** (decisions d155, d159): the options panel does not fit
   every screen — the HUD size slider stops at 115 % for a 1280 × 720
   window, and a phone's 540-point landscape screen overflows it at
-  100 % already; `UiSettings` is a file beside `Settings` because
-  `Settings` could not grow in a patch: folding it in is a breaking
-  change for 0.6, with a row in its migration.
+  100 % already. (`UiSettings`, a file beside `Settings`, was folded
+  into `Settings::ui_scale` by 0.6's stage 173a.)
 - **The changelog** (decision d156): the site's changelog pages and the
   GitHub release notes are written by hand from the release's file; a
   fragment's words are checked only by a reviewer; a backport (a 0.5.4

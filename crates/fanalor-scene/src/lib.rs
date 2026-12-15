@@ -58,7 +58,6 @@ pub mod polygon2d;
 pub mod post;
 pub mod prefab;
 pub mod query_filter;
-pub mod renamed;
 pub mod replicated;
 pub mod ron_store;
 pub mod scene_id;
@@ -138,10 +137,6 @@ pub use polygon2d::Polygon2D;
 pub use post::PostProcess;
 pub use prefab::{Instance, Placement, Prefab, PrefabInstance, PrefabPart, Prefabs};
 pub use query_filter::QueryFilter;
-#[allow(deprecated)] // The 0.4 names, re-exported where 0.4 had them.
-pub use renamed::{
-    Camera, CharacterContact, Collider, RigidBody, Sprite, Transform, WorldTransforms,
-};
 pub use replicated::Replicated;
 pub use scene_id::{SceneId, UnknownComponents};
 pub use shadow_caster::{CasterShape, ShadowCaster2D};

@@ -19,14 +19,6 @@ use crate::transform::Transform2D;
 /// The memoised pass, on the path 0.4 had it.
 pub use super::world_transforms::WorldTransforms2D;
 
-/// The 0.4 names, where 0.4 had them; see [`crate::renamed`].
-// Re-exporting a deprecated alias warns at the export; a game's use of it is
-// what should warn.
-#[allow(deprecated)]
-pub use crate::renamed::{
-    parent_matrix, set_world_transform, world_matrix, world_transform, WorldTransforms,
-};
-
 /// The frame `entity` sits in: every ancestor's matrix, composed.
 ///
 /// [`Mat3::IDENTITY`] for a root, which is what makes a root's local transform

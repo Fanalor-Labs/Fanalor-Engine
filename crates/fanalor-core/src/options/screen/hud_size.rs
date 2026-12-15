@@ -1,13 +1,13 @@
 //! The HUD size row: a slider whose value is the UI's scale — stepped by
 //! the keyboard or a pad it applies at once, dragged it applies when let
-//! go — kept as [`UiSettings`] once the player has chosen one.
+//! go — kept in [`Settings::ui_scale`](crate::options::Settings::ui_scale)
+//! once the player has chosen one.
 
 use fanalor_scene::UiSlider;
 
 use super::rows::say;
 use super::{labels, OptionsScreen};
 use crate::app::Tick;
-use crate::options::UiSettings;
 
 impl OptionsScreen {
     /// The slider moved. Held by the pointer, it only points at a value:
@@ -40,26 +40,16 @@ impl OptionsScreen {
         let value = (value * 10_000.0).round() / 10_000.0;
         tick.ui.set_scale(value);
         if tick.ui.scale() == value {
-            self.hud_size_chosen = Some(value);
+            self.settings.ui_scale = Some(value);
         }
     }
 
-    /// The screen closes: a drag still held is let go of, and a HUD size
-    /// the player chose is kept. One they did not touch is left as the
-    /// file has it.
-    pub(super) fn keep_hud_size(&mut self, tick: &mut Tick<'_>) {
+    /// The screen closes: a drag still held is let go of, so the HUD size
+    /// it points at is chosen and kept. One the player did not touch is
+    /// kept as the file had it.
+    pub(super) fn let_go_of_hud_size(&mut self, tick: &mut Tick<'_>) {
         if let Some(value) = self.hud_size_dragged.take() {
             self.choose_hud_size(tick, value);
-        }
-        let Some(scale) = self.hud_size_chosen else {
-            return;
-        };
-        let kept = UiSettings {
-            scale,
-            ..UiSettings::default()
-        };
-        if let Err(e) = kept.save(tick.saves) {
-            log::error!("could not keep the HUD size: {e}");
         }
     }
 

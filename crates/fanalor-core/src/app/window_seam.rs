@@ -85,6 +85,9 @@ impl WindowSeam for WinitWindow<'_> {
                 None => (Some(Winit::Borderless(None)), Fullscreen::Borderless),
             },
         };
+        if asked.is_none() && self.page_is_windowed() {
+            return granted;
+        }
         self.window.set_fullscreen(asked);
         granted
     }
@@ -150,6 +153,25 @@ impl WindowSeam for WinitWindow<'_> {
 }
 
 impl WinitWindow<'_> {
+    /// Whether leaving fullscreen is nothing to do because the page is not
+    /// fullscreen. winit's web backend leaves it by
+    /// `document.exitFullscreen()` whatever the page is, and a browser
+    /// rejects that promise when nothing is fullscreen — an uncaught error
+    /// on the page, as a kept `Settings` applied at start asks for windowed
+    /// (docs/api-notes/winit.md). The web only: natively winit's own
+    /// `fullscreen()` can lag the window — on Wayland until the compositor
+    /// configures it — so a windowed request always goes through there.
+    #[cfg(target_arch = "wasm32")]
+    fn page_is_windowed(&self) -> bool {
+        self.window.fullscreen().is_none()
+    }
+
+    /// Natively a windowed request always goes through (see the web's).
+    #[cfg(not(target_arch = "wasm32"))]
+    fn page_is_windowed(&self) -> bool {
+        false
+    }
+
     /// The window's monitor's mode matching `wanted`, else any monitor's;
     /// an exact refresh rate first, the size alone after.
     fn find_mode(&self, wanted: VideoMode) -> Option<winit::monitor::VideoModeHandle> {

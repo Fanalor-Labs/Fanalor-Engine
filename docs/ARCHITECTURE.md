@@ -404,6 +404,7 @@ its line here, in order.
 - [The templates play on a phone and jump off the floor; the 2D one is seen from the side (stage 170b)](decisions/170b-the-templates-play-on-a-phone-and-jump-off-the-floor.md)
 - [The courtyard plays on a phone: its stick is its speed, and its controls line names what was last played with (stage 171)](decisions/171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md)
 - [The 0.5.1 stages played together (stage 172)](decisions/172-the-0-5-1-stages-played-together.md)
+- [The 0.4 names go; the options are one file (stage 173a)](decisions/173a-the-0-4-names-go-and-the-options-are-one-file.md)
 - [A model's collision meshes are named `-col` and `UCX_`; the courtyard's level collides by them (stage 174)](decisions/174-a-models-collision-meshes-are-named-col-and-ucx.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
