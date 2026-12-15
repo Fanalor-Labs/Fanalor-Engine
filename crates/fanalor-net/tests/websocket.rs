@@ -131,11 +131,9 @@ fn a_message_longer_than_a_datagram_ends_its_stream() {
 fn a_connection_that_never_shakes_hands_is_dropped_after_the_timeout() {
     // One handshake at a time: the real client gets in only if the silent
     // one's slot is freed when its time is up.
-    let limits = WebSocketLimits {
-        handshake_timeout: Duration::from_millis(50),
-        max_handshakes: 1,
-        ..Default::default()
-    };
+    let mut limits = WebSocketLimits::default();
+    limits.handshake_timeout = Duration::from_millis(50);
+    limits.max_handshakes = 1;
     let mut server = WebSocketServer::bind_with("127.0.0.1:0", limits).expect("listens");
     let _silent = TcpStream::connect(server.local_socket()).expect("connects");
 

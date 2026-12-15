@@ -137,16 +137,12 @@ fn channels_this_engine_cannot_play_are_left_out_and_counted_once() {
 #[test]
 fn an_animation_past_the_caps_or_off_its_buffer_is_refused() {
     let bytes = rotating_cube().to_gltf();
-    let few_keys = Limits {
-        animation_keys: 12,
-        ..Limits::DEFAULT
-    };
+    let mut few_keys = Limits::DEFAULT;
+    few_keys.animation_keys = 12;
     let e = animations(bytes.as_bytes(), &few_keys, &mut no_files).expect_err("over");
     assert!(e.to_string().contains("animation keys"), "{e}");
-    let one = Limits {
-        animations: 0,
-        ..Limits::DEFAULT
-    };
+    let mut one = Limits::DEFAULT;
+    one.animations = 0;
     let e = animations(bytes.as_bytes(), &one, &mut no_files).expect_err("over");
     assert!(e.to_string().contains("animation count"), "{e}");
 

@@ -13,7 +13,44 @@
 /// The defaults are generous for a game asset — a hero character is tens
 /// of thousands of vertices, a whole level a few million — and well under
 /// what a browser tab can hold.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_gltf::Limits as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         file_bytes: s.file_bytes,
+///         json_bytes: s.json_bytes,
+///         buffer_bytes: s.buffer_bytes,
+///         image_bytes: s.image_bytes,
+///         accessor_elements: s.accessor_elements,
+///         vertices: s.vertices,
+///         indices: s.indices,
+///         primitives: s.primitives,
+///         meshes: s.meshes,
+///         accessors: s.accessors,
+///         buffer_views: s.buffer_views,
+///         buffers: s.buffers,
+///         nodes: s.nodes,
+///         node_depth: s.node_depth,
+///         node_name_bytes: s.node_name_bytes,
+///         images: s.images,
+///         textures: s.textures,
+///         materials: s.materials,
+///         cameras: s.cameras,
+///         lights: s.lights,
+///         animations: s.animations,
+///         animation_keys: s.animation_keys,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Limits {
     /// The `.gltf` or `.glb` file itself, in bytes.
     pub file_bytes: usize,

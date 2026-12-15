@@ -7,7 +7,7 @@ use crate::camera::{CameraBinding, View2D};
 use crate::context::GpuContext;
 use crate::graph::TexturePool;
 use crate::light_layers::LayerPass;
-use crate::lights::{LightPass, Lighting};
+use crate::lights::{LightPass, Lighting2D};
 use crate::lines::ViewportBinding;
 use crate::normals::NormalPass;
 use crate::particles::ParticlePipelines;
@@ -98,7 +98,7 @@ pub struct Renderer {
     pub camera: View2D,
     /// What the next frame is lit by; unlit by default. Set before each
     /// frame, as [`camera`](Self::camera) is.
-    pub lighting: Lighting,
+    pub lighting: Lighting2D,
     /// The colour the frame is cleared to before anything is drawn.
     pub clear_color: wgpu::Color,
 }
@@ -219,7 +219,7 @@ impl Renderer {
             composite: std::sync::OnceLock::new(),
             viewport_binding,
             camera,
-            lighting: Lighting::default(),
+            lighting: Lighting2D::default(),
             clear_color: wgpu::Color {
                 r: 0.1,
                 g: 0.1,

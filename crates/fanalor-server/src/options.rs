@@ -6,7 +6,25 @@ use fanalor_core::net::HostOptions;
 pub const DEFAULT_TICK_RATE: u32 = 60;
 
 /// How a server runs.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_server::ServerOptions as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         host: s.host,
+///         tick_rate: s.tick_rate,
+///         lobby: s.lobby,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct ServerOptions {
     /// Where it listens, and the session's configuration. `listen` is
     /// ignored: a dedicated server has no player of its own.

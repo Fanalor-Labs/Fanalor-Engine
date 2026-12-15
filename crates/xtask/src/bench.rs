@@ -1,5 +1,12 @@
 //! `cargo xtask bench`: the benchmark suite (`crates/fanalor-bench`), built
-//! in release, run, and compared with an earlier run.
+//! with the `bench` profile, run, and compared with an earlier run.
+//!
+//! The `bench` profile (the root `Cargo.toml`) is release with thin LTO and
+//! one codegen unit: where the linker places a function stops moving a
+//! benchmark (stage 173b,
+//! docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md). It lands in
+//! `target/release`, as cargo puts every `bench` build — the same folder
+//! as `--release`, so switching between the two rebuilds what they share.
 //!
 //! A front for the `fanalor-bench` binary rather than a copy of it: the
 //! suite, the JSON and the comparer are that crate's, and CI runs the
@@ -9,6 +16,10 @@
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
+
+/// The profile the suite is built with, as the root manifest's
+/// `[profile.bench]` spells it.
+pub const PROFILE: &str = "bench";
 
 /// Parses the arguments after `bench`, runs the suite, and compares.
 pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
@@ -63,15 +74,22 @@ pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(
     }
 }
 
-/// `fanalor-bench` with `args`, built in release first — a debug build's
-/// numbers are the compiler's settings, not the engine.
+/// `fanalor-bench` with `args`, built with [`PROFILE`] first — a debug
+/// build's numbers are the compiler's settings, not the engine.
 fn bench(workspace: &Path, args: &[String]) -> Result<std::process::ExitStatus, String> {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     Command::new(cargo)
         .arg("run")
         .arg("--manifest-path")
         .arg(workspace.join("Cargo.toml"))
-        .args(["--release", "--quiet", "--package", "fanalor-bench", "--"])
+        .args([
+            "--profile",
+            PROFILE,
+            "--quiet",
+            "--package",
+            "fanalor-bench",
+            "--",
+        ])
         .args(args)
         .status()
         .map_err(|e| format!("could not run cargo: {e}"))

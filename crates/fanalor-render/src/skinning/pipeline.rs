@@ -1,7 +1,7 @@
 //! The pipeline skinned meshes are drawn with, and the layout of their
 //! pose block. One per renderer.
 
-use super::mesh::SkinVertex;
+use super::mesh::SkinVertex2D;
 use crate::shader;
 
 /// The skinned mesh pipeline and its group-2 layout. Cloning shares them.
@@ -47,7 +47,7 @@ impl SkinPipeline {
                 module: &module,
                 entry_point: Some("vs_main"),
                 compilation_options: Default::default(),
-                buffers: &[Some(SkinVertex::LAYOUT)],
+                buffers: &[Some(SkinVertex2D::LAYOUT)],
             },
             primitive: wgpu::PrimitiveState {
                 topology: wgpu::PrimitiveTopology::TriangleList,

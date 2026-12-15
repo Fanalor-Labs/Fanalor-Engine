@@ -26,10 +26,7 @@ const REPATH: f32 = 0.5;
 
 fn main() {
     fanalor_core::logging::init(false);
-    let mut app = App::new(WindowConfig {
-        title: "Fanalor — top down".into(),
-        ..Default::default()
-    });
+    let mut app = App::new(WindowConfig::new("Fanalor — top down"));
     spawn_maze(&mut app);
     let player = mover(&mut app, Vec2::new(-6.0, -4.0), 0.25, [0.4, 0.8, 1.0, 1.0]);
     let chaser = mover(
@@ -43,11 +40,9 @@ fn main() {
     // Baked once: the walls do not move. A game whose walls do rebakes.
     let grid = NavGrid::bake_all(
         &app.world,
-        &NavSettings {
-            cell_size: 0.25,
-            clearance: Vec2::splat(CHASER_HALF),
-            ..NavSettings::default()
-        },
+        &NavSettings::default()
+            .with_cell_size(0.25)
+            .with_clearance(Vec2::splat(CHASER_HALF)),
     );
     log::info!(
         "navigation grid: {:?} cells, {} blocked",

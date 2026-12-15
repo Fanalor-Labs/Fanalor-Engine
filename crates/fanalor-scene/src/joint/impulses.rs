@@ -7,7 +7,7 @@ use fanalor_render::glam::Vec2;
 /// Each is one sub-step's: the solver warm starts every sub-step with them,
 /// so a constraint's force is its impulse over the sub-step.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct JointImpulses {
+pub struct JointImpulses2D {
     /// Holding the anchors together (revolute, weld), or pulling one to the
     /// other (mouse).
     pub linear: Vec2,

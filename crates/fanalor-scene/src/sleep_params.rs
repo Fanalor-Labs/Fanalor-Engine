@@ -7,7 +7,26 @@
 /// in its solver's parameters: the rule is the same in both, and a speed
 /// has no dimension beyond its unit (world units per second in 2D, metres
 /// per second in 3D).
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::SleepParams as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         enabled: s.enabled,
+///         linear_tolerance: s.linear_tolerance,
+///         angular_tolerance: s.angular_tolerance,
+///         time_to_sleep: s.time_to_sleep,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct SleepParams {
     /// Off simulates everything every step, as before sleeping existed.
     pub enabled: bool,

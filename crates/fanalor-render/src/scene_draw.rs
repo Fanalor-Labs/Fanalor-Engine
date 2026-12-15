@@ -3,7 +3,7 @@
 
 use crate::mesh::Mesh2D;
 use crate::particles::{GpuParticles, ParticlePipelines};
-use crate::pass::{Binder, MeshDraw};
+use crate::pass::{Binder, MeshDraw2D};
 use crate::skinning::{SkinPipeline, SkinnedMesh};
 
 /// One draw of the world, in the order it is drawn.
@@ -14,7 +14,7 @@ use crate::skinning::{SkinPipeline, SkinnedMesh};
 /// which pipeline a draw takes.
 pub enum SceneDraw<'a> {
     /// A range of the sprite mesh.
-    Mesh(MeshDraw<'a>),
+    Mesh(MeshDraw2D<'a>),
     /// A GPU particle emitter, drawn instanced.
     Particles {
         /// The emitter's particle buffer.

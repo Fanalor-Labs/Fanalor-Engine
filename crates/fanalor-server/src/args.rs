@@ -91,7 +91,25 @@ impl Args {
 }
 
 /// Everything a command line can get wrong.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_server::args::ArgError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::MissingValue(..)
+///         | E::BadValue(..)
+///         | E::ExtraScene(..)
+///         | E::UnknownFlag(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, PartialEq)]
+#[non_exhaustive]
 pub enum ArgError {
     /// A flag given no value.
     MissingValue(&'static str),
@@ -122,16 +140,11 @@ pub fn parse(args: impl IntoIterator<Item = String>) -> Result<Parsed, ArgError>
         scene: None,
         asset_root: None,
         options: ServerOptions {
-            host: HostOptions {
-                udp_port: Some(DEFAULT_UDP_PORT),
-                websocket_port: Some(DEFAULT_WEBSOCKET_PORT),
-                config: NetConfig::default(),
-                discovery: Some(Advertise {
-                    port: DEFAULT_DISCOVERY_PORT,
-                    ..Advertise::default()
-                }),
-                ..HostOptions::default()
-            },
+            host: HostOptions::default()
+                .with_udp_port(Some(DEFAULT_UDP_PORT))
+                .with_websocket_port(Some(DEFAULT_WEBSOCKET_PORT))
+                .with_config(NetConfig::default())
+                .with_discovery(Some(Advertise::default().with_port(DEFAULT_DISCOVERY_PORT))),
             tick_rate: DEFAULT_TICK_RATE,
             lobby: None,
         },

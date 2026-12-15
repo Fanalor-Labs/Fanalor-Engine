@@ -7,7 +7,7 @@ use super::{AngleLimit, LinearMotor, Motor, RestSpring, Spring, TranslationLimit
 
 /// What a joint holds.
 #[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub enum JointKind {
+pub enum JointKind2D {
     /// The two anchors held together, the bodies free to turn about them —
     /// a hinge, a pendulum's pivot, a wheel's axle.
     Revolute {
@@ -102,7 +102,7 @@ pub enum JointKind {
     Mouse {
         /// The most force it pulls with, in newtons: past it the body lags
         /// the target rather than being yanked through what is in the way.
-        /// A thousand by default ([`JointKind::mouse`]'s tuning, as each
+        /// A thousand by default ([`JointKind2D::mouse`]'s tuning, as each
         /// field's default is).
         #[serde(default = "mouse_force")]
         max_force: f32,
@@ -139,7 +139,7 @@ fn mouse_damping() -> f32 {
     MOUSE.2
 }
 
-impl Default for JointKind {
+impl Default for JointKind2D {
     fn default() -> Self {
         Self::Revolute {
             reference_angle: 0.0,
@@ -150,7 +150,7 @@ impl Default for JointKind {
     }
 }
 
-impl JointKind {
+impl JointKind2D {
     /// What the kind is called, for an editor and a log.
     pub fn name(&self) -> &'static str {
         match self {

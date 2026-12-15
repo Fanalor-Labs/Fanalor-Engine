@@ -1,7 +1,7 @@
 //! A weld joint: the anchors held together and the angle kept (Box2D's
 //! `b2SolveWeldJoint`, rigid).
 
-use fanalor_scene::JointKind;
+use fanalor_scene::JointKind2D;
 
 use super::{point, JointConstraint, Side};
 use crate::solver::Softness;
@@ -17,7 +17,7 @@ pub(super) fn solve(
     let turning = a.i + b.i;
     if turning > 0.0 {
         let reference = match joint.kind {
-            JointKind::Weld { reference_angle } => reference_angle,
+            JointKind2D::Weld { reference_angle } => reference_angle,
             _ => 0.0,
         };
         let (mut bias, mut mass_scale, mut impulse_scale) = (0.0, 1.0, 0.0);

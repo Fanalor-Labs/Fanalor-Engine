@@ -9,7 +9,27 @@ use crate::bus::BusId;
 /// decides what happens at the end of the buffer and is read once.
 ///
 /// [`looping`]: Self::looping
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_audio::PlayParams as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         volume: s.volume,
+///         pitch: s.pitch,
+///         pan: s.pan,
+///         looping: s.looping,
+///         bus: s.bus,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct PlayParams {
     /// Linear gain. `1.0` plays the file as recorded.
     ///
@@ -56,6 +76,44 @@ impl Default for PlayParams {
             looping: false,
             bus: BusId::MASTER,
         }
+    }
+}
+
+impl PlayParams {
+    /// The defaults — as recorded, centred, once, on the master bus — to
+    /// change with the `with_…` setters: `PlayParams::new().with_volume(0.5)`.
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// This, with [`volume`](Self::volume) set.
+    pub fn with_volume(mut self, volume: f32) -> Self {
+        self.volume = volume;
+        self
+    }
+
+    /// This, with [`pitch`](Self::pitch) set.
+    pub fn with_pitch(mut self, pitch: f32) -> Self {
+        self.pitch = pitch;
+        self
+    }
+
+    /// This, with [`pan`](Self::pan) set.
+    pub fn with_pan(mut self, pan: f32) -> Self {
+        self.pan = pan;
+        self
+    }
+
+    /// This, with [`looping`](Self::looping) set.
+    pub fn with_looping(mut self, looping: bool) -> Self {
+        self.looping = looping;
+        self
+    }
+
+    /// This, with [`bus`](Self::bus) set.
+    pub fn with_bus(mut self, bus: BusId) -> Self {
+        self.bus = bus;
+        self
     }
 }
 

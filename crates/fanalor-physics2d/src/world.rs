@@ -4,7 +4,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
 use crate::clock::PhysicsClock;
-use crate::events::{CollisionEvent2D, JointBroken2D, Touching};
+use crate::events::{CollisionEvent2D, JointBroken2D, Touching2D};
 use crate::narrow::Contact2D;
 use crate::one_way::OneWayPasses;
 use crate::sleep::Sleep;
@@ -25,7 +25,7 @@ pub struct PhysicsWorld2D {
     params: SolverParams,
     impulses: ImpulseCache,
     contacts: Vec<Contact2D>,
-    touching: Touching,
+    touching: Touching2D,
     events: Vec<CollisionEvent2D>,
     broken: Vec<JointBroken2D>,
     sleep: Sleep,
@@ -113,7 +113,7 @@ impl PhysicsWorld2D {
 
     /// Pairs currently touching, sensors included. For tests and for a debug
     /// panel.
-    pub fn touching(&self) -> &Touching {
+    pub fn touching(&self) -> &Touching2D {
         &self.touching
     }
 

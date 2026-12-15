@@ -18,7 +18,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{BodyType, Collider2D, RigidBody2D, Transform2D, WorldShape};
 
-use crate::query::ShapeHit2D;
+use crate::query2d::ShapeHit2D;
 use crate::solver::SolverBody;
 
 use super::slide::Mover;

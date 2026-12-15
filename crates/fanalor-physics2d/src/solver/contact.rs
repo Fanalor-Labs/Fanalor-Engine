@@ -7,7 +7,7 @@
 use fanalor_render::glam::Vec2;
 
 use super::body::{SolverBodies, SolverBody};
-use super::constraint::{perpendicular, ContactConstraint, ContactPoint};
+use super::constraint::{perpendicular, ContactConstraint, ContactPoint2D};
 
 /// Applies the impulses carried over from the previous step.
 ///
@@ -168,13 +168,13 @@ pub fn apply_restitution(
 ///
 /// `v + w × r` at each body: a spinning body presents a different speed at each
 /// end of the same face, which is the whole reason a manifold has two points.
-fn relative_velocity(a: &SolverBody, b: &SolverBody, point: &ContactPoint) -> Vec2 {
+fn relative_velocity(a: &SolverBody, b: &SolverBody, point: &ContactPoint2D) -> Vec2 {
     (a.velocity + perpendicular(a.angular_velocity, point.anchor_a))
         - (b.velocity + perpendicular(b.angular_velocity, point.anchor_b))
 }
 
 /// Applies `impulse` to `a` and its negation to `b`, linearly and angularly.
-fn apply(a: &mut SolverBody, b: &mut SolverBody, point: &ContactPoint, impulse: Vec2) {
+fn apply(a: &mut SolverBody, b: &mut SolverBody, point: &ContactPoint2D, impulse: Vec2) {
     a.velocity += impulse * a.inverse_mass;
     a.angular_velocity += a.inverse_inertia * point.anchor_a.perp_dot(impulse);
     b.velocity -= impulse * b.inverse_mass;

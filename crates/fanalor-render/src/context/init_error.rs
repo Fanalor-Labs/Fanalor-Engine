@@ -4,6 +4,20 @@ use std::fmt;
 
 /// What [`GpuContext::try_new`](super::GpuContext::try_new) answers when
 /// there is no device to be had: the step that failed, in wgpu's words.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_render::GpuInitError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Surface(..) | E::Adapter(..) | E::Device(..) | E::Unsupported => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum GpuInitError {

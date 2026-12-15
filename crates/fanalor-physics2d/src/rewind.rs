@@ -5,7 +5,7 @@
 //! entity's collider was ([`PoseHistory2D::record`]). Given a moment of the
 //! past in ticks — fractional, the moment a client was drawing when it
 //! fired — [`PoseHistory2D::rewound`] answers a [`Rewound2D`]: the same ray,
-//! shape, point and box queries [`crate::query`] runs, with each
+//! shape, point and box queries [`crate::query2d`] runs, with each
 //! lag-compensated collider placed between the two recorded ticks around
 //! that moment (interpolated as a client draws it,
 //! [`Interpolate`](fanalor_scene::interpolate::Interpolate)). Everything
@@ -40,7 +40,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_scene::interpolate::Interpolate;
 use fanalor_scene::{Collider2D, LagCompensated, Transform2D};
 
-use crate::query::Poses;
+use crate::query2d::Poses;
 
 mod rewound;
 

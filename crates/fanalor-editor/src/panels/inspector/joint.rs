@@ -2,7 +2,7 @@
 //! what breaks it.
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
-use fanalor_scene::{Joint2D, JointKind};
+use fanalor_scene::{Joint2D, JointKind2D};
 
 use super::active;
 
@@ -30,18 +30,18 @@ pub(super) fn show(ui: &mut Ui, joint: &mut Joint2D, ends: &Ends) -> Option<&'st
     egui::ComboBox::from_id_salt("joint_kind")
         .selected_text(kind)
         .show_ui(ui, |ui| {
-            for name in JointKind::NAMES {
+            for name in JointKind2D::NAMES {
                 if ui.selectable_value(&mut kind, name, name).clicked() {
                     mixed::touch_variant(ui, Joint2D::NAME, vec![Step::Field("kind")]);
                 }
             }
         });
     if kind != joint.kind.name() {
-        joint.kind = JointKind::named(kind);
+        joint.kind = JointKind2D::named(kind);
         joint.impulses = Default::default();
         claim = Some("Set joint kind");
     }
-    let target = matches!(joint.kind, JointKind::Mouse { .. });
+    let target = matches!(joint.kind, JointKind2D::Mouse { .. });
 
     egui::Grid::new("joint").num_columns(2).show(ui, |ui| {
         for (label, anchor, hint) in [

@@ -16,7 +16,26 @@ use crate::Address;
 type Handshake = MidHandshake<ServerHandshake<TcpStream, NoCallback>>;
 
 /// What a listener holds against untrusted connections.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::WebSocketLimits as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         max_streams: s.max_streams,
+///         max_handshakes: s.max_handshakes,
+///         handshake_timeout: s.handshake_timeout,
+///         max_inbox: s.max_inbox,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct WebSocketLimits {
     /// Open streams at once; a connection past it is closed on accept.
     pub max_streams: usize,

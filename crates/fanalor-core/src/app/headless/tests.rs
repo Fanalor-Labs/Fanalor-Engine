@@ -270,10 +270,7 @@ fn a_run_plays_into_the_audio_it_was_given_on_the_app_s_buses() {
             let voices = tick.audio.bus("voices");
             tick.audio.play_with(
                 fanalor_assets::Handle::forge(0, 0),
-                fanalor_audio::PlayParams {
-                    bus: voices,
-                    ..fanalor_audio::PlayParams::default()
-                },
+                fanalor_audio::PlayParams::default().with_bus(voices),
             );
         });
     let mut session = Headless::new(app);

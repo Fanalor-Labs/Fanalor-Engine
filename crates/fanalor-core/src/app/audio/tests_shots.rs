@@ -26,10 +26,7 @@ fn a_shot_is_followed_for_its_clip_s_length_at_its_pitch() {
     let (mut app, _commands, hum) = live_app();
     spawn_listener_3d(&mut app.world, Transform3D::default());
     let entity = spawn_at(&mut app.world, Vec3::X);
-    let fast = PlayParams {
-        pitch: 2.0,
-        ..PlayParams::default()
-    };
+    let fast = PlayParams::default().with_pitch(2.0);
     play_at(&mut app, entity, hum, 10.0, fast);
     play_at(&mut app, entity, hum, 10.0, PlayParams::default());
     assert_eq!(app.scene_audio.shots.len(), 2);
@@ -110,10 +107,7 @@ fn stopping_the_simulation_forgets_every_shot() {
 fn a_looping_request_plays_once() {
     let (mut app, _commands, hum) = live_app();
     let entity = spawn_at(&mut app.world, Vec3::ZERO);
-    let looping = PlayParams {
-        looping: true,
-        ..PlayParams::default()
-    };
+    let looping = PlayParams::default().with_looping(true);
     play_at(&mut app, entity, hum, 10.0, looping);
     for _ in 0..62 {
         app.update_audio(FRAME);
@@ -185,10 +179,7 @@ fn a_pitch_of_zero_or_less_plays_nothing_and_is_said_once() {
     let (mut app, commands, hum) = live_app();
     spawn_listener_3d(&mut app.world, Transform3D::default());
     let entity = spawn_at(&mut app.world, Vec3::X);
-    let held = |pitch: f32| PlayParams {
-        pitch,
-        ..PlayParams::default()
-    };
+    let held = |pitch: f32| PlayParams::default().with_pitch(pitch);
     let zero = play_at(&mut app, entity, hum, 10.0, held(0.0));
     let below = play_at(&mut app, entity, hum, 10.0, held(-1.0));
     assert_ne!(zero, below, "each still issues an id");

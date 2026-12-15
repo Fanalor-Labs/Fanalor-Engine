@@ -17,7 +17,7 @@ use fanalor_assets::{AssetPath, Atlases, Fonts, Textures, DEFAULT_FONT};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::camera::{screen_projection, CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{pipeline, texture, wgpu, Texture};
 use fanalor_scene::format::{load, save};
 use fanalor_scene::sprite::sheets::Sheets;
@@ -410,10 +410,10 @@ fn render(
     let render_pipeline = pipeline::create_flat_color(device, FORMAT, camera.layout(), layout);
 
     let mesh = batch.upload(device, queue);
-    let draws: Vec<MeshDraw> = batch
+    let draws: Vec<MeshDraw2D> = batch
         .ranges
         .iter()
-        .map(|range| MeshDraw {
+        .map(|range| MeshDraw2D {
             texture: match range.texture {
                 Some(handle) => textures.bind_group(handle),
                 None => &white,

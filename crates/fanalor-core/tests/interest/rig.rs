@@ -36,10 +36,7 @@ pub fn lossy() -> LinkConditions {
 }
 
 pub fn interest(radius: f32) -> ReplicationConfig {
-    ReplicationConfig {
-        interest: Some(Interest::new(radius)),
-        ..ReplicationConfig::default()
-    }
+    ReplicationConfig::default().with_interest(Some(Interest::new(radius)))
 }
 
 pub struct Rig {

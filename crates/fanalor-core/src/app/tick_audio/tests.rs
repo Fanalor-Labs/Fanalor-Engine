@@ -44,13 +44,7 @@ fn a_loaded_clip_is_what_gets_played() {
     let mut shots = Shots::default();
     let mut tick = TickAudio::new(&mut audio, Some(&clips), &mut shots);
 
-    let voice = tick.play_with(
-        handle,
-        PlayParams {
-            looping: true,
-            ..Default::default()
-        },
-    );
+    let voice = tick.play_with(handle, PlayParams::default().with_looping(true));
 
     tick.stop(voice);
 }

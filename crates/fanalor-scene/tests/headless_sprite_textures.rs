@@ -15,7 +15,7 @@ use std::path::Path;
 use fanalor_assets::{AssetPath, Textures};
 use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{pipeline, texture, wgpu, Texture};
 use fanalor_scene::sprite::sheets::Sheets;
 use fanalor_scene::{Sprite2D, SpriteBatch, Transform2D};
@@ -56,7 +56,7 @@ fn write_flat_png(root: &Path, name: &str, rgba: [u8; 4]) {
 
 /// Draws a batch exactly the way `App::redraw_*` does, and reads the frame back.
 ///
-/// The mapping from `SpriteRange` to `MeshDraw` is deliberately the same shape
+/// The mapping from `SpriteRange` to `MeshDraw2D` is deliberately the same shape
 /// as `fanalor_core::app::mesh_draws`: this test is worthless if it draws the
 /// batch differently from the engine.
 fn render_batch(
@@ -90,10 +90,10 @@ fn render_batch(
         pipeline::create_flat_color(device, FORMAT, camera_binding.layout(), &layout);
 
     let mesh = batch.upload(device, queue);
-    let draws: Vec<MeshDraw> = batch
+    let draws: Vec<MeshDraw2D> = batch
         .ranges
         .iter()
-        .map(|range| MeshDraw {
+        .map(|range| MeshDraw2D {
             texture: match range.texture {
                 Some(handle) => textures.bind_group(handle),
                 None => &white,

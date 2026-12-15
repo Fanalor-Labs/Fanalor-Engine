@@ -182,6 +182,64 @@ jobs:
       - name: The release checklist's mechanical items
         run: cargo xtask release-check --version "${GITHUB_HEAD_REF#release/}"
 
+  # From 0.6.0 a 0.6.x patch keeps the API (stage 173b,
+  # docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md): every pull
+  # request to main is compared, as a patch, with its own base, and a patch
+  # release also with the newest tag of its minor; .github/scripts/semver.sh
+  # says which and why, and leaves out the sample games and any crate the
+  # baseline lacks. Before the workspace's version reaches 0.6.0 nothing is
+  # compared. A pull request that breaks the API on purpose (the next
+  # minor's work) expects this red and says so (docs/RELEASE.md, "In CI").
+  semver:
+    name: API kept (cargo semver-checks)
+    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    runs-on: ubuntu-latest
+    env:
+      # A baseline's code is built by this compiler, whose new warnings are
+      # not this pull request's to fix.
+      RUSTFLAGS: ""
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Whether the API is kept yet
+        id: kept
+        run: |
+          git fetch --tags --force --quiet
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [ "$(printf '%s\n' 0.6 "${version%.*}" | sort -V | head -n 1)" = 0.6 ]; then
+            echo "kept=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::version $version: the API is kept from 0.6.0 on, nothing is compared"
+          fi
+      # The toolchain and the tool are pinned together: cargo-semver-checks
+      # reads rustdoc's JSON, whose format moves with the compiler. 0.52.0
+      # was tried on 1.100.0 (decision 173b); bump both in one pull request,
+      # once the new pair has passed the decision's scratch trials.
+      - uses: dtolnay/rust-toolchain@master
+        if: steps.kept.outputs.kept == 'true'
+        with:
+          toolchain: "1.100.0"
+      - uses: Swatinem/rust-cache@v2
+        if: steps.kept.outputs.kept == 'true'
+        with:
+          key: semver
+      - name: ALSA and udev headers
+        if: steps.kept.outputs.kept == 'true'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+      - uses: taiki-e/install-action@v2
+        if: steps.kept.outputs.kept == 'true'
+        with:
+          tool: cargo-semver-checks@0.52.0
+      - name: Against the base, and a patch release against its tag
+        if: steps.kept.outputs.kept == 'true'
+        env:
+          # Through the environment, not the script's text: a branch name
+          # is the pull request author's to choose.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: .github/scripts/semver.sh "$BASE_SHA" "$HEAD_REF"
+
   check:
     # One name for both, though Windows skips clippy: required checks are
     # matched by name.
@@ -202,7 +260,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
 
@@ -337,17 +395,22 @@ jobs:
           xvfb-run -a cargo test -p fanalor-editor --test gizmo3d -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test place3d -- --ignored
 
-      # A game made from the template builds natively, lints clean, and its
-      # library loads and plays as the editor loads it (its tests/plugin.rs);
-      # the --3d one walks its character where its camera looks (stage 159).
+      # A game made from the template builds natively, lints clean, is as
+      # rustfmt writes it, and its library loads and plays as the editor
+      # loads it (its tests/plugin.rs); the --3d one walks its character
+      # where its camera looks (stage 159). `new-game` rewraps what it
+      # wrote with `cargo fmt`, best effort, since a long name moves line
+      # breaks; the check is that it did (stage 173b).
       # Linux only, like the lints: the template is the same on both.
       - name: A generated game
         if: runner.os == 'Linux'
         run: |
           cargo xtask new-game ci-game
+          cargo fmt -p ci-game --check
           cargo test -p ci-game
           cargo clippy -p ci-game --all-targets -- -D warnings
           cargo xtask new-game ci-game-3d --3d
+          cargo fmt -p ci-game-3d --check
           cargo test -p ci-game-3d
           cargo clippy -p ci-game-3d --all-targets -- -D warnings
 
@@ -508,12 +571,17 @@ jobs:
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
           echo "sha=$base" >> "$GITHUB_OUTPUT"
       # One target directory: the dependencies build once, and each side's
-      # binary is copied out before the other's replaces it.
-      - name: Both suites, in release
+      # binary is copied out before the other's replaces it. Both with the
+      # `bench` profile (thin LTO, one codegen unit; stage 173b), which
+      # lands in target/release; a base from before 173b has no such
+      # profile and builds plain release, so the first run across it
+      # compares the two profiles, not the code: that pull request states
+      # a waiver for what the profile alone moved (decision 173b).
+      - name: Both suites, with the bench profile
         run: |
           mkdir -p bench-out
           if [ "${{ steps.base.outputs.suite }}" = yes ]; then
-            cargo build --release -p fanalor-bench --manifest-path ../base/Cargo.toml --target-dir target
+            cargo build --profile bench -p fanalor-bench --manifest-path ../base/Cargo.toml --target-dir target
             cp target/release/fanalor-bench bench-out/fanalor-bench-base
             # Workspace crates share their artifacts' names across the two
             # checkouts (paths relative to the workspace) and freshness is by
@@ -521,7 +589,7 @@ jobs:
             # base's binary, so the comparison is the base against itself.
             git ls-files -z | xargs -0 touch
           fi
-          cargo build --release -p fanalor-bench --target-dir target
+          cargo build --profile bench -p fanalor-bench --target-dir target
           cp target/release/fanalor-bench bench-out/fanalor-bench-head
       - name: Base and head, interleaved
         run: |

@@ -47,7 +47,7 @@ pub use frame_buffers::FrameBuffers;
 pub use gpu_timer::{GpuScope, GpuTimer};
 pub use light_layers::LayerPass;
 pub use lights::{
-    Cone, Cookie, GlobalLight, LightPass, Lighting, Occluder, PointLight, Reach, Shadow,
+    Cone, Cookie, GlobalLight, LightPass, Lighting2D, Occluder, PointLight, Reach, Shadow,
     ALL_LIGHT_LAYERS, DEFAULT_LIGHT_LAYERS,
 };
 pub use lines::{LineBatch, LineVertex, ViewportBinding};
@@ -57,14 +57,14 @@ pub use particles::{
     FrameTiming, GpuParticles, ParticleCollider, ParticleLook, ParticlePipelines, ParticleResponse,
     ParticleTables, SimStep, SpawnShape,
 };
-pub use pass::{MaterialDraw, MeshDraw};
+pub use pass::{MaterialDraw, MeshDraw2D};
 pub use pipeline::SpritePipeline;
 pub use post::{Grade, PictureAlpha, PostPass, PostSettings};
 pub use quad::QuadInstance;
 pub use readback::{read_rgba8, ReadbackError};
 pub use renderer::{Layer, Placed, Renderer};
 pub use scene_draw::SceneDraw;
-pub use skinning::{SkinPipeline, SkinVertex, SkinnedMesh};
+pub use skinning::{SkinPipeline, SkinVertex2D, SkinnedMesh};
 pub use target::RenderTarget;
 pub use texture::{Filter, Texture, TextureError};
 pub use upload::upload_buffer;

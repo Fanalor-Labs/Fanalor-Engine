@@ -14,17 +14,15 @@ use crate::session::{advertise, host_options, lobby_config, GAME_ID};
 /// The screen the courtyard opens: hosting on the default ports, found on
 /// the LAN as "<player>'s game", searching for courtyards only.
 pub fn screen_config() -> LobbyScreenConfig {
-    let mut host = host_options(
+    let host = host_options(
         fanalor_core::net::DEFAULT_UDP_PORT,
         fanalor_core::net::DEFAULT_WEBSOCKET_PORT,
-    );
+    )
     // Named after the player who hosts.
-    host.discovery = Some(advertise(""));
-    LobbyScreenConfig {
-        host,
-        lobby: lobby_config(),
-        ..LobbyScreenConfig::for_game(GAME_ID)
-    }
+    .with_discovery(Some(advertise("")));
+    LobbyScreenConfig::for_game(GAME_ID)
+        .with_host(host)
+        .with_lobby(lobby_config())
 }
 
 /// The lobby screen while it shows.

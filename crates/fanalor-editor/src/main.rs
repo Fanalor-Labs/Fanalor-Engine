@@ -76,10 +76,7 @@ fn main() {
         std::process::exit(2);
     };
 
-    let mut app = App::new(WindowConfig {
-        title: "Fanalor Editor".into(),
-        ..Default::default()
-    });
+    let mut app = App::new(WindowConfig::new("Fanalor Editor"));
 
     let mut editor = Editor::default();
     let mut asset_root = None;

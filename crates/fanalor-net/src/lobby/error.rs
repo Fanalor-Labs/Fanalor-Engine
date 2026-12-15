@@ -3,7 +3,28 @@
 use std::fmt;
 
 /// Why a lobby action was not taken.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::LobbyError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::NoLobby
+///         | E::NotInLobby
+///         | E::NotHost
+///         | E::AlreadyPlaying
+///         | E::NotEveryoneReady
+///         | E::TooFewPlayers { .. }
+///         | E::NotServer => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum LobbyError {
     /// The session has no lobby, or it has not started yet.
     NoLobby,

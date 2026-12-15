@@ -1,7 +1,7 @@
 //! A revolute joint: the anchors held together, the angle free but for a
 //! spring, a motor and a limit (Box2D's `b2SolveRevoluteJoint`).
 
-use fanalor_scene::{AngleLimit, JointKind, Motor, RestSpring};
+use fanalor_scene::{AngleLimit, JointKind2D, Motor, RestSpring};
 
 use super::{point, JointConstraint, Side};
 use crate::solver::Softness;
@@ -29,7 +29,7 @@ pub(super) fn solve(
     use_bias: bool,
 ) {
     let reference = match joint.kind {
-        JointKind::Revolute {
+        JointKind2D::Revolute {
             reference_angle, ..
         } => reference_angle,
         _ => 0.0,

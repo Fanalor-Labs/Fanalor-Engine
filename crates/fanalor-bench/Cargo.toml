@@ -7,7 +7,8 @@ license.workspace = true
 repository.workspace = true
 publish = false
 
-# Run through `cargo xtask bench`, which builds this in release: a debug
+# Run through `cargo xtask bench`, which builds this with the `bench`
+# profile (release, one codegen unit, thin LTO; root Cargo.toml): a debug
 # build's numbers measure the compiler's settings, not the engine.
 [[bin]]
 name = "fanalor-bench"

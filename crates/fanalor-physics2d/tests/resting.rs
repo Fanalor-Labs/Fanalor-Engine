@@ -190,10 +190,8 @@ fn warm_starting_switched_off_settles_worse() {
             .collect();
 
         let mut cache = ImpulseCache::default();
-        let params = SolverParams {
-            warm_starting,
-            ..Default::default()
-        };
+        let mut params = SolverParams::default();
+        params.warm_starting = warm_starting;
         for _ in 0..600 {
             step(&mut world, &mut cache, &params, G, DT);
         }

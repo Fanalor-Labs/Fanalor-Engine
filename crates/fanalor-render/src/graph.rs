@@ -58,7 +58,22 @@ struct Pass<'a> {
 }
 
 /// A graph that cannot run.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_render::graph::GraphError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::ReadBeforeWrite { .. } | E::UnknownSlot { .. } => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum GraphError {
     /// `pass` reads a slot nothing imported and no earlier pass wrote.
     ReadBeforeWrite {

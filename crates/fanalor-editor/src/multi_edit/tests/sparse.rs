@@ -4,7 +4,7 @@
 use fanalor_scene::format::serial_tree::Step;
 use fanalor_scene::format::ComponentRegistry;
 use fanalor_scene::tilemap::{TileData, TileShape};
-use fanalor_scene::{Joint2D, JointKind, Tilemap};
+use fanalor_scene::{Joint2D, JointKind2D, Tilemap};
 
 use super::super::Touch;
 use super::{begin, three, RED};
@@ -115,14 +115,14 @@ fn a_kind_picked_again_turns_only_the_other_kinds() {
     let registry = ComponentRegistry::with_defaults();
     let (mut world, selected) = three([RED; 3]);
     let rod = |length| Joint2D {
-        kind: JointKind::rod(length),
+        kind: JointKind2D::rod(length),
         ..Joint2D::default()
     };
     world.insert(selected[0], rod(4.0));
     world.insert(
         selected[1],
         Joint2D {
-            kind: JointKind::named("weld"),
+            kind: JointKind2D::named("weld"),
             ..Joint2D::default()
         },
     );
@@ -131,10 +131,10 @@ fn a_kind_picked_again_turns_only_the_other_kinds() {
     edit.touch("Joint2D", vec![Step::Field("kind")], Touch::Variant);
     edit.finish(&mut world, &registry);
     let kind = |i: usize| world.get::<Joint2D>(selected[i]).expect("j").kind;
-    assert_eq!(kind(0), JointKind::rod(4.0), "a rod keeps its own length");
+    assert_eq!(kind(0), JointKind2D::rod(4.0), "a rod keeps its own length");
     assert_eq!(
         kind(1),
-        JointKind::rod(1.0),
+        JointKind2D::rod(1.0),
         "the weld becomes the primary's"
     );
 }

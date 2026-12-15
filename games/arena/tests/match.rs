@@ -197,16 +197,16 @@ fn a_server_and_two_clients_play_a_round_to_its_winner() {
 
     // Found on the LAN first — probed directly over loopback, which every
     // container passes — as an arena a client of this build can join.
-    let mut search = LanSearch::start(SearchOptions {
-        broadcast: false,
-        targets: vec![([127, 0, 0, 1], probes).into()],
-        timeout: Duration::from_secs(10),
-        game: GAME_ID.into(),
-        // The slowed client turned replication and the lobby on before its
-        // first turn: its session config is the one it joins with.
-        fingerprint: clients[0].net().session_fingerprint(net_config()),
-        ..SearchOptions::default()
-    })
+    let mut search = LanSearch::start(
+        SearchOptions::default()
+            .with_broadcast(false)
+            .with_targets(vec![([127, 0, 0, 1], probes).into()])
+            .with_timeout(Duration::from_secs(10))
+            .with_game(GAME_ID)
+            // The slowed client turned replication and the lobby on before its
+            // first turn: its session config is the one it joins with.
+            .with_fingerprint(clients[0].net().session_fingerprint(net_config())),
+    )
     .expect("a socket");
     let start = Instant::now();
     while search.servers().is_empty() && !search.is_finished() {

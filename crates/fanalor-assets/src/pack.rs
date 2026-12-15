@@ -45,7 +45,27 @@ pub const VERSION: u32 = 1;
 pub const MAX_PATH_LEN: usize = 1024;
 
 /// Why bytes are not a pack this build can read.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_assets::pack::PackError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::NotAPack
+///         | E::Version(..)
+///         | E::Truncated
+///         | E::BadPath(..)
+///         | E::Duplicate(..)
+///         | E::TrailingBytes(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PackError {
     /// No `VPAK` at the start: not a pack at all — an HTML error page served
     /// in its place, most often.

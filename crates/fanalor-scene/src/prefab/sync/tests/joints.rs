@@ -4,14 +4,14 @@ use super::*;
 
 #[test]
 fn a_joint_inside_a_prefab_joins_the_instance_s_own_bodies_and_follows_edits() {
-    use crate::{Joint2D, JointKind};
+    use crate::{Joint2D, JointKind2D};
     let mut made = authoring();
     let coin_id = *made.world.get::<SceneId>(made.coin).expect("an id");
     made.world.insert(
         made.glow,
         Joint2D {
             b: Some(coin_id),
-            kind: JointKind::rod(0.2),
+            kind: JointKind2D::rod(0.2),
             ..Joint2D::default()
         },
     );
@@ -36,7 +36,7 @@ fn a_joint_inside_a_prefab_joins_the_instance_s_own_bodies_and_follows_edits() {
         made.glow,
         Joint2D {
             b: Some(coin_id),
-            kind: JointKind::rope(0.5),
+            kind: JointKind2D::rope(0.5),
             ..Joint2D::default()
         },
     );
@@ -44,7 +44,7 @@ fn a_joint_inside_a_prefab_joins_the_instance_s_own_bodies_and_follows_edits() {
     let report = sync(&mut scene, &registry(), &edited, root).expect("syncs");
     assert_eq!(report.changed, 1);
     let joint = scene.get::<Joint2D>(glow).expect("joint");
-    assert_eq!(joint.kind, JointKind::rope(0.5));
+    assert_eq!(joint.kind, JointKind2D::rope(0.5));
     assert_eq!(joint.b, Some(root_id), "still the instance's coin");
 }
 

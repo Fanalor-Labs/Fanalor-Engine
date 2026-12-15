@@ -1,7 +1,6 @@
 //! What the screen's buttons do: host, look on the LAN, join; ready and
 //! start in the lobby.
 
-use fanalor_net::SearchOptions;
 use fanalor_scene::UiToggle;
 
 use super::{clicked, LobbyScreen};
@@ -70,13 +69,15 @@ impl LobbyScreen {
     }
 
     fn find(&mut self, tick: &mut Tick<'_>) {
-        let options = SearchOptions {
-            game: self.config.game.clone(),
-            fingerprint: tick
-                .net
-                .session_fingerprint(self.config.host.config.clone()),
-            ..self.config.search.clone()
-        };
+        let options = self
+            .config
+            .search
+            .clone()
+            .with_game(self.config.game.clone())
+            .with_fingerprint(
+                tick.net
+                    .session_fingerprint(self.config.host.config.clone()),
+            );
         match tick.net.discover(options) {
             Ok(()) => {
                 self.searching = true;

@@ -25,18 +25,13 @@ fn lossy() -> LinkConditions {
 }
 
 fn rules(max: usize, min: usize) -> LobbyConfig {
-    LobbyConfig {
-        max_players: max,
-        min_players: min,
-        ..LobbyConfig::default()
-    }
+    LobbyConfig::default()
+        .with_max_players(max)
+        .with_min_players(min)
 }
 
 fn session_config(lobby: &LobbyConfig) -> NetConfig {
-    lobby.net_config(NetConfig {
-        protocol: 0x10BB,
-        ..NetConfig::default()
-    })
+    lobby.net_config(NetConfig::default().with_protocol(0x10BB))
 }
 
 /// One end: its endpoint and its lobby, and every lobby event it saw.
@@ -109,10 +104,7 @@ impl Sim {
     fn join_with(&mut self, name: &str, net: NetConfig) -> usize {
         self.seed += 1;
         let transport = Conditioned::new(self.network.endpoint(), lossy(), self.seed);
-        let lobby = LobbyConfig {
-            name: name.to_owned(),
-            ..LobbyConfig::default()
-        };
+        let lobby = LobbyConfig::default().with_name(name.to_owned());
         self.clients.push(End::new(
             Endpoint::client(transport, self.address, net),
             lobby,
@@ -273,13 +265,7 @@ fn a_full_lobby_refuses_with_its_reason_and_the_refused_leave() {
 #[test]
 fn a_match_under_way_refuses_a_late_joiner_unless_late_joins_play() {
     for late_join in [LateJoin::Refuse, LateJoin::Play] {
-        let mut sim = Sim::new(
-            LobbyConfig {
-                late_join,
-                ..rules(4, 1)
-            },
-            false,
-        );
+        let mut sim = Sim::new(rules(4, 1).with_late_join(late_join), false);
         let a = sim.join("a");
         sim.until("in", |s| s.clients[a].lobby.is_in());
         sim.clients[a].lobby.set_ready(true).expect("in");
@@ -347,13 +333,7 @@ fn a_dedicated_servers_host_passes_on_when_they_leave() {
 
 #[test]
 fn a_listen_host_hosts_and_its_leaving_closes_the_lobby() {
-    let mut sim = Sim::new(
-        LobbyConfig {
-            name: "Host".into(),
-            ..rules(4, 2)
-        },
-        true,
-    );
+    let mut sim = Sim::new(rules(4, 2).with_name("Host"), true);
     let guest = sim.join("Host");
     sim.until("guest in", |s| s.clients[guest].lobby.is_in() && s.agreed());
 
@@ -385,18 +365,9 @@ fn a_client_of_another_lobby_build_or_none_is_refused_at_the_handshake() {
     let mut sim = Sim::new(rules(4, 1), false);
     let other_build = sim.join_with(
         "old",
-        NetConfig {
-            lobby_version: LOBBY_WIRE_VERSION + 1,
-            ..session_config(&LobbyConfig::default())
-        },
+        session_config(&LobbyConfig::default()).with_lobby_version(LOBBY_WIRE_VERSION + 1),
     );
-    let no_lobby = sim.join_with(
-        "none",
-        NetConfig {
-            protocol: 0x10BB,
-            ..NetConfig::default()
-        },
-    );
+    let no_lobby = sim.join_with("none", NetConfig::default().with_protocol(0x10BB));
     sim.until("both refused", |s| {
         [other_build, no_lobby].iter().all(|&c| {
             s.clients[c].net.iter().any(|e| {
