@@ -20,6 +20,7 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 mod clear;
 mod editor_view;
 mod framed;
+pub(in crate::app) use framed::Framed3D;
 mod from_sky;
 mod inset;
 mod lights;
@@ -40,9 +41,6 @@ mod surfaces;
 pub(in crate::app) use clear::Picture3D;
 pub use editor_view::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 pub(in crate::app) use inset::Inset3D;
-/// Where a framed world is seen from, for the side world's tests.
-#[cfg(test)]
-pub(in crate::app) use model_previews::framing::framing;
 pub(in crate::app) use model_previews::ModelPreviews;
 pub(in crate::app) use picking::Picker3D;
 pub(in crate::app) use previews::SurfacePreviews;

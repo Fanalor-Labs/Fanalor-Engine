@@ -19,15 +19,18 @@ impl Headless {
         self.app.open_side_world(source)
     }
 
-    /// Drops the side world `id` — its entities, and the models only it
-    /// named; whether it was open.
+    /// Drops the side world `id` — its entities now, the models only it
+    /// named before the next screenshot, so one the next side world opened
+    /// names is not read again; whether it was open.
     pub fn drop_side_world(&mut self, id: SideWorldId) -> bool {
         self.app.drop_side_world(id)
     }
 
     /// Draws the side world `id` alone, `width` by `height` pixels, all of
     /// it in view and transparent around it, and reads it back; `None`
-    /// when `id` is not open. The device is made as
+    /// when `id` is not open. Its colours are premultiplied by its alpha
+    /// (a 3D world's in linear light, before the sRGB encoding): divide
+    /// them out before writing a straight-alpha PNG. The device is made as
     /// [`screenshot`](Self::screenshot) makes it, and fails as it fails.
     pub fn side_world_screenshot(
         &mut self,

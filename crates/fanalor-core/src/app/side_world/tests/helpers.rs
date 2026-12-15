@@ -1,19 +1,24 @@
 //! What the side world's tests share: the asset roots, a scene read from
-//! a world built in code, the editor's 3D view drawn and picked by hand,
-//! and pixels compared.
+//! a world built in code, the editor's 3D view and the scene's render
+//! textures drawn and picked by hand, pixels compared and lines counted.
 
 use std::path::PathBuf;
 
+use fanalor_assets::{AssetPath, BuiltinMesh, MeshPath};
 use fanalor_ecs::{Entity, World};
-use fanalor_render::glam::{Affine3A, Vec2, Vec3};
+use fanalor_render::glam::{Affine3A, BVec3, Vec2, Vec3};
+use fanalor_render::render3d::Aabb3;
 use fanalor_render::{wgpu, Filter, RenderTarget};
 use fanalor_scene::format::{to_scene_file, SceneFile};
-use fanalor_scene::{Name, Projection3D, SceneId};
+use fanalor_scene::{MeshInstance3D, Name, Projection3D, SceneId, Transform3D};
 
+use crate::app::draw::frame::FrameDraw;
+use crate::app::draw::shots::ShotDraw;
 use crate::app::draw::world3d::{shader_seconds, Sources3D};
 use crate::app::draw::{EditorView3D, PickRequest3D, Picked3D};
 use crate::app::headless::{Headless, ScreenshotError};
 use crate::app::App;
+use crate::logging::LogLine;
 use crate::Screenshot;
 
 /// Set to `1`, a machine with no GPU adapter fails the test instead of
@@ -81,6 +86,42 @@ pub fn encode(linear: [f32; 3]) -> [u8; 3] {
     })
 }
 
+/// Whether every pixel on `shot`'s edge is transparent: what is drawn
+/// stops short of it.
+pub fn edge_clear(shot: &Screenshot) -> bool {
+    let (w, h) = (shot.width, shot.height);
+    let edge = (0..w)
+        .flat_map(|x| [(x, 0), (x, h - 1)])
+        .chain((0..h).flat_map(|y| [(0, y), (w - 1, y)]));
+    edge.into_iter()
+        .all(|(x, y)| shot.pixel(x, y).is_some_and(|p| p[3] == 0))
+}
+
+/// The eight corners of `bounds`.
+pub fn corners(bounds: Aabb3) -> [Vec3; 8] {
+    std::array::from_fn(|i| {
+        Vec3::select(
+            BVec3::new(i & 1 == 0, i & 2 == 0, i & 4 == 0),
+            bounds.min,
+            bounds.max,
+        )
+    })
+}
+
+/// How many of `lines` say `needle`.
+pub fn said(lines: &[LogLine], needle: &str) -> usize {
+    lines.iter().filter(|l| l.message.contains(needle)).count()
+}
+
+/// A cube of `color` at `x` on the X axis, drawn unlit, so its pixels
+/// are its colour.
+pub fn unlit_cube(color: [f32; 4], x: f32) -> (MeshInstance3D, Transform3D) {
+    let mut mesh = MeshInstance3D::new(MeshPath::Builtin(BuiltinMesh::Cube));
+    mesh.color = color;
+    mesh.material = Some(AssetPath::new("materials/unlit.material.ron").expect("valid"));
+    (mesh, Transform3D::from_translation(Vec3::new(x, 0.0, 0.0)))
+}
+
 /// The share of `shot`'s pixels drawn on: not transparent.
 pub fn opaque_share(shot: &Screenshot) -> f32 {
     let drawn = shot.rgba.chunks(4).filter(|p| p[3] != 0).count();
@@ -140,6 +181,51 @@ pub fn view_draw(app: &mut App, asked: &EditorView3D, size: u32) -> Screenshot {
         height: size,
         rgba,
     }
+}
+
+/// The app world's render-texture shots drawn, as an editor frame draws
+/// them before its 3D view (`app/draw.rs`): rebuilds that merge no side
+/// world.
+pub fn frame_textures(app: &mut App, size: u32) {
+    let root = app.asset_root.clone().expect("set by the test");
+    let (Some(renderer), Some(textures), Some(atlases), Some(fonts)) = (
+        app.renderer.as_mut(),
+        app.textures.as_mut(),
+        app.atlases.as_ref(),
+        app.fonts.as_ref(),
+    ) else {
+        panic!("a screenshot made the stores");
+    };
+    renderer.begin_frame();
+    let device = renderer.context().device().clone();
+    let queue = renderer.context().queue().clone();
+    fanalor_scene::camera::target::resolve_world(&mut app.world, textures, &device, &queue);
+    let shown = fanalor_scene::camera::shown_by_3d(&app.world, app.materials.as_ref(), textures);
+    let frame = fanalor_scene::camera::frame_shots_showing(&app.world, (size, size), &shown);
+    FrameDraw {
+        shots: ShotDraw {
+            world: &app.world,
+            renderer,
+            textures,
+            atlases,
+            fonts,
+            silhouettes: app.silhouettes.as_mut(),
+            sorting_layers: &app.sorting_layers,
+            batch: &mut app.frame_batch,
+            tile_meshes: &mut app.tile_meshes,
+            gpu_rings: &app.gpu_rings,
+            skins: &app.skinned_meshes,
+            materials: app.materials.as_ref(),
+            material_bank: &mut app.material_bank,
+            pool: &mut app.camera_pool,
+            elapsed: app.elapsed,
+            controls: &app.ui_controls,
+        },
+        world3d: &mut app.world3d,
+        root: &root,
+        scale: 1.0,
+    }
+    .textures(&frame);
 }
 
 /// `picks` asked of the view `asked`, drawn frame after frame — one in

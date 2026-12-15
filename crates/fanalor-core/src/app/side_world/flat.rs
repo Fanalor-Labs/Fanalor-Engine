@@ -18,10 +18,14 @@ use super::super::skinned_meshes::SkinnedMeshes;
 /// How much room is left around a world's bounds: a twentieth of them.
 const MARGIN: f32 = 1.05;
 
-/// What drawing a side world alone in 2D keeps: its batch, its tile
-/// chunks and sprite materials — its entities are not the app's, so
-/// nothing keyed by an entity is shared — and the scene target the
-/// picture is graded from.
+/// What drawing a side world alone in 2D keeps: its batch and tile
+/// chunks — keyed by entity, and its entities are not the app's — its
+/// sprite materials' bank, and the scene target the picture is graded
+/// from. The bank is keyed by material revision and format and could be
+/// the app's, but its uniforms are written for the batch last prepared,
+/// which the app's own frame may not have submitted yet: one of its own
+/// is the safe one, at the cost of its pipelines made again (Not yet,
+/// decision 181).
 #[derive(Default)]
 pub(in crate::app) struct Flat {
     batch: SpriteBatch,
@@ -158,8 +162,9 @@ fn bounds(batch: &SpriteBatch) -> Option<(Vec2, Vec2)> {
 }
 
 /// A view of `aspect` showing all of `bounds`, a little room around them,
-/// within the zoom a view allows; a unit square at the origin when there
-/// is nothing to frame.
+/// however large or small they are (`View2D::framing`, not held to the
+/// zoom a person may use); a unit square at the origin when there is
+/// nothing to frame.
 pub(super) fn fitted(bounds: Option<(Vec2, Vec2)>, aspect: f32) -> View2D {
     let (min, max) = bounds.unwrap_or((Vec2::splat(-0.5), Vec2::splat(0.5)));
     let aspect = if aspect.is_finite() && aspect > 0.0 {
@@ -168,6 +173,6 @@ pub(super) fn fitted(bounds: Option<(Vec2, Vec2)>, aspect: f32) -> View2D {
         1.0
     };
     let half = (max - min) * 0.5 * MARGIN;
-    let half_height = half.y.max(half.x / aspect).max(f32::EPSILON);
-    View2D::new((min + max) * 0.5, 1.0 / half_height, aspect)
+    let half_height = half.y.max(half.x / aspect);
+    View2D::framing((min + max) * 0.5, half_height, aspect)
 }

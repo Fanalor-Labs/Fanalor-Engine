@@ -98,9 +98,7 @@ pub(super) fn gather(
         let Some(bounds) = meshes.bounds(resolved.handle) else {
             continue;
         };
-        let model = transforms
-            .get(entity)
-            .unwrap_or_else(|| crate::hierarchy::drawn_matrix_3d(world, entity));
+        let model = transforms.drawn_in(world, entity);
         if !model.is_finite() {
             if warned.meshes.insert(entity) {
                 log::warn!("{entity:?}'s 3D transform is not finite; its mesh is not drawn");

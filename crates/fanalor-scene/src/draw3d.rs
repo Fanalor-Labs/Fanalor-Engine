@@ -53,6 +53,7 @@ mod surface;
 mod tests;
 mod warnings;
 
+use std::collections::HashMap;
 use std::ops::Range;
 
 use fanalor_assets::{Atlases, Handle, Materials, Meshes};
@@ -132,10 +133,15 @@ pub struct DrawList3D {
     runs: Vec<group::Run>,
     /// How many mesh and sprite instances the last rebuild culled.
     culled: usize,
-    /// What was said about each world's entities, so a broken one is said
-    /// once: the list's world's first, then each merged world's, by its
-    /// place among them.
-    warnings: Vec<warnings::Warnings>,
+    /// What was said about the list's world's entities, so a broken one
+    /// is said once.
+    warned: warnings::Warnings,
+    /// The same for each merged world, by its [`Merged3D::key`]: a merged
+    /// world's entities share indices with the list's own.
+    merged_warned: HashMap<u64, warnings::Warnings>,
+    /// The worlds' warnings by their place in a rebuild; kept for its
+    /// storage.
+    said: Vec<warnings::Warnings>,
     /// This frame's sprite surfaces and their slots; kept for its storage.
     sprite_slots: sprites::SpriteSlots,
 }

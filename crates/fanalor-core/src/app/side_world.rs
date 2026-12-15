@@ -30,11 +30,13 @@ mod tests;
 use std::collections::{BTreeMap, HashSet};
 
 use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::Affine3A;
 use fanalor_scene::draw3d::Merged3D;
 use fanalor_scene::{ComponentRegistry, Prefabs};
 
 pub use source::{SideWorldError, SideWorldSource};
 
+use super::draw::world3d::Framed3D;
 use super::App;
 
 /// A side world, as [`UiFrame::open_side_world`](crate::UiFrame::open_side_world)
@@ -46,24 +48,57 @@ pub struct SideWorldId(u64);
 /// A side world drawn among the editor's 3D view
 /// ([`EditorView3D::merged`](crate::app::draw::EditorView3D::merged)):
 /// its meshes and sprites culled, sorted, lit by the view's world's lights
-/// and shadowed with that world's, each colour multiplied by `tint` —
-/// never picked or outlined, and a click on one selects nothing.
+/// and shadowed with that world's, each colour multiplied by `tint`, the
+/// whole world standing at `placement` — never picked or outlined, and a
+/// click on one selects nothing.
+///
+/// Non-exhaustive, so a field can be added in a 0.6.x patch: made by
+/// [`at_strength`](Self::at_strength) and its setters, never a struct
+/// literal outside this crate:
+///
+/// ```compile_fail
+/// use fanalor_core::{MergedWorld3D, SideWorldId};
+///
+/// fn merged(world: SideWorldId) -> MergedWorld3D {
+///     MergedWorld3D {
+///         world,
+///         tint: [1.0; 4],
+///         placement: fanalor_render::glam::Affine3A::IDENTITY,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct MergedWorld3D {
     /// The side world drawn.
     pub world: SideWorldId,
-    /// What its colours are multiplied by, linear RGBA: `[0.5, 0.5, 0.5,
-    /// 1.0]` is half strength. Alpha fades only blended surfaces.
+    /// What its colours are multiplied by, in linear light, RGBA:
+    /// `[0.5, 0.5, 0.5, 1.0]` halves the light each surface gives — about
+    /// 73 % of its brightness on an sRGB screen, not half. Alpha fades
+    /// only blended surfaces.
     pub tint: [f32; 4],
+    /// Where the whole side world stands in the view's world — a prefab
+    /// instance's place, for the scene around it: each of its entities
+    /// moved by it, as by a parent. The identity, the default, draws it
+    /// where it was authored.
+    pub placement: Affine3A,
 }
 
 impl MergedWorld3D {
-    /// `world` drawn at `strength` — 0.5 is half — of its colour.
+    /// `world` drawn at `strength` — 0.5 halves its light, in linear
+    /// terms (see [`tint`](Self::tint)) — where it was authored.
     pub fn at_strength(world: SideWorldId, strength: f32) -> Self {
         Self {
             world,
             tint: [strength, strength, strength, 1.0],
+            placement: Affine3A::IDENTITY,
         }
+    }
+
+    /// The same, standing at `placement` in the view's world.
+    pub fn with_placement(mut self, placement: Affine3A) -> Self {
+        self.placement = placement;
+        self
     }
 }
 
@@ -78,6 +113,8 @@ pub(in crate::app) struct SideWorld {
     /// Its 2D batch and targets, made the first time it is drawn alone in
     /// 2D.
     flat: Option<flat::Flat>,
+    /// Its 3D draw list and what was said about it, drawn alone.
+    framed: Framed3D,
 }
 
 /// The side worlds open, by id.
@@ -118,6 +155,7 @@ impl SideWorlds {
                 world,
                 unresolved,
                 flat: None,
+                framed: Framed3D::default(),
             },
         );
         Ok(id)
@@ -170,9 +208,10 @@ impl SideWorlds {
         asked
             .iter()
             .filter_map(|ask| {
-                self.worlds.get(&ask.world).map(|side| Merged3D {
-                    world: &side.world,
-                    tint: ask.tint,
+                self.worlds.get(&ask.world).map(|side| {
+                    Merged3D::new(&side.world, ask.world.0)
+                        .with_tint(ask.tint)
+                        .with_placement(ask.placement)
                 })
             })
             .collect()
@@ -200,12 +239,13 @@ impl App {
         self.side_worlds.open(source, &self.registry, prefabs)
     }
 
-    /// Drops the side world `id` and lets go of the models only it named;
-    /// whether it was open.
+    /// Drops the side world `id`; whether it was open. The models only it
+    /// named go before the next draw
+    /// ([`release_dropped_side_worlds`](Self::release_dropped_side_worlds)),
+    /// so one a side world opened meanwhile names — the next thumbnail's —
+    /// is not read again.
     pub(in crate::app) fn drop_side_world(&mut self, id: SideWorldId) -> bool {
-        let dropped = self.side_worlds.drop_world(id);
-        self.forget_unused_models();
-        dropped
+        self.side_worlds.drop_world(id)
     }
 
     /// Lets go of every loaded model neither the world nor an open side
@@ -220,9 +260,10 @@ impl App {
             .forget_unused_models(&worlds, self.renderer.is_some())
     }
 
-    /// After a layout that dropped side worlds
-    /// ([`UiFrame::drop_side_world`](crate::UiFrame::drop_side_world)):
-    /// the models only they named go.
+    /// Before a draw, after side worlds were dropped
+    /// ([`UiFrame::drop_side_world`](crate::UiFrame::drop_side_world),
+    /// [`drop_side_world`](Self::drop_side_world)): the models only they
+    /// named go.
     pub(in crate::app) fn release_dropped_side_worlds(&mut self) {
         if self.side_worlds.dropped {
             self.forget_unused_models();

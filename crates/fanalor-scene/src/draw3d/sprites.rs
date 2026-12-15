@@ -75,9 +75,7 @@ pub(super) fn gather(
             }
             continue;
         };
-        let placement = transforms
-            .get(entity)
-            .unwrap_or_else(|| crate::hierarchy::drawn_matrix_3d(world, entity));
+        let placement = transforms.drawn_in(world, entity);
         if !placement.is_finite() {
             if warned.first(entity, SpriteWarning::Transform) {
                 log::warn!("{entity:?}'s 3D transform is not finite; its sprite is not drawn");

@@ -7,22 +7,49 @@ use fanalor_ecs::World;
 use fanalor_scene::format::{from_scene_file, SceneFile};
 use fanalor_scene::{prefab, ComponentRegistry, Placement, Prefabs, SceneError};
 
-/// What a side world is spawned from.
+/// What a side world is spawned from: a scene already read, or a prefab.
+///
+/// Non-exhaustive, so a source can be added in a 0.6.x patch: a `match`
+/// on it outside this crate keeps a `_` arm. One naming every variant
+/// does not compile:
+///
+/// ```compile_fail
+/// use fanalor_core::SideWorldSource as S;
+///
+/// fn every(source: &S) -> u8 {
+///     match source {
+///         S::Loaded(_) | S::Prefab(_) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone)]
+#[non_exhaustive]
 pub enum SideWorldSource {
-    /// A scene already read — one prefab mode set aside: its entities
-    /// as the file holds them, ids included.
+    /// A scene already read — one prefab mode set aside, or a scene file
+    /// read by the caller: its entities as the file holds them, ids
+    /// included.
     Loaded(SceneFile),
     /// The prefab or model at this path, spawned as authored, as
     /// [`Tick::spawn`](crate::Tick::spawn) spawns one: its nested prefabs
     /// followed.
     Prefab(AssetPath),
-    /// The scene at this path, read as a level is, its prefab instances
-    /// brought in step with their files after.
-    Scene(AssetPath),
 }
 
 /// Why a side world could not be opened.
+///
+/// Non-exhaustive, so a reason can be added in a 0.6.x patch: a `match`
+/// on it outside this crate keeps a `_` arm. One naming every variant
+/// does not compile:
+///
+/// ```compile_fail
+/// use fanalor_core::SideWorldError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Unreadable(_) | E::Spawn(_) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum SideWorldError {
@@ -76,15 +103,6 @@ impl SideWorldSource {
                     return Err(SideWorldError::Unreadable(path.clone()));
                 }
                 prefab::spawn(&mut world, registry, read, Placement::AsAuthored)?;
-            }
-            Self::Scene(path) => {
-                let handle = prefabs.load_scene(path);
-                let read = prefabs.get(handle);
-                if read.source().is_none() {
-                    return Err(SideWorldError::Unreadable(path.clone()));
-                }
-                prefab::spawn_scene(&mut world, registry, read)?;
-                prefab::sync_all(&mut world, registry, prefabs);
             }
         }
         Ok(world)

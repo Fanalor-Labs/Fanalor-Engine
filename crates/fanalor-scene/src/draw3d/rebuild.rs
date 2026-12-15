@@ -4,9 +4,9 @@
 
 use fanalor_ecs::World;
 use fanalor_jobs::JobPool;
+use fanalor_render::glam::Affine3A;
 use fanalor_render::render3d::{Aabb3, View3D};
 
-use super::warnings::Warnings;
 use super::{cull, group, sprites, DrawList3D, Stores3D};
 use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
@@ -15,15 +15,81 @@ use crate::mesh_instance3d::MeshInstance3D;
 /// another scene shown around the one being edited, greyed (stage 181).
 /// Its meshes and sprites are culled, sorted, lit and shadowed with the
 /// list's world's — by that world's lights, not its own — each multiplied
-/// by `tint`; none is ever picked or outlined.
+/// by `tint` and placed by `placement`; none is ever picked or outlined.
+///
+/// Non-exhaustive, so a field can be added in a 0.6.x patch: made by
+/// [`new`](Self::new) and its setters, never a struct literal outside
+/// this crate:
+///
+/// ```compile_fail
+/// use fanalor_ecs::World;
+/// use fanalor_scene::draw3d::Merged3D;
+///
+/// let world = World::new();
+/// let merged = Merged3D {
+///     world: &world,
+///     key: 1,
+///     tint: [1.0; 4],
+///     placement: fanalor_render::glam::Affine3A::IDENTITY,
+/// };
+/// ```
 #[derive(Clone, Copy)]
+#[non_exhaustive]
 pub struct Merged3D<'a> {
     /// The world drawn.
     pub world: &'a World,
-    /// What each of its instances' colours is multiplied by, linear RGBA:
-    /// `[0.5, 0.5, 0.5, 1.0]` draws it at half strength. Alpha below 1
-    /// fades only a blended surface; an opaque one stays opaque.
+    /// What tells this world apart from the others merged, rebuild after
+    /// rebuild — a side world's id: what is said about its broken
+    /// entities is kept under it, so it is said once however many other
+    /// lists are rebuilt meanwhile. Distinct among a rebuild's worlds.
+    pub key: u64,
+    /// What each of its instances' colours is multiplied by, in linear
+    /// light, RGBA: `[0.5, 0.5, 0.5, 1.0]` halves the light it gives —
+    /// about 73 % of the brightness on an sRGB screen, not half. Alpha
+    /// below 1 fades only a blended surface; an opaque one stays opaque.
     pub tint: [f32; 4],
+    /// Where the whole world stands in the list's world: each entity's
+    /// matrix is moved by it, as by a parent's — the identity, the
+    /// default, draws it where it was authored.
+    pub placement: Affine3A,
+}
+
+impl<'a> Merged3D<'a> {
+    /// `world`, told apart by `key`, drawn as it is — untinted, where it
+    /// was authored.
+    pub fn new(world: &'a World, key: u64) -> Self {
+        Self {
+            world,
+            key,
+            tint: [1.0; 4],
+            placement: Affine3A::IDENTITY,
+        }
+    }
+
+    /// The same, its colours multiplied by `tint` (see
+    /// [`tint`](Self::tint)).
+    pub fn with_tint(mut self, tint: [f32; 4]) -> Self {
+        self.tint = tint;
+        self
+    }
+
+    /// The same, standing at `placement` in the list's world (see
+    /// [`placement`](Self::placement)).
+    pub fn with_placement(mut self, placement: Affine3A) -> Self {
+        self.placement = placement;
+        self
+    }
+}
+
+impl std::fmt::Debug for Merged3D<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Merged3D")
+            .field("entities", &self.world.entity_count())
+            .field("key", &self.key)
+            .field("tint", &self.tint)
+            .field("placement", &self.placement)
+            .finish()
+    }
 }
 
 impl DrawList3D {
@@ -64,6 +130,11 @@ impl DrawList3D {
         };
         if !drawn(world) && !merged.iter().any(|m| drawn(m.world)) {
             self.skins.clear();
+            // As below: worlds no longer merged are let go.
+            if !merged.is_empty() {
+                self.merged_warned
+                    .retain(|key, _| merged.iter().any(|m| m.key == *key));
+            }
             return;
         }
         let Stores3D {
@@ -83,18 +154,29 @@ impl DrawList3D {
         // sprite surfaces' slots, shared by every world gathered.
         self.spare_skins.append(&mut self.skins);
         self.sprite_slots.clear();
+        // What was said about each world, by its place among them: the
+        // list's own, then each merged world's, found by its key.
+        let mut said = std::mem::take(&mut self.said);
+        said.clear();
+        said.push(std::mem::take(&mut self.warned));
+        said.extend(
+            merged
+                .iter()
+                .map(|m| self.merged_warned.remove(&m.key).unwrap_or_default()),
+        );
         let worlds =
-            std::iter::once((world, None)).chain(merged.iter().map(|m| (m.world, Some(m.tint))));
-        for (source, (world, tint)) in worlds.enumerate() {
-            if self.warnings.len() <= source {
-                self.warnings.resize_with(source + 1, Warnings::default);
-            }
-            let warned = &mut self.warnings[source];
+            std::iter::once((world, None)).chain(merged.iter().map(|m| (m.world, Some(m))));
+        for (source, ((world, merging), warned)) in worlds.zip(said.iter_mut()).enumerate() {
             warned.sprites.begin();
             let first = self.candidates.len();
             // Where the frame draws them, between ticks when interpolated:
-            // composed once for the meshes and the sprites.
+            // composed once for the meshes and the sprites — a merged
+            // world's moved to where it stands.
             let transforms = WorldTransforms3D::drawn(world);
+            let transforms = match merging {
+                Some(m) => transforms.placed(m.placement),
+                None => transforms,
+            };
             cull::gather(
                 (world, &transforms),
                 meshes,
@@ -112,21 +194,30 @@ impl DrawList3D {
                 (&mut self.candidates, &mut self.sprite_slots),
                 &mut warned.sprites,
             );
-            let Some(tint) = tint else {
+            let Some(merging) = merging else {
                 continue;
             };
             for candidate in &mut self.candidates[first..] {
                 candidate.source = source as u32;
-                for (channel, by) in candidate.tint.iter_mut().zip(tint) {
+                for (channel, by) in candidate.tint.iter_mut().zip(merging.tint) {
                     *channel *= by;
                 }
             }
         }
-        // A merged world gone since the last rebuild takes what was said
-        // about it along.
-        self.warnings.truncate(merged.len() + 1);
         cull::cull(&mut self.candidates, view, jobs);
-        cull::report(&self.candidates, &mut self.warnings);
+        cull::report(&self.candidates, &mut said);
+        // Kept by key: a rebuild that merges nothing — a camera's shot in
+        // the same frame — keeps what was said about the view's merged
+        // worlds; one that merges some lets go of the worlds it no longer
+        // does.
+        let mut back = said.drain(..);
+        self.warned = back.next().unwrap_or_default();
+        if !merged.is_empty() {
+            self.merged_warned.clear();
+        }
+        self.merged_warned
+            .extend(merged.iter().map(|m| m.key).zip(back));
+        self.said = said;
         self.culled = self
             .candidates
             .iter()

@@ -18,15 +18,19 @@ impl App {
     /// point: a 3D world through a view framing its meshes and sprites
     /// (lit by its own lights, the preview's where it has none), a 2D one
     /// through a view fitted to everything its batch draws (2D parts of a
-    /// world that draws in 3D are Not yet). Its assets are resolved first.
-    /// Whether it was drawn: not when `id` is not open or there is no
-    /// device.
+    /// world that draws in 3D are Not yet). Its assets are resolved first,
+    /// and the models only side worlds dropped since named let go. The
+    /// picture's colours are premultiplied by its alpha (the 3D one's in
+    /// linear light, before the sRGB encoding): a straight-alpha file
+    /// divides them out first. Whether it was drawn: not when `id` is not
+    /// open or there is no device.
     pub(in crate::app) fn draw_side_world(
         &mut self,
         id: SideWorldId,
         output: &RenderTarget,
     ) -> bool {
         self.resolve_side_worlds();
+        self.release_dropped_side_worlds();
         let root = self
             .asset_root
             .clone()
@@ -86,6 +90,7 @@ impl App {
                 mesh: hud_mesh.as_ref(),
                 draws: &hud_draws,
             },
+            &mut side.framed,
         );
         true
     }

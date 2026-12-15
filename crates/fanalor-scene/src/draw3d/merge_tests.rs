@@ -50,10 +50,7 @@ fn a_merged_world_is_drawn_among_the_lists_own_tinted_and_marked() {
     rebuild(
         &mut list,
         &own,
-        &[Merged3D {
-            world: &side,
-            tint: half,
-        }],
+        &[Merged3D::new(&side, 7).with_tint(half)],
         &mut meshes,
     );
     assert_eq!(list.instances.len(), 2);
@@ -76,7 +73,10 @@ fn a_merged_world_is_drawn_among_the_lists_own_tinted_and_marked() {
     rebuild(&mut list, &own, &[], &mut meshes);
     assert_eq!(list.entities, vec![near]);
     assert_eq!(list.merged, vec![false]);
-    assert_eq!(list.warnings.len(), 1, "the merged world's warnings went");
+    assert!(
+        list.merged_warned.contains_key(&7),
+        "merging nothing keeps what was said of a merged world"
+    );
 }
 
 #[test]
@@ -86,15 +86,7 @@ fn a_merged_world_is_drawn_when_the_lists_own_draws_nothing() {
     let mut side = World::new();
     cube(&mut side, Vec3::new(0.0, 0.0, -3.0), [1.0; 4]);
     let mut list = DrawList3D::default();
-    rebuild(
-        &mut list,
-        &own,
-        &[Merged3D {
-            world: &side,
-            tint: [1.0; 4],
-        }],
-        &mut meshes,
-    );
+    rebuild(&mut list, &own, &[Merged3D::new(&side, 7)], &mut meshes);
     assert_eq!(list.merged, vec![true]);
 }
 
@@ -108,14 +100,11 @@ fn each_worlds_broken_entities_are_said_apart() {
     side.insert(broken, Transform3D::from_translation(Vec3::splat(f32::NAN)));
     assert_eq!(fine, broken, "one index in each world");
     let mut list = DrawList3D::default();
-    let merged = [Merged3D {
-        world: &side,
-        tint: [1.0; 4],
-    }];
+    let merged = [Merged3D::new(&side, 7)];
     rebuild(&mut list, &own, &merged, &mut meshes);
-    assert!(list.warnings[1].meshes.contains(&broken));
+    assert!(list.merged_warned[&7].meshes.contains(&broken));
     assert!(
-        list.warnings[0].meshes.is_empty(),
+        list.warned.meshes.is_empty(),
         "the list's own entity of that index is fine"
     );
     assert_eq!(list.merged, vec![false]);
@@ -123,7 +112,75 @@ fn each_worlds_broken_entities_are_said_apart() {
     // The list's own breaking later is said, though the side's was.
     own.insert(fine, Transform3D::from_translation(Vec3::splat(f32::NAN)));
     rebuild(&mut list, &own, &merged, &mut meshes);
-    assert!(list.warnings[0].meshes.contains(&fine));
+    assert!(list.warned.meshes.contains(&fine));
+}
+
+#[test]
+fn a_merged_worlds_warnings_outlive_rebuilds_that_merge_nothing() {
+    let mut meshes = Meshes::new();
+    let own = World::new();
+    let mut side = World::new();
+    let broken = cube(&mut side, Vec3::new(0.0, 0.0, -3.0), [1.0; 4]);
+    side.insert(broken, Transform3D::from_translation(Vec3::splat(f32::NAN)));
+    let mut list = DrawList3D::default();
+    let merged = [Merged3D::new(&side, 3)];
+    rebuild(&mut list, &own, &merged, &mut meshes);
+    // A camera's shot between two of the view's: merges nothing.
+    rebuild(&mut list, &own, &[], &mut meshes);
+    assert!(list.merged_warned[&3].meshes.contains(&broken), "kept");
+    // Another merged world after: the first's are let go, the second's kept.
+    let mut other = World::new();
+    cube(&mut other, Vec3::new(0.0, 0.0, -3.0), [1.0; 4]);
+    rebuild(&mut list, &own, &[Merged3D::new(&other, 4)], &mut meshes);
+    assert!(!list.merged_warned.contains_key(&3));
+    assert!(list.merged_warned.contains_key(&4));
+}
+
+#[test]
+fn a_merged_world_stands_at_its_placement() {
+    let mut meshes = Meshes::new();
+    let own = World::new();
+    let mut side = World::new();
+    let placed = cube(&mut side, Vec3::new(1.0, 0.0, 0.0), [1.0; 4]);
+    // One with no transform of its own stands at the placement itself.
+    let bare = side.spawn();
+    side.insert(bare, MeshInstance3D::new(BuiltinMesh::Cube));
+    let mut list = DrawList3D::default();
+    let placement = Affine3A::from_rotation_translation(
+        fanalor_render::glam::Quat::from_rotation_y(std::f32::consts::FRAC_PI_2),
+        Vec3::new(0.0, 0.0, -5.0),
+    );
+    rebuild(
+        &mut list,
+        &own,
+        &[Merged3D::new(&side, 1).with_placement(placement)],
+        &mut meshes,
+    );
+    let at = |entity: Entity| {
+        let i = list
+            .entities
+            .iter()
+            .position(|e| *e == entity)
+            .expect("drawn");
+        let m = list.instances[i].model;
+        Vec3::new(m[0][3], m[1][3], m[2][3])
+    };
+    // (1, 0, 0) turned a quarter about +Y is (0, 0, −1), then moved.
+    assert!(
+        (at(placed) - Vec3::new(0.0, 0.0, -6.0)).length() < 1e-5,
+        "{}",
+        at(placed)
+    );
+    assert!(
+        (at(bare) - Vec3::new(0.0, 0.0, -5.0)).length() < 1e-5,
+        "{}",
+        at(bare)
+    );
+    let bounds = list.gathered_bounds().expect("two cubes");
+    assert!(
+        (bounds.center() - Vec3::new(0.0, 0.0, -5.5)).length() < 1e-5,
+        "{bounds:?}"
+    );
 }
 
 #[test]
@@ -146,15 +203,7 @@ fn sprites_of_two_worlds_share_their_surfaces_slots() {
     sprite(&mut side, Vec3::new(0.5, 0.0, -4.0), false);
     sprite(&mut side, Vec3::new(-0.5, 0.0, -4.0), true);
     let mut list = DrawList3D::default();
-    rebuild(
-        &mut list,
-        &own,
-        &[Merged3D {
-            world: &side,
-            tint: [1.0; 4],
-        }],
-        &mut meshes,
-    );
+    rebuild(&mut list, &own, &[Merged3D::new(&side, 7)], &mut meshes);
     assert_eq!(list.instances.len(), 3);
     let surfaces: std::collections::HashSet<_> = list.draws.iter().map(|d| d.material).collect();
     assert_eq!(
@@ -175,15 +224,7 @@ fn the_gathered_bounds_hold_what_the_view_left_out() {
     cube(&mut side, Vec3::new(0.0, 0.0, 10.0), [1.0; 4]);
     let mut list = DrawList3D::default();
     assert_eq!(list.gathered_bounds(), None, "nothing gathered yet");
-    rebuild(
-        &mut list,
-        &own,
-        &[Merged3D {
-            world: &side,
-            tint: [1.0; 4],
-        }],
-        &mut meshes,
-    );
+    rebuild(&mut list, &own, &[Merged3D::new(&side, 7)], &mut meshes);
     assert_eq!(list.instances.len(), 1);
     let bounds = list.gathered_bounds().expect("two cubes");
     assert!(

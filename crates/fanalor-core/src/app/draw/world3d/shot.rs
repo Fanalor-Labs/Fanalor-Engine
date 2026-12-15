@@ -14,6 +14,7 @@ use fanalor_scene::lighting3d::Preview3D;
 use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D, Sprite3D};
 
 use super::clear::clear;
+use super::lights::Seer;
 use super::{eye_of, from_sky, shadows, EditorView3D, Picture3D, Sources3D, World3D};
 
 /// The eye the editor's 3D view adapts its automatic exposure as: none a
@@ -153,9 +154,12 @@ impl World3D {
     ) {
         let world = sources.world;
         let view = eye.view;
-        let mut gathered = self
-            .lighting(world, eye.camera, &view)
-            .with_preview(eye.preview);
+        let seer = match (eye.camera, eye.editor) {
+            (Some(camera), _) => Seer::Camera(camera),
+            (None, Some(_)) => Seer::EditorView,
+            (None, None) => Seer::Framed,
+        };
+        let mut gathered = self.lighting(world, seer, &view).with_preview(eye.preview);
         // Asked of the device only when a sun casts, so a project's size
         // past the device's limit is said where a shadow would show it.
         if gathered.shadow.is_some() {

@@ -87,11 +87,7 @@ impl<'a> Posing<'a> {
             skin,
             model,
             &mut |root, path| children.resolve(world, root, path),
-            &|joint| {
-                transforms
-                    .get(joint)
-                    .unwrap_or_else(|| crate::hierarchy::drawn_matrix_3d(world, joint))
-            },
+            &|joint| transforms.drawn_in(world, joint),
             &mut |path| {
                 let said = missing.entry(entity).or_default();
                 // Looked up first: a joint missing every frame allocates
