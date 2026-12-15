@@ -70,7 +70,7 @@ pastes) and has a template. `JointKind3D` has six kinds:
   (`Joint3D::anchor_in_world` / `anchor_on`), which is 2D's rule.
 - `JointBroken` became **`JointBroken2D`** (a deprecated alias keeps the
   old name for 0.5), because its twin `JointBroken3D` now exists
-  (3d-overview, *Naming*).
+  (3d-overview, *Naming*). **The alias went in 0.6** (stage 173a).
 
 ## The solver
 

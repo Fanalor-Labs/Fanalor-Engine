@@ -8,11 +8,11 @@
 //! one row per action from the prefab's template rows, carries out what the
 //! player changes as they change it (`tick.window`, the buses, the action
 //! map), and keeps it when closed: the controls through
-//! [`Tick::save_controls`](crate::Tick::save_controls), the HUD's size as
-//! [`UiSettings`], the rest as [`Settings`] — all in the player's folder,
-//! `localStorage` on the web. [`Settings::apply_saved`] puts the display,
-//! the HUD's size and the volumes back when the game starts; the controls
-//! the loop lays over the map on its own.
+//! [`Tick::save_controls`](crate::Tick::save_controls), the rest — the
+//! display, the volumes and the HUD's size — as [`Settings`], both in the
+//! player's folder, `localStorage` on the web. [`Settings::apply_saved`]
+//! puts the display, the volumes and the HUD's size back when the game
+//! starts; the controls the loop lays over the map on its own.
 //!
 //! The shape of Unity's and Godot's sample options menus — a scene the game
 //! instances, with a script behind it — rather than an engine-drawn dialog:
@@ -20,11 +20,9 @@
 
 mod screen;
 mod settings;
-mod ui_settings;
 
 pub use screen::{OptionsConfig, OptionsError, OptionsScreen, Outcome};
 pub use settings::{Settings, SettingsError, OPTIONS_FILE, VERSION};
-pub use ui_settings::{UiSettings, UI_OPTIONS_FILE};
 
 /// The options screen's prefab, under the asset root.
 pub const OPTIONS_PREFAB: &str = "prefabs/options.prefab.ron";

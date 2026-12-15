@@ -246,10 +246,10 @@ for its dimension: `Transform` is `Transform2D`, the scene's `Camera` is
 `fanalor-physics2d` (it was `voltra-physics`; a crate naming it in its
 `Cargo.toml` changes that line), and its types carry `2D` too:
 `PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`, `JointBroken2D`,
-`RayHit2D`, `ShapeHit2D`, `Slide2D`, `PoseHistory2D`, `Rewound2D`. The old
-names still compile for 0.5, with a warning naming the new one (except
-`View2D`'s, which would clash with the scene's `Camera2D`); 0.6 removes
-them.
+`RayHit2D`, `ShapeHit2D`, `Slide2D`, `PoseHistory2D`, `Rewound2D`. 0.5
+kept the old names as deprecated aliases, warning with the new one; 0.6
+removed them, so code still on a 0.4 name no longer compiles — the
+compiler's "cannot find" is the line to rename, to the name above.
 
 Scene files are version 2: the same file with the components under their
 new names. A 0.4 scene, prefab or clip still loads — renamed as it is read,

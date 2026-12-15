@@ -73,14 +73,13 @@ pub struct OptionsScreen {
     resolutions: Vec<(u32, u32)>,
     /// The display modes offered, at the chosen size.
     modes: Vec<Fullscreen>,
+    /// What the screen keeps when it closes. Its `ui_scale` is the HUD
+    /// size the player chose on the row, or the one kept before, or
+    /// `None`: a scale the game set is not the player's to keep.
     settings: Settings,
     /// The HUD size a held drag of its slider points at, applied when the
     /// pointer lets go.
     hud_size_dragged: Option<f32>,
-    /// The HUD size the player chose on the row, kept when the screen
-    /// closes; `None` keeps nothing — a scale the game set is not the
-    /// player's to keep.
-    hud_size_chosen: Option<f32>,
     /// The row whose action takes the next control pressed.
     waiting: Option<usize>,
 }
@@ -162,14 +161,14 @@ impl OptionsScreen {
         Outcome::Open
     }
 
-    /// Keeps the settings, the HUD size if the player chose one, and the
-    /// controls, and takes the screen away. A save that fails is logged:
-    /// the changes still hold for this run.
+    /// Keeps the settings — the HUD size among them — and the controls,
+    /// and takes the screen away. A save that fails is logged: the changes
+    /// still hold for this run.
     pub fn close(&mut self, tick: &mut Tick<'_>) {
+        self.let_go_of_hud_size(tick);
         if let Err(e) = self.settings.save(tick.saves) {
             log::error!("could not keep the options: {e}");
         }
-        self.keep_hud_size(tick);
         if let Err(e) = tick.save_controls() {
             log::error!("could not keep the controls: {e}");
         }

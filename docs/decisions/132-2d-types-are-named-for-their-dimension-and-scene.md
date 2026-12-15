@@ -36,6 +36,8 @@ what was built and where it differs.
   `hierarchy::WorldTransforms`, `hierarchy::world_transform::*`,
   `fanalor_render::mesh::{Mesh, Vertex}`; pinned by `tests/renamed.rs`), all
   noting their removal in 0.6; `Camera2D` in `fanalor-render` has none.
+  **The aliases went in 0.6** (stage 173a), with `tests/renamed.rs`; the
+  loader's renames below are data and stay.
   Enum variants named after a component (`CasterShape::Sprite`) and the
   editor's default entity names ("Sprite", "Camera") are not component
   names and did not change.
