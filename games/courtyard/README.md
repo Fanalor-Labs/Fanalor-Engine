@@ -51,8 +51,9 @@ What shows what:
   render texture the HUD shows; **the TV** is a `Camera2D` drawing a 2D
   scene (`src/tv.rs`) into a render texture on a 3D plane.
 - **Sounds**: a footstep each time a foot comes down in the walk or run
-  the character plays — a footfall event at each foot's lowest point in
-  the `Walk` and `Run` clips, kept in
+  the character plays — a footfall event at each foot's mid-stance in
+  the `Walk` and `Run` clips (none in the air: off the floor the
+  animation stands), kept in
   `models/character.gltf.import.ron`, whose sound the engine plays at the
   foot (no game code) — and the fountain's looping `AudioSource`.
 - **Networked** (`src/session.rs`, `src/authority.rs`): the server moves

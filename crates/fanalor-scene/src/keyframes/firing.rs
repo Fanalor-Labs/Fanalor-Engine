@@ -80,9 +80,9 @@ pub(super) fn of_clip(
 ///
 /// The leader is the heaviest clip *that has events*: Unreal's sync
 /// leader, the heaviest member, with a clip that says nothing — an idle —
-/// left out, so a slow walk mixed mostly with an idle still steps, quietly
-/// (its share is its weight, and `min_weight` still gates it). A tie goes
-/// to the first.
+/// left out, so a slow walk mixed mostly with an idle still steps. Its
+/// events weigh its own share (its weight over the set's total), so
+/// `min_weight` still gates them. A tie goes to the first.
 ///
 /// A clip that does not loop, in a set that does, fires through its one
 /// play forward, and holds silent after.
