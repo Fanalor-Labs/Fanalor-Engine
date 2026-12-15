@@ -53,6 +53,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 171 (0.5.1) | The courtyard on a phone ("The sample") | [The courtyard plays on a phone: its stick is its speed](171-the-courtyard-plays-on-a-phone-its-stick-is-its-speed.md) |
 | 172 (0.5.1) | Everything in 0.5.1, played together | [The 0.5.1 stages played together](172-the-0-5-1-stages-played-together.md) |
 | 173a (0.6) | The 0.4 aliases removed ("Naming", "The migration") | [The 0.4 names go; the options are one file](173a-the-0-4-names-go-and-the-options-are-one-file.md) |
+| 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -791,6 +792,12 @@ see *The 3D gizmo is the 2D one's screen-space handles, laid out in
 points and dragged in world space*. The surface material inspector's
 live lit preview is stage 137's — see *A mesh draws through a standard
 surface material*.
+**Built** (stage 181): the side world — a scene or prefab spawned into a
+`World` of its own, resolved through the app's stores and never run —
+drawn alone into a target framed by its bounds (a 3D shot, or a 2D view
+fitted to its batch) or merged into the 3D view's draw list at a tint,
+drawn as nothing in its pick: the "Side worlds" bullet — see *A world is
+drawn on its own, for previews and context*.
 
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
@@ -828,6 +835,13 @@ surface material*.
 - **A selected `Camera3D` shows its picture** in an inset of the view
   (Unity's camera preview); a surface material's inspector shows a live
   lit preview of it.
+- **Side worlds** (Godot's preview world, Unity's in-context stage): a
+  scene or prefab spawned into a `World` beside the app's, resolved
+  through the same stores, never ticked, stepped, heard or replicated.
+  Drawn alone, framed whole, for a thumbnail; or merged into the 3D view
+  at a tint — lit by the view's lights, shadowed with its world, never
+  picked or outlined — for the scene around a prefab edited in context.
+  Dropped, its entities go and the models only it named are let go.
 
 ## Animation, prefabs and replication over both transforms
 
