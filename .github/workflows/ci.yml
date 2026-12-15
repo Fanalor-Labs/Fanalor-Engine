@@ -184,59 +184,61 @@ jobs:
 
   # From 0.6.0 a 0.6.x patch keeps the API (stage 173b,
   # docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md): every pull
-  # request to main is compared with the newest v0.6.* tag by
-  # cargo-semver-checks, the engine's library crates only (the sample
-  # games are not API). Until 0.6.0 is tagged there is nothing to compare
-  # with and the job says so; a minor's pull request (0.7) expects it red
-  # and says so in its body (docs/RELEASE.md).
+  # request to main is compared, as a patch, with its own base, and a patch
+  # release also with the newest tag of its minor; .github/scripts/semver.sh
+  # says which and why, and leaves out the sample games and any crate the
+  # baseline lacks. Before the workspace's version reaches 0.6.0 nothing is
+  # compared. A pull request that breaks the API on purpose (the next
+  # minor's work) expects this red and says so (docs/RELEASE.md, "In CI").
   semver:
     name: API kept (cargo semver-checks)
     if: github.event_name == 'pull_request' && github.base_ref == 'main'
     runs-on: ubuntu-latest
     env:
-      # The tag's code is built by today's compiler, whose new warnings
-      # are not this pull request's to fix.
+      # A baseline's code is built by this compiler, whose new warnings are
+      # not this pull request's to fix.
       RUSTFLAGS: ""
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - name: The newest 0.6 tag
-        id: tag
+      - name: Whether the API is kept yet
+        id: kept
         run: |
           git fetch --tags --force --quiet
-          tag=$(git tag --list 'v0.6.*' --sort=-version:refname | head -n 1)
-          if [ -z "$tag" ]; then
-            echo "::notice::no v0.6.* tag yet: the API is checked from 0.6.0's tag on"
+          version=$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\(.*\)"/\1/p' Cargo.toml)
+          if [ "$(printf '%s\n' 0.6 "${version%.*}" | sort -V | head -n 1)" = 0.6 ]; then
+            echo "kept=true" >> "$GITHUB_OUTPUT"
           else
-            echo "baseline: $tag"
+            echo "::notice::version $version: the API is kept from 0.6.0 on, nothing is compared"
           fi
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@stable
-        if: steps.tag.outputs.tag != ''
+      # The toolchain and the tool are pinned together: cargo-semver-checks
+      # reads rustdoc's JSON, whose format moves with the compiler. 0.52.0
+      # was tried on 1.100.0 (decision 173b); bump both in one pull request,
+      # once the new pair has passed the decision's scratch trials.
+      - uses: dtolnay/rust-toolchain@master
+        if: steps.kept.outputs.kept == 'true'
+        with:
+          toolchain: "1.100.0"
       - uses: Swatinem/rust-cache@v2
-        if: steps.tag.outputs.tag != ''
+        if: steps.kept.outputs.kept == 'true'
         with:
           key: semver
       - name: ALSA and udev headers
-        if: steps.tag.outputs.tag != ''
+        if: steps.kept.outputs.kept == 'true'
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
       - uses: taiki-e/install-action@v2
-        if: steps.tag.outputs.tag != ''
+        if: steps.kept.outputs.kept == 'true'
         with:
           tool: cargo-semver-checks@0.52.0
-      # Crates with `publish = false` (xtask, the bench, the testkit) are
-      # skipped by the tool itself; the games are left out by name, each
-      # package named as its folder (d157). Always judged as a patch: the
-      # workspace's version moves only in a release PR, and before 1.0 the
-      # tool would let a "minor" break anything.
-      - name: Against the tag
-        if: steps.tag.outputs.tag != ''
-        run: |
-          games=$(for dir in games/*/; do printf -- '--exclude %s ' "$(basename "$dir")"; done)
-          # shellcheck disable=SC2086
-          cargo semver-checks --workspace $games --release-type patch \
-            --baseline-rev "${{ steps.tag.outputs.tag }}"
+      - name: Against the base, and a patch release against its tag
+        if: steps.kept.outputs.kept == 'true'
+        env:
+          # Through the environment, not the script's text: a branch name
+          # is the pull request author's to choose.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: .github/scripts/semver.sh "$BASE_SHA" "$HEAD_REF"
 
   check:
     # One name for both, though Windows skips clippy: required checks are
@@ -258,7 +260,7 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          components: clippy
+          components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
 
@@ -393,17 +395,22 @@ jobs:
           xvfb-run -a cargo test -p fanalor-editor --test gizmo3d -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test place3d -- --ignored
 
-      # A game made from the template builds natively, lints clean, and its
-      # library loads and plays as the editor loads it (its tests/plugin.rs);
-      # the --3d one walks its character where its camera looks (stage 159).
+      # A game made from the template builds natively, lints clean, is as
+      # rustfmt writes it, and its library loads and plays as the editor
+      # loads it (its tests/plugin.rs); the --3d one walks its character
+      # where its camera looks (stage 159). `new-game` rewraps what it
+      # wrote with `cargo fmt`, best effort, since a long name moves line
+      # breaks; the check is that it did (stage 173b).
       # Linux only, like the lints: the template is the same on both.
       - name: A generated game
         if: runner.os == 'Linux'
         run: |
           cargo xtask new-game ci-game
+          cargo fmt -p ci-game --check
           cargo test -p ci-game
           cargo clippy -p ci-game --all-targets -- -D warnings
           cargo xtask new-game ci-game-3d --3d
+          cargo fmt -p ci-game-3d --check
           cargo test -p ci-game-3d
           cargo clippy -p ci-game-3d --all-targets -- -D warnings
 
@@ -568,7 +575,8 @@ jobs:
       # `bench` profile (thin LTO, one codegen unit; stage 173b), which
       # lands in target/release; a base from before 173b has no such
       # profile and builds plain release, so the first run across it
-      # compares the two profiles and re-records the baseline once.
+      # compares the two profiles, not the code: that pull request states
+      # a waiver for what the profile alone moved (decision 173b).
       - name: Both suites, with the bench profile
         run: |
           mkdir -p bench-out
