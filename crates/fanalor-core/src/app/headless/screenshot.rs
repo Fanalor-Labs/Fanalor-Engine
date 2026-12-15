@@ -260,10 +260,10 @@ fn hud_draws<'a>(
     hud: &fanalor_scene::SpriteBatch,
     textures: &'a Textures,
     white: &'a fanalor_render::wgpu::BindGroup,
-) -> Vec<fanalor_render::MeshDraw<'a>> {
+) -> Vec<fanalor_render::MeshDraw2D<'a>> {
     hud.ranges
         .iter()
-        .map(|range| fanalor_render::MeshDraw {
+        .map(|range| fanalor_render::MeshDraw2D {
             texture: match range.texture {
                 Some(handle) => textures.bind_group(handle),
                 None => white,

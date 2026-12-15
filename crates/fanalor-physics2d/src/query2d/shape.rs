@@ -158,7 +158,7 @@ fn hit(
         });
     }
     // Overlapping where it starts — or touching and moving in. Overlapping,
-    // the overlap's own normal is the way out. Touching, the sweep's face is
+    // the overlap's own normal is the way out. Touching2D, the sweep's face is
     // the surface: the narrow phase's normal for a touch is whichever face it
     // took as reference, which on a corner need not be the one met.
     let overlap = manifold((shape, at), (collider, transform))

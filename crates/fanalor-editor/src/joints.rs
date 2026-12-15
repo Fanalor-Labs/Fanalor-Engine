@@ -5,7 +5,7 @@ use fanalor_core::UiFrame;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    hierarchy, Collider2D, Joint2D, JointKind, Name, RigidBody2D, SceneId, Transform2D,
+    hierarchy, Collider2D, Joint2D, JointKind2D, Name, RigidBody2D, SceneId, Transform2D,
 };
 
 use crate::editor::Editor;
@@ -112,7 +112,7 @@ fn hinge(world: &World, primary: Entity, other: Option<Entity>, on: bool) -> Joi
         b,
         anchor_a: Vec2::ZERO,
         anchor_b,
-        kind: JointKind::Revolute {
+        kind: JointKind2D::Revolute {
             reference_angle: at.rotation - angle_b,
             limit: None,
             motor: None,
@@ -139,7 +139,7 @@ pub(crate) fn spawn_pendulum(editor: &mut Editor, frame: &mut UiFrame<'_>) {
             bob,
             Joint2D {
                 anchor_b: pivot,
-                kind: JointKind::rod(1.2),
+                kind: JointKind2D::rod(1.2),
                 ..Joint2D::default()
             },
         );

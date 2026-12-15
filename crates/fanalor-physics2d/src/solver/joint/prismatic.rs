@@ -3,7 +3,7 @@
 //! limits along the line (Box2D's `b2SolvePrismaticJoint`).
 
 use fanalor_render::glam::Vec2;
-use fanalor_scene::JointKind;
+use fanalor_scene::JointKind2D;
 
 use super::line::Line;
 use super::{block, slide, JointConstraint, Side};
@@ -19,7 +19,7 @@ pub(super) fn solve(
     h: f32,
     use_bias: bool,
 ) {
-    let JointKind::Prismatic {
+    let JointKind2D::Prismatic {
         reference_angle,
         limit,
         motor,

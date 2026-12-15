@@ -157,7 +157,7 @@ impl PointLight {
 /// A frame's lighting: unlit without an ambient colour, lit by it and the
 /// lights with one, which the occluders shadow.
 #[derive(Debug, Clone, PartialEq)]
-pub struct Lighting {
+pub struct Lighting2D {
     /// The light everything gets, linear. `None` is unlit: the frame is the
     /// scene as drawn and no lighting pass runs.
     pub ambient: Option<[f32; 3]>,
@@ -177,7 +177,7 @@ pub struct Lighting {
     pub shadow_resolution: u32,
 }
 
-impl Default for Lighting {
+impl Default for Lighting2D {
     /// Unlit, with nothing in it.
     fn default() -> Self {
         Self {
@@ -191,7 +191,7 @@ impl Default for Lighting {
     }
 }
 
-impl Lighting {
+impl Lighting2D {
     /// Whether the frame is lit and some light in it has a height: when the
     /// scene's normals are read at all. (Drawing them is worth it only if
     /// some sprite also has a normal map; without one, every pixel faces the
@@ -256,10 +256,10 @@ mod tests {
 
     #[test]
     fn unlit_is_no_ambient_and_nonsense_ambient_is_black() {
-        assert_eq!(Lighting::default().ambient(), None);
-        let odd = Lighting {
+        assert_eq!(Lighting2D::default().ambient(), None);
+        let odd = Lighting2D {
             ambient: Some([f32::NAN, -1.0, 0.5]),
-            ..Lighting::default()
+            ..Lighting2D::default()
         };
         let c = odd.ambient().expect("lit");
         assert_eq!((c.r, c.g, c.b), (0.0, 0.0, 0.5));

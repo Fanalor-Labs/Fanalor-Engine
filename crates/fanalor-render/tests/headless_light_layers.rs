@@ -10,8 +10,8 @@ use fanalor_render::glam::Vec2;
 use fanalor_render::graph::{RenderGraph, TexturePool};
 use fanalor_render::light_layers::LAYER_FORMAT;
 use fanalor_render::{
-    pass, pipeline, texture, wgpu, Filter, GlobalLight, LayerPass, LightPass, Lighting, Mesh2D,
-    MeshDraw, PointLight, PostPass, PostSettings, RenderTarget, SceneDraw, Texture, Vertex2D,
+    pass, pipeline, texture, wgpu, Filter, GlobalLight, LayerPass, LightPass, Lighting2D, Mesh2D,
+    MeshDraw2D, PointLight, PostPass, PostSettings, RenderTarget, SceneDraw, Texture, Vertex2D,
     ALL_LIGHT_LAYERS,
 };
 use fanalor_testkit::{headless_device, read_texture, Rgba};
@@ -61,7 +61,7 @@ fn lit_by(lamp: Option<u32>, globals: Vec<GlobalLight>, left: u32) -> Option<Vec
     let sprites = pipeline::create_flat_color(&device, FORMAT, camera.layout(), &layout);
     let white = Texture::white(&device, &queue).create_bind_group(&device, &layout);
     let mesh = quads(&device, &queue);
-    let range = |indices, light_layers| MeshDraw {
+    let range = |indices, light_layers| MeshDraw2D {
         texture: &white,
         normal: None,
         light_layers,
@@ -96,7 +96,7 @@ fn lit_by(lamp: Option<u32>, globals: Vec<GlobalLight>, left: u32) -> Option<Vec
         &draws,
     );
 
-    let lighting = Lighting {
+    let lighting = Lighting2D {
         ambient: Some([0.25; 3]),
         lights: lamp
             .into_iter()
@@ -114,7 +114,7 @@ fn lit_by(lamp: Option<u32>, globals: Vec<GlobalLight>, left: u32) -> Option<Vec
             })
             .collect(),
         globals,
-        ..Lighting::default()
+        ..Lighting2D::default()
     };
     let lights = LightPass::new(&device, camera.layout(), &layout);
     let grade = PostPass::new(&device, &queue, FORMAT);
@@ -211,7 +211,7 @@ fn a_surface_on_no_layer_is_lit_by_nothing_even_a_lamp_of_every_layer() {
 
 #[test]
 fn the_uses_layers_flag_follows_what_the_lights_leave_out() {
-    let lit = |lights: Vec<u32>, globals: Vec<u32>| Lighting {
+    let lit = |lights: Vec<u32>, globals: Vec<u32>| Lighting2D {
         ambient: Some([0.25; 3]),
         lights: lights
             .into_iter()
@@ -236,7 +236,7 @@ fn the_uses_layers_flag_follows_what_the_lights_leave_out() {
                 layers,
             })
             .collect(),
-        ..Lighting::default()
+        ..Lighting2D::default()
     };
     assert!(!lit(vec![ALL_LIGHT_LAYERS], vec![ALL_LIGHT_LAYERS]).uses_layers());
     assert!(lit(vec![0b10], vec![]).uses_layers());

@@ -165,7 +165,7 @@ if let Some(steer) = tick.net.input::<Steer>(peer) {
 ```
 
 `rewound` answers the same `ray`, `cast`, `point` and `overlap_aabb` as
-`query`, with every lag-compensated collider where it was at the moment
+`query2d`, with every lag-compensated collider where it was at the moment
 the client says it was drawing — each input carries it — and everything
 else (walls, unmarked entities) where it is. Nothing in the world moves.
 A shot is rewound no further than the server measured that player's lag

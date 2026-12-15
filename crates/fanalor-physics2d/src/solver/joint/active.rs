@@ -10,19 +10,19 @@
 //! may now push with: a cap lowered at run time is felt from the next step.
 
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{JointImpulses, JointKind, RestSpring};
+use fanalor_scene::{JointImpulses2D, JointKind2D, RestSpring};
 
 /// `impulses` with every part of `kind` that is absent or does nothing
 /// zeroed, and every capped part within its cap over a sub-step `h` long.
-pub(super) fn active(kind: &JointKind, impulses: &JointImpulses, h: f32) -> JointImpulses {
+pub(super) fn active(kind: &JointKind2D, impulses: &JointImpulses2D, h: f32) -> JointImpulses2D {
     let i = impulses;
-    let mut kept = JointImpulses::default();
+    let mut kept = JointImpulses2D::default();
     let springs = |spring: Option<RestSpring>| spring.is_some_and(|s| s.hertz > 0.0);
     // A cap that is not a number holds nothing.
     let cap = |most: f32| (h * most.max(0.0)).max(0.0);
     let within = |impulse: f32, most: f32| impulse.clamp(-cap(most), cap(most));
     match *kind {
-        JointKind::Revolute {
+        JointKind2D::Revolute {
             limit,
             motor,
             spring,
@@ -39,11 +39,11 @@ pub(super) fn active(kind: &JointKind, impulses: &JointImpulses, h: f32) -> Join
                 (kept.lower, kept.upper) = (i.lower, i.upper);
             }
         }
-        JointKind::Weld { .. } => {
+        JointKind2D::Weld { .. } => {
             kept.linear = i.linear;
             kept.angular = i.angular;
         }
-        JointKind::Distance {
+        JointKind2D::Distance {
             min, max, spring, ..
         } => {
             if min < max {
@@ -55,7 +55,7 @@ pub(super) fn active(kind: &JointKind, impulses: &JointImpulses, h: f32) -> Join
                 kept.axial = i.axial;
             }
         }
-        JointKind::Wheel {
+        JointKind2D::Wheel {
             spring,
             limit,
             motor,
@@ -72,7 +72,7 @@ pub(super) fn active(kind: &JointKind, impulses: &JointImpulses, h: f32) -> Join
                 (kept.lower, kept.upper) = (i.lower, i.upper);
             }
         }
-        JointKind::Prismatic {
+        JointKind2D::Prismatic {
             limit,
             motor,
             spring,
@@ -90,7 +90,7 @@ pub(super) fn active(kind: &JointKind, impulses: &JointImpulses, h: f32) -> Join
                 (kept.lower, kept.upper) = (i.lower, i.upper);
             }
         }
-        JointKind::Mouse { max_force, .. } => {
+        JointKind2D::Mouse { max_force, .. } => {
             let most = cap(max_force);
             kept.linear = if i.linear.length() > most {
                 i.linear.normalize_or_zero() * most
@@ -102,7 +102,7 @@ pub(super) fn active(kind: &JointKind, impulses: &JointImpulses, h: f32) -> Join
     // Whatever is kept is a number: one that is not would spread to the
     // bodies on the next warm start.
     let finite = |v: f32| if v.is_finite() { v } else { 0.0 };
-    JointImpulses {
+    JointImpulses2D {
         linear: Vec2::new(finite(kept.linear.x), finite(kept.linear.y)),
         angular: finite(kept.angular),
         axial: finite(kept.axial),
@@ -119,8 +119,8 @@ mod tests {
     use super::*;
     use fanalor_scene::{Motor, TranslationLimit};
 
-    fn every(value: f32) -> JointImpulses {
-        JointImpulses {
+    fn every(value: f32) -> JointImpulses2D {
+        JointImpulses2D {
             linear: Vec2::splat(value),
             angular: value,
             axial: value,
@@ -134,7 +134,7 @@ mod tests {
 
     #[test]
     fn a_wheel_keeps_only_the_parts_it_has() {
-        let bare = JointKind::Wheel {
+        let bare = JointKind2D::Wheel {
             axis: Vec2::Y,
             spring: None,
             limit: None,
@@ -143,12 +143,12 @@ mod tests {
         let kept = active(&bare, &every(1.0), 0.01);
         assert_eq!(
             kept,
-            JointImpulses {
+            JointImpulses2D {
                 perp: 1.0,
-                ..JointImpulses::default()
+                ..JointImpulses2D::default()
             }
         );
-        let full = JointKind::Wheel {
+        let full = JointKind2D::Wheel {
             axis: Vec2::Y,
             spring: Some(RestSpring::default()),
             limit: Some(TranslationLimit::default()),
@@ -165,7 +165,7 @@ mod tests {
 
     #[test]
     fn a_spring_with_no_frequency_and_a_mouse_past_its_force_are_reset() {
-        let slack = JointKind::Revolute {
+        let slack = JointKind2D::Revolute {
             reference_angle: 0.0,
             limit: None,
             motor: None,
@@ -175,14 +175,14 @@ mod tests {
             }),
         };
         assert_eq!(active(&slack, &every(1.0), 0.01).spring, 0.0);
-        let mouse = JointKind::Mouse {
+        let mouse = JointKind2D::Mouse {
             max_force: 10.0,
             hertz: 5.0,
             damping_ratio: 0.7,
         };
         let kept = active(&mouse, &every(1.0), 0.01);
         assert!((kept.linear.length() - 0.1).abs() < 1e-6, "{}", kept.linear);
-        let broken = active(&JointKind::default(), &every(f32::NAN), 0.01);
-        assert_eq!(broken, JointImpulses::default());
+        let broken = active(&JointKind2D::default(), &every(f32::NAN), 0.01);
+        assert_eq!(broken, JointImpulses2D::default());
     }
 }

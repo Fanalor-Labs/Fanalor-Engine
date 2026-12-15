@@ -38,10 +38,10 @@ pub struct Overlaps {
 
 impl Overlaps {
     /// Every touching pair — overlapping, or solid and [`near`](Self::near)
-    /// — and whether it is a sensor pair, which is what [`Touching::update`]
+    /// — and whether it is a sensor pair, which is what [`Touching2D::update`]
     /// diffs into events.
     ///
-    /// [`Touching::update`]: crate::events::Touching::update
+    /// [`Touching2D::update`]: crate::events::Touching2D::update
     pub fn pairs(&self) -> impl Iterator<Item = (Entity, Entity, bool)> + '_ {
         self.contacts
             .iter()

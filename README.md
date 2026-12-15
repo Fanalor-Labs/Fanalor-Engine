@@ -258,8 +258,8 @@ stays the state — what the solver resolved this step — and never holds senso
 The world also answers questions without being touched:
 
 ```rust
-let hit = query::ray(tick.world, foot, Vec2::NEG_Y, 0.7, QueryFilter::new().excluding(player));
-let inside = query::overlap_aabb(tick.world, min, max, QueryFilter::new());
+let hit = query2d::ray(tick.world, foot, Vec2::NEG_Y, 0.7, QueryFilter::new().excluding(player));
+let inside = query2d::overlap_aabb(tick.world, min, max, QueryFilter::new());
 ```
 
 A ray reports the nearest hit — its point, its normal and its distance — and a

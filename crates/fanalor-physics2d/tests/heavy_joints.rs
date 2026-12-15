@@ -8,14 +8,14 @@ use common::*;
 use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::ImpulseCache;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Collider2D, Joint2D, JointKind, RigidBody2D, Transform2D};
+use fanalor_scene::{Collider2D, Joint2D, JointKind2D, RigidBody2D, Transform2D};
 
 /// Ten tonnes.
 const HEAVY: f32 = 10_000.0;
 
 /// A ten-tonne ball of radius 0.2 at the origin, `kind` on it at its centre,
 /// held to the world at `anchor_b`.
-fn heavy_ball(world: &mut World, anchor_b: Vec2, kind: JointKind) -> Entity {
+fn heavy_ball(world: &mut World, anchor_b: Vec2, kind: JointKind2D) -> Entity {
     let entity = world.spawn();
     world.insert(entity, Transform2D::default());
     world.insert(entity, Collider2D::Circle { radius: 0.2 });
@@ -38,7 +38,7 @@ fn a_mouse_joint_pulls_ten_tonnes_to_its_target() {
     let body = heavy_ball(
         &mut world,
         target,
-        JointKind::Mouse {
+        JointKind2D::Mouse {
             max_force: 1000.0 * HEAVY,
             hertz: 5.0,
             damping_ratio: 0.7,
@@ -53,7 +53,7 @@ fn a_mouse_joint_pulls_ten_tonnes_to_its_target() {
 #[test]
 fn a_pin_holds_ten_tonnes_through_its_centre() {
     let mut world = World::new();
-    let body = heavy_ball(&mut world, Vec2::ZERO, JointKind::default());
+    let body = heavy_ball(&mut world, Vec2::ZERO, JointKind2D::default());
     let mut cache = ImpulseCache::default();
     run(&mut world, &mut cache, G, 120);
     let at = translation(&world, body);
@@ -68,7 +68,7 @@ fn a_ten_tonne_slider_stays_on_its_line() {
     world.insert(
         body,
         Joint2D {
-            kind: JointKind::prismatic(Vec2::X),
+            kind: JointKind2D::prismatic(Vec2::X),
             ..Joint2D::default()
         },
     );

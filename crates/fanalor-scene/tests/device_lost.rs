@@ -15,7 +15,7 @@ use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 use fanalor_render::render3d::Mesh3D;
 use fanalor_render::{
-    wgpu, Filter, Layer, Lighting, LineBatch, MeshBuffers, MeshDraw, Occluder, PointLight,
+    wgpu, Filter, Layer, Lighting2D, LineBatch, MeshBuffers, MeshDraw2D, Occluder, PointLight,
     PostSettings, RenderTarget, Renderer, SceneDraw, Shadow, ALL_LIGHT_LAYERS,
 };
 use fanalor_scene::sprite::sheets::Sheets;
@@ -26,7 +26,7 @@ const FRAMES: usize = 100;
 
 /// A row of sprites, a shadowed lamp and a box in its light: every buffer
 /// a lit 2D frame makes — the batch, the lights, the shadow edges.
-fn scene() -> (World, Lighting) {
+fn scene() -> (World, Lighting2D) {
     let mut world = World::new();
     for i in 0..8 {
         let entity = world.spawn();
@@ -37,7 +37,7 @@ fn scene() -> (World, Lighting) {
         );
         world.insert(entity, Sprite2D::new([1.0, 0.5, 0.2, 1.0]));
     }
-    let lighting = Lighting {
+    let lighting = Lighting2D {
         ambient: Some([0.2; 3]),
         lights: vec![PointLight {
             position: Vec2::ZERO,
@@ -65,7 +65,7 @@ fn scene() -> (World, Lighting) {
             self_shadow: false,
             layers: ALL_LIGHT_LAYERS,
         }],
-        ..Lighting::default()
+        ..Lighting2D::default()
     };
     (world, lighting)
 }
@@ -107,7 +107,7 @@ fn a_hundred_frames_after_the_loss_panic_nothing_on_the_strict_device() {
                 .ranges
                 .iter()
                 .map(|range| {
-                    SceneDraw::Mesh(MeshDraw {
+                    SceneDraw::Mesh(MeshDraw2D {
                         texture: &white,
                         normal: None,
                         light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,

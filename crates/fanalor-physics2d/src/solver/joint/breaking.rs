@@ -7,7 +7,7 @@
 //! than a sub-step's spike.
 
 use fanalor_ecs::World;
-use fanalor_scene::{Joint2D, JointImpulses, JointKind};
+use fanalor_scene::{Joint2D, JointImpulses2D, JointKind2D};
 
 use super::JointConstraint;
 use crate::events::JointBroken2D;
@@ -15,15 +15,15 @@ use crate::events::JointBroken2D;
 /// The force and the torque the joint's impulses hold over a sub-step `h`
 /// long: every linear part at once, and every angular part (counter-clockwise
 /// on `a`) at once.
-pub fn load(kind: &JointKind, impulses: &JointImpulses, h: f32) -> (f32, f32) {
+pub fn load(kind: &JointKind2D, impulses: &JointImpulses2D, h: f32) -> (f32, f32) {
     let i = impulses;
     let (force, torque) = match kind {
-        JointKind::Revolute { .. } => (i.linear.length(), i.spring + i.motor + i.lower - i.upper),
-        JointKind::Weld { .. } => (i.linear.length(), i.angular),
-        JointKind::Mouse { .. } => (i.linear.length(), 0.0),
-        JointKind::Distance { .. } => ((i.axial + i.lower - i.upper).abs(), 0.0),
-        JointKind::Wheel { .. } => (i.perp.hypot(i.spring + i.lower - i.upper), i.motor),
-        JointKind::Prismatic { .. } => (
+        JointKind2D::Revolute { .. } => (i.linear.length(), i.spring + i.motor + i.lower - i.upper),
+        JointKind2D::Weld { .. } => (i.linear.length(), i.angular),
+        JointKind2D::Mouse { .. } => (i.linear.length(), 0.0),
+        JointKind2D::Distance { .. } => ((i.axial + i.lower - i.upper).abs(), 0.0),
+        JointKind2D::Wheel { .. } => (i.perp.hypot(i.spring + i.lower - i.upper), i.motor),
+        JointKind2D::Prismatic { .. } => (
             i.perp.hypot(i.spring + i.motor + i.lower - i.upper),
             i.angular,
         ),

@@ -14,7 +14,7 @@
 use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
 use fanalor_render::mesh::{self, Mesh2D, Vertex2D};
-use fanalor_render::pass::MeshDraw;
+use fanalor_render::pass::MeshDraw2D;
 use fanalor_render::texture::{self, Filter, Texture};
 use fanalor_render::{pass, pipeline, wgpu};
 use fanalor_testkit::{headless_device, read_texture, Rgba, CLEAR};
@@ -399,14 +399,14 @@ fn draw_mesh_batches_binds_a_different_texture_per_range() {
         &TWO_HALVES_INDICES,
     );
     let draws = [
-        MeshDraw {
+        MeshDraw2D {
             texture: &white,
             normal: None,
             light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,
             primitives: fanalor_render::Primitives::Triangles(0..6),
             material: None,
         },
-        MeshDraw {
+        MeshDraw2D {
             texture: &red,
             normal: None,
             light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,

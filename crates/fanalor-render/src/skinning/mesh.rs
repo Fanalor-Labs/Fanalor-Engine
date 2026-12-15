@@ -13,7 +13,7 @@ use super::{MAX_BONES, RIGID_SLOT};
 /// `#[repr(C)]`, the order `skinned.wgsl`'s `VertexInput` reads.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
-pub struct SkinVertex {
+pub struct SkinVertex2D {
     /// In the mesh's own space, as it was bound.
     pub position: [f32; 2],
     /// Texture coordinates, `(0, 0)` top-left.
@@ -25,7 +25,7 @@ pub struct SkinVertex {
     pub weights: [f32; 4],
 }
 
-impl SkinVertex {
+impl SkinVertex2D {
     /// Attribute layout matching `skinned.wgsl`'s `@location`s.
     pub const LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
         array_stride: size_of::<Self>() as wgpu::BufferAddress,
@@ -98,7 +98,7 @@ pub struct SkinnedMesh {
 }
 
 impl SkinnedMesh {
-    /// Uploads `vertices` (each [sanitized](SkinVertex::sanitized)) and
+    /// Uploads `vertices` (each [sanitized](SkinVertex2D::sanitized)) and
     /// `indices`, posed at rest with a white tint until
     /// [`set_pose`](Self::set_pose). `None` for nothing to draw, or an index
     /// past the last vertex.
@@ -106,7 +106,7 @@ impl SkinnedMesh {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         pipeline: &SkinPipeline,
-        vertices: &[SkinVertex],
+        vertices: &[SkinVertex2D],
         indices: &[u32],
     ) -> Option<Self> {
         let count = u32::try_from(vertices.len()).ok()?;
@@ -116,7 +116,7 @@ impl SkinnedMesh {
         {
             return None;
         }
-        let clean: Vec<SkinVertex> = vertices.iter().map(|v| v.sanitized()).collect();
+        let clean: Vec<SkinVertex2D> = vertices.iter().map(|v| v.sanitized()).collect();
         let vertices = crate::upload_buffer(
             device,
             queue,
@@ -202,7 +202,7 @@ mod tests {
 
     #[test]
     fn weights_are_made_safe_to_draw() {
-        let v = SkinVertex {
+        let v = SkinVertex2D {
             position: [0.0; 2],
             uv: [0.0; 2],
             bones: [1, 99, 0, 0],
@@ -214,7 +214,7 @@ mod tests {
             "an index past the bones is the mesh's own"
         );
         assert_eq!(v.weights, [0.75, 0.25, 0.0, 0.0]);
-        let none = SkinVertex {
+        let none = SkinVertex2D {
             weights: [0.0; 4],
             ..v
         }

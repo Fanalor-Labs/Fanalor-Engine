@@ -4,7 +4,7 @@
 use super::{Layer, Renderer};
 use crate::camera::screen_projection;
 use crate::mesh::{Mesh2D, Vertex2D};
-use crate::pass::{self, MeshDraw};
+use crate::pass::{self, MeshDraw2D};
 use crate::target::RenderTarget;
 
 /// One camera's finished picture, and the rectangle of the output it goes
@@ -93,10 +93,10 @@ impl Renderer {
                     .create_srgb_bind_group(device, &self.texture_layout)
             })
             .collect();
-        let draws: Vec<MeshDraw<'_>> = groups
+        let draws: Vec<MeshDraw2D<'_>> = groups
             .iter()
             .enumerate()
-            .map(|(i, group)| MeshDraw {
+            .map(|(i, group)| MeshDraw2D {
                 texture: group,
                 normal: None,
                 light_layers: crate::DEFAULT_LIGHT_LAYERS,

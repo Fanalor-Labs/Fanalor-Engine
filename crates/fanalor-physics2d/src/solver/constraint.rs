@@ -16,7 +16,7 @@ use crate::narrow::Contact2D;
 /// its own effective mass, its own accumulated impulses and its own warm-start
 /// identity.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
-pub struct ContactPoint {
+pub struct ContactPoint2D {
     /// The point relative to `a`'s centre, in world orientation at the moment
     /// the step began. The torque arm, and half of the separation tracking.
     pub anchor_a: Vec2,
@@ -73,7 +73,7 @@ pub struct ContactConstraint {
     pub restitution: f32,
     /// The spring this contact is solved with.
     pub softness: Softness,
-    points: [ContactPoint; 2],
+    points: [ContactPoint2D; 2],
     count: u8,
 }
 
@@ -84,17 +84,17 @@ impl ContactConstraint {
     }
 
     /// The contact points in use.
-    pub fn points(&self) -> &[ContactPoint] {
+    pub fn points(&self) -> &[ContactPoint2D] {
         &self.points[..self.count as usize]
     }
 
     /// The contact points in use, mutably.
-    pub fn points_mut(&mut self) -> &mut [ContactPoint] {
+    pub fn points_mut(&mut self) -> &mut [ContactPoint2D] {
         &mut self.points[..self.count as usize]
     }
 
     /// The cache key of one of its points.
-    pub fn key_of(&self, point: &ContactPoint) -> ContactKey {
+    pub fn key_of(&self, point: &ContactPoint2D) -> ContactKey {
         (self.key.0, self.key.1, point.id)
     }
 }
@@ -140,7 +140,7 @@ pub fn prepare(
             let normal = contact.normal();
             let tangent = Vec2::new(-normal.y, normal.x);
 
-            let mut points = [ContactPoint::default(); 2];
+            let mut points = [ContactPoint2D::default(); 2];
             let mut count = 0;
             for (slot, point) in points.iter_mut().zip(contact.points()) {
                 let anchor_a = point.point - centre_a;
@@ -158,7 +158,7 @@ pub fn prepare(
                 let velocity_b = body_b.velocity + perpendicular(body_b.angular_velocity, anchor_b);
                 let relative = velocity_a - velocity_b;
 
-                *slot = ContactPoint {
+                *slot = ContactPoint2D {
                     anchor_a,
                     anchor_b,
                     // The anchors' own offset along the normal is removed here

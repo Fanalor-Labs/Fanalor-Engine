@@ -18,7 +18,7 @@ pub mod weights;
 use fanalor_assets::{AssetPath, Handle, Textures};
 use fanalor_render::glam::Vec2;
 use fanalor_render::skinning::{MAX_BONES, RIGID_SLOT};
-use fanalor_render::{SkinVertex, Texture};
+use fanalor_render::{SkinVertex2D, Texture};
 use serde::{Deserialize, Serialize};
 
 /// The most bones that hold one vertex.
@@ -117,7 +117,7 @@ impl SkinnedSprite {
     /// [`MAX_BONES`] dropped; a vertex held by nothing given wholly to the
     /// mesh's own placement), and the triangles' indices. Empty when an
     /// index points past the vertices.
-    pub fn gpu_mesh(&self) -> (Vec<SkinVertex>, Vec<u32>) {
+    pub fn gpu_mesh(&self) -> (Vec<SkinVertex2D>, Vec<u32>) {
         let count = self.mesh.vertices.len() as u32;
         if self.mesh.triangles.iter().flatten().any(|&i| i >= count) {
             log::warn!("a skinned mesh's triangle points past its {count} vertices; not drawn");
@@ -141,7 +141,7 @@ impl SkinnedSprite {
                     bones[slot] = bone;
                     weights[slot] = weight;
                 }
-                SkinVertex {
+                SkinVertex2D {
                     position: point.position.to_array(),
                     uv: point.uv.to_array(),
                     bones,

@@ -5,7 +5,7 @@ use super::aspect_of;
 use crate::bloom::BloomPass;
 use crate::context::GpuContext;
 use crate::graph::{RenderGraph, Slot, TexturePool};
-use crate::lights::{LightPass, Lighting};
+use crate::lights::{LightPass, Lighting2D};
 use crate::post::{Exposed, Grade, PostPass, PostSettings};
 
 /// The passes the frame's graph is built from, and what lights it.
@@ -15,7 +15,7 @@ pub(super) struct Chain<'a> {
     pub grade: &'a PostPass,
     /// The world camera, which the lights are drawn through.
     pub camera: &'a wgpu::BindGroup,
-    pub lighting: &'a Lighting,
+    pub lighting: &'a Lighting2D,
     /// The scene's normals, when they were drawn this frame.
     pub normals: Option<&'a wgpu::TextureView>,
     /// The scene's light layers, when they were drawn this frame.

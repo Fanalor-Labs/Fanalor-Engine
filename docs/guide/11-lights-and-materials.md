@@ -8,7 +8,7 @@ cargo run -p fanalor-player -- assets/scenes/materials.ron   # plain, hit-flashe
 ```
 
 Everything here is a component or a field on one, edited in the inspector
-and saved in the scene. Lighting multiplies what was drawn; it does not
+and saved in the scene. Lighting2D multiplies what was drawn; it does not
 change the painter's order. This chapter is the 2D world's light; the 3D
 world's — suns, lamps, surface materials, shadows, skies, exposure — is
 in [chapter 13](13-3d.md).
@@ -16,7 +16,7 @@ in [chapter 13](13-3d.md).
 ## Lit or unlit
 
 A frame is lit when the camera it is seen through has an **ambient**
-colour: in the inspector, `Camera2D ▸ Lighting ▸ lit`, then pick the
+colour: in the inspector, `Camera2D ▸ Lighting2D ▸ lit`, then pick the
 ambient. Every pixel gets the ambient, and every light in view adds to it.
 Without one the frame is drawn as is and lights cost nothing, so a scene
 that never asked for lighting does not go dark when a light is added.
@@ -87,7 +87,7 @@ stays lit and its shadow starts behind it.
 "ShadowCaster2D": (shape: Collider, self_shadow: false),
 ```
 
-`Camera2D ▸ Lighting ▸ shadow texels` trades sharper shadow edges for memory.
+`Camera2D ▸ Lighting2D ▸ shadow texels` trades sharper shadow edges for memory.
 
 ## Light layers
 
@@ -197,5 +197,5 @@ Sprites sharing a material and its values still batch together; a run of
 sprites splits only where the material or its values change. Editing the
 `.wgsl` or the `.material.ron` reloads it. A shader that does not compile
 is logged once and its error shown in the inspector, and its sprites draw
-plainly until it does. Lighting still multiplies a material's colour;
+plainly until it does. Lighting2D still multiplies a material's colour;
 sprites in screen space (the HUD) draw plainly.

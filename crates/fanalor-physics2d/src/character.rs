@@ -1,7 +1,7 @@
 //! Moving a character: a velocity in, a move that stops at what it meets
 //! and slides along it.
 //!
-//! Godot's `move_and_slide`, on [`query::cast`]: cast the collider along
+//! Godot's `move_and_slide`, on [`query2d::cast`]: cast the collider along
 //! the motion, stop at the first surface, take the part of the
 //! motion that went into it off what is left — and off the velocity, so a
 //! fall ends on landing and a jump on a ceiling — and cast again, up to
@@ -37,7 +37,7 @@
 //! rolled back to the server's state — has its contact re-derived there
 //! by [`refresh_contact`], a move of nothing.
 //!
-//! [`query::cast`]: crate::query::cast
+//! [`query2d::cast`]: crate::query2d::cast
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
@@ -45,7 +45,7 @@ use fanalor_scene::{
     CharacterBody2D, CharacterContact2D, Collider2D, CollisionLayers, Transform2D,
 };
 
-use crate::query::{QueryFilter, ShapeHit2D};
+use crate::query2d::{QueryFilter, ShapeHit2D};
 
 mod carry;
 mod inflated;

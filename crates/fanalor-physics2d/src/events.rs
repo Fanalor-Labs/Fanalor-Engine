@@ -68,12 +68,12 @@ impl CollisionEvent2D {
 /// runs the collide already found in order — and one walk down both lists is
 /// the whole diff.
 #[derive(Debug, Default, Clone)]
-pub struct Touching {
+pub struct Touching2D {
     /// Sorted by pair, each pair once, with whether it is a sensor pair.
     pairs: Vec<((Entity, Entity), bool)>,
 }
 
-impl Touching {
+impl Touching2D {
     /// An empty set.
     pub fn new() -> Self {
         Self::default()
@@ -201,7 +201,7 @@ mod tests {
     #[test]
     fn a_new_pair_began() {
         let (a, b) = two();
-        let mut touching = Touching::new();
+        let mut touching = Touching2D::new();
 
         let events = touching.update([(a, b, false)]);
 
@@ -220,7 +220,7 @@ mod tests {
     #[test]
     fn a_pair_that_keeps_touching_says_nothing_more() {
         let (a, b) = two();
-        let mut touching = Touching::new();
+        let mut touching = Touching2D::new();
         touching.update([(a, b, false)]);
 
         assert!(touching.update([(a, b, false)]).is_empty());
@@ -231,7 +231,7 @@ mod tests {
     #[test]
     fn a_pair_that_stops_overlapping_ended() {
         let (a, b) = two();
-        let mut touching = Touching::new();
+        let mut touching = Touching2D::new();
         touching.update([(a, b, true)]);
 
         let events = touching.update([]);
@@ -252,7 +252,7 @@ mod tests {
     #[test]
     fn a_pair_reported_the_other_way_round_is_the_same_pair() {
         let (a, b) = two();
-        let mut touching = Touching::new();
+        let mut touching = Touching2D::new();
         touching.update([(a, b, false)]);
 
         assert!(touching.update([(b, a, false)]).is_empty());
@@ -262,7 +262,7 @@ mod tests {
     fn what_began_comes_before_what_ended() {
         let mut world = World::new();
         let (a, b, c) = (world.spawn(), world.spawn(), world.spawn());
-        let mut touching = Touching::new();
+        let mut touching = Touching2D::new();
         touching.update([(a, b, false)]);
 
         let events = touching.update([(b, c, false)]);
@@ -275,7 +275,7 @@ mod tests {
     #[test]
     fn clearing_ends_nothing() {
         let (a, b) = two();
-        let mut touching = Touching::new();
+        let mut touching = Touching2D::new();
         touching.update([(a, b, false)]);
 
         touching.clear();

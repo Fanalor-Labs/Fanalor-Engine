@@ -34,7 +34,7 @@ use global::GlobalInstance;
 pub use global::GlobalLight;
 use instance::LightInstance;
 pub use lighting::{
-    Cone, Lighting, PointLight, Shadow, ALL_LIGHT_LAYERS, DEFAULT_LIGHT_LAYERS,
+    Cone, Lighting2D, PointLight, Shadow, ALL_LIGHT_LAYERS, DEFAULT_LIGHT_LAYERS,
     DEFAULT_SHADOW_RESOLUTION, LIT_FORMAT, MAX_SHADOW_SOFTNESS,
 };
 pub use occluder::Occluder;

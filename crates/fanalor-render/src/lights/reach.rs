@@ -162,7 +162,7 @@ fn segments_meet(a: Vec2, b: Vec2, c: Vec2, d: Vec2) -> bool {
     {
         return true;
     }
-    // Touching, or along one line: an end of one lies on the other.
+    // Touching2D, or along one line: an end of one lies on the other.
     let on = |p: Vec2, q: Vec2, r: Vec2| distance_to_segment(r, p, q) <= 1e-6;
     on(c, d, a) || on(c, d, b) || on(a, b, c) || on(a, b, d)
 }

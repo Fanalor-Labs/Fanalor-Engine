@@ -12,7 +12,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::{ImpulseCache, PhysicsWorld2D};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    AngleLimit, Collider2D, Joint2D, JointKind, LinearMotor, Motor, RestSpring, RigidBody2D,
+    AngleLimit, Collider2D, Joint2D, JointKind2D, LinearMotor, Motor, RestSpring, RigidBody2D,
     SceneId, Spring, Transform2D, TranslationLimit,
 };
 
@@ -27,7 +27,7 @@ fn ball(world: &mut World, at: Vec2) -> Entity {
 }
 
 /// `kind` on `entity`, held to the world at `pivot`.
-fn to_world(world: &mut World, entity: Entity, pivot: Vec2, kind: JointKind) {
+fn to_world(world: &mut World, entity: Entity, pivot: Vec2, kind: JointKind2D) {
     world.insert(
         entity,
         Joint2D {
@@ -46,7 +46,7 @@ fn id(world: &World, entity: Entity) -> SceneId {
 fn a_rod_pendulum_swings_at_its_length() {
     let mut world = World::new();
     let bob = ball(&mut world, Vec2::new(1.0, 0.0));
-    to_world(&mut world, bob, Vec2::ZERO, JointKind::rod(1.0));
+    to_world(&mut world, bob, Vec2::ZERO, JointKind2D::rod(1.0));
     let mut cache = ImpulseCache::default();
     let mut lowest = f32::INFINITY;
     for _ in 0..240 {
@@ -97,7 +97,7 @@ fn a_rod_keeps_two_falling_bodies_apart() {
         a,
         Joint2D {
             b: Some(b_id),
-            kind: JointKind::rod(1.0),
+            kind: JointKind2D::rod(1.0),
             ..Joint2D::default()
         },
     );
@@ -111,7 +111,7 @@ fn a_rod_keeps_two_falling_bodies_apart() {
 fn a_rope_is_slack_until_it_is_taut() {
     let mut world = World::new();
     let bob = ball(&mut world, Vec2::new(0.0, -0.3));
-    to_world(&mut world, bob, Vec2::ZERO, JointKind::rope(1.0));
+    to_world(&mut world, bob, Vec2::ZERO, JointKind2D::rope(1.0));
     let mut cache = ImpulseCache::default();
     // Falling freely while slack: after a few frames it is where a free body
     // would be.
@@ -135,7 +135,7 @@ fn a_spring_stretches_under_its_load_and_settles() {
         &mut world,
         bob,
         Vec2::ZERO,
-        JointKind::Distance {
+        JointKind2D::Distance {
             length: 1.0,
             min: 1.0,
             max: 1.0,
@@ -167,7 +167,7 @@ fn a_weld_to_the_world_holds_a_body_in_place() {
         &mut world,
         plank,
         Vec2::new(1.0, 0.0),
-        JointKind::Weld {
+        JointKind2D::Weld {
             reference_angle: 0.0,
         },
     );
@@ -190,7 +190,7 @@ fn a_limit_stops_a_hinge_turning_past_it() {
         bob,
         Joint2D {
             anchor_a: Vec2::new(-1.0, 0.0),
-            kind: JointKind::Revolute {
+            kind: JointKind2D::Revolute {
                 reference_angle: 0.0,
                 limit: Some(AngleLimit {
                     lower: -0.5,
@@ -220,7 +220,7 @@ fn a_motor_turns_a_wheel_at_its_speed() {
         &mut world,
         wheel,
         Vec2::ZERO,
-        JointKind::Revolute {
+        JointKind2D::Revolute {
             reference_angle: 0.0,
             limit: None,
             motor: Some(Motor {
@@ -249,7 +249,7 @@ fn joined_bodies_pass_through_each_other_unless_asked_not_to() {
             Joint2D {
                 b: Some(b_id),
                 collide_connected: collide,
-                kind: JointKind::rope(5.0),
+                kind: JointKind2D::rope(5.0),
                 ..Joint2D::default()
             },
         );
@@ -282,7 +282,7 @@ fn a_hanging_pendulum_sleeps_and_a_motor_keeps_its_wheel_awake() {
         &mut world,
         wheel,
         Vec2::new(5.0, 0.0),
-        JointKind::Revolute {
+        JointKind2D::Revolute {
             reference_angle: 0.0,
             limit: None,
             motor: Some(Motor {
@@ -356,7 +356,7 @@ fn a_parked_car_on_a_slope_settles_on_its_suspension() {
             Joint2D {
                 b: Some(chassis_id),
                 anchor_b: Vec2::new(x, -0.6),
-                kind: JointKind::Wheel {
+                kind: JointKind2D::Wheel {
                     axis: Vec2::Y,
                     spring: Some(RestSpring {
                         hertz: 4.0,
@@ -422,7 +422,7 @@ fn a_wheel_motor_drives_a_car_along() {
             Joint2D {
                 b: Some(chassis_id),
                 anchor_b: Vec2::new(x, -0.6),
-                kind: JointKind::Wheel {
+                kind: JointKind2D::Wheel {
                     axis: Vec2::Y,
                     spring: Some(RestSpring::default()),
                     limit: None,
@@ -453,7 +453,7 @@ fn a_slider_is_driven_to_its_limit_and_stops_there() {
         &mut world,
         slider,
         Vec2::ZERO,
-        JointKind::Prismatic {
+        JointKind2D::Prismatic {
             axis: Vec2::X,
             reference_angle: 0.0,
             limit: Some(TranslationLimit {
@@ -481,7 +481,7 @@ fn a_slider_is_driven_to_its_limit_and_stops_there() {
     assert!((translation(&world, slider).x - 1.0).abs() < 0.02);
     // Driven back the other way, to the lower one.
     if let Some(Joint2D {
-        kind: JointKind::Prismatic { motor, .. },
+        kind: JointKind2D::Prismatic { motor, .. },
         ..
     }) = world.get_mut::<Joint2D>(slider)
     {
@@ -503,7 +503,7 @@ fn a_sprung_slider_rests_where_its_load_balances_the_spring() {
         &mut world,
         slider,
         Vec2::ZERO,
-        JointKind::Prismatic {
+        JointKind2D::Prismatic {
             axis: Vec2::Y,
             reference_angle: 0.0,
             limit: None,
@@ -527,7 +527,7 @@ fn a_mouse_joint_pulls_a_body_to_its_target() {
     let mut world = World::new();
     let body = ball(&mut world, Vec2::ZERO);
     let target = Vec2::new(2.0, 1.0);
-    to_world(&mut world, body, target, JointKind::mouse());
+    to_world(&mut world, body, target, JointKind2D::mouse());
     let mut cache = ImpulseCache::default();
     run(&mut world, &mut cache, G, 120);
     let at = translation(&world, body);
@@ -541,7 +541,7 @@ fn a_mouse_joint_pulls_a_body_to_its_target() {
         &mut world,
         heavy,
         Vec2::ZERO,
-        JointKind::Mouse {
+        JointKind2D::Mouse {
             max_force: 5.0,
             hertz: 5.0,
             damping_ratio: 0.7,
@@ -568,7 +568,7 @@ fn a_revolute_spring_turns_a_bar_back_to_rest() {
             &mut world,
             bar,
             Vec2::ZERO,
-            JointKind::Revolute {
+            JointKind2D::Revolute {
                 reference_angle: 0.0,
                 limit: None,
                 motor: None,
@@ -602,7 +602,7 @@ fn a_joint_breaks_once_past_its_force_and_despawning_after_is_fine() {
             bob,
             Joint2D {
                 anchor_b: pivot,
-                kind: JointKind::rod(1.0),
+                kind: JointKind2D::rod(1.0),
                 break_force: Some(25.0),
                 ..Joint2D::default()
             },
@@ -642,7 +642,7 @@ fn a_joint_to_a_body_despawned_between_steps_joins_nothing() {
         a,
         Joint2D {
             b: Some(b_id),
-            kind: JointKind::Wheel {
+            kind: JointKind2D::Wheel {
                 axis: Vec2::Y,
                 spring: Some(RestSpring::default()),
                 limit: None,
@@ -672,7 +672,7 @@ fn a_weld_breaks_past_its_torque() {
             Joint2D {
                 anchor_a: Vec2::new(-1.0, 0.0),
                 anchor_b: Vec2::ZERO,
-                kind: JointKind::Weld {
+                kind: JointKind2D::Weld {
                     reference_angle: 0.0,
                 },
                 break_torque: Some(limit),
