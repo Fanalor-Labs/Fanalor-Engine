@@ -508,12 +508,16 @@ jobs:
           echo "suite=$suite" >> "$GITHUB_OUTPUT"
           echo "sha=$base" >> "$GITHUB_OUTPUT"
       # One target directory: the dependencies build once, and each side's
-      # binary is copied out before the other's replaces it.
-      - name: Both suites, in release
+      # binary is copied out before the other's replaces it. Both with the
+      # `bench` profile (thin LTO, one codegen unit; stage 173b), which
+      # lands in target/release; a base from before 173b has no such
+      # profile and builds plain release, so the first run across it
+      # compares the two profiles and re-records the baseline once.
+      - name: Both suites, with the bench profile
         run: |
           mkdir -p bench-out
           if [ "${{ steps.base.outputs.suite }}" = yes ]; then
-            cargo build --release -p fanalor-bench --manifest-path ../base/Cargo.toml --target-dir target
+            cargo build --profile bench -p fanalor-bench --manifest-path ../base/Cargo.toml --target-dir target
             cp target/release/fanalor-bench bench-out/fanalor-bench-base
             # Workspace crates share their artifacts' names across the two
             # checkouts (paths relative to the workspace) and freshness is by
@@ -521,7 +525,7 @@ jobs:
             # base's binary, so the comparison is the base against itself.
             git ls-files -z | xargs -0 touch
           fi
-          cargo build --release -p fanalor-bench --target-dir target
+          cargo build --profile bench -p fanalor-bench --target-dir target
           cp target/release/fanalor-bench bench-out/fanalor-bench-head
       - name: Base and head, interleaved
         run: |

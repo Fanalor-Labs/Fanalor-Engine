@@ -84,7 +84,7 @@ pub fn compare(
     }
     if !head.machine.optimized {
         return Err(ReportError::Mismatch(
-            "the reports are of an unoptimized build; benchmark in release".to_owned(),
+            "the reports are of an unoptimized build; benchmark with --profile bench".to_owned(),
         ));
     }
     let mut rows: Vec<Row> = head
