@@ -21,6 +21,30 @@ impl Mesh {
             .extend([0, 1, 2, 0, 2, 3].map(|i: u16| first + i));
     }
 
+    /// An axis-aligned box from `min` to `max` of its eight corners alone,
+    /// shared by its faces: what a collision node's box needs.
+    pub fn block(&mut self, min: [f32; 3], max: [f32; 3]) {
+        let first = u16::try_from(self.positions.len()).expect("a small mesh");
+        for i in 0..8 {
+            let pick = |k: usize| if i & (1 << k) == 0 { min[k] } else { max[k] };
+            self.positions.push([pick(0), pick(1), pick(2)]);
+        }
+        // Corner i has x from bit 0, y from bit 1, z from bit 2; each face
+        // counter-clockwise from outside.
+        const FACES: [[u16; 4]; 6] = [
+            [1, 3, 7, 5],
+            [0, 4, 6, 2],
+            [2, 6, 7, 3],
+            [0, 1, 5, 4],
+            [4, 5, 7, 6],
+            [0, 2, 3, 1],
+        ];
+        for [a, b, c, d] in FACES {
+            self.indices
+                .extend([a, b, c, a, c, d].map(|i: u16| first + i));
+        }
+    }
+
     /// An axis-aligned box from `min` to `max`, all six faces.
     pub fn cuboid(&mut self, min: [f32; 3], max: [f32; 3]) {
         let [x0, y0, z0] = min;
@@ -163,5 +187,29 @@ pub fn node(
     let [x, y, z] = translation;
     builder.add_node_json(format!(
         r#"{{"name":"{name}","mesh":{mesh},"translation":[{x},{y},{z}]}}"#
+    ))
+}
+
+/// `shape`'s corners alone, as a mesh called `name` on a node of the same
+/// name at `translation`, turned `angle` radians about z: a node named
+/// for collision (`UBX_…`, `UCX_…`), never drawn, so it carries no
+/// normals and no material.
+pub fn collision_node(
+    builder: &mut GltfBuilder,
+    name: &str,
+    shape: &Mesh,
+    translation: [f32; 3],
+    angle: f32,
+) -> usize {
+    let positions = builder.add_positions(&shape.positions);
+    let indices = builder.add_indices(&shape.indices);
+    let mesh = builder.add_mesh(
+        name,
+        &[primitive(&[("POSITION", positions)], Some(indices), None)],
+    );
+    let [x, y, z] = translation;
+    let (sin, cos) = (angle / 2.0).sin_cos();
+    builder.add_node_json(format!(
+        r#"{{"name":"{name}","mesh":{mesh},"translation":[{x},{y},{z}],"rotation":[0,0,{sin},{cos}]}}"#
     ))
 }

@@ -16,7 +16,8 @@ pub(super) fn show(
     imported: bool,
 ) {
     if imported {
-        // Nothing edits a model's clip: no record, no history, no paste.
+        // Nothing edits a model's clip but its events: no record, no
+        // paste; its Undo is its events'.
         timeline.record = false;
     }
     ui.horizontal(|ui| {
@@ -44,7 +45,6 @@ pub(super) fn show(
         ui.separator();
         let handle = clips.load(path);
         let (can_undo, can_redo) = timeline.can_undo_redo(path, clips.get(handle));
-        let (can_undo, can_redo) = (can_undo && !imported, can_redo && !imported);
         if ui
             .add_enabled(can_undo, egui::Button::new("Undo"))
             .on_hover_text("the clip's own history: Ctrl+Z over the timeline, or anywhere while recording")

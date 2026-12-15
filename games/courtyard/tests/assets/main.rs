@@ -13,6 +13,7 @@
 //! here, and goes back into the generator.
 
 mod character;
+mod colliders;
 mod layout;
 mod level;
 mod mesh;

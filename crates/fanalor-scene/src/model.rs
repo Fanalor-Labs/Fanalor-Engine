@@ -12,11 +12,18 @@
 //! ([`SceneId::derived`](crate::SceneId::derived)), so they sort among
 //! their instance.
 //!
+//! A node may be named for collision (stage 174): Godot's suffixes
+//! (`-col`, `-convcol`, `-colonly`, `-convcolonly`) and Unreal's prefixes
+//! (`UCX_`, `UBX_`, `USP_`, `UCP_`) make its colliders, unless the import
+//! settings' `collision_names` is off.
+//!
 //! The model's import settings (`crate.glb.import.ron`,
 //! [`ModelImport`](fanalor_assets::ModelImport)) are read with it: saving
 //! them re-reads the model and re-syncs every instance, as a prefab's save
 //! does.
 
+mod collision_name;
+mod node_names;
 mod parts;
 pub mod record_path;
 mod records;
@@ -24,9 +31,10 @@ mod write_import;
 
 use fanalor_assets::AssetPath;
 
+pub(crate) use node_names::NodeNames;
 pub use parts::{insert_camera, insert_light, PHOTOMETRIC_K};
 pub use record_path::record_id;
-pub use records::{model_name, scene_file, IMPORT_NAME};
+pub use records::{colliders_from_names, model_name, scene_file, IMPORT_NAME};
 pub use write_import::write_import;
 
 /// Whether `path` is a model file a prefab can be read from: a `.gltf` or

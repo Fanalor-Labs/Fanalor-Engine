@@ -17,7 +17,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_physics2d::{CollisionEvent2D, Contact2D, JointBroken2D};
 use fanalor_physics3d::{CollisionEvent3D, JointBroken3D, PhysicsWorld3D};
 use fanalor_render::glam::{Vec2, Vec3};
-use fanalor_scene::{ComponentRegistry, Prefabs};
+use fanalor_scene::{ClipEventFired, ComponentRegistry, Prefabs};
 
 use crate::app::tick_audio::TickAudio;
 use crate::app::App;
@@ -86,6 +86,19 @@ pub struct Tick<'a> {
     /// `break_torque`, handed out as [`Tick::events`] are. The `Joint3D` is
     /// already gone from the entity.
     pub broken_joints_3d: &'a [JointBroken3D],
+    /// The events the last frame's clips fired as their clocks passed them
+    /// ([`ClipEvent`](fanalor_scene::ClipEvent)): a footfall, a hit.
+    ///
+    /// Clips advance after the tick, so the per-frame hook reads what the
+    /// frame before it fired, each event exactly once; the fixed hook is
+    /// handed none. Wherever clips advance — a server too: a game that wants
+    /// an event on one side only checks [`net`](Self::net). Their sounds
+    /// are already playing, at their targets.
+    ///
+    /// An event's `player` may be gone by now — despawned since its clip
+    /// fired (a scene change, a replicated removal) or earlier in this
+    /// tick — so look it up (`world.get`) rather than assume it is there.
+    pub clip_events: &'a [ClipEventFired],
     /// The sound, for the one-shot a tick is usually reacting with.
     ///
     /// A field like the rest, but not a bare `&mut Audio`: playing takes a
@@ -178,23 +191,28 @@ impl App {
                 &'h [JointBroken2D],
                 &'h [CollisionEvent3D],
                 &'h [JointBroken3D],
+                &'h [ClipEventFired],
             );
-            let (events, broken_joints, events_3d, broken_joints_3d): Handed<'_> = match turn {
-                Turn::Frame => (
-                    &self.pending_physics.collisions,
-                    &self.pending_physics.broken,
-                    &self.pending_physics.collisions_3d,
-                    &self.pending_physics.broken_3d,
-                ),
-                // The step before this one's: the step this tick precedes has
-                // not run, so there is nothing newer to hand it.
-                Turn::Fixed => (
-                    self.physics_world.events(),
-                    self.physics_world.broken_joints(),
-                    self.physics_world_3d.events(),
-                    self.physics_world_3d.broken_joints(),
-                ),
-            };
+            let (events, broken_joints, events_3d, broken_joints_3d, clip_events): Handed<'_> =
+                match turn {
+                    Turn::Frame => (
+                        &self.pending_physics.collisions,
+                        &self.pending_physics.broken,
+                        &self.pending_physics.collisions_3d,
+                        &self.pending_physics.broken_3d,
+                        &self.clip_events.fired.events,
+                    ),
+                    // The step before this one's: the step this tick precedes
+                    // has not run, so there is nothing newer to hand it. Clip
+                    // events are the per-frame hook's alone.
+                    Turn::Fixed => (
+                        self.physics_world.events(),
+                        self.physics_world.broken_joints(),
+                        self.physics_world_3d.events(),
+                        self.physics_world_3d.broken_joints(),
+                        &[],
+                    ),
+                };
             let mut tick = Tick {
                 world: &mut self.world,
                 input: &self.input,
@@ -217,6 +235,7 @@ impl App {
                 events_3d,
                 broken_joints,
                 broken_joints_3d,
+                clip_events,
                 audio: TickAudio::new(
                     &mut self.audio,
                     self.clips.as_ref(),

@@ -4,6 +4,7 @@
 
 use std::ops::Range;
 
+use gltf::accessor::{DataType, Dimensions};
 use gltf::mesh::Mode;
 use gltf::Semantic;
 
@@ -48,6 +49,7 @@ pub(super) fn of(document: &gltf::Document, limits: &Limits) -> Result<Outline, 
                 .map(|p| PrimitiveOutline {
                     index: p.index(),
                     material: p.material().index(),
+                    bounds: p.get(&Semantic::Positions).and_then(|a| bounds(&a)),
                 })
                 .collect(),
         })
@@ -69,6 +71,51 @@ pub(super) fn of(document: &gltf::Document, limits: &Limits) -> Result<Outline, 
             .map(|a| a.name().map(str::to_owned))
             .collect(),
     })
+}
+
+/// The box a `POSITION` accessor declares, as the floats a whole read
+/// turns its elements into: an integer
+/// one's `min` and `max` are in its own units, so a normalized one's are
+/// scaled as its elements are. `None` unless both are three finite numbers
+/// with the least no greater than the greatest.
+fn bounds(accessor: &gltf::Accessor<'_>) -> Option<[[f32; 3]; 2]> {
+    if accessor.dimensions() != Dimensions::Vec3 {
+        return None;
+    }
+    let (kind, normalized) = (accessor.data_type(), accessor.normalized());
+    let corner = |value: Option<gltf::json::Value>| -> Option<[f32; 3]> {
+        let value = value?;
+        let numbers = value.as_array()?;
+        if numbers.len() != 3 {
+            return None;
+        }
+        let mut corner = [0.0; 3];
+        for (slot, number) in corner.iter_mut().zip(numbers) {
+            *slot = as_float(number.as_f64()?, kind, normalized);
+            if !slot.is_finite() {
+                return None;
+            }
+        }
+        Some(corner)
+    };
+    let (min, max) = (corner(accessor.min())?, corner(accessor.max())?);
+    (0..3).all(|k| min[k] <= max[k]).then_some([min, max])
+}
+
+/// A component's declared value as the float its element is read as.
+fn as_float(value: f64, kind: DataType, normalized: bool) -> f32 {
+    if !normalized {
+        return value as f32;
+    }
+    let scaled = match kind {
+        DataType::F32 => value,
+        DataType::U8 => value / f64::from(u8::MAX),
+        DataType::U16 => value / f64::from(u16::MAX),
+        DataType::U32 => value / f64::from(u32::MAX),
+        DataType::I8 => (value / f64::from(i8::MAX)).max(-1.0),
+        DataType::I16 => (value / f64::from(i16::MAX)).max(-1.0),
+    };
+    scaled as f32
 }
 
 /// The bytes needed to read a GLB header and its JSON chunk's header.

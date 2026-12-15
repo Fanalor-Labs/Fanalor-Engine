@@ -169,6 +169,7 @@ fn the_shipped_clip_reads_whole() {
     assert_eq!(clip.duration(), 1.5);
 }
 
+mod events;
 mod fade;
 mod layers;
 mod lights3d;
