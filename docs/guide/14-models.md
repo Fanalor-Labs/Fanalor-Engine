@@ -353,6 +353,54 @@ still draws, casts its shadow and is picked as it is drawn.
 `scenes/skinned3d.ron` places `models/walker.gltf`, a leg of two joints
 whose walk bends the knee a quarter turn.
 
+## Reaching and looking
+
+A clip moves a character as it was made to; **inverse kinematics** bends
+it to the world it is in — a foot onto the step under it, a hand onto a
+rail, a head towards whoever walks up. Two components, each on the joint
+the bend ends at:
+
+- **`TwoBoneIk3D`** on a limb's tip (a foot, a hand): its parent (the
+  knee, the elbow) and grandparent (the hip, the shoulder) turn so the tip
+  reaches `target`, the middle joint pointing towards `pole` — put a pole
+  ahead of a knee or behind an elbow; with none, the limb keeps the plane
+  it bends in. **align tip** gives the tip the target's rotation too.
+- **`LookAt3D`** on a joint (a head, a spine): turns it so its `forward`
+  — in the joint's own space: −Z by default, **+Z for a glTF character's
+  face** — points at `target`, at most `limit_degrees` from where the clip
+  points it.
+
+Targets and poles are paths of names from an ancestor `root` parents up
+from the joint, as a skin's joints are, so every copy of a prefab
+reaches for its own: a target beside the character's model and a `root`
+that climbs to the model. **weight** mixes the clip's pose (0) with the
+solved one (1); a game fades it in and out. IK runs once a frame while
+the game plays — after the clips, the physics and the game's
+`late_update`, before the camera — and not while you edit. Select the
+joint and the 3D view draws the limb, its target and its pole; when a
+limb cannot be solved, its inspector says why (no target under that
+path, a tip with no grandparent, …).
+
+```ron
+"TwoBoneIk3D": (target: "FootTargetL", pole: Some("KneePoleL"), root: 6),
+"LookAt3D": (target: "LookTarget", root: 5, forward: (0.0, 0.0, 1.0), limit_degrees: 60.0),
+```
+
+A game places the targets in **`Game::late_update`**, which runs once the
+clips have posed the body (in `update` the clips have not run yet, and
+would overwrite a moved hip):
+
+```rust
+fn late_update(&mut self, tick: &mut Tick<'_>) {
+    // A ray down from each foot; the target on what it meets.
+}
+```
+
+The courtyard's players stand on the tower's flights this way
+(`games/courtyard/src/feet.rs`: the hips lowered by the lower foot's
+drop, each leg aimed at the ground under its foot) and turn their heads
+to each other within 4 m (`src/gaze.rs`).
+
 ## Changing a model
 
 Save the file again and every part follows: the meshes, materials and
@@ -380,7 +428,9 @@ loaded again.
   Save of import settings.
 - More than four joints a vertex; a skin's inverse binds shared by its
   instances rather than stored in each; picking a bone in the 3D view
-  (pick its entity in the hierarchy); 3D inverse kinematics.
+  (pick its entity in the hierarchy).
+- IK chains longer than two bones (FABRIK, CCD), a foot turned to the
+  ground's slope, joint limits, and IK while editing.
 - An animation's morph target weights; a cubic curve kept with its
   tangents rather than cut into keys; `KHR_animation_pointer` (a file
   holding one is refused).

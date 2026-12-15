@@ -407,6 +407,7 @@ its line here, in order.
 - [The 0.4 names go; the options are one file (stage 173a)](decisions/173a-the-0-4-names-go-and-the-options-are-one-file.md)
 - [A model's collision meshes are named `-col` and `UCX_`; the courtyard's level collides by them (stage 174)](decisions/174-a-models-collision-meshes-are-named-col-and-ucx.md)
 - [A clip fires named events as its clock passes them: once a crossing at any frame rate, at its weight in a blend, a footstep's sound built in (stage 175)](decisions/175-a-clip-fires-named-events-as-its-clock-passes-them.md)
+- [A 3D limb reaches by two bones and a pole; a joint looks within a cone; the courtyard's feet stand on its flights (stage 176)](decisions/176-a-3d-limb-reaches-by-two-bones-and-a-pole.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)
