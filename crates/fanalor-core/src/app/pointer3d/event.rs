@@ -19,8 +19,24 @@ pub enum PointerId {
 /// A finger is a left button: it enters on touch and exits on lift, and a
 /// tap is a left click.
 ///
+/// Marked `#[non_exhaustive]`: drags and the wheel over a pickable may
+/// come in a patch, so a `match` outside this crate keeps a `_` arm. One
+/// naming every variant does not compile (stage 173b,
+/// docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::PointerEventKind as K;
+///
+/// fn every(kind: K) -> u8 {
+///     match kind {
+///         K::Enter | K::Exit | K::Press(_) | K::Release(_) | K::Click(_) => 0,
+///     }
+/// }
+/// ```
+///
 /// [`Pickable`]: fanalor_scene::Pickable
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum PointerEventKind {
     /// The pointer came over it: the mouse moved onto it, a finger went
     /// down on it or slid onto it.
@@ -49,8 +65,29 @@ pub enum PointerEventKind {
 /// `entity`. An [`Exit`](PointerEventKind::Exit) repeats where the pointer
 /// last met it.
 ///
+/// A frame's output a patch may grow, so `#[non_exhaustive]`: the engine
+/// makes it, a game reads it. A literal of it does not compile outside
+/// this crate (stage 173b):
+///
+/// ```compile_fail
+/// use fanalor_core::{PointerEvent3D, PointerEventKind, PointerId};
+/// use fanalor_render::glam::Vec3;
+///
+/// let entity = fanalor_ecs::World::new().spawn();
+/// let _ = PointerEvent3D {
+///     pointer: PointerId::Mouse,
+///     kind: PointerEventKind::Enter,
+///     entity,
+///     body: entity,
+///     point: Vec3::ZERO,
+///     normal: Vec3::Z,
+///     distance: 0.0,
+/// };
+/// ```
+///
 /// [`Pickable`]: fanalor_scene::Pickable
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct PointerEvent3D {
     /// The pointer it came from.
     pub pointer: PointerId,

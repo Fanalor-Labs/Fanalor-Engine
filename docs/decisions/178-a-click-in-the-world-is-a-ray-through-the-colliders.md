@@ -73,6 +73,12 @@ bodies).
   `tick.pointer_3d.hovered()` lists every pointer over a pickable,
   `hovered_by(pointer)` and `is_hovered(entity)` ask. `Headless` has
   `pointer_events_3d()` and `pointer_3d()` for tests.
+- **173b's policy**: `PointerEvent3D` (a frame's output a patch may
+  grow) and `PointerEventKind` (drags and the wheel may come) are
+  `#[non_exhaustive]`, each pinned by a `compile_fail` doctest; games
+  read them and never build them. `PointerId` stays exhaustive — a mouse
+  or a finger is the whole of what winit reports as a pointer here — and
+  `Pointer3D` has private fields.
 - **Gone things**: a hovered pickable despawned or unmarked is exited the
   next frame, named once more from where the pointer last met it, and
   never again; a held press on it is dropped. A pointer that is gone (the

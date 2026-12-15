@@ -13,7 +13,9 @@
   (`hovered`, `hovered_by`, `is_hovered`) and sets the rays' filter and
   reach (every layer, solids, 1000 m by default). None while paused or
   editing; a `Pickable` on a 2D entity warns once. `Headless` has
-  `pointer_events_3d` and `pointer_3d`.
+  `pointer_events_3d` and `pointer_3d`. `PointerEvent3D` and
+  `PointerEventKind` are `#[non_exhaustive]`: a `match` on the kind keeps
+  a `_` arm.
 - **The courtyard's TV** is switched on and off by a click or a tap.
 - **Benchmark** `pick3d/1000-colliders`.
 
