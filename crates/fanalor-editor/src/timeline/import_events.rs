@@ -1,7 +1,8 @@
 //! A model's clip's events, written to the model's import settings: the
 //! clip itself is its exporter's, its events are the game's (Unity keeps
-//! an imported clip's events in its import settings too). The write is not
-//! an undo entry, as a save of the import settings is not (144).
+//! an imported clip's events in its import settings too). The Timeline's
+//! undo of them writes the file again; the inspector's import section
+//! never writes over them (`panels::inspector::model_import`).
 
 use fanalor_assets::{AssetPath, ClipEvent, ModelImport};
 use fanalor_scene::AnimationClips;
@@ -39,18 +40,18 @@ pub(crate) fn write(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use fanalor_testkit::gltf::GltfBuilder;
 
-    const MODEL: &str = "hero.gltf";
+    pub(crate) const MODEL: &str = "hero.gltf";
 
     fn path(raw: &str) -> AssetPath {
         AssetPath::new(raw).expect("a valid path")
     }
 
     /// A model with one node and one animation, `Walk`, moving it.
-    fn model(root: &std::path::Path) {
+    pub(crate) fn model(root: &std::path::Path) {
         let mut b = GltfBuilder::new();
         b.add_node_json(r#"{"name":"Body"}"#);
         let times = b.add_scalars(&[0.0, 1.0]);
@@ -109,5 +110,46 @@ mod tests {
             std::fs::read_to_string(&file).expect("read"),
             "(scale: oops"
         );
+    }
+
+    #[test]
+    fn a_model_s_clip_s_event_edit_is_undone_into_its_import_settings() {
+        use crate::timeline::Timeline;
+        use crate::undo::shortcut::UndoAction;
+        let root = fanalor_testkit::scratch_root();
+        model(&root);
+        let mut clips = AnimationClips::new(root.to_path_buf());
+        let walk = path(&format!("{MODEL}#Animation/Walk"));
+        let handle = clips.load(&walk);
+        let mut timeline = Timeline::default();
+        timeline.open(&walk);
+        timeline.settle_events(&walk, &clips.get(handle).events, true);
+
+        // As the panel does: the edit into the store, settled, written.
+        clips.get_mut(handle).events = vec![ClipEvent::new(0.5, "footfall")];
+        timeline.settle_events(&walk, &clips.get(handle).events, true);
+        timeline.events_due.insert(walk.clone());
+        timeline.write_due_events(&mut clips);
+        let events = |root: &std::path::Path| {
+            ModelImport::read(root, &path(MODEL))
+                .expect("reads")
+                .events
+                .get("Walk")
+                .map_or(0, Vec::len)
+        };
+        assert_eq!(events(&root), 1);
+        assert_eq!(
+            timeline.can_undo_redo(&walk, clips.get(handle)),
+            (true, false)
+        );
+
+        assert!(timeline.undo_redo(UndoAction::Undo, &mut clips));
+        assert!(clips.get(handle).events.is_empty());
+        timeline.write_due_events(&mut clips);
+        assert_eq!(events(&root), 0, "the undo is written");
+        assert!(timeline.undo_redo(UndoAction::Redo, &mut clips));
+        timeline.write_due_events(&mut clips);
+        assert_eq!(events(&root), 1, "and the redo");
+        assert!(!timeline.undo_redo(UndoAction::Redo, &mut clips));
     }
 }

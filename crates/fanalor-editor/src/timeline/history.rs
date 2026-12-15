@@ -1,4 +1,5 @@
-//! A clip's own undo history: snapshots of the clip, one per gesture.
+//! A clip's own undo history: snapshots of the clip — or, for a model's
+//! clip, of its events, the one part of it edited here — one per gesture.
 
 use fanalor_scene::AnimationClip;
 
@@ -20,17 +21,20 @@ const HISTORY: usize = 200;
 /// every frame; [`settle`](Self::settle) records one entry once nothing is
 /// held and nothing is being typed. A Revert, or a reload from disk, is an
 /// edit like any other, so it can be undone too.
+///
+/// `T` is what is snapshot: the whole clip, or a model's clip's events
+/// (`Vec<ClipEvent>`), whose undo writes them back to the import settings.
 #[derive(Debug, Clone)]
-pub(crate) struct ClipHistory {
+pub(crate) struct ClipHistory<T = AnimationClip> {
     /// The clip as the history last recorded it: an edit is what differs.
-    committed: AnimationClip,
-    undo: Vec<AnimationClip>,
-    redo: Vec<AnimationClip>,
+    committed: T,
+    undo: Vec<T>,
+    redo: Vec<T>,
 }
 
-impl ClipHistory {
+impl<T: Clone + PartialEq> ClipHistory<T> {
     /// A history starting from `clip` as it is.
-    pub fn new(clip: &AnimationClip) -> Self {
+    pub fn new(clip: &T) -> Self {
         Self {
             committed: clip.clone(),
             undo: Vec::new(),
@@ -41,7 +45,7 @@ impl ClipHistory {
     /// Records whatever changed in `clip` since the last entry as one
     /// entry, if `settled` — nothing held, nothing being typed. Answers
     /// whether it recorded one.
-    pub fn settle(&mut self, clip: &AnimationClip, settled: bool) -> bool {
+    pub fn settle(&mut self, clip: &T, settled: bool) -> bool {
         if !settled || *clip == self.committed {
             return false;
         }
@@ -55,7 +59,7 @@ impl ClipHistory {
     }
 
     /// Takes back the last edit of `clip`. Answers whether there was one.
-    pub fn undo(&mut self, clip: &mut AnimationClip) -> bool {
+    pub fn undo(&mut self, clip: &mut T) -> bool {
         self.settle(clip, true);
         let Some(before) = self.undo.pop() else {
             return false;
@@ -66,7 +70,7 @@ impl ClipHistory {
     }
 
     /// Puts back the last edit undone. Answers whether there was one.
-    pub fn redo(&mut self, clip: &mut AnimationClip) -> bool {
+    pub fn redo(&mut self, clip: &mut T) -> bool {
         self.settle(clip, true);
         let Some(after) = self.redo.pop() else {
             return false;
@@ -77,7 +81,7 @@ impl ClipHistory {
     }
 
     /// Whether there is an edit of `clip` to undo.
-    pub fn can_undo(&self, clip: &AnimationClip) -> bool {
+    pub fn can_undo(&self, clip: &T) -> bool {
         !self.undo.is_empty() || *clip != self.committed
     }
 
