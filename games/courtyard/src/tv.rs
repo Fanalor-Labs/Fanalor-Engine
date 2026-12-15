@@ -1,15 +1,36 @@
 //! The TV's 2D mini-game: a ball bouncing across a court between two
 //! paddles that chase it, playing itself. Plain 2D entities, drawn by the
 //! TV's `Camera2D` into the render texture the screen in the yard shows.
+//! A click or a tap on the TV switches it on and off, on this screen only.
 
+use fanalor_core::{MouseButton, PointerEvent3D, PointerEventKind};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::Transform2D;
+use fanalor_scene::{Name, Transform2D};
 
 use crate::{TvBall, TvPaddle};
 
 /// How far in from the court's side edges a paddle stands.
 const PADDLE_INSET: f32 = 0.4;
+
+/// The TV's collider in the level's model (`UBX_TV_01`), marked
+/// `Pickable` in the scene: what a click switches.
+pub const COLLIDER: &str = "TV_01";
+
+/// Whether this frame's pointer `events` switch the TV: a left click or a
+/// tap on its collider — two in one frame switch it back.
+pub fn switched(world: &World, events: &[PointerEvent3D]) -> bool {
+    let clicks = events
+        .iter()
+        .filter(|e| e.kind == PointerEventKind::Click(MouseButton::Left))
+        .filter(|e| {
+            world
+                .get::<Name>(e.entity)
+                .is_some_and(|n| n.as_str() == COLLIDER)
+        })
+        .count();
+    clicks % 2 == 1
+}
 
 /// Moves every ball by its velocity for `delta` seconds, bouncing it off
 /// its court's edges, then every paddle up or down towards the ball

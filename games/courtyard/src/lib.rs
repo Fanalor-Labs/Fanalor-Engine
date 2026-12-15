@@ -106,6 +106,8 @@ pub struct Courtyard {
     held: u16,
     screen: lobby::Screen,
     bot: lobby::Bot,
+    /// The TV was clicked off: its game stands still until clicked again.
+    tv_off: bool,
 }
 
 impl Courtyard {
@@ -193,7 +195,11 @@ impl Game for Courtyard {
         if decides(tick) {
             gems::spin(tick.world, tick.delta);
         }
-        tv::play(tick.world, tick.delta);
+        // On this screen alone: what one player's TV shows is theirs.
+        self.tv_off ^= tv::switched(tick.world, tick.pointer_events_3d);
+        if !self.tv_off {
+            tv::play(tick.world, tick.delta);
+        }
         show_players(tick.world, tick.delta);
         let mine = player(tick);
         if let Some(mine) = mine {
