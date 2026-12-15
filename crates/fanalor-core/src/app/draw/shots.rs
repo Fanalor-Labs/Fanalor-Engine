@@ -96,6 +96,7 @@ impl ShotDraw<'_> {
                         world3d.draw(
                             self.renderer,
                             super::world3d::Sources3D {
+                                merged: &[],
                                 world: self.world,
                                 textures: self.textures,
                                 atlases: self.atlases,

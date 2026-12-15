@@ -19,7 +19,8 @@ pub(super) mod world3d;
 
 pub use world3d::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 
-use parts::{clock_seconds, lighting, mesh_draws, prepare_text, ui_batch};
+use parts::clock_seconds;
+pub(in crate::app) use parts::{lighting, mesh_draws, prepare_text, ui_batch};
 
 impl App {
     /// Scene to an offscreen target, then the UI over the top of the window.
@@ -27,8 +28,11 @@ impl App {
         let _draw = fanalor_profile::scope("draw");
         self.step_gpu_particles();
         self.update_skinned_meshes();
+        // The models only the side worlds last frame's layout dropped named.
+        self.release_dropped_side_worlds();
         self.resolve_materials();
         self.resolve_text_icons();
+        self.resolve_side_worlds();
         let (
             Some(renderer),
             Some(window),
@@ -151,8 +155,10 @@ impl App {
         renderer.camera = editor_camera;
         if let Some(asked) = &view_3d {
             self.world3d.prepare(renderer, &root);
+            let merged = self.side_worlds.merged(&asked.merged);
             let sources = world3d::Sources3D {
                 world: &self.world,
+                merged: &merged,
                 textures,
                 atlases: &*atlases,
                 materials: self.materials.as_ref(),
@@ -161,6 +167,7 @@ impl App {
             self.world3d.draw_view(renderer, sources, asked, graded);
             let sources = world3d::Sources3D {
                 world: &self.world,
+                merged: &[],
                 textures,
                 atlases: &*atlases,
                 materials: self.materials.as_ref(),
@@ -269,6 +276,7 @@ impl App {
             meshes: self.world3d.meshes.as_ref(),
             previews: &mut self.world3d.previews,
             model_previews: &mut self.world3d.model_previews,
+            side_worlds: &mut self.side_worlds,
         };
         {
             let _ui = fanalor_profile::scope("ui");

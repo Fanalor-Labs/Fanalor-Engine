@@ -2,6 +2,7 @@
 //! read back to the CPU.
 
 mod picture;
+mod side_world;
 
 pub use picture::{Screenshot, ScreenshotError};
 

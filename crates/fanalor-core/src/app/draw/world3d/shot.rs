@@ -21,19 +21,20 @@ use super::{eye_of, from_sky, shadows, EditorView3D, Picture3D, Sources3D, World
 /// adapt apart.
 const EDITOR_EYE: u64 = u64::MAX;
 
-/// What a shot is drawn through: a camera entity's view, or the editor's.
-struct Eye3D<'a> {
-    /// The camera entity, `None` for the editor's view.
-    camera: Option<Entity>,
+/// What a shot is drawn through: a camera entity's view, the editor's,
+/// or one framing a side world (`framed.rs`).
+pub(super) struct Eye3D<'a> {
+    /// The camera entity, `None` for the editor's view or a framing one.
+    pub camera: Option<Entity>,
     /// The render texture it draws into: what it shows nothing of.
-    target: Option<fanalor_assets::Handle<fanalor_render::Texture>>,
+    pub target: Option<fanalor_assets::Handle<fanalor_render::Texture>>,
     /// The editor's view, whose pick and outline follow its picture.
-    editor: Option<&'a EditorView3D>,
-    view: View3D,
-    clear: CameraClear,
-    look: Look3D,
-    preview: Preview3D,
-    overlay: Overlay3D,
+    pub editor: Option<&'a EditorView3D>,
+    pub view: View3D,
+    pub clear: CameraClear,
+    pub look: Look3D,
+    pub preview: Preview3D,
+    pub overlay: Overlay3D,
 }
 
 impl World3D {
@@ -103,7 +104,8 @@ impl World3D {
     /// world's background behind, through the scene's active 3D camera's
     /// curve and grade (the default's with none), so the view looks as the
     /// game will. The selection's outline over it, and the pick it asks
-    /// for drawn after it from the same draw list.
+    /// for drawn after it from the same draw list — `sources`' merged
+    /// worlds drawn in it, but in neither.
     pub fn draw_view(
         &mut self,
         renderer: &mut Renderer,
@@ -140,7 +142,7 @@ impl World3D {
 
     /// Draws `sources.world` through `eye` into `output`, as
     /// [`draw`](Self::draw) says.
-    fn draw_eye(
+    pub(super) fn draw_eye(
         &mut self,
         renderer: &mut Renderer,
         sources: Sources3D<'_>,
@@ -164,10 +166,15 @@ impl World3D {
         meshes.upload(renderer.context().device(), renderer.context().queue());
         // Sprites are candidates as meshes are: both count toward the
         // cull and the light picking going parallel.
-        let count = world
-            .components::<MeshInstance3D>()
-            .map_or(0, |all| all.len())
-            + world.components::<Sprite3D>().map_or(0, |all| all.len());
+        let count = std::iter::once(world)
+            .chain(sources.merged.iter().map(|m| m.world))
+            .map(|world| {
+                world
+                    .components::<MeshInstance3D>()
+                    .map_or(0, |all| all.len())
+                    + world.components::<Sprite3D>().map_or(0, |all| all.len())
+            })
+            .sum::<usize>();
         let long = count >= PARALLEL_FROM
             || count * gathered.punctual.len() >= fanalor_scene::draw3d::LIGHT_PARALLEL_FROM;
         let jobs = if long {
@@ -179,8 +186,9 @@ impl World3D {
         } else {
             None
         };
-        self.list.rebuild_from(
+        self.list.rebuild_merged(
             world,
+            sources.merged,
             &view,
             Stores3D {
                 images: Some(sources.textures),
@@ -270,7 +278,7 @@ impl World3D {
                 renderer,
                 target,
                 (&view, sources.time),
-                (&self.list.instances, &self.list.entities),
+                (&self.list.instances, &self.list.entities, &self.list.merged),
                 (&draws, &self.list.skins),
                 &asked.selection,
             );
