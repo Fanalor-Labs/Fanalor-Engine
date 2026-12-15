@@ -8,13 +8,15 @@ fn the_2d_template_is_pinned_file_by_file() {
     // game, scene and test, re-digested by stage 170b on purpose for the
     // side-view character with a jump the user chose (decision 170b), and
     // again by its review: a test of a press between two steps, and the
-    // floor down to the camera's lower edge.
+    // floor down to the camera's lower edge; and by stage 173b for its
+    // `main.rs` and `tests/lobby.rs`, which build `WindowConfig` and the
+    // lobby's options through setters now that they are non-exhaustive.
     // `--3d` changes none of it; a change to the 2D template is made here
     // on purpose, or not at all.
     const PINNED: [(&str, u64); 8] = [
         ("Cargo.toml", 0x7121_ee1b_f852_06cb),
-        ("src/main.rs", 0x4953_f52f_7bd3_c3b8),
-        ("tests/lobby.rs", 0x9226_2923_b0f2_e8e1),
+        ("src/main.rs", 0x3503_34af_219d_9821),
+        ("tests/lobby.rs", 0xca14_77f3_93a0_ddd2),
         ("build.ron", 0x9048_8112_14a7_6fb2),
         ("README.md", 0x81ca_d60b_f91c_eb05),
         ("src/lib.rs", 0x9fe6_2272_824c_f510),
