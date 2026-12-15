@@ -54,6 +54,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 172 (0.5.1) | Everything in 0.5.1, played together | [The 0.5.1 stages played together](172-the-0-5-1-stages-played-together.md) |
 | 173a (0.6) | The 0.4 aliases removed ("Naming", "The migration") | [The 0.4 names go; the options are one file](173a-the-0-4-names-go-and-the-options-are-one-file.md) |
 | 174 (0.6) | A model's collision meshes by name; the courtyard's level by them ("Models: glTF", "The sample") | [A model's collision meshes are named `-col` and `UCX_`](174-a-models-collision-meshes-are-named-col-and-ucx.md) |
+| 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -936,6 +937,16 @@ own dimension.
 - **The HUD over a 3D entity**: `Camera3D::world_to_viewport` and a
   `UiFollow` component that places a `UiRect` over an entity's projected
   position — a name tag, a health bar — working for either dimension.
+- **A click in the world** (**built, stage 178**, decision 178): a
+  `Pickable` — a shared mark, on a `Collider3D` or a 3D body — is told
+  what the mouse and each finger do to it, in
+  `Tick::pointer_events_3d` (`Enter`, `Exit`, `Press`, `Release`,
+  `Click`, naming the collider met and its body). Each frame before the
+  tick, every pointer the HUD's controls and the touch zones leave casts
+  `query3d::ray` through the topmost 3D screen camera under it; every
+  solid collider blocks, marked or not. Colliders, not the drawn mesh:
+  headless, nothing read back. 2D picking is **Not yet** (a `Pickable` on
+  a 2D entity warns once).
 
 ## 3D audio
 
@@ -1016,6 +1027,10 @@ tower floor and wall, flight (turned by its node) and the TV's body a
 mesh — and the scene places no level
 collider of its own; a dedicated server loads the level's meshes for
 them (stage 166).
+
+**Built (stage 178, 0.6)**, decision 178: the TV's `UBX_TV_01` box is
+`Pickable`, and a click or a tap on it switches the TV's game on and
+off on that screen.
 
 ## WebGL2 is the floor
 
