@@ -7,12 +7,6 @@ use fanalor_assets::{AssetPath, Atlas, Atlases, Frame, Handle, Textures};
 use fanalor_ecs::Entity;
 use fanalor_render::Texture;
 
-/// The 0.4 name, where 0.4 had it; see [`crate::renamed`].
-// Re-exporting a deprecated alias warns at the export; a game's use of it is
-// what should warn.
-#[allow(deprecated)]
-pub use crate::renamed::Sprite;
-
 /// A coloured quad. Its size comes from the entity's [`Transform2D`].
 ///
 /// [`Transform2D`]: crate::transform::Transform2D

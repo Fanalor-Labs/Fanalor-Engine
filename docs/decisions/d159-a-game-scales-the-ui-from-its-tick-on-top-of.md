@@ -64,6 +64,9 @@ the tick has no handle on it." A patch (0.5.3): every change is additive.
   display and volumes only — `None` when none were kept, even if the
   HUD size was applied — as its documentation now says; the signature
   stays.
+  **Superseded by 173a** (0.6): the scale is `Settings::ui_scale`, an
+  `Option` (`None` keeps the game's scale), in the one options file,
+  version 2; 0.5's `ui.settings.ron` is read and then removed.
 - **The options screen has the row.** The engine's
   `assets/prefabs/options.prefab.ron` gains a **HUD size** slider on its
   Display tab, 0.5 to 1.15 in steps of 0.05 (the prefab's range: a game
@@ -141,7 +144,8 @@ Rejected:
   the frame's points, which the tick is not handed yet.
 - `UiSettings` is a second file because `Settings` cannot grow in a
   patch; folding it into `Settings` is a breaking change for a minor
-  release, with a row in its migration.
+  release, with a row in its migration. **Done in 0.6** (stage 173a):
+  `Settings::ui_scale`, options format version 2.
 
 **Pinned by**:
 
@@ -180,6 +184,8 @@ Rejected:
   115 % and leaving the screen keeps nothing.
 - `options/ui_settings.rs` (core): the file round-trips, another version
   is refused, one without `scale` reads as 1.
+- Superseded by 173a: `UiSettings` and its file are gone; its decision's
+  *Pinned by* lists what holds the HUD size now.
 - `app/cursor/tests.rs` (core): Stop puts a game's 1.5 back to 1, with
   the cursor it asked for; a reload's end and start keep 1.25, and Stop
   after it puts back 1.

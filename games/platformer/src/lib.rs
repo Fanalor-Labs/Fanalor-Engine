@@ -81,8 +81,8 @@ impl Game for Platformer {
     }
 
     fn start(&mut self, tick: &mut Tick<'_>) {
-        // The display and the volumes the options screen kept; the
-        // controls the loop has laid over the map already.
+        // The display, the volumes and the HUD size the options screen
+        // kept; the controls the loop has laid over the map already.
         fanalor_core::options::Settings::apply_saved(tick);
         coins::start(tick.world);
         if walker::find(tick.world).is_none() {

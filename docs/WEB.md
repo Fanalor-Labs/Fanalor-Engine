@@ -116,7 +116,10 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   page's scale — accelerated as the desktop's pointer is
   (`docs/decisions/151-mouse-look-is-a-rate-beside-the-stick-and-a.md`).
 - **Saves** go to the browser's `localStorage` for that site, one entry per
-  slot. Clearing the site's data clears them.
+  slot — and per file beside them: the rebound controls, and the options
+  (display, volumes and HUD size in one `options.settings.ron` key since
+  0.6, which reads and then replaces 0.5's second `ui.settings.ron` key).
+  Clearing the site's data clears them.
 - **The log** goes to the browser's console (F12), and a game that cannot
   start says why on the page.
 - **A lost GPU device on WebGPU is made again.** A browser can take the
@@ -309,6 +312,7 @@ node crates/fanalor-player/web/test/courtyard-touch.mjs  # the 3D sample walked 
 node crates/fanalor-player/web/test/materials.mjs     # sprite materials compiled by each backend
 node crates/fanalor-player/web/test/fullscreen.mjs    # fullscreen from a tick, after a click
 node crates/fanalor-player/web/test/rebind.mjs        # rebound controls kept in localStorage
+node crates/fanalor-player/web/test/options.mjs       # 0.5's two options keys kept as one, the HUD size with them
 node crates/fanalor-player/web/test/touch.mjs         # the on-screen stick held by a finger
 node crates/fanalor-player/web/test/net.mjs           # the browser's WebSocket reaching a native server
 node crates/fanalor-player/web/test/arena.mjs         # the arena's web build joining a native server

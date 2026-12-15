@@ -67,37 +67,3 @@ pub use sleep::{Sleep, SleepParams};
 pub use solver::{ImpulseCache, Softness, SolverBodies, SolverParams};
 pub use step::{step, step_sleeping, Overlaps, Stepped};
 pub use world::PhysicsWorld2D;
-
-/// The 0.4 names of the types renamed for their dimension in 0.5, kept for
-/// 0.5 only so a game moves at its own pace: each is the suffixed type, and
-/// using it warns with the new name.
-mod renamed {
-    // Each alias's doc is its deprecation note, which names the new type.
-    #![allow(missing_docs)]
-
-    #[deprecated(since = "0.5.0", note = "renamed `CollisionEvent2D`; removed in 0.6")]
-    pub type CollisionEvent = crate::CollisionEvent2D;
-    #[deprecated(since = "0.5.0", note = "renamed `Contact2D`; removed in 0.6")]
-    pub type Contact = crate::Contact2D;
-    #[deprecated(since = "0.5.0", note = "renamed `JointBroken2D`; removed in 0.6")]
-    pub type JointBroken = crate::JointBroken2D;
-    #[deprecated(since = "0.5.0", note = "renamed `PhysicsWorld2D`; removed in 0.6")]
-    pub type PhysicsWorld = crate::PhysicsWorld2D;
-    #[deprecated(since = "0.5.0", note = "renamed `PoseHistory2D`; removed in 0.6")]
-    pub type PoseHistory = crate::PoseHistory2D;
-    #[deprecated(since = "0.5.0", note = "renamed `RayHit2D`; removed in 0.6")]
-    pub type RayHit = crate::RayHit2D;
-    #[deprecated(since = "0.5.0", note = "renamed `Rewound2D`; removed in 0.6")]
-    pub type Rewound<'w> = crate::Rewound2D<'w>;
-    #[deprecated(since = "0.5.0", note = "renamed `ShapeHit2D`; removed in 0.6")]
-    pub type ShapeHit = crate::ShapeHit2D;
-    #[deprecated(since = "0.5.0", note = "renamed `Slide2D`; removed in 0.6")]
-    pub type Slide = crate::Slide2D;
-}
-// Re-exporting a deprecated alias warns at the export itself; a game's use
-// of it is what should warn.
-#[allow(deprecated)]
-pub use renamed::{
-    CollisionEvent, Contact, JointBroken, PhysicsWorld, PoseHistory, RayHit, Rewound, ShapeHit,
-    Slide,
-};

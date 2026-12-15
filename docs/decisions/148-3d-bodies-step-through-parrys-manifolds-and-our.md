@@ -11,7 +11,8 @@ is, which pairs are looked at, how impulses are found and remembered — is
   types (`PhysicsWorld2D`, `CollisionEvent2D`, `Contact2D`, `RayHit2D`,
   `ShapeHit2D`, `PoseHistory2D`, `Rewound2D`, `Slide2D`). The old names
   are `#[deprecated]` aliases in `fanalor_physics2d` and `fanalor_core`
-  for 0.5, as stage 132's were.
+  for 0.5, as stage 132's were. **The aliases went in 0.6** (stage 173a),
+  with `fanalor-core`'s `tests/deprecated_physics_names.rs`.
 - **The components** (`fanalor-scene`): `RigidBody3D` — `body_type`
   (2D's `BodyType`), `mass: BodyMass3D` (`Total` kilograms, the default
   1, or `Density` kg/m³ over the collider's volume), velocities, gravity

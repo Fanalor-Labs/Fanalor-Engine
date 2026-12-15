@@ -131,6 +131,9 @@ jobs:
         run: node crates/fanalor-player/web/test/touch.mjs
       - name: A rebound key kept in localStorage across a reload
         run: node crates/fanalor-player/web/test/rebind.mjs
+      # The platformer rebind.mjs just built, reused.
+      - name: 0.5's two options keys kept as one, the HUD size with them
+        run: node crates/fanalor-player/web/test/options.mjs --skip-build --out target/web-rebind
       - name: Fullscreen from a tick, after a click
         run: node crates/fanalor-player/web/test/fullscreen.mjs
       - name: Pointer lock from a tick, after a click, and its release read back
