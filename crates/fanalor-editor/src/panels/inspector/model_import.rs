@@ -149,7 +149,10 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, mo
                 }
             })
             .response
-            .on_hover_text("for every node not named for collision; made by the 3D physics");
+            .on_hover_text(
+                "for every node not named for collision, and no mesh whose own UCX_ meshes \
+                 stand for it; made by the 3D physics",
+            );
     });
     ui.horizontal(|ui| {
         ui.checkbox(&mut draft.settings.collision_names, "Collision names")
