@@ -550,10 +550,13 @@ the models mesh colliders name, its images wait for a renderer and leave
 the meshes alone when one arrives — see *A model loads without a device;
 its images wait for one*. **Built (stage 174, 0.6)** for colliders by
 node name — Godot's `-col`/`-convcol`/`-colonly`/`-convcolonly` in any
-case, Unreal's `UCX_`/`UBX_`/`USP_`/`UCP_` in capitals, the fitted
-shapes sized from the `POSITION` accessors' declared bounds, the
-collision-only nodes never drawn, `collision_names: false` to read none —
-see *A model's collision meshes are named `-col` and `UCX_`*.
+case (Blender's `.001` kept), Unreal's `UCX_`/`UBX_`/`USP_`/`UCP_` in any
+case at the start (as UE5's Interchange), the fitted shapes sized from the
+`POSITION` accessors' declared bounds, the collision-only nodes never
+drawn, a render mesh with its own collision meshes taking no
+`colliders:` shape, a name a sibling holds left as the file's, clips and
+joints finding the renamed entities, `collision_names: false` to read
+none — see *A model's collision meshes are named `-col` and `UCX_`*.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -1001,7 +1004,8 @@ the same `Steer` a key does.
 **Built (stage 174, 0.6)**, decision 174: the level collides by its own
 node names — the paving and the garden `-col` triangles, each wall,
 tower floor and wall, flight (turned by its node) and the TV's body a
-`UBX_` box, the basin a `UCX_Basin` hull — and the scene places no level
+`UBX_` box, the basin a `UCX_Fountain_01` hull, each named for its render
+mesh — and the scene places no level
 collider of its own; a dedicated server loads the level's meshes for
 them (stage 166).
 
