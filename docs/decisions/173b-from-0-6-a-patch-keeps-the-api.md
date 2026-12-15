@@ -30,14 +30,16 @@ who built it the supported way never notices.
 
 `#[non_exhaustive]` on every **public error enum and error struct** of
 an engine library crate, and on every **settings, params, config,
-options or limits struct whose fields are all public**. Outside the
+options or limits struct whose fields are all public**, and on the
+**records a frame hands a game that were new in 0.6** (stage 175's fired
+clip events). Outside the
 crate a marked struct cannot be written as a literal (with
 `..Default::default()` included) and a marked enum cannot be matched
 without a `_` arm; inside its crate nothing changes.
 
-### Marked: 66 types
+### Marked: 69 types
 
-| Crate | Error enums (41) | Structs (25) |
+| Crate | Error enums (41) | Structs (28) |
 | --- | --- | --- |
 | `fanalor-assets` | `AssetError`, `AtlasError`, `MeshPathError`, `pack::PackError`, `packer::PackError` | `ClipSettings`, `PackOptions` |
 | `fanalor-audio` | `AudioError` | `BusSettings`, `PlayParams` |
@@ -51,13 +53,23 @@ without a `_` arm; inside its crate nothing changes.
 | `fanalor-player` | `ManifestError` | |
 | `fanalor-render` | `GpuInitError` (d158, already), `GraphError`, `MeshDataError`, `PanoramaError`, `PollError`, `ReadbackError`, `TextureError` | |
 | `fanalor-replication` | | `ReplicationConfig` |
-| `fanalor-scene` | `HierarchyError`, `PolygonError`, `ReplicateError`, `RonAssetError`, `SceneError`, `TableError`, `ThemeError`, `WorldRegionsError`, `WriteError` | `EditError` (an error struct), `SleepParams` |
+| `fanalor-scene` | `HierarchyError`, `PolygonError`, `ReplicateError`, `RonAssetError`, `SceneError`, `TableError`, `ThemeError`, `WorldRegionsError`, `WriteError` | `EditError` (an error struct), `SleepParams`; `ClipEventFired`, `FiredEvents`, `ClipSoundDue` (stage 175) |
 | `fanalor-server` | `ArgError`, `ServerError` | `ServerOptions` |
 
-Arriving with stage 175 (on its branch, not yet on `main`):
-`ClipEventFired`, `FiredEvents` and `ClipSoundDue`, public structs of
-`fanalor-scene`/`fanalor-core`'s clip-event plumbing; they are judged by
-this rule and marked when 175 lands. Stages 176 and 181, running beside
+Stage 175's fired clip events, merged into this branch after 175 landed,
+are marked too: `ClipEventFired` (an event as a game reads it),
+`FiredEvents` (a frame's list of them) and the doc-hidden `ClipSoundDue`
+(its sounds, scene-to-core plumbing). The engine builds them and a game
+only reads them, so the mark costs nothing today, and the likeliest patch
+to an event — one more thing a game learns about it, such as its time —
+is a field. Older records a frame hands a game (`CollisionEvent2D`,
+`JointBroken2D`, …) stay exhaustive: marking them is a break of its own,
+left for review (Not yet). 175's `ClipEvent` and `ClipSound` are authored
+data, written in a `.gltf.import.ron` or a clip file and built in a game
+as `ClipEvent::new(…)` or a literal — they grow in a minor, as a
+component does. Stage 174 added no error or settings type: its new
+errors are variants of `GltfError` and `AssetError`, both marked. Stages
+176 and 181, running beside
 this one, follow it for any settings, params or error type they add.
 
 ### Left exhaustive, and why
@@ -118,15 +130,16 @@ variant of a marked error, so no `_` arm had to be added.
 
 ## The check
 
-- **A `compile_fail` doctest per marked type: 66.** A struct's builds
+- **A `compile_fail` doctest per marked type: 69.** A struct's builds
   it as a literal from its own fields (`fn rebuilt(s: S) -> S { S { a:
   s.a, … } }` — no `Default` needed); an enum's matches every variant
   with no `_` arm. `compile_fail` passes on *any* error, and error codes
-  are checked only on nightly, so a typo would pin nothing: the 66 were
+  are checked only on nightly, so a typo would pin nothing: the first 66 were
   run twice — with the marks, all 66 refuse to compile; with every
   `#[non_exhaustive]` stripped from the crates, 66 of 66 compiled (one
   more, `Tick`'s, did not, which is how its private fields were found and
-  its mark dropped). CONVENTIONS.md ("Public types a patch may grow")
+  its mark dropped); after 175 merged, its three were checked the same
+  way, 3 of 3 compiling with the mark taken off. CONVENTIONS.md ("Public types a patch may grow")
   makes that the rule for the next one.
 - **`crates/fanalor-core/tests/non_exhaustive.rs`** builds `Settings`,
   `RenderSettings`, `WindowConfig` (800 × 600 through `with_size`; 1280 ×
@@ -183,7 +196,7 @@ row.
 | gltf `Camera`, `Mesh`, `Skin`, `Projection`; assets `Grid`, `Handle`; editor `View`, `Drag`, `Handle`, … | `…3D` elsewhere | **stay**: another concept (glTF's own data, an atlas grid, an asset handle) or not API (the editor is a binary) |
 
 `IkProblem` goes with `TwoBoneIk` in stage 176, as the spec says. Every
-caller in the tree, the guide (chapters 8, 11 and 13), README's query
+caller in the tree, the guide (chapter 8), README's query
 snippet and ARCHITECTURE.md's crate table moved; `rg` finds no `pub`
 item under a bare renamed name. 3d-overview "Naming" item 10 and its
 0.6 table hold the result.
@@ -259,8 +272,9 @@ and thin LTO here. CI's own runners are the judge on the pull request.
 - **`cargo semver-checks` runs only from 0.6.0's tag**: until then the
   job passes with a notice. The first real run is the first pull request
   after the release.
-- **Stage 175's `ClipEventFired`, `FiredEvents`, `ClipSoundDue`** are
-  marked when 175 merges into this branch or after it (above).
+- **Older event records** (`CollisionEvent2D`/`3D`, `JointBroken2D`/`3D`,
+  …) stay exhaustive; whether every record a
+  frame hands a game joins the rule, as 175's did, is for review.
 - **Setters for structs games do not build** (`Limits`, `SolverParams`,
   `Settings`, `RenderSettings`, `PackOptions`, `ServerOptions`, …): built
   from `Default` and changed field by field, as the test does. A setter

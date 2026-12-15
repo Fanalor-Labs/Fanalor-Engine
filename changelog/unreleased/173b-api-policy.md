@@ -32,7 +32,10 @@
   `PackOptions`, …) is built from `Default` and changed field by field:
   `let mut s = Settings::default(); s.vsync = false;`. A `match` on an
   engine error (`AssetError`, `SceneError`, `SessionError`, …) adds a
-  `_` arm. The decision lists all 66 types.
+  `_` arm. Stage 175's `ClipEventFired` and `FiredEvents` are read, not
+  built: a game that wrote one as a literal (in a test) builds it in the
+  engine's way or keeps the one it was handed. The decision lists all 69
+  types.
 - **Breaking, `fanalor-scene`, `fanalor-physics2d`, `fanalor-render`,
   `fanalor-core`: the 2D names whose 3D twin exists carry `2D`** (stage
   173b). Rename `JointKind` → `JointKind2D`, `JointImpulses` →
