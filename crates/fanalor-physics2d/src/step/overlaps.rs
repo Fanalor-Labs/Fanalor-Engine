@@ -16,7 +16,24 @@ use crate::narrow::Contact2D;
 /// sensors exist.
 ///
 /// [`PhysicsWorld2D::contacts`]: crate::PhysicsWorld2D::contacts
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` and filled by the step; a struct literal does not compile
+/// (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_physics2d::Overlaps as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         contacts: s.contacts,
+///         sensors: s.sensors,
+///         near: s.near,
+///     }
+/// }
+/// ```
 #[derive(Debug, Default, Clone)]
+#[non_exhaustive]
 pub struct Overlaps {
     /// Solid overlaps, in the order the broad phase found them.
     pub contacts: Vec<Contact2D>,

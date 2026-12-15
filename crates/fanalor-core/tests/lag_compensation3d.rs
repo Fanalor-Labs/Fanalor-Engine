@@ -235,10 +235,9 @@ fn what_the_client_was_not_sent_it_cannot_hit_nor_its_pieces() {
 #[test]
 fn a_3d_rewind_stops_at_max_rewind() {
     let shots = play(
-        ReplicationConfig::default().with_lag_compensation(Some(LagCompensation {
-            max_rewind: Duration::from_millis(50),
-            ..LagCompensation::default()
-        })),
+        ReplicationConfig::default().with_lag_compensation(Some(
+            LagCompensation::default().with_max_rewind(Duration::from_millis(50)),
+        )),
         40,
     );
     // Three ticks back at most, where the client looked further.

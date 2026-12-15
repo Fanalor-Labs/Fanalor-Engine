@@ -11,7 +11,25 @@ use crate::{Interest, LagCompensation};
 /// snapshot channel orders snapshots only, not snapshots among chat.
 ///
 /// [`received`]: fanalor_net::Endpoint::messages
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` and changed field by field or through its `with_…`
+/// setters; a struct literal does not compile
+/// (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_replication::ReplicationChannels as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         state: s.state,
+///         control: s.control,
+///         input: s.input,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct ReplicationChannels {
     /// Snapshots, server to client: unreliable-sequenced — a late snapshot
     /// is worth nothing once a newer one is in.

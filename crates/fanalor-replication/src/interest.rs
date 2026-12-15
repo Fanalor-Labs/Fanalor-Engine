@@ -33,7 +33,25 @@ pub const MAX_CELLS_PER_AXIS: f32 = 65_536.0;
 /// `None` there sends every client every replicated entity.
 ///
 /// [`ReplicationConfig::interest`]: crate::ReplicationConfig::interest
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made by `Interest::new` and changed field by field or through its
+/// `with_…` setters; a struct literal does not compile
+/// (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_replication::Interest as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         radius: s.radius,
+///         cell_size: s.cell_size,
+///         hysteresis: s.hysteresis,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct Interest {
     /// An entity this close to one of a client's interest points, in world
     /// units, becomes relevant to it.

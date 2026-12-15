@@ -49,6 +49,7 @@ mod owner;
 mod prediction;
 mod server;
 mod session;
+mod setters;
 mod timeline;
 mod wire;
 
