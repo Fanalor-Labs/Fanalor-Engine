@@ -1,5 +1,5 @@
 //! The sections of how an entity moves, lights, frames and sounds: its
-//! skin and bones, parallax, light, joint, animation, camera, sound and
+//! skin and bones, 3D IK, parallax, light, joint, animation, camera, sound and
 //! replication (with lag compensation).
 
 use fanalor_core::egui::Ui;
@@ -10,7 +10,7 @@ use fanalor_scene::{AudioSource, Camera2D, LagCompensated, Parallax, Replicated,
 use super::super::mixed;
 use super::super::{
     animation_player, animator, audio_source, camera, camera3d, camera_rig, camera_view,
-    global_light, joint, lag_compensated, light, parallax, replicated, skeleton, skinned,
+    global_light, ik3d, joint, lag_compensated, light, parallax, replicated, skeleton, skinned,
 };
 use super::gate;
 use crate::editor::Editor;
@@ -100,6 +100,14 @@ pub(in crate::panels::inspector) fn show(
         crate::spawn::record(editor, frame, "Add child bone", |frame| {
             crate::spawn::child_bone(frame, entity)
         });
+    }
+    let limbs = [
+        fanalor_scene::TwoBoneIk3D::NAME,
+        fanalor_scene::LookAt3D::NAME,
+    ];
+    if multi.editable(&limbs) {
+        mixed::marker(ui, multi, &limbs);
+        claim = claim.or(ik3d::show(ui, frame.world, entity));
     }
     if let Some(layer) = gate(
         frame.world.get_mut::<Parallax>(entity),

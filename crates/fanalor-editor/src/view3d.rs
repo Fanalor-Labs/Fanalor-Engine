@@ -28,6 +28,7 @@ pub mod grid;
 pub mod icons;
 pub mod inset;
 pub mod joints;
+pub mod limbs;
 pub mod lines3d;
 pub mod marquee;
 pub mod navigate;
@@ -176,6 +177,12 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
             &view,
             scene.rect,
             &joints::segments(frame.world, entity),
+        );
+        lines3d::draw(
+            &painter,
+            &view,
+            scene.rect,
+            &limbs::segments(frame.world, entity),
         );
     }
     let wires = editor
