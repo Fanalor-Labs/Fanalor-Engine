@@ -33,6 +33,7 @@ mod group;
 mod lights;
 #[cfg(test)]
 mod material_tests;
+mod rebuild;
 mod skins;
 #[cfg(test)]
 mod skins_tests;
@@ -53,9 +54,6 @@ use fanalor_jobs::JobPool;
 use fanalor_render::render3d::{
     Aabb3, Instance3D, JointPalette3D, Mesh3D, View3D, Winding, MAX_CASCADES,
 };
-
-use crate::hierarchy::WorldTransforms3D;
-use crate::mesh_instance3d::MeshInstance3D;
 
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
 pub use surface::{DrawSurface3D, SpriteImages3D, SpriteSurface3D};
@@ -194,82 +192,6 @@ impl DrawList3D {
         jobs: Option<&JobPool>,
     ) {
         self.rebuild_from(world, view, Stores3D::new(meshes, materials), jobs);
-    }
-
-    /// Rebuilds the list in place for `world` through `view`, against
-    /// `stores`.
-    pub fn rebuild_from(
-        &mut self,
-        world: &World,
-        view: &View3D,
-        stores: Stores3D<'_>,
-        jobs: Option<&JobPool>,
-    ) {
-        self.instances.clear();
-        self.entities.clear();
-        self.reach.clear();
-        self.draws.clear();
-        self.cast_shadows(None);
-        self.culled = 0;
-        if world.components::<MeshInstance3D>().is_none()
-            && world.components::<crate::Sprite3D>().is_none()
-        {
-            self.candidates.clear();
-            self.skins.clear();
-            return;
-        }
-        let Stores3D {
-            meshes,
-            materials,
-            images,
-            atlases,
-            target,
-        } = stores;
-        let hidden = target.zip(images);
-        // Where the frame draws them, between ticks when interpolated:
-        // composed once for the meshes and the sprites.
-        let transforms = WorldTransforms3D::drawn(world);
-        cull::gather(
-            (world, &transforms),
-            meshes,
-            (materials, hidden),
-            &mut self.candidates,
-            &mut self.warned,
-            &mut self.warned_materials,
-            (
-                (&mut self.skins, &mut self.spare_skins),
-                &mut self.warned_skins,
-            ),
-        );
-        sprites::gather(
-            world,
-            &transforms,
-            view,
-            meshes,
-            &sprites::SpriteInputs {
-                images,
-                atlases,
-                target,
-            },
-            (&mut self.candidates, &mut self.sprite_slots),
-            &mut self.warned_sprites,
-        );
-        cull::cull(&mut self.candidates, view, jobs);
-        cull::report(&self.candidates, &mut self.warned);
-        self.culled = self
-            .candidates
-            .iter()
-            .filter(|c| c.instance.is_none())
-            .count();
-        group::group(
-            &self.candidates,
-            &mut self.keys,
-            &mut self.runs,
-            &mut self.instances,
-            &mut self.entities,
-            &mut self.reach,
-            &mut self.draws,
-        );
     }
 
     /// How many mesh instances the last rebuild left out: outside the
