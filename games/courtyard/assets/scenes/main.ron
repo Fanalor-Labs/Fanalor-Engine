@@ -8,12 +8,13 @@
     version: 2,
     entities: [
         (
-            id: "00000000-0000-7144-b4bd-643f464a8203",
+            id: "00000000-0000-7042-b214-8e9ec1d9dbe7",
             components: {
-                "Collider3D": (shape:Box(half_extents:(0.14999998,7.3,1.5)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 18",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-2.85,9.900001,-16.5),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "Collider3D": (shape:Box(half_extents:(0.75,0.5,0.049999237)),offset:(-11.25,16.7,-16.5)),
+                "Name": "Tower_07",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"5dde2a5c-5f16-8948-845f-ff78b0e804a1"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -22,15 +23,6 @@
                 "Name": "Controls",
                 "Text": (content:"WASD walk   Shift run   E tag   click: mouse look   Esc: let the cursor go",font:None,size:17.0,pixels_per_em:48,color:(0.85,0.87,0.92,1.0),align:Left,sort_order:0),
                 "UiRect": (anchor_min:(0.0,1.0),anchor_max:(0.0,1.0),offset_min:(16.0,-40.0),offset_max:(736.0,-16.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-715f-adf7-c51d7d56b4e6",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(0.75,0.14999998,1.5)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 8",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-11.25,3.9,-16.5),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -73,6 +65,16 @@
             },
         ),
         (
+            id: "00000000-0000-725a-a550-6edab0ecb48c",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(0.25,1.5,15.25)),offset:(12.25,1.5,-3.25)),
+                "Name": "Walls_02",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"2f6cfaf9-614a-8097-9142-ac2f7409423d"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
             id: "00000000-0000-7264-90ed-c089977b5608",
             components: {
                 "Name": "TV Line",
@@ -81,19 +83,23 @@
             },
         ),
         (
-            id: "00000000-0000-72ab-914b-4f31febde691",
+            id: "00000000-0000-7282-be7c-22d28ecb41c3",
             components: {
-                "Name": "Colliders",
+                "Collider3D": (shape:Box(half_extents:(3.0,8.6,0.049999237)),offset:(-7.5,8.6,-16.5)),
+                "Name": "Tower_06",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"2806b936-f05a-8ac6-a7db-a9fe26ebf11b"),
                 "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
-            id: "00000000-0000-736b-b76d-a819c88a7579",
+            id: "00000000-0000-72cc-acea-6a846c2b491f",
             components: {
-                "Collider3D": (shape:Box(half_extents:(4.5,0.1500001,0.75)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 11",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-7.5,16.050001,-15.75),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "Collider3D": (shape:Box(half_extents:(0.25,1.5,15.25)),offset:(-12.25,1.5,-3.25)),
+                "Name": "Walls_03",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"8899a29f-c246-8650-bac0-64f8e207128a"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -104,6 +110,16 @@
                 "Parent": "00000000-0000-74ea-8436-ef738a77d14f",
                 "PrefabPart": (record:"c7c638f9-e838-867a-9cdc-d2ad2db3916c"),
                 "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7387-b2f6-92caad9d7f80",
+            components: {
+                "Collider3D": (shape:Mesh(mesh:"models/level.glb#Mesh27/Primitive0",convex:true),offset:(0.0,0.0,0.0)),
+                "Name": "Fountain_01",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"74aef926-11b2-8fe0-8091-f70e7f246471"),
+                "Transform3D": (translation:(-6.0,0.0,2.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -138,24 +154,6 @@
             },
         ),
         (
-            id: "00000000-0000-73be-b7ce-340e5a82f0f0",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(4.9,7.1000004,0.25)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 16",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-7.6,10.1,-18.25),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-73d3-9649-ea7393782383",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(0.25,1.5,15.25)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 2",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(12.25,1.5,-3.25),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
             id: "00000000-0000-7403-a111-b8fbb090341b",
             components: {
                 "AudioSource": (clip:Some(Path("sounds/fountain.wav")),volume:0.2,pitch:1.0,looping:true,play_on_spawn:true,range:14.0,bus:"sfx"),
@@ -164,12 +162,13 @@
             },
         ),
         (
-            id: "00000000-0000-7411-bc76-a7cc731c6222",
+            id: "00000000-0000-740d-b55d-309376edcd21",
             components: {
-                "Collider3D": (shape:Box(half_extents:(4.9,8.6,0.1500001)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 17",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-7.6,8.6,-14.85),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "Collider3D": (shape:Box(half_extents:(12.5,1.5,0.25)),offset:(0.0,1.5,-18.25)),
+                "Name": "Walls_04",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"0a6ea83a-faa9-81dd-bac1-a3f2820a6e13"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -215,6 +214,16 @@
             },
         ),
         (
+            id: "00000000-0000-7547-ad9d-f9f92c051f89",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(0.75,0.1500001,1.5)),offset:(-11.25,12.0,-16.5)),
+                "Name": "Tower_03",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"c98104ea-7678-8306-b0b4-dc209dbedeaa"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
             id: "00000000-0000-7567-84ad-cae6e0b8d1d7",
             components: {
                 "MeshInstance3D": (mesh:"models/crate.glb#Mesh0/Primitive1",material:Some(Path("models/crate.glb#Material1"))),
@@ -225,21 +234,13 @@
             },
         ),
         (
-            id: "00000000-0000-761c-94ac-633ad494e1ab",
+            id: "00000000-0000-75d8-940f-b357e6f98a47",
             components: {
-                "Collider3D": (shape:Box(half_extents:(12.5,1.5,0.25)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 4",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(0.0,1.5,-18.25),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7654-a663-547520d58964",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(0.25,1.5,15.25)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 3",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-12.25,1.5,-3.25),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "Collider3D": (shape:Box(half_extents:(4.5,0.1500001,0.75)),offset:(-7.5,16.050001,-15.75)),
+                "Name": "Tower_04",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"1f6a3119-13be-8f31-8b56-c7b6bfdaca82"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -249,6 +250,16 @@
                 "CameraTarget": (texture:Path("textures/tv.rendertexture.ron")),
                 "Name": "TV Camera",
                 "Transform2D": (translation:(100.0,0.0),rotation:0.0,scale:(1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7676-95da-4bd4f339d187",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(3.6194787,0.15,0.75)),offset:(0.0,0.0,0.0)),
+                "Name": "Tower_13",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"82567606-27df-8c6d-97d9-a3957ae3ebcb"),
+                "Transform3D": (translation:(-7.416079,5.950673,-17.25),rotation:(0.0,0.0,0.2925332,0.9562554),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -283,15 +294,6 @@
             },
         ),
         (
-            id: "00000000-0000-76bc-84b9-225ab070cb37",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(12.5,1.5,0.25)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 1",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(0.0,1.5,12.25),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
             id: "00000000-0000-76be-b289-4a524dd85792",
             components: {
                 "Name": "Minimap",
@@ -300,27 +302,9 @@
             },
         ),
         (
-            id: "00000000-0000-76e9-b513-2cbda9f98d49",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(2.7,1.5,0.25)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 6",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(9.3,1.5,-12.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-76ff-8a99-e5672d95f141",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(0.75,0.1500001,1.5)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 9",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-3.75,7.9500003,-16.5),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
             id: "00000000-0000-770d-83d9-03790cf6ecc6",
             components: {
-                "MeshInstance3D": (mesh:"models/level.glb#Mesh3/Primitive0",material:Some(Path("models/level.glb#Material2"))),
+                "MeshInstance3D": (mesh:"models/level.glb#Mesh26/Primitive0",material:Some(Path("models/level.glb#Material2"))),
                 "Name": "Fountain",
                 "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
                 "PrefabPart": (record:"14627453-862c-87d6-b014-767a8bcb6ff5"),
@@ -338,15 +322,6 @@
             },
         ),
         (
-            id: "00000000-0000-7757-8f4f-ab7f10f03c8a",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(3.6194787,0.15,0.75)),offset:(0.0,0.0,0.0)),
-                "Name": "Flight 3",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-7.583921,10.000672,-15.75),rotation:(0.0,0.0,-0.2925332,0.9562554),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
             id: "00000000-0000-777d-ac1a-2889c81ebaf2",
             components: {
                 "Name": "Import",
@@ -356,12 +331,24 @@
             },
         ),
         (
-            id: "00000000-0000-7783-a565-f08de8aeac30",
+            id: "00000000-0000-77a6-92fb-4033c41b52b6",
             components: {
-                "Collider3D": (shape:Box(half_extents:(0.17500019,0.7,1.0)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 19",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(11.575,1.5999999,4.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "Collider3D": (shape:Box(half_extents:(2.7,1.5,0.25)),offset:(9.3,1.5,-12.0)),
+                "Name": "Walls_06",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"42c017a1-8cd2-87f8-a1a5-f4d457a1684d"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-77b8-9576-6ff2c8211891",
+            components: {
+                "Collider3D": (shape:Mesh(mesh:"models/level.glb#Mesh1/Primitive0",convex:false),offset:(0.0,0.0,0.0)),
+                "MeshInstance3D": (mesh:"models/level.glb#Mesh1/Primitive0",material:Some(Path("models/level.glb#Material1"))),
+                "Name": "Garden",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"89b62b1d-b6ab-84c0-aad0-0154ee7dc598"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -375,21 +362,32 @@
             },
         ),
         (
+            id: "00000000-0000-7864-8075-3aae5601b08c",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(12.5,1.5,0.25)),offset:(0.0,1.5,12.25)),
+                "Name": "Walls_01",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"31b9f911-0e69-87bc-a59b-d7ccffc6033b"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7884-847e-d6aec4af7c29",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(0.75,0.1500001,1.5)),offset:(-3.75,7.9500003,-16.5)),
+                "Name": "Tower_02",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"b01d580d-3887-8ca5-883d-477e33411eb1"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
             id: "00000000-0000-78a6-bbb6-1afe64dd3f18",
             components: {
                 "Name": "Level",
                 "PrefabInstance": (source:Path("models/level.glb"),own:true),
                 "PrefabPart": (record:"97b16d4d-eda6-88aa-936f-51a2ee8a5f36"),
                 "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-78b0-bd60-bbe3b129df29",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(0.75,0.1500001,0.75)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 12",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-3.75,16.050001,-17.25),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -402,9 +400,19 @@
             },
         ),
         (
+            id: "00000000-0000-78d9-90bc-3e220615116b",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(3.6194787,0.15,0.75)),offset:(0.0,0.0,0.0)),
+                "Name": "Tower_15",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"36afdcf7-617f-80f0-956a-4eb5c36e4442"),
+                "Transform3D": (translation:(-7.416079,14.0506735,-17.25),rotation:(0.0,0.0,0.2925332,0.9562554),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
             id: "00000000-0000-78e8-be22-986cd751f4e7",
             components: {
-                "MeshInstance3D": (mesh:"models/level.glb#Mesh4/Primitive0",material:Some(Path("models/level.glb#Material4"))),
+                "MeshInstance3D": (mesh:"models/level.glb#Mesh28/Primitive0",material:Some(Path("models/level.glb#Material4"))),
                 "Name": "TV",
                 "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
                 "PrefabPart": (record:"565ba58f-166d-8f24-aa7c-3db7bc4d8cc6"),
@@ -414,7 +422,7 @@
         (
             id: "00000000-0000-792c-8b23-5df5ae00eca4",
             components: {
-                "MeshInstance3D": (mesh:"models/level.glb#Mesh1/Primitive0",material:Some(Path("models/level.glb#Material2"))),
+                "MeshInstance3D": (mesh:"models/level.glb#Mesh2/Primitive0",material:Some(Path("models/level.glb#Material2"))),
                 "Name": "Walls",
                 "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
                 "PrefabPart": (record:"dea3303f-8fe8-8240-9dd6-050e6b275968"),
@@ -422,12 +430,24 @@
             },
         ),
         (
-            id: "00000000-0000-798a-ab6d-b6b96766fc25",
+            id: "00000000-0000-7934-b216-2853ccd6e001",
             components: {
-                "Collider3D": (shape:Box(half_extents:(3.6194787,0.15,0.75)),offset:(0.0,0.0,0.0)),
-                "Name": "Flight 1",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-7.583921,1.9006728,-15.75),rotation:(0.0,0.0,-0.2925332,0.9562554),scale:(1.0,1.0,1.0)),
+                "Collider3D": (shape:Box(half_extents:(4.9,7.1000004,0.25)),offset:(-7.6,10.1,-18.25)),
+                "Name": "Tower_09",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"af95820c-2aa5-8e7b-b0b3-6194ed0ff5f0"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-79ec-a7ac-b0768df02b8c",
+            components: {
+                "Collider3D": (shape:Mesh(mesh:"models/level.glb#Mesh0/Primitive0",convex:false),offset:(0.0,0.0,0.0)),
+                "MeshInstance3D": (mesh:"models/level.glb#Mesh0/Primitive0",material:Some(Path("models/level.glb#Material0"))),
+                "Name": "Paving",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"b2d358e1-1510-8927-bd51-42faa774082e"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -437,15 +457,6 @@
                 "Parent": "00000000-0000-7f0f-a575-6e0865bc5475",
                 "Text": (content:"Mira",font:None,size:18.0,pixels_per_em:48,color:(1.0,0.92,0.6,1.0),align:Center,sort_order:1),
                 "UiRect": (anchor_min:(0.0,0.0),anchor_max:(1.0,1.0),offset_min:(0.0,0.0),offset_max:(-0.0,-0.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7a0d-846e-6bb3002a8681",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(8.7,1.5,0.25)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 5",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-3.3,1.5,-12.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -461,21 +472,12 @@
             },
         ),
         (
-            id: "00000000-0000-7a94-b936-6cf24c5d1f99",
+            id: "00000000-0000-7a56-9f36-12f6c73cc7cd",
             components: {
-                "Collider3D": (shape:Cylinder(half_height:0.3,radius:1.6),offset:(0.0,0.0,0.0)),
-                "Name": "Basin",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-6.0,0.3,2.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7a96-b2d9-acd127ee4315",
-            components: {
-                "MeshInstance3D": (mesh:"models/level.glb#Mesh0/Primitive0",material:Some(Path("models/level.glb#Material0"))),
-                "Name": "Ground",
+                "Collider3D": (shape:Box(half_extents:(8.7,1.5,0.25)),offset:(-3.3,1.5,-12.0)),
+                "Name": "Walls_05",
                 "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
-                "PrefabPart": (record:"2de4ae3d-6790-8f14-be54-4448f5a3a738"),
+                "PrefabPart": (record:"7780c38f-effb-8c2a-b7c9-bf4cd2db7cef"),
                 "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
@@ -501,29 +503,51 @@
             },
         ),
         (
+            id: "00000000-0000-7b91-8e8b-c282d47f7fe7",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(0.5999999,0.29999995,0.25)),offset:(6.0,2.7,-12.0)),
+                "Name": "Walls_07",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"008de3d4-c1b9-8b0f-ba32-ec16c09d1ff8"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7b98-906f-cadbcc94662b",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(0.25,7.1000004,1.9000001)),offset:(-12.25,10.1,-16.6)),
+                "Name": "Tower_08",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"58f0fa57-cd92-871e-98e4-87eb4978aaf8"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7bb8-ac9e-e05ed7268b76",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(0.17500019,0.7,1.0)),offset:(11.575,1.5999999,4.0)),
+                "Name": "TV_01",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"63f59d40-a98c-87b6-8020-cd3abebb48f6"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7bcc-b201-a2ff16901522",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(0.75,0.14999998,1.5)),offset:(-11.25,3.9,-16.5)),
+                "Name": "Tower_01",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"9086ee10-5fab-82b2-aec6-325049caaf00"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
             id: "00000000-0000-7bdf-8fcf-b047ef398c21",
             components: {
                 "DirectionalLight3D": (color:(1.0,0.95,0.86),energy:1.8,shadows:Some(())),
                 "Name": "Sun",
                 "Transform3D": (translation:(0.0,12.0,0.0),rotation:(-0.4214435,0.2227742,0.10761219,0.8724544),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7bed-bc0d-c0f154ab27cd",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(0.75,0.1500001,1.5)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 10",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-11.25,12.0,-16.5),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7c0c-8934-984f83dcde43",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(3.6194787,0.15,0.75)),offset:(0.0,0.0,0.0)),
-                "Name": "Flight 4",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-7.416079,14.0506735,-17.25),rotation:(0.0,0.0,0.2925332,0.9562554),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -536,9 +560,19 @@
             },
         ),
         (
+            id: "00000000-0000-7c42-997b-5c53890b0432",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(0.75,0.1500001,0.75)),offset:(-3.75,16.050001,-17.25)),
+                "Name": "Tower_05",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"20d1e02c-ba6a-8e6e-a2c7-fbef7db358c7"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
             id: "00000000-0000-7c63-99ea-5c077f7b1107",
             components: {
-                "MeshInstance3D": (mesh:"models/level.glb#Mesh2/Primitive0",material:Some(Path("models/level.glb#Material2"))),
+                "MeshInstance3D": (mesh:"models/level.glb#Mesh10/Primitive0",material:Some(Path("models/level.glb#Material2"))),
                 "Name": "Tower",
                 "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
                 "PrefabPart": (record:"95f794a5-a755-8248-b5e4-be7babdb616d"),
@@ -546,39 +580,13 @@
             },
         ),
         (
-            id: "00000000-0000-7c6c-be49-e9da56135cd2",
+            id: "00000000-0000-7ca4-9066-1fa36010509a",
             components: {
-                "Collider3D": (shape:Box(half_extents:(0.25,7.1000004,1.9000001)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 15",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-12.25,10.1,-16.6),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7c79-a047-13f0fcf2088f",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(3.6194787,0.15,0.75)),offset:(0.0,0.0,0.0)),
-                "Name": "Flight 2",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-7.416079,5.950673,-17.25),rotation:(0.0,0.0,0.2925332,0.9562554),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7d93-b750-90893ffc2d9f",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(0.75,0.5,0.049999237)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 14",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-11.25,16.7,-16.5),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7d9e-b48f-3ca82fd7b6cd",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(0.5999999,0.29999995,0.25)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 7",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(6.0,2.7,-12.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "Collider3D": (shape:Box(half_extents:(0.14999998,7.3,1.5)),offset:(-2.85,9.900001,-16.5)),
+                "Name": "Tower_11",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"c7a94292-78f8-82f7-aaaa-f4c11305d9e9"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -608,20 +616,11 @@
         (
             id: "00000000-0000-7e58-9de6-1b8df2ef4f91",
             components: {
-                "MeshInstance3D": (mesh:"models/level.glb#Mesh3/Primitive1",material:Some(Path("models/level.glb#Material3"))),
+                "MeshInstance3D": (mesh:"models/level.glb#Mesh26/Primitive1",material:Some(Path("models/level.glb#Material3"))),
                 "Name": "Fountain 1",
                 "Parent": "00000000-0000-770d-83d9-03790cf6ecc6",
                 "PrefabPart": (record:"126d6f07-bb53-80d6-b051-03c03a632f21"),
                 "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
-            },
-        ),
-        (
-            id: "00000000-0000-7ec4-9000-5a0945114867",
-            components: {
-                "Collider3D": (shape:Box(half_extents:(12.5,0.25,15.5)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 0",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(0.0,-0.25,-3.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -643,6 +642,26 @@
             },
         ),
         (
+            id: "00000000-0000-7f17-afe8-caaa2a48a96f",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(4.9,8.6,0.1500001)),offset:(-7.6,8.6,-14.85)),
+                "Name": "Tower_10",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"e7196637-9719-8078-84f2-c6047eeb7645"),
+                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7f4c-9f0c-6993dcae460e",
+            components: {
+                "Collider3D": (shape:Box(half_extents:(3.6194787,0.15,0.75)),offset:(0.0,0.0,0.0)),
+                "Name": "Tower_12",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"b35d046e-3419-8afc-a3a9-6c1def5e0a8b"),
+                "Transform3D": (translation:(-7.583921,1.9006728,-15.75),rotation:(0.0,0.0,-0.2925332,0.9562554),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
             id: "00000000-0000-7f58-898d-8e766c69ca3a",
             components: {
                 "Name": "Gems",
@@ -651,12 +670,13 @@
             },
         ),
         (
-            id: "00000000-0000-7f6f-96af-e0b299e6a19d",
+            id: "00000000-0000-7f64-97f6-bd9eaf9d2932",
             components: {
-                "Collider3D": (shape:Box(half_extents:(3.0,8.6,0.049999237)),offset:(0.0,0.0,0.0)),
-                "Name": "Solid 13",
-                "Parent": "00000000-0000-72ab-914b-4f31febde691",
-                "Transform3D": (translation:(-7.5,8.6,-16.5),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "Collider3D": (shape:Box(half_extents:(3.6194787,0.15,0.75)),offset:(0.0,0.0,0.0)),
+                "Name": "Tower_14",
+                "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
+                "PrefabPart": (record:"420301fc-a4c2-8a38-af2e-b61fee12b137"),
+                "Transform3D": (translation:(-7.583921,10.000672,-15.75),rotation:(0.0,0.0,-0.2925332,0.9562554),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -674,16 +694,6 @@
                 "Name": "TV Court",
                 "Sprite2D": (color:(0.05,0.25,0.12,1.0),sort_order:0,texture:None,atlas:None,frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
                 "Transform2D": (translation:(100.0,0.0),rotation:0.0,scale:(8.0,4.5)),
-            },
-        ),
-        (
-            id: "00000000-0000-7fdf-9160-e99ccf74308f",
-            components: {
-                "MeshInstance3D": (mesh:"models/level.glb#Mesh0/Primitive1",material:Some(Path("models/level.glb#Material1"))),
-                "Name": "Ground 1",
-                "Parent": "00000000-0000-7a96-b2d9-acd127ee4315",
-                "PrefabPart": (record:"a9f6e6c4-fb63-8200-9d49-fdce67b52d95"),
-                "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (

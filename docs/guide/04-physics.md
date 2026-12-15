@@ -282,12 +282,15 @@ of.
 
 A model's import settings (chapter 14) make the colliders: `colliders:
 Convex` gives each of its meshes a convex `Mesh` collider, `colliders:
-Mesh` the exact triangles. With no body, a model is static level
-geometry; add a `RigidBody3D` to an instance's root and it is a compound
-of its meshes' hulls — a crate that lands and tumbles. A dedicated
-server, which has no renderer, loads the models a mesh collider names
-— their triangles, not their images — so a level's mesh floor holds
-there as it does in the game.
+Mesh` the exact triangles. A node named for collision — `Floor-colonly`,
+`UBX_Wall_01`, `UCX_Crate_01` — makes its own collider whatever that
+says, a mesh such nodes name (`Crate`) collides by them alone, and the
+collision-only ones are never drawn (chapter 14, "Colliders by name").
+With no body, a model is static level geometry; add a `RigidBody3D` to
+an instance's root and it is a compound of its meshes' hulls — a crate
+that lands and tumbles. A dedicated server, which has no renderer,
+loads the models a mesh collider names — their triangles, not their
+images — so a level's mesh floor holds there as it does in the game.
 
 ### Layers, sensors and events
 

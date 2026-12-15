@@ -1,14 +1,18 @@
 //! `models/level.glb`: the yard's paving, the garden's grass, the walls
 //! with the doorway, the tower and its flights (`tower.rs`), the fountain
-//! and its water, the TV's body. Its colliders are plain boxes — the
-//! flights tilted ones — the scene places beside it (`solids`,
-//! `tower::flights`), so the level collides with no GPU to load its
-//! meshes.
+//! and its water, the TV's body. It collides by its node names (stage
+//! 174): the paving and the garden are `-col`, their triangles; each wall,
+//! each of the tower's floors and walls, each flight (turned by its node)
+//! and the TV's body is a `UBX_` box (`solids`, `tower::flights`); the
+//! fountain's basin a `UCX_Fountain_01` hull. Each is named for the render
+//! mesh it collides for (`UBX_Tower_12` the tower's), so each stands for
+//! that mesh's collision and none is said to pair with nothing. The scene
+//! places no collider of its own for the level.
 
 use fanalor_testkit::gltf::GltfBuilder;
 
 use crate::layout::*;
-use crate::mesh::{material, node, Mesh};
+use crate::mesh::{collision_node, material, node, Mesh};
 use crate::tower;
 
 /// A solid box of the level: its least and greatest corners.
@@ -35,25 +39,30 @@ pub fn walls() -> Vec<Solid> {
     ]
 }
 
-/// The floor under the yard and the garden, one box: its top is y = 0.
-pub fn floor() -> Solid {
-    let [x, z] = YARD;
-    (
-        [-x - WALL_THICKNESS, -0.5, GARDEN_END - WALL_THICKNESS],
-        [x + WALL_THICKNESS, 0.0, z + WALL_THICKNESS],
-    )
-}
-
-/// Every solid box of the level the scene gives a collider: the floor,
-/// the walls, the tower's floors and walls, the TV's body. The fountain's
-/// basin is a cylinder, placed by the scene from [`FOUNTAIN`] and
-/// [`BASIN`]; the tower's flights are tilted, [`tower::flights`].
+/// Every solid box of the level a `UBX_` node collides as: the walls,
+/// the tower's floors and walls, the TV's body. The floor is the paving's
+/// and the garden's triangles, the fountain's basin a hull, the tower's
+/// flights tilted boxes ([`tower::flights`]).
 pub fn solids() -> Vec<Solid> {
-    let mut solids = vec![floor()];
-    solids.extend(walls());
+    let mut solids = walls();
     solids.extend(tower::solids());
     solids.push(TV_BODY);
     solids
+}
+
+/// `solids` as `UBX_<name>_NN` nodes, numbered from 1: the render mesh
+/// `name`'s own collision.
+fn boxes(builder: &mut GltfBuilder, name: &str, solids: &[Solid]) {
+    for (i, &(min, max)) in solids.iter().enumerate() {
+        let mut block = Mesh::default();
+        block.block(min, max);
+        collision_node(builder, &box_name(name, i + 1), &block, [0.0; 3], 0.0);
+    }
+}
+
+/// The `n`th of the render mesh `name`'s boxes: `UBX_Tower_03`.
+fn box_name(name: &str, n: usize) -> String {
+    format!("UBX_{name}_{n:02}")
 }
 
 /// The level's file.
@@ -65,23 +74,21 @@ pub fn glb() -> Vec<u8> {
     let water = material(&mut builder, "Water", [0.05, 0.18, 0.32], 0.08);
     let dark = material(&mut builder, "Casing", [0.02, 0.02, 0.025], 0.4);
 
+    // The ground, drawn and collided by its triangles: its top is y = 0.
     let [x, z] = YARD;
     let mut yard = Mesh::default();
     yard.cuboid([-x, -0.5, NORTH_WALL], [x, 0.0, z]);
     let mut garden = Mesh::default();
     garden.cuboid([-x, -0.5, GARDEN_END], [x, 0.0, NORTH_WALL]);
-    node(
-        &mut builder,
-        "Ground",
-        &[(paving, &yard), (grass, &garden)],
-        [0.0; 3],
-    );
+    node(&mut builder, "Paving-col", &[(paving, &yard)], [0.0; 3]);
+    node(&mut builder, "Garden-col", &[(grass, &garden)], [0.0; 3]);
 
     let mut walls_mesh = Mesh::default();
     for (min, max) in walls() {
         walls_mesh.cuboid(min, max);
     }
     node(&mut builder, "Walls", &[(stone, &walls_mesh)], [0.0; 3]);
+    boxes(&mut builder, "Walls", &walls());
 
     let mut tower_mesh = Mesh::default();
     for (min, max) in tower::solids() {
@@ -91,6 +98,22 @@ pub fn glb() -> Vec<u8> {
         tower_mesh.tilted(flight.centre(), flight.half_extents(), flight.angle());
     }
     node(&mut builder, "Tower", &[(stone, &tower_mesh)], [0.0; 3]);
+    boxes(&mut builder, "Tower", &tower::solids());
+    // Each flight a box about its node, the node turned up its slope: the
+    // tower's boxes after its solids.
+    let solids = tower::solids().len();
+    for (i, flight) in tower::flights().iter().enumerate() {
+        let [hx, hy, hz] = flight.half_extents();
+        let mut block = Mesh::default();
+        block.block([-hx, -hy, -hz], [hx, hy, hz]);
+        collision_node(
+            &mut builder,
+            &box_name("Tower", solids + i + 1),
+            &block,
+            flight.centre(),
+            flight.angle(),
+        );
+    }
 
     // The fountain about its own origin, placed at its centre.
     let [inner, outer, height] = BASIN;
@@ -107,9 +130,14 @@ pub fn glb() -> Vec<u8> {
         &[(stone, &basin), (water, &pool)],
         [fx, 0.0, fz],
     );
+    // The basin's hull: its outer wall, as high as its rim.
+    let mut hull = Mesh::default();
+    hull.ring([0.0, 0.0], 0.0, outer, [0.0, height], 16);
+    collision_node(&mut builder, "UCX_Fountain_01", &hull, [fx, 0.0, fz], 0.0);
 
     let mut tv = Mesh::default();
     tv.cuboid(TV_BODY.0, TV_BODY.1);
     node(&mut builder, "TV", &[(dark, &tv)], [0.0; 3]);
+    boxes(&mut builder, "TV", &[TV_BODY]);
     builder.to_glb()
 }

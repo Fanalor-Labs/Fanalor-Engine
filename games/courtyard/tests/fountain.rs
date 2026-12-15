@@ -128,17 +128,18 @@ fn the_fountain_at_its_closest_is_quieter_than_a_footstep_at_its_farthest() {
             .get(session::named(world, name))
             .unwrap_or_else(|| panic!("{name} is placed"))
     };
-    let basin = session::named(world, "Basin");
-    let top = match world
-        .get::<Collider3D>(basin)
-        .map(|c| (c.shape.clone(), c.offset))
-    {
-        Some((ColliderShape3D::Cylinder { half_height, .. }, offset)) => {
-            at("Basin")
-                .transform_point3(offset + Vec3::Y * half_height)
-                .y
+    // The basin is the level's `UCX_Fountain_01` hull (stage 174): its top is
+    // its mesh's, loaded headless because a collider names it.
+    let basin = session::named(world, "Fountain_01");
+    let top = match world.get::<Collider3D>(basin).map(|c| &c.shape) {
+        Some(ColliderShape3D::Mesh { mesh, convex: true }) => {
+            let bounds = session
+                .meshes()
+                .and_then(|meshes| meshes.bounds_of(mesh))
+                .expect("the basin's mesh is loaded");
+            at("Fountain_01").transform_point3(bounds.max * Vec3::Y).y
         }
-        other => panic!("the basin is a cylinder: {other:?}"),
+        other => panic!("the basin is a hull: {other:?}"),
     };
     let (arm, arm_radius, pivot) = world
         .query::<CameraFollow3D>()

@@ -37,6 +37,14 @@ pub struct ModelImport {
     /// is not written.
     #[serde(default, skip_serializing_if = "ModelColliders::is_none")]
     pub colliders: ModelColliders,
+    /// Whether nodes named for collision make their own colliders (stage
+    /// 174): Godot's suffixes (`Wall-col`, `-convcol`, `-colonly`,
+    /// `-convcolonly`) and Unreal's prefixes (`UCX_`, `UBX_`, `USP_`,
+    /// `UCP_`), whatever [`colliders`](Self::colliders) says — which then
+    /// applies to the rest. True, the default (Godot's), is not written;
+    /// false reads every name as a plain node, drawn.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub collision_names: bool,
     /// The model's animations that loop when played, by name — an
     /// unnamed one by its label, `Animation0` — as Unity's per-clip "Loop
     /// Time": glTF says nothing about looping. Every other one plays once
@@ -85,6 +93,14 @@ impl ModelColliders {
     }
 }
 
+fn yes() -> bool {
+    true
+}
+
+fn is_yes(value: &bool) -> bool {
+    *value
+}
+
 fn one() -> f32 {
     1.0
 }
@@ -99,6 +115,7 @@ impl Default for ModelImport {
             scale: 1.0,
             materials: BTreeMap::new(),
             colliders: ModelColliders::None,
+            collision_names: true,
             looping: BTreeSet::new(),
             events: BTreeMap::new(),
         }
@@ -208,6 +225,19 @@ mod tests {
             "{text}"
         );
         assert_eq!(ModelImport::parse(&text), Ok(settings));
+    }
+
+    #[test]
+    fn collision_names_are_read_unless_turned_off_and_only_off_is_written() {
+        assert!(ModelImport::default().collision_names);
+        assert!(ModelImport::parse("()").expect("reads").collision_names);
+        let off = ModelImport {
+            collision_names: false,
+            ..ModelImport::default()
+        };
+        let text = off.to_ron().expect("writes");
+        assert!(text.contains("collision_names: false"), "{text}");
+        assert_eq!(ModelImport::parse(&text), Ok(off));
     }
 
     #[test]

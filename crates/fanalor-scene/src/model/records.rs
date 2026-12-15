@@ -7,12 +7,14 @@ use fanalor_assets::{AnimationLabel, AssetPath, ModelImport};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec3;
 
+use super::node_names::NodeNames;
 use super::record_path::{child_id, import_id, root_id, sibling_segments};
 use crate::format::{ComponentRegistry, SceneError, SceneFile};
 use crate::{AnimationPlayer, Parent, SceneId, Transform3D};
 
 mod node;
 
+pub use node::colliders_from_names;
 use node::Build;
 
 /// What the record holding the import scale is called.
@@ -36,6 +38,13 @@ pub const IMPORT_NAME: &str = "Import";
 ///   and its camera ([`super::parts`]; their ranges and planes, in metres,
 ///   scaled by the import scale too). Each further primitive is a child
 ///   record at the identity carrying only its `MeshInstance3D`.
+/// - **A node named for collision** (stage 174,
+///   [`super::collision_name`]) — `Wall-col`, `UBX_Wall_01` — is named
+///   without its suffix or prefix, keeps its path's id, and collides as its
+///   name says: `-col` and `-convcol` beside its `MeshInstance3D`, the
+///   others with none (never drawn); a `UBX_`, `USP_` or `UCP_` node a
+///   shape fitted to its mesh's declared bounds. The import settings'
+///   `colliders` apply to every other node.
 /// - **A skinned node**'s primitives each carry a [`Skin3D`](crate::Skin3D)
 ///   of `skins` — the file's, read with its buffers — whose root is the
 ///   model's root and whose joints are their nodes' paths from it, as a
@@ -59,16 +68,33 @@ pub fn scene_file(
     import: &ModelImport,
     registry: &ComponentRegistry,
 ) -> Result<SceneFile, SceneError> {
+    let (file, warnings) = scene_file_and_warnings(model, outline, skins, import, registry)?;
+    for warning in warnings {
+        log::warn!("{warning}");
+    }
+    Ok(file)
+}
+
+/// [`scene_file`], and what it would warn about instead of warning: each
+/// line once for the whole model.
+pub(crate) fn scene_file_and_warnings(
+    model: &AssetPath,
+    outline: &Outline,
+    skins: &[Skin],
+    import: &ModelImport,
+    registry: &ComponentRegistry,
+) -> Result<(SceneFile, Vec<String>), SceneError> {
     let skinned = outline.nodes.iter().any(|n| n.skin.is_some());
     let mut build = Build {
         model,
         outline,
         skins,
         joint_paths: if skinned {
-            crate::keyframes::import::node_paths(outline)
+            crate::keyframes::import::node_paths(outline, import.collision_names)
         } else {
             Vec::new()
         },
+        names: NodeNames::of(outline, import.collision_names),
         import,
         world: World::new(),
         made: Vec::new(),
@@ -77,6 +103,10 @@ pub fn scene_file(
         cameras_fixed: 0,
         joints_unnamed: 0,
         skins_unread: 0,
+        named_without_mesh: 0,
+        capsules_lying: 0,
+        unbounded: 0,
+        thickened: 0,
     };
     let root = build.spawn(root_id(), model_name(model), Transform3D::default())?;
     if !outline.animations.is_empty() {
@@ -112,7 +142,7 @@ pub fn scene_file(
             continue;
         }
         let node = &outline.nodes[index];
-        build.node(node, id, parent, depth)?;
+        build.node(index, id, parent, depth)?;
         let children: Vec<usize> = node
             .children
             .iter()
@@ -121,7 +151,6 @@ pub fn scene_file(
             .collect();
         push_children(&mut stack, outline, &children, id, depth + 1);
     }
-    build.warn_once();
 
     let mut entities = Vec::with_capacity(build.made.len());
     for &entity in &build.made {
@@ -129,10 +158,11 @@ pub fn scene_file(
             .expect("every entity made here carries a SceneId");
         entities.push(record?);
     }
-    Ok(SceneFile {
+    let file = SceneFile {
         version: crate::format::save::VERSION,
         entities,
-    })
+    };
+    Ok((file, build.warnings()))
 }
 
 /// Pushes `children` of the record `parent` onto `stack`, last first so

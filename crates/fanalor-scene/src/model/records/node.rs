@@ -8,12 +8,18 @@ use fanalor_assets::{AssetPath, MeshPath, ModelColliders, ModelImport, ModelLabe
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 
+use super::super::node_names::NodeNames;
 use super::super::parts::{insert_camera, insert_light};
-use super::super::record_path::{child_id, display_name, primitive_name, primitive_segment};
+use super::super::record_path::{child_id, primitive_name, primitive_segment, UNNAMED};
 use crate::format::SceneError;
 use crate::{
     Collider3D, ColliderShape3D, MeshInstance3D, Name, Parent, SceneId, Skin3D, Transform3D,
 };
+
+mod named;
+
+pub use named::colliders_from_names;
+use named::{Plan, Unfitted};
 
 /// A scene file being built: what it reads, the entities made, their ids,
 /// and what is warned about once at the end.
@@ -25,6 +31,8 @@ pub(super) struct Build<'a> {
     /// Each node's path from the root, as a clip names it — filled only
     /// when a node is skinned.
     pub(super) joint_paths: Vec<Option<String>>,
+    /// Each node's entity name and what its name asks for.
+    pub(super) names: NodeNames,
     pub(super) import: &'a ModelImport,
     pub(super) world: World,
     pub(super) made: Vec<Entity>,
@@ -37,6 +45,15 @@ pub(super) struct Build<'a> {
     pub(super) joints_unnamed: usize,
     /// Skinned primitives whose skin was not read: drawn unbent.
     pub(super) skins_unread: usize,
+    /// Nodes named for collision with no mesh: they make nothing.
+    pub(super) named_without_mesh: usize,
+    /// `UCP_` nodes lying along x or z, each a hull instead.
+    pub(super) capsules_lying: usize,
+    /// Nodes named for a fitted shape whose bounds the file does not
+    /// declare, each a hull instead.
+    pub(super) unbounded: usize,
+    /// `UBX_` nodes flat along an axis, given a least thickness.
+    pub(super) thickened: usize,
 }
 
 impl Build<'_> {
@@ -66,16 +83,22 @@ impl Build<'_> {
         Ok(entity)
     }
 
-    /// The node with `id` under the record `parent`, `depth` below the
-    /// root, and its extra primitives under it.
+    /// The outline's node `index` with `id` under the record `parent`,
+    /// `depth` below the root, and its extra primitives under it. A node
+    /// named for collision is named as [`NodeNames`] says, and its mesh
+    /// collides as its name asks — drawn, or not at all.
     pub(super) fn node(
         &mut self,
-        node: &Node,
+        index: usize,
         id: SceneId,
         parent: SceneId,
         depth: u32,
     ) -> Result<(), SceneError> {
-        let name = display_name(node.name.as_deref());
+        let outline = self.outline;
+        let node = &outline.nodes[index];
+        let named = self.names.collision[index];
+        let name = self.names.names[index].clone();
+        let name = name.as_str();
         let transform = Transform3D {
             translation: Vec3::from_array(node.translation),
             rotation: unit_rotation(node.rotation),
@@ -99,42 +122,74 @@ impl Build<'_> {
             .mesh
             .and_then(|m| self.outline.meshes.get(m).map(|mesh| (m, mesh)))
         else {
+            self.named_without_mesh += usize::from(named.is_some());
             return Ok(());
         };
+        let drawn = named.is_none_or(|kind| kind.drawn());
+        let scale = Vec3::from_array(node.scale);
+        // Whether each primitive collides by its triangles or its hull.
+        let per_primitive = match named.map(|kind| named::plan(kind, mesh, scale)) {
+            // A render mesh its own collision meshes stand for collides by
+            // them alone.
+            None if self.names.paired[index] => None,
+            None => self.import_convex(),
+            Some(Plan::PerPrimitive { convex }) => Some(convex),
+            Some(Plan::Fitted {
+                collider,
+                thickened,
+            }) => {
+                self.world.insert(entity, collider);
+                self.thickened += usize::from(thickened);
+                None
+            }
+            Some(Plan::HullInstead(why)) => {
+                match why {
+                    Unfitted::Lying => self.capsules_lying += 1,
+                    Unfitted::NoBounds => self.unbounded += 1,
+                }
+                Some(true)
+            }
+        };
         for (n, primitive) in mesh.primitives.iter().enumerate() {
-            let instance = MeshInstance3D {
+            let path = MeshPath::File(
+                ModelLabel::Primitive {
+                    mesh: mesh_index,
+                    primitive: primitive.index,
+                }
+                .path(self.model),
+            );
+            let collider = per_primitive.map(|convex| {
+                Collider3D::new(ColliderShape3D::Mesh {
+                    mesh: path.clone(),
+                    convex,
+                })
+            });
+            let instance = drawn.then(|| MeshInstance3D {
                 material: self.material(primitive.material),
-                ..MeshInstance3D::new(MeshPath::File(
-                    ModelLabel::Primitive {
-                        mesh: mesh_index,
-                        primitive: primitive.index,
-                    }
-                    .path(self.model),
-                ))
-            };
-            let collider = self.collider(&instance.mesh);
-            if n == 0 {
-                self.world.insert(entity, instance);
-                if let Some(collider) = collider {
-                    self.world.insert(entity, collider);
-                }
-                if let Some(skin) = self.skin(node, depth) {
-                    self.world.insert(entity, skin);
-                }
+                ..MeshInstance3D::new(path)
+            });
+            if instance.is_none() && collider.is_none() {
                 continue;
             }
-            let extra = self.spawn(
-                child_id(id, &primitive_segment(primitive.index)),
-                primitive_name(name, primitive.index),
-                Transform3D::default(),
-            )?;
-            self.world.insert(extra, Parent::new(id));
-            self.world.insert(extra, instance);
-            if let Some(skin) = self.skin(node, depth + 1) {
-                self.world.insert(extra, skin);
+            let (target, below) = if n == 0 {
+                (entity, depth)
+            } else {
+                let extra = self.spawn(
+                    child_id(id, &primitive_segment(primitive.index)),
+                    primitive_name(name, primitive.index),
+                    Transform3D::default(),
+                )?;
+                self.world.insert(extra, Parent::new(id));
+                (extra, depth + 1)
+            };
+            if let Some(instance) = instance {
+                self.world.insert(target, instance);
+                if let Some(skin) = self.skin(node, below) {
+                    self.world.insert(target, skin);
+                }
             }
             if let Some(collider) = collider {
-                self.world.insert(extra, collider);
+                self.world.insert(target, collider);
             }
         }
         Ok(())
@@ -158,12 +213,12 @@ impl Build<'_> {
                     Some(path) => path,
                     None => {
                         self.joints_unnamed += 1;
-                        let name = self
-                            .outline
-                            .nodes
+                        // Its entity's name, as a path would have named it.
+                        self.names
+                            .names
                             .get(joint)
-                            .and_then(|n| n.name.as_deref());
-                        display_name(name).to_owned()
+                            .cloned()
+                            .unwrap_or_else(|| UNNAMED.to_owned())
                     }
                 },
             )
@@ -175,21 +230,17 @@ impl Build<'_> {
         })
     }
 
-    /// The collider the import settings make for a primitive drawn from
-    /// `mesh`, beside its `MeshInstance3D`: its hull, its triangles, or
-    /// none. Under a body the 3D world makes them its compound; with no
-    /// body above them, a static level (docs/decisions/3d-overview.md,
-    /// "Bodies, children and compounds").
-    fn collider(&self, mesh: &MeshPath) -> Option<Collider3D> {
-        let convex = match self.import.colliders {
-            ModelColliders::None => return None,
-            ModelColliders::Convex => true,
-            ModelColliders::Mesh => false,
-        };
-        Some(Collider3D::new(ColliderShape3D::Mesh {
-            mesh: mesh.clone(),
-            convex,
-        }))
+    /// Whether the import settings collide a plain node's primitives by
+    /// their hulls (`Some(true)`), their triangles, or not at all: a
+    /// collider beside each `MeshInstance3D`. Under a body the 3D world
+    /// makes them its compound; with no body above them, a static level
+    /// (docs/decisions/3d-overview.md, "Bodies, children and compounds").
+    fn import_convex(&self) -> Option<bool> {
+        match self.import.colliders {
+            ModelColliders::None => None,
+            ModelColliders::Convex => Some(true),
+            ModelColliders::Mesh => Some(false),
+        }
     }
 
     /// The material a primitive is drawn with: the import settings' for
@@ -208,41 +259,6 @@ impl Build<'_> {
                 .unwrap_or_else(|| ModelLabel::Material(index).path(self.model)),
         )
     }
-
-    /// What the file left to defaults, said once for the whole model.
-    pub(super) fn warn_once(&self) {
-        if self.no_range > 0 {
-            log::warn!(
-                "{}: {} light(s) have no range; each ends at {} m (set it in the instance)",
-                self.model.as_str(),
-                self.no_range,
-                crate::PointLight3D::DEFAULT_RANGE
-            );
-        }
-        if self.joints_unnamed > 0 {
-            log::warn!(
-                "{}: {} joint(s) share a name with a sibling or hold a '/', so no path reaches \
-                 them; their vertices are held with the mesh (rename them in the file)",
-                self.model.as_str(),
-                self.joints_unnamed
-            );
-        }
-        if self.skins_unread > 0 {
-            log::warn!(
-                "{}: the skins of {} primitive(s) could not be read; they are drawn unbent",
-                self.model.as_str(),
-                self.skins_unread
-            );
-        }
-        if self.cameras_fixed > 0 {
-            log::warn!(
-                "{}: {} camera(s) had a field of view or planes the view cannot draw; \
-                 those values are the defaults",
-                self.model.as_str(),
-                self.cameras_fixed
-            );
-        }
-    }
 }
 
 /// `rotation` as a unit quaternion; the identity when it has no direction.
@@ -257,6 +273,8 @@ fn unit_rotation(rotation: [f32; 4]) -> Quat {
         Quat::IDENTITY
     }
 }
+
+mod warnings;
 
 #[cfg(test)]
 mod tests;

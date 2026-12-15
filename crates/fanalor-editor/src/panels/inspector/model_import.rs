@@ -1,6 +1,6 @@
 //! A model's import settings, on an instance's root: the scale, the
-//! colliders to make, the materials used instead of the file's, which of
-//! its animations loop — edited
+//! colliders to make, whether node names make colliders, the materials
+//! used instead of the file's, which of its animations loop — edited
 //! as a draft, saved beside the model, and every instance re-synced.
 //!
 //! **The draft follows the disk**: it remembers when the settings file and
@@ -34,6 +34,8 @@ struct Draft {
     materials: Vec<String>,
     /// The file's animations, as the settings name them.
     animations: Vec<String>,
+    /// How many colliders the file's node names make when read.
+    from_names: usize,
     /// Why the settings file or the model would not read, if either did
     /// not; what a save lost; that the file changed under an edit.
     problem: Option<String>,
@@ -64,20 +66,21 @@ impl Draft {
             problems.push(format!("{}: {e}", ModelImport::path_for(model).as_str()));
             ModelImport::default()
         });
-        let (materials, animations) =
+        let (materials, animations, from_names) =
             match fanalor_assets::read_outline(root, model, &Limits::DEFAULT) {
                 Ok(outline) => (
-                    outline.materials.into_iter().flatten().collect(),
+                    outline.materials.iter().flatten().cloned().collect(),
                     outline
                         .animations
                         .iter()
                         .enumerate()
                         .map(|(i, name)| AnimationLabel::setting_name(i, name.as_deref()))
                         .collect(),
+                    fanalor_scene::model::colliders_from_names(&outline),
                 ),
                 Err(e) => {
                     problems.push(format!("{}: {e}", model.as_str()));
-                    (Vec::new(), Vec::new())
+                    (Vec::new(), Vec::new(), 0)
                 }
             };
         Self {
@@ -85,6 +88,7 @@ impl Draft {
             saved,
             materials,
             animations,
+            from_names,
             problem: (!problems.is_empty()).then(|| problems.join("; ")),
             stamp,
         }
@@ -155,7 +159,23 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, mo
                 }
             })
             .response
-            .on_hover_text("stored now; made by the 3D physics (stage 149)");
+            .on_hover_text(
+                "for every node not named for collision, and no mesh whose own UCX_ meshes \
+                 stand for it; made by the 3D physics",
+            );
+    });
+    ui.horizontal(|ui| {
+        ui.checkbox(&mut draft.settings.collision_names, "Collision names")
+            .on_hover_text(
+                "nodes named Wall-col, -convcol, -colonly, -convcolonly, UCX_, UBX_, USP_ or \
+                 UCP_ make their own colliders; off, they are plain nodes, drawn",
+            );
+        let said = if draft.settings.collision_names {
+            format!("{} colliders from names", draft.from_names)
+        } else {
+            "names read as plain nodes".to_owned()
+        };
+        ui.label(RichText::new(said).weak());
     });
     if draft.materials.is_empty() {
         ui.label(RichText::new("no named materials to replace").weak());
