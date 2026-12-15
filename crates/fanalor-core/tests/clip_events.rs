@@ -1,7 +1,8 @@
 //! A clip's events as a game is handed them: run headless, each event in
 //! exactly one per-frame tick — the frame after its clip crossed it —
 //! never in the fixed one, none while the simulation is off; a sound
-//! event played at its target the frame it crosses; and a clip file with
+//! event played at its target the frame it crosses, placed there for a
+//! listener; and a clip file with
 //! an event at a time that is not finite read with one warning, a missing
 //! sound target said once.
 
@@ -13,8 +14,9 @@ use fanalor_assets::AssetPath;
 use fanalor_audio::{Audio, Command};
 use fanalor_core::{App, Headless};
 use fanalor_ecs::Entity;
+use fanalor_render::glam::Vec3;
 use fanalor_scene::hierarchy::{resolve_parents, set_parent};
-use fanalor_scene::{AnimationPlayer, Name, SceneId, Transform3D};
+use fanalor_scene::{AnimationPlayer, AudioListener, Name, SceneId, Transform3D};
 use fanalor_testkit::scratch_root;
 
 const FRAME: f32 = 1.0 / 60.0;
@@ -33,7 +35,9 @@ const STEP: &str = r#"(
     ],
 )"#;
 
-/// A root playing `step.anim.ron` with `Leg/Foot` under it, in an app
+/// A root playing `step.anim.ron` (`STEP`, or `text`) with `Leg/Foot`
+/// under it — the leg 5 m to the right of a listener at the root's place,
+/// facing −Z — in an app
 /// whose per-frame and fixed ticks record the events they are handed, by
 /// frame, into the two lists.
 struct Rig {
@@ -45,8 +49,12 @@ struct Rig {
 }
 
 fn rig() -> Rig {
+    rig_of(STEP)
+}
+
+fn rig_of(text: &str) -> Rig {
     let root = scratch_root().keep();
-    std::fs::write(root.join("step.anim.ron"), STEP).expect("written");
+    std::fs::write(root.join("step.anim.ron"), text).expect("written");
     let thud: Vec<f64> = (0..2205).map(|i| ((i % 50) as f64 / 50.0) - 0.5).collect();
     std::fs::write(
         root.join("thud.wav"),
@@ -75,12 +83,15 @@ fn rig() -> Rig {
     world.insert(player, Transform3D::default());
     let clip = AssetPath::new("step.anim.ron").expect("valid");
     world.insert(player, AnimationPlayer::new(clip));
+    let ears = world.spawn();
+    world.insert(ears, Transform3D::default());
+    world.insert(ears, AudioListener::default());
     let mut parent = player;
-    for name in ["Leg", "Foot"] {
+    for (name, at) in [("Leg", Vec3::X * 5.0), ("Foot", Vec3::ZERO)] {
         let child = world.spawn();
         world.insert(child, SceneId::new());
         world.insert(child, Name::new(name));
-        world.insert(child, Transform3D::default());
+        world.insert(child, Transform3D::from_translation(at));
         set_parent(world, child, parent).expect("a plain reparent");
         parent = child;
     }
@@ -94,12 +105,22 @@ fn rig() -> Rig {
     }
 }
 
-/// How many plays of the 0.1 s thud were sent since last asked.
+/// The volume of each play of the 0.1 s thud sent since last asked.
 fn thuds(commands: &Receiver<Command>) -> Vec<f32> {
+    placed(commands)
+        .into_iter()
+        .map(|(volume, _)| volume)
+        .collect()
+}
+
+/// The volume and pan of each play of the thud sent since last asked.
+fn placed(commands: &Receiver<Command>) -> Vec<(f32, f32)> {
     commands
         .try_iter()
         .filter_map(|command| match command {
-            Command::Play { clip, params, .. } if clip.frames() == 2205 => Some(params.volume),
+            Command::Play { clip, params, .. } if clip.frames() == 2205 => {
+                Some((params.volume, params.pan))
+            }
             _ => None,
         })
         .collect()
@@ -162,6 +183,27 @@ fn a_sound_event_plays_at_its_target_the_frame_it_crosses() {
         .is_some());
     rig.session.step(60, FRAME);
     assert_eq!(thuds(&rig.commands).len(), 1, "once a loop");
+}
+
+#[test]
+fn a_positional_sound_event_is_heard_from_its_target_not_its_player() {
+    let mut rig = rig_of(&STEP.replace("range: 0.0", "range: 10.0"));
+    rig.session.step(46, FRAME);
+    let heard = placed(&rig.commands);
+    assert_eq!(heard.len(), 1, "{heard:?}");
+    let (volume, pan) = heard[0];
+    // 5 m out of 10: a quarter of 0.5; hard right of a listener facing −Z.
+    assert!((volume - 0.125).abs() < 1e-3, "{volume}");
+    assert!(pan > 0.9, "{pan}");
+
+    // The same event with no such target plays at the player: 0 m away.
+    let mut rig = rig_of(
+        &STEP
+            .replace("range: 0.0", "range: 10.0")
+            .replace("Leg/Foot", "Arm"),
+    );
+    rig.session.step(46, FRAME);
+    assert_eq!(placed(&rig.commands), [(0.5, 0.0)]);
 }
 
 #[test]

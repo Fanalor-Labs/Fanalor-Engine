@@ -94,6 +94,10 @@ pub struct Tick<'a> {
     /// handed none. Wherever clips advance — a server too: a game that wants
     /// an event on one side only checks [`net`](Self::net). Their sounds
     /// are already playing, at their targets.
+    ///
+    /// An event's `player` may be gone by now — despawned since its clip
+    /// fired (a scene change, a replicated removal) or earlier in this
+    /// tick — so look it up (`world.get`) rather than assume it is there.
     pub clip_events: &'a [ClipEventFired],
     /// The sound, for the one-shot a tick is usually reacting with.
     ///
