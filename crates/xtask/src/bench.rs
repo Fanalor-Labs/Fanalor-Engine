@@ -5,7 +5,8 @@
 //! one codegen unit: where the linker places a function stops moving a
 //! benchmark (stage 173b,
 //! docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md). It lands in
-//! `target/release`, as cargo puts every `bench` build.
+//! `target/release`, as cargo puts every `bench` build — the same folder
+//! as `--release`, so switching between the two rebuilds what they share.
 //!
 //! A front for the `fanalor-bench` binary rather than a copy of it: the
 //! suite, the JSON and the comparer are that crate's, and CI runs the

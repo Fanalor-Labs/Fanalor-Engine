@@ -111,11 +111,14 @@ From 0.6.0 a 0.6.x patch keeps the API
 `semver` job checks it):
 
 - Every public error enum and error struct of an engine library is
-  `#[non_exhaustive]`, and so is every settings, params, config, options
-  or limits struct whose fields are all public. A component is not — it
-  grows in a minor, and a scene literal is how a game builds it — nor is
-  a pass's input that mirrors one (`PostSettings`), nor a struct with a
-  private field already (`Tick`).
+  `#[non_exhaustive]` — an error is anything with an `impl Error` or in
+  the `E` of a public `Result<_, E>`, whatever its name — and so is
+  every settings, params, config, options or limits struct whose fields
+  are all public, sub-settings included, and a step's or frame's output
+  a patch is likely to grow (`Overlaps`, `FiredEvents`). A component is
+  not — it grows in a minor, and a scene literal is how a game builds it
+  — nor is a pass's input that mirrors one (`PostSettings`), nor a
+  struct with a private field already (`Tick`).
 - Each marked type carries a `compile_fail` doctest that a literal of it
   (a struct) or a `match` naming every variant (an enum) does not
   compile from outside the crate; the doctest must compile once the mark

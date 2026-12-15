@@ -29,32 +29,47 @@ who built it the supported way never notices.
 ## The rule
 
 `#[non_exhaustive]` on every **public error enum and error struct** of
-an engine library crate, and on every **settings, params, config,
-options or limits struct whose fields are all public**, and on the
-**records a frame hands a game that were new in 0.6** (stage 175's fired
-clip events). Outside the
-crate a marked struct cannot be written as a literal (with
+an engine library crate — an error found by what it is, an `impl Error`
+or the `E` of a public `Result<_, E>`, not by a name ending in `Error`
+— on every **settings, params, config, options or limits struct whose
+fields are all public**, its sub-settings included, and on **the
+records a step or a frame hands a game that a patch is likeliest to
+grow**: physics2d's `Overlaps` (0.5.2 broke it by a field) and stage
+175's fired clip events. Outside the crate a marked struct cannot be written as a literal (with
 `..Default::default()` included) and a marked enum cannot be matched
 without a `_` arm; inside its crate nothing changes.
 
-### Marked: 69 types
+### Marked: 80 types
 
-| Crate | Error enums (41) | Structs (28) |
+| Crate | Error enums (46) | Structs (34) |
 | --- | --- | --- |
 | `fanalor-assets` | `AssetError`, `AtlasError`, `MeshPathError`, `pack::PackError`, `packer::PackError` | `ClipSettings`, `PackOptions` |
 | `fanalor-audio` | `AudioError` | `BusSettings`, `PlayParams` |
-| `fanalor-core` | `HeadlessError`, `LoadError`, `LobbyScreenError`, `MapError`, `OptionsError`, `SaveError`, `ScreenshotError`, `SettingsError` | `LobbyScreenConfig`, `OptionsConfig`, `RenderSettings`, `Settings`, `WindowConfig` |
+| `fanalor-core` | `HeadlessError`, `LoadError`, `LobbyScreenError`, `MapError`, `OptionsError`, `SaveError`, `ScreenshotError`, `SettingsError`, `game::stamp::Mismatch` | `LobbyScreenConfig`, `OptionsConfig`, `RenderSettings`, `Settings`, `WindowConfig`, `game::built::NoBuiltLibrary` (an error struct) |
 | `fanalor-gltf` | `GltfError` | `Limits` |
 | `fanalor-mcp` | `PathError` | `ToolError` (an error struct) |
 | `fanalor-nav` | | `NavSettings` |
 | `fanalor-net` | `DiscoveryError`, `LobbyError`, `SendError`, `SessionError`, `TransportError` | `Advertise`, `DiscoveryLimits`, `HostOptions`, `LobbyConfig`, `NetConfig`, `SearchOptions`, `WebSocketLimits` |
-| `fanalor-physics2d` | | `SolverParams` |
-| `fanalor-physics3d` | `ShapeError` | `SolverParams` |
+| `fanalor-physics2d` | | `SolverParams`, `Overlaps` (a step's output) |
+| `fanalor-physics3d` | `ShapeError`, `usable::Unusable` | `SolverParams` |
 | `fanalor-player` | `ManifestError` | |
-| `fanalor-render` | `GpuInitError` (d158, already), `GraphError`, `MeshDataError`, `PanoramaError`, `PollError`, `ReadbackError`, `TextureError` | |
-| `fanalor-replication` | | `ReplicationConfig` |
-| `fanalor-scene` | `HierarchyError`, `PolygonError`, `ReplicateError`, `RonAssetError`, `SceneError`, `TableError`, `ThemeError`, `WorldRegionsError`, `WriteError` | `EditError` (an error struct), `SleepParams`; `ClipEventFired`, `FiredEvents`, `ClipSoundDue` (stage 175) |
+| `fanalor-render` | `GpuInitError` (d158, already), `GraphError`, `MeshDataError`, `PanoramaError`, `PollError`, `ReadbackError`, `TextureError`, `render3d::InstanceRefused`, `render3d::SkinRefused` | |
+| `fanalor-replication` | | `ReplicationConfig`, `LagCompensation`, `Interest`, `ReplicationChannels` |
+| `fanalor-scene` | `HierarchyError`, `PolygonError`, `ReplicateError`, `RonAssetError`, `SceneError`, `TableError`, `ThemeError`, `WorldRegionsError`, `WriteError`, `hierarchy::dimension::Problem` | `EditError` (an error struct), `SleepParams`, `transform3d::wire::NotSmallestThree` (an error struct); `ClipEventFired`, `FiredEvents`, `ClipSoundDue` (stage 175) |
 | `fanalor-server` | `ArgError`, `ServerError` | `ServerOptions` |
+
+Eleven of these were found by the stage's review, after the first 66:
+the name grep this stage started from (the spec's) sees only names
+ending in `Error`, `Settings`, `Params`, `Options`, `Config` or
+`Limits`, so `Mismatch`, `NoBuiltLibrary`, `Unusable`, `Problem`,
+`NotSmallestThree`, `SkinRefused` and `InstanceRefused` (every one an
+`impl Error` or a public `Result`'s `E`), `ReplicationConfig`'s three
+sub-settings and `Overlaps` slipped past it. A sweep by `impl Error` and
+by `Result<_, E>` now finds no unmarked public error but the three
+below. `LagCompensation`, `Interest` and `ReplicationChannels` gained a
+setter per field (`fanalor-replication/src/setters.rs`), and the two
+`LagCompensation { max_rewind, .. }` literals in core's lag
+compensation tests moved to `with_max_rewind`.
 
 Stage 175's fired clip events, merged into this branch after 175 landed,
 are marked too: `ClipEventFired` (an event as a game reads it),
@@ -63,8 +78,9 @@ are marked too: `ClipEventFired` (an event as a game reads it),
 only reads them, so the mark costs nothing today, and the likeliest patch
 to an event — one more thing a game learns about it, such as its time —
 is a field. Older records a frame hands a game (`CollisionEvent2D`,
-`JointBroken2D`, …) stay exhaustive: marking them is a break of its own,
-left for review (Not yet). 175's `ClipEvent` and `ClipSound` are authored
+`JointBroken2D`, …) stay exhaustive: each is a handful of fixed facts
+about one event, none has grown since it landed, and marking them all is
+a break of its own, left for review (Not yet). 175's `ClipEvent` and `ClipSound` are authored
 data, written in a `.gltf.import.ron` or a clip file and built in a game
 as `ClipEvent::new(…)` or a literal — they grow in a minor, as a
 component does. Stage 174 added no error or settings type: its new
@@ -93,6 +109,10 @@ this one, follow it for any settings, params or error type they add.
   private.
 - **Binary-private types**: `fanalor-player`'s `ArgError` and
   `LaunchError` live in its `main.rs` modules, not its library.
+- **What a `Result` carries that is not an error**: scene's
+  `SceneFile` (what `format::migrate::upgrade` answers) and render's
+  `Uniform` (a material's authored value) came up in the `Result<_, E>`
+  sweep as the `T`; they are data.
 - **Crates that are not API**: `fanalor-editor` (a binary), `xtask`,
   `fanalor-bench` (its `Config`, `ReportError`) and `fanalor-testkit`
   (`publish = false`); the sample games.
@@ -115,6 +135,9 @@ what has no sensible default and a `with_…` setter per public field:
 | `SearchOptions` | `SearchOptions::for_game(game, &config)` (kept) and a setter per field |
 | `LobbyScreenConfig` | `LobbyScreenConfig::for_game(game)` (kept) `.with_host(…).with_lobby(…)` … |
 | `NavSettings` | `NavSettings::default().with_clearance(…)` … |
+| `LagCompensation` | `LagCompensation::default().with_max_rewind(…)` and a setter per field |
+| `Interest` | `Interest::new(radius)` (kept) and a setter per field |
+| `ReplicationChannels` | `ReplicationChannels::default().with_input(…)` and a setter per field |
 
 Every literal the spec listed moved to them: `App::new(WindowConfig { … })`
 in the five games' `main.rs`, arena's and courtyard's `src/bin/server.rs`,
@@ -130,7 +153,7 @@ variant of a marked error, so no `_` arm had to be added.
 
 ## The check
 
-- **A `compile_fail` doctest per marked type: 69.** A struct's builds
+- **A `compile_fail` doctest per marked type: 80.** A struct's builds
   it as a literal from its own fields (`fn rebuilt(s: S) -> S { S { a:
   s.a, … } }` — no `Default` needed); an enum's matches every variant
   with no `_` arm. `compile_fail` passes on *any* error, and error codes
@@ -139,21 +162,52 @@ variant of a marked error, so no `_` arm had to be added.
   `#[non_exhaustive]` stripped from the crates, 66 of 66 compiled (one
   more, `Tick`'s, did not, which is how its private fields were found and
   its mark dropped); after 175 merged, its three were checked the same
-  way, 3 of 3 compiling with the mark taken off. CONVENTIONS.md ("Public types a patch may grow")
+  way, 3 of 3 compiling with the mark taken off, and so were the
+  review's eleven, 11 of 11. CONVENTIONS.md ("Public types a patch may grow")
   makes that the rule for the next one.
 - **`crates/fanalor-core/tests/non_exhaustive.rs`** builds `Settings`,
   `RenderSettings`, `WindowConfig` (800 × 600 through `with_size`; 1280 ×
   720 unsized) and both `SolverParams` from outside their crates, the
   ways a game can, and checks the fields left alone kept their defaults.
-- **CI's `semver` job** runs `cargo semver-checks --workspace
-  --release-type patch` on every pull request to `main` against the
-  newest `v0.6.*` tag, the games excluded by name and `publish = false`
-  crates skipped by the tool. Until 0.6.0 is tagged it prints a notice
-  and passes. `--release-type patch` always: the workspace version only
-  moves in a release PR, and before 1.0 the tool lets a "minor" (0.x → 0.x
-  with no bump, which it assumes) break anything — the first trial below
-  passed a removed method until it was given. A minor's pull request
-  expects the job red and says so (docs/RELEASE.md, "In CI").
+- **CI's `semver` job** (`.github/scripts/semver.sh`) runs `cargo
+  semver-checks --workspace --release-type patch` on pull requests to
+  `main`, in two halves:
+  1. **every pull request against its own base**
+     (`github.event.pull_request.base.sha`): it answers for exactly its
+     change. A first design compared every pull request with the newest
+     `v0.6.*` tag; once a minor's break landed on `main` on purpose,
+     every later pull request would have been red for it. Against the
+     base, the break is red on its own pull request only;
+  2. **a patch's release PR also against the newest tag of its minor**
+     (a `release/*` branch, or a workspace version other than that
+     tag's): everything merged since the release, at once. Pre-release
+     tags (with a `-`) are left out and tags sort by version; with no
+     tag of the minor yet (0.6.0 before it is tagged, or a minor's own
+     release branch) it says so and skips this half.
+
+  Nothing is compared while the workspace's version is below 0.6.0 (the
+  0.6 work itself is a minor); the job says so. Left out, each by name:
+  the sample games (any manifest under `games/`) and every package the
+  baseline does not have — cargo-semver-checks 0.52.0 stops with
+  "package `X` not found" on one (`src/rustdoc_gen.rs`), and a new crate
+  has no API to keep yet. A baseline with no published package of HEAD's
+  is skipped, said so. `--release-type patch` always: before 1.0, with
+  the version unchanged, the tool assumes a minor and lets a break
+  through — the first trial below passed a removed method until it was
+  given. The script was run dry here against `c10ffcc` (the five games
+  excluded), against a base from before the engine's crate names (every
+  package excluded and the half skipped), and in a throwaway clone with
+  `v0.6.0` and `v0.6.1-rc.1` tagged (a 0.6.1 branch compared with
+  `v0.6.0`, the rc ignored; a 0.6.0 feature branch not; `release/0.7.0`
+  told there is no `v0.7.*` tag). **The toolchain is pinned with the
+  tool**: Rust 1.100.0 and cargo-semver-checks 0.52.0, the pair the
+  trials below ran. The tool reads rustdoc's JSON, whose format moves
+  with the compiler, so a floating `stable` could break the job on a
+  Rust release with no change of ours. Bump both in one pull request,
+  when a new pair has passed trials 1–3 below again, or when the job
+  fails on a rustdoc format the pinned tool does not read. A pull
+  request that breaks the API on purpose expects the job red and says
+  so (docs/RELEASE.md, "In CI").
 - **The scratch branch** (`scratch/173b-semver`, local, off this stage's
   commit `bc8e276` as the baseline; `cargo-semver-checks` 0.52.0):
   1. a `pub resizable: bool` added to the marked `WindowConfig`:
@@ -163,7 +217,7 @@ variant of a marked error, so no `_` arm had to be added.
   3. the control, a field added to the exhaustive `BloomSettings`:
      **failed**, `constructible_struct_adds_field` — what the mark
      protects against;
-  4. the CI job's own command over the workspace (`--workspace`, the
+  4. the command the job runs over the workspace (`--workspace`, the
      five games excluded, `RUSTFLAGS` empty), this branch against
      `bc8e276`: **passed**, 18 library crates checked, each "no semver
      update required", in 4 min 21 s on the container; `xtask`,
@@ -174,9 +228,15 @@ variant of a marked error, so no `_` arm had to be added.
 
 CLAUDE.md's naming rule, applied to every public type rather than only
 components: each public `…3D` type listed, its bare name looked for.
-Renamed when the twin is the same role **in the same crate** (or a
-component); a pass's own vocabulary with no same-named twin, and what
-both dimensions share, stays. None is a key a `.ron` file stores (an
+The rule as applied: **a 2D type is suffixed when its twin exists — the
+same role, public, in any engine library crate** (`ContactPoint2D`
+beside physics3d's `ContactPoint3D`, `Lighting2D` beside render's
+`Lighting3D`). A pass's own word with no twin of the same role stays,
+even where a type of another role shares the name (render's 2D
+`PointLight`: the scene's `PointLight3D` is a component, whose 2D twin
+is `PointLight2D`); so do 3D types with no 2D counterpart, what both
+dimensions share, and names whose only twin is not public API (the
+editor's). None is a key a `.ron` file stores (an
 enum's type name never is; the shipped files grepped), so no migration
 row.
 
@@ -208,11 +268,16 @@ and `lto = "thin"`, the candidate d150 measured ("The release profile,
 measured": `encode-diff-postcard` moved 29 % by layout under the
 defaults, −3 % under this). `cargo xtask bench` builds `--profile bench`
 and CI's bench job builds both sides with it; cargo puts a `bench` build
-in `target/release`, so the job's paths stay. **CI's baseline is
-re-recorded once**: the first pull request across this stage builds its
-base (before the profile existed) as plain release and its head with
-the profile, so that one comparison is between profiles, not code;
-every later one is the profile against itself. `--release` everyday
+in `target/release` — the folder `--release` uses too, so switching
+between the two rebuilds what they share — and the job's paths stay.
+**The first pull request across this change compares profiles, not
+code**: CI builds its base with `--profile bench` as well, but a base
+without `[profile.bench]` gets cargo's built-in one, plain release, so
+that one comparison is plain release (base) against thin LTO (head). A
+benchmark it moves past its threshold is the profile's doing (d150
+measured `batch/sprites` 21–34 % slower under it, most others faster):
+that pull request names each and states the waiver in its body, and
+every later comparison is the profile against itself. `--release` everyday
 builds and `dist` (d154) are unchanged. This reverses d150's "the bench
 builds keep the defaults", as the user decided for 0.6 (the spec's
 "Decided with the user"): the noise stays, and so do the thresholds, but
@@ -273,8 +338,11 @@ and thin LTO here. CI's own runners are the judge on the pull request.
   job passes with a notice. The first real run is the first pull request
   after the release.
 - **Older event records** (`CollisionEvent2D`/`3D`, `JointBroken2D`/`3D`,
-  …) stay exhaustive; whether every record a
-  frame hands a game joins the rule, as 175's did, is for review.
+  …) stay exhaustive; whether every record a frame hands a game joins
+  the rule, as 175's and `Overlaps` did, is for review.
+- **A patch after a minor's break has landed on `main`** cannot come
+  from `main`: its release PR would be red against the tag. It is cut
+  from a branch off the tag; RELEASE.md has no such branch's steps yet.
 - **Setters for structs games do not build** (`Limits`, `SolverParams`,
   `Settings`, `RenderSettings`, `PackOptions`, `ServerOptions`, …): built
   from `Default` and changed field by field, as the test does. A setter

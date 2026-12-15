@@ -179,16 +179,19 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
    `NAME` const (as `Replicated::NAME` already is) and no code spells the
    string — so a rename is one line, and stage 132's is the last big one.
 10. **The rule reaches every public type, not only components** (stage
-    173b): a type whose twin of the same role exists *in the same crate*
-    is suffixed on both sides — `JointKind2D`/`JointKind3D`,
+    173b): a 2D type whose twin exists — the same role, public, in any
+    engine library crate — is suffixed on both sides — `JointKind2D`/`JointKind3D`,
     `JointImpulses2D`, `ContactPoint2D`, `Touching2D`, physics2d's
     `query2d` module beside physics3d's `query3d`, `Shot2D`/`Shot3D`,
     and render's `Lighting2D`/`Lighting3D`, `SkinVertex2D`/`SkinVertex3D`
     and `MeshDraw2D`/`MeshDraw3D`. A pass's own vocabulary with no
     same-named twin keeps its name: render's 2D `PointLight` (the 3D pass
-    has `PunctualLight`, spots included), `render3d::DirectionalLight`
-    and `render3d::Fog` (no 2D pass has either); so does what both
-    dimensions share, the camera's `Viewport`. Each judgement is in
+    has `PunctualLight`, spots included; scene's `PointLight3D` is a
+    component, another role, whose 2D twin is `PointLight2D`),
+    `render3d::DirectionalLight` and `render3d::Fog` (3D types with no 2D
+    counterpart); so does what both dimensions share, the camera's
+    `Viewport` (the editor's `Viewport3D` is not public API, and another
+    concept). Each judgement is in
     [173b](173b-from-0-6-a-patch-keeps-the-api.md)'s table. None is a key
     a file stores, so none has a migration row.
 
@@ -214,7 +217,9 @@ it is read.
 | `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases removed in 0.6 |
 
 The 0.6 renames (stage 173b), Rust only, with no alias — 0.6.0 breaks
-API by design, and the changelog's "Migrating from 0.5" names each:
+API by design, and the `**Breaking**` entries of
+`changelog/unreleased/173b-api-policy.md` (0.6.0's changelog once
+released) name each:
 
 | 0.5 | 0.6 |
 | --- | --- |
