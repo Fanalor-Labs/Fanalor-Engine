@@ -254,7 +254,7 @@ fn piece(
                 depth: -contact.dist,
             });
         }
-        // Touching2D: met only when the motion goes into it.
+        // Touching: met only when the motion goes into it.
         return (motion.dot(normal) < -PARALLEL * length).then_some(Piece {
             fraction: 0.0,
             point: contact.point2,
