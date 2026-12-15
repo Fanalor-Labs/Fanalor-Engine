@@ -247,6 +247,10 @@ impl Game for Loaded {
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
         self.game.fixed_update(tick);
     }
+
+    fn late_update(&mut self, tick: &mut Tick<'_>) {
+        self.game.late_update(tick);
+    }
 }
 
 /// Where copies are loaded from: a folder of this user's temporary files.

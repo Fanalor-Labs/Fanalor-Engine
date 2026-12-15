@@ -65,6 +65,17 @@ pub trait Game {
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
         let _ = tick;
     }
+
+    /// Once a frame, after the clips have posed the joints, the physics has
+    /// stepped and the poses are blended — before 3D IK solves and the
+    /// camera rigs aim: where a game reads the frame's pose as it is drawn
+    /// and places IK targets from it (a foot's on the ground under it),
+    /// as Unity's `OnAnimatorIK` and Godot's skeleton modifiers do. Only
+    /// while the world simulates. Handed no physics, joint or clip events:
+    /// those are [`update`](Self::update)'s.
+    fn late_update(&mut self, tick: &mut Tick<'_>) {
+        let _ = tick;
+    }
 }
 
 /// A boxed game is a game: what a game loaded from a library is handed
@@ -85,13 +96,18 @@ impl<G: Game + ?Sized> Game for Box<G> {
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
         (**self).fixed_update(tick);
     }
+
+    fn late_update(&mut self, tick: &mut Tick<'_>) {
+        (**self).late_update(tick);
+    }
 }
 
-/// Which of its two turns a game is taking.
+/// Which of its turns a game is taking.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Turn {
     Frame,
     Fixed,
+    Late,
 }
 
 /// A game the loop is running, and whether it has had its first turn.
@@ -116,6 +132,7 @@ impl Running {
         match turn {
             Turn::Frame => self.game.update(tick),
             Turn::Fixed => self.game.fixed_update(tick),
+            Turn::Late => self.game.late_update(tick),
         }
     }
 }

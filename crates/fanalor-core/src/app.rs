@@ -18,6 +18,7 @@ mod gpu_particles;
 mod handler;
 pub mod headless;
 mod hud_screen;
+mod ik3d;
 mod input_map;
 mod loading;
 #[cfg(not(target_arch = "wasm32"))]
@@ -294,6 +295,9 @@ pub struct App {
     /// What the frame's clips fired, for the next tick; see
     /// `app/clip_events.rs`.
     clip_events: clip_events::ClipEvents,
+    /// What the last frame's 3D IK wrote, to put back, and the problems it
+    /// has said; see `app/ik3d.rs`.
+    ik3d: fanalor_scene::ik3d::Ik3D,
     /// Entities a tick spawned whose asset handles the loop has not resolved
     /// yet. Emptied right after every tick.
     spawned: Vec<Entity>,
