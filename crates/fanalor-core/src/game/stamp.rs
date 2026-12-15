@@ -19,9 +19,15 @@ use std::fmt;
 
 mod fingerprint;
 
-/// The plugin protocol's version: the exported symbols and their types.
-/// Raised whenever either changes.
-pub const ABI: u32 = 1;
+/// The plugin protocol's version: the exported symbols and their types,
+/// and the shape of the `Game` trait a library's `Box<dyn Game>` is called
+/// through. Raised whenever any of them changes — a method added to `Game`
+/// moves every slot of its vtable after it, and the fingerprint hashes the
+/// trait's `TypeId`, not its methods, so only this number notices.
+///
+/// 2: `Game::late_update` (stage 176). A library built for 1 has no such
+/// slot; it is refused and must be rebuilt.
+pub const ABI: u32 = 2;
 
 /// What built a game library, or this binary.
 #[repr(C)]
@@ -229,6 +235,22 @@ mod tests {
             other(|s| s.engine = padded("9.9.9")),
             Mismatch::Engine { .. }
         ));
+    }
+
+    #[test]
+    fn a_library_built_before_late_update_is_refused() {
+        // `Game::late_update` (stage 176) added a vtable slot an ABI 1
+        // library's `Box<dyn Game>` does not have.
+        assert_eq!(ABI, 2);
+        let host = Stamp::current();
+        let old = Stamp { abi: 1, ..host };
+        assert_eq!(
+            old.check(&host),
+            Err(Mismatch::Protocol {
+                library: 1,
+                host: 2
+            })
+        );
     }
 
     #[test]
