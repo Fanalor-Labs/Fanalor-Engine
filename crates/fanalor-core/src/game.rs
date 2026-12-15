@@ -71,8 +71,10 @@ pub trait Game {
     /// camera rigs aim: where a game reads the frame's pose as it is drawn
     /// and places IK targets from it (a foot's on the ground under it),
     /// as Unity's `OnAnimatorIK` and Godot's skeleton modifiers do. Only
-    /// while the world simulates. Handed no physics, joint or clip events:
-    /// those are [`update`](Self::update)'s.
+    /// while the world simulates. Handed no collision, broken-joint or clip
+    /// events — those are [`update`](Self::update)'s, once — but the
+    /// physics as the frame's steps left it: `contacts` and `physics_3d`
+    /// to read and query (a ray down from a foot).
     fn late_update(&mut self, tick: &mut Tick<'_>) {
         let _ = tick;
     }

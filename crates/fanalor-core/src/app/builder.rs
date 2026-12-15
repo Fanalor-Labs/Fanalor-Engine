@@ -183,4 +183,15 @@ impl App {
         self.fixed_update = Some(Box::new(fixed));
         self
     }
+
+    /// Installs the game's late tick, run once a frame after the clips have
+    /// posed the joints, the physics has stepped and the poses are blended,
+    /// before 3D IK solves and the camera rigs aim — where IK targets are
+    /// placed from the pose as it is drawn
+    /// ([`Game::late_update`](crate::Game::late_update)). Only while the
+    /// world simulates.
+    pub fn with_late_update(mut self, late: impl FnMut(&mut Tick<'_>) + 'static) -> Self {
+        self.late_update = Some(Box::new(late));
+        self
+    }
 }

@@ -164,7 +164,10 @@ pub struct App {
     update: Option<TickFn>,
     /// The game's fixed tick, run before each physics step.
     fixed_update: Option<TickFn>,
-    /// The game's own code, run after the hooks above in both turns: one
+    /// The game's late tick, run after the frame's pose blend and before 3D
+    /// IK and the camera rigs.
+    late_update: Option<TickFn>,
+    /// The game's own code, run after the hooks above in each turn: one
     /// handed to `with_game`, or the one an editor's Play put in.
     game: Option<crate::game::Running>,
     /// Collision events and broken joints the per-frame tick has not been
