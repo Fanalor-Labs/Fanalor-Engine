@@ -43,6 +43,12 @@ pub struct Player {
     /// prediction alike, so the client knows when the server will take
     /// its next tag.
     pub reload: f32,
+    /// Whether its last move ended on a floor, as its `CharacterBody3D`
+    /// says: kept here, replicated, because a client holds the bodies of
+    /// the players it does not predict and their contact is not sent. Off
+    /// the floor its animation stands ([`shown_velocity`](Self::shown_velocity)),
+    /// so its clips' footfalls fall silent in a fall.
+    pub grounded: bool,
 }
 
 impl Player {
@@ -50,9 +56,21 @@ impl Player {
     pub const NAME: &'static str = "Player";
 
     /// The velocity it keeps over the ground, world `x` and `z`, metres a
-    /// second: what its animation shows, and so what its footsteps follow.
+    /// second.
     pub fn ground_velocity(&self) -> Vec2 {
         Vec2::new(self.velocity.x, self.velocity.z)
+    }
+
+    /// What its animation shows, and so what its footsteps follow: its
+    /// [`ground_velocity`](Self::ground_velocity) on a floor, and none off
+    /// one — a walk cycle in the air would step on nothing. The animator
+    /// has no airborne state; standing is the one it has.
+    pub fn shown_velocity(&self) -> Vec2 {
+        if self.grounded {
+            self.ground_velocity()
+        } else {
+            Vec2::ZERO
+        }
     }
 
     /// Whether a tag it fires now is taken: reloaded, and not stunned.
@@ -71,6 +89,7 @@ impl Default for Player {
             velocity: Vec3::ZERO,
             stunned: 0.0,
             reload: 0.0,
+            grounded: true,
         }
     }
 }

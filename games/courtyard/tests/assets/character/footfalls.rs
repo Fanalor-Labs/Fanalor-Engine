@@ -1,7 +1,16 @@
-//! Where each foot comes down in `Walk` and `Run`: the moment its sole is
-//! lowest in the cycle, found by the clip's own forward kinematics, and
-//! the footfall event the import settings put there — a sound at the
-//! foot's shin, which the engine plays as the clip passes it.
+//! Where each foot steps in `Walk` and `Run`: mid-stance, the key at which
+//! its thigh passes upright moving back — the leg straight under the
+//! hips, its foot planted — and the footfall event the import settings put
+//! there: a sound at the foot's shin, which the engine plays as the clip
+//! passes it.
+//!
+//! Not where the sole is lowest: the two clips are synced by phase, and a
+//! blend tree's leader moves from one to the other as the speed does, so a
+//! foot's step must be at the same phase in both or the change would step
+//! twice or not at all. Both clips key their thighs at the same phases
+//! (upright at a quarter and three quarters of the cycle), so mid-stance
+//! is; the lowest point is not (the walk's swinging toe brushes the floor,
+//! as low as its planted heel).
 
 use fanalor_assets::{AssetPath, ClipEvent, ClipSound};
 
@@ -13,18 +22,18 @@ use super::{bind_positions, BLOCKS, JOINTS};
 const FEET: [(usize, &str); 2] = [(8, "left"), (10, "right")];
 
 /// How finely a cycle is searched for a foot's lowest point: steps a
-/// second — a thousandth of a second, as the event's time is written.
+/// second.
 const SEARCH: f32 = 1000.0;
 
-/// The footfall `clip`'s feet make: one event per foot at its lowest
-/// point, each playing the footstep at that foot's shin, as the player's
+/// The footfall `clip`'s feet make: one event per foot at mid-stance
+/// ([`planted`]), each playing the footstep at that foot's shin, as the player's
 /// `Feet` source did before clips had events (volume 0.6 over 15 m, on
 /// the `sfx` bus).
 pub(super) fn footfalls(clip: &ClipSpec) -> Vec<ClipEvent> {
     let mut events: Vec<ClipEvent> = FEET
         .iter()
         .map(|&(shin, side)| ClipEvent {
-            time: lowest(clip, shin),
+            time: planted(clip, shin),
             name: "footfall".to_owned(),
             arg: side.to_owned(),
             sound: Some(ClipSound {
@@ -53,6 +62,22 @@ pub(super) fn path_of(j: usize) -> String {
     names.push("Import");
     names.reverse();
     names.join("/")
+}
+
+/// The key time in `clip`'s cycle at which `shin`'s thigh passes upright
+/// moving back — swung forward at the key before, back at the key after:
+/// the foot planted under the hips.
+pub(super) fn planted(clip: &ClipSpec, shin: usize) -> f32 {
+    let thigh = JOINTS[shin].1.expect("a shin hangs from its thigh");
+    let (_, _, degrees) = clip
+        .tracks
+        .iter()
+        .find(|track| track.0 == thigh)
+        .expect("every joint is keyed");
+    (1..degrees.len() - 1)
+        .find(|&k| degrees[k] == 0.0 && degrees[k - 1] < 0.0 && degrees[k + 1] > 0.0)
+        .map(|k| clip.times[k])
+        .expect("a stride keys its thigh upright moving back")
 }
 
 /// The time in `clip`'s cycle, on [`SEARCH`]'s grid, at which the foot of
@@ -145,22 +170,38 @@ mod tests {
     use super::*;
 
     #[test]
-    fn each_foot_comes_down_once_a_cycle_half_a_cycle_from_the_other() {
-        for clip in CLIPS.iter().filter(|c| c.name != "Idle") {
+    fn each_foot_steps_half_a_cycle_from_the_other_planted_at_one_phase_in_both_gaits() {
+        let gaits: Vec<&ClipSpec> = CLIPS.iter().filter(|c| c.name != "Idle").collect();
+        let mut phases = Vec::new();
+        for clip in &gaits {
             let length = *clip.times.last().expect("keys");
-            let [left, right] = [lowest(clip, 8), lowest(clip, 10)];
+            let [left, right] = [planted(clip, 8), planted(clip, 10)];
             let apart = (right - left).rem_euclid(length);
             assert!(
-                (apart - length / 2.0).abs() < length * 0.1,
+                (apart - length / 2.0).abs() < 1e-6,
                 "{}: left {left}, right {right}",
                 clip.name
             );
-            // The lowest point is a foot on the ground: within a few
-            // centimetres of the character's floor.
-            for shin in [8, 10] {
-                let height = sole(clip, shin, lowest(clip, shin));
-                assert!(height.abs() < 0.05, "{} {shin}: {height}", clip.name);
+            for (shin, other) in [(8, 10), (10, 8)] {
+                let at = planted(clip, shin);
+                let height = sole(clip, shin, at);
+                let floor = sole(clip, shin, lowest(clip, shin));
+                // Planted: the lower foot, within 2 cm of its lowest.
+                assert!(height < sole(clip, other, at), "{} {shin}", clip.name);
+                assert!(
+                    height - floor < 0.02,
+                    "{} {shin}: {height} over {floor}",
+                    clip.name
+                );
             }
+            phases.push([left / length, right / length]);
+        }
+        for foot in 0..2 {
+            let (walk, run) = (phases[0][foot], phases[1][foot]);
+            assert!(
+                (walk - run).abs() < 1e-6,
+                "the same phase in both: {walk}, {run}"
+            );
         }
     }
 

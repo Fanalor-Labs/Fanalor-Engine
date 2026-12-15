@@ -197,7 +197,7 @@ fn idle_walk_and_run_loop_at_their_cadences() {
 }
 
 #[test]
-fn walk_and_run_say_a_footfall_at_each_foot_where_it_comes_down() {
+fn walk_and_run_say_a_footfall_at_each_foot_where_it_is_planted() {
     let mut clips = AnimationClips::new(assets());
     for (name, seconds) in [("Walk", WALK_SECONDS), ("Run", RUN_SECONDS)] {
         let clip = clip(&mut clips, name);

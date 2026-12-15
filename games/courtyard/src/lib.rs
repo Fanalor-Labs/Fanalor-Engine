@@ -140,11 +140,12 @@ fn decides(tick: &Tick<'_>) -> bool {
     !tick.net.is_active() || tick.net.is_server()
 }
 
-/// Shows every player moving as its replicated velocity says.
+/// Shows every player moving as its replicated velocity says — standing,
+/// off the floor.
 fn show_players(world: &mut World, delta: f32) {
     let players: Vec<(Entity, Vec2)> = world
         .query::<Player>()
-        .map(|(entity, player)| (entity, player.ground_velocity()))
+        .map(|(entity, player)| (entity, player.shown_velocity()))
         .collect();
     for (player, velocity) in players {
         animate::show(world, player, velocity, delta);
