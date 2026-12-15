@@ -90,23 +90,29 @@ pub fn launch(assets: &Path) -> (Editor, BridgeClient) {
 
 /// [`launch`] on `scene`, or on none: the editor's own start.
 pub fn launch_on(assets: &Path, scene: Option<&str>) -> (Editor, BridgeClient) {
+    let filter = std::env::var("RUST_LOG").unwrap_or_else(|_| "info".to_owned());
+    launch_logging(assets, scene, &filter)
+}
+
+/// [`launch_on`], logging by the `RUST_LOG` filter `log`.
+pub fn launch_logging(assets: &Path, scene: Option<&str>, log: &str) -> (Editor, BridgeClient) {
     let port = free_port();
-    let log = assets.with_file_name("editor.log");
-    let stderr = std::fs::File::create(&log).expect("the log file");
+    let log_file = assets.with_file_name("editor.log");
+    let stderr = std::fs::File::create(&log_file).expect("the log file");
     let port_arg = port.to_string();
     let args = scene.into_iter().chain(["--bridge", port_arg.as_str()]);
     let child = Process::new(env!("CARGO_BIN_EXE_fanalor-editor"))
         .args(args)
         .env("FANALOR_ASSET_ROOT", assets)
-        .env(
-            "RUST_LOG",
-            std::env::var("RUST_LOG").unwrap_or_else(|_| "info".to_owned()),
-        )
+        .env("RUST_LOG", log)
         .stdout(Stdio::null())
         .stderr(stderr)
         .spawn()
         .expect("the editor starts");
-    let mut editor = Editor { child, log };
+    let mut editor = Editor {
+        child,
+        log: log_file,
+    };
     let start = Instant::now();
     loop {
         if let Ok(client) = BridgeClient::connect(port, Duration::from_secs(2)) {

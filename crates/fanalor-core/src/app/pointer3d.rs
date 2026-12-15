@@ -52,6 +52,17 @@ impl App {
             &samples,
             &mut self.pointer_events_3d,
         );
+        // What a tool reading the log — the editor's game view test — can
+        // count, at a level that costs nothing unless asked for.
+        if log::log_enabled!(log::Level::Debug) {
+            for event in &self.pointer_events_3d {
+                let name = self
+                    .world
+                    .get::<fanalor_scene::Name>(event.entity)
+                    .map_or_else(|| format!("{:?}", event.entity), |n| n.as_str().to_owned());
+                log::debug!("pointer {:?}: {:?} on {name}", event.pointer, event.kind);
+            }
+        }
     }
 
     /// The events the last frame's pointers gave: what its tick was handed.
