@@ -77,6 +77,9 @@ impl App {
         // Before the tick, so it reads this frame's finished tweens and
         // fired timers, as it reads this frame's clicks.
         self.step_tweens_and_timers(delta);
+        // Last before the tick, which reads its events: after the HUD took
+        // its pointer, and after what was despawned since went.
+        self.pick_pointers_3d();
         {
             let _tick = fanalor_profile::scope("tick");
             self.run_update(delta);

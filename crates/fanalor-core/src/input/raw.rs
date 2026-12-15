@@ -45,6 +45,17 @@ impl Input {
         self.cursor
     }
 
+    /// The cursor, in [`cursor_position`](Self::cursor_position)'s pixels,
+    /// while it is on a point of the game's screen: seen since it last
+    /// left it, and inside it. `None` before the mouse is first seen, off
+    /// the screen, and on a screen of no size — so a server, or a phone
+    /// that has had no mouse, has no cursor to point with.
+    pub(crate) fn cursor_on_screen(&self) -> Option<Vec2> {
+        let at = self.cursor;
+        let inside = at.cmpge(Vec2::ZERO).all() && at.cmplt(self.screen).all();
+        (self.last_cursor.is_some() && inside).then_some(at)
+    }
+
     /// Cursor movement accumulated since the last [`Input::end_frame`].
     pub fn mouse_delta(&self) -> Vec2 {
         self.mouse_delta

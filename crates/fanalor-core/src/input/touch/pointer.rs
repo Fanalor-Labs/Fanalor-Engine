@@ -63,6 +63,17 @@ impl Input {
     pub(crate) fn pointer_finger(&self) -> Option<&Touch> {
         self.touches.pointer()
     }
+
+    /// The fingers the 3D world may be pointed at with
+    /// (`app/pointer3d.rs`): those neither a bound zone nor the UI has —
+    /// a thumb on a stick steers, and one on a button presses it, but
+    /// neither picks what is behind it. A finger with no owner yet is free.
+    pub(crate) fn world_fingers(&self) -> impl Iterator<Item = &Touch> {
+        self.touches
+            .list
+            .iter()
+            .filter(|touch| !touch.ui && !touch.owner.is_some_and(|owner| owner.is_a_zones()))
+    }
 }
 
 #[cfg(test)]

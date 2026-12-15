@@ -99,6 +99,18 @@ pub struct Tick<'a> {
     /// fired (a scene change, a replicated removal) or earlier in this
     /// tick — so look it up (`world.get`) rather than assume it is there.
     pub clip_events: &'a [ClipEventFired],
+    /// What the mouse and the fingers did to [`Pickable`]s in the 3D world
+    /// this frame: entered, exited, pressed, released, clicked — each
+    /// once, to the per-frame hook; the fixed hook is handed none. The
+    /// rays are cast before the tick, through the 3D camera drawn under
+    /// each pointer, after the HUD took what it takes; none while paused.
+    ///
+    /// [`Pickable`]: fanalor_scene::Pickable
+    pub pointer_events_3d: &'a [crate::PointerEvent3D],
+    /// The pointers over the 3D world: what each is over now
+    /// ([`hovered`](crate::Pointer3D::hovered)), and what their rays meet
+    /// ([`set_filter`](crate::Pointer3D::set_filter)).
+    pub pointer_3d: &'a mut crate::Pointer3D,
     /// The sound, for the one-shot a tick is usually reacting with.
     ///
     /// A field like the rest, but not a bare `&mut Audio`: playing takes a
@@ -192,27 +204,36 @@ impl App {
                 &'h [CollisionEvent3D],
                 &'h [JointBroken3D],
                 &'h [ClipEventFired],
+                &'h [crate::PointerEvent3D],
             );
-            let (events, broken_joints, events_3d, broken_joints_3d, clip_events): Handed<'_> =
-                match turn {
-                    Turn::Frame => (
-                        &self.pending_physics.collisions,
-                        &self.pending_physics.broken,
-                        &self.pending_physics.collisions_3d,
-                        &self.pending_physics.broken_3d,
-                        &self.clip_events.fired.events,
-                    ),
-                    // The step before this one's: the step this tick precedes
-                    // has not run, so there is nothing newer to hand it. Clip
-                    // events are the per-frame hook's alone.
-                    Turn::Fixed => (
-                        self.physics_world.events(),
-                        self.physics_world.broken_joints(),
-                        self.physics_world_3d.events(),
-                        self.physics_world_3d.broken_joints(),
-                        &[],
-                    ),
-                };
+            let (
+                events,
+                broken_joints,
+                events_3d,
+                broken_joints_3d,
+                clip_events,
+                pointer_events_3d,
+            ): Handed<'_> = match turn {
+                Turn::Frame => (
+                    &self.pending_physics.collisions,
+                    &self.pending_physics.broken,
+                    &self.pending_physics.collisions_3d,
+                    &self.pending_physics.broken_3d,
+                    &self.clip_events.fired.events,
+                    &self.pointer_events_3d,
+                ),
+                // The step before this one's: the step this tick precedes
+                // has not run, so there is nothing newer to hand it. Clip
+                // and pointer events are the per-frame hook's alone.
+                Turn::Fixed => (
+                    self.physics_world.events(),
+                    self.physics_world.broken_joints(),
+                    self.physics_world_3d.events(),
+                    self.physics_world_3d.broken_joints(),
+                    &[],
+                    &[],
+                ),
+            };
             let mut tick = Tick {
                 world: &mut self.world,
                 input: &self.input,
@@ -236,6 +257,8 @@ impl App {
                 broken_joints,
                 broken_joints_3d,
                 clip_events,
+                pointer_events_3d,
+                pointer_3d: &mut self.pointer_3d,
                 audio: TickAudio::new(
                     &mut self.audio,
                     self.clips.as_ref(),

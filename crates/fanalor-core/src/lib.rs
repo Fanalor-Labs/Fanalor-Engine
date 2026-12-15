@@ -24,6 +24,7 @@ pub use app::draw::render_settings::{
 };
 pub use app::draw::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 pub use app::headless::{Headless, HeadlessError, Screenshot, ScreenshotError};
+pub use app::pointer3d::{Pointer3D, PointerEvent3D, PointerEventKind, PointerId};
 pub use app::{
     parse_bus_layout, parse_sorting_layers, App, ExposureReadout, LoadStats, Net,
     SceneChangeStatus, SceneLoad, StreamingStats, Tick, UiFrame, DEFAULT_BUS_LAYOUT,

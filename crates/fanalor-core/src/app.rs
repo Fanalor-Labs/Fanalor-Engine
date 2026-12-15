@@ -28,6 +28,7 @@ mod open;
 mod pacer;
 mod particles;
 mod pending_physics;
+pub(crate) mod pointer3d;
 mod pose_interpolation;
 mod prefab_sync;
 mod recovery;
@@ -294,6 +295,10 @@ pub struct App {
     /// What the frame's clips fired, for the next tick; see
     /// `app/clip_events.rs`.
     clip_events: clip_events::ClipEvents,
+    /// The pointers over the 3D world, and what they gave this frame;
+    /// see `app/pointer3d.rs`.
+    pointer_3d: pointer3d::Pointer3D,
+    pointer_events_3d: Vec<pointer3d::PointerEvent3D>,
     /// Entities a tick spawned whose asset handles the loop has not resolved
     /// yet. Emptied right after every tick.
     spawned: Vec<Entity>,

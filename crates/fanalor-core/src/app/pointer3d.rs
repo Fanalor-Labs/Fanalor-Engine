@@ -1,0 +1,124 @@
+//! The mouse and the fingers pointed into the 3D world: each frame, before
+//! the tick, every pointer the HUD and the touch zones leave free casts a
+//! ray through the 3D camera drawn under it, and what it meets tells the
+//! [`Pickable`]s it is over, pressed and clicked
+//! (docs/decisions/178-a-click-in-the-world-is-a-ray-through-the-colliders.md).
+//!
+//! Colliders, not the drawn mesh nor a GPU pass — Godot's
+//! `input_ray_pickable`, Unity's `PhysicsRaycaster`, Unreal's click events
+//! by a trace: it works headless, reads back nothing a frame late, and is
+//! the ray a game already casts with `query3d::ray`.
+//!
+//! [`Pickable`]: fanalor_scene::Pickable
+
+mod event;
+mod pointers;
+mod sample;
+
+pub use event::{PointerEvent3D, PointerEventKind, PointerId};
+pub use pointers::Pointer3D;
+
+use fanalor_scene::UiLayout;
+use winit::event::MouseButton;
+
+use super::ui_input::Run;
+use super::App;
+use sample::{Lenses, Sample};
+
+/// The mouse buttons a pointer event names.
+const BUTTONS: [MouseButton; 5] = [
+    MouseButton::Left,
+    MouseButton::Right,
+    MouseButton::Middle,
+    MouseButton::Back,
+    MouseButton::Forward,
+];
+
+impl App {
+    /// This frame's pointer events in the 3D world, for the tick: after the
+    /// HUD's controls took what they take, and the touch zones their
+    /// fingers. None while the simulation is off — the editor authoring,
+    /// or paused — and what was hovered is forgotten without an exit.
+    pub(super) fn pick_pointers_3d(&mut self) {
+        self.pointer_events_3d.clear();
+        if !self.simulation.is_running() {
+            self.pointer_3d.reset();
+            return;
+        }
+        let samples = self.pointer_samples();
+        self.pointer_3d.update(
+            &self.world,
+            &self.physics_world_3d,
+            &samples,
+            &mut self.pointer_events_3d,
+        );
+    }
+
+    /// The events the last frame's pointers gave: what its tick was handed.
+    pub(crate) fn pointer_events_3d(&self) -> &[crate::PointerEvent3D] {
+        &self.pointer_events_3d
+    }
+
+    /// The pointers on the game's screen this frame: the mouse while the
+    /// cursor is on it, and every finger no zone and no control has. The
+    /// mouse over what the HUD takes a press at is over nothing in the
+    /// world.
+    fn pointer_samples(&self) -> Vec<Sample> {
+        let input = &self.input;
+        let cursor = input.cursor_on_screen();
+        let mut fingers = input.world_fingers().peekable();
+        if cursor.is_none() && fingers.peek().is_none() {
+            return Vec::new();
+        }
+        let lenses = Lenses::new(&self.world, input.screen());
+        let mut samples: Vec<Sample> = fingers
+            .map(|finger| {
+                // Where it went down the frame it does, as the HUD reads it.
+                let at = if finger.began {
+                    finger.start
+                } else {
+                    finger.position
+                };
+                let edge = |on: bool| {
+                    if on {
+                        vec![MouseButton::Left]
+                    } else {
+                        Vec::new()
+                    }
+                };
+                Sample {
+                    pointer: crate::PointerId::Finger(finger.id),
+                    ray: lenses.ray(at),
+                    pressed: edge(finger.began),
+                    released: edge(finger.ended),
+                    lifted: finger.ended,
+                }
+            })
+            .collect();
+        if let Some(at) = cursor {
+            let hud = self.ui_controls_run() == Run::Yes && {
+                let scale = self.hud.scale();
+                let layout = UiLayout::from_world(&self.world, self.hud.points());
+                let points = at / scale;
+                points.is_finite()
+                    && self
+                        .ui_controls
+                        .takes_press_at(&self.world, &layout, points)
+            };
+            samples.push(Sample {
+                pointer: crate::PointerId::Mouse,
+                ray: if hud { None } else { lenses.ray(at) },
+                pressed: BUTTONS
+                    .into_iter()
+                    .filter(|&b| input.was_mouse_button_pressed(b))
+                    .collect(),
+                released: BUTTONS
+                    .into_iter()
+                    .filter(|&b| input.was_mouse_button_released(b))
+                    .collect(),
+                lifted: false,
+            });
+        }
+        samples
+    }
+}

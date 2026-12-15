@@ -277,6 +277,7 @@ mod adapter;
 mod clip_events;
 mod gpu_timing;
 mod loaded;
+mod pointer3d;
 mod records;
 mod reload;
 mod screenshot;
