@@ -135,7 +135,7 @@ impl ModelClips {
             ));
             ModelImport::default()
         });
-        let paths = node_paths(&file.outline);
+        let paths = node_paths(&file.outline, settings.collision_names);
         let mut unknown = 0;
         let mut capped = false;
         let mut rough = false;

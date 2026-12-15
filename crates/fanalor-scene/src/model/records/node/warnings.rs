@@ -43,8 +43,8 @@ impl Build<'_> {
         }
         if self.capsules_lying > 0 {
             said.push(format!(
-                "{model}: {} UCP_ node(s) are longer in x or z than in y, and a capsule stands \
-                 along y; each collides as its hull instead",
+                "{model}: {} UCP_ node(s) are wider in x or z than tall in y, as their scale \
+                 leaves them, and a capsule stands along y; each collides as its hull instead",
                 self.capsules_lying
             ));
         }
@@ -53,6 +53,21 @@ impl Build<'_> {
                 "{model}: {} UBX_, USP_ or UCP_ node(s) have a mesh whose bounds the file does not \
                  declare; each collides as its hull instead",
                 self.unbounded
+            ));
+        }
+        if self.thickened > 0 {
+            said.push(format!(
+                "{model}: {} UBX_ node(s) have a flat mesh; each box is given {} m of thickness \
+                 there",
+                self.thickened,
+                2.0 * super::named::LEAST_HALF_THICKNESS
+            ));
+        }
+        if self.names.unpaired > 0 {
+            said.push(format!(
+                "{model}: {} UCX_, UBX_, USP_ or UCP_ node(s) name no render mesh of the model \
+                 (UCX_<Mesh> or UCX_<Mesh>_NN); each still collides and is not drawn",
+                self.names.unpaired
             ));
         }
         said

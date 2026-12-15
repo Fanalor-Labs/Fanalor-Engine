@@ -11,7 +11,8 @@
 use fanalor_assets::fanalor_gltf::{MeshOutline, Outline, PrimitiveOutline};
 use fanalor_render::glam::Vec3;
 
-use crate::model::collision_name::{self, CollisionKind};
+use crate::model::collision_name::CollisionKind;
+use crate::model::NodeNames;
 use crate::{Collider3D, ColliderShape3D};
 
 /// What a named node's mesh collides as.
@@ -24,7 +25,12 @@ pub(super) enum Plan {
         convex: bool,
     },
     /// One shape on the node's own record.
-    Fitted(Collider3D),
+    Fitted {
+        /// The shape, offset to the bounds' centre.
+        collider: Collider3D,
+        /// Whether a flat `UBX_` mesh was given [`LEAST_HALF_THICKNESS`].
+        thickened: bool,
+    },
     /// Each primitive's hull, in place of a fitted shape that cannot be
     /// made: why is said once for the model.
     HullInstead(Unfitted),
@@ -33,15 +39,20 @@ pub(super) enum Plan {
 /// Why a fitted shape became hulls.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(super) enum Unfitted {
-    /// A `UCP_` node longer in x or z than in y: our capsule stands along
-    /// y only.
+    /// A `UCP_` node wider in x or z than tall in y, as the node's scale
+    /// leaves it: our capsule stands along y only.
     Lying,
     /// A mesh whose file declares no bounds for a primitive.
     NoBounds,
 }
 
-/// What `kind` makes of `mesh`.
-pub(super) fn plan(kind: CollisionKind, mesh: &MeshOutline) -> Plan {
+/// Half the least thickness of a `UBX_` box: a flat mesh — one quad —
+/// would make a box with no inside, which a body can tunnel through.
+pub(super) const LEAST_HALF_THICKNESS: f32 = 0.005;
+
+/// What `kind` makes of `mesh` on a node of `scale` (its own: the shape
+/// is the mesh's, and the physics scales it as it scales the node).
+pub(super) fn plan(kind: CollisionKind, mesh: &MeshOutline, scale: Vec3) -> Plan {
     let fitted = match kind {
         CollisionKind::Triangles | CollisionKind::TrianglesOnly => {
             return Plan::PerPrimitive { convex: false }
@@ -56,13 +67,19 @@ pub(super) fn plan(kind: CollisionKind, mesh: &MeshOutline) -> Plan {
     };
     let (min, max) = (Vec3::from_array(min), Vec3::from_array(max));
     let (centre, half) = ((min + max) / 2.0, (max - min) / 2.0);
+    let mut thickened = false;
     let shape = match fitted {
+        // Round the bounds' corners, as Unreal's sphere bounds every
+        // vertex.
         CollisionKind::Sphere => ColliderShape3D::Sphere {
-            radius: half.max_element(),
+            radius: half.length(),
         },
         CollisionKind::Capsule => {
             let radius = half.x.max(half.z);
-            if radius > half.y {
+            // As the physics scales a capsule: its radius by the larger of
+            // x and z, its height by y.
+            let scale = scale.abs();
+            if radius * scale.x.max(scale.z) > half.y * scale.y {
                 return Plan::HullInstead(Unfitted::Lying);
             }
             ColliderShape3D::Capsule {
@@ -70,9 +87,17 @@ pub(super) fn plan(kind: CollisionKind, mesh: &MeshOutline) -> Plan {
                 radius,
             }
         }
-        _ => ColliderShape3D::Box { half_extents: half },
+        _ => {
+            thickened = half.min_element() < LEAST_HALF_THICKNESS;
+            ColliderShape3D::Box {
+                half_extents: half.max(Vec3::splat(LEAST_HALF_THICKNESS)),
+            }
+        }
     };
-    Plan::Fitted(Collider3D::new(shape).with_offset(centre))
+    Plan::Fitted {
+        collider: Collider3D::new(shape).with_offset(centre),
+        thickened,
+    }
 }
 
 /// The box round every primitive's declared bounds: `None` for a mesh
@@ -92,16 +117,18 @@ fn bounds(primitives: &[PrimitiveOutline]) -> Option<[[f32; 3]; 2]> {
 
 /// How many colliders `outline`'s node names make when read (the import
 /// settings' `collision_names`): what the inspector's import section says.
-/// A node named for collision with no mesh makes none.
+/// Only nodes in the scene's tree count, as only they are built; a node
+/// named for collision with no mesh makes none.
 pub fn colliders_from_names(outline: &Outline) -> usize {
+    let names = NodeNames::of(outline, true);
     outline
         .nodes
         .iter()
-        .filter_map(|node| {
-            let named = collision_name::parse(node.name.as_deref()?)?;
+        .zip(&names.collision)
+        .filter_map(|(node, kind)| {
             let mesh = outline.meshes.get(node.mesh?)?;
-            Some(match plan(named.kind, mesh) {
-                Plan::Fitted(_) => 1,
+            Some(match plan((*kind)?, mesh, Vec3::from_array(node.scale)) {
+                Plan::Fitted { .. } => 1,
                 Plan::PerPrimitive { .. } | Plan::HullInstead(_) => mesh.primitives.len(),
             })
         })

@@ -23,6 +23,7 @@
 //! does.
 
 mod collision_name;
+mod node_names;
 mod parts;
 pub mod record_path;
 mod records;
@@ -30,6 +31,7 @@ mod write_import;
 
 use fanalor_assets::AssetPath;
 
+pub(crate) use node_names::NodeNames;
 pub use parts::{insert_camera, insert_light, PHOTOMETRIC_K};
 pub use record_path::record_id;
 pub use records::{colliders_from_names, model_name, scene_file, IMPORT_NAME};

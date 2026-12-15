@@ -7,6 +7,7 @@ use fanalor_assets::{AnimationLabel, AssetPath, ModelImport};
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec3;
 
+use super::node_names::NodeNames;
 use super::record_path::{child_id, import_id, root_id, sibling_segments};
 use crate::format::{ComponentRegistry, SceneError, SceneFile};
 use crate::{AnimationPlayer, Parent, SceneId, Transform3D};
@@ -89,10 +90,11 @@ pub(crate) fn scene_file_and_warnings(
         outline,
         skins,
         joint_paths: if skinned {
-            crate::keyframes::import::node_paths(outline)
+            crate::keyframes::import::node_paths(outline, import.collision_names)
         } else {
             Vec::new()
         },
+        names: NodeNames::of(outline, import.collision_names),
         import,
         world: World::new(),
         made: Vec::new(),
@@ -104,6 +106,7 @@ pub(crate) fn scene_file_and_warnings(
         named_without_mesh: 0,
         capsules_lying: 0,
         unbounded: 0,
+        thickened: 0,
     };
     let root = build.spawn(root_id(), model_name(model), Transform3D::default())?;
     if !outline.animations.is_empty() {
@@ -139,7 +142,7 @@ pub(crate) fn scene_file_and_warnings(
             continue;
         }
         let node = &outline.nodes[index];
-        build.node(node, id, parent, depth)?;
+        build.node(index, id, parent, depth)?;
         let children: Vec<usize> = node
             .children
             .iter()

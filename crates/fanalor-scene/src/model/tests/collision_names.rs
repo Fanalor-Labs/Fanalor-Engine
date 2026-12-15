@@ -1,7 +1,8 @@
 //! Stage 174: a model's nodes named for collision — Godot's suffixes,
 //! Unreal's prefixes — make their own colliders, drawn or not, named
 //! without the suffix or prefix; `collision_names: false` reads them as
-//! plain nodes.
+//! plain nodes. How names meet their siblings and render meshes:
+//! [`siblings`].
 
 use fanalor_assets::fanalor_gltf::{self, Limits};
 use fanalor_assets::{AssetPath, MeshPath, ModelColliders, ModelImport};
@@ -172,7 +173,8 @@ fn acceptance_1_named_nodes_make_their_colliders_and_are_drawn_or_not() {
             shape: ColliderShape3D::Sphere { radius },
             offset,
         }) => {
-            assert!((radius - half.max_element()).abs() < 1e-5, "{radius}");
+            // Round the bounds' corners.
+            assert!((radius - half.length()).abs() < 1e-5, "{radius}");
             assert!(close(offset, centre), "{offset}");
         }
         other => panic!("USP_Ball: {other:?}"),
@@ -187,8 +189,19 @@ fn acceptance_1_named_nodes_make_their_colliders_and_are_drawn_or_not() {
         other => panic!("UCP_Pole: {other:?}"),
     }
     assert!(mesh("Beam").1, "a capsule lying along x is a hull");
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(warnings[0].contains("UCP_"), "{warnings:?}");
+    let lying: Vec<&String> = warnings
+        .iter()
+        .filter(|w| w.contains("a capsule stands"))
+        .collect();
+    assert_eq!(lying.len(), 1, "{warnings:?}");
+    assert!(lying[0].contains("1 UCP_"), "{warnings:?}");
+    // The crate's hulls pair with it; the box, ball, pole and beam name no
+    // render mesh, and say so once.
+    assert_eq!(warnings.len(), 2, "{warnings:?}");
+    assert!(
+        warnings.iter().any(|w| w.contains("4 UCX_, UBX_")),
+        "{warnings:?}"
+    );
 
     // Named without the suffix or prefix; the record keeps the node's path.
     for stripped in ["Wall", "Floor", "Crate_01"] {
@@ -206,7 +219,6 @@ fn acceptance_1_suffixes_and_prefixes_match_in_any_case() {
     ];
     let (world, warnings) = spawn(&gltf(&nodes), &ModelImport::default());
 
-    assert!(warnings.is_empty(), "{warnings:?}");
     assert!(matches!(
         shape(&world, "Rock").map(|c| c.shape),
         Some(ColliderShape3D::Mesh { convex: true, .. })
@@ -218,6 +230,7 @@ fn acceptance_1_suffixes_and_prefixes_match_in_any_case() {
         Some(ColliderShape3D::Box { .. })
     ));
     assert!(world.get::<MeshInstance3D>(boxed).is_none());
+    assert_eq!(warnings.len(), 1, "no render mesh `Box`: {warnings:?}");
 }
 
 #[test]
@@ -242,16 +255,14 @@ fn named_nodes_take_their_own_collider_and_the_setting_takes_the_rest() {
     };
     let (world, _) = spawn(&gltf(&NODES), &import);
 
-    // The two plain nodes are hulls now; the named ones are as named.
-    for plain in ["Crate", "Plain"] {
-        assert!(
-            matches!(
-                shape(&world, plain).map(|c| c.shape),
-                Some(ColliderShape3D::Mesh { convex: true, .. })
-            ),
-            "{plain}"
-        );
-    }
+    // The plain node is a hull now; the crate collides by its own
+    // `UCX_Crate_NN` hulls alone, as Unreal's custom collision replaces
+    // the generated; the named ones are as named.
+    assert!(matches!(
+        shape(&world, "Plain").map(|c| c.shape),
+        Some(ColliderShape3D::Mesh { convex: true, .. })
+    ));
+    assert!(shape(&world, "Crate").is_none(), "its hulls stand for it");
     assert!(matches!(
         shape(&world, "Wall").map(|c| c.shape),
         Some(ColliderShape3D::Mesh { convex: false, .. })
@@ -282,8 +293,16 @@ fn a_named_node_with_no_mesh_or_two_primitives_is_said_and_split() {
     builder.add_node_json(format!(r#"{{"name":"UBX_Twin","mesh":{two}}}"#));
     let (world, warnings) = spawn(&builder.to_gltf(), &ModelImport::default());
 
-    assert_eq!(warnings.len(), 1, "{warnings:?}");
-    assert!(warnings[0].contains("no mesh"), "{warnings:?}");
+    // No mesh; no render mesh for `Nothing` or `Twin` either; and the
+    // twin's triangle is flat, its box given a thickness.
+    assert_eq!(warnings.len(), 3, "{warnings:?}");
+    assert!(warnings
+        .iter()
+        .any(|w| w.contains("1 UBX_ node(s) have a flat mesh")));
+    assert!(warnings
+        .iter()
+        .any(|w| w.contains("1 node(s) named for collision have no mesh")));
+    assert!(warnings.iter().any(|w| w.contains("2 UCX_, UBX_")));
     assert!(world.get::<Collider3D>(named(&world, "Nothing")).is_none());
     // `Pair-colonly`: a collider per primitive, the second on a child.
     let meshes: Vec<MeshPath> = world
@@ -326,3 +345,5 @@ fn turning_names_off_and_saving_redraws_an_open_instance() {
         named(&world, "Floor-colonly")
     );
 }
+
+mod siblings;

@@ -25,8 +25,8 @@ use super::super::ease::Ease;
 use super::super::property::Property;
 use super::super::track::{Key, Track};
 use super::super::value::Value;
-use crate::model::record_path::{display_name, primitive_name};
-use crate::model::IMPORT_NAME;
+use crate::model::record_path::primitive_name;
+use crate::model::{NodeNames, IMPORT_NAME};
 
 /// How far, in the value's own units (metres, a scale, a quaternion's
 /// components), a cubic curve made of linear keys may stray from the
@@ -65,8 +65,12 @@ pub(super) struct Made {
 /// Each node's path from the model's root as a clip names it —
 /// `Import/Body/Arm` — or `None` for one a path cannot reach: outside the
 /// scene's tree, under one that cannot be reached, named as a sibling is
-/// (a path would find the first), or with a `/` in its name.
-pub(crate) fn node_paths(outline: &Outline) -> Vec<Option<String>> {
+/// (a path would find the first), or with a `/` in its name. A node is
+/// named as its entity is ([`NodeNames`]): without a collision suffix or
+/// prefix when `collision_names` reads them, so a clip on `Lift-col` moves
+/// the entity `Lift`.
+pub(crate) fn node_paths(outline: &Outline, collision_names: bool) -> Vec<Option<String>> {
+    let names = NodeNames::of(outline, collision_names).names;
     let mut paths = vec![None; outline.nodes.len()];
     let mut stack: Vec<(Vec<usize>, String, Option<usize>)> =
         vec![(outline.roots.clone(), IMPORT_NAME.to_owned(), None)];
@@ -76,20 +80,18 @@ pub(crate) fn node_paths(outline: &Outline) -> Vec<Option<String>> {
             .into_iter()
             .filter(|&c| c < outline.nodes.len())
             .collect();
-        let mut counts: HashMap<String, usize> = mesh_parts(outline, parent_node)
+        let mut counts: HashMap<String, usize> = mesh_parts(outline, &names, parent_node)
             .into_iter()
             .map(|part| (part, 1))
             .collect();
         for &child in &children {
-            *counts
-                .entry(display_name(outline.nodes[child].name.as_deref()).to_owned())
-                .or_default() += 1;
+            *counts.entry(names[child].clone()).or_default() += 1;
         }
         for &child in &children {
             if std::mem::replace(&mut seen[child], true) {
                 continue;
             }
-            let name = display_name(outline.nodes[child].name.as_deref());
+            let name = &names[child];
             if counts[name] > 1 || name.contains('/') {
                 continue;
             }
@@ -107,16 +109,15 @@ pub(crate) fn node_paths(outline: &Outline) -> Vec<Option<String>> {
 
 /// The names of the entities a model's prefab puts under `node` for its
 /// mesh's primitives past the first — `Cube 1`, `Cube 2`
-/// (`model::records`' rule) — which a child node of that name would be
-/// confused with.
-fn mesh_parts(outline: &Outline, node: Option<usize>) -> Vec<String> {
-    let Some(node) = node.and_then(|n| outline.nodes.get(n)) else {
+/// (`model::records`' rule, from the node's entity name in `names`) —
+/// which a child node of that name would be confused with.
+fn mesh_parts(outline: &Outline, names: &[String], node: Option<usize>) -> Vec<String> {
+    let Some((node, name)) = node.and_then(|n| Some((outline.nodes.get(n)?, names.get(n)?))) else {
         return Vec::new();
     };
     let Some(mesh) = node.mesh.and_then(|m| outline.meshes.get(m)) else {
         return Vec::new();
     };
-    let name = display_name(node.name.as_deref());
     mesh.primitives
         .iter()
         .skip(1)

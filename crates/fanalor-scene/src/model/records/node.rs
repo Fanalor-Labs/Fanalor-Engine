@@ -8,9 +8,9 @@ use fanalor_assets::{AssetPath, MeshPath, ModelColliders, ModelImport, ModelLabe
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 
-use super::super::collision_name::{self, CollisionName};
+use super::super::node_names::NodeNames;
 use super::super::parts::{insert_camera, insert_light};
-use super::super::record_path::{child_id, display_name, primitive_name, primitive_segment};
+use super::super::record_path::{child_id, primitive_name, primitive_segment, UNNAMED};
 use crate::format::SceneError;
 use crate::{
     Collider3D, ColliderShape3D, MeshInstance3D, Name, Parent, SceneId, Skin3D, Transform3D,
@@ -31,6 +31,8 @@ pub(super) struct Build<'a> {
     /// Each node's path from the root, as a clip names it — filled only
     /// when a node is skinned.
     pub(super) joint_paths: Vec<Option<String>>,
+    /// Each node's entity name and what its name asks for.
+    pub(super) names: NodeNames,
     pub(super) import: &'a ModelImport,
     pub(super) world: World,
     pub(super) made: Vec<Entity>,
@@ -50,6 +52,8 @@ pub(super) struct Build<'a> {
     /// Nodes named for a fitted shape whose bounds the file does not
     /// declare, each a hull instead.
     pub(super) unbounded: usize,
+    /// `UBX_` nodes flat along an axis, given a least thickness.
+    pub(super) thickened: usize,
 }
 
 impl Build<'_> {
@@ -79,19 +83,22 @@ impl Build<'_> {
         Ok(entity)
     }
 
-    /// The node with `id` under the record `parent`, `depth` below the
-    /// root, and its extra primitives under it. A node named for collision
-    /// ([`collision_name`]) is named without its suffix or prefix, and its
-    /// mesh collides as its name says — drawn, or not at all.
+    /// The outline's node `index` with `id` under the record `parent`,
+    /// `depth` below the root, and its extra primitives under it. A node
+    /// named for collision is named as [`NodeNames`] says, and its mesh
+    /// collides as its name asks — drawn, or not at all.
     pub(super) fn node(
         &mut self,
-        node: &Node,
+        index: usize,
         id: SceneId,
         parent: SceneId,
         depth: u32,
     ) -> Result<(), SceneError> {
-        let named = self.named(node);
-        let name = display_name(named.map_or(node.name.as_deref(), |n| Some(n.name)));
+        let outline = self.outline;
+        let node = &outline.nodes[index];
+        let named = self.names.collision[index];
+        let name = self.names.names[index].clone();
+        let name = name.as_str();
         let transform = Transform3D {
             translation: Vec3::from_array(node.translation),
             rotation: unit_rotation(node.rotation),
@@ -118,13 +125,21 @@ impl Build<'_> {
             self.named_without_mesh += usize::from(named.is_some());
             return Ok(());
         };
-        let drawn = named.is_none_or(|n| n.kind.drawn());
+        let drawn = named.is_none_or(|kind| kind.drawn());
+        let scale = Vec3::from_array(node.scale);
         // Whether each primitive collides by its triangles or its hull.
-        let per_primitive = match named.map(|n| named::plan(n.kind, mesh)) {
+        let per_primitive = match named.map(|kind| named::plan(kind, mesh, scale)) {
+            // A render mesh its own collision meshes stand for collides by
+            // them alone.
+            None if self.names.paired[index] => None,
             None => self.import_convex(),
             Some(Plan::PerPrimitive { convex }) => Some(convex),
-            Some(Plan::Fitted(collider)) => {
+            Some(Plan::Fitted {
+                collider,
+                thickened,
+            }) => {
                 self.world.insert(entity, collider);
+                self.thickened += usize::from(thickened);
                 None
             }
             Some(Plan::HullInstead(why)) => {
@@ -180,15 +195,6 @@ impl Build<'_> {
         Ok(())
     }
 
-    /// `node`'s name read for collision, when the import settings read
-    /// names.
-    fn named<'n>(&self, node: &'n Node) -> Option<CollisionName<'n>> {
-        if !self.import.collision_names {
-            return None;
-        }
-        collision_name::parse(node.name.as_deref()?)
-    }
-
     /// The skin of `node`'s primitives on an entity `depth` below the
     /// root: `None` for a node with no skin, or one whose skin was not
     /// read (counted). Joints in a skin come from the file's own order, so
@@ -207,12 +213,12 @@ impl Build<'_> {
                     Some(path) => path,
                     None => {
                         self.joints_unnamed += 1;
-                        let name = self
-                            .outline
-                            .nodes
+                        // Its entity's name, as a path would have named it.
+                        self.names
+                            .names
                             .get(joint)
-                            .and_then(|n| n.name.as_deref());
-                        display_name(name).to_owned()
+                            .cloned()
+                            .unwrap_or_else(|| UNNAMED.to_owned())
                     }
                 },
             )
