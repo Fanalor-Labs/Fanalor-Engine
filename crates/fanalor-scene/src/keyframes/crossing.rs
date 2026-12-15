@@ -17,10 +17,13 @@ use fanalor_assets::ClipEvent;
 
 use super::clock::Moved;
 
-/// The most loops one frame's move fires events through: a clock run
-/// absurdly fast — a speed of thousands on a short clip — fires the first
-/// this many and drops the rest of that frame's.
-pub(super) const MAX_LOOPS: usize = 1000;
+/// The most events one move fires through the loops it passes whole: a
+/// clock run absurdly fast — a speed of thousands on a short clip with
+/// many events — fires the loops that fit and drops the rest of that
+/// frame's whole loops, so a frame's crossings stay bounded whatever the
+/// delta. The partial loops at either end fire as ever: at most the
+/// clip's events each.
+pub(super) const MAX_WHOLE_CROSSINGS: usize = 1000;
 
 /// A clock's move over a frame, in the units it loops in.
 #[derive(Debug, Clone, Copy)]
@@ -97,7 +100,9 @@ pub(super) fn crossed(
     let end = to.rem_euclid(length);
     let loops = (((to - end) - (from - start)) / length).round().abs();
     let loops = if loops.is_finite() { loops as usize } else { 0 };
-    let middle = loops.saturating_sub(1).min(MAX_LOOPS);
+    let middle = loops
+        .saturating_sub(1)
+        .min(MAX_WHOLE_CROSSINGS / events.len());
     if travel > 0.0 {
         let first_end = if loops == 0 { end } else { length };
         for i in 0..events.len() {
@@ -219,5 +224,21 @@ mod tests {
         let all = fired(&one, span(0.0, 4.0, true, false));
         let fractions: Vec<f32> = all.iter().map(|e| e.1).collect();
         assert_eq!(fractions, [0.125, 0.375, 0.625, 0.875]);
+    }
+
+    #[test]
+    fn a_huge_move_on_a_clip_with_many_events_fires_a_bounded_number() {
+        let many: Vec<f32> = (0..400).map(|i| i as f32 / 400.0).collect();
+        let many = events(&many);
+        let all = fired(&many, span(0.0, 1e6, true, false));
+        // Two whole loops fit the cap, plus the partial ones at the ends.
+        assert!(
+            all.len() <= MAX_WHOLE_CROSSINGS + 2 * many.len(),
+            "{}",
+            all.len()
+        );
+        assert_eq!(all.len(), 2 * 400 + 399 + 1, "{}", all.len());
+        let backwards = fired(&many, span(0.0, -1e6, true, false));
+        assert!(backwards.len() <= MAX_WHOLE_CROSSINGS + 2 * many.len());
     }
 }
