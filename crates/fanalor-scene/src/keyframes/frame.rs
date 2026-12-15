@@ -1,5 +1,6 @@
 //! One player's clocks run for a frame — its clip's and, fading, the
-//! outgoing one's — and what it is to write, found without writing.
+//! outgoing one's — and what it is to write, found without writing, with
+//! the events they crossed.
 
 use std::ops::Range;
 
@@ -8,6 +9,7 @@ use fanalor_assets::Handle;
 use super::clip::AnimationClip;
 use super::clock;
 use super::fade::Outgoing;
+use super::firing::{self, Crossing};
 use super::player::AnimationPlayer;
 use super::pose::Pose;
 use super::store::AnimationClips;
@@ -45,17 +47,19 @@ enum Now {
 
 /// Runs `player`'s clocks — its motion's and, fading, the outgoing one's —
 /// and answers what to write, if anything. Synced clips to sample go onto
-/// `picks`, which the frame's [`Motion::Synced`] ranges index.
+/// `picks`, which the frame's [`Motion::Synced`] ranges index; the events
+/// the clocks crossed onto `crossings`, weighed by the fade.
 pub(super) fn step(
     player: &mut AnimationPlayer,
     clips: &mut AnimationClips,
     delta: f32,
     picks: &mut Vec<Pick>,
+    crossings: &mut Vec<Crossing>,
 ) -> Option<Frame> {
     let now = now(player, clips);
     let Some(mut fade) = player.fade.take() else {
         let now = now?;
-        return run(player, &now, clips, delta).then(|| Frame {
+        return run(player, &now, clips, delta, crossings).then(|| Frame {
             motion: Some(pick(player, &now, clips, picks)),
             fade: None,
         });
@@ -65,8 +69,10 @@ pub(super) fn step(
         player.fade = Some(fade);
         return None;
     }
+    let first = crossings.len();
+    let elapsed = fade.elapsed();
     if let Some(now) = &now {
-        run(player, now, clips, delta);
+        run(player, now, clips, delta, crossings);
         if !player.playing {
             // It ended, not paused: held on its end, and kept playing so a
             // pause can still be told apart, until the fade is over.
@@ -79,6 +85,7 @@ pub(super) fn step(
     if fade.done() {
         // The last frame of the fade is the motion alone, and the fade
         // ends — as does a clip that ended during it.
+        firing::weigh_fade(&mut crossings[first..], &fade, elapsed, delta);
         if fade.ended {
             player.playing = false;
         }
@@ -91,7 +98,7 @@ pub(super) fn step(
         Outgoing::Clip(out) => {
             let handle = clips.load(&out.clip);
             let source = clips.get(handle);
-            clock::run_clock(
+            let moved = clock::run_clock(
                 &mut out.time,
                 &mut out.playing,
                 out.speed,
@@ -99,6 +106,9 @@ pub(super) fn step(
                 source.looping,
                 delta,
             );
+            if let Some(moved) = moved {
+                firing::of_clip(clips, &out.clip, handle, moved, false, true, crossings);
+            }
             Source::Motion(Motion::Clip(handle, out.time))
         }
         Outgoing::Synced {
@@ -106,13 +116,17 @@ pub(super) fn step(
             speed,
             playing,
         } => {
-            set.step(clips, playing, *speed, delta);
+            let before = set.played();
+            if let Some(moved) = set.step(clips, playing, *speed, delta) {
+                firing::of_synced(set, clips, moved, before, false, true, crossings);
+            }
             let start = picks.len();
             set.pick(clips, picks);
             Source::Motion(Motion::Synced(start..picks.len()))
         }
         Outgoing::Pose(pose) => Source::Pose(std::mem::take(pose)),
     };
+    firing::weigh_fade(&mut crossings[first..], &fade, elapsed, delta);
     let weight = fade.weight();
     player.fade = Some(fade);
     Some(Frame {
@@ -128,11 +142,12 @@ pub(super) fn held(
     clips: &mut AnimationClips,
     picks: &mut Vec<Pick>,
 ) -> Option<Frame> {
-    // A step of no time samples what is there without moving it; the flag
-    // it would set on a clip at its end is the one already true.
+    // A step of no time samples what is there without moving it — so it
+    // crosses no event; the flag it would set on a clip at its end is the
+    // one already true.
     let was = player.playing;
     player.playing = true;
-    let frame = step(player, clips, 0.0, picks);
+    let frame = step(player, clips, 0.0, picks, &mut Vec::new());
     player.playing = was;
     frame
 }
@@ -149,15 +164,40 @@ fn now(player: &mut AnimationPlayer, clips: &mut AnimationClips) -> Option<Now> 
     player.synced.as_ref().map(|_| Now::Synced)
 }
 
-/// Runs the clock of what `player` plays. Answers whether to sample it.
-fn run(player: &mut AnimationPlayer, now: &Now, clips: &mut AnimationClips, delta: f32) -> bool {
+/// Runs the clock of what `player` plays, the events it crossed onto
+/// `crossings`. Answers whether to sample it.
+fn run(
+    player: &mut AnimationPlayer,
+    now: &Now,
+    clips: &mut AnimationClips,
+    delta: f32,
+    crossings: &mut Vec<Crossing>,
+) -> bool {
     match now {
         Now::Clip(handle) => {
             let clip = clips.get(*handle);
-            player.step(clip.duration(), clip.looping, delta)
+            // Its first move since it started fires the events at its start.
+            let fresh = !player.past_start;
+            let Some(moved) = player.step(clip.duration(), clip.looping, delta) else {
+                return false;
+            };
+            player.past_start = true;
+            if let Some(path) = &player.clip {
+                firing::of_clip(clips, path, *handle, moved, fresh, false, crossings);
+            }
+            true
         }
         Now::Synced => match player.synced.as_mut() {
-            Some(set) => set.step(clips, &mut player.playing, player.speed, delta),
+            Some(set) => {
+                let before = set.played();
+                let Some(moved) = set.step(clips, &mut player.playing, player.speed, delta) else {
+                    return false;
+                };
+                let fresh = !player.past_start;
+                player.past_start = true;
+                firing::of_synced(set, clips, moved, before, fresh, false, crossings);
+                true
+            }
             None => false,
         },
     }

@@ -14,6 +14,10 @@
 //! composited over its motion ([`composite`]): replacing it by their
 //! weight, or adding their clips' change from their first frame.
 //!
+//! A clip's events ([`ClipEvent`]) fire as a player's clock passes them —
+//! once per crossing at any frame rate, weighed as the clip is mixed
+//! ([`advance_firing`], [`ClipEventFired`]).
+//!
 //! Beside, not instead of, [`SpriteAnimation`](crate::SpriteAnimation): a
 //! flipbook at one rate is a list of frames, and making it a clip would make
 //! every walk cycle a file.
@@ -23,8 +27,11 @@ pub mod blend;
 pub mod clip;
 mod clock;
 pub mod composite;
+mod crossing;
 pub mod ease;
 mod fade;
+mod fired;
+mod firing;
 mod frame;
 pub mod import;
 pub mod layer;
@@ -41,11 +48,13 @@ pub mod track;
 mod underneath;
 pub mod value;
 
-pub use advance::advance;
+pub use advance::{advance, advance_firing};
 pub use blend::{blend, blend_into, Mixing};
 pub use clip::AnimationClip;
 pub use composite::{composite, composite_into};
 pub use ease::Ease;
+pub use fanalor_assets::{ClipEvent, ClipSound};
+pub use fired::{ClipEventFired, ClipSoundDue, FiredEvents};
 pub use import::ModelClips;
 pub use layer::{LayerBlend, PlayerLayer};
 pub use player::AnimationPlayer;

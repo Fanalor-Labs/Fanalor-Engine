@@ -1,25 +1,24 @@
-//! The player — its capsule, its model and its feet — cut out of the
+//! The player — its capsule and its model — cut out of the
 //! scene as the prefab every peer's player is spawned from, and the
 //! camera that follows whichever is this run's.
 
-use courtyard::footsteps::FEET;
 use courtyard::Player;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::{Quat, Vec2, Vec3};
 use fanalor_scene::animator::Animator;
 use fanalor_scene::Ambient3D;
 use fanalor_scene::{
-    AudioListener, AudioSource, Background3D, Camera3D, CameraFollow3D, CharacterBody3D,
-    Collider3D, ColliderShape3D, Environment3D, FollowMode3D, LagCompensated, LookActions,
-    Replicated, Transform3D,
+    AudioListener, Background3D, Camera3D, CameraFollow3D, CharacterBody3D, Collider3D,
+    ColliderShape3D, Environment3D, FollowMode3D, LagCompensated, LookActions, Replicated,
+    Transform3D,
 };
 
 use super::{path, v, Build, ANIMATOR, CHARACTER};
 use crate::layout::*;
 
 impl Build<'_> {
-    /// The player: a capsule character, its model (the skinned character,
-    /// playing its blend tree) and its feet. Replicated — its transform
+    /// The player: a capsule character and its model (the skinned
+    /// character, playing its blend tree, whose clips sound its footsteps). Replicated — its transform
     /// and its [`Player`] — ahead of the crates, and remembered tick by
     /// tick on the server so a tag is tested where its shooter saw it.
     pub(super) fn player(&mut self) -> Entity {
@@ -59,22 +58,6 @@ impl Build<'_> {
         self.app.world.insert(figure, Animator::new(path(ANIMATOR)));
         self.keep(figure);
         self.child(figure, model);
-        let feet = self.entity(
-            FEET,
-            Transform3D::from_translation(Vec3::new(0.0, -START[1], 0.0)),
-        );
-        self.app.world.insert(
-            feet,
-            AudioSource {
-                clip: Some(path("sounds/footstep.wav")),
-                volume: 0.6,
-                range: 15.0,
-                play_on_spawn: false,
-                bus: "sfx".to_owned(),
-                ..AudioSource::default()
-            },
-        );
-        self.child(feet, player);
         player
     }
 

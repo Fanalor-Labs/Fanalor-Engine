@@ -40,7 +40,7 @@ fn the_lobby_readies_both_players_and_starts_the_match() {
             game.lobby_events[i]
         );
     }
-    // Each player's model and feet hang under it on every client, through
+    // Each player's model hangs under it on every client, through
     // the snapshots after the spawn: the prefab's children follow its root
     // to the server's id (stage 162 — they were cut loose, drawn at the
     // origin).
@@ -55,7 +55,7 @@ fn the_lobby_readies_both_players_and_starts_the_match() {
                 .map(|name| name.as_str())
                 .collect();
             assert!(
-                names.contains(&"Model") && names.contains(&"Feet"),
+                names.contains(&"Model"),
                 "client {i}: {peer}'s player has the parts {names:?}"
             );
             // By the id it is known by, so the next pass over the parents

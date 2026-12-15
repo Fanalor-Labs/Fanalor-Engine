@@ -6,6 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
+use super::clip_event::ClipEvent;
 use crate::path::AssetPath;
 
 /// The most bytes an import settings file may hold: it is a handful of
@@ -50,6 +51,13 @@ pub struct ModelImport {
     /// and holds its last frame. Empty, the default, is not written.
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     pub looping: BTreeSet<String>,
+    /// Events on the model's animations, by name as
+    /// [`looping`](Self::looping) names them — Unity's place for an
+    /// imported clip's events: the file is its exporter's, the events the
+    /// game's. Each list is read as a clip file's are
+    /// ([`ClipEvent::checked`]). Empty, the default, is not written.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub events: BTreeMap<String, Vec<ClipEvent>>,
 }
 
 /// What colliders a model's meshes get.
@@ -109,6 +117,7 @@ impl Default for ModelImport {
             colliders: ModelColliders::None,
             collision_names: true,
             looping: BTreeSet::new(),
+            events: BTreeMap::new(),
         }
     }
 }
@@ -207,8 +216,14 @@ mod tests {
             .materials
             .insert("Wood".to_owned(), path("materials/oak.material.ron"));
         settings.looping.insert("Walk".to_owned());
+        settings
+            .events
+            .insert("Walk".to_owned(), vec![ClipEvent::new(0.5, "footfall")]);
         let text = settings.to_ron().expect("writes");
-        assert!(text.contains("looping"), "{text}");
+        assert!(
+            text.contains("looping") && text.contains("footfall"),
+            "{text}"
+        );
         assert_eq!(ModelImport::parse(&text), Ok(settings));
     }
 

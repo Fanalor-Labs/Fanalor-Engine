@@ -18,10 +18,14 @@
 //! A clip read out of a model (`hero.glb#Animation/Walk`) is shown,
 //! previewed and copied from, never edited: its file is its exporter's,
 //! and an edit could not be saved (Unity shows an imported clip read-only
-//! too). Each edit below refuses one, saying so.
+//! too). Each edit below refuses one, saying so. Its events are the one
+//! exception: they are the game's, kept in the model's import settings,
+//! and written there ([`import_events`]) — with an undo history of their
+//! own, whose undo and redo write the file again.
 
 pub(crate) mod clipboard;
 mod history;
+pub(crate) mod import_events;
 mod record;
 
 use std::collections::{HashMap, HashSet};
@@ -31,7 +35,7 @@ use fanalor_core::egui::{Context, Rect};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::parent_of;
 use fanalor_scene::keyframes::{target, Property, Value};
-use fanalor_scene::{AnimationClip, AnimationClips, AnimationPlayer};
+use fanalor_scene::{AnimationClip, AnimationClips, AnimationPlayer, ClipEvent};
 
 use crate::euler_hint::EulerHints;
 use crate::undo::shortcut::UndoAction;
@@ -48,6 +52,13 @@ pub(crate) struct Timeline {
     pub preview: bool,
     /// The selected key, as (track, key) indices into the open clip.
     pub selected: Option<(usize, usize)>,
+    /// The selected event, an index into the open clip's events.
+    pub event: Option<usize>,
+    /// Whether the selected event's popup is open.
+    pub event_popup: bool,
+    /// Models' clips whose events were edited and are written to their
+    /// import settings once the edit settles.
+    pub events_due: HashSet<AssetPath>,
     /// Clips edited since they were last saved or reverted.
     pub dirty: HashSet<AssetPath>,
     /// The "add track" row's choices.
@@ -66,6 +77,9 @@ pub(crate) struct Timeline {
     open: Option<AssetPath>,
     /// Each clip's own undo history, by path, from when it was first shown.
     histories: HashMap<AssetPath, ClipHistory>,
+    /// Each model's clip's events' undo history, by path, from when it was
+    /// first shown.
+    event_histories: HashMap<AssetPath, ClipHistory<Vec<ClipEvent>>>,
     /// What the pose covered, to put back.
     covered: Vec<(Entity, Property, Value)>,
     /// The frame being recorded, between the editing panels.
@@ -114,6 +128,8 @@ impl Timeline {
         }
         self.open = Some(clip.clone());
         self.selected = None;
+        self.event = None;
+        self.event_popup = false;
         self.key_hints.clear();
         self.new_target.clear();
         self.new_property = None;
@@ -129,8 +145,36 @@ impl Timeline {
             .settle(clip, settled);
     }
 
-    /// Whether the open clip has an edit to undo, and one to redo.
+    /// Records a model's clip's events' edits since the last entry as one
+    /// entry, once `settled`, as [`settle`](Self::settle) does a clip's.
+    pub fn settle_events(&mut self, path: &AssetPath, events: &Vec<ClipEvent>, settled: bool) {
+        self.event_histories
+            .entry(path.clone())
+            .or_insert_with(|| ClipHistory::new(events))
+            .settle(events, settled);
+    }
+
+    /// Writes the events of every model's clip edited — or undone — since
+    /// the last write to that model's import settings.
+    pub fn write_due_events(&mut self, clips: &mut AnimationClips) {
+        for path in std::mem::take(&mut self.events_due) {
+            let handle = clips.load(&path);
+            let events = clips.get(handle).events.clone();
+            match import_events::write(clips, &path, &events) {
+                Ok(file) => {
+                    log::info!("wrote the events of {} to {}", path.as_str(), file.as_str())
+                }
+                Err(e) => log::error!("could not write the events of {}: {e}", path.as_str()),
+            }
+        }
+    }
+
+    /// Whether the open clip has an edit to undo, and one to redo — for a
+    /// model's clip, an edit of its events.
     pub fn can_undo_redo(&self, path: &AssetPath, clip: &AnimationClip) -> (bool, bool) {
+        if let Some(h) = self.event_histories.get(path) {
+            return (h.can_undo(&clip.events), h.can_redo());
+        }
         self.histories
             .get(path)
             .map_or((false, false), |h| (h.can_undo(clip), h.can_redo()))
@@ -142,25 +186,41 @@ impl Timeline {
         let Some(path) = self.open.clone() else {
             return false;
         };
-        if read_only(clips, &path, "undone") {
-            return false;
-        }
-        let Some(history) = self.histories.get_mut(&path) else {
-            return false;
-        };
         let handle = clips.load(&path);
+        let imported = clips.is_imported(&path);
         let clip = clips.get_mut(handle);
-        let done = match action {
-            UndoAction::Undo => history.undo(clip),
-            UndoAction::Redo => history.redo(clip),
+        let done = if imported {
+            // Only its events are edited here: theirs is the history, and
+            // the file is written again once the frame settles.
+            self.event_histories
+                .get_mut(&path)
+                .is_some_and(|history| match action {
+                    UndoAction::Undo => history.undo(&mut clip.events),
+                    UndoAction::Redo => history.redo(&mut clip.events),
+                })
+        } else {
+            self.histories
+                .get_mut(&path)
+                .is_some_and(|history| match action {
+                    UndoAction::Undo => history.undo(clip),
+                    UndoAction::Redo => history.redo(clip),
+                })
         };
         if done {
-            self.dirty.insert(path);
+            if imported {
+                self.events_due.insert(path.clone());
+            } else {
+                self.dirty.insert(path);
+            }
             let gone = self
                 .selected
                 .is_some_and(|(t, k)| clip.tracks.get(t).is_none_or(|track| k >= track.keys.len()));
             if gone {
                 self.selected = None;
+            }
+            if self.event.is_some_and(|e| e >= clip.events.len()) {
+                self.event = None;
+                self.event_popup = false;
             }
         } else {
             log::info!(

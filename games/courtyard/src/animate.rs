@@ -24,10 +24,11 @@ pub const WALK_SPEED: f32 = 2.0;
 /// otherwise.
 pub const RUN_SPEED: f32 = 5.0;
 
-/// How long `Walk` lasts, seconds: one stride, a footfall each half.
+/// How long `Walk` lasts, seconds: one stride, a footfall event each half
+/// (`models/character.gltf.import.ron`).
 pub const WALK_SECONDS: f32 = 1.0;
 
-/// How long `Run` lasts, seconds: one stride, a footfall each half.
+/// How long `Run` lasts, seconds: one stride, a footfall event each half.
 pub const RUN_SECONDS: f32 = 0.6;
 
 /// Below this, in metres a second, the player stands still: its model
@@ -125,7 +126,7 @@ mod tests {
     }
 
     /// The shipped animator's blend tree and the character's clips are
-    /// drawn at the speeds and lengths the game counts its footfalls by.
+    /// drawn at the speeds and lengths the constants say.
     #[test]
     fn the_blend_tree_and_the_clips_are_what_the_constants_say() {
         use fanalor_assets::AssetPath;
