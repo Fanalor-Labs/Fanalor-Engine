@@ -17,16 +17,26 @@ use fanalor_scene::{ui, SpriteBatch, UiControls, UiLayout, UiPanel3D};
 
 use super::super::parts::mesh_draws;
 
+#[cfg(test)]
+mod tests;
+
+/// The side, in pixels, a gone panel's texture is parked at.
+const PARKED: u32 = 1;
+
 /// What drawing the panels keeps from frame to frame.
 #[derive(Debug, Default)]
 pub(in crate::app) struct UiPanels {
     /// Each panel's texture and what was last drawn into it.
     drawn: HashMap<Entity, Drawn>,
     /// The textures of panels gone, for the next panel made: a handle is
-    /// never freed, so one is kept rather than lost.
+    /// never freed, so one is kept rather than lost — parked at 1 × 1, so
+    /// a panel closed holds no picture's memory.
     spare: Vec<Handle<Texture>>,
-    /// The panels whose size was said, and what was said: once each.
-    warned: HashSet<(Entity, &'static str)>,
+    /// What was said about which panel last frame: said again only after
+    /// a frame it did not hold.
+    said: HashSet<(Entity, &'static str)>,
+    /// What holds this frame.
+    now: HashSet<(Entity, &'static str)>,
     /// Panels seen this frame, kept for its allocation.
     seen: HashSet<Entity>,
     /// How many times a panel's texture was drawn.
@@ -62,16 +72,20 @@ impl UiPanels {
     /// Draws every panel of `world` whose UI changed since it was last
     /// drawn into its texture — made, or taken from a gone panel's, at its
     /// picture's size — and lets go of the textures of panels gone.
-    pub fn draw(&mut self, world: &World, renderer: &mut Renderer, sources: PanelSources<'_>) {
+    pub fn draw(&mut self, world: &World, renderer: &mut Renderer, mut sources: PanelSources<'_>) {
         self.seen.clear();
+        self.now.clear();
         if ui::root::has_panels(world) {
             let _scope = fanalor_profile::scope("ui panels");
-            self.draw_each(world, renderer, sources);
+            self.draw_each(world, renderer, &mut sources);
         }
-        let (seen, spare) = (&self.seen, &mut self.spare);
+        std::mem::swap(&mut self.said, &mut self.now);
+        let device = renderer.context().device();
+        let (seen, spare, textures) = (&self.seen, &mut self.spare, &mut *sources.textures);
         self.drawn.retain(|panel, drawn| {
             let kept = seen.contains(panel);
             if !kept {
+                textures.resize_target(device, drawn.texture, PARKED, PARKED);
                 spare.push(drawn.texture);
             }
             kept
@@ -92,13 +106,20 @@ impl UiPanels {
         self.draws
     }
 
-    fn draw_each(&mut self, world: &World, renderer: &mut Renderer, sources: PanelSources<'_>) {
+    fn draw_each(
+        &mut self,
+        world: &World,
+        renderer: &mut Renderer,
+        sources: &mut PanelSources<'_>,
+    ) {
         let PanelSources {
             textures,
             atlases,
             fonts,
             controls,
         } = sources;
+        let (textures, atlases, fonts, controls) =
+            (&mut **textures, *atlases, &mut **fonts, *controls);
         let device = renderer.context().device().clone();
         let queue = renderer.context().queue().clone();
         fanalor_scene::text::prepare_panels(world, fonts);
@@ -172,9 +193,11 @@ impl UiPanels {
         }
     }
 
-    /// Says `what` about `panel` once.
+    /// Says `what` about `panel` once while it holds: again after a frame
+    /// it did not.
     fn warn(&mut self, panel: Entity, what: &'static str, message: impl FnOnce() -> String) {
-        if self.warned.insert((panel, what)) {
+        self.now.insert((panel, what));
+        if !self.said.contains(&(panel, what)) {
             log::warn!("{}", message());
         }
     }
