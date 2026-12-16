@@ -29,6 +29,10 @@
 //! meshes and sprites among the list's own, tinted ([`Merged3D`]) — a
 //! world drawn around another as context (stage 181) — sorted, lit and
 //! shadowed with them, never picked ([`DrawList3D::merged`]).
+//!
+//! **UI panels**: every [`UiPanel3D`](crate::UiPanel3D) whose UI was drawn
+//! into a texture ([`Stores3D::panels`]) is a quad the same way, through
+//! the sprite surface its texture and modes make.
 
 mod casters;
 #[cfg(test)]
@@ -40,6 +44,9 @@ mod lights;
 mod material_tests;
 #[cfg(test)]
 mod merge_tests;
+mod panels;
+#[cfg(test)]
+mod panels_tests;
 mod rebuild;
 mod skins;
 #[cfg(test)]
@@ -64,6 +71,7 @@ use fanalor_render::render3d::{
 };
 
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
+pub use panels::PanelPictures3D;
 pub use rebuild::Merged3D;
 pub use surface::{DrawSurface3D, SpriteImages3D, SpriteSurface3D};
 
@@ -164,6 +172,8 @@ pub struct Stores3D<'a> {
     /// samples it, and a sprite showing it, are left out — a camera never
     /// draws its own picture (stage 84's rule).
     pub target: Option<Handle<fanalor_render::Texture>>,
+    /// Where each UI panel's texture is: `None` draws no panel.
+    pub panels: Option<&'a dyn PanelPictures3D>,
 }
 
 impl<'a> Stores3D<'a> {
@@ -175,6 +185,7 @@ impl<'a> Stores3D<'a> {
             images: None,
             atlases: None,
             target: None,
+            panels: None,
         }
     }
 }

@@ -57,6 +57,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 174 (0.6) | A model's collision meshes by name; the courtyard's level by them ("Models: glTF", "The sample") | [A model's collision meshes are named `-col` and `UCX_`](174-a-models-collision-meshes-are-named-col-and-ucx.md) |
 | 176 (0.6) | 3D IK: a two-bone limb and a look-at, `Game::late_update`, scene format version 3 ("Animation, prefabs and replication", "Naming", "The migration", "The sample") | [A 3D limb reaches by two bones and a pole](176-a-3d-limb-reaches-by-two-bones-and-a-pole.md) |
 | 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
+| 179a (0.6) | A UI panel in the 3D world, drawn into its own texture ("2.5D bridges") | [A world UI is a panel drawn into its own texture](179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
 ## The rule: shared above the geometry, separate where it differs
@@ -1012,6 +1013,21 @@ own dimension.
   up to a step from the interpolated picture. 2D picking is **Not yet** (a `Pickable` on
   a 2D entity warns once).
 
+157 rejected a world-space canvas: a second UI drawn in the 3D pass, a
+second layout and input path. That stands for drawing UI elements as
+meshes in the depth pass (Unity's world-space `Canvas`). **Built (stage
+179a)**, decision 179a, is the other shape, Unreal's `WidgetComponent`
+and Godot's `SubViewport` on a quad, with no second layout:
+
+- **`UiPanel3D`**: the `UiRect`s under it are laid out by the HUD's own
+  layout on the panel's points — `size × pixels_per_metre` of them,
+  untouched by the screen's shrink and HUD scale — batched by the HUD's
+  own batch, and drawn into a texture the engine makes (at most 2048 a
+  side) only when the batch's hash or a texture it names changed, before
+  the frame's shots. The texture is shown on a quad as a `Sprite3D` is,
+  through a generated surface: sorted, lit or unlit, picked in the
+  editor's ID pass. Pressing it through the pointer ray is 179b's.
+
 ## 3D audio
 
 **Built (stage 158)**, decision 158. `AudioSource` and `AudioListener`
@@ -1125,7 +1141,8 @@ LOD and occlusion culling; decals; 3D particles; morph targets; ragdoll
 tooling (3D inverse kinematics was built in 0.6, stage 176); 3D
 navigation meshes (`fanalor-nav` stays a
 2D grid); vehicles; a 3D text label; order-independent transparency;
-pointer input into a UI shown on a 3D surface; HRTF and Doppler; 2D
+pointer input into a UI shown on a 3D surface (a UI panel is drawn in
+0.6, stage 179a; pressed, 179b); HRTF and Doppler; 2D
 compound colliders; a shader graph; smoothing a predicted character's
 correction, or predicting the server's bodies it touches (a predicted
 player pushing a crate is corrected by up to a tick of its own speed,

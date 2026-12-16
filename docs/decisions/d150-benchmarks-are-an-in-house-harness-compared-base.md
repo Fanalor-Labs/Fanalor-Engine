@@ -18,6 +18,7 @@ moves only when the code it times does:
 | `physics/step/1k-bodies` | 50 columns of 20 boxes, every body awake and touching; 10 steps from placement, reported per step |
 | `physics/pile/settle-210` | a 20-row pyramid, 120 steps (2 s) from placement, per step |
 | `ui/layout/1k-elements` | `UiLayout::from_world` on a column of 50 row stacks of 19 cells |
+| `ui/panels-20` | 20 UI panels of 24 rects, each laid out on its points, batched and hashed: a frame's cost before it draws none of them (stage 179a) |
 | `text/layout/{paragraph-1k,labels-100}` | `Fonts::layout_uncached`: 1 000 characters shaped and wrapped at 400 px; 100 HUD labels — what a changed text costs |
 | `text/layout/{paragraph-1k,labels-100}-cached` | the same through `Fonts::layout`'s cache, warm (stage 108) — what a frame showing the same text again costs |
 | `scene/parse/{250,500}-entities`, `scene/load/250-entities` | `ron::from_str::<SceneFile>`, and that plus `from_scene_file` |

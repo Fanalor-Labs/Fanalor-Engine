@@ -182,6 +182,12 @@ impl Headless {
         self.frames
     }
 
+    /// How many times a UI panel's texture was drawn so far: a panel is
+    /// drawn again only when what its UI draws changed (stage 179a).
+    pub fn ui_panel_draws(&self) -> u64 {
+        self.app.world3d.panels.draws()
+    }
+
     /// Holds `action` down, through the first of its bindings the map
     /// gives it — a key, a button, a stick pushed fully that way — so a
     /// game reads it exactly as it reads a player. Answers whether the map

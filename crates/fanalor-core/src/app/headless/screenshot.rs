@@ -62,6 +62,7 @@ impl Headless {
         self.app.release_dropped_side_worlds();
         self.app.resolve_materials();
         self.app.resolve_text_icons();
+        self.app.draw_ui_panels();
         // What the window's draw does first: GPU emitters run the steps they
         // owe, so a shot shows where their particles are now.
         self.app.step_gpu_particles();

@@ -207,7 +207,7 @@ mod tests {
 
         let drawn: Vec<&str> = open.iter().map(|(text, _)| text.as_str()).collect();
         let table: Vec<&str> = Item3D::all().map(Item3D::label).collect();
-        assert_eq!(table.len(), 12);
+        assert_eq!(table.len(), 13);
         for label in &table {
             assert!(drawn.contains(label), "{label} in {drawn:?}");
         }

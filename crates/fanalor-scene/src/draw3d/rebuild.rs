@@ -7,7 +7,7 @@ use fanalor_jobs::JobPool;
 use fanalor_render::glam::Affine3A;
 use fanalor_render::render3d::{Aabb3, View3D};
 
-use super::{cull, group, sprites, DrawList3D, Stores3D};
+use super::{cull, group, panels, sprites, DrawList3D, Stores3D};
 use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
 
@@ -128,7 +128,10 @@ impl DrawList3D {
             world.components::<MeshInstance3D>().is_some()
                 || world.components::<crate::Sprite3D>().is_some()
         };
-        if !drawn(world) && !merged.iter().any(|m| drawn(m.world)) {
+        if !drawn(world)
+            && !crate::ui::root::has_panels(world)
+            && !merged.iter().any(|m| drawn(m.world))
+        {
             self.skins.clear();
             // As below: worlds no longer merged are let go.
             if !merged.is_empty() {
@@ -143,6 +146,7 @@ impl DrawList3D {
             images,
             atlases,
             target,
+            panels,
         } = stores;
         let hidden = target.zip(images);
         let inputs = sprites::SpriteInputs {
@@ -195,6 +199,16 @@ impl DrawList3D {
                 &mut warned.sprites,
             );
             let Some(merging) = merging else {
+                // A UI panel only in the list's own world: its picture is
+                // drawn from that world's UI.
+                panels::gather(
+                    (world, &transforms),
+                    view,
+                    meshes,
+                    panels,
+                    (&mut self.candidates, &mut self.sprite_slots),
+                    &mut warned.sprites,
+                );
                 continue;
             };
             for candidate in &mut self.candidates[first..] {

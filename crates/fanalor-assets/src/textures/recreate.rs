@@ -6,7 +6,8 @@
 //! handles would mean walking every holder. So each slot is filled again
 //! from its source: a file is read again, a render texture made again from
 //! its file, a generated texture (a glyph atlas) from the copy of its
-//! pixels kept since it was made, the checker as the checker. An image a
+//! pixels kept since it was made, an engine-made target (a UI panel's) at
+//! its size and empty for its owner to draw, the checker as the checker. An image a
 //! model provided has no file of its own: it holds the checker, marked
 //! broken, until the model is imported again and provides it
 //! ([`provide`](Textures::provide) swaps under the same handle).
@@ -124,6 +125,9 @@ impl Textures {
             if named.contains(&handle) && !self.provided.contains(&handle) {
                 continue;
             }
+            if self.made_targets.contains_key(&handle) {
+                continue;
+            }
             if self.provided.contains(&handle) {
                 // Until its model provides it again.
                 self.checker(device, queue, handle);
@@ -148,6 +152,7 @@ impl Textures {
                 }
             }
         }
+        self.recreate_made_targets(device);
         log::info!(
             "made {} textures again ({checkers} as the checker for now)",
             self.bind_groups.len()
