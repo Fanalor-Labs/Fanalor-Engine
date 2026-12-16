@@ -92,3 +92,5 @@ mod hud;
 mod mouse;
 #[path = "pick3d/touch.rs"]
 mod touch;
+#[path = "pick3d/warn.rs"]
+mod warn;

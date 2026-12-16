@@ -1,7 +1,7 @@
 //! Each pointer's hover and held buttons, turned into events frame by
 //! frame as its ray meets pickables.
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 
 use fanalor_ecs::{Entity, World};
 use fanalor_physics3d::query3d::{self, RayHit3D};
@@ -29,8 +29,8 @@ pub struct Pointer3D {
     filter: QueryFilter,
     reach: f32,
     pointers: Vec<Tracked>,
-    /// Pickables said to pick nothing, each said once while it lives.
-    warned: HashSet<Entity>,
+    /// Each [`Pickable`] looked at for a collider, while it lives marked.
+    checked: HashMap<Entity, warn::Check>,
 }
 
 /// One pointer's state between frames.
@@ -59,7 +59,7 @@ impl Default for Pointer3D {
             filter: QueryFilter::new(),
             reach: Self::DEFAULT_REACH,
             pointers: Vec::new(),
-            warned: HashSet::new(),
+            checked: HashMap::new(),
         }
     }
 }
