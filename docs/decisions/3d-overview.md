@@ -751,7 +751,8 @@ a `Ball`, `Hinge` or `Fixed` link to the bone above it. Switched
 root rule stands — a dynamic body moving as its joint was drawn moving,
 jointed to its parent bone's; after the steps and the pose blend each
 joint is written where its part is drawn. A part never touches its
-owner's hierarchy, and a character's casts never see a part, so a
+owner's colliders or the body it hangs under (the step and the sweep),
+and a character's casts and a camera's arm never see a part, so a
 predicted player walks through a ragdoll uncorrected. Parts are left out
 of saves, the play snapshot, the hierarchy and replication; switched
 off, they go and the clips pose the joints again (a snap).

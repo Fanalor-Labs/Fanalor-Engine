@@ -17,9 +17,12 @@
   player walks through a ragdoll without a correction. While one is on,
   3D IK leaves its joints alone and its owner's clips fire no events. A
   ragdoll that cannot fall says why (`RagdollProblem3D`,
-  `#[non_exhaustive]`) in the inspector and once in the log.
-- **The editor** shows a `Ragdoll3D`'s switch, root, bone count and
-  problem in the inspector; a ragdoll's bodies are not listed in the
+  `#[non_exhaustive]`) in the inspector and, while on, once in the log.
+  A joint despawned mid-fall lets the whole ragdoll go; a joint moved
+  faster than `max_start_speed` (50 m/s) at the switch starts it at rest.
+  Its parts are solid to 3D pick rays (stage 178).
+- **The editor** shows a `Ragdoll3D`'s switch, root, start-speed cap,
+  bone count and problem in the inspector; a ragdoll's bodies are not listed in the
   hierarchy.
 - **The courtyard's character** has `HandL`/`HandR` tips at the end of
   its forearms.

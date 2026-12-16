@@ -432,13 +432,16 @@ A bone names its joint by path from the model's root, as the clips do.
 
 A game switches it with **`active`**. The frame it turns on, each bone's
 body appears where its joint is drawn, moving as the joint moved — a
-character felled mid-run falls forward — and from then on the physics
-moves the bodies and the joints follow them; the clips keep running
-underneath but say no events, and IK leaves those joints alone. Switch
-it off and the bodies go: the clips pose the character again that frame.
-The bodies are the game's while it plays: they are not saved, not in the
-hierarchy, never replicated, and a character never bumps into one — a
-ragdoll is for show, so each player's machine falls its own.
+character felled mid-run falls forward, one just teleported (a joint
+faster than `max_start_speed`, 50 m/s) at rest — and from then on the
+physics moves the bodies and the joints follow them; the clips keep
+running underneath but say no events, and IK leaves those joints alone.
+Switch it off, or despawn one of its joints, and the bodies go: the
+clips pose the character again that frame. The bodies are the game's
+while it plays: they are not saved, not in the hierarchy, never
+replicated, and a character never bumps into one — a ragdoll is for
+show, so each player's machine falls its own. A click does meet one: a
+fallen body hides what lies behind it from a pick ray.
 
 ```rust
 if let Some(ragdoll) = tick.world.get_mut::<Ragdoll3D>(model) {
