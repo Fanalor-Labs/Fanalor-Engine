@@ -1,0 +1,10 @@
+// World-space UI: a UI panel in the 3D world, seen square on:
+// scenes/ui_panel3d.ron. What crates/fanalor-player/web/test/ui_panel3d.mjs
+// builds for the web.
+(
+    version: 1,
+    name: "Fanalor UI Panel 3D",
+    scene: "scenes/ui_panel3d.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)
