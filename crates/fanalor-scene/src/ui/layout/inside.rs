@@ -4,9 +4,9 @@
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
+use super::Placed;
 use crate::ui::rect::Rect;
 use crate::ui::scroll::UiScroll;
-use super::Placed;
 
 /// What a parent hands its children: its box, moved by its scroll if it
 /// has one, and the clip and scroll they inherit.

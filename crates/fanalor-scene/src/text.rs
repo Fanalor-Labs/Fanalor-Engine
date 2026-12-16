@@ -6,7 +6,7 @@ pub mod paragraph;
 mod prepare;
 pub mod shape;
 
-pub use prepare::{prepare, resolve_fonts, ui_px};
+pub use prepare::{prepare, prepare_panels, resolve_fonts, ui_px};
 
 use fanalor_assets::{AssetPath, Font, Fonts, Handle};
 

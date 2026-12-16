@@ -24,6 +24,10 @@
 //! meshes — `builtin:plane` placed for the view, through the
 //! [`SpriteSurface3D`] its fields make — so it is culled, sorted, lit,
 //! shadowed and picked as a mesh is ([`Stores3D`] finds its image).
+//!
+//! **UI panels**: every [`UiPanel3D`](crate::UiPanel3D) whose UI was drawn
+//! into a texture ([`Stores3D::panels`]) is a quad the same way, through
+//! the sprite surface its texture and modes make.
 
 mod casters;
 #[cfg(test)]
@@ -33,6 +37,9 @@ mod group;
 mod lights;
 #[cfg(test)]
 mod material_tests;
+mod panels;
+#[cfg(test)]
+mod panels_tests;
 mod skins;
 #[cfg(test)]
 mod skins_tests;
@@ -58,6 +65,7 @@ use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
 
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
+pub use panels::PanelPictures3D;
 pub use surface::{DrawSurface3D, SpriteImages3D, SpriteSurface3D};
 
 /// From how many instances culling is split across a [`JobPool`].
@@ -151,6 +159,8 @@ pub struct Stores3D<'a> {
     /// samples it, and a sprite showing it, are left out — a camera never
     /// draws its own picture (stage 84's rule).
     pub target: Option<Handle<fanalor_render::Texture>>,
+    /// Where each UI panel's texture is: `None` draws no panel.
+    pub panels: Option<&'a dyn PanelPictures3D>,
 }
 
 impl<'a> Stores3D<'a> {
@@ -162,6 +172,7 @@ impl<'a> Stores3D<'a> {
             images: None,
             atlases: None,
             target: None,
+            panels: None,
         }
     }
 }
@@ -213,6 +224,7 @@ impl DrawList3D {
         self.culled = 0;
         if world.components::<MeshInstance3D>().is_none()
             && world.components::<crate::Sprite3D>().is_none()
+            && !crate::ui::root::has_panels(world)
         {
             self.candidates.clear();
             self.skins.clear();
@@ -224,6 +236,7 @@ impl DrawList3D {
             images,
             atlases,
             target,
+            panels,
         } = stores;
         let hidden = target.zip(images);
         // Where the frame draws them, between ticks when interpolated:
@@ -251,6 +264,14 @@ impl DrawList3D {
                 atlases,
                 target,
             },
+            (&mut self.candidates, &mut self.sprite_slots),
+            &mut self.warned_sprites,
+        );
+        panels::gather(
+            (world, &transforms),
+            view,
+            meshes,
+            panels,
             (&mut self.candidates, &mut self.sprite_slots),
             &mut self.warned_sprites,
         );

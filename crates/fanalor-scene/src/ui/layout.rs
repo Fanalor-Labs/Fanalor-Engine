@@ -4,7 +4,9 @@ use fanalor_ecs::hash::FastMap;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
+use super::panel3d::UiPanel3D;
 use super::rect::{Rect, UiRect};
+use super::root::UiRoot;
 use super::stack::UiStack;
 use crate::hierarchy;
 
@@ -50,24 +52,48 @@ pub struct UiLayout {
 }
 
 impl UiLayout {
-    /// Resolves every `UiRect` against `screen`, in points.
+    /// Resolves every `UiRect` on the screen against `screen`, in points:
+    /// the HUD. An element under a [`UiPanel3D`] is the panel's
+    /// ([`panel`](Self::panel)) and is not laid out here.
     ///
     /// The parent rect is the nearest ancestor that has a `UiRect`; an
     /// ancestor without one is passed over, and with none at all the parent
     /// is the screen.
     pub fn from_world(world: &World, screen: Vec2) -> Self {
+        Self::of_root(world, UiRoot::Screen, screen)
+    }
+
+    /// Resolves every `UiRect` under `panel`'s [`UiPanel3D`] against a
+    /// screen of the panel's `points` ([`PanelPicture::points`]): its
+    /// parent rect is the nearest ancestor with a `UiRect` below the panel,
+    /// else the panel. A [`UiFollow`](super::UiFollow) there is laid out
+    /// as a plain rect: it follows through the screen's camera.
+    ///
+    /// [`PanelPicture::points`]: super::panel3d::PanelPicture::points
+    pub fn panel(world: &World, panel: Entity, points: Vec2) -> Self {
+        Self::of_root(world, UiRoot::Panel(panel), points)
+    }
+
+    fn of_root(world: &World, root: UiRoot, screen: Vec2) -> Self {
         let screen = Rect::screen(screen);
         let mut layout = Self {
             screen,
             ..Self::default()
         };
-        if world
-            .components::<super::UiFollow>()
-            .is_some_and(|follows| !follows.is_empty())
+        let panels = super::root::has_panels(world);
+        let mine = |entity: Entity| {
+            !panels
+                || (world.get::<UiPanel3D>(entity).is_none()
+                    && super::root::root_of(world, entity) == root)
+        };
+        if root == UiRoot::Screen
+            && world
+                .components::<super::UiFollow>()
+                .is_some_and(|follows| !follows.is_empty())
         {
             let follows = super::follow::Follows::new(world);
             for (entity, follow) in world.query::<super::UiFollow>() {
-                if world.get::<UiRect>(entity).is_some() {
+                if world.get::<UiRect>(entity).is_some() && mine(entity) {
                     let point = super::follow::point(world, follow, screen, &follows);
                     layout.follows.insert(entity, point);
                 }
@@ -77,7 +103,7 @@ impl UiLayout {
             // Placed already, by its stack: something was laid out under
             // an element only when nothing above it is hidden, so there is
             // no need to walk its ancestors again to ask.
-            if layout.resolved.contains_key(&entity) {
+            if layout.resolved.contains_key(&entity) || !mine(entity) {
                 continue;
             }
             // A hidden element and all under it are not laid out at all.
@@ -100,8 +126,10 @@ impl UiLayout {
         if self.resolved.contains_key(&entity) {
             return;
         }
+        // Cut at a panel: what is above it is not this UI's.
         let mut chain: Vec<Entity> = hierarchy::ancestors(world, entity)
             .into_iter()
+            .take_while(|&ancestor| world.get::<UiPanel3D>(ancestor).is_none())
             .filter(|&ancestor| world.get::<UiRect>(ancestor).is_some())
             .collect();
         chain.reverse();
