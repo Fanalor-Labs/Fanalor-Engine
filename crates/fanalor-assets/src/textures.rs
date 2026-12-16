@@ -16,6 +16,7 @@ use crate::store::Assets;
 mod access;
 mod decode;
 mod generated;
+mod made_target;
 mod preload;
 mod provided;
 mod recreate;
@@ -67,6 +68,9 @@ pub struct Textures {
     /// The targets render textures are drawn into, by the handle sprites
     /// show them through.
     targets: HashMap<Handle<Texture>, RenderTexture>,
+    /// The targets the engine draws into with no file behind them — UI
+    /// panels' — by the handle they are shown through.
+    made_targets: HashMap<Handle<Texture>, fanalor_render::RenderTarget>,
     /// The pixels each generated texture was last given: all
     /// [`recreate`](Self::recreate) has to make it from.
     generated: HashMap<Handle<Texture>, recreate::Generated>,
@@ -108,6 +112,7 @@ impl Textures {
             filter: Filter::Linear,
             target_format: fanalor_render::wgpu::TextureFormat::Rgba8UnormSrgb,
             targets: HashMap::new(),
+            made_targets: HashMap::new(),
             generated: HashMap::new(),
             provided: HashSet::new(),
         }
