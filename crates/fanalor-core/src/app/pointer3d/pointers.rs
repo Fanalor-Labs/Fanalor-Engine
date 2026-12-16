@@ -161,8 +161,10 @@ impl Pointer3D {
             here
         });
         for sample in samples {
+            // From outside what it starts in: a first-person eye is inside
+            // its own capsule (Godot's `hit_from_inside = false`).
             let hit = sample.world_ray().and_then(|ray| {
-                query3d::ray(
+                query3d::ray_from_outside(
                     world,
                     physics,
                     ray.origin,

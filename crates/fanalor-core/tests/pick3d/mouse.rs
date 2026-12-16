@@ -3,7 +3,7 @@
 
 use super::*;
 use fanalor_core::{CursorGrab, PointerId};
-use fanalor_scene::{Name, Parent, RigidBody3D, SceneId, Transform2D};
+use fanalor_scene::{ColliderShape3D, Name, Parent, RigidBody3D, SceneId, Transform2D};
 
 #[test]
 fn a_click_on_the_box_enters_presses_releases_and_clicks_it_where_it_was_met() {
@@ -206,4 +206,28 @@ fn a_pause_keeps_the_hover_and_the_frame_after_it_tells_what_changed() {
         kinds(session.pointer_events_3d()),
         [PointerEventKind::Release(MouseButton::Left)]
     );
+}
+
+#[test]
+fn an_eye_inside_its_own_capsule_still_picks_the_box() {
+    let mut session = session();
+    let cube = cube(session.world_mut(), Vec3::ZERO, true);
+    // A first-person body around the camera at (0, 0, 5), not excluded.
+    let world = session.world_mut();
+    let body = world.spawn();
+    world.insert(
+        body,
+        Transform3D::from_translation(Vec3::new(0.0, -0.6, 5.0)),
+    );
+    world.insert(
+        body,
+        Collider3D::new(ColliderShape3D::Capsule {
+            half_height: 0.9,
+            radius: 0.4,
+        }),
+    );
+    world.insert(body, Pickable);
+    let entered = hover(&mut session, MIDDLE);
+    assert_eq!(kinds(&entered), [PointerEventKind::Enter]);
+    assert_eq!(entered[0].entity, cube, "not the capsule it starts in");
 }
