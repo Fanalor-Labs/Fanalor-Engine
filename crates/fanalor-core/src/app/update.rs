@@ -63,6 +63,10 @@ impl App {
         // control is the UI's, not a stick's under it.
         self.give_ui_its_fingers();
         self.input.update_actions(&self.actions);
+        // After the fingers have owners, and before the controls update:
+        // what the HUD takes is read as the press found it — an open list
+        // a click closes, a field it ends the typing of.
+        self.sample_pointers_3d();
         // After the actions, which navigate the focus, and before the tick,
         // which reads this frame's clicks.
         self.update_ui_controls(delta);
@@ -77,6 +81,9 @@ impl App {
         // Before the tick, so it reads this frame's finished tweens and
         // fired timers, as it reads this frame's clicks.
         self.step_tweens_and_timers(delta);
+        // Last before the tick, which reads its events: after what was
+        // despawned since went.
+        self.pick_pointers_3d();
         {
             let _tick = fanalor_profile::scope("tick");
             self.run_update(delta);
