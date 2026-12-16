@@ -103,3 +103,37 @@ fn a_field_typed_in_takes_a_press_anywhere_until_it_is_hidden() {
     world.insert(field, UiHidden);
     assert!(!takes(&world, &state, 700.0, 500.0), "hidden");
 }
+
+#[test]
+fn a_drawn_panel_blocks_a_pointer_and_text_alone_does_not() {
+    let mut world = World::new();
+    let panel = world.spawn();
+    world.insert(panel, SceneId::new());
+    world.insert(
+        panel,
+        UiRect::pinned(Vec2::ZERO, Vec2::new(100.0, 100.0), Vec2::splat(100.0)),
+    );
+    world.insert(panel, Sprite2D::default());
+    let caption = world.spawn();
+    world.insert(caption, SceneId::new());
+    world.insert(
+        caption,
+        UiRect::pinned(Vec2::ZERO, Vec2::new(400.0, 100.0), Vec2::splat(100.0)),
+    );
+    world.insert(caption, Text::new("score"));
+    button(&mut world, Vec2::new(10.0, 400.0));
+    let state = UiControls::default();
+    let layout = UiLayout::from_world(&world, SCREEN);
+    let blocks = |x: f32, y: f32| state.blocks_pointer_at(&world, &layout, Vec2::new(x, y));
+    assert!(blocks(150.0, 150.0), "the panel, which takes no press");
+    assert!(!takes(&world, &state, 150.0, 150.0));
+    assert!(!blocks(450.0, 150.0), "the caption");
+    assert!(blocks(50.0, 420.0), "a control");
+    assert!(!blocks(700.0, 500.0), "nothing");
+    world.insert(panel, UiHidden);
+    let layout = UiLayout::from_world(&world, SCREEN);
+    assert!(
+        !state.blocks_pointer_at(&world, &layout, Vec2::new(150.0, 150.0)),
+        "hidden"
+    );
+}

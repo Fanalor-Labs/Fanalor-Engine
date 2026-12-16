@@ -19,6 +19,7 @@ pub use event::{PointerEvent3D, PointerEventKind, PointerId};
 pub use pointers::Pointer3D;
 pub(crate) use sample::Sample;
 
+use fanalor_render::glam::Vec2;
 use fanalor_scene::UiLayout;
 use winit::event::MouseButton;
 
@@ -100,6 +101,7 @@ impl App {
             return Vec::new();
         }
         let lenses = Lenses::new(&self.world, input.screen());
+        let blocks = self.hud_blocks();
         let mut samples: Vec<Sample> = fingers
             .map(|finger| {
                 // Where it went down the frame it does, as the HUD reads it.
@@ -118,9 +120,10 @@ impl App {
                 Sample {
                     pointer: crate::PointerId::Finger(finger.id),
                     ray: lenses.ray(at),
-                    // The UI's fingers are none of these: it took each on
-                    // the frame it went down.
-                    hud: false,
+                    // A finger on a control is the UI's, and none of
+                    // these; one on a panel is the world's no more than
+                    // the mouse there.
+                    hud: blocks(at),
                     pressed: edge(finger.began),
                     released: edge(finger.ended),
                     lifted: finger.ended,
@@ -131,7 +134,7 @@ impl App {
             samples.push(Sample {
                 pointer: crate::PointerId::Mouse,
                 ray: lenses.ray(at),
-                hud: self.hud_takes(at),
+                hud: blocks(at),
                 pressed: BUTTONS
                     .into_iter()
                     .filter(|&b| input.was_mouse_button_pressed(b))
@@ -146,17 +149,22 @@ impl App {
         samples
     }
 
-    /// Whether the HUD has a pointer at `at`, pixels of the game's screen:
-    /// its controls take a press there, while they run.
-    fn hud_takes(&self, at: fanalor_render::glam::Vec2) -> bool {
-        if self.ui_controls_run() != Run::Yes {
-            return false;
+    /// Whether the HUD has a pointer at a point, pixels of the game's
+    /// screen, while its controls run: over what takes a press, or over a
+    /// drawn panel or image — not over text alone (Godot's defaults;
+    /// `UiControls::blocks_pointer_at`). Laid out once for every pointer.
+    fn hud_blocks(&self) -> impl Fn(Vec2) -> bool + '_ {
+        let layout = (self.ui_controls_run() == Run::Yes)
+            .then(|| UiLayout::from_world(&self.world, self.hud.points()));
+        let scale = self.hud.scale();
+        move |at| {
+            let points = at / scale;
+            layout.as_ref().is_some_and(|layout| {
+                points.is_finite()
+                    && self
+                        .ui_controls
+                        .blocks_pointer_at(&self.world, layout, points)
+            })
         }
-        let points = at / self.hud.scale();
-        let layout = UiLayout::from_world(&self.world, self.hud.points());
-        points.is_finite()
-            && self
-                .ui_controls
-                .takes_press_at(&self.world, &layout, points)
     }
 }

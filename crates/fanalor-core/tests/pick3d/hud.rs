@@ -1,6 +1,7 @@
 //! The HUD over the box.
 
 use super::*;
+use fanalor_core::input::TouchPhase;
 use fanalor_ecs::Entity;
 use fanalor_scene::{Sprite2D, Text, UiButton, UiDropdown, UiRect, UiTextField};
 
@@ -115,4 +116,42 @@ fn an_option_chosen_over_the_box_is_the_lists_alone() {
         .map(|d| d.selected);
     assert_eq!(chosen, Some(1), "the second row");
     assert_eq!(kinds(&events), [PointerEventKind::Enter], "{events:?}");
+}
+
+#[test]
+fn a_drawn_panel_over_the_box_hides_it_and_a_caption_does_not() {
+    let mut session = session();
+    let cube = cube(session.world_mut(), Vec3::ZERO, true);
+    let world = session.world_mut();
+    let panel = world.spawn();
+    world.insert(
+        panel,
+        UiRect::pinned(Vec2::ZERO, MIDDLE - 50.0, Vec2::splat(100.0)),
+    );
+    world.insert(panel, Sprite2D::new([0.0, 0.0, 0.0, 0.5]));
+    session.step(1, FRAME);
+    let mut events = hover(&mut session, MIDDLE);
+    events.extend(click(&mut session));
+    assert!(events.is_empty(), "the panel's: {events:?}");
+    // A finger on it, which no zone and no control has, as well.
+    let at = MIDDLE - Vec2::new(0.0, 20.0);
+    session.input_mut().on_touch(5, TouchPhase::Started, at);
+    session.step(1, FRAME);
+    events.extend_from_slice(session.pointer_events_3d());
+    session.input_mut().on_touch(5, TouchPhase::Ended, at);
+    session.step(1, FRAME);
+    events.extend_from_slice(session.pointer_events_3d());
+    assert!(events.is_empty(), "the panel's: {events:?}");
+    // Text alone over the box: clicked through.
+    let world = session.world_mut();
+    world.remove::<Sprite2D>(panel);
+    world.insert(panel, Text::new("score"));
+    session.step(1, FRAME);
+    assert_eq!(
+        kinds(session.pointer_events_3d()),
+        [PointerEventKind::Enter]
+    );
+    let clicked = click(&mut session);
+    assert_eq!(kinds(&clicked), CLICK);
+    assert!(clicked.iter().all(|e| e.entity == cube));
 }
