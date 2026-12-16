@@ -231,3 +231,29 @@ fn an_eye_inside_its_own_capsule_still_picks_the_box() {
     assert_eq!(kinds(&entered), [PointerEventKind::Enter]);
     assert_eq!(entered[0].entity, cube, "not the capsule it starts in");
 }
+
+#[test]
+fn every_button_is_told_a_side_one_and_one_by_number_too() {
+    let mut session = session();
+    cube(session.world_mut(), Vec3::ZERO, true);
+    hover(&mut session, MIDDLE);
+    let buttons = [MouseButton::Right, MouseButton::Back, MouseButton::Other(7)];
+    for button in buttons {
+        session.input_mut().on_mouse_button(button, true);
+    }
+    session.step(1, FRAME);
+    let mut events = session.pointer_events_3d().to_vec();
+    for button in buttons {
+        session.input_mut().on_mouse_button(button, false);
+    }
+    session.step(1, FRAME);
+    events.extend_from_slice(session.pointer_events_3d());
+    let mut expected: Vec<_> = buttons.map(PointerEventKind::Press).to_vec();
+    for button in buttons {
+        expected.extend([
+            PointerEventKind::Release(button),
+            PointerEventKind::Click(button),
+        ]);
+    }
+    assert_eq!(kinds(&events), expected);
+}

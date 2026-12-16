@@ -29,15 +29,6 @@ use super::ui_input::Run;
 use super::App;
 use sample::Lenses;
 
-/// The mouse buttons a pointer event names.
-const BUTTONS: [MouseButton; 5] = [
-    MouseButton::Left,
-    MouseButton::Right,
-    MouseButton::Middle,
-    MouseButton::Back,
-    MouseButton::Forward,
-];
-
 impl App {
     /// The frame's pointers, before the HUD's controls update — each with
     /// its ray, and whether the HUD has it as the press found the HUD: an
@@ -145,14 +136,8 @@ impl App {
                 pointer: crate::PointerId::Mouse,
                 ray: lenses.ray(at),
                 hud: blocks(at),
-                pressed: BUTTONS
-                    .into_iter()
-                    .filter(|&b| input.was_mouse_button_pressed(b))
-                    .collect(),
-                released: BUTTONS
-                    .into_iter()
-                    .filter(|&b| input.was_mouse_button_released(b))
-                    .collect(),
+                pressed: input.mouse_buttons_pressed(),
+                released: input.mouse_buttons_released(),
                 // The frame the focus goes the mouse is taken away; after
                 // it, it points at nothing until the focus is back.
                 lifted: input.is_unfocused(),
