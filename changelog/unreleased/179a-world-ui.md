@@ -9,8 +9,9 @@
   `UiPanel3D::MAX_PIXELS` (2048) a side. Written `"UiPanel3D": ()` at
   its defaults (1 × 0.5 m, 400 px/m, one-sided, unlit, blended).
   `ui::root::{root_of, on_screen, has_panels}` and `UiRoot` say what an
-  element is laid out on; `text::prepare_panels` rasterizes a panel's
-  texts at its scale; `ui::panel3d::digest` hashes a batch.
+  element is laid out on (`PanelPicture` and `UiRoot` are
+  `#[non_exhaustive]`); `text::prepare_panels` rasterizes a panel's
+  texts, its open lists' and tooltips' included, at its scale; `ui::panel3d::digest` hashes a batch.
   `draw3d::PanelPictures3D` and `Stores3D::panels` put each panel's
   texture on its quad, as a `Sprite3D` is drawn: sorted, lit or unlit,
   picked in the editor's ID pass.
@@ -18,9 +19,11 @@
   the shots, each panel's UI is batched and hashed with the revisions of
   the textures it names, and drawn into a texture the engine made for it
   only when that moved; past 2048 a side it is shrunk in step and said
-  once. `Headless::ui_panel_draws` counts the draws.
+  once. A despawned panel's texture is kept at 1 × 1 for the next. `Headless::ui_panel_draws` counts the draws.
 - **`fanalor-render`: `Renderer::render_ui_texture`**, a screen-space UI
-  drawn into a render target and left in straight alpha.
+  drawn into a render target and left in straight alpha, its uncovered
+  texels given their covered neighbours' colour at alpha 0, so a
+  magnified panel's edges keep their colour.
 - **`fanalor-assets`: textures the engine draws into**:
   `Textures::insert_target`, `resize_target` and `made_target` — a
   render target under a handle with no file, made again at its size after

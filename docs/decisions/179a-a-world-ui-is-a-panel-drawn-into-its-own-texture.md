@@ -84,11 +84,33 @@ depth pass, a second way to draw UI; a texture is one quad, drawn as a
 - **Drawn straight** (`Renderer::render_ui_texture`): the batch is drawn
   with the HUD's pipeline and blending over a transparent scratch picture,
   which leaves colour multiplied by coverage; a second pass
-  (`ui_straight.wgsl`, a `textureLoad` per pixel) divides it back out
+  (`ui_straight.wgsl`, `textureLoad`s, no sampler) divides it back out
   into the panel's texture. The 3D pass's blended surfaces multiply by
   alpha themselves, so a premultiplied texture would darken every
   antialiased edge twice. Each panel is its own submission: the HUD's
   projection uniform is written once per panel.
+- **Uncovered texels dilated**: the same pass gives a texel nothing
+  covers the alpha-weighted colour of its covered 3 × 3 neighbours,
+  alpha left 0. The texture is filtered linearly; between a covered texel
+  and a black transparent one, a magnified edge blended towards black — a
+  grey ring round white text. The other way out, a premultiplied texture
+  and a premultiplied blend, was rejected: the sprite path, render
+  textures and a mask's cutoff all read straight alpha, and a second
+  blend mode for one source is a second path through the 3D pass.
+- **One scratch, kept**: the premultiplied picture is drawn in the
+  top-left corner of one scratch target, grown to the widest and tallest
+  panel drawn and scissored to the panel's size, so panels of many sizes
+  do not remake it each frame; nothing past a panel's edge is left for
+  the dilation to read. It never shrinks (Not yet).
+- **A gone panel's texture is parked**: resized to 1 × 1 and kept as a
+  spare under its handle, which the next new panel takes and sizes up; a
+  spare holds no picture's memory, so they are not capped. A panel's
+  warning (shrunk, nothing to draw) is said once per break, as
+  `SpriteWarnings`'s are: fixed, then broken again, it is said again.
+- **Overlays at the panel's scale**: an open list or a shown tooltip on
+  a panel is drawn in its texture, so `text::prepare_panels` rasterizes
+  its text at the panel's `PanelPicture::scale` and `prepare` leaves it
+  out, as for the elements' own texts.
 - **Shown as a `Sprite3D` is** (`draw3d/panels.rs`): `builtin:plane`
   placed by `sprite3d::quad::model`, through the `SpriteSurface3D` its
   texture and modes make, so it is culled, sorted by depth with the
@@ -106,6 +128,10 @@ depth pass, a second way to draw UI; a texture is one quad, drawn as a
 - **Shaped for 179b**: `UiRoot` names what an element is laid out on;
   `UiLayout::panel` is the layout a hit through the panel's UVs is tested
   against, in its points, as the screen's is in the HUD's.
+- **For 173b's `#[non_exhaustive]` list**: `PanelPicture` (a record
+  `UiPanel3D::picture` hands out, read field by field) and `UiRoot` (a
+  patch may add a root). `UiPanel3D` is a component and stays
+  exhaustive.
 
 Rejected: Unity's straight meshes (a second UI path in the depth pass,
 each element sorted); a camera per panel (Godot's `SubViewport` — a
@@ -140,7 +166,22 @@ nothing).
   red ~5000 px round (330, 195), the green ~15 200 round (480, 340).
 - `headless_ui_texture` (render, GPU): half-alpha white comes out white
   (≥ 254) at alpha 126–129, not grey; opaque red `[255, 0, 0, 255]`;
-  empty pixels alpha 0.
+  an empty pixel far from anything `[0, 0, 0, 0]`; the empty pixel under
+  red's edge **`[255, 0, 0, 0]`** (`[0, 0, 0, 0]` without the dilation);
+  a green quad overflowing the right edge leaves the last column
+  `[0, 0, 0, 0]` at 16 × 32 after a 40 × 20 draw (`[0, 255, 0, 0]`
+  without the scissor).
+- `ui_panel3d_edges` (core, GPU): a 16 × 8-texel panel at 12.5 screen
+  pixels a texel, a white rect on it over a white clear: the darkest
+  pixel **≥ 250** (255); without the dilation **225**, a grey ring.
+- `panels::tests` (core, GPU): a despawned 400 × 200 panel's texture is
+  a spare at **1 × 1** (400 × 200 without the parking), taken by the
+  next panel at its 200 × 200; a resize to 800 px/m draws again at
+  800 × 400; `forget_drawn` draws again under the same handle; a warning
+  said, fixed, broken again is said twice.
+- `text::prepare::tests` (scene): an open list on a panel shrunk to
+  0.5 px a point rasterizes at **10** px an em, one on the HUD at 1.5 at
+  **30**, each only at its own.
 - `ui/panels-20`: 20 panels of 24 rects each laid out, batched and
   hashed — what a frame costs before it decides to draw none — **0.59 ms**
   in the bench profile, 30 µs a panel. 1.66 ms first: each panel's batch
@@ -167,6 +208,8 @@ nothing).
 - A layout of every root in one pass: each panel's visits every `UiRect`
   of the world to find its own, so 20 panels cost 20 passes (0.59 ms for
   480 rects).
+- The scratch shrinking: it stays at the widest and tallest panel drawn
+  (at most 2048 × 2048, 16 MB) until the device is lost.
 - A redraw rate for a panel that changes every frame (Unreal's
   `RedrawTime`); a panel never seen is still laid out and, when changed,
   drawn.
