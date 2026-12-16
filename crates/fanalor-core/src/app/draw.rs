@@ -10,6 +10,7 @@ use super::{App, UiFrame};
 
 mod direct;
 pub(super) mod frame;
+mod panels;
 mod parts;
 pub mod render_settings;
 mod resolve;
@@ -29,6 +30,7 @@ impl App {
         self.update_skinned_meshes();
         self.resolve_materials();
         self.resolve_text_icons();
+        self.draw_ui_panels();
         let (
             Some(renderer),
             Some(window),

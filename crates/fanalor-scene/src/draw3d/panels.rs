@@ -21,7 +21,7 @@ use crate::ui::UiPanel3D;
 /// and drawn before the frame's shots, or a test's stand-in.
 pub trait PanelPictures3D {
     /// The texture `panel`'s UI is drawn into, `None` while it has none —
-    /// a panel that draws nothing, or one not drawn yet.
+    /// a size that makes no picture, or not drawn yet.
     fn picture(&self, panel: Entity) -> Option<Handle<Texture>>;
 }
 

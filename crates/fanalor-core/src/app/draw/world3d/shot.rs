@@ -11,7 +11,7 @@ use fanalor_scene::camera::Shot3D;
 use fanalor_scene::camera3d;
 use fanalor_scene::draw3d::{Stores3D, PARALLEL_FROM};
 use fanalor_scene::lighting3d::Preview3D;
-use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D, Sprite3D};
+use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D, Sprite3D, UiPanel3D};
 
 use super::clear::clear;
 use super::{eye_of, from_sky, shadows, EditorView3D, Picture3D, Sources3D, World3D};
@@ -162,12 +162,13 @@ impl World3D {
         }
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         meshes.upload(renderer.context().device(), renderer.context().queue());
-        // Sprites are candidates as meshes are: both count toward the
-        // cull and the light picking going parallel.
+        // Sprites and UI panels are candidates as meshes are: all count
+        // toward the cull and the light picking going parallel.
         let count = world
             .components::<MeshInstance3D>()
             .map_or(0, |all| all.len())
-            + world.components::<Sprite3D>().map_or(0, |all| all.len());
+            + world.components::<Sprite3D>().map_or(0, |all| all.len())
+            + world.components::<UiPanel3D>().map_or(0, |all| all.len());
         let long = count >= PARALLEL_FROM
             || count * gathered.punctual.len() >= fanalor_scene::draw3d::LIGHT_PARALLEL_FROM;
         let jobs = if long {
@@ -186,6 +187,7 @@ impl World3D {
                 images: Some(sources.textures),
                 atlases: Some(sources.atlases),
                 target: eye.target,
+                panels: Some(&self.panels),
                 ..Stores3D::new(meshes, sources.materials)
             },
             jobs,

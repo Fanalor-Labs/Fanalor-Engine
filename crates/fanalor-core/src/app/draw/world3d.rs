@@ -25,6 +25,7 @@ mod lights;
 mod model_previews;
 mod models;
 mod outline;
+mod panels;
 mod picking;
 mod previews;
 mod readout;
@@ -40,6 +41,7 @@ pub(in crate::app) use clear::Picture3D;
 pub use editor_view::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 pub(in crate::app) use inset::Inset3D;
 pub(in crate::app) use model_previews::ModelPreviews;
+pub(in crate::app) use panels::{PanelSources, UiPanels};
 pub(in crate::app) use picking::Picker3D;
 pub(in crate::app) use previews::SurfacePreviews;
 pub use readout::ExposureReadout;
@@ -95,6 +97,8 @@ pub(in crate::app) struct World3D {
     pub picker: Picker3D,
     /// The camera picture the editor view asked for beside it.
     pub inset: Inset3D,
+    /// The UI panels' textures, drawn before the shots that show them.
+    pub panels: UiPanels,
 }
 
 impl World3D {
