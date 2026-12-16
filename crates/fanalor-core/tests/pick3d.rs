@@ -90,6 +90,10 @@ mod gone;
 mod hud;
 #[path = "pick3d/mouse.rs"]
 mod mouse;
+#[path = "pick3d/rays.rs"]
+mod rays;
+#[path = "pick3d/rules.rs"]
+mod rules;
 #[path = "pick3d/touch.rs"]
 mod touch;
 #[path = "pick3d/warn.rs"]

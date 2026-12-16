@@ -155,3 +155,54 @@ fn a_drawn_panel_over_the_box_hides_it_and_a_caption_does_not() {
     assert_eq!(kinds(&clicked), CLICK);
     assert!(clicked.iter().all(|e| e.entity == cube));
 }
+
+#[test]
+fn a_hud_button_shown_over_the_hovered_box_exits_it() {
+    let mut session = session();
+    let cube = cube(session.world_mut(), Vec3::ZERO, true);
+    hover(&mut session, MIDDLE);
+    let world = session.world_mut();
+    let button = world.spawn();
+    world.insert(
+        button,
+        UiRect::pinned(Vec2::ZERO, MIDDLE - 50.0, Vec2::splat(100.0)),
+    );
+    world.insert(button, UiButton::default());
+    session.step(1, FRAME);
+    let covered = session.pointer_events_3d().to_vec();
+    assert_eq!(kinds(&covered), [PointerEventKind::Exit]);
+    assert_eq!(covered[0].entity, cube);
+    session.world_mut().despawn(button);
+    session.step(1, FRAME);
+    assert_eq!(
+        kinds(session.pointer_events_3d()),
+        [PointerEventKind::Enter]
+    );
+}
+
+#[test]
+fn the_hud_drawn_twice_as_large_covers_the_box_where_it_is_drawn() {
+    // 100 points square at (150, 100), at a scale of two: 200 pixels
+    // square at (300, 200), over the screen's middle.
+    let app = App::default().with_update(|tick| tick.ui.set_scale(2.0));
+    let mut session = session_with(app);
+    cube(session.world_mut(), Vec3::ZERO, true);
+    let world = session.world_mut();
+    let button = world.spawn();
+    world.insert(
+        button,
+        UiRect::pinned(Vec2::ZERO, Vec2::new(150.0, 100.0), Vec2::splat(100.0)),
+    );
+    world.insert(button, UiButton::default());
+    session.step(2, FRAME);
+    let mut events = hover(&mut session, MIDDLE);
+    events.extend(click(&mut session));
+    assert!(session.controls().clicked(button), "the button's click");
+    assert!(events.is_empty(), "0 world events: {events:?}");
+    // The box is under the middle: the button gone, it is entered.
+    session.world_mut().despawn(button);
+    assert_eq!(
+        kinds(&hover(&mut session, MIDDLE + 1.0)),
+        [PointerEventKind::Enter]
+    );
+}
