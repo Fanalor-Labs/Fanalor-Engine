@@ -2,7 +2,8 @@
 //! UI panel's): made at a size under a handle, made again at another size
 //! under the same handle, and made again at their size on a second device,
 //! as after a lost one — then cleared there, which fails on a target left
-//! on the first device.
+//! on the first device. New pixels under an old handle move the store's
+//! revision.
 
 use fanalor_assets::Textures;
 use fanalor_jobs::JobPool;

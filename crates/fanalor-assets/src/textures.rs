@@ -76,6 +76,9 @@ pub struct Textures {
     generated: HashMap<Handle<Texture>, recreate::Generated>,
     /// Handles holding an image a model provided: no file of their own.
     provided: HashSet<Handle<Texture>>,
+    /// How many times pixels were put under a handle that already had
+    /// some: see [`revision`](Self::revision).
+    revision: u64,
 }
 
 impl Textures {
@@ -115,6 +118,7 @@ impl Textures {
             made_targets: HashMap::new(),
             generated: HashMap::new(),
             provided: HashSet::new(),
+            revision: 0,
         }
     }
 
@@ -219,6 +223,17 @@ impl Textures {
         self.raw_bind_groups.insert(handle, raw_bind_group);
         // Real pixels now, whatever was there before.
         self.broken.remove(&handle);
+        self.revision += 1;
+    }
+
+    /// A count that moves whenever a texture's pixels change under the
+    /// handle it already had — a file reloaded, a generated texture
+    /// replaced, a model's image provided, a device made again — so a
+    /// picture drawn from these textures and kept (a UI panel's) knows to
+    /// be drawn again. A new texture under a new handle does not move it:
+    /// whatever shows that names another handle.
+    pub fn revision(&self) -> u64 {
+        self.revision
     }
 
     /// Reads, decodes and uploads one file.
