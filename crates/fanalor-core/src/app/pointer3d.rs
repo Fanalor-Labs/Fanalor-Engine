@@ -71,12 +71,17 @@ impl App {
     }
 
     /// The pointers on the game's screen this frame: the mouse while the
-    /// cursor is on it, and every finger no zone and no control has. The
-    /// mouse over what the HUD takes a press at is over nothing in the
-    /// world.
+    /// cursor is on it and no finger is down, and every finger no zone
+    /// and no control has. The mouse over what the HUD takes a press at
+    /// is over nothing in the world.
     fn pointer_samples(&self) -> Vec<Sample> {
         let input = &self.input;
-        let cursor = input.cursor_on_screen();
+        // While a finger is down the fingers point, as the HUD's pointer
+        // is a finger then (`app/ui_input.rs`): a platform that also
+        // reports a touch as the mouse does not click twice.
+        let cursor = input
+            .cursor_on_screen()
+            .filter(|_| input.touches().is_empty());
         let mut fingers = input.world_fingers().peekable();
         if cursor.is_none() && fingers.peek().is_none() {
             return Vec::new();

@@ -43,7 +43,9 @@ bodies).
 - **Each frame before the tick** (`app/pointer3d.rs`, after the tweens,
   last before `run_update`): the pointers are the mouse while the cursor
   is on the game's screen (`Input::cursor_on_screen`: seen since it last
-  left, inside the screen), and every finger neither a bound touch zone
+  left, inside the screen) and no finger is down — as the HUD's pointer
+  is a finger then, so a platform that reports a tap as the mouse too
+  does not click twice — and every finger neither a bound touch zone
   nor the UI has (`Input::world_fingers`, 170a's ownership). The mouse
   over what the HUD's controls take a press at (`takes_press_at`: a
   control, or anywhere while a list is open or a field typed in) is over

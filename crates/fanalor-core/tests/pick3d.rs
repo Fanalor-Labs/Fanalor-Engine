@@ -345,3 +345,32 @@ fn paused_none() {
         [PointerEventKind::Enter]
     );
 }
+
+#[test]
+fn while_a_finger_is_down_the_mouse_points_at_nothing() {
+    let mut session = session();
+    let cube = cube(session.world_mut(), Vec3::ZERO, true);
+    // Above the default map's bottom-right jump zone, on the box still.
+    let at = MIDDLE - Vec2::new(0.0, 20.0);
+    hover(&mut session, at);
+    // A tap the platform also reports as the mouse: one click, the finger's.
+    session.input_mut().on_touch(7, TouchPhase::Started, at);
+    session.input_mut().on_mouse_button(MouseButton::Left, true);
+    session.step(1, FRAME);
+    let mut events = session.pointer_events_3d().to_vec();
+    session.input_mut().on_touch(7, TouchPhase::Ended, at);
+    session
+        .input_mut()
+        .on_mouse_button(MouseButton::Left, false);
+    session.step(1, FRAME);
+    events.extend_from_slice(session.pointer_events_3d());
+    let clicks: Vec<_> = events
+        .iter()
+        .filter(|e| matches!(e.kind, PointerEventKind::Click(_)))
+        .map(|e| (e.pointer, e.entity))
+        .collect();
+    assert_eq!(clicks, [(PointerId::Finger(7), cube)]);
+    assert!(events
+        .iter()
+        .any(|e| e.pointer == PointerId::Mouse && e.kind == PointerEventKind::Exit));
+}
