@@ -91,6 +91,9 @@ pub struct Input {
     /// then — `gilrs` is not tied to a window — and a game in the background
     /// must not be steered by them.
     unfocused: bool,
+    /// The focus went this frame: what it let go of was taken away, not
+    /// released.
+    focus_lost: bool,
 
     /// Text, editing keys and IME composition, for a focused text field.
     typing: typing::Typing,
@@ -216,6 +219,7 @@ impl Input {
     /// synthesises releases on X11 and Windows, so this is the portable fix.
     pub fn on_focus_lost(&mut self) {
         self.unfocused = true;
+        self.focus_lost = true;
         self.pads.release(None);
         for code in self.keys_held.drain() {
             self.keys_released.insert(code);
@@ -273,6 +277,7 @@ impl Input {
         self.keys_released.clear();
         self.buttons_pressed.clear();
         self.buttons_released.clear();
+        self.focus_lost = false;
         self.mouse_delta = Vec2::ZERO;
         self.scroll_delta = 0.0;
         self.mouse_motion = Vec2::ZERO;

@@ -22,6 +22,7 @@ mod lag;
 mod lights3d;
 mod physics;
 mod physics3d;
+mod pick3d;
 mod prefab;
 mod replication3d;
 mod scene;
@@ -104,6 +105,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(skinning3d::benches());
     benches.extend(physics::benches());
     benches.extend(physics3d::benches());
+    benches.extend(pick3d::benches());
     benches.extend(ui::benches());
     benches.extend(text::benches());
     benches.extend(scene::benches());

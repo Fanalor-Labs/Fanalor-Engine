@@ -116,6 +116,9 @@ impl ComponentRegistry {
             .with_template();
         registry.register::<Sensor>(Sensor::NAME).with_template();
         registry
+            .register::<crate::Pickable>(crate::Pickable::NAME)
+            .with_template();
+        registry
             .register::<crate::OneWay>(crate::OneWay::NAME)
             .with_template();
         registry

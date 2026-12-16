@@ -28,6 +28,19 @@ impl UiControls {
         self.takes_every_press(world, layout) || control_at(world, layout, at).is_some()
     }
 
+    /// Whether the HUD stops a pointer at `at`, in points, from reaching
+    /// what is behind it — the 3D world's pickables (stage 178): where its
+    /// controls [take a press](Self::takes_press_at), or over a drawn
+    /// element — a panel or an image, a `Sprite2D` on a `UiRect` — as
+    /// Godot's controls and panels stop the mouse by default
+    /// (`MOUSE_FILTER_STOP`). Text alone does not, as a Godot `Label`
+    /// ignores it: a score or a caption over the world is clicked through.
+    /// A touch zone's finger is not asked: 170a gives a finger on a panel
+    /// to the zone under it.
+    pub fn blocks_pointer_at(&self, world: &World, layout: &UiLayout, at: Vec2) -> bool {
+        self.takes_press_at(world, layout, at) || drawn_at(world, layout, at)
+    }
+
     /// Whether the controls take a press wherever it lands: a dropdown's
     /// list is open, or a text field is typed in.
     fn takes_every_press(&self, world: &World, layout: &UiLayout) -> bool {
@@ -50,4 +63,12 @@ pub(super) fn control_at(world: &World, layout: &UiLayout, at: Vec2) -> Option<E
     crate::ui::element_at(world, layout, at)
         .and_then(|hit| focus::control_owning(world, hit))
         .filter(|&e| focus::usable(world, layout, e))
+}
+
+/// Whether a drawn element — a `Sprite2D` on a `UiRect`, shown — covers
+/// `at`.
+fn drawn_at(world: &World, layout: &UiLayout, at: Vec2) -> bool {
+    world
+        .query::<crate::Sprite2D>()
+        .any(|(entity, _)| layout.visible(entity).is_some_and(|rect| rect.contains(at)))
 }

@@ -39,6 +39,13 @@ impl Simulation {
         self.pending_reset = true;
     }
 
+    /// Whether a reset is owed, not consumed: the world is no longer the
+    /// one the last frame ran — an editor's Stop, an undo — and what the
+    /// pointers were over is gone with it.
+    pub(crate) fn reset_pending(&self) -> bool {
+        self.pending_reset
+    }
+
     /// The steps owed, consumed. A request is honoured exactly once.
     fn take_steps(&mut self) -> u32 {
         std::mem::take(&mut self.pending_steps)
