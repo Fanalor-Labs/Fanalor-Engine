@@ -65,7 +65,7 @@ mod tests {
         let mut drawn = Vec::new();
         texts(&shapes, &mut drawn);
         let table: Vec<&str> = Item3D::all().map(Item3D::label).collect();
-        assert_eq!(table.len(), 12);
+        assert_eq!(table.len(), 13);
         assert_eq!(drawn, table);
     }
 }

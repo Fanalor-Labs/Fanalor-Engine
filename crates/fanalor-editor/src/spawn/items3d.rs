@@ -8,12 +8,12 @@ use fanalor_assets::BuiltinMesh;
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{
     Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, PointLight3D, SpotLight3D,
-    Sprite3D, Transform3D,
+    Sprite3D, Transform3D, UiPanel3D,
 };
 
 use super::entities3d::{
     camera_3d, empty_3d, environment_3d, light_3d, mesh_3d, point_light_3d, spot_light_3d,
-    sprite_3d, title,
+    sprite_3d, title, ui_panel_3d,
 };
 
 /// One entry of the Create ▸ 3D list.
@@ -33,6 +33,8 @@ pub(crate) enum Item3D {
     Environment,
     /// A `Sprite3D` turning toward the camera.
     Sprite,
+    /// A `UiPanel3D` standing up, for UI rects to go under.
+    UiPanel,
     /// A `MeshInstance3D` of a built-in mesh, standing on the ground.
     Mesh(BuiltinMesh),
 }
@@ -49,6 +51,7 @@ impl Item3D {
             Self::SpotLight,
             Self::Environment,
             Self::Sprite,
+            Self::UiPanel,
         ]
         .into_iter()
         .chain(BuiltinMesh::ALL.map(Self::Mesh))
@@ -64,6 +67,7 @@ impl Item3D {
             Self::SpotLight => "Spot Light",
             Self::Environment => "Environment",
             Self::Sprite => "Sprite",
+            Self::UiPanel => "UI Panel",
             Self::Mesh(mesh) => title(mesh),
         }
     }
@@ -94,6 +98,10 @@ impl Item3D {
                 "a {} 1 m up, turned about Y toward the camera",
                 Sprite3D::NAME
             ),
+            Self::UiPanel => format!(
+                "a 1 × 0.5 m {} 1 m up facing +Z: UI rects under it draw on it",
+                UiPanel3D::NAME
+            ),
             Self::Mesh(mesh) => {
                 format!("a {} of builtin:{}", MeshInstance3D::NAME, mesh.name())
             }
@@ -110,6 +118,7 @@ impl Item3D {
             Self::SpotLight => "Create spot light",
             Self::Environment => "Create environment",
             Self::Sprite => "Create 3D sprite",
+            Self::UiPanel => "Create UI panel",
             Self::Mesh(_) => "Create 3D mesh",
         }
     }
@@ -129,6 +138,7 @@ impl Item3D {
             Self::SpotLight => spot_light_3d(world),
             Self::Environment => environment_3d(world),
             Self::Sprite => sprite_3d(world),
+            Self::UiPanel => ui_panel_3d(world),
             Self::Mesh(mesh) => mesh_3d(world, mesh),
         }
     }
@@ -143,11 +153,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_table_holds_twelve_items_each_named_once() {
+    fn the_table_holds_thirteen_items_each_named_once() {
         let items: Vec<Item3D> = Item3D::all().collect();
-        assert_eq!(items.len(), 12);
+        assert_eq!(items.len(), 13);
         let labels: HashSet<&str> = items.iter().map(|item| item.label()).collect();
-        assert_eq!(labels.len(), 12, "{labels:?}");
+        assert_eq!(labels.len(), 13, "{labels:?}");
         for mesh in BuiltinMesh::ALL {
             assert!(items.contains(&Item3D::Mesh(mesh)), "{mesh:?} is offered");
         }
@@ -163,7 +173,7 @@ mod tests {
             assert!(world.get::<SceneId>(entity).is_some(), "{item:?}");
             assert!(world.get::<Name>(entity).is_some(), "{item:?}");
         }
-        assert_eq!(world.query::<Transform3D>().count(), 12);
+        assert_eq!(world.query::<Transform3D>().count(), 13);
         assert_eq!(world.query::<Transform2D>().count(), 0);
     }
 }

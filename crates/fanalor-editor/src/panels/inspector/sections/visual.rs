@@ -267,14 +267,28 @@ pub(in crate::panels::inspector) fn show(
     claim
 }
 
-/// The box `entity`'s `UiRect` is anchored in, as the viewport lays it out:
-/// its nearest UI ancestor's rect, or the whole viewport.
+/// The box `entity`'s `UiRect` is anchored in, as it is laid out: its
+/// nearest UI ancestor's rect, or the whole of what it is laid out on — the
+/// viewport, or the UI panel above it in its own points.
 fn ui_parent_rect(frame: &UiFrame<'_>, entity: Entity) -> ui::Rect {
-    let (width, height) = frame.viewport_size();
-    let screen = Vec2::new(width as f32, height as f32) / frame.hud_scale();
-    let layout = UiLayout::from_world(frame.world, screen);
+    let (layout, whole) = match ui::root::root_of(frame.world, entity) {
+        ui::UiRoot::Panel(panel) => {
+            let points = frame
+                .world
+                .get::<ui::UiPanel3D>(panel)
+                .and_then(|p| p.picture())
+                .map_or(Vec2::ZERO, |picture| picture.points);
+            (UiLayout::panel(frame.world, panel, points), points)
+        }
+        ui::UiRoot::Screen => {
+            let (width, height) = frame.viewport_size();
+            let screen = Vec2::new(width as f32, height as f32) / frame.hud_scale();
+            (UiLayout::from_world(frame.world, screen), screen)
+        }
+    };
     hierarchy::ancestors(frame.world, entity)
         .into_iter()
+        .take_while(|&ancestor| frame.world.get::<ui::UiPanel3D>(ancestor).is_none())
         .find_map(|ancestor| layout.rect(ancestor))
-        .unwrap_or(ui::Rect::screen(screen))
+        .unwrap_or(ui::Rect::screen(whole))
 }
