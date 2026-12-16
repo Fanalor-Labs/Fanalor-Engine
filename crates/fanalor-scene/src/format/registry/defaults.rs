@@ -230,6 +230,9 @@ impl ComponentRegistry {
             .register::<crate::LookAt3D>(crate::LookAt3D::NAME)
             .with_template();
         registry
+            .register::<crate::Ragdoll3D>(crate::Ragdoll3D::NAME)
+            .with_template();
+        registry
             .register::<crate::SkinnedSprite>(crate::SkinnedSprite::NAME)
             .with_template();
         registry

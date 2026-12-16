@@ -66,7 +66,13 @@ fn pretty() -> ron::ser::PrettyConfig {
 pub fn to_scene_file(world: &World, registry: &ComponentRegistry) -> Result<SceneFile, SceneError> {
     let mut entities: Vec<EntityRecord> = Vec::new();
 
+    // A ragdoll's parts are the simulation's, spawned and despawned by it
+    // (stage 177a): never part of a scene, nor of the play snapshot.
+    let parts = world.components::<crate::RagdollPart3D>();
     for (entity, _) in world.query::<SceneId>() {
+        if parts.is_some_and(|parts| parts.contains(entity)) {
+            continue;
+        }
         let record = super::record::record_entity(world, registry, entity)
             .expect("the query yields only entities that carry a SceneId")?;
         entities.push(record);

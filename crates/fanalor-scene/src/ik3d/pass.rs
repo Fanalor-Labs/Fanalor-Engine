@@ -12,6 +12,7 @@ use super::two_bone::{self, limb, Limb, TwoBoneIk3D};
 use super::IkProblem3D;
 use crate::hierarchy::depth;
 use crate::name::Name;
+use crate::ragdoll3d::held::driven_joints;
 use crate::transform3d::Transform3D;
 
 /// One solve of the frame.
@@ -96,8 +97,15 @@ impl Ik3D {
     fn gather(&mut self, world: &World) -> Vec<((usize, u32), Solve)> {
         let mut solves = Vec::new();
         let mut problems = Vec::new();
+        // A joint an active ragdoll drives is the body's, not IK's (stage
+        // 177a): a limb or a look that would turn one is left out.
+        let held = driven_joints(world);
         for (tip, ik) in world.query::<TwoBoneIk3D>().filter(|(_, ik)| ik.enabled) {
             match limb(world, tip) {
+                Some(Ok(limb))
+                    if [limb.base, limb.mid, limb.tip]
+                        .iter()
+                        .any(|joint| held.contains(joint)) => {}
                 Some(Ok(limb)) => solves.push((
                     (depth(world, limb.base), limb.base.index()),
                     Solve::Limb(limb, ik.clone()),
@@ -108,6 +116,7 @@ impl Ik3D {
         }
         for (joint, look) in world.query::<LookAt3D>().filter(|(_, look)| look.enabled) {
             match look_at::aim(world, joint) {
+                Some(Ok(_)) if held.contains(&joint) => {}
                 Some(Ok(target)) => solves.push((
                     (depth(world, joint), joint.index()),
                     Solve::Look(joint, target, look.clone()),
