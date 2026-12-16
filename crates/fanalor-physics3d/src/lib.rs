@@ -30,7 +30,8 @@
 //! Joints hold bodies to each other or to the world — fixed, hinge, ball,
 //! slider, distance and the editor's mouse — solved soft beside the
 //! contacts in every sub-step, and break past their thresholds
-//! ([`joint`]).
+//! ([`joint`]). A ragdoll's parts never touch their owner, and a
+//! character's move never meets one ([`ragdoll`]).
 //!
 //! **Not yet**, so its absence is not mistaken for a bug: a fast body
 //! swept against another moving body (only against static colliders; two fast bodies rely on speculative contacts); a 3D one-way
@@ -56,6 +57,7 @@ pub mod narrow;
 pub mod outline;
 pub mod params;
 pub mod query3d;
+pub mod ragdoll;
 mod reduce;
 pub mod rewind;
 pub mod shape;

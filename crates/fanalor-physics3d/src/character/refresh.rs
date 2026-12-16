@@ -65,7 +65,10 @@ pub fn refresh_contact(
     let bounds = geometry
         .compute_aabb(&shape::pose(&at, collider.offset))
         .loosened(2.0 * reach + TOUCH);
-    let candidates = query3d::gather(world, physics.shapes(), &filter, Some(&bounds));
+    let mut candidates = query3d::gather(world, physics.shapes(), &filter, Some(&bounds));
+    // A ragdoll is cosmetic: what a server never spawns, a predicting
+    // client's character must not walk into (stage 177a).
+    crate::ragdoll::leave_out_parts(world, &mut candidates);
     let mover = Mover {
         world,
         candidates: &candidates,
