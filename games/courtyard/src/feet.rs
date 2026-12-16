@@ -1,24 +1,33 @@
 //! A player's feet on the ground they stand on (stage 176): each frame,
 //! once the clips have posed the legs, a ray down from each foot finds the
-//! ground under it; the hips are lowered by the lower foot's drop, at most
-//! [`MAX_DROP`], and each leg's two-bone IK is aimed at the ground under its
-//! foot, weighted by how planted the clip has the foot. Unreal's and
-//! Unity's foot-placement samples do the same: lower the pelvis first, so
-//! the lower leg can reach, then bend the higher one.
+//! ground under it; the hips are lowered so the lowest planted foot
+//! reaches, at most [`MAX_DROP`], and each leg's two-bone IK is aimed at
+//! the ground under its foot, weighted by how planted the clip has the
+//! foot. Unreal's and Unity's foot-placement samples do the same: lower
+//! the pelvis first, so the lower leg can reach, then bend the higher one.
+//!
+//! A foot asks the hips down for the ground it stands on, and keeps asking
+//! for it while the clip lifts it: a lifted foot is weighted out, so one
+//! swung over a drop asks for nothing new, and a foot walking along a
+//! kerb's lower side holds the hips down through its swing rather than
+//! letting them bob up every stride. The hips ease towards what the feet
+//! ask, at [`HIPS_RATE`], so a foot landing on a new step does not jerk
+//! them.
 //!
 //! The ground is measured from the model's floor: where its origin stands,
 //! a `CharacterBody3D`'s skin above what it stands on. On the flat each
 //! ray meets the floor there, and the feet are left as the clip puts them.
+//! What counts as ground is [`ground`]'s.
 //!
 //! The legs are the `TwoBoneIk3D`s on the joints named [`FEET`]; each
 //! target is whatever its IK names. A player whose model has none is left
 //! as its clips pose it.
 
+mod ground;
+
 use std::collections::HashMap;
 
-use fanalor_core::physics3d::query3d::ray;
 use fanalor_core::physics3d::PhysicsWorld3D;
-use fanalor_core::QueryFilter;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_scene::hierarchy::{
@@ -29,6 +38,8 @@ use fanalor_scene::{CharacterBody3D, Name, Transform3D, TwoBoneIk3D};
 
 use crate::animate;
 use crate::Player;
+
+use ground::Column;
 
 /// The joints the legs end at, each a `TwoBoneIk3D`'s tip
 /// (`models/character.gltf`'s soles).
@@ -51,11 +62,19 @@ const REACH_UP: f32 = 0.5;
 /// wholly the clip's.
 const CONTACT: f32 = 0.1;
 
-/// What this run's feet changed, to put back: the hips each player's feet
-/// lowered, kept until the clips pose them again.
+/// How fast the hips ease towards the drop the feet ask for, per second:
+/// most of the way in a fifth of a second.
+pub const HIPS_RATE: f32 = 12.0;
+
+/// What the feet remember from frame to frame: the hips each player's
+/// feet lowered, to put back until the clips pose them again; how far
+/// each player's hips are lowered; and the ground each foot last asked
+/// for, measured from its player's floor.
 #[derive(Debug, Default)]
 pub struct Feet {
     lowered: HashMap<Entity, Lowered>,
+    drops: HashMap<Entity, f32>,
+    asked: HashMap<Entity, f32>,
 }
 
 /// Hips lowered: from where to where, in their parent's space.
@@ -74,19 +93,79 @@ struct Leg {
 }
 
 impl Feet {
-    /// Places every player's feet for this frame: after the clips and the
-    /// pose blend, before IK solves.
-    pub fn place(&mut self, world: &mut World, physics: &PhysicsWorld3D) {
+    /// Places every player's feet for this frame, `delta` seconds after
+    /// the last: after the clips and the pose blend, before IK solves.
+    pub fn place(&mut self, world: &mut World, physics: &PhysicsWorld3D, delta: f32) {
         self.put_back(world);
         let players: Vec<(Entity, bool)> = world
             .query::<Player>()
             .map(|(entity, player)| (entity, player.grounded))
             .collect();
+        // A player gone, or a foot, forgets what it asked.
+        self.drops
+            .retain(|player, _| players.iter().any(|(p, _)| p == player));
+        self.asked.retain(|foot, _| world.is_alive(*foot));
         for (player, grounded) in players {
-            if let Some(lowered) = place_one(world, physics, player, grounded) {
+            if let Some(lowered) = self.place_one(world, physics, player, grounded, delta) {
                 self.lowered.insert(player, lowered);
             }
         }
+    }
+
+    /// `player`'s feet placed: the hips it lowered, if it did.
+    fn place_one(
+        &mut self,
+        world: &mut World,
+        physics: &PhysicsWorld3D,
+        player: Entity,
+        grounded: bool,
+        delta: f32,
+    ) -> Option<Lowered> {
+        let model = animate::model_of(world, player)?;
+        let under = descendants(world, player);
+        let legs = legs(world, &under);
+        if legs.is_empty() {
+            return None;
+        }
+        let origin = Vec3::from(drawn_matrix_3d(world, model).translation);
+        let skin = world.get::<CharacterBody3D>(player).map_or(0.0, |b| b.skin);
+        let floor = origin.y - skin;
+        let column = Column::of(world, player);
+        let mut wanted = 0.0_f32;
+        let mut aims = Vec::with_capacity(legs.len());
+        for leg in &legs {
+            let lift = leg.foot.y - origin.y;
+            let contact = (1.0 - lift / CONTACT).clamp(0.0, 1.0);
+            // Each foot's ground, measured from the floor: below it,
+            // negative. In the air there is none, and nothing is held.
+            let reach = REACH_UP + MAX_DROP + skin + CONTACT;
+            let ground = grounded
+                .then(|| column.ground(world, physics, leg.foot, floor + REACH_UP, reach))
+                .flatten()
+                .map(|at| at - floor);
+            let held = self.asked.entry(leg.tip).or_insert(0.0);
+            if !grounded {
+                *held = 0.0;
+            } else if let Some(ground) = ground {
+                *held += (ground - *held) * contact;
+            }
+            wanted = wanted.max(-*held);
+            aims.push((ground, contact));
+        }
+        let drop = self.drops.entry(player).or_insert(0.0);
+        *drop += (wanted.min(MAX_DROP) - *drop) * ease(delta);
+        let drop = *drop;
+        let lowered = named(world, &under, HIPS).and_then(|hips| lower(world, hips, drop));
+        for (leg, (ground, contact)) in legs.iter().zip(aims) {
+            if let Some(ground) = ground {
+                let at = leg.foot + Vec3::Y * ground;
+                set_drawn_world_transform_3d(world, leg.target, &Transform3D::from_translation(at));
+            }
+            if let Some(ik) = world.get_mut::<TwoBoneIk3D>(leg.tip) {
+                ik.weight = if ground.is_some() { contact } else { 0.0 };
+            }
+        }
+        lowered
     }
 
     /// Hips lowered last frame and not posed since are put back where the
@@ -100,53 +179,6 @@ impl Feet {
             }
         }
     }
-}
-
-/// `player`'s feet placed: the hips it lowered, if it did.
-fn place_one(
-    world: &mut World,
-    physics: &PhysicsWorld3D,
-    player: Entity,
-    grounded: bool,
-) -> Option<Lowered> {
-    let model = animate::model_of(world, player)?;
-    let under = descendants(world, player);
-    let legs = legs(world, &under);
-    if legs.is_empty() {
-        return None;
-    }
-    let origin = Vec3::from(drawn_matrix_3d(world, model).translation);
-    let skin = world.get::<CharacterBody3D>(player).map_or(0.0, |b| b.skin);
-    let floor = origin.y - skin;
-    // Each foot's ground, measured from the floor: below it, negative.
-    let filter = QueryFilter::new().excluding(player);
-    let grounds: Vec<Option<f32>> = legs
-        .iter()
-        .map(|leg| {
-            let from = Vec3::new(leg.foot.x, floor + REACH_UP, leg.foot.z);
-            let reach = REACH_UP + MAX_DROP + skin + CONTACT;
-            let hit = grounded.then(|| ray(world, physics, from, Vec3::NEG_Y, reach, filter));
-            hit.flatten().map(|hit| hit.point.y - floor)
-        })
-        .collect();
-    let drop = grounds
-        .iter()
-        .flatten()
-        .fold(0.0_f32, |most, &ground| most.max(-ground))
-        .min(MAX_DROP);
-    let lowered = named(world, &under, HIPS).and_then(|hips| lower(world, hips, drop));
-    for (leg, ground) in legs.iter().zip(grounds) {
-        let lift = leg.foot.y - origin.y;
-        let weight = ground.map_or(0.0, |_| (1.0 - lift / CONTACT).clamp(0.0, 1.0));
-        if let Some(ground) = ground {
-            let at = leg.foot + Vec3::Y * ground;
-            set_drawn_world_transform_3d(world, leg.target, &Transform3D::from_translation(at));
-        }
-        if let Some(ik) = world.get_mut::<TwoBoneIk3D>(leg.tip) {
-            ik.weight = weight;
-        }
-    }
-    lowered
 }
 
 /// The legs among `under`: each [`FEET`] joint whose IK can solve.
@@ -188,6 +220,16 @@ fn lower(world: &mut World, hips: Entity, drop: f32) -> Option<Lowered> {
     })
 }
 
+/// How much of the way to what the feet ask the hips go in `delta`
+/// seconds: nearly all of it in a long frame, none in a frame of no
+/// length.
+fn ease(delta: f32) -> f32 {
+    if !delta.is_finite() || delta <= 0.0 {
+        return 0.0;
+    }
+    1.0 - (-HIPS_RATE * delta).exp()
+}
+
 /// The entity among `under` called `name`.
 fn named(world: &World, under: &[Entity], name: &str) -> Option<Entity> {
     under.iter().copied().find(|&entity| {
@@ -196,3 +238,6 @@ fn named(world: &World, under: &[Entity], name: &str) -> Option<Entity> {
             .is_some_and(|n| n.as_str() == name)
     })
 }
+
+#[cfg(test)]
+mod tests;

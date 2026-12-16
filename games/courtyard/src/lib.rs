@@ -214,7 +214,7 @@ impl Game for Courtyard {
     /// Every player's feet on the ground under them and its head turned
     /// to whoever is near, on every end, once the clips have posed them.
     fn late_update(&mut self, tick: &mut Tick<'_>) {
-        self.feet.place(tick.world, tick.physics_3d);
+        self.feet.place(tick.world, tick.physics_3d, tick.delta);
         gaze::look(tick.world, tick.delta);
     }
 

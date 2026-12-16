@@ -65,7 +65,9 @@ fn feet_stand_on_a_34_degree_flight_and_as_the_clip_puts_them_on_the_flat() {
 
     // On the flat, standing where it spawned.
     step(&mut runs, 120);
-    for name in FEET.into_iter().chain([HIPS]) {
+    // The knees too: a foot left where it was could still have its leg
+    // bent another way.
+    for name in FEET.into_iter().chain(["ShinL", "ShinR", HIPS]) {
         let (ik, clip) = (drawn(&runs[0], name), drawn(&runs[1], name));
         let off = (ik - clip).length();
         eprintln!("flat: {name} at {ik}, the clip's {clip}, {off} m off");
