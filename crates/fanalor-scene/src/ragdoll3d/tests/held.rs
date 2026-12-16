@@ -115,3 +115,42 @@ fn the_owners_players_fire_nothing_while_it_falls() {
     crate::ragdoll3d::held::quiet(&f.world, &mut fired);
     assert_eq!(fired.events.len(), 1);
 }
+
+/// The guide's example (`docs/guide/14-models.md`, "Falling as a
+/// ragdoll"), as a scene file writes a component's value.
+const GUIDE: &str = r#"(
+    bones: [
+        (joint: "Import/Hips", shape: Box(half_extents: (0.15, 0.08, 0.1)), mass: 12.0),
+        (joint: "Import/Hips/ThighL", shape: Capsule(half_height: 0.21, radius: 0.07),
+         offset: (0.0, -0.21, 0.0), mass: 8.0,
+         link: Ball(axis: (0.0, -1.0, 0.0), cone_limit: Some(1.05), twist_limit: None)),
+        (joint: "Import/Hips/ThighL/ShinL", shape: Capsule(half_height: 0.24, radius: 0.06),
+         offset: (0.0, -0.24, 0.0), mass: 4.0,
+         link: Hinge(axis: (1.0, 0.0, 0.0), limit: Some((lower: 0.0, upper: 2.4)))),
+    ],
+)"#;
+
+#[test]
+fn a_ragdoll_is_saved_and_read_back_and_the_guide_s_reads() {
+    let guide: Ragdoll3D = ron::from_str(GUIDE).expect("the guide's example reads");
+    assert_eq!(guide.bones.len(), 3);
+    assert!(!guide.active, "off unless written");
+    assert_eq!(
+        guide.bones[0].link,
+        RagdollLink3D::default(),
+        "the default link"
+    );
+    // Every field round-trips through a scene file, the active switch too.
+    let mut f = figure();
+    let mut written = ragdoll();
+    written.active = true;
+    written.root = 1;
+    written.bones[0].rest = Quat::from_rotation_z(0.2);
+    f.world.insert(f.hips, written.clone());
+    let registry = ComponentRegistry::with_defaults();
+    let file = to_scene_file(&f.world, &registry).expect("saves");
+    let mut read = World::new();
+    crate::format::from_scene_file(&file, &registry, &mut read).expect("loads");
+    let found: Vec<&Ragdoll3D> = read.query::<Ragdoll3D>().map(|(_, r)| r).collect();
+    assert_eq!(found, vec![&written]);
+}
