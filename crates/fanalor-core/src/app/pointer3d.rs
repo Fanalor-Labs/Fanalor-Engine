@@ -86,15 +86,15 @@ impl App {
     }
 
     /// The pointers on the game's screen this frame: the mouse while the
-    /// cursor is on it and no finger is down, and every finger no zone
-    /// and no control has.
+    /// cursor is on it (or locked) and no finger is down, and every finger
+    /// no zone and no control has.
     fn pointer_samples(&self) -> Vec<Sample> {
         let input = &self.input;
         // While a finger is down the fingers point, as the HUD's pointer
         // is a finger then (`app/ui_input.rs`): a platform that also
         // reports a touch as the mouse does not click twice.
-        let cursor = input
-            .cursor_on_screen()
+        let cursor = self
+            .mouse_on_screen()
             .filter(|_| input.touches().is_empty());
         let mut fingers = input.world_fingers().peekable();
         if cursor.is_none() && fingers.peek().is_none() {
@@ -147,6 +147,19 @@ impl App {
             });
         }
         samples
+    }
+
+    /// Where the mouse points on the game's screen, in pixels: the
+    /// screen's middle while the cursor is locked — hidden where it was,
+    /// moving the camera — as Unity's `EventSystem` and Godot's viewport
+    /// read a locked mouse (a crosshair's aim); else the cursor while it
+    /// is on the screen.
+    fn mouse_on_screen(&self) -> Option<Vec2> {
+        if self.game_window.cursor_grab() == crate::window::CursorGrab::Locked {
+            let screen = self.input.screen();
+            return screen.cmpgt(Vec2::ZERO).all().then_some(screen / 2.0);
+        }
+        self.input.cursor_on_screen()
     }
 
     /// Whether the HUD has a pointer at a point, pixels of the game's

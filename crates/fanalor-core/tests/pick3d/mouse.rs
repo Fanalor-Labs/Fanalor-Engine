@@ -2,7 +2,7 @@
 //! a 2D mark and a pause.
 
 use super::*;
-use fanalor_core::PointerId;
+use fanalor_core::{CursorGrab, PointerId};
 use fanalor_scene::{Name, Parent, RigidBody3D, SceneId, Transform2D};
 
 #[test]
@@ -137,4 +137,32 @@ fn paused_none() {
         kinds(&hover(&mut session, MIDDLE)),
         [PointerEventKind::Enter]
     );
+}
+
+#[test]
+fn a_locked_cursor_points_from_the_screens_middle() {
+    // The courtyard's way: a click locks the cursor to turn the camera.
+    let app = App::default().with_update(|tick| {
+        if tick.input.was_mouse_button_pressed(MouseButton::Left) {
+            tick.window.set_cursor_grab(CursorGrab::Locked);
+        }
+    });
+    let mut session = session_with(app);
+    let cube = cube(session.world_mut(), Vec3::ZERO, true);
+    // The press that locks it lands where the cursor is, on nothing; the
+    // frame after, locked and hidden in the corner still, the middle is
+    // pointed at: the release comes up over the box, and clicks nothing.
+    assert!(hover(&mut session, Vec2::new(20.0, 20.0)).is_empty());
+    let first = click(&mut session);
+    assert_eq!(session.window().cursor_grab(), CursorGrab::Locked);
+    assert_eq!(
+        kinds(&first),
+        [
+            PointerEventKind::Enter,
+            PointerEventKind::Release(MouseButton::Left)
+        ]
+    );
+    let clicked = click(&mut session);
+    assert_eq!(kinds(&clicked), CLICK);
+    assert!(clicked.iter().all(|e| e.entity == cube));
 }
