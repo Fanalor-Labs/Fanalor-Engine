@@ -1,0 +1,140 @@
+//! The mouse on the box: its events, what hides it, its body, split screen,
+//! a 2D mark and a pause.
+
+use super::*;
+use fanalor_core::PointerId;
+use fanalor_scene::{Name, Parent, RigidBody3D, SceneId, Transform2D};
+
+#[test]
+fn a_click_on_the_box_enters_presses_releases_and_clicks_it_where_it_was_met() {
+    let mut session = session();
+    let cube = cube(session.world_mut(), Vec3::ZERO, true);
+    let entered = hover(&mut session, MIDDLE);
+    assert_eq!(kinds(&entered), [PointerEventKind::Enter]);
+    let enter = entered[0];
+    assert_eq!(
+        (enter.entity, enter.body, enter.pointer),
+        (cube, cube, PointerId::Mouse)
+    );
+    assert!(
+        enter.point.distance(Vec3::new(0.0, 0.0, 0.5)) < 1e-3,
+        "{}",
+        enter.point
+    );
+    assert!(enter.normal.distance(Vec3::Z) < 1e-4, "{}", enter.normal);
+    assert!((enter.distance - 4.5).abs() < 1e-3);
+    let clicked = click(&mut session);
+    assert_eq!(kinds(&clicked), CLICK, "exactly one of each");
+    assert!(clicked.iter().all(|e| e.names(cube)));
+    assert_eq!(
+        session.pointer_3d().hovered_by(PointerId::Mouse),
+        Some(cube)
+    );
+}
+
+#[test]
+fn a_wall_in_front_hides_the_box_and_moved_behind_it_does_not() {
+    let mut session = session();
+    let cube = cube(session.world_mut(), Vec3::ZERO, true);
+    let wall = self::cube(session.world_mut(), Vec3::new(0.0, 0.0, 2.0), false);
+    let mut events = hover(&mut session, MIDDLE);
+    events.extend(click(&mut session));
+    assert!(events.is_empty(), "{events:?}");
+    session.world_mut().insert(
+        wall,
+        Transform3D::from_translation(Vec3::new(0.0, 0.0, -2.0)),
+    );
+    session.step(1, FRAME);
+    assert_eq!(
+        kinds(session.pointer_events_3d()),
+        [PointerEventKind::Enter]
+    );
+    let clicked = click(&mut session);
+    assert_eq!(kinds(&clicked), CLICK);
+    assert!(clicked.iter().all(|e| e.entity == cube));
+}
+
+#[test]
+fn a_child_collider_of_a_pickable_body_names_both() {
+    let mut session = session();
+    let world = session.world_mut();
+    let body = world.spawn();
+    let id = SceneId::new();
+    world.insert(body, id);
+    world.insert(body, Transform3D::default());
+    world.insert(body, RigidBody3D::new_kinematic());
+    world.insert(body, Pickable);
+    let part = world.spawn();
+    world.insert(part, SceneId::new());
+    world.insert(part, Parent::new(id));
+    world.insert(part, Transform3D::default());
+    world.insert(part, Collider3D::cuboid(Vec3::splat(0.5)));
+    fanalor_scene::hierarchy::resolve_parents(world);
+    hover(&mut session, MIDDLE);
+    let clicked = click(&mut session);
+    assert_eq!(kinds(&clicked), CLICK);
+    assert!(
+        clicked.iter().all(|e| e.entity == part && e.body == body),
+        "{clicked:?}"
+    );
+    assert!(session.pointer_3d().is_hovered(body));
+}
+
+#[test]
+fn split_screen_picks_through_the_camera_under_the_pointer() {
+    let mut session = Headless::new(App::default()).with_screen(SCREEN);
+    let world = session.world_mut();
+    camera(world, Vec3::new(0.0, 0.0, 5.0), Viewport::LEFT);
+    camera(world, Vec3::new(10.0, 0.0, 5.0), Viewport::RIGHT);
+    let here = cube(world, Vec3::ZERO, true);
+    let there = cube(world, Vec3::new(10.0, 0.0, 0.0), true);
+    hover(&mut session, Vec2::new(600.0, 300.0));
+    let clicked = click(&mut session);
+    assert_eq!(kinds(&clicked), CLICK);
+    assert!(clicked.iter().all(|e| e.entity == there), "{clicked:?}");
+    hover(&mut session, Vec2::new(200.0, 300.0));
+    assert_eq!(
+        session.pointer_3d().hovered_by(PointerId::Mouse),
+        Some(here)
+    );
+}
+
+#[test]
+fn a_pickable_on_a_2d_entity_is_said_once_and_picks_nothing() {
+    fanalor_core::logging::init(false);
+    let mut session = session();
+    let world = session.world_mut();
+    let flat = world.spawn();
+    world.insert(flat, Name::new("Flat Pickable"));
+    world.insert(flat, Transform2D::default());
+    world.insert(flat, Pickable);
+    session.take_logs();
+    let mut events = hover(&mut session, MIDDLE);
+    events.extend(click(&mut session));
+    let said = session
+        .take_logs()
+        .into_iter()
+        .filter(|l| {
+            l.level == log::Level::Warn
+                && l.message.contains("Flat Pickable")
+                && l.message.contains("2D picking is not built")
+        })
+        .count();
+    assert_eq!(said, 1);
+    assert!(events.is_empty());
+}
+
+#[test]
+fn paused_none() {
+    let mut session = session();
+    cube(session.world_mut(), Vec3::ZERO, true);
+    session.set_simulating(false);
+    let mut events = hover(&mut session, MIDDLE);
+    events.extend(click(&mut session));
+    assert!(events.is_empty());
+    session.set_simulating(true);
+    assert_eq!(
+        kinds(&hover(&mut session, MIDDLE)),
+        [PointerEventKind::Enter]
+    );
+}
