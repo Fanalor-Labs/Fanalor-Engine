@@ -7,6 +7,9 @@ use fanalor_ecs::{Entity, World};
 use super::{paragraph, shape, Text};
 use crate::ui::UiRect;
 
+#[cfg(test)]
+mod tests;
+
 /// Re-resolves every [`Text`]'s font handle from its path.
 pub fn resolve_fonts(world: &mut World, fonts: &mut Fonts) {
     for (_, text) in world.query_mut::<Text>() {
@@ -36,7 +39,10 @@ pub fn prepare(world: &World, fonts: &mut Fonts, ui_scale: f32) {
         rasterize(world, entity, text, fonts, px);
     }
     // What the UI draws over its elements: open lists, shown tooltips.
-    for text in crate::ui::overlay::texts(world, fonts) {
+    for (entity, text) in crate::ui::overlay::texts(world, fonts) {
+        if panels && !crate::ui::root::on_screen(world, entity) {
+            continue;
+        }
         paragraph::load_fonts(&text, fonts);
         if let Some(layout) = shape::wrapped(&text, fonts, ui_px(&text, ui_scale)) {
             fonts.rasterize(&layout);
@@ -44,9 +50,10 @@ pub fn prepare(world: &World, fonts: &mut Fonts, ui_scale: f32) {
     }
 }
 
-/// Rasterizes the glyphs of every text on a [`UiPanel3D`](crate::UiPanel3D),
-/// at its panel's pixels a point ([`PanelPicture::scale`]): what
-/// [`prepare`] leaves out. A panel that draws nothing has nothing raster.
+/// Rasterizes the glyphs of every text on a [`UiPanel3D`](crate::UiPanel3D)
+/// — its elements' and their overlays' (open lists, shown tooltips) — at
+/// its panel's pixels a point ([`PanelPicture::scale`]): what [`prepare`]
+/// leaves out. A panel that draws nothing has nothing raster.
 ///
 /// [`PanelPicture::scale`]: crate::ui::PanelPicture::scale
 pub fn prepare_panels(world: &World, fonts: &mut Fonts) {
@@ -57,17 +64,30 @@ pub fn prepare_panels(world: &World, fonts: &mut Fonts) {
         if world.get::<UiRect>(entity).is_none() {
             continue;
         }
-        let crate::UiRoot::Panel(panel) = crate::ui::root::root_of(world, entity) else {
+        let Some(scale) = panel_scale(world, entity) else {
             continue;
         };
-        let Some(picture) = world
-            .get::<crate::UiPanel3D>(panel)
-            .and_then(|p| p.picture())
-        else {
-            continue;
-        };
-        rasterize(world, entity, text, fonts, ui_px(text, picture.scale));
+        rasterize(world, entity, text, fonts, ui_px(text, scale));
     }
+    for (entity, text) in crate::ui::overlay::texts(world, fonts) {
+        let Some(scale) = panel_scale(world, entity) else {
+            continue;
+        };
+        paragraph::load_fonts(&text, fonts);
+        if let Some(layout) = shape::wrapped(&text, fonts, ui_px(&text, scale)) {
+            fonts.rasterize(&layout);
+        }
+    }
+}
+
+/// The pixels a point of the panel `entity`'s UI is drawn on; `None` on
+/// the screen, or on a panel that draws nothing.
+fn panel_scale(world: &World, entity: Entity) -> Option<f32> {
+    let crate::UiRoot::Panel(panel) = crate::ui::root::root_of(world, entity) else {
+        return None;
+    };
+    let picture = world.get::<crate::UiPanel3D>(panel)?.picture()?;
+    Some(picture.scale)
 }
 
 /// Rasterizes `entity`'s `text` at `px` pixels an em: a field's as typed,
