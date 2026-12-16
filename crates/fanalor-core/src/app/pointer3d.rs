@@ -14,6 +14,8 @@
 mod event;
 mod pointers;
 mod sample;
+#[cfg(test)]
+mod tests;
 
 pub use event::{PointerEvent3D, PointerEventKind, PointerId};
 pub use pointers::Pointer3D;
@@ -52,12 +54,18 @@ impl App {
     /// This frame's pointer events in the 3D world, for the tick, from the
     /// pointers sampled before the HUD's controls updated: the touch zones
     /// had their fingers, the HUD what it takes. None while the simulation
-    /// is off — the editor authoring, or paused — and what was hovered is
-    /// forgotten without an exit.
+    /// is off — the editor authoring, or paused: what was hovered is kept
+    /// through it, and the first frame after tells what changed, as a
+    /// HUD's hover is; a press is not held over it. A world that is no
+    /// longer the same (an editor's Stop, an undo: a physics reset asked
+    /// for) forgets every pointer without an exit — its entities are gone.
     pub(super) fn pick_pointers_3d(&mut self) {
         self.pointer_events_3d.clear();
-        if !self.simulation.is_running() {
+        if self.simulation.reset_pending() {
             self.pointer_3d.reset();
+        }
+        if !self.simulation.is_running() {
+            self.pointer_3d.pause();
             return;
         }
         let samples = std::mem::take(&mut self.pointer_samples_3d);

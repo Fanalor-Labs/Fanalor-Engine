@@ -166,3 +166,44 @@ fn a_locked_cursor_points_from_the_screens_middle() {
     assert_eq!(kinds(&clicked), CLICK);
     assert!(clicked.iter().all(|e| e.entity == cube));
 }
+
+#[test]
+fn a_pause_keeps_the_hover_and_the_frame_after_it_tells_what_changed() {
+    let mut session = session();
+    let cube = cube(session.world_mut(), Vec3::ZERO, true);
+    hover(&mut session, MIDDLE);
+    session.set_simulating(false);
+    assert!(hover(&mut session, MIDDLE + 1.0).is_empty());
+    session.set_simulating(true);
+    assert!(
+        hover(&mut session, MIDDLE).is_empty(),
+        "still over it: nothing to tell"
+    );
+    assert_eq!(
+        session.pointer_3d().hovered_by(PointerId::Mouse),
+        Some(cube)
+    );
+    // Moved off while paused: the exit comes on the first running frame.
+    session.set_simulating(false);
+    assert!(hover(&mut session, Vec2::new(20.0, 20.0)).is_empty());
+    session.set_simulating(true);
+    session.step(1, FRAME);
+    let left = session.pointer_events_3d().to_vec();
+    assert_eq!(kinds(&left), [PointerEventKind::Exit]);
+    assert_eq!(left[0].entity, cube);
+    // A press held over a pause clicks nothing when it comes up after.
+    hover(&mut session, MIDDLE);
+    session.input_mut().on_mouse_button(MouseButton::Left, true);
+    session.step(1, FRAME);
+    session.set_simulating(false);
+    session.step(1, FRAME);
+    session.set_simulating(true);
+    session
+        .input_mut()
+        .on_mouse_button(MouseButton::Left, false);
+    session.step(1, FRAME);
+    assert_eq!(
+        kinds(session.pointer_events_3d()),
+        [PointerEventKind::Release(MouseButton::Left)]
+    );
+}

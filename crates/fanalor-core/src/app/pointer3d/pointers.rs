@@ -111,10 +111,21 @@ impl Pointer3D {
         self.reach = metres;
     }
 
-    /// Forgets every pointer with no event: the simulation is off, and
-    /// nothing is hovered or held over it.
+    /// Forgets every pointer with no event: the world they were over is
+    /// gone (an editor's Stop, an undo).
     pub(crate) fn reset(&mut self) {
         self.pointers.clear();
+    }
+
+    /// A frame the simulation is off: what each pointer is over is kept,
+    /// for the next running frame to tell what changed, and every press is
+    /// let go of — its release after the pause clicks nothing, as the
+    /// HUD's controls let go of theirs (`UiControls::idle`).
+    pub(crate) fn pause(&mut self) {
+        for tracked in &mut self.pointers {
+            tracked.pressed.clear();
+            tracked.hud_held.clear();
+        }
     }
 
     /// One frame: each of `samples`' rays cast, and what changed for each
