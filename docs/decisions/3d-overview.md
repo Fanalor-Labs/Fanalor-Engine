@@ -970,11 +970,15 @@ own dimension.
   `Pickable` — a shared mark, on a `Collider3D` or a 3D body — is told
   what the mouse and each finger do to it, in
   `Tick::pointer_events_3d` (`Enter`, `Exit`, `Press`, `Release`,
-  `Click`, naming the collider met and its body). Each frame before the
-  tick, every pointer the HUD's controls and the touch zones leave casts
-  `query3d::ray` through the topmost 3D screen camera under it; every
-  solid collider blocks, marked or not. Colliders, not the drawn mesh:
-  headless, nothing read back. 2D picking is **Not yet** (a `Pickable` on
+  `Click`, naming the collider met and its body). Each frame, sampled
+  before the HUD's controls update and picked before the tick, every
+  pointer the HUD (its controls, drawn panels and images — not text
+  alone) and the touch zones leave casts `query3d::ray_from_outside`
+  through the topmost 3D screen camera under it — a locked cursor from
+  the screen's middle, an eye inside its own capsule passing out of it;
+  every solid collider blocks, marked or not. Colliders, not the drawn
+  mesh: headless, nothing read back; met where the last step left them,
+  up to a step from the interpolated picture. 2D picking is **Not yet** (a `Pickable` on
   a 2D entity warns once).
 
 ## 3D audio

@@ -15,7 +15,13 @@ use super::common::{call, launch_logging, project_with, wait_for};
 use super::{viewport, window_of};
 
 /// The TV's collider, as the level names it, and the log line its click
-/// writes (`app/pointer3d.rs`).
+/// writes (`app/pointer3d.rs`, `pick_pointers_3d`).
+///
+/// A coupling to the text of a debug line, on purpose and only here: no
+/// bridge command reports pointer events (a query for them is Not yet in
+/// decision 178), and the courtyard's own reaction needs its library,
+/// which this scene is opened without. Change that line's format and this
+/// test fails, which is its point: it says which line it counts.
 const CLICKED: &str = "pointer Mouse: Click(Left) on TV_01";
 
 /// Copies the folder `from` into `to`, whole.
