@@ -335,10 +335,13 @@ it follows. **Animate** a skeleton as anything else — an `AnimationPlayer`
 on the root, its clip keying the bones' rotations in the Timeline, each
 bone named by its path from the root (`thigh_l/shin_l` for a shin under
 its thigh).
-**`TwoBoneIk`** on a lower bone (a shin, a forearm) bends it and its parent
+**`TwoBoneIk2D`** on a lower bone (a shin, a forearm) bends it and its parent
 to reach a `target`, named by path from the skeleton root, `flip` choosing
 which way the joint bends; the inspector says why when a limb cannot be
-solved.
+solved. (Before 0.6 it was `TwoBoneIk`; an older scene still loads, and
+`cargo xtask migrate` writes the new name.) A 3D character's limbs reach
+and look with `TwoBoneIk3D` and `LookAt3D` — chapter 14, "Reaching and
+looking".
 
 The sample is a cut-out walker, its legs swung by a clip and its arm
 reaching by IK:

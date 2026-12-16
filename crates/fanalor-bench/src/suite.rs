@@ -15,6 +15,7 @@ mod batch;
 mod courtyard;
 mod draw3d;
 mod frame;
+mod ik3d;
 mod interest;
 mod keyframes;
 mod lag;
@@ -108,6 +109,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(scene::benches());
     benches.extend(prefab::benches());
     benches.extend(keyframes::benches());
+    benches.extend(ik3d::benches());
     benches.extend(interest::benches());
     benches.extend(replication3d::benches());
     benches.extend(lag::benches());

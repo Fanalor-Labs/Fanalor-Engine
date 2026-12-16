@@ -72,6 +72,8 @@ pub(super) fn gather(
         let slot = *slots.entry(surface).or_insert(next);
         out.push(Candidate {
             entity,
+            // The list's own world's: a panel is never merged.
+            source: 0,
             mesh: plane.handle,
             material: DrawSurface3D::Sprite(surface),
             slot,

@@ -22,7 +22,7 @@ use crate::keyframes::target::resolve;
 
 /// Bends the limb ending in this bone towards a target.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct TwoBoneIk {
+pub struct TwoBoneIk2D {
     /// The entity the tip reaches for, by path of names from the
     /// skeleton's root (`"target"`, `"rig/left_foot_goal"`).
     pub target: String,
@@ -35,16 +35,16 @@ pub struct TwoBoneIk {
     pub enabled: bool,
 }
 
-impl TwoBoneIk {
+impl TwoBoneIk2D {
     /// The registered name a scene file stores it under.
-    pub const NAME: &'static str = "TwoBoneIk";
+    pub const NAME: &'static str = "TwoBoneIk2D";
 }
 
 fn enabled() -> bool {
     true
 }
 
-impl Default for TwoBoneIk {
+impl Default for TwoBoneIk2D {
     fn default() -> Self {
         Self {
             target: "target".to_owned(),
@@ -56,7 +56,7 @@ impl Default for TwoBoneIk {
 
 /// Why a limb is not being solved, for an inspector to say.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum IkProblem {
+pub enum IkProblem2D {
     /// The entity with the IK has no [`Bone2D`].
     NotABone,
     /// Its parent is not a bone: there is no upper bone to bend.
@@ -88,21 +88,23 @@ pub fn solve_two_bone(root: Vec2, upper: f32, lower: f32, target: Vec2, flip: bo
 }
 
 /// What stops `lower`'s IK from solving, if anything.
-pub fn problem(world: &World, lower: Entity) -> Option<IkProblem> {
+pub fn problem(world: &World, lower: Entity) -> Option<IkProblem2D> {
     chain(world, lower).err()
 }
 
 /// The upper bone and the target of `lower`'s IK.
-fn chain(world: &World, lower: Entity) -> Result<(Entity, Entity), IkProblem> {
-    let ik = world.get::<TwoBoneIk>(lower).ok_or(IkProblem::NotABone)?;
-    world.get::<Bone2D>(lower).ok_or(IkProblem::NotABone)?;
+fn chain(world: &World, lower: Entity) -> Result<(Entity, Entity), IkProblem2D> {
+    let ik = world
+        .get::<TwoBoneIk2D>(lower)
+        .ok_or(IkProblem2D::NotABone)?;
+    world.get::<Bone2D>(lower).ok_or(IkProblem2D::NotABone)?;
     let upper = parent_of(world, lower)
         .filter(|&p| world.get::<Bone2D>(p).is_some())
-        .ok_or(IkProblem::NoUpperBone)?;
-    let skeleton = skeleton_of(world, lower).ok_or(IkProblem::NoSkeleton)?;
+        .ok_or(IkProblem2D::NoUpperBone)?;
+    let skeleton = skeleton_of(world, lower).ok_or(IkProblem2D::NoSkeleton)?;
     let target = resolve(world, skeleton, &ik.target)
         .filter(|&t| t != lower && t != upper)
-        .ok_or(IkProblem::NoTarget)?;
+        .ok_or(IkProblem2D::NoTarget)?;
     Ok((upper, target))
 }
 
@@ -110,7 +112,7 @@ fn chain(world: &World, lower: Entity) -> Result<(Entity, Entity), IkProblem> {
 /// is left as it is; [`problem`] says why.
 pub fn apply(world: &mut World) {
     let limbs: Vec<Entity> = world
-        .query::<TwoBoneIk>()
+        .query::<TwoBoneIk2D>()
         .filter(|(_, ik)| ik.enabled)
         .map(|(entity, _)| entity)
         .collect();
@@ -124,7 +126,7 @@ fn solve(world: &mut World, lower: Entity) {
         return;
     };
     let (Some(ik), Some(bone)) = (
-        world.get::<TwoBoneIk>(lower).cloned(),
+        world.get::<TwoBoneIk2D>(lower).cloned(),
         world.get::<Bone2D>(lower).copied(),
     ) else {
         return;

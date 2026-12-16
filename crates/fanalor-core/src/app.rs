@@ -18,6 +18,7 @@ mod gpu_particles;
 mod handler;
 pub mod headless;
 mod hud_screen;
+mod ik3d;
 mod input_map;
 mod loading;
 #[cfg(not(target_arch = "wasm32"))]
@@ -35,6 +36,7 @@ mod reload;
 mod restyle;
 mod scene_draws;
 mod scenes;
+mod side_world;
 mod simulation;
 mod simulation_controls;
 mod skinned_meshes;
@@ -93,6 +95,7 @@ pub use input_map::DEFAULT_INPUT_MAP;
 pub use loading::{LoadStats, SceneChangeStatus, StreamingStats, DEFAULT_LOAD_BUDGET};
 pub use net_counters::NET_COUNTERS;
 pub use scenes::SceneLoad;
+pub use side_world::{MergedWorld3D, SideWorldError, SideWorldId, SideWorldSource};
 pub use sorting_layers::{parse_sorting_layers, DEFAULT_SORTING_LAYERS};
 pub use tick::Tick;
 pub use tick_audio::TickAudio;
@@ -163,7 +166,10 @@ pub struct App {
     update: Option<TickFn>,
     /// The game's fixed tick, run before each physics step.
     fixed_update: Option<TickFn>,
-    /// The game's own code, run after the hooks above in both turns: one
+    /// The game's late tick, run after the frame's pose blend and before 3D
+    /// IK and the camera rigs.
+    late_update: Option<TickFn>,
+    /// The game's own code, run after the hooks above in each turn: one
     /// handed to `with_game`, or the one an editor's Play put in.
     game: Option<crate::game::Running>,
     /// Collision events and broken joints the per-frame tick has not been
@@ -280,6 +286,9 @@ pub struct App {
     skinned_meshes: skinned_meshes::SkinnedMeshes,
     /// The 3D world's meshes and draw list, kept between frames.
     world3d: draw::world3d::World3D,
+    /// Worlds drawn on their own: previews and the scene around a prefab
+    /// edited in context; see `app/side_world.rs`.
+    side_worlds: side_world::SideWorlds,
     /// The scene. Populate it before calling [`App::run`].
     pub world: World,
     /// Which components a prefab can carry: the defaults, plus whatever a
@@ -294,6 +303,9 @@ pub struct App {
     /// What the frame's clips fired, for the next tick; see
     /// `app/clip_events.rs`.
     clip_events: clip_events::ClipEvents,
+    /// What the last frame's 3D IK wrote, to put back, and the problems it
+    /// has said; see `app/ik3d.rs`.
+    ik3d: fanalor_scene::ik3d::Ik3D,
     /// Entities a tick spawned whose asset handles the loop has not resolved
     /// yet. Emptied right after every tick.
     spawned: Vec<Entity>,

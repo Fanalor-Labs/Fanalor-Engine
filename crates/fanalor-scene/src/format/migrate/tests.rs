@@ -1,15 +1,20 @@
 use super::*;
 use crate::format::SceneError;
-use crate::{Camera2D, Collider2D, RigidBody2D, Sprite2D, Transform2D};
+use crate::{Camera2D, Collider2D, RigidBody2D, Sprite2D, Transform2D, TwoBoneIk2D};
 
 /// A version 1 file holding `components` (name, RON) on one entity.
 fn v1(components: &[(&str, &str)]) -> String {
+    of_version(1, components)
+}
+
+/// A file of `version` holding `components` (name, RON) on one entity.
+fn of_version(version: u32, components: &[(&str, &str)]) -> String {
     let fields: String = components
         .iter()
         .map(|(name, value)| format!("\"{name}\": {value},"))
         .collect();
     format!(
-        "(version: 1, entities: [(id: \"019fe300-0000-7000-8000-000000000001\", \
+        "(version: {version}, entities: [(id: \"019fe300-0000-7000-8000-000000000001\", \
          components: {{{fields}}})])"
     )
 }
@@ -32,14 +37,16 @@ fn every_rename_reaches_a_registered_name() {
             Camera2D::NAME,
             Sprite2D::NAME,
             RigidBody2D::NAME,
-            Collider2D::NAME
+            Collider2D::NAME,
+            TwoBoneIk2D::NAME
         ],
         [
             "Transform2D",
             "Camera2D",
             "Sprite2D",
             "RigidBody2D",
-            "Collider2D"
+            "Collider2D",
+            "TwoBoneIk2D"
         ]
     );
 }
@@ -114,11 +121,51 @@ fn a_part_overriding_nothing_renamed_keeps_its_text() {
 }
 
 #[test]
+fn a_version_two_file_s_two_bone_ik_reads_as_the_2d_one() {
+    // Stage 176: `TwoBoneIk` became `TwoBoneIk2D` beside `TwoBoneIk3D`, in
+    // the records and in an override naming it.
+    let ik = "(target:\"hand_goal\",flip:true,enabled:true)";
+    let text = of_version(
+        2,
+        &[
+            ("TwoBoneIk", ik),
+            (
+                "PrefabPart",
+                "(record: \"019fe300-0000-7000-8000-0000000000aa\", \
+                 overridden: [\"Transform2D\", \"TwoBoneIk\"])",
+            ),
+        ],
+    );
+    let (file, written) = parse_versioned(&text).expect("a version 2 file reads");
+    assert_eq!((written, file.version), (2, VERSION));
+    let components = &file.entities[0].components;
+    assert!(!components.contains_key("TwoBoneIk"));
+    assert_eq!(components[TwoBoneIk2D::NAME].get_ron(), ik);
+    let read: TwoBoneIk2D = components[TwoBoneIk2D::NAME]
+        .into_rust()
+        .expect("the 2D component's fields");
+    assert_eq!((read.target.as_str(), read.flip), ("hand_goal", true));
+    let part: PrefabPart = components[PrefabPart::NAME].into_rust().expect("a part");
+    let overridden: Vec<&str> = part.overridden.iter().map(String::as_str).collect();
+    assert_eq!(overridden, ["Transform2D", "TwoBoneIk2D"]);
+    // A version 1 file is taken through both steps.
+    let file = parse(&v1(&[("Transform", "()"), ("TwoBoneIk", ik)])).expect("reads");
+    let keys: Vec<&str> = file.entities[0]
+        .components
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(keys, ["Transform2D", "TwoBoneIk2D"]);
+}
+
+#[test]
 fn a_current_file_comes_back_as_it_was() {
-    let text = v1(&[("Transform", "()")]).replace("version: 1", "version: 2");
+    let text = of_version(VERSION, &[("Transform", "()"), ("TwoBoneIk", "()")]);
     let file = parse(&text).expect("reads");
-    // Not renamed: version 2 has no `Transform`, so this one is unknown.
+    // Not renamed: the current version has neither old name, so they are
+    // unknown.
     assert!(file.entities[0].components.contains_key("Transform"));
+    assert!(file.entities[0].components.contains_key("TwoBoneIk"));
     let borrowed = current(&file).expect("current");
     assert!(matches!(borrowed, Cow::Borrowed(_)));
 }

@@ -108,6 +108,11 @@ fanalor_core::export_game!(MyGame);
 - **`update`** runs once a frame: read input edges (`pressed()`), update
   text. **`fixed_update`** runs once a physics step: move things, read
   collision events. **`start`** runs once, when play begins.
+  **`late_update`** runs once a frame after the animations have posed
+  the characters and the physics has stepped, just before the camera
+  follows: where IK targets are placed (chapter 14, "Reaching and
+  looking"). An `App` without a `Game` installs the same three turns as
+  closures: `with_update`, `with_fixed_update`, `with_late_update`.
 - **`tick`** is everything a turn may touch: `world` (query, spawn,
   despawn), `input` (actions from `assets/default.input.ron`) and
   `actions` (the map itself, to rebind), `events` (collisions), `audio`,

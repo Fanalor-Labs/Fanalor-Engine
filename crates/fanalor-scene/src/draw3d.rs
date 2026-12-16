@@ -25,6 +25,11 @@
 //! [`SpriteSurface3D`] its fields make — so it is culled, sorted, lit,
 //! shadowed and picked as a mesh is ([`Stores3D`] finds its image).
 //!
+//! **Merged worlds**: [`DrawList3D::rebuild_merged`] draws other worlds'
+//! meshes and sprites among the list's own, tinted ([`Merged3D`]) — a
+//! world drawn around another as context (stage 181) — sorted, lit and
+//! shadowed with them, never picked ([`DrawList3D::merged`]).
+//!
 //! **UI panels**: every [`UiPanel3D`](crate::UiPanel3D) whose UI was drawn
 //! into a texture ([`Stores3D::panels`]) is a quad the same way, through
 //! the sprite surface its texture and modes make.
@@ -37,9 +42,12 @@ mod group;
 mod lights;
 #[cfg(test)]
 mod material_tests;
+#[cfg(test)]
+mod merge_tests;
 mod panels;
 #[cfg(test)]
 mod panels_tests;
+mod rebuild;
 mod skins;
 #[cfg(test)]
 mod skins_tests;
@@ -50,8 +58,9 @@ mod sprites_tests;
 mod surface;
 #[cfg(test)]
 mod tests;
+mod warnings;
 
-use std::collections::HashSet;
+use std::collections::HashMap;
 use std::ops::Range;
 
 use fanalor_assets::{Atlases, Handle, Materials, Meshes};
@@ -61,11 +70,9 @@ use fanalor_render::render3d::{
     Aabb3, Instance3D, JointPalette3D, Mesh3D, View3D, Winding, MAX_CASCADES,
 };
 
-use crate::hierarchy::WorldTransforms3D;
-use crate::mesh_instance3d::MeshInstance3D;
-
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
 pub use panels::PanelPictures3D;
+pub use rebuild::Merged3D;
 pub use surface::{DrawSurface3D, SpriteImages3D, SpriteSurface3D};
 
 /// From how many instances culling is split across a [`JobPool`].
@@ -98,8 +105,13 @@ pub struct DrawList3D {
     /// The instances drawn, in draw order.
     pub instances: Vec<Instance3D>,
     /// The entity each of `instances` draws, beside it: what the editor's
-    /// ID pass (stage 146) names a picked pixel by.
+    /// ID pass (stage 146) names a picked pixel by — an entity of a merged
+    /// world's ([`merged`](Self::merged)) is that world's, not the list's.
     pub entities: Vec<Entity>,
+    /// Whether each of `instances` is a merged world's
+    /// ([`rebuild_merged`](Self::rebuild_merged)), beside it: drawn, but
+    /// never picked or outlined, as it names no entity of the list's world.
+    pub merged: Vec<bool>,
     /// The draws over them, in order.
     pub draws: Vec<Draw3D>,
     /// The shadow casters' instances, a cascade's after another's
@@ -115,8 +127,6 @@ pub struct DrawList3D {
     /// Last frame's palettes, kept for their storage while the next are
     /// posed.
     spare_skins: Vec<JointPalette3D>,
-    /// Skins warned about once.
-    warned_skins: skins::SkinWarnings,
     /// A cascade's casters sorted: order, mesh, candidate. Kept for its
     /// storage.
     caster_keys: Vec<(u64, u32, u32)>,
@@ -131,12 +141,15 @@ pub struct DrawList3D {
     runs: Vec<group::Run>,
     /// How many mesh and sprite instances the last rebuild culled.
     culled: usize,
-    /// Entities already warned about, so a broken one is said once.
-    warned: HashSet<Entity>,
-    /// Entities whose material was warned about, once each.
-    warned_materials: HashSet<Entity>,
-    /// Sprites warned about, by entity and reason, while it holds.
-    warned_sprites: sprite_warnings::SpriteWarnings,
+    /// What was said about the list's world's entities, so a broken one
+    /// is said once.
+    warned: warnings::Warnings,
+    /// The same for each merged world, by its [`Merged3D::key`]: a merged
+    /// world's entities share indices with the list's own.
+    merged_warned: HashMap<u64, warnings::Warnings>,
+    /// The worlds' warnings by their place in a rebuild; kept for its
+    /// storage.
+    said: Vec<warnings::Warnings>,
     /// This frame's sprite surfaces and their slots; kept for its storage.
     sprite_slots: sprites::SpriteSlots,
 }
@@ -205,92 +218,6 @@ impl DrawList3D {
         jobs: Option<&JobPool>,
     ) {
         self.rebuild_from(world, view, Stores3D::new(meshes, materials), jobs);
-    }
-
-    /// Rebuilds the list in place for `world` through `view`, against
-    /// `stores`.
-    pub fn rebuild_from(
-        &mut self,
-        world: &World,
-        view: &View3D,
-        stores: Stores3D<'_>,
-        jobs: Option<&JobPool>,
-    ) {
-        self.instances.clear();
-        self.entities.clear();
-        self.reach.clear();
-        self.draws.clear();
-        self.cast_shadows(None);
-        self.culled = 0;
-        if world.components::<MeshInstance3D>().is_none()
-            && world.components::<crate::Sprite3D>().is_none()
-            && !crate::ui::root::has_panels(world)
-        {
-            self.candidates.clear();
-            self.skins.clear();
-            return;
-        }
-        let Stores3D {
-            meshes,
-            materials,
-            images,
-            atlases,
-            target,
-            panels,
-        } = stores;
-        let hidden = target.zip(images);
-        // Where the frame draws them, between ticks when interpolated:
-        // composed once for the meshes and the sprites.
-        let transforms = WorldTransforms3D::drawn(world);
-        cull::gather(
-            (world, &transforms),
-            meshes,
-            (materials, hidden),
-            &mut self.candidates,
-            &mut self.warned,
-            &mut self.warned_materials,
-            (
-                (&mut self.skins, &mut self.spare_skins),
-                &mut self.warned_skins,
-            ),
-        );
-        sprites::gather(
-            world,
-            &transforms,
-            view,
-            meshes,
-            &sprites::SpriteInputs {
-                images,
-                atlases,
-                target,
-            },
-            (&mut self.candidates, &mut self.sprite_slots),
-            &mut self.warned_sprites,
-        );
-        panels::gather(
-            (world, &transforms),
-            view,
-            meshes,
-            panels,
-            (&mut self.candidates, &mut self.sprite_slots),
-            &mut self.warned_sprites,
-        );
-        cull::cull(&mut self.candidates, view, jobs);
-        cull::report(&self.candidates, &mut self.warned);
-        self.culled = self
-            .candidates
-            .iter()
-            .filter(|c| c.instance.is_none())
-            .count();
-        group::group(
-            &self.candidates,
-            &mut self.keys,
-            &mut self.runs,
-            &mut self.instances,
-            &mut self.entities,
-            &mut self.reach,
-            &mut self.draws,
-        );
     }
 
     /// How many mesh instances the last rebuild left out: outside the

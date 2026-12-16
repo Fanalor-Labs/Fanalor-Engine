@@ -93,6 +93,9 @@ impl App {
         // Before anything else looks at what the tick made: a spawned sprite
         // is drawn, and a spawned source started, with its handles in place.
         self.resolve_spawned();
+        // Before the clips pose the joints again: last frame's IK undone
+        // where nothing has set the joints since (`app/ik3d.rs`).
+        self.put_back_ik_3d();
         // After the tick, so a clip the game just switched to is on screen this
         // frame rather than next.
         {
@@ -121,7 +124,23 @@ impl App {
         // ticks moved, between the last two of them. A spawn has no tick
         // behind it yet and is drawn where it is.
         self.blend_poses();
-        // After the blend: a rig aims at where its target is drawn this
+        // Stage 177a's ragdoll drive goes here: after the blend, before the
+        // game's late turn and IK, which skips a ragdolled joint.
+        //
+        // After the blend: the game reads the pose as it is drawn and places
+        // its IK targets from it, then 3D IK reaches them — a target a body
+        // carries is reached where the body is drawn this frame.
+        {
+            let _late = fanalor_profile::scope("late tick");
+            self.run_late_update(delta);
+        }
+        // What the late turn spawned, drawn this frame as the tick's is.
+        self.resolve_spawned();
+        {
+            let _ik = fanalor_profile::scope("ik");
+            self.solve_ik_3d();
+        }
+        // After the blend and IK: a rig aims at where its target is drawn this
         // frame, not the last (docs/decisions/152-characters-and-rigs-in-3d.md).
         // A follower is never interpolated, so nothing after moves it.
         {

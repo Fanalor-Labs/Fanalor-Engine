@@ -6,7 +6,7 @@
 // What crates/fanalor-player/web/test/refusals.mjs and
 // crates/fanalor-core/tests/refusals.rs draw.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe300-0138-7000-8000-000000000101",

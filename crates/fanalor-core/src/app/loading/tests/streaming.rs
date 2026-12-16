@@ -52,13 +52,21 @@ fn regions_within(world: &WorldRegions, at: Vec2, reach: f32) -> usize {
         .count()
 }
 
+/// Most frames the camera waits at the east edge for the regions it has
+/// just come within reach of: their loads run on workers, so a slow machine
+/// may finish them a few frames after the walk ends.
+const DWELL_FRAMES: usize = 1200;
+
 /// Walks an anchored camera along the middle of the world, west to east,
-/// checking every frame; returns the regions that were ever in.
+/// checking every frame, then waits at the east edge until every region in
+/// `expected` has been in (at most [`DWELL_FRAMES`], still checking); returns
+/// the regions that were ever in.
 fn walk(
     app: &mut App,
     root: &Path,
     file: &fanalor_assets::AssetPath,
     camera: Entity,
+    expected: &HashSet<String>,
 ) -> HashSet<String> {
     let regions = WorldRegions::read(root, file).expect("reads");
     let total = COLUMNS as usize * ROWS as usize * PER_REGION;
@@ -69,16 +77,22 @@ fn walk(
     let mut most = 0;
     let mut frame = 0;
     let mut budget = BudgetCheck::default();
-    let mut x = 0.0;
-    while x <= end {
-        app.world
-            .insert(camera, Transform2D::from_translation(Vec2::new(x, y)));
+    let mut x: f32 = 0.0;
+    let mut dwelt = 0;
+    loop {
+        let walking = x <= end;
+        // At the east edge, wait for what is still loading, no longer.
+        if !walking && (expected.is_subset(&seen) || dwelt == DWELL_FRAMES) {
+            break;
+        }
+        let at = Vec2::new(x.min(end), y);
+        app.world.insert(camera, Transform2D::from_translation(at));
         run_frame(app);
         budget.frame(&app.load_stats());
 
         // Bounded: never more than what a radius plus margin (and the
         // cell an anchor has just walked out of) can hold.
-        let bound = regions_within(&regions, Vec2::new(x, y), RADIUS + MARGIN + CELL) * PER_REGION;
+        let bound = regions_within(&regions, at, RADIUS + MARGIN + CELL) * PER_REGION;
         let count = app.world.entity_count() - 1;
         assert!(
             count <= bound,
@@ -86,7 +100,11 @@ fn walk(
         );
         most = most.max(count);
         seen.extend(regions_in(&app.world));
-        x += speed;
+        if walking {
+            x += speed;
+        } else {
+            dwelt += 1;
+        }
         frame += 1;
     }
     budget.finish();
@@ -142,9 +160,9 @@ fn walk_with(workers: Option<usize>) {
     app.stream_world(&file);
     let prefabs_before = app.prefabs().len();
 
-    let seen = walk(&mut app, &root, &file, camera);
-
     let expected = expected_regions(&root, &file);
+    let seen = walk(&mut app, &root, &file, camera, &expected);
+
     let missed: Vec<&String> = expected.difference(&seen).collect();
     assert!(missed.is_empty(), "never loaded: {missed:?}");
     // Region scenes are not cached in the prefab store: what is read is

@@ -50,7 +50,7 @@ fn a_scene_change_lets_go_of_models_no_instance_names() {
     assert!(!meshes.resolve(&MeshPath::File(gone_part.clone())).missing);
 
     world.despawn(instances[1]);
-    assert_eq!(world3d.forget_unused_models(&world, true), 1);
+    assert_eq!(world3d.forget_unused_models(&[&world], true), 1);
     assert!(world3d.has_model(&kept));
     assert!(!world3d.has_model(&gone));
     assert!(
@@ -112,7 +112,7 @@ fn with_no_renderer_a_model_only_drawn_after_a_scene_change_is_let_go() {
     world.despawn(solid);
     let drawn = world.spawn();
     world.insert(drawn, MeshInstance3D::new(part));
-    assert_eq!(world3d.forget_unused_models(&world, false), 1);
+    assert_eq!(world3d.forget_unused_models(&[&world], false), 1);
     assert!(!world3d.has_model(&wall));
     world3d.resolve_models(&world, &mut materials, None);
     assert!(!world3d.has_model(&wall), "not read again headless");

@@ -10,7 +10,7 @@ use fanalor_scene::{ui, SpriteBatch, UiLayout};
 /// Rasterizes the glyphs the world's texts draw and uploads the atlases
 /// that changed — before the batch, so its UVs are taken against the atlas
 /// as it will be sampled.
-pub(super) fn prepare_text(
+pub(in crate::app) fn prepare_text(
     world: &World,
     fonts: &mut Fonts,
     textures: &mut Textures,
@@ -27,7 +27,7 @@ pub(super) fn prepare_text(
 /// Laid out in points — the size divided by `scale` — so a HUD authored at
 /// 16 points in from the corner is 16 points in on any display. A button
 /// wears the face `controls` last wrote, or its face at rest.
-pub(super) fn ui_batch(
+pub(in crate::app) fn ui_batch(
     world: &World,
     sheets: Sheets<'_>,
     (width, height): (u32, u32),
@@ -50,7 +50,7 @@ pub(super) fn ui_batch(
 /// group, and the renderer's own white one is what every flat-coloured
 /// sprite drew against before textures existed. Both `textures` and `white`
 /// share `'a` so the returned draws can borrow either.
-pub(super) fn mesh_draws<'a>(
+pub(in crate::app) fn mesh_draws<'a>(
     batch: &SpriteBatch,
     textures: &'a Textures,
     white: &'a wgpu::BindGroup,
@@ -74,7 +74,7 @@ pub(super) fn mesh_draws<'a>(
 /// The frame's lighting, with the lights `camera` can see lit. The editor
 /// previews it too, as it previews the grade. Sprite-shaped casters' frames
 /// are traced first, through `silhouettes`, when there are any.
-pub(super) fn lighting(
+pub(in crate::app) fn lighting(
     world: &World,
     camera: &fanalor_render::View2D,
     sheets: Sheets<'_>,

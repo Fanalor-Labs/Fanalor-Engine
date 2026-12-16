@@ -3,7 +3,7 @@
 // a zap hits, remembered tick by tick on the server (LagCompensated) so a
 // zap is tested where its shooter saw it. No body: nothing pushes it.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "01a2c000-0000-7000-8000-000000000001",

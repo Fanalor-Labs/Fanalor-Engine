@@ -1,6 +1,6 @@
 // Breakout's level: walls, a wall of bricks, the paddle and the ball.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe600-0000-7000-8000-000000000001",

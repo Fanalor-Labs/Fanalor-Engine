@@ -224,3 +224,16 @@ mod screen {
         assert!(project(m, Vec2::ONE).is_finite());
     }
 }
+
+#[test]
+fn a_framing_view_fits_any_size_and_refuses_what_it_cannot_show() {
+    // Past the zoom a person may use, both ways: 500 and 0.005 units high.
+    for half in [500.0, 0.005] {
+        let view = View2D::framing(Vec2::new(3.0, -2.0), half, 2.0);
+        assert!((view.half_extents() - Vec2::new(half * 2.0, half)).length() < half * 1e-5);
+    }
+    for half in [0.0, -1.0, f32::NAN, f32::INFINITY, f32::MIN_POSITIVE / 4.0] {
+        let view = View2D::framing(Vec2::ZERO, half, 1.0);
+        assert_eq!(view.zoom(), 1.0, "{half}");
+    }
+}

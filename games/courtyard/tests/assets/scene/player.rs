@@ -6,11 +6,12 @@ use courtyard::Player;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::{Quat, Vec2, Vec3};
 use fanalor_scene::animator::Animator;
+use fanalor_scene::hierarchy::descendants;
 use fanalor_scene::Ambient3D;
 use fanalor_scene::{
     AudioListener, Background3D, Camera3D, CameraFollow3D, CharacterBody3D, Collider3D,
-    ColliderShape3D, Environment3D, FollowMode3D, LagCompensated, LookActions, Replicated,
-    Transform3D,
+    ColliderShape3D, Environment3D, FollowMode3D, LagCompensated, LookActions, LookAt3D, Name,
+    Replicated, Transform3D, TwoBoneIk3D,
 };
 
 use super::{path, v, Build, ANIMATOR, CHARACTER};
@@ -56,9 +57,74 @@ impl Build<'_> {
             Transform3D::default().with_rotation(Quat::from_rotation_y(std::f32::consts::PI)),
         );
         self.app.world.insert(figure, Animator::new(path(ANIMATOR)));
+        self.limbs(model, figure);
         self.keep(figure);
         self.child(figure, model);
         player
+    }
+
+    /// The figure's IK (stage 176): a two-bone IK on each foot, its knee
+    /// pointed ahead, and a look on its head, limited to 60°. Their
+    /// targets hang from `model`, which the game turns: it puts the feet's
+    /// on the ground under them (`courtyard::feet`) and the look's on the
+    /// nearest player's head (`courtyard::gaze`), and sets every weight
+    /// each frame; the file's are 0.
+    fn limbs(&mut self, model: Entity, figure: Entity) {
+        // The character is turned to face −Z within the model: its left,
+        // +X as glTF draws it, is −X here.
+        for (foot, x) in courtyard::feet::FEET.into_iter().zip([-0.09, 0.09]) {
+            let side = foot.trim_start_matches("Foot");
+            let target = format!("FootTarget{side}");
+            let pole = format!("KneePole{side}");
+            let at = self.entity(
+                &target,
+                Transform3D::from_translation(Vec3::new(x, 0.0, 0.0)),
+            );
+            self.child(at, model);
+            let ahead = Vec3::new(x, 0.5, -2.0);
+            let ahead = self.entity(&pole, Transform3D::from_translation(ahead));
+            self.child(ahead, model);
+            let tip = self.part(figure, foot);
+            self.app.world.insert(
+                tip,
+                TwoBoneIk3D {
+                    target,
+                    pole: Some(pole),
+                    // Shin, thigh, hips, import, character, model.
+                    root: 6,
+                    weight: 0.0,
+                    ..TwoBoneIk3D::default()
+                },
+            );
+            self.keep(tip);
+        }
+        let at = Transform3D::from_translation(Vec3::new(0.0, 1.6, -2.0));
+        let look = self.entity("LookTarget", at);
+        self.child(look, model);
+        let head = self.part(figure, courtyard::gaze::HEAD);
+        self.app.world.insert(
+            head,
+            LookAt3D {
+                target: "LookTarget".to_owned(),
+                // Spine, hips, import, character, model.
+                root: 5,
+                // The face's way, as glTF draws it.
+                forward: Vec3::Z,
+                limit_degrees: 60.0,
+                weight: 0.0,
+                enabled: true,
+            },
+        );
+        self.keep(head);
+    }
+
+    /// The part of the model instance `root` called `name`.
+    fn part(&self, root: Entity, name: &str) -> Entity {
+        let world = &self.app.world;
+        descendants(world, root)
+            .into_iter()
+            .find(|&e| world.get::<Name>(e).is_some_and(|n| n.as_str() == name))
+            .unwrap_or_else(|| panic!("the character has a {name}"))
     }
 
     /// The third-person camera on its arm, turned by the look actions; the

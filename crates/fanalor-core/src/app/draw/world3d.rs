@@ -19,6 +19,8 @@ use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
 mod editor_view;
+mod framed;
+pub(in crate::app) use framed::Framed3D;
 mod from_sky;
 mod inset;
 mod lights;

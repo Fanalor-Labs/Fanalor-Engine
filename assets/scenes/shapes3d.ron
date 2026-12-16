@@ -3,7 +3,7 @@
 // depth pass is checked with headless (crates/fanalor-core/tests/scene3d.rs)
 // and in the browser (crates/fanalor-player/web/test/shapes3d.mjs).
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe300-0135-7000-8000-000000000001",

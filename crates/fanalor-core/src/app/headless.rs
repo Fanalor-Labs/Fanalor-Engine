@@ -277,6 +277,12 @@ impl Headless {
     pub fn into_app(self) -> App {
         self.app
     }
+
+    /// The app, for a test of this crate to look into between frames.
+    #[cfg(test)]
+    pub(in crate::app) fn app(&self) -> &App {
+        &self.app
+    }
 }
 
 mod adapter;

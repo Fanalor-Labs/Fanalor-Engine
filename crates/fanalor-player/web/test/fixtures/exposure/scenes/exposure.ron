@@ -3,7 +3,7 @@
 // everywhere, so the eye lands where every uniform picture lands — 0.104
 // linear, 2^-(log2(K·100/12.5) − 15) — where EV100 15 would show 0.25.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe300-0142-7000-8000-000000000001",
