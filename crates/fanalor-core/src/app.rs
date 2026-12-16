@@ -299,6 +299,8 @@ pub struct App {
     /// see `app/pointer3d.rs`.
     pointer_3d: pointer3d::Pointer3D,
     pointer_events_3d: Vec<pointer3d::PointerEvent3D>,
+    /// The frame's pointers, sampled before the HUD's controls update.
+    pointer_samples_3d: Vec<pointer3d::Sample>,
     /// Entities a tick spawned whose asset handles the loop has not resolved
     /// yet. Emptied right after every tick.
     spawned: Vec<Entity>,

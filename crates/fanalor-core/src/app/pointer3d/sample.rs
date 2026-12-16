@@ -10,15 +10,19 @@ use winit::event::MouseButton;
 
 use super::event::PointerId;
 
-/// One pointer this frame.
+/// One pointer this frame: read before the HUD's controls update, so a
+/// world-space panel (179b) can be given its ray before they do.
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) struct Sample {
     /// Which.
     pub(crate) pointer: PointerId,
     /// The ray under it, through the topmost 3D camera drawn there;
-    /// `None` while the HUD has it or no 3D camera is drawn under it — it
-    /// is over nothing in the world.
+    /// `None` where no 3D camera is drawn under it.
     pub(crate) ray: Option<Ray3D>,
+    /// The HUD has it, as the frame's press found the HUD: it is over
+    /// nothing in the world, and a press it took is the HUD's to its
+    /// release.
+    pub(crate) hud: bool,
     /// The buttons that went down this frame.
     pub(crate) pressed: Vec<MouseButton>,
     /// The buttons that came up this frame.
@@ -67,5 +71,12 @@ impl Lenses {
                 (*x..x + w).contains(&at.x) && (*y..y + h).contains(&at.y)
             })?;
         camera.viewport_to_ray(*placement, Vec2::new(*w, *h), at - Vec2::new(*x, *y))
+    }
+}
+
+impl Sample {
+    /// The ray it casts into the world: none while the HUD has it.
+    pub(crate) fn world_ray(&self) -> Option<Ray3D> {
+        self.ray.filter(|_| !self.hud)
     }
 }

@@ -17,13 +17,14 @@ mod sample;
 
 pub use event::{PointerEvent3D, PointerEventKind, PointerId};
 pub use pointers::Pointer3D;
+pub(crate) use sample::Sample;
 
 use fanalor_scene::UiLayout;
 use winit::event::MouseButton;
 
 use super::ui_input::Run;
 use super::App;
-use sample::{Lenses, Sample};
+use sample::Lenses;
 
 /// The mouse buttons a pointer event names.
 const BUTTONS: [MouseButton; 5] = [
@@ -35,17 +36,30 @@ const BUTTONS: [MouseButton; 5] = [
 ];
 
 impl App {
-    /// This frame's pointer events in the 3D world, for the tick: after the
-    /// HUD's controls took what they take, and the touch zones their
-    /// fingers. None while the simulation is off — the editor authoring,
-    /// or paused — and what was hovered is forgotten without an exit.
+    /// The frame's pointers, before the HUD's controls update — each with
+    /// its ray, and whether the HUD has it as the press found the HUD: an
+    /// open list a click off closes, a typed-in field a click off ends,
+    /// take that click, which is no world's (`app/update.rs` orders it).
+    /// None while the simulation is off.
+    pub(super) fn sample_pointers_3d(&mut self) {
+        self.pointer_samples_3d.clear();
+        if self.simulation.is_running() {
+            self.pointer_samples_3d = self.pointer_samples();
+        }
+    }
+
+    /// This frame's pointer events in the 3D world, for the tick, from the
+    /// pointers sampled before the HUD's controls updated: the touch zones
+    /// had their fingers, the HUD what it takes. None while the simulation
+    /// is off — the editor authoring, or paused — and what was hovered is
+    /// forgotten without an exit.
     pub(super) fn pick_pointers_3d(&mut self) {
         self.pointer_events_3d.clear();
         if !self.simulation.is_running() {
             self.pointer_3d.reset();
             return;
         }
-        let samples = self.pointer_samples();
+        let samples = std::mem::take(&mut self.pointer_samples_3d);
         self.pointer_3d.update(
             &self.world,
             &self.physics_world_3d,
@@ -72,8 +86,7 @@ impl App {
 
     /// The pointers on the game's screen this frame: the mouse while the
     /// cursor is on it and no finger is down, and every finger no zone
-    /// and no control has. The mouse over what the HUD takes a press at
-    /// is over nothing in the world.
+    /// and no control has.
     fn pointer_samples(&self) -> Vec<Sample> {
         let input = &self.input;
         // While a finger is down the fingers point, as the HUD's pointer
@@ -105,6 +118,9 @@ impl App {
                 Sample {
                     pointer: crate::PointerId::Finger(finger.id),
                     ray: lenses.ray(at),
+                    // The UI's fingers are none of these: it took each on
+                    // the frame it went down.
+                    hud: false,
                     pressed: edge(finger.began),
                     released: edge(finger.ended),
                     lifted: finger.ended,
@@ -112,18 +128,10 @@ impl App {
             })
             .collect();
         if let Some(at) = cursor {
-            let hud = self.ui_controls_run() == Run::Yes && {
-                let scale = self.hud.scale();
-                let layout = UiLayout::from_world(&self.world, self.hud.points());
-                let points = at / scale;
-                points.is_finite()
-                    && self
-                        .ui_controls
-                        .takes_press_at(&self.world, &layout, points)
-            };
             samples.push(Sample {
                 pointer: crate::PointerId::Mouse,
-                ray: if hud { None } else { lenses.ray(at) },
+                ray: lenses.ray(at),
+                hud: self.hud_takes(at),
                 pressed: BUTTONS
                     .into_iter()
                     .filter(|&b| input.was_mouse_button_pressed(b))
@@ -136,5 +144,19 @@ impl App {
             });
         }
         samples
+    }
+
+    /// Whether the HUD has a pointer at `at`, pixels of the game's screen:
+    /// its controls take a press there, while they run.
+    fn hud_takes(&self, at: fanalor_render::glam::Vec2) -> bool {
+        if self.ui_controls_run() != Run::Yes {
+            return false;
+        }
+        let points = at / self.hud.scale();
+        let layout = UiLayout::from_world(&self.world, self.hud.points());
+        points.is_finite()
+            && self
+                .ui_controls
+                .takes_press_at(&self.world, &layout, points)
     }
 }
