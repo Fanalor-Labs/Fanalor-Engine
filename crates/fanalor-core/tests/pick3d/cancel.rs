@@ -29,14 +29,17 @@ fn the_focus_lost_with_the_button_held_releases_and_exits_and_clicks_nothing() {
     session.input_mut().on_focus_lost();
     session.step(1, FRAME);
     assert_eq!(kinds(session.pointer_events_3d()), RELEASE_AND_EXIT);
-    // Away, the mouse points at nothing, moved or not.
-    let away = hover(&mut session, MIDDLE + 1.0);
-    assert!(away.is_empty(), "{away:?}");
-    session.input_mut().on_focus_gained();
+    // Away, the cursor still over the box hovers it again, as a window
+    // in the background shows what is under the cursor; a click there is
+    // a click (an X server with no window manager may never give the
+    // focus back).
     assert_eq!(
-        kinds(&hover(&mut session, MIDDLE)),
+        kinds(&hover(&mut session, MIDDLE + 1.0)),
         [PointerEventKind::Enter]
     );
+    assert_eq!(kinds(&click(&mut session)), CLICK);
+    session.input_mut().on_focus_gained();
+    assert!(hover(&mut session, MIDDLE).is_empty());
 }
 
 #[test]

@@ -114,8 +114,10 @@ bodies).
 - **Taken away, not let go of**: a finger the platform cancels, the
   fingers and buttons the window's focus takes, and a finger whose id
   comes down again with no lift seen are released and exited with no
-  `Click` (Bevy's `Cancel`); while the window is away the mouse points
-  at nothing.
+  `Click` (Bevy's `Cancel`). After that frame the mouse hovers and
+  clicks as before: a window in the background shows what is under the
+  cursor, and an X server with no window manager — the editor's Xvfb
+  test — may never give the focus back.
 - **Gone things**: a hovered pickable despawned or unmarked is exited the
   next frame, named once more from where the pointer last met it, and
   never again; a held press on it is dropped. A pointer that is gone (the
