@@ -12,9 +12,9 @@ use fanalor_scene::joint::AngleLimit;
 use fanalor_scene::keyframes::target::resolve;
 use fanalor_scene::prefab::{refresh_overrides, Prefabs};
 use fanalor_scene::{
-    AnimationPlayer, Collider3D, ColliderShape3D, ComponentRegistry, Joint3D, JointKind3D,
-    LookAt3D, Name, Ragdoll3D, RagdollBone3D, RagdollLink3D, RagdollPart3D, SceneId, Transform3D,
-    TwoBoneIk3D,
+    AnimationPlayer, AudioListener, Collider3D, ColliderShape3D, ComponentRegistry, Joint3D,
+    JointKind3D, LookAt3D, Name, Ragdoll3D, RagdollBone3D, RagdollLink3D, RagdollPart3D, SceneId,
+    Transform3D, TwoBoneIk3D,
 };
 
 /// The fixed step, and the frame most tests draw at.
@@ -29,12 +29,18 @@ pub fn assets() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../games/courtyard/assets")
 }
 
-/// An app on the courtyard's assets, with gravity, and a floor whose top
-/// is y = 0.
+/// An app on the courtyard's assets, with gravity, a floor whose top is
+/// y = 0, and 3D ears: the run's footsteps are heard placed, not warned
+/// about — the log is one for every test in this binary, and 4d reads it.
 pub fn app() -> App {
     let mut app = App::default().with_asset_root(assets());
     app.gravity_3d = Vec3::new(0.0, -9.81, 0.0);
     floor(&mut app.world);
+    let ears = app.world.spawn();
+    app.world.insert(ears, SceneId::new());
+    app.world.insert(ears, Name::new("Ears"));
+    app.world.insert(ears, Transform3D::default());
+    app.world.insert(ears, AudioListener::default());
     app
 }
 
