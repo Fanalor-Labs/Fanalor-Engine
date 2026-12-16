@@ -92,7 +92,7 @@ pub(super) fn show(
 }
 
 /// Whether pointers tell the game about it: the mark's checkbox.
-fn pickable(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str> {
+pub(super) fn pickable(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str> {
     let mut on = world.get::<Pickable>(entity).is_some();
     if !ui
         .checkbox(&mut on, "pickable")
@@ -188,6 +188,7 @@ pub(super) fn bits(ui: &mut Ui, id: &str, mask: &mut u32) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use fanalor_core::egui::epaint::Shape;
     use fanalor_core::egui::Context;
     use fanalor_scene::Collider2D;
 
@@ -211,25 +212,49 @@ mod tests {
         assert_eq!(world.get::<Sensor>(entity), None);
     }
 
-    #[test]
-    fn a_3d_collider_is_offered_the_pickable_mark_and_not_given_it() {
+    /// Every text a pass painted.
+    fn texts(shapes: &[Shape], out: &mut Vec<String>) {
+        for shape in shapes {
+            match shape {
+                Shape::Text(text) => out.push(text.galley.text().to_owned()),
+                Shape::Vec(inner) => texts(inner, out),
+                _ => {}
+            }
+        }
+    }
+
+    /// The widget drawn once with `offer` on a fresh 3D collider: its
+    /// claim, the texts it painted, and whether the mark was written.
+    fn drawn(offer: Offer) -> (Option<&'static str>, Vec<String>, bool) {
         let mut world = World::new();
         let entity = world.spawn();
         world.insert(
             entity,
             fanalor_scene::Collider3D::cuboid(fanalor_render::glam::Vec3::ONE),
         );
+        let mut claim = Some("unset");
+        let ctx = Context::default();
+        let output = ctx.run_ui(Default::default(), |ui| {
+            claim = show(ui, &mut world, entity, offer);
+        });
+        let shapes: Vec<Shape> = output.shapes.into_iter().map(|s| s.shape).collect();
+        let mut painted = Vec::new();
+        texts(&shapes, &mut painted);
+        (claim, painted, world.get::<Pickable>(entity).is_some())
+    }
+
+    #[test]
+    fn a_3d_collider_is_offered_the_pickable_mark_and_not_given_it() {
         let offer = Offer {
             sensor: true,
             one_way: false,
             pickable: true,
         };
-        let mut claim = Some("unset");
-        let ctx = Context::default();
-        let _ = ctx.run_ui(Default::default(), |ui| {
-            claim = show(ui, &mut world, entity, offer);
-        });
+        let (claim, painted, marked) = drawn(offer);
+        assert!(painted.iter().any(|t| t == "pickable"), "{painted:?}");
         assert_eq!(claim, None);
-        assert_eq!(world.get::<Pickable>(entity), None);
+        assert!(!marked, "drawing it marks nothing");
+        let (_, painted, _) = drawn(Offer::COLLIDER_2D);
+        assert!(!painted.iter().any(|t| t == "pickable"), "{painted:?}");
     }
 }

@@ -48,23 +48,31 @@ pub(super) fn show(
         ui.label(RichText::new(joins).small().weak());
     }
     // Layers on a collider, or on a body for its whole compound; the
-    // sensor mark on a collider; the pickable mark on either. A 2D collider on the same entity has the
-    // widget already.
-    let has_collider = frame.world.get::<Collider3D>(entity).is_some();
-    let has_body = frame.world.get::<RigidBody3D>(entity).is_some();
-    let filter = [CollisionLayers::NAME, Sensor::NAME, Pickable::NAME];
-    if (has_collider || has_body)
-        && frame.world.get::<Collider2D>(entity).is_none()
-        && multi.editable(&filter)
-    {
-        ui.separator();
-        mixed::marker(ui, multi, &filter);
-        let offer = Offer {
-            sensor: has_collider,
-            one_way: false,
-            pickable: true,
-        };
-        claim = claim.or(collision::show(ui, frame.world, entity, offer));
+    // sensor mark on a collider; the pickable mark on either. A 2D
+    // collider on the same entity has the layers' widget already, and a
+    // character none: either is offered the pickable mark alone.
+    match collision_group(frame.world, entity, owner) {
+        Group::Whole => {
+            let filter = [CollisionLayers::NAME, Sensor::NAME, Pickable::NAME];
+            if multi.editable(&filter) {
+                ui.separator();
+                mixed::marker(ui, multi, &filter);
+                let offer = Offer {
+                    sensor: frame.world.get::<Collider3D>(entity).is_some(),
+                    one_way: false,
+                    pickable: true,
+                };
+                claim = claim.or(collision::show(ui, frame.world, entity, offer));
+            }
+        }
+        Group::PickableAlone => {
+            if multi.editable(&[Pickable::NAME]) {
+                ui.separator();
+                mixed::marker(ui, multi, &[Pickable::NAME]);
+                claim = claim.or(collision::pickable(ui, frame.world, entity));
+            }
+        }
+        Group::None => {}
     }
     let character = [fanalor_scene::CharacterBody3D::NAME];
     if multi.editable(&character) {
@@ -105,5 +113,62 @@ fn part_of(world: &World, entity: Entity, owner: Option<Entity>) -> String {
         format!("part of {name}, a character: never in its own way")
     } else {
         format!("part of {name}'s compound")
+    }
+}
+
+/// What of the 3D collision group an entity is offered.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Group {
+    /// The layers, the sensor mark on a collider, and the pickable mark.
+    Whole,
+    /// The pickable mark alone: a character, which has no layers of its
+    /// own here, or an entity whose 2D collider has the layers' widget.
+    PickableAlone,
+    /// None: nothing a ray can meet.
+    None,
+}
+
+/// The group `entity` is offered, `owner` the body its collider joins.
+fn collision_group(world: &World, entity: Entity, owner: Option<Entity>) -> Group {
+    let collider = world.get::<Collider3D>(entity).is_some();
+    let rigid = world.get::<RigidBody3D>(entity).is_some();
+    if (collider || rigid) && world.get::<Collider2D>(entity).is_none() {
+        Group::Whole
+    } else if collider || owner == Some(entity) {
+        Group::PickableAlone
+    } else {
+        Group::None
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use fanalor_render::glam::Vec3;
+    use fanalor_scene::CharacterBody3D;
+
+    fn group(world: &World, entity: Entity) -> Group {
+        collision_group(world, entity, owner::of(world, entity))
+    }
+
+    #[test]
+    fn a_character_and_an_entity_of_both_dimensions_are_offered_the_mark_alone() {
+        let mut world = World::new();
+        let character = world.spawn();
+        world.insert(character, CharacterBody3D::default());
+        assert_eq!(group(&world, character), Group::PickableAlone);
+        let both = world.spawn();
+        world.insert(both, Collider3D::cuboid(Vec3::ONE));
+        world.insert(both, Collider2D::Circle { radius: 1.0 });
+        assert_eq!(group(&world, both), Group::PickableAlone);
+        let body = world.spawn();
+        world.insert(body, RigidBody3D::new_kinematic());
+        assert_eq!(group(&world, body), Group::Whole);
+        let collider = world.spawn();
+        world.insert(collider, Collider3D::cuboid(Vec3::ONE));
+        assert_eq!(group(&world, collider), Group::Whole);
+        let flat = world.spawn();
+        world.insert(flat, Collider2D::Circle { radius: 1.0 });
+        assert_eq!(group(&world, flat), Group::None);
     }
 }
