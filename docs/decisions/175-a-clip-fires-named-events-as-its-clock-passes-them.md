@@ -290,6 +290,8 @@ entity (`TickAudio::play_at`, stage 160).
   cross in that partial frame does not fire. Its weight there is under
   one frame's share.
 - **An active ragdoll's owner firing none** is 177a's, when ragdolls land.
+  **Done in stage 177a**: a player on an active ragdoll's owner or under
+  it fires none while the parts drive it (`ragdoll3d::held::quiet`).
 - **Replicated events**: a server's events are its own.
 - **The sound and target in the editor's popup**: shown, edited in the
   file. A sound picker comes with a second caller.

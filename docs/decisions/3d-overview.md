@@ -56,6 +56,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 173b (0.6) | The 2D names whose twin exists suffixed, the API a patch keeps ("Naming") | [From 0.6, a patch keeps the API](173b-from-0-6-a-patch-keeps-the-api.md) |
 | 174 (0.6) | A model's collision meshes by name; the courtyard's level by them ("Models: glTF", "The sample") | [A model's collision meshes are named `-col` and `UCX_`](174-a-models-collision-meshes-are-named-col-and-ucx.md) |
 | 176 (0.6) | 3D IK: a two-bone limb and a look-at, `Game::late_update`, scene format version 3 ("Animation, prefabs and replication", "Naming", "The migration", "The sample") | [A 3D limb reaches by two bones and a pole](176-a-3d-limb-reaches-by-two-bones-and-a-pole.md) |
+| 177a (0.6) | Ragdolls simulated: bodies at the root driving a model's joints ("Physics", "Animation, prefabs and replication") | [A ragdoll is bodies at the root; its bones follow](177a-a-ragdoll-is-bodies-at-the-root-its-bones-follow.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
 ## The rule: shared above the geometry, separate where it differs
@@ -741,6 +742,19 @@ limits, and a play-mode mouse-joint drag in the 3D view
 (`query3d::ray`, `query3d::mass`). A world with no joints pays one empty
 query.
 
+**Ragdolls** — **built (stage 177a)**, decision 177a. A `Ragdoll3D` on a
+model's root describes its bodies as data (Unreal's Physics Asset): one
+`RagdollBone3D` per joint — a shape placed in the joint's space, a mass,
+a `Ball`, `Hinge` or `Fixed` link to the bone above it. Switched
+`active` (Godot's switch), each bone spawns a **part** at the root — the
+root rule stands — a dynamic body moving as its joint was drawn moving,
+jointed to its parent bone's; after the steps and the pose blend each
+joint is written where its part is drawn. A part never touches its
+owner's hierarchy, and a character's casts never see a part, so a
+predicted player walks through a ragdoll uncorrected. Parts are left out
+of saves, the play snapshot, the hierarchy and replication; switched
+off, they go and the clips pose the joints again (a snap).
+
 **Versions and the gate.**
 
 - `parry3d` 0.31 depends on `glamx` 0.3, which needs `glam ^0.33.7`. The
@@ -958,8 +972,8 @@ retrofitted:
 - **3D IK** (**built, stage 176**): `TwoBoneIk3D` on a limb's tip (a
   pole for the middle joint, `align_tip`) and `LookAt3D` on a joint that
   turns within a cone, each with a weight; paths from an ancestor, as
-  `Skin3D`'s. Solved after the clips, the steps, the pose blend, the
-  slot stage 177a's ragdoll drive will fill (empty until then) and a
+  `Skin3D`'s. Solved after the clips, the steps, the pose blend, stage
+  177a's ragdoll drive (a joint a part drives is skipped) and a
   game's `late_update`, before the camera
   rigs, through the drawn poses, only while simulating; put back before
   the next frame's clips — see *A 3D limb reaches by two bones and a
@@ -1103,7 +1117,8 @@ Global illumination (baked or real-time), lightmaps, reflection probes;
 SSAO, SSR, TAA, depth of field, motion blur; spot and point shadows;
 clustered lighting; histogram auto-exposure; terrain rendering and editing;
 LOD and occlusion culling; decals; 3D particles; morph targets; ragdoll
-tooling (3D inverse kinematics was built in 0.6, stage 176); 3D
+tooling (3D inverse kinematics was built in 0.6, stage 176; ragdolls'
+simulation in 0.6, stage 177a); 3D
 navigation meshes (`fanalor-nav` stays a
 2D grid); vehicles; a 3D text label; order-independent transparency;
 pointer input into a UI shown on a 3D surface; HRTF and Doppler; 2D
