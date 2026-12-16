@@ -26,14 +26,25 @@ pub fn has_panels(world: &World) -> bool {
 /// What `entity` is laid out on: the nearest [`UiPanel3D`] above it, else
 /// the screen. A rect's parent rect is looked for below that panel only, so
 /// a panel cuts its UI off from whatever is above it.
+///
+/// Walks up at most [`hierarchy::MAX_DEPTH`] parents, as
+/// [`hierarchy::ancestors`] does, without gathering them: asked of every
+/// element for every root each frame.
 pub fn root_of(world: &World, entity: Entity) -> UiRoot {
     if !has_panels(world) {
         return UiRoot::Screen;
     }
-    hierarchy::ancestors(world, entity)
-        .into_iter()
-        .find(|&above| world.get::<UiPanel3D>(above).is_some())
-        .map_or(UiRoot::Screen, UiRoot::Panel)
+    let mut cursor = entity;
+    for _ in 0..hierarchy::MAX_DEPTH {
+        let Some(above) = hierarchy::parent_of(world, cursor) else {
+            break;
+        };
+        if world.get::<UiPanel3D>(above).is_some() {
+            return UiRoot::Panel(above);
+        }
+        cursor = above;
+    }
+    UiRoot::Screen
 }
 
 /// Whether `entity` is a UI element on the screen — not under a panel,
