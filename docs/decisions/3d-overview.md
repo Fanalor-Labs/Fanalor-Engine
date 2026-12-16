@@ -55,6 +55,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 173a (0.6) | The 0.4 aliases removed ("Naming", "The migration") | [The 0.4 names go; the options are one file](173a-the-0-4-names-go-and-the-options-are-one-file.md) |
 | 173b (0.6) | The 2D names whose twin exists suffixed, the API a patch keeps ("Naming") | [From 0.6, a patch keeps the API](173b-from-0-6-a-patch-keeps-the-api.md) |
 | 174 (0.6) | A model's collision meshes by name; the courtyard's level by them ("Models: glTF", "The sample") | [A model's collision meshes are named `-col` and `UCX_`](174-a-models-collision-meshes-are-named-col-and-ucx.md) |
+| 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -830,6 +831,12 @@ see *The 3D gizmo is the 2D one's screen-space handles, laid out in
 points and dragged in world space*. The surface material inspector's
 live lit preview is stage 137's — see *A mesh draws through a standard
 surface material*.
+**Built** (stage 181): the side world — a scene or prefab spawned into a
+`World` of its own, resolved through the app's stores and never run —
+drawn alone into a target framed by its bounds (a 3D shot, or a 2D view
+fitted to its batch) or merged into the 3D view's draw list at a tint
+and a placement, drawn as nothing in its pick: the "Side worlds"
+bullet — see *A world is drawn on its own, for previews and context*.
 
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
@@ -867,6 +874,13 @@ surface material*.
 - **A selected `Camera3D` shows its picture** in an inset of the view
   (Unity's camera preview); a surface material's inspector shows a live
   lit preview of it.
+- **Side worlds** (Godot's preview world, Unity's in-context stage): a
+  scene or prefab spawned into a `World` beside the app's, resolved
+  through the same stores, never ticked, stepped, heard or replicated.
+  Drawn alone, framed whole, for a thumbnail; or merged into the 3D view
+  at a tint and where its instance stands — lit by the view's lights, shadowed with its world, never
+  picked or outlined — for the scene around a prefab edited in context.
+  Dropped, its entities go and the models only it named are let go.
 
 ## Animation, prefabs and replication over both transforms
 

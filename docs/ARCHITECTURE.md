@@ -408,6 +408,7 @@ its line here, in order.
 - [From 0.6, a patch keeps the API (stage 173b)](decisions/173b-from-0-6-a-patch-keeps-the-api.md)
 - [A model's collision meshes are named `-col` and `UCX_`; the courtyard's level collides by them (stage 174)](decisions/174-a-models-collision-meshes-are-named-col-and-ucx.md)
 - [A clip fires named events as its clock passes them: once a crossing at any frame rate, at its weight in a blend, a footstep's sound built in (stage 175)](decisions/175-a-clip-fires-named-events-as-its-clock-passes-them.md)
+- [A world is drawn on its own, for previews and context (stage 181)](decisions/181-a-world-is-drawn-on-its-own-for-previews-and-context.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

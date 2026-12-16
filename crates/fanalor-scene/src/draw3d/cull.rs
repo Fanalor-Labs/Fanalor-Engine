@@ -11,8 +11,9 @@ use fanalor_render::render3d::{
     Aabb3, AlphaClass, Instance3D, InstanceRefused, JointPalette3D, Mesh3D, View3D, Winding,
 };
 
-use super::skins::{Posing, SkinWarnings};
+use super::skins::Posing;
 use super::surface::{DrawSurface3D, SpriteImages3D};
+use super::warnings::Warnings;
 use super::PARALLEL_FROM;
 use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
@@ -21,6 +22,9 @@ use crate::mesh_instance3d::MeshInstance3D;
 #[derive(Debug, Clone)]
 pub(super) struct Candidate {
     pub entity: Entity,
+    /// Which world it is of: 0 the list's own, `n` its `n`th merged one
+    /// ([`Merged3D`](super::Merged3D)).
+    pub source: u32,
     pub mesh: Handle<Mesh3D>,
     /// Its surface: a material file's, a sprite's, or the default.
     pub material: DrawSurface3D,
@@ -64,13 +68,13 @@ pub(super) struct Candidate {
     pub depth: f32,
 }
 
-/// Every mesh instance in `world`, placed: into `out`, emptied first.
+/// Every mesh instance in `world`, placed: appended to `out`.
 /// A model that is not finite is left out and warned about once per
-/// entity in `warned`. Each instance's material is found in `materials`
+/// entity in `warned.meshes`. Each instance's material is found in `materials`
 /// (loaded before the frame: see the frame's material resolve); one that
 /// is not loaded, will not draw or is not a surface material draws as the
 /// default, the last two warned about once per entity in
-/// `warned_materials`. Each is placed by `transforms`, the world's drawn
+/// `warned.materials`. Each is placed by `transforms`, the world's drawn
 /// ones — between ticks, when interpolated. A skinned one is posed by
 /// `skins`' rules ([`Posing`]), its palette made with them. One whose
 /// material samples `hidden` — the render texture the camera draws into,
@@ -80,18 +84,13 @@ pub(super) fn gather(
     meshes: &mut Meshes,
     (materials, hidden): (Option<&Materials>, Hidden<'_>),
     out: &mut Vec<Candidate>,
-    warned: &mut HashSet<Entity>,
-    warned_materials: &mut HashSet<Entity>,
-    skins: (
-        (&mut Vec<JointPalette3D>, &mut Vec<JointPalette3D>),
-        &mut SkinWarnings,
-    ),
+    warned: &mut Warnings,
+    palettes: (&mut Vec<JointPalette3D>, &mut Vec<JointPalette3D>),
 ) {
-    out.clear();
-    let mut posing = Posing::new(world, transforms, skins.0, skins.1);
+    let mut posing = Posing::new(world, transforms, palettes, &mut warned.skins);
     for (entity, instance) in world.query::<MeshInstance3D>() {
         let (material, alpha, double_sided, shader) =
-            surface_of(entity, instance, materials, warned_materials);
+            surface_of(entity, instance, materials, &mut warned.materials);
         if samples(material, materials, hidden) {
             continue;
         }
@@ -99,11 +98,9 @@ pub(super) fn gather(
         let Some(bounds) = meshes.bounds(resolved.handle) else {
             continue;
         };
-        let model = transforms
-            .get(entity)
-            .unwrap_or_else(|| crate::hierarchy::drawn_matrix_3d(world, entity));
+        let model = transforms.drawn_in(world, entity);
         if !model.is_finite() {
-            if warned.insert(entity) {
+            if warned.meshes.insert(entity) {
                 log::warn!("{entity:?}'s 3D transform is not finite; its mesh is not drawn");
             }
             continue;
@@ -112,6 +109,7 @@ pub(super) fn gather(
             posing.pose(entity, model, meshes.skin_bounds(resolved.handle), bounds);
         out.push(Candidate {
             entity,
+            source: 0,
             mesh: resolved.handle,
             material: material.map_or(DrawSurface3D::Default, DrawSurface3D::Material),
             slot: material.map_or(0, |m| m.index() + 1),
@@ -241,13 +239,17 @@ pub(super) fn cull(candidates: &mut [Candidate], view: &View3D, jobs: Option<&Jo
     }
 }
 
-/// Warns once per entity in `warned` about each candidate whose model was
-/// seen but would not make an instance for a reason worth saying: one
-/// whose normal matrix overflows. One collapsed to a line or a point
-/// covers no pixel and is left out quietly.
-pub(super) fn report(candidates: &[Candidate], warned: &mut HashSet<Entity>) {
+/// Warns once per entity — in the `warned` of its candidate's world — about
+/// each candidate whose model was seen but would not make an instance for
+/// a reason worth saying: one whose normal matrix overflows. One collapsed
+/// to a line or a point covers no pixel and is left out quietly.
+pub(super) fn report(candidates: &[Candidate], warned: &mut [Warnings]) {
     for candidate in candidates {
-        if candidate.refused == Some(InstanceRefused::NotFinite) && warned.insert(candidate.entity)
+        let Some(said) = warned.get_mut(candidate.source as usize) else {
+            continue;
+        };
+        if candidate.refused == Some(InstanceRefused::NotFinite)
+            && said.meshes.insert(candidate.entity)
         {
             log::warn!(
                 "{:?}'s 3D transform is too large to draw (its normals overflow); its mesh is \
