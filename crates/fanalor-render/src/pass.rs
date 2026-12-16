@@ -168,9 +168,32 @@ pub fn draw_mesh_batches(
         view,
         pipeline,
         camera,
-        mesh,
-        draws,
+        (mesh, draws),
         wgpu::LoadOp::Clear(clear),
+        None,
+    );
+}
+
+/// [`draw_mesh_batches`] drawing only into the top-left `width` × `height`
+/// of `view` — the whole of it still cleared: a picture smaller than the
+/// target it is drawn into, which keeps nothing past its edges.
+pub(crate) fn draw_mesh_batches_within(
+    encoder: &mut wgpu::CommandEncoder,
+    view: &wgpu::TextureView,
+    pipeline: &SpritePipeline,
+    camera: &wgpu::BindGroup,
+    layer: (Option<&Mesh2D>, &[MeshDraw2D<'_>]),
+    clear: wgpu::Color,
+    (width, height): (u32, u32),
+) {
+    record_batches(
+        encoder,
+        view,
+        pipeline,
+        camera,
+        layer,
+        wgpu::LoadOp::Clear(clear),
+        Some((width, height)),
     );
 }
 
@@ -195,9 +218,9 @@ pub fn draw_mesh_batches_over(
         view,
         pipeline,
         camera,
-        mesh,
-        draws,
+        (mesh, draws),
         wgpu::LoadOp::Load,
+        None,
     );
 }
 
@@ -206,9 +229,9 @@ fn record_batches(
     view: &wgpu::TextureView,
     pipeline: &SpritePipeline,
     camera: &wgpu::BindGroup,
-    mesh: Option<&Mesh2D>,
-    draws: &[MeshDraw2D<'_>],
+    (mesh, draws): (Option<&Mesh2D>, &[MeshDraw2D<'_>]),
     load: wgpu::LoadOp<wgpu::Color>,
+    within: Option<(u32, u32)>,
 ) {
     let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
         label: Some("mesh-batches-pass"),
@@ -234,6 +257,9 @@ fn record_batches(
         return;
     }
 
+    if let Some((width, height)) = within {
+        pass.set_scissor_rect(0, 0, width, height);
+    }
     let mut binder = Binder::new(pipeline, camera);
     for draw in draws {
         binder.bind(&mut pass, draw);

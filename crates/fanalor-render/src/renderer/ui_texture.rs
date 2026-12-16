@@ -12,10 +12,12 @@ use crate::texture::Filter;
 /// with the first draw.
 #[derive(Debug, Default)]
 pub(super) struct UiTexture {
-    /// The UI over nothing, premultiplied: the size of the last texture
-    /// drawn, remade when another size is drawn.
+    /// The UI over nothing, premultiplied: as wide and as tall as the
+    /// widest and tallest texture drawn yet, each drawn in its top-left
+    /// corner, so panels of many sizes in a frame do not remake it.
     scratch: Option<RenderTarget>,
-    /// Divides the alpha back out, into the texture.
+    /// Divides the alpha back out, into the texture, and gives the
+    /// uncovered pixels their covered neighbours' colour.
     straight: Option<Straight>,
 }
 
@@ -35,7 +37,10 @@ impl Renderer {
     ///
     /// Drawn first into a picture of its own, over nothing with the HUD's
     /// blending, which multiplies colour by alpha; a second pass divides
-    /// it back out into `output`. `output` must be in the renderer's
+    /// it back out into `output`, and gives each pixel nothing covers the
+    /// colour of the covered ones around it, alpha left 0 — so a
+    /// magnified texture's filtering blends an edge into its own colour,
+    /// not into black (no dark fringe). `output` must be in the renderer's
     /// format, as a render texture is. Submitted before it returns, so the
     /// next call may draw another texture with its own projection.
     pub fn render_ui_texture(&mut self, output: &RenderTarget, ui: Layer<'_>) {
@@ -43,7 +48,8 @@ impl Renderer {
         let size = (output.width(), output.height());
         let scratch = match &mut self.ui_texture.scratch {
             Some(scratch) => {
-                scratch.resize(&device, size.0, size.1);
+                let (width, height) = (scratch.width(), scratch.height());
+                scratch.resize(&device, width.max(size.0), height.max(size.1));
                 scratch
             }
             empty => empty.insert(RenderTarget::new(
@@ -62,22 +68,25 @@ impl Renderer {
                 .straight
                 .insert(Straight::new(&device, output.format())),
         };
+        // The scratch's own pixels, so `output`'s land 1:1 in its corner.
         self.ui_camera_binding.upload_matrix(
             self.ctx.queue(),
-            screen_projection(size.0 as f32, size.1 as f32),
+            screen_projection(scratch.width() as f32, scratch.height() as f32),
         );
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("ui-texture-encoder"),
         });
         let scope = self.gpu_timer.begin(&mut encoder, "ui texture");
-        pass::draw_mesh_batches(
+        // Nothing past `output`'s edges: the straight pass reads the
+        // pixels around each, and would take an overflow's colour.
+        pass::draw_mesh_batches_within(
             &mut encoder,
             scratch.view(),
             &self.flat_color,
             self.ui_camera_binding.bind_group(),
-            ui.mesh,
-            ui.draws,
+            (ui.mesh, ui.draws),
             wgpu::Color::TRANSPARENT,
+            size,
         );
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ui-texture-straight"),
