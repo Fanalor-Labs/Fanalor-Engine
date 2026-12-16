@@ -1,9 +1,10 @@
-//! A ragdoll's switch, root and how many bones it has, and the line saying
-//! why it would not fall (stage 177a). Its bones' rows and the Create
-//! ragdoll button are 177b's.
+//! A ragdoll's switch, root, start-speed cap and how many bones it has,
+//! and the line saying why it would not fall (stage 177a). Its bones' rows
+//! and the Create ragdoll button are 177b's.
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_ecs::{Entity, World};
+use fanalor_scene::hierarchy::MAX_DEPTH;
 use fanalor_scene::ragdoll3d::problem;
 use fanalor_scene::Ragdoll3D;
 
@@ -34,7 +35,19 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'s
         ui.end_row();
         ui.label("root")
             .on_hover_text("how many parents up from this entity the bones' paths start");
-        let response = ui.add(DragValue::new(&mut ragdoll.root).range(0..=64));
+        let response = ui.add(DragValue::new(&mut ragdoll.root).range(0..=MAX_DEPTH));
+        claim = claim.or(active(&response, EDIT));
+        ui.end_row();
+        ui.label("max start speed").on_hover_text(
+            "m/s: a joint moving faster than this at the switch was teleported, \
+             and the ragdoll starts at rest",
+        );
+        let response = ui.add(
+            DragValue::new(&mut ragdoll.max_start_speed)
+                .range(0.0..=f32::MAX)
+                .speed(0.5)
+                .suffix(" m/s"),
+        );
         claim = claim.or(active(&response, EDIT));
         ui.end_row();
         ui.label("bones");
