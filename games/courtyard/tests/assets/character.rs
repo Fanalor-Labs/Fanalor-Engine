@@ -1,8 +1,9 @@
 //! `models/character.gltf`: a small humanoid the player walks as — blocks
 //! bound rigidly to eleven joints, a foot under each shin for its leg's IK
-//! to reach with, a hand under each forearm, and three looping clips, `Idle`, `Walk` and `Run` — and
-//! its import settings, which loop them and put a footfall event where
-//! each foot comes down in `Walk` and `Run` (`footfalls.rs`).
+//! to reach with, a hand under each forearm, and three looping clips,
+//! `Idle`, `Walk` and `Run` — and its import settings, which loop them and
+//! put a footfall event where each foot comes down in `Walk` and `Run`
+//! (`footfalls.rs`).
 //! Made here with `fanalor-testkit`'s `GltfBuilder`, so CC0 by
 //! construction.
 
