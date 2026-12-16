@@ -23,6 +23,7 @@ mod lights3d;
 mod physics;
 mod physics3d;
 mod prefab;
+mod ragdoll3d;
 mod replication3d;
 mod scene;
 mod shadows3d;
@@ -110,6 +111,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(prefab::benches());
     benches.extend(keyframes::benches());
     benches.extend(ik3d::benches());
+    benches.extend(ragdoll3d::benches());
     benches.extend(interest::benches());
     benches.extend(replication3d::benches());
     benches.extend(lag::benches());
