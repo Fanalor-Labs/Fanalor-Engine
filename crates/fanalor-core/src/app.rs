@@ -18,6 +18,7 @@ mod gpu_particles;
 mod handler;
 pub mod headless;
 mod hud_screen;
+mod ik3d;
 mod input_map;
 mod loading;
 #[cfg(not(target_arch = "wasm32"))]
@@ -165,7 +166,10 @@ pub struct App {
     update: Option<TickFn>,
     /// The game's fixed tick, run before each physics step.
     fixed_update: Option<TickFn>,
-    /// The game's own code, run after the hooks above in both turns: one
+    /// The game's late tick, run after the frame's pose blend and before 3D
+    /// IK and the camera rigs.
+    late_update: Option<TickFn>,
+    /// The game's own code, run after the hooks above in each turn: one
     /// handed to `with_game`, or the one an editor's Play put in.
     game: Option<crate::game::Running>,
     /// Collision events and broken joints the per-frame tick has not been
@@ -299,6 +303,9 @@ pub struct App {
     /// What the frame's clips fired, for the next tick; see
     /// `app/clip_events.rs`.
     clip_events: clip_events::ClipEvents,
+    /// What the last frame's 3D IK wrote, to put back, and the problems it
+    /// has said; see `app/ik3d.rs`.
+    ik3d: fanalor_scene::ik3d::Ik3D,
     /// Entities a tick spawned whose asset handles the loop has not resolved
     /// yet. Emptied right after every tick.
     spawned: Vec<Entity>,

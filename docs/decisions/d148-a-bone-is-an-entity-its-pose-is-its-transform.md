@@ -3,7 +3,8 @@
 Stage 102. `fanalor_scene::skeleton`: **`Skeleton2D`** marks a root;
 **`Bone2D { length, rest }`** goes on an entity in the hierarchy whose own
 `Transform` *is* the bone's pose relative to its parent bone, pointing along
-its +x; **`TwoBoneIk { target, flip, enabled }`** bends a limb. Godot's
+its +x; **`TwoBoneIk { target, flip, enabled }`** bends a limb (renamed
+`TwoBoneIk2D` in 0.6 when its 3D twin landed, stage 176). Godot's
 `Skeleton2D`/`Bone2D` nodes and Unity's 2D Animation (bones are
 `Transform`s) have this shape, and it is what made the rest free:
 

@@ -1,7 +1,7 @@
 // Dodge's arena: the player, the rockfall's settings, the timer text and
 // a frame so the box the player cannot leave is visible.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe700-0000-7000-8000-000000000001",

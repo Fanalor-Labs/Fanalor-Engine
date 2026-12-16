@@ -62,7 +62,7 @@ pub fn show(world: &mut World, player: Entity, velocity: Vec2, delta: f32) {
 }
 
 /// The child of `player` named [`MODEL`].
-fn model_of(world: &World, player: Entity) -> Option<Entity> {
+pub(crate) fn model_of(world: &World, player: Entity) -> Option<Entity> {
     children_of(world, player).into_iter().find(|&child| {
         world
             .get::<Name>(child)

@@ -22,6 +22,7 @@ mod directional_light3d;
 mod environment3d;
 mod game_components;
 mod global_light;
+mod ik3d;
 mod interpolated_pose;
 mod joint;
 mod joint3d;

@@ -1,8 +1,10 @@
-//! Files written before format version 2 still load, into what their
-//! version 2 twins load into: `tests/fixtures/v1` is 0.4's spelling — a
+//! Files written before the current format version still load, into what
+//! their current twins load into: `tests/fixtures/v1` is 0.4's spelling — a
 //! scene with every renamed component, instances overriding them, a
-//! variant, a clip with the old property names — and `tests/fixtures/v2`
-//! is what `cargo xtask migrate` (and an editor save) writes from it.
+//! variant, a clip with the old property names — `tests/fixtures/v2` is
+//! 0.5's (version 2, and a limb under 2D IK's 0.5 name, `TwoBoneIk`), and
+//! `tests/fixtures/v3` is what `cargo xtask migrate` (and an editor save)
+//! writes from either.
 
 use std::path::{Path, PathBuf};
 
@@ -12,7 +14,7 @@ use fanalor_scene::format::{self, to_scene_file, to_text, SceneError, SceneFile,
 use fanalor_scene::prefab::{sync_all, Prefabs};
 use fanalor_scene::{
     AnimationClip, Camera2D, Collider2D, ComponentRegistry, PrefabPart, RigidBody2D, SceneId,
-    Sprite2D, Transform2D, UnknownComponents,
+    Sprite2D, Transform2D, TwoBoneIk2D, UnknownComponents,
 };
 
 fn fixtures(version: &str) -> PathBuf {
@@ -60,14 +62,31 @@ const SCENES: [&str; 3] = [
     "prefabs/thing_variant.prefab.ron",
 ];
 
+/// The current fixtures: what a save writes.
+const CURRENT: &str = "v3";
+
 #[test]
-fn a_version_one_file_loads_into_the_world_its_twin_does() {
+fn a_version_one_or_two_file_loads_into_the_world_its_twin_does() {
     for path in SCENES {
-        let old = loaded("v1", path);
-        let new = loaded("v2", path);
-        assert_eq!(saved(&old), saved(&new), "{path}");
-        assert_eq!(saved(&old).version, VERSION);
+        let new = loaded(CURRENT, path);
+        for old in ["v1", "v2"] {
+            let old = loaded(old, path);
+            assert_eq!(saved(&old), saved(&new), "{path}");
+            assert_eq!(saved(&old).version, VERSION);
+        }
     }
+}
+
+#[test]
+fn a_version_two_limb_s_ik_arrives_as_the_2d_one() {
+    let world = loaded("v2", "limb.ron");
+    let limbs: Vec<&TwoBoneIk2D> = world.query::<TwoBoneIk2D>().map(|(_, ik)| ik).collect();
+    assert_eq!(limbs.len(), 1);
+    assert_eq!((limbs[0].target.as_str(), limbs[0].flip), ("goal", true));
+    assert_eq!(world.query::<UnknownComponents>().count(), 0);
+    let text = to_text(&saved(&world)).expect("writes");
+    let twin = read_lf(fixtures(CURRENT).join("limb.ron")).expect("the twin");
+    assert_eq!(body(&text), body(&twin));
 }
 
 #[test]
@@ -105,11 +124,13 @@ fn overrides_name_the_renamed_components() {
 }
 
 #[test]
-fn a_save_of_a_version_one_file_is_its_twin_byte_for_byte() {
+fn a_save_of_a_version_one_or_two_file_is_its_twin_byte_for_byte() {
     for path in SCENES {
-        let text = to_text(&saved(&loaded("v1", path))).expect("writes");
-        let twin = read_lf(fixtures("v2").join(path)).expect("the twin");
-        assert_eq!(body(&text), body(&twin), "{path}");
+        let twin = read_lf(fixtures(CURRENT).join(path)).expect("the twin");
+        for old in ["v1", "v2"] {
+            let text = to_text(&saved(&loaded(old, path))).expect("writes");
+            assert_eq!(body(&text), body(&twin), "{old}/{path}");
+        }
     }
 }
 
@@ -132,6 +153,7 @@ fn instances_sync_with_old_prefabs_as_with_new_ones() {
     };
     let old = synced("v1");
     assert_eq!(old, synced("v2"));
+    assert_eq!(old, synced(CURRENT));
     // The instance overriding its sprite kept it; the one that did not has
     // the variant's.
     let sprite = |id: &str| {
@@ -176,21 +198,22 @@ fn an_old_clip_reads_as_its_twin() {
     };
     let old = read("v1");
     assert_eq!(old, read("v2"));
+    assert_eq!(old, read(CURRENT));
     assert_eq!(old.tracks.len(), 7, "no track lost");
     let text = fanalor_scene::ron_store::to_text(&old).expect("writes");
-    let twin = read_lf(fixtures("v2").join("animations/thing.anim.ron")).expect("the twin");
+    let twin = read_lf(fixtures(CURRENT).join("animations/thing.anim.ron")).expect("the twin");
     assert_eq!(body(&text), body(&twin));
 }
 
 #[test]
 fn a_newer_version_is_refused() {
-    let text = read_lf(fixtures("v2").join("scene.ron")).expect("the twin");
-    let v3 = text.replacen("version: 2", "version: 3", 1);
+    let text = read_lf(fixtures(CURRENT).join("scene.ron")).expect("the twin");
+    let v4 = text.replacen("version: 3", "version: 4", 1);
     assert!(matches!(
-        format::parse(&v3),
+        format::parse(&v4),
         Err(SceneError::UnsupportedVersion {
-            found: 3,
-            supported: 2
+            found: 4,
+            supported: 3
         })
     ));
 }

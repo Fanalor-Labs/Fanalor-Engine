@@ -1,6 +1,6 @@
 // The platformer's pause menu: Escape or Start opens it over the level.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "01a2b100-0000-7000-8000-000000000001",

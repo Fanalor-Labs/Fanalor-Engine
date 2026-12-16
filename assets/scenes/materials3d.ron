@@ -5,7 +5,7 @@
 // crates/fanalor-core/tests/materials3d.rs and
 // crates/fanalor-player/web/test/materials3d.mjs draw.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe300-0137-7000-8000-000000000001",

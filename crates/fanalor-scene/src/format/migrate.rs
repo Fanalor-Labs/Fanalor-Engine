@@ -4,7 +4,7 @@
 //! from an older release is renamed in memory and then read as if it were
 //! new, and nothing on disk changes until it is saved (or `cargo xtask
 //! migrate` rewrites it). docs/decisions/3d-overview.md,
-//! "The migration: format version 2".
+//! "The migration: format versions 2 and 3".
 //!
 //! A rename reaches every place a component's name is written: the record
 //! keys, and the values that hold component names — a prefab part's
@@ -27,16 +27,19 @@ pub const OLDEST: u32 = 1;
 /// Data, so the next rename is one more pair, and the strings are history —
 /// the names as each version spelled them, not the current `NAME` consts,
 /// which a later rename moves on.
-pub const RENAMES: &[(u32, &[(&str, &str)])] = &[(
-    1,
-    &[
-        ("Transform", "Transform2D"),
-        ("Camera", "Camera2D"),
-        ("Sprite", "Sprite2D"),
-        ("RigidBody", "RigidBody2D"),
-        ("Collider", "Collider2D"),
-    ],
-)];
+pub const RENAMES: &[(u32, &[(&str, &str)])] = &[
+    (
+        1,
+        &[
+            ("Transform", "Transform2D"),
+            ("Camera", "Camera2D"),
+            ("Sprite", "Sprite2D"),
+            ("RigidBody", "RigidBody2D"),
+            ("Collider", "Collider2D"),
+        ],
+    ),
+    (2, &[("TwoBoneIk", "TwoBoneIk2D")]),
+];
 
 /// The renames from `version` to the next, or `None` past the table.
 fn renames_from(version: u32) -> Option<Renames> {

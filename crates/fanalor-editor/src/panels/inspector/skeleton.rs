@@ -2,9 +2,9 @@
 
 use fanalor_core::egui::{DragValue, RichText, TextEdit, Ui};
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::skeleton::ik::{problem, IkProblem};
+use fanalor_scene::skeleton::ik::{problem, IkProblem2D};
 use fanalor_scene::skeleton::{bones_of, reset_to_rest};
-use fanalor_scene::{Bone2D, Skeleton2D, Transform2D, TwoBoneIk};
+use fanalor_scene::{Bone2D, Skeleton2D, Transform2D, TwoBoneIk2D};
 
 use super::active;
 
@@ -72,7 +72,7 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Asked {
                 .clicked();
         });
     }
-    if let Some(ik) = world.get_mut::<TwoBoneIk>(entity) {
+    if let Some(ik) = world.get_mut::<TwoBoneIk2D>(entity) {
         ui.separator();
         ui.label(RichText::new("Two-bone IK").strong())
             .on_hover_text("bends this bone and its parent so this one's tip reaches the target");
@@ -91,10 +91,10 @@ pub(super) fn show(ui: &mut Ui, world: &mut World, entity: Entity) -> Asked {
         });
         if let Some(problem) = problem(world, entity) {
             let why = match problem {
-                IkProblem::NotABone => "this entity is not a bone",
-                IkProblem::NoUpperBone => "its parent is not a bone",
-                IkProblem::NoSkeleton => "it is under no skeleton",
-                IkProblem::NoTarget => "no entity has that path under the skeleton",
+                IkProblem2D::NotABone => "this entity is not a bone",
+                IkProblem2D::NoUpperBone => "its parent is not a bone",
+                IkProblem2D::NoSkeleton => "it is under no skeleton",
+                IkProblem2D::NoTarget => "no entity has that path under the skeleton",
             };
             ui.label(RichText::new(format!("not solving: {why}")).weak());
         }
