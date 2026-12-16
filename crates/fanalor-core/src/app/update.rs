@@ -93,6 +93,11 @@ impl App {
         // Before anything else looks at what the tick made: a spawned sprite
         // is drawn, and a spawned source started, with its handles in place.
         self.resolve_spawned();
+        // After the tick, which may have switched a ragdoll on or off, and
+        // before the clips and the steps: its parts start where the last
+        // frame drew its joints and fall in this frame's steps
+        // (`app/ragdolls.rs`).
+        self.update_ragdolls(delta);
         // Before the clips pose the joints again: last frame's IK undone
         // where nothing has set the joints since (`app/ik3d.rs`).
         self.put_back_ik_3d();
@@ -124,9 +129,9 @@ impl App {
         // ticks moved, between the last two of them. A spawn has no tick
         // behind it yet and is drawn where it is.
         self.blend_poses();
-        // Stage 177a's ragdoll drive goes here: after the blend, before the
-        // game's late turn and IK, which skips a ragdolled joint.
-        //
+        // After the blend, before the game's late turn and IK, which skips a
+        // ragdolled joint: each is drawn where its part is drawn.
+        self.drive_ragdolls();
         // After the blend: the game reads the pose as it is drawn and places
         // its IK targets from it, then 3D IK reaches them — a target a body
         // carries is reached where the body is drawn this frame.

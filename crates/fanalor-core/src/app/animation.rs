@@ -12,7 +12,8 @@ impl App {
     /// the frame's delta — the players second, so a clip that keys a frame
     /// wins over a flipbook on the same sprite. The events the clips cross
     /// are kept for the next tick, and their sounds played
-    /// (`app/clip_events.rs`).
+    /// (`app/clip_events.rs`) — but not those of an active ragdoll's owner
+    /// (stage 177a).
     ///
     /// Per *frame*, not per fixed step: what is drawn is not what is
     /// simulated, and a clip on the physics clock would show two frames at
@@ -37,6 +38,8 @@ impl App {
         let machines = machine_store(&mut self.state_machines, &self.asset_root);
         animator::evaluate(&mut self.world, machines, clips);
         keyframes::advance_firing(&mut self.world, clips, delta, &mut self.clip_events.fired);
+        // A body falling as a ragdoll says nothing its clips cross.
+        fanalor_scene::ragdoll3d::held::quiet(&self.world, &mut self.clip_events.fired);
         self.play_clip_sounds();
         // After the clips: a clip poses a limb, and IK has the last word on
         // the bones it bends.

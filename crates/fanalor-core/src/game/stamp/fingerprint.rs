@@ -60,6 +60,9 @@ pub(super) fn fingerprint() -> u64 {
     // weight each frame, in its `late_update`.
     component::<fanalor_scene::TwoBoneIk3D>(&mut hasher);
     component::<fanalor_scene::LookAt3D>(&mut hasher);
+    // Ragdolls (stage 177a): a game switches one on and reads its parts.
+    component::<fanalor_scene::Ragdoll3D>(&mut hasher);
+    component::<fanalor_scene::RagdollPart3D>(&mut hasher);
     component::<fanalor_scene::Name>(&mut hasher);
     component::<fanalor_scene::Text>(&mut hasher);
     component::<fanalor_scene::AudioSource>(&mut hasher);
