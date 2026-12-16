@@ -11,6 +11,7 @@ use super::release::release;
 use super::spawn::{drawn_pose, joints, spawn_moving, Earlier};
 use super::{Ragdoll3D, RagdollPart3D, RagdollProblem3D};
 use crate::ik3d::turn::path_root;
+use crate::ik3d::Ik3D;
 use crate::name::Name;
 use crate::transform3d::Transform3D;
 
@@ -46,22 +47,34 @@ impl Ragdolls3D {
     }
 
     /// The frame's turn, after the game's tick and before the clips and the
-    /// steps; `delta` is the frame's.
+    /// steps; `delta` is the frame's, `ik` what last turned the joints.
     ///
     /// Every part whose owner is despawned, lost its [`Ragdoll3D`] or is
-    /// not `active` goes ([`release`]). Every active ragdoll with no parts
-    /// spawns them where its joints are drawn, each moving as its joint
-    /// moved between the last frame's turn and this one's — at rest when
-    /// the ragdoll was not seen animated last frame. Every other one has
-    /// its joints' drawn poses kept for that. One that cannot spawn says
-    /// why once, until it can.
-    pub fn update(&mut self, world: &mut World, delta: f32) {
+    /// not `active` goes ([`release`]) — and every part of a ragdoll one of
+    /// whose joints was despawned (a game cutting off a limb, a reload
+    /// dropping a node): a chain with a link gone is no body, and the
+    /// ragdoll spawns whole again from the joints its paths still find,
+    /// saying once why it cannot while one is missing. Every active ragdoll
+    /// with no parts spawns them where its joints are drawn, each moving as
+    /// its joint moved between the last frame's turn and this one's — at
+    /// rest when the ragdoll was not seen animated last frame, or moved
+    /// faster than its `max_start_speed`. Every other one has its joints'
+    /// drawn poses kept for that. An active one that cannot spawn says why
+    /// once, until it can; an inactive one is not asked to fall, and says
+    /// nothing.
+    pub fn update(&mut self, world: &mut World, delta: f32, ik: &Ik3D) {
         let has_parts = world.component_count::<RagdollPart3D>() > 0;
         if has_parts {
+            let broken: HashSet<Entity> = world
+                .query::<RagdollPart3D>()
+                .filter(|(_, part)| !world.is_alive(part.joint))
+                .map(|(_, part)| part.owner)
+                .collect();
             release(world, |world, owner| {
-                !world
-                    .get::<Ragdoll3D>(owner)
-                    .is_some_and(|ragdoll| ragdoll.active)
+                broken.contains(&owner)
+                    || !world
+                        .get::<Ragdoll3D>(owner)
+                        .is_some_and(|ragdoll| ragdoll.active)
             });
         }
         let ragdolls: Vec<(Entity, bool)> = world
@@ -90,11 +103,12 @@ impl Ragdolls3D {
                     poses: &seen.poses,
                     seconds: seen.seconds,
                 });
-                if let Err(problem) = spawn_moving(world, owner, earlier) {
+                if let Err(problem) = spawn_moving(world, owner, earlier, Some(ik)) {
                     problems.push((owner, problem));
                 }
-            } else if let Err(problem) = self.see(world, owner, delta) {
-                problems.push((owner, problem));
+            } else {
+                // Not asked to fall: a problem is the inspector's to show.
+                let _ = self.see(world, owner, delta);
             }
         }
         self.say(world, problems);
@@ -135,6 +149,12 @@ impl Ragdolls3D {
             .extend(seen.joints.iter().map(|&joint| drawn_pose(world, joint)));
         seen.seconds = delta;
         Ok(())
+    }
+
+    /// The problems logged and lasting, for the tests to count.
+    #[cfg(test)]
+    pub(super) fn said(&self) -> Vec<(Entity, RagdollProblem3D)> {
+        self.said.iter().copied().collect()
     }
 
     /// Logs each problem the first frame it is found, and forgets those

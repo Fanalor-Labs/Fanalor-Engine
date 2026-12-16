@@ -61,6 +61,17 @@ impl Ik3D {
         }
     }
 
+    /// `joint`'s rotation before the last [`apply`](Self::apply) turned it,
+    /// if it did and the rotation is still as it wrote it (`now`): what
+    /// [`put_back`](Self::put_back) would give it back. A ragdoll keeps it
+    /// as the joint's own, so switching off does not put back a bend.
+    pub fn unturned(&self, joint: Entity, now: Quat) -> Option<Quat> {
+        self.written
+            .iter()
+            .find(|written| written.joint == joint && written.after == now)
+            .map(|written| written.before)
+    }
+
     /// Solves every enabled [`TwoBoneIk3D`] and [`LookAt3D`] in `world`,
     /// shallowest first so a joint is turned after the joints above it, and
     /// remembers what it wrote. One that cannot solve is left as it is,

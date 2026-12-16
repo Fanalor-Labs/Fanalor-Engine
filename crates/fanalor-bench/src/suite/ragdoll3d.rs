@@ -9,6 +9,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_physics3d::PhysicsWorld3D;
 use fanalor_render::glam::Vec3;
 use fanalor_scene::hierarchy::{drawn_matrix_3d, resolve_parents, set_parent};
+use fanalor_scene::ik3d::Ik3D;
 use fanalor_scene::joint::AngleLimit;
 use fanalor_scene::ragdoll3d::{drive, Ragdolls3D};
 use fanalor_scene::{
@@ -64,7 +65,7 @@ fn frame(
     ragdolls: &mut Ragdolls3D,
     meshes: &Meshes,
 ) {
-    ragdolls.update(world, STEP);
+    ragdolls.update(world, STEP, &Ik3D::new());
     physics.step_once(world, meshes, GRAVITY, STEP);
     drive(world);
 }

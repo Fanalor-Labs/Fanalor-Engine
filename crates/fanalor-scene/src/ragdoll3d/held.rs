@@ -5,8 +5,9 @@ use std::collections::HashSet;
 
 use fanalor_ecs::{Entity, World};
 
-use super::RagdollPart3D;
+use super::{Ragdoll3D, RagdollPart3D};
 use crate::hierarchy::{parent_of, MAX_DEPTH};
+use crate::ik3d::turn::path_root;
 use crate::keyframes::FiredEvents;
 
 /// Every joint a ragdoll part drives now.
@@ -40,14 +41,29 @@ pub fn is_held(world: &World, owners: &HashSet<Entity>, entity: Entity) -> bool 
     false
 }
 
+/// Where each active ragdoll's bones' paths start — its owner, or the
+/// ancestor `root` parents up: the model whose players pose its joints.
+pub fn active_roots(world: &World) -> HashSet<Entity> {
+    active_owners(world)
+        .into_iter()
+        .map(|owner| {
+            world
+                .get::<Ragdoll3D>(owner)
+                .and_then(|ragdoll| path_root(world, owner, ragdoll.root))
+                .unwrap_or(owner)
+        })
+        .collect()
+}
+
 /// Takes out of `fired` every event, and its sound, of a player on an
-/// active ragdoll's owner or under it: a body falling does not say its
-/// footsteps (175's events, muted while the clips still run beneath).
+/// active ragdoll's root ([`active_roots`]) or under it: a body falling
+/// does not say its footsteps (175's events, muted while the clips still
+/// run beneath).
 pub fn quiet(world: &World, fired: &mut FiredEvents) {
     if fired.is_empty() || world.component_count::<RagdollPart3D>() == 0 {
         return;
     }
-    let owners = active_owners(world);
+    let owners = active_roots(world);
     fired
         .events
         .retain(|event| !is_held(world, &owners, event.player));

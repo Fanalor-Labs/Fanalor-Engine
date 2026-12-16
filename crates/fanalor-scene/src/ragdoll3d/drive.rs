@@ -12,7 +12,10 @@ use crate::transform3d::Transform3D;
 /// parents before children, so a joint is placed under its parent as that
 /// was just placed. A joint between two bones, with no part of its own,
 /// keeps its local pose and follows its parent. A part whose owner or joint
-/// is gone drives nothing; the frame's turn releases it.
+/// is gone drives nothing; the next frame's turn releases it (and, for a
+/// joint gone, the rest of its ragdoll: [`Ragdolls3D::update`]).
+///
+/// [`Ragdolls3D::update`]: super::Ragdolls3D::update
 pub fn drive(world: &mut World) {
     if world.component_count::<RagdollPart3D>() == 0 {
         return;

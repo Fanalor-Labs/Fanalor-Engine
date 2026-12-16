@@ -7,11 +7,12 @@ use std::collections::HashMap;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 
-use super::{Ragdoll3D, RagdollPart3D, RagdollProblem3D};
+use super::{Ragdoll3D, RagdollBone3D, RagdollPart3D, RagdollProblem3D};
 use crate::body3d::RigidBody3D;
 use crate::collider3d::Collider3D;
 use crate::hierarchy::{depth, drawn_matrix_3d, parent_of, MAX_DEPTH};
 use crate::ik3d::turn::path_root;
+use crate::ik3d::Ik3D;
 use crate::joint3d::Joint3D;
 use crate::keyframes::target::resolve;
 use crate::name::Name;
@@ -62,15 +63,19 @@ pub(crate) fn drawn_pose(world: &World, joint: Entity) -> Transform3D {
 /// ([`Ragdolls3D`](super::Ragdolls3D)) spawns a ragdoll moving as its
 /// joints were.
 pub fn spawn(world: &mut World, owner: Entity) -> Result<Vec<Entity>, RagdollProblem3D> {
-    spawn_moving(world, owner, None)
+    spawn_moving(world, owner, None, None)
 }
 
 /// [`spawn`], each part moving as its joint moved since `earlier` — at
-/// rest without it, or when `earlier` names other joints.
+/// rest without it, when `earlier` names other joints, or when a joint
+/// moved faster than the ragdoll's `max_start_speed` (a teleport). Each
+/// joint's own local transform, put back on release, is kept as it was
+/// before `ik` last turned it.
 pub(crate) fn spawn_moving(
     world: &mut World,
     owner: Entity,
     earlier: Option<Earlier<'_>>,
+    ik: Option<&Ik3D>,
 ) -> Result<Vec<Entity>, RagdollProblem3D> {
     let Some(ragdoll) = world.get::<Ragdoll3D>(owner).cloned() else {
         return Ok(Vec::new());
@@ -82,6 +87,7 @@ pub(crate) fn spawn_moving(
             && e.seconds > 0.0
             && e.seconds.is_finite()
     });
+    let earlier = earlier.filter(|e| !teleported(world, &ragdoll, &joints, e));
     // Parents first, so a child's link can name its parent's part; ties in
     // the bones' order.
     let mut order: Vec<usize> = (0..joints.len()).collect();
@@ -93,15 +99,10 @@ pub(crate) fn spawn_moving(
         let spec = &ragdoll.bones[bone];
         let joint = joints[bone];
         let now = drawn_pose(world, joint);
-        let place = |pose: &Transform3D| Transform3D {
-            translation: pose.matrix().transform_point3(spec.offset),
-            rotation: (pose.rotation * spec.rotation).normalize(),
-            scale: pose.scale,
-        };
-        let at = place(&now);
+        let at = placed(&now, spec);
         let mut body = RigidBody3D::new_dynamic(spec.mass);
         if let Some(earlier) = &earlier {
-            let then = place(&earlier.poses[bone]);
+            let then = placed(&earlier.poses[bone], spec);
             body.velocity = (at.translation - then.translation) / earlier.seconds;
             body.angular_velocity = turn_rate(then.rotation, at.rotation, earlier.seconds);
         }
@@ -116,10 +117,13 @@ pub(crate) fn spawn_moving(
         world.insert(part, body);
         world.insert(part, Collider3D::new(spec.shape.clone()));
         world.insert(part, ragdoll.layers);
-        let local = world
+        let mut local = world
             .get::<Transform3D>(joint)
             .copied()
             .expect("joints() found a Transform3D on it");
+        if let Some(before) = ik.and_then(|ik| ik.unturned(joint, local.rotation)) {
+            local.rotation = before;
+        }
         world.insert(
             part,
             RagdollPart3D {
@@ -151,6 +155,32 @@ pub(crate) fn spawn_moving(
         spawned.push(part);
     }
     Ok(spawned)
+}
+
+/// Where a bone's part is for its joint drawn at `pose`.
+fn placed(pose: &Transform3D, spec: &RagdollBone3D) -> Transform3D {
+    Transform3D {
+        translation: pose.matrix().transform_point3(spec.offset),
+        rotation: (pose.rotation * spec.rotation).normalize(),
+        scale: pose.scale,
+    }
+}
+
+/// Whether a part would start faster than `ragdoll.max_start_speed`: its
+/// joint moved by a teleport, not a run.
+fn teleported(
+    world: &World,
+    ragdoll: &Ragdoll3D,
+    joints: &[Entity],
+    earlier: &Earlier<'_>,
+) -> bool {
+    joints.iter().enumerate().any(|(bone, &joint)| {
+        let spec = &ragdoll.bones[bone];
+        let now = placed(&drawn_pose(world, joint), spec).translation;
+        let then = placed(&earlier.poses[bone], spec).translation;
+        let speed = now.distance(then) / earlier.seconds;
+        speed.is_nan() || speed > ragdoll.max_start_speed
+    })
 }
 
 /// The bone whose joint is the nearest above `joint`, by its place in the

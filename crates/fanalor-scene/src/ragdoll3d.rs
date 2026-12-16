@@ -55,7 +55,7 @@ pub use spawn::spawn;
 
 /// The bodies a model falls as: one per bone, each driving its joint while
 /// `active`.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Ragdoll3D {
     /// One per joint that gets a body, parents before or after children —
@@ -71,6 +71,25 @@ pub struct Ragdoll3D {
     pub root: u32,
     /// The layers every part is on and looks at.
     pub layers: CollisionLayers,
+    /// The fastest, in metres a second, a part may start: a joint that
+    /// moved faster than this between the last two frames was moved by a
+    /// teleport, not a run, and the whole ragdoll starts at rest instead.
+    pub max_start_speed: f32,
+}
+
+impl Default for Ragdoll3D {
+    /// No bones, off, its paths from this entity, on every layer; a
+    /// joint moving 50 m/s or faster at the switch read as a teleport —
+    /// past any run or fall a game keeps a character in.
+    fn default() -> Self {
+        Self {
+            bones: Vec::new(),
+            active: false,
+            root: 0,
+            layers: CollisionLayers::default(),
+            max_start_speed: 50.0,
+        }
+    }
 }
 
 impl Ragdoll3D {

@@ -117,22 +117,31 @@ fn the_owners_players_fire_nothing_while_it_falls() {
 }
 
 /// The guide's example (`docs/guide/14-models.md`, "Falling as a
-/// ragdoll"), as a scene file writes a component's value.
-const GUIDE: &str = r#"(
-    bones: [
-        (joint: "Import/Hips", shape: Box(half_extents: (0.15, 0.08, 0.1)), mass: 12.0),
-        (joint: "Import/Hips/ThighL", shape: Capsule(half_height: 0.21, radius: 0.07),
-         offset: (0.0, -0.21, 0.0), mass: 8.0,
-         link: Ball(axis: (0.0, -1.0, 0.0), cone_limit: Some(1.05), twist_limit: None)),
-        (joint: "Import/Hips/ThighL/ShinL", shape: Capsule(half_height: 0.24, radius: 0.06),
-         offset: (0.0, -0.24, 0.0), mass: 4.0,
-         link: Hinge(axis: (1.0, 0.0, 0.0), limit: Some((lower: 0.0, upper: 2.4)))),
-    ],
-)"#;
+/// ragdoll"), read from the guide itself so the two cannot drift: the
+/// value of its `"Ragdoll3D"` key, as a scene file writes a component.
+fn guide_example() -> String {
+    let guide =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/guide/14-models.md");
+    let text = std::fs::read_to_string(&guide).expect("the guide is in the repository");
+    let section = text
+        .split("## Falling as a ragdoll")
+        .nth(1)
+        .expect("the guide has the section");
+    let block = section
+        .split("```ron\n")
+        .nth(1)
+        .and_then(|rest| rest.split("```").next())
+        .expect("the section has a RON block");
+    let value = block
+        .trim()
+        .strip_prefix("\"Ragdoll3D\":")
+        .expect("the block is the component's entry");
+    value.trim().trim_end_matches(',').to_owned()
+}
 
 #[test]
 fn a_ragdoll_is_saved_and_read_back_and_the_guide_s_reads() {
-    let guide: Ragdoll3D = ron::from_str(GUIDE).expect("the guide's example reads");
+    let guide: Ragdoll3D = ron::from_str(&guide_example()).expect("the guide's example reads");
     assert_eq!(guide.bones.len(), 3);
     assert!(!guide.active, "off unless written");
     assert_eq!(
@@ -153,4 +162,49 @@ fn a_ragdoll_is_saved_and_read_back_and_the_guide_s_reads() {
     crate::format::from_scene_file(&file, &registry, &mut read).expect("loads");
     let found: Vec<&Ragdoll3D> = read.query::<Ragdoll3D>().map(|(_, r)| r).collect();
     assert_eq!(found, vec![&written]);
+}
+
+#[test]
+fn a_link_written_by_hand_reads_with_only_its_limits() {
+    let ball: RagdollLink3D = ron::from_str("Ball(cone_limit: Some(1.0))").expect("reads");
+    assert_eq!(
+        ball,
+        RagdollLink3D::Ball {
+            axis: Vec3::NEG_Y,
+            cone_limit: Some(1.0),
+            twist_limit: None,
+        }
+    );
+    let hinge: RagdollLink3D = ron::from_str("Hinge()").expect("reads");
+    assert_eq!(
+        hinge,
+        RagdollLink3D::Hinge {
+            axis: Vec3::X,
+            limit: None,
+        }
+    );
+}
+
+#[test]
+fn a_ragdoll_rooted_above_its_entity_quiets_the_models_players() {
+    // The ragdoll on `Hips`, its paths from `Figure` one up, the clip
+    // player on `Figure`: the player that poses the falling joints.
+    let mut f = figure();
+    let mut on = ragdoll();
+    on.root = 1;
+    f.world.insert(f.hips, on);
+    spawn(&mut f.world, f.hips).expect("spawns");
+    let elsewhere = spawn_joint(&mut f.world, "Elsewhere", None, Vec3::ZERO);
+    let event = |player| ClipEventFired {
+        player,
+        clip: AssetPath::new("walk.anim.ron").expect("valid"),
+        name: "step".to_owned(),
+        arg: String::new(),
+        weight: 1.0,
+    };
+    let mut fired = FiredEvents::default();
+    fired.events.push(event(f.owner));
+    fired.events.push(event(elsewhere));
+    crate::ragdoll3d::held::quiet(&f.world, &mut fired);
+    assert_eq!(fired.events, vec![event(elsewhere)]);
 }

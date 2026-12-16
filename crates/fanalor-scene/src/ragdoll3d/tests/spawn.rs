@@ -145,7 +145,7 @@ fn a_part_starts_moving_as_its_joint_moved_over_the_last_frame() {
     f.world.insert(f.owner, ragdoll());
     let mut ragdolls = Ragdolls3D::new();
     let delta = 1.0 / 60.0;
-    ragdolls.update(&mut f.world, delta);
+    ragdolls.update(&mut f.world, delta, &crate::ik3d::Ik3D::new());
     // A frame on: the figure 5 cm along x, the shin 0.6 rad round x.
     f.world
         .get_mut::<Transform3D>(f.owner)
@@ -157,7 +157,7 @@ fn a_part_starts_moving_as_its_joint_moved_over_the_last_frame() {
         .expect("a transform")
         .rotation = Quat::from_rotation_x(0.6 * delta);
     f.world.get_mut::<Ragdoll3D>(f.owner).expect("it").active = true;
-    ragdolls.update(&mut f.world, delta);
+    ragdolls.update(&mut f.world, delta, &crate::ik3d::Ik3D::new());
 
     let velocity = |joint| {
         let part = part_of(&f.world, joint);
@@ -188,7 +188,7 @@ fn a_ragdoll_switched_on_with_no_frame_before_starts_at_rest() {
     let mut on = ragdoll();
     on.active = true;
     f.world.insert(f.owner, on);
-    Ragdolls3D::new().update(&mut f.world, 1.0 / 60.0);
+    Ragdolls3D::new().update(&mut f.world, 1.0 / 60.0, &crate::ik3d::Ik3D::new());
 
     assert_eq!(parts(&f.world).len(), 4);
     for (entity, _) in parts(&f.world) {
@@ -198,4 +198,80 @@ fn a_ragdoll_switched_on_with_no_frame_before_starts_at_rest() {
             (Vec3::ZERO, Vec3::ZERO)
         );
     }
+}
+
+#[test]
+fn a_ragdoll_whose_joints_jumped_faster_than_its_cap_starts_at_rest() {
+    let delta = 1.0 / 60.0;
+    // The figure moved 2 m in a frame (120 m/s): a teleport under the
+    // default cap of 50 m/s, a run under one of 200.
+    let start_after_a_jump = |cap: f32| {
+        let mut f = figure();
+        let mut on = ragdoll();
+        on.max_start_speed = cap;
+        f.world.insert(f.owner, on);
+        let mut ragdolls = Ragdolls3D::new();
+        ragdolls.update(&mut f.world, delta, &crate::ik3d::Ik3D::new());
+        f.world
+            .get_mut::<Transform3D>(f.owner)
+            .expect("a transform")
+            .translation
+            .x += 2.0;
+        f.world.get_mut::<Ragdoll3D>(f.owner).expect("it").active = true;
+        ragdolls.update(&mut f.world, delta, &crate::ik3d::Ik3D::new());
+        let hips = part_of(&f.world, f.hips);
+        f.world.get::<RigidBody3D>(hips).expect("a body").velocity
+    };
+    assert_eq!(Ragdoll3D::default().max_start_speed, 50.0);
+    assert_eq!(start_after_a_jump(50.0), Vec3::ZERO, "a teleport");
+    let run = start_after_a_jump(200.0);
+    assert!((run - Vec3::new(120.0, 0.0, 0.0)).length() < 1e-2, "{run}");
+}
+
+#[test]
+fn a_joint_ik_turned_last_frame_is_given_back_its_clip_pose_on_release() {
+    let mut f = figure();
+    f.world.insert(f.owner, ragdoll());
+    spawn_joint(
+        &mut f.world,
+        "Target",
+        Some(f.owner),
+        Vec3::new(1.0, 1.4, 1.0),
+    );
+    f.world.insert(
+        f.chest,
+        crate::LookAt3D {
+            target: "Target".to_owned(),
+            root: 3,
+            ..crate::LookAt3D::default()
+        },
+    );
+    let clip = *f.world.get::<Transform3D>(f.chest).expect("a transform");
+    let mut ik = crate::ik3d::Ik3D::new();
+    ik.apply(&mut f.world);
+    let turned = *f.world.get::<Transform3D>(f.chest).expect("a transform");
+    assert!(
+        turned.rotation.angle_between(clip.rotation) > 0.1,
+        "IK turned it"
+    );
+    let aimed = drawn(&f.world, f.chest);
+
+    f.world.get_mut::<Ragdoll3D>(f.owner).expect("it").active = true;
+    Ragdolls3D::new().update(&mut f.world, 1.0 / 60.0, &ik);
+    // The part starts where the joint was drawn, turned...
+    let chest = drawn(&f.world, part_of(&f.world, f.chest));
+    assert!(
+        chest
+            .rotation
+            .angle_between(aimed.rotation * Quat::from_rotation_y(0.3))
+            < 1e-3
+    );
+    // ...and keeps the clip's pose, not the bend, to give back.
+    let part = f
+        .world
+        .get::<RagdollPart3D>(part_of(&f.world, f.chest))
+        .copied();
+    assert_eq!(part.map(|p| p.local), Some(clip));
+    release(&mut f.world, |_, _| true);
+    assert_eq!(f.world.get::<Transform3D>(f.chest), Some(&clip));
 }

@@ -18,7 +18,7 @@ impl App {
     /// [`fanalor_scene::ragdoll3d::Ragdolls3D::update`].
     pub(super) fn update_ragdolls(&mut self, delta: f32) {
         if self.simulation.is_running() {
-            self.ragdolls.update(&mut self.world, delta);
+            self.ragdolls.update(&mut self.world, delta, &self.ik3d);
         }
     }
 

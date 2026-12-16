@@ -1,5 +1,6 @@
 //! Acceptance 4: a ragdoll leaves nothing — switched off, its owner
-//! despawned, switched on and off a hundred times, or saved mid-fall.
+//! despawned, switched on and off a hundred times, or saved mid-fall —
+//! and one whose joint goes lets its parts go.
 
 use fanalor_core::Headless;
 use fanalor_scene::format::to_scene_file;
@@ -137,4 +138,38 @@ fn acceptance_4f_saved_mid_fall_the_scene_and_the_hierarchy_hold_no_part() {
         .filter(|root| world.get::<RagdollPart3D>(*root).is_some())
         .count();
     assert_eq!(listed, 0, "4h: the hierarchy lists no part");
+}
+
+#[test]
+fn a_joint_despawned_mid_fall_lets_every_part_go_and_the_rest_fall_again() {
+    let mut app = rig::app();
+    let owner = rig::character(&mut app, Transform3D::default(), IDLE);
+    let mut session = Headless::new(app);
+    session.step(5, STEP);
+    rig::set_active(session.world_mut(), owner, true);
+    session.step(20, STEP);
+    assert_eq!(rig::parts(session.world(), owner).len(), 11);
+    // The game cuts off the left forearm and takes its bone out of the
+    // ragdoll in the same tick (one left in says why it cannot fall: the
+    // scene's tests count that line; this one leaves the shared log quiet).
+    let world = session.world_mut();
+    const FOREARM: &str = "Import/Hips/Spine/UpperArmL/ForearmL";
+    let forearm = rig::joint(world, owner, FOREARM);
+    despawn_recursive(world, forearm);
+    world
+        .get_mut::<fanalor_scene::Ragdoll3D>(owner)
+        .expect("a ragdoll")
+        .bones
+        .retain(|bone| bone.joint != FOREARM);
+    session.step(1, STEP);
+    let parts = rig::parts(session.world(), owner);
+    assert_eq!(parts.len(), 10, "the rest, spawned again whole");
+    assert!(parts
+        .iter()
+        .all(|(_, part)| session.world().is_alive(part.joint)));
+    let joints = parts
+        .iter()
+        .filter(|(_, part)| part.joint == forearm)
+        .count();
+    assert_eq!(joints, 0, "no part drives the forearm");
 }

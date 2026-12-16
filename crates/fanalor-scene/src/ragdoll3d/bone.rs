@@ -67,26 +67,40 @@ pub enum RagdollLink3D {
     /// a shoulder, a hip, a neck.
     Ball {
         /// The cone's centre line, and what the twist turns about: along
-        /// the bone, as it hangs at rest.
+        /// the bone, as it hangs at rest. Down by default: an arm, a leg.
+        #[serde(default = "down")]
         axis: Vec3,
         /// How far the bone may swing from the axis, in radians; `None` is
         /// free.
+        #[serde(default)]
         cone_limit: Option<f32>,
         /// How far it may twist about the axis, in radians either way of
         /// the rest; `None` is free.
+        #[serde(default)]
         twist_limit: Option<AngleLimit>,
     },
     /// Turning only about `axis`, within `limit`: a knee, an elbow.
     Hinge {
-        /// The line it turns about.
+        /// The line it turns about. Across by default (+X): a knee, an
+        /// elbow.
+        #[serde(default = "across")]
         axis: Vec3,
         /// How far it may turn, in radians either way of the rest
         /// (counter-clockwise about the axis seen from its tip); `None` is
         /// free.
+        #[serde(default)]
         limit: Option<AngleLimit>,
     },
     /// Held at the rest turn: a spine that bends with the pelvis.
     Fixed,
+}
+
+fn down() -> Vec3 {
+    Vec3::NEG_Y
+}
+
+fn across() -> Vec3 {
+    Vec3::X
 }
 
 impl Default for RagdollLink3D {
