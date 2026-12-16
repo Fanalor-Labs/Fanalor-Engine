@@ -46,12 +46,15 @@ pub fn children_of(world: &World, parent: Entity) -> Vec<Entity> {
 ///
 /// The tops of the trees, and what a hierarchy panel draws first. An entity
 /// whose link does not resolve counts as a root: it is drawn somewhere, and
-/// nowhere else is honest.
+/// nowhere else is honest. A ragdoll's part is no root of the scene: the
+/// simulation spawns and despawns it (stage 177a).
 pub fn roots(world: &World) -> Vec<Entity> {
+    let parts = world.components::<crate::RagdollPart3D>();
     let mut roots: Vec<Entity> = world
         .query::<SceneId>()
         .map(|(entity, _)| entity)
         .filter(|entity| parent_of(world, *entity).is_none())
+        .filter(|entity| !parts.is_some_and(|parts| parts.contains(*entity)))
         .collect();
     roots.sort_unstable_by_key(Entity::index);
     roots

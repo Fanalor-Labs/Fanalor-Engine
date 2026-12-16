@@ -68,6 +68,15 @@
             },
         ),
         (
+            id: "00000000-0000-731c-a52d-dddd8daae650",
+            components: {
+                "Name": "HandR",
+                "Parent": "00000000-0000-7dc8-b3d8-cd7aa230cb4f",
+                "PrefabPart": (record:"f34eed47-0709-8f92-b27d-3ed3915e9541"),
+                "Transform3D": (translation:(0.0,-0.28,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
             id: "00000000-0000-739a-b293-1a4660cb0731",
             components: {
                 "Name": "Spine",
@@ -183,6 +192,15 @@
                 "Parent": "00000000-0000-739a-b293-1a4660cb0731",
                 "PrefabPart": (record:"4092d5b5-0915-8aea-b11b-90bd00d74f6d"),
                 "Transform3D": (translation:(0.24,0.4,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7b32-9f5f-79cd7422af42",
+            components: {
+                "Name": "HandL",
+                "Parent": "00000000-0000-73ff-aea7-54dfc04bf96a",
+                "PrefabPart": (record:"7fe816f1-ac82-8d41-ac26-e19f41835206"),
+                "Transform3D": (translation:(0.0,-0.28,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (

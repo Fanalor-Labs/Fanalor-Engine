@@ -103,6 +103,7 @@ pub fn step(
     state.start_jobs(placed.len() >= broad::PARALLEL_COLLIDERS, shared);
     let mut pairs = broad::sweep(&placed, jobs.or(state.jobs.as_ref()));
     leave_out_joined(&mut pairs.pairs, &placed, &joints);
+    crate::ragdoll::leave_out_owners(world, &mut pairs.pairs, &placed);
     state.start_jobs(pairs.pairs.len() >= PARALLEL_PAIRS, shared);
     let pool = jobs.or(state.jobs.as_ref());
     let collided = state.narrow.collide(&placed, &pairs.pairs, margin, pool);

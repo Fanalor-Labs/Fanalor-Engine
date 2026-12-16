@@ -11,6 +11,7 @@ use parry3d::query::{cast_shapes_nonlinear, NonlinearRigidMotion};
 
 use super::{Fast, Predicted};
 use crate::colliders::Placed;
+use crate::ragdoll::Owners;
 
 /// How far short of what it would meet a swept body is put back, in
 /// metres: the next step's contact finds it within the speculative
@@ -36,11 +37,19 @@ pub fn sweep_after(
     // something along it.
     let moves: Vec<Option<Move>> = fast.bodies.iter().map(|body| moved(world, body)).collect();
     let mut first = vec![1.0f32; fast.bodies.len()];
+    // A ragdoll's part never meets what its ragdoll owns, swept as in
+    // the contacts (`crate::ragdoll`).
+    let owners = Owners::of(world);
     for &(body, index) in &fast.colliders {
         let Some(movement) = &moves[body] else {
             continue;
         };
-        first[body] = first[body].min(earliest(world, &placed[index], movement, placed, touching));
+        let near = Near {
+            placed,
+            touching,
+            owners: owners.as_ref(),
+        };
+        first[body] = first[body].min(earliest(world, &placed[index], movement, &near));
     }
     let mut put_back = 0;
     for ((body, first), movement) in fast.bodies.iter().zip(first).zip(moves) {
@@ -93,18 +102,26 @@ fn moved(world: &World, body: &Fast) -> Option<Move> {
     })
 }
 
+/// What a swept collider may meet: every collider of the step, the pairs
+/// already touching, and what each ragdoll's parts belong to.
+struct Near<'a> {
+    placed: &'a [Placed],
+    touching: &'a FastSet<(Entity, Entity)>,
+    owners: Option<&'a Owners>,
+}
+
 /// The earliest fraction of its body's move at which `collider` meets a
-/// static collider of `placed` it was not touching; `1` for none. A
-/// kinematic body's collider is not static — it moves this step, and its
-/// start pose is not where it will be — so it is left to the contacts, a
-/// fast body's reaching ones.
-fn earliest(
-    world: &World,
-    collider: &Placed,
-    movement: &Move,
-    placed: &[Placed],
-    touching: &FastSet<(Entity, Entity)>,
-) -> f32 {
+/// static collider of `near` it was not touching and does not belong to
+/// (a ragdoll's part and its owner's capsule); `1` for none. A kinematic
+/// body's collider is not static — it moves this step, and its start pose
+/// is not where it will be — so it is left to the contacts, a fast body's
+/// reaching ones.
+fn earliest(world: &World, collider: &Placed, movement: &Move, near: &Near<'_>) -> f32 {
+    let Near {
+        placed,
+        touching,
+        owners,
+    } = *near;
     let Move {
         start,
         end,
@@ -135,6 +152,7 @@ fn earliest(
             || collider.layers.mask & other.layers.layers == 0
             || other.layers.mask & collider.layers.layers == 0
             || kinematic(world, other.owner)
+            || owners.is_some_and(|owners| owners.owns(world, collider, other))
         {
             continue;
         }

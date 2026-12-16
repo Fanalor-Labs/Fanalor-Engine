@@ -32,6 +32,7 @@ mod pending_physics;
 pub(crate) mod pointer3d;
 mod pose_interpolation;
 mod prefab_sync;
+mod ragdolls;
 mod recovery;
 mod reload;
 mod restyle;
@@ -313,6 +314,9 @@ pub struct App {
     /// What the last frame's 3D IK wrote, to put back, and the problems it
     /// has said; see `app/ik3d.rs`.
     ik3d: fanalor_scene::ik3d::Ik3D,
+    /// Where each animated ragdoll's joints were last frame, and the
+    /// problems said; see `app/ragdolls.rs`.
+    ragdolls: fanalor_scene::ragdoll3d::Ragdolls3D,
     /// Entities a tick spawned whose asset handles the loop has not resolved
     /// yet. Emptied right after every tick.
     spawned: Vec<Entity>,

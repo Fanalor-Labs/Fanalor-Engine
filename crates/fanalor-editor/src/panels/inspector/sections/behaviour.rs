@@ -10,7 +10,8 @@ use fanalor_scene::{AudioSource, Camera2D, LagCompensated, Parallax, Replicated,
 use super::super::mixed;
 use super::super::{
     animation_player, animator, audio_source, camera, camera3d, camera_rig, camera_view,
-    global_light, ik3d, joint, lag_compensated, light, parallax, replicated, skeleton, skinned,
+    global_light, ik3d, joint, lag_compensated, light, parallax, ragdoll3d, replicated, skeleton,
+    skinned,
 };
 use super::gate;
 use crate::editor::Editor;
@@ -108,6 +109,10 @@ pub(in crate::panels::inspector) fn show(
     if multi.editable(&limbs) {
         mixed::marker(ui, multi, &limbs);
         claim = claim.or(ik3d::show(ui, frame.world, entity));
+    }
+    if multi.editable(&[fanalor_scene::Ragdoll3D::NAME]) {
+        mixed::marker(ui, multi, &[fanalor_scene::Ragdoll3D::NAME]);
+        claim = claim.or(ragdoll3d::show(ui, frame.world, entity));
     }
     if let Some(layer) = gate(
         frame.world.get_mut::<Parallax>(entity),

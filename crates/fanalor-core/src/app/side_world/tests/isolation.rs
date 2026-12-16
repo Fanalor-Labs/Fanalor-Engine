@@ -1,4 +1,5 @@
-//! A side world is never run: not ticked, stepped, or its controls.
+//! A side world is never run: not ticked, stepped, its controls or its
+//! ragdolls.
 
 use std::cell::Cell;
 use std::rc::Rc;
@@ -6,8 +7,8 @@ use std::rc::Rc;
 use fanalor_ecs::World;
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{
-    Collider3D, Name, ParticleEmitter, RigidBody3D, Sprite2D, Transform2D, Transform3D, UiButton,
-    UiRect,
+    Collider3D, Name, ParticleEmitter, Ragdoll3D, RagdollBone3D, RagdollPart3D, RigidBody3D,
+    Sprite2D, Transform2D, Transform3D, UiButton, UiRect,
 };
 
 use super::helpers::{assets, loaded, named};
@@ -47,6 +48,18 @@ fn a_side_world_is_never_ticked_stepped_or_its_controls_run() {
         let mut moving = RigidBody3D::new_dynamic(1.0);
         moving.velocity = Vec3::new(3.0, 0.0, 0.0);
         world.insert(body, moving);
+        // A ragdoll switched on, of one bone: its owner's own place.
+        let figure = world.spawn();
+        world.insert(figure, Name(format!("{prefix} figure")));
+        world.insert(figure, Transform3D::default());
+        world.insert(
+            figure,
+            Ragdoll3D {
+                bones: vec![RagdollBone3D::default()],
+                active: true,
+                ..Ragdoll3D::default()
+            },
+        );
     };
     fill(session.world_mut(), "Mine");
     let file = loaded(&session, |side: &mut World| fill(side, "Side"));
@@ -79,6 +92,7 @@ fn a_side_world_is_never_ticked_stepped_or_its_controls_run() {
     };
     assert!(x(&app.world, "Mine body") > 0.5, "the app's body moved");
     assert_eq!(x(side, "Side body"), 0.0, "no body stepped");
-    // `Ragdoll3D` (stage 177a) is not in the tree yet: 177a adds its
-    // "0 parts spawned" here.
+    let parts = |world: &World| world.component_count::<RagdollPart3D>();
+    assert_eq!(parts(&app.world), 1, "the app's ragdoll fell");
+    assert_eq!(parts(side), 0, "no ragdoll part spawned");
 }

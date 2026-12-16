@@ -405,6 +405,54 @@ character could stand on — not a solid the ray starts inside, not a
 slope too steep, not a crate it pushes (`feet/ground.rs`) — or a toe
 poked into a wall is lifted onto its top.
 
+## Falling as a ragdoll
+
+A **`Ragdoll3D`** on a model's root makes the character fall as a body
+when it is knocked down: one bone for each joint that gets a body — a
+box for the pelvis and the chest, a capsule down each arm and leg, a
+sphere for the head — each with its shape placed in the joint's space,
+a mass in kilograms, and a link to the bone above it: a **ball** turning
+within a cone and a twist (a shoulder, a hip, a neck), a **hinge**
+turning about one axis within a limit (an elbow, a knee), or **fixed**.
+A bone names its joint by path from the model's root, as the clips do.
+
+```ron
+"Ragdoll3D": (
+    bones: [
+        (joint: "Import/Hips", shape: Box(half_extents: (0.15, 0.08, 0.1)), mass: 12.0),
+        (joint: "Import/Hips/ThighL", shape: Capsule(half_height: 0.21, radius: 0.07),
+         offset: (0.0, -0.21, 0.0), mass: 8.0,
+         link: Ball(axis: (0.0, -1.0, 0.0), cone_limit: Some(1.05), twist_limit: None)),
+        (joint: "Import/Hips/ThighL/ShinL", shape: Capsule(half_height: 0.24, radius: 0.06),
+         offset: (0.0, -0.24, 0.0), mass: 4.0,
+         link: Hinge(axis: (1.0, 0.0, 0.0), limit: Some((lower: 0.0, upper: 2.4)))),
+    ],
+),
+```
+
+A game switches it with **`active`**. The frame it turns on, each bone's
+body appears where its joint is drawn, moving as the joint moved — a
+character felled mid-run falls forward, one just teleported (a joint
+faster than `max_start_speed`, 50 m/s) at rest — and from then on the
+physics moves the bodies and the joints follow them; the clips keep
+running underneath but say no events, and IK leaves those joints alone.
+Switch it off, or despawn one of its joints, and the bodies go: the
+clips pose the character again that frame. The bodies are the game's
+while it plays: they are not saved, not in the hierarchy, never
+replicated, and a character never bumps into one — a ragdoll is for
+show, so each player's machine falls its own. A click does meet one: a
+fallen body hides what lies behind it from a pick ray.
+
+```rust
+if let Some(ragdoll) = tick.world.get_mut::<Ragdoll3D>(model) {
+    ragdoll.active = stunned;
+}
+```
+
+Angles are radians, measured from the pose the model was made in. The
+inspector shows whether it is on and, when it cannot fall (a bone whose
+joint is not there, two bones on one joint), why.
+
 ## Changing a model
 
 Save the file again and every part follows: the meshes, materials and
@@ -435,6 +483,9 @@ loaded again.
   (pick its entity in the hierarchy).
 - IK chains longer than two bones (FABRIK, CCD), a foot turned to the
   ground's slope, joint limits, and IK while editing.
+- Making a ragdoll in the editor (its bones are written in the scene for
+  now), getting up from a fall smoothly rather than snapping to the clip,
+  and a ragdoll for part of a body.
 - An animation's morph target weights; a cubic curve kept with its
   tangents rather than cut into keys; `KHR_animation_pointer` (a file
   holding one is refused).

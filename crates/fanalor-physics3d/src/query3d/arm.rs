@@ -17,8 +17,9 @@ const THINNEST: f32 = 1e-3;
 
 /// The 3D world's cast for [`CameraFollow3D`](fanalor_scene::CameraFollow3D)'s
 /// arm — Godot's `SpringArm3D`: a ball swept from the pivot, stopped at
-/// the first solid collider that is not the target's or the camera's own.
-/// Every layer, no sensors: a trigger volume does not push a camera in.
+/// the first solid collider that is not the target's or the camera's own,
+/// nor a ragdoll's part. Every layer, no sensors: a trigger volume does not
+/// push a camera in.
 #[derive(Debug, Clone, Copy)]
 pub struct SpringArm<'p> {
     physics: &'p PhysicsWorld3D,
@@ -51,6 +52,9 @@ impl ArmCast for SpringArm<'_> {
         );
         candidates
             .retain(|placed| !ignore.contains(&placed.entity) && !ignore.contains(&placed.owner));
+        // A ragdoll's parts are cosmetic, and a stunned target's lie over
+        // the pivot: the camera passes them as a character does (177a).
+        crate::ragdoll::leave_out_parts(world, &mut candidates);
         match cast_among(&candidates, &ball, &at, motion) {
             // Already in a wall at the pivot: the camera comes in to it.
             Some(hit) if hit.depth > 0.0 => 0.0,

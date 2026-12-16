@@ -1,8 +1,9 @@
 //! `models/character.gltf`: a small humanoid the player walks as — blocks
 //! bound rigidly to eleven joints, a foot under each shin for its leg's IK
-//! to reach with, and three looping clips, `Idle`, `Walk` and `Run` — and
-//! its import settings, which loop them and put a footfall event where
-//! each foot comes down in `Walk` and `Run` (`footfalls.rs`).
+//! to reach with, a hand under each forearm, and three looping clips,
+//! `Idle`, `Walk` and `Run` — and its import settings, which loop them and
+//! put a footfall event where each foot comes down in `Walk` and `Run`
+//! (`footfalls.rs`).
 //! Made here with `fanalor-testkit`'s `GltfBuilder`, so CC0 by
 //! construction.
 
@@ -42,14 +43,17 @@ const JOINTS: [(&str, Option<usize>, [f32; 3]); 11] = [
     ("ShinR", Some(9), [0.0, -0.42, 0.0]),
 ];
 
-/// The tips the legs reach with: name, the joint it hangs from (an index
-/// into [`JOINTS`]) and translation from it, metres — the middle of each
-/// sole, under its ankle. Nodes, not joints: nothing is skinned to them and
-/// no clip keys them, so they go where the shin takes them; each ends a
-/// leg's two-bone IK (`courtyard::feet`, stage 176).
-const TIPS: [(&str, usize, [f32; 3]); 2] = [
+/// The tips of the limbs: name, the joint it hangs from (an index into
+/// [`JOINTS`]) and translation from it, metres. Nodes, not joints: nothing
+/// is skinned to them and no clip keys them, so they go where their joint
+/// takes them. A foot is the middle of a sole, under its ankle, and ends a
+/// leg's two-bone IK (`courtyard::feet`, stage 176); a hand is the end of
+/// a forearm's block, what a ragdoll's forearm is sized by (stage 177).
+const TIPS: [(&str, usize, [f32; 3]); 4] = [
     ("FootL", 8, [0.0, -0.48, 0.0]),
     ("FootR", 10, [0.0, -0.48, 0.0]),
+    ("HandL", 4, [0.0, -0.28, 0.0]),
+    ("HandR", 6, [0.0, -0.28, 0.0]),
 ];
 
 /// The three materials, linear base colours: shirt, trousers, skin.
@@ -96,7 +100,8 @@ pub fn files() -> Vec<(String, Vec<u8>)> {
 /// The model: a 1.74 m figure standing on the origin, facing +Z, made of
 /// fourteen blocks (shirt, trousers and skin, lit), each moved by one
 /// joint alone. Two root nodes: the body, and the hips with the other ten
-/// joints under them, and a foot under each shin ([`TIPS`]). Its clips loop — first and last keys equal — and key
+/// joints under them, a foot under each shin and a hand under each forearm
+/// ([`TIPS`]). Its clips loop — first and last keys equal — and key
 /// every joint's rotation and the hips' translation, linearly: `Idle` (2 s,
 /// breathing), `Walk` ([`WALK_SECONDS`] a stride) and `Run`
 /// ([`RUN_SECONDS`] a stride, leaning in) — the lengths the game counts
@@ -164,12 +169,12 @@ fn add_character(builder: &mut GltfBuilder) {
             .enumerate()
             .filter(|(_, (_, parent, _))| *parent == Some(j))
             .map(|(c, _)| first + c);
-        let feet = TIPS
+        let ends = TIPS
             .iter()
             .enumerate()
             .filter(|(_, (_, parent, _))| *parent == j)
             .map(|(t, _)| tips + t);
-        let children: Vec<String> = joints.chain(feet).map(|c| c.to_string()).collect();
+        let children: Vec<String> = joints.chain(ends).map(|c| c.to_string()).collect();
         let children = if children.is_empty() {
             String::new()
         } else {

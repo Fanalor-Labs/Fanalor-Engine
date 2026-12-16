@@ -41,6 +41,7 @@ mod path_field;
 mod point_light3d;
 mod post_fields;
 mod prefab;
+mod ragdoll3d;
 mod replicated;
 mod rigid_body3d;
 mod sections;

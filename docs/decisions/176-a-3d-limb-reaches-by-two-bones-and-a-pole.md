@@ -185,21 +185,23 @@ and target (`view3d/limbs.rs`), at the drawn pose.
 
 ## Not yet
 
-1. **Ragdoll**: a ragdolled joint skipped by IK, with stage 177a's drive
-   in its slot.
-2. **Smoothing a foot** between frames (the hips ease; a foot's target
+1. **Smoothing a foot** between frames (the hips ease; a foot's target
    moves to a new step's height in one frame).
-3. **A foot's angle** to the ground's normal (`align_tip` with a target
+2. **A foot's angle** to the ground's normal (`align_tip` with a target
    turned by the hit's normal), and toes.
-4. **Chains**: FABRIK, CCD, a spline — Godot's `ChainIK3D`, Unity's
+3. **Chains**: FABRIK, CCD, a spline — Godot's `ChainIK3D`, Unity's
    `ChainIKConstraint`.
-5. **Twist limits and joint limits** on a limb; a look's limit as an
+4. **Twist limits and joint limits** on a limb; a look's limit as an
    ellipse rather than a cone.
-6. **Non-uniform scale** above a limb: solved as the drawn matrix says,
+5. **Non-uniform scale** above a limb: solved as the drawn matrix says,
    not exactly.
-7. **Hands on things**: the courtyard's arms have no tips.
-8. **IK in the editor's preview** while authoring (d148's rejection
+6. **Hands on things**: the courtyard's arms have tips since 177a
+   (`HandL`, `HandR`), but nothing reaches with them.
+7. **IK in the editor's preview** while authoring (d148's rejection
    stands for now).
-9. **Replicating weights**: each end computes its own from the same
+8. **Replicating weights**: each end computes its own from the same
    pose, which agrees only as far as the poses do.
-10. **A Rust alias** for `TwoBoneIk`: none (0.6 removes aliases, 173a).
+9. **A Rust alias** for `TwoBoneIk`: none (0.6 removes aliases, 173a).
+
+A ragdolled joint skipped by IK, with stage 177a's drive in its slot, was
+this list's first item: **done in stage 177a** (decision 177a).
