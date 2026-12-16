@@ -62,7 +62,20 @@ fn a_problem_is_said_and_nothing_moves() {
     assert_eq!(problem(&world, head), Some(IkProblem3D::NoTarget));
     world.get_mut::<LookAt3D>(head).expect("a look").target = "Head".to_owned();
     assert_eq!(problem(&world, head), Some(IkProblem3D::MovesWithJoints));
-    for kind in [IkProblem3D::NoParent, IkProblem3D::NoTarget] {
+    // A forward of no length: said, and the head left as it was.
+    world.get_mut::<LookAt3D>(head).expect("a look").target = "target".to_owned();
+    world.get_mut::<LookAt3D>(head).expect("a look").forward = Vec3::ZERO;
+    assert_eq!(problem(&world, head), Some(IkProblem3D::NoForward));
+    let still = *world.get::<Transform3D>(head).expect("a joint");
+    Ik3D::new().apply(&mut world);
+    assert_eq!(*world.get::<Transform3D>(head).expect("a joint"), still);
+    world.get_mut::<LookAt3D>(head).expect("a look").forward = Vec3::NAN;
+    assert_eq!(problem(&world, head), Some(IkProblem3D::NoForward));
+    for kind in [
+        IkProblem3D::NoParent,
+        IkProblem3D::NoTarget,
+        IkProblem3D::NoForward,
+    ] {
         assert!(!kind.describe().is_empty());
     }
 }

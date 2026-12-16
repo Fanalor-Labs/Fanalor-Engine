@@ -8,6 +8,27 @@ use super::{look_at, two_bone};
 /// What stops a [`TwoBoneIk3D`](super::TwoBoneIk3D) or a
 /// [`LookAt3D`](super::LookAt3D) from solving. One that has a problem is
 /// left exactly as the clips put it.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it
+/// outside this crate keeps a `_` arm. One naming every variant does not
+/// compile (docs/CONVENTIONS.md, stage 173b):
+///
+/// ```compile_fail
+/// use fanalor_scene::ik3d::IkProblem3D as P;
+///
+/// fn every(problem: P) -> u8 {
+///     match problem {
+///         P::NotAJoint
+///         | P::NoParent
+///         | P::NoGrandparent
+///         | P::NoRoot
+///         | P::NoTarget
+///         | P::NoPole
+///         | P::NoForward
+///         | P::MovesWithJoints => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[non_exhaustive]
 pub enum IkProblem3D {
@@ -25,6 +46,9 @@ pub enum IkProblem3D {
     NoTarget,
     /// A pole is named, and no entity has its path under the root.
     NoPole,
+    /// A look-at's `forward` has no length, or is not a number: no way to
+    /// say which way the joint looks.
+    NoForward,
     /// The target or the pole is one of the joints turned, or under one,
     /// so turning them would move what they reach for.
     MovesWithJoints,
@@ -40,6 +64,7 @@ impl IkProblem3D {
             Self::NoRoot => "the hierarchy is not `root` parents deep",
             Self::NoTarget => "no entity has the target's path under the root",
             Self::NoPole => "no entity has the pole's path under the root",
+            Self::NoForward => "its forward has no length: no way it looks",
             Self::MovesWithJoints => "the target or the pole moves with the joints it turns",
         }
     }
