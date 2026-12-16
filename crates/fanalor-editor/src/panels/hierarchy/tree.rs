@@ -202,12 +202,16 @@ fn contents(
     });
 }
 
-/// Scene entities the walk from the roots never reached.
+/// Scene entities the walk from the roots never reached — but a ragdoll's
+/// parts, which are the simulation's and not the scene's, as
+/// `hierarchy::roots` leaves them out.
 fn unreachable(world: &World, drawn: &HashSet<Entity>) -> Vec<Entity> {
+    let parts = world.components::<fanalor_scene::RagdollPart3D>();
     let mut left: Vec<Entity> = world
         .query::<SceneId>()
         .map(|(entity, _)| entity)
         .filter(|entity| !drawn.contains(entity))
+        .filter(|entity| !parts.is_some_and(|parts| parts.contains(*entity)))
         .collect();
     left.sort_unstable_by_key(Entity::index);
     left

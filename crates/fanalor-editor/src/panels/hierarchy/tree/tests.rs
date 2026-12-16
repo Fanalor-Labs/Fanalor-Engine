@@ -102,3 +102,22 @@ fn rows_keep_their_ids_over_spawn_despawn_and_reparent() {
 
     assert_eq!(warned, [0; 5], "rects whose id changed, per change");
 }
+
+#[test]
+fn a_ragdoll_s_parts_are_never_listed() {
+    let mut world = World::new();
+    let model = cube(&mut world);
+    let part = cube(&mut world);
+    world.insert(
+        part,
+        fanalor_scene::RagdollPart3D {
+            owner: model,
+            joint: model,
+            offset: fanalor_render::glam::Vec3::ZERO,
+            rotation: fanalor_render::glam::Quat::IDENTITY,
+            local: Transform3D::default(),
+        },
+    );
+    assert_eq!(hierarchy::roots(&world), vec![model]);
+    assert_eq!(unreachable(&world, &HashSet::new()), vec![model]);
+}
