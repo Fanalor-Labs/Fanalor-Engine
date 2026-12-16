@@ -77,7 +77,7 @@ fn weight_half_is_halfway_and_weight_zero_is_the_clip_bit_for_bit() {
     let half = rig.rotations();
     for i in 0..3 {
         let expected = clip[i].slerp(solved[i], 0.5);
-        let off = half[i].angle_between(expected);
+        let off = apart(half[i], expected);
         assert!(off < 1e-4, "joint {i}: {off} rad from halfway");
         assert!(solved[i].angle_between(clip[i]) > 1e-2, "joint {i} moved");
     }
@@ -112,7 +112,7 @@ fn a_weight_below_one_does_not_creep_frame_by_frame() {
     }
     let last = rig.rotations();
     for i in 0..3 {
-        assert!(first[i].angle_between(last[i]) < 1e-5, "joint {i}");
+        assert!(apart(first[i], last[i]) < 1e-5, "joint {i}");
     }
     // And put back, the limb is as it was before any solve.
     ik.put_back(&mut rig.world);
@@ -158,7 +158,7 @@ fn align_tip_gives_the_tip_the_target_s_rotation() {
         .rotation = turn;
     rig.solve();
     let rotation = |e| Transform3D::from_matrix(drawn_matrix_3d(&rig.world, e)).rotation;
-    let off = rotation(rig.joints[2]).angle_between(rotation(rig.target));
+    let off = apart(rotation(rig.joints[2]), rotation(rig.target));
     assert!(off < 1e-4, "{off} rad");
 }
 
@@ -188,10 +188,19 @@ fn bend_two_bone_has_answers_for_the_degenerate_cases() {
     );
     // A straight limb with no pole still bends, in some plane.
     let (m, t) = bend_two_bone(root, mid, tip, Vec3::new(0.0, -0.5, 0.0), None).expect("bends");
-    assert!((m.length() - UPPER).abs() < 1e-5 && (t - m).length() - LOWER < 1e-5);
+    assert!((m.length() - UPPER).abs() < 1e-5 && ((t - m).length() - LOWER).abs() < 1e-5);
     // A target on the root folds it along its own line.
     let (_, t) = bend_two_bone(root, mid, tip, Vec3::ZERO, None).expect("folds");
     assert!((t.length() - (UPPER - LOWER)).abs() < 1e-5);
+    // Two equal bones and a target on the root: folded along the line, no
+    // angle to divide by (it was NaN).
+    let even = Vec3::new(0.0, -2.0 * UPPER, 0.0);
+    let (m, t) = bend_two_bone(root, mid, even, Vec3::ZERO, None).expect("folds");
+    assert!(m.is_finite() && t.is_finite(), "{m} {t}");
+    assert!(
+        (m.length() - UPPER).abs() < 1e-5 && t.length() < 1e-5,
+        "{m} {t}"
+    );
     // No length, or not finite: no answer.
     assert!(bend_two_bone(root, root, tip, Vec3::X, None).is_none());
     assert!(bend_two_bone(root, mid, tip, Vec3::NAN, None).is_none());

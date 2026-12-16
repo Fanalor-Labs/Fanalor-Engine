@@ -6,17 +6,21 @@
 //! three; Unity's `TwoBoneIKConstraint` too; 2D's
 //! [`TwoBoneIk2D`](crate::TwoBoneIk2D) sits on its lower bone, the same
 //! place): its parent is the middle joint, its grandparent the root joint.
-//! The law of cosines gives where the middle joint goes in the plane the
-//! root, the target and the pole make — or, with no pole, the plane the
-//! limb bends in now. Each joint is turned by the shortest arc onto its new
-//! line, keeping its twist. A target out of reach gets the limb straight
-//! at it.
+//! Solved in Unity's and Unreal's order, so a knee stays a hinge: the
+//! middle joint bends about the axis it bends about now until the root
+//! joint and the tip are as far apart as the target (the law of cosines);
+//! the root joint turns by the shortest arc to point that line at the
+//! target; then it twists about the line until the middle joint is on the
+//! pole's side, in the plane the root, the target and the pole make. With
+//! no pole the limb keeps the bend the aim leaves it. A target out of
+//! reach gets the limb straight at it. [`bend_two_bone`] answers where the
+//! joints go without turning anything.
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 use serde::{Deserialize, Serialize};
 
-use super::turn::{drawn_position, path_root, share, turn_towards};
+use super::turn::{angle_about, drawn_position, path_root, share, turn_about, turn_towards};
 use super::IkProblem3D;
 use crate::hierarchy::{drawn_matrix_3d, is_ancestor, parent_of};
 use crate::keyframes::target::resolve;
@@ -66,8 +70,22 @@ impl Default for TwoBoneIk3D {
     }
 }
 
-/// The entities a limb's solve reads and turns.
+/// The entities a limb's solve reads and turns, as [`limb`] finds them.
+///
+/// Read, not built: non-exhaustive, so a 0.6.x patch may add a field. A
+/// literal of it outside this crate does not compile (docs/CONVENTIONS.md,
+/// stage 173b):
+///
+/// ```compile_fail
+/// use fanalor_ecs::World;
+/// use fanalor_scene::ik3d::two_bone::Limb;
+///
+/// let mut world = World::new();
+/// let e = world.spawn();
+/// let _ = Limb { base: e, mid: e, tip: e, target: e, pole: None };
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Limb {
     /// The root joint: the tip's grandparent.
     pub base: Entity,
@@ -160,6 +178,10 @@ pub fn bend_two_bone(
         .or_else(|| (tip - root).try_normalize())
         .or_else(|| (mid - root).try_normalize())?;
     let reach = to.length().clamp((upper - lower).abs(), upper + lower);
+    if reach <= 1e-6 * upper {
+        // Two equal bones folded onto the root: along the line, no angle.
+        return Some((root + direction * upper, root));
+    }
     // The side of the line the middle joint goes to: towards the pole, or
     // where it is.
     let across = |hint: Vec3| {
@@ -196,22 +218,50 @@ pub(super) fn solve(
         .filter_map(|&joint| Some((joint, world.get::<Transform3D>(joint)?.rotation)))
         .collect();
     turned.extend(&before);
+    let at = |world: &World, entity| drawn_position(world, entity);
     let (root, mid, tip) = (
-        drawn_position(world, limb.base),
-        drawn_position(world, limb.mid),
-        drawn_position(world, limb.tip),
+        at(world, limb.base),
+        at(world, limb.mid),
+        at(world, limb.tip),
     );
-    let target = drawn_position(world, limb.target);
-    let pole = limb.pole.map(|pole| drawn_position(world, pole));
-    let Some((mid_goal, tip_goal)) = bend_two_bone(root, mid, tip, target, pole) else {
+    let target = at(world, limb.target);
+    let pole = limb.pole.map(|pole| at(world, pole));
+    let (upper, lower) = (root.distance(mid), mid.distance(tip));
+    let finite = [root, mid, tip, target].iter().all(|p| p.is_finite());
+    if !(finite && upper > 1e-6 && lower > 1e-6) {
         return;
-    };
-    turn_towards(world, limb.base, mid - root, mid_goal - root);
-    let (mid, tip) = (
-        drawn_position(world, limb.mid),
-        drawn_position(world, limb.tip),
-    );
-    turn_towards(world, limb.mid, tip - mid, tip_goal - mid);
+    }
+    let to = target - root;
+    let reach = to.length().clamp((upper - lower).abs(), upper + lower);
+    // 1. The knee bends about its own hinge until root and tip are `reach`
+    // apart; a straight limb has none, so it bends towards the pole, or
+    // the target.
+    let (thigh, shin) = (root - mid, tip - mid);
+    let square = |v: Vec3, scale: f32| (v.length() > 1e-4 * scale).then(|| v.normalize());
+    let hinge = square(thigh.cross(shin), upper * lower)
+        .or_else(|| {
+            let towards = pole.unwrap_or(target) - root;
+            square(shin.cross(towards), lower * towards.length())
+        })
+        .unwrap_or_else(|| shin.normalize().any_orthonormal_vector());
+    let cos =
+        ((upper * upper + lower * lower - reach * reach) / (2.0 * upper * lower)).clamp(-1.0, 1.0);
+    let bend = cos.acos() - thigh.angle_between(shin);
+    if bend.abs() > 1e-7 {
+        turn_about(world, limb.mid, shin, hinge, bend);
+    }
+    // 2. The root joint points the root–tip line at the target.
+    if to.length() > 1e-6 {
+        turn_towards(world, limb.base, at(world, limb.tip) - root, to);
+    }
+    // 3. It twists about that line until the knee is on the pole's side.
+    if let Some(pole) = pole {
+        let line = at(world, limb.tip) - root;
+        let mid = at(world, limb.mid) - root;
+        if let Some(twist) = angle_about(mid, pole - root, line) {
+            turn_about(world, limb.base, mid, line, twist);
+        }
+    }
     if ik.align_tip {
         align(world, limb);
     }

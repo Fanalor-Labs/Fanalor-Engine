@@ -55,6 +55,15 @@ pub(super) fn at(x: f32, y: f32, z: f32) -> Transform3D {
     Transform3D::from_translation(Vec3::new(x, y, z))
 }
 
+/// The angle between two rotations, in radians: read off their
+/// difference's vector part, which keeps its precision near zero where
+/// `Quat::angle_between`'s arc cosine of a dot near one does not (it
+/// answers 7e-4 rad for two rotations a few 1e-7 apart).
+pub(super) fn apart(a: Quat, b: Quat) -> f32 {
+    let d = a * b.inverse();
+    2.0 * d.xyz().length().min(1.0).asin()
+}
+
 /// A rig: a root, a limb of three joints under it hanging down, and a
 /// target and a pole beside the limb under the root.
 pub(super) struct Rig {
@@ -143,6 +152,8 @@ impl Rig {
     }
 }
 
+mod hinge;
 mod limb;
 mod look;
 mod problems;
+mod put_back;

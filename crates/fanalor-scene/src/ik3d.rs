@@ -29,7 +29,7 @@
 pub mod look_at;
 pub mod pass;
 pub mod problem;
-pub mod turn;
+pub(crate) mod turn;
 pub mod two_bone;
 
 #[cfg(test)]

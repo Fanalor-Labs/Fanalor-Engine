@@ -63,3 +63,46 @@ pub fn turn_towards(world: &mut World, joint: Entity, from: Vec3, to: Vec3) -> b
     transform.rotation = (arc * transform.rotation).normalize();
     true
 }
+
+/// Turns `joint` by `angle` radians about `axis`, a world direction, as
+/// what pointed along `from` from its origin — square to `axis` — swings
+/// round it. Whether it was turned.
+///
+/// [`turn_towards`] in steps of at most a right angle, so a half turn has
+/// the axis it was asked for rather than whichever the shortest arc
+/// between two opposite directions picks.
+pub fn turn_about(world: &mut World, joint: Entity, from: Vec3, axis: Vec3, angle: f32) -> bool {
+    let (Some(axis), true) = (axis.try_normalize(), angle.is_finite()) else {
+        return false;
+    };
+    let Some(from) = square_to(from, axis) else {
+        return false;
+    };
+    let steps = (angle.abs() / std::f32::consts::FRAC_PI_2).ceil().max(1.0);
+    let step = Quat::from_axis_angle(axis, angle / steps);
+    let mut at = from;
+    for _ in 0..steps as u32 {
+        let next = step * at;
+        if !turn_towards(world, joint, at, next) {
+            return false;
+        }
+        at = next;
+    }
+    true
+}
+
+/// The angle, in radians, that turns `from` onto `to` about `axis`: both
+/// taken square to it first, signed by the right hand round it. `None`
+/// when either lies along the axis (within 1e-4 rad).
+pub fn angle_about(from: Vec3, to: Vec3, axis: Vec3) -> Option<f32> {
+    let axis = axis.try_normalize()?;
+    let (from, to) = (square_to(from, axis)?, square_to(to, axis)?);
+    Some(axis.dot(from.cross(to)).atan2(from.dot(to)))
+}
+
+/// `v`'s part square to the unit `axis`, unit length; `None` when `v` lies
+/// so near the axis (within 1e-4 rad) that the part left is rounding.
+fn square_to(v: Vec3, axis: Vec3) -> Option<Vec3> {
+    let flat = v - axis * v.dot(axis);
+    (flat.length() > 1e-4 * v.length()).then(|| flat.normalize())
+}
