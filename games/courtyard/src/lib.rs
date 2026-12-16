@@ -148,6 +148,12 @@ fn decides(tick: &Tick<'_>) -> bool {
     !tick.net.is_active() || tick.net.is_server()
 }
 
+/// Whether this end is a dedicated server: a server with no player of
+/// its own, which draws nobody.
+fn dedicated(tick: &Tick<'_>) -> bool {
+    tick.net.is_server() && player(tick).is_none()
+}
+
 /// Shows every player moving as its replicated velocity says — standing,
 /// off the floor.
 fn show_players(world: &mut World, delta: f32) {
@@ -212,8 +218,13 @@ impl Game for Courtyard {
     }
 
     /// Every player's feet on the ground under them and its head turned
-    /// to whoever is near, on every end, once the clips have posed them.
+    /// to whoever is near, once the clips have posed them — on every end
+    /// that draws them. A dedicated server draws nobody, and its tags meet
+    /// capsules, which these do not move.
     fn late_update(&mut self, tick: &mut Tick<'_>) {
+        if dedicated(tick) {
+            return;
+        }
         self.feet.place(tick.world, tick.physics_3d, tick.delta);
         gaze::look(tick.world, tick.delta);
     }
