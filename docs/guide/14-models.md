@@ -397,9 +397,13 @@ fn late_update(&mut self, tick: &mut Tick<'_>) {
 ```
 
 The courtyard's players stand on the tower's flights this way
-(`games/courtyard/src/feet.rs`: the hips lowered by the lower foot's
-drop, each leg aimed at the ground under its foot) and turn their heads
-to each other within 4 m (`src/gaze.rs`).
+(`games/courtyard/src/feet.rs`: the hips eased down for the lowest
+planted foot, each leg aimed at the ground under its foot) and turn
+their heads to each other within 4 m (`src/gaze.rs`). Cast each foot's
+ray from inside the character's capsule and stand it only on what a
+character could stand on — not a solid the ray starts inside, not a
+slope too steep, not a crate it pushes (`feet/ground.rs`) — or a toe
+poked into a wall is lifted onto its top.
 
 ## Changing a model
 

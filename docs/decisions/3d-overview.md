@@ -915,8 +915,9 @@ retrofitted:
 - **3D IK** (**built, stage 176**): `TwoBoneIk3D` on a limb's tip (a
   pole for the middle joint, `align_tip`) and `LookAt3D` on a joint that
   turns within a cone, each with a weight; paths from an ancestor, as
-  `Skin3D`'s. Solved after the clips, the steps, the pose blend (and
-  177a's ragdoll drive) and a game's `late_update`, before the camera
+  `Skin3D`'s. Solved after the clips, the steps, the pose blend, the
+  slot stage 177a's ragdoll drive will fill (empty until then) and a
+  game's `late_update`, before the camera
   rigs, through the drawn poses, only while simulating; put back before
   the next frame's clips — see *A 3D limb reaches by two bones and a
   pole*. 2D's `TwoBoneIk2D` stays with the clips.
