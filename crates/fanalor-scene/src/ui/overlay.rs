@@ -2,7 +2,7 @@
 //! tooltips — boxes and texts, placed on the screen.
 
 use fanalor_assets::Fonts;
-use fanalor_ecs::World;
+use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
 use super::layout::UiLayout;
@@ -36,9 +36,11 @@ pub enum Overlay {
     },
 }
 
-/// The texts the overlays draw, without their places: what the prepare
-/// rasterizes. Each is drawn in a `UiRect`, so at `ui_px`.
-pub fn texts(world: &World, fonts: &Fonts) -> Vec<Text> {
+/// The texts the overlays draw, without their places, each with the
+/// element whose overlay it is — its UI's root says at what scale it is
+/// drawn: what the prepare rasterizes. Each is drawn in a `UiRect`, so at
+/// `ui_px`.
+pub fn texts(world: &World, fonts: &Fonts) -> Vec<(Entity, Text)> {
     let mut out = Vec::new();
     for (entity, dropdown) in world.query::<UiDropdown>() {
         if !dropdown.open {
@@ -49,12 +51,12 @@ pub fn texts(world: &World, fonts: &Fonts) -> Vec<Text> {
         };
         let shown = dropdown.options.len().min(dropdown.max_visible.max(1));
         for option in dropdown.options.iter().skip(dropdown.first).take(shown) {
-            out.push(item(style, option));
+            out.push((entity, item(style, option)));
         }
     }
-    for (_, tooltip) in world.query::<UiTooltip>() {
+    for (entity, tooltip) in world.query::<UiTooltip>() {
         if tooltip.shown {
-            out.push(tooltip.as_text(fonts));
+            out.push((entity, tooltip.as_text(fonts)));
         }
     }
     out

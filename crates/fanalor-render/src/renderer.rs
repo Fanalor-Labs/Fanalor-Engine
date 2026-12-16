@@ -31,6 +31,7 @@ mod remake;
 mod shadow3d;
 mod sky3d;
 mod state3d;
+mod ui_texture;
 mod world3d;
 
 pub use composite::Placed;
@@ -92,6 +93,8 @@ pub struct Renderer {
     /// The composite's pipeline, blending pictures premultiplied; made
     /// with the first frame of several cameras.
     composite: std::sync::OnceLock<crate::pipeline::SpritePipeline>,
+    /// What drawing a UI into a texture keeps: made with the first panel.
+    ui_texture: ui_texture::UiTexture,
     /// The size the line shader widens against, rewritten every frame.
     viewport_binding: ViewportBinding,
     /// The world camera, rewritten into its uniform every frame.
@@ -217,6 +220,7 @@ impl Renderer {
             exposure3d: exposure3d::ExposureState::default(),
             pick3d: pick3d::Pick3D::default(),
             composite: std::sync::OnceLock::new(),
+            ui_texture: ui_texture::UiTexture::default(),
             viewport_binding,
             camera,
             lighting: Lighting2D::default(),

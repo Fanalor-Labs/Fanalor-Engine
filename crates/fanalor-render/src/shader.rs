@@ -82,6 +82,10 @@ pub const EGUI: &str = include_str!("shaders/egui.wgsl");
 /// Source of the shader that widens line segments in screen space.
 pub const LINES: &str = include_str!("shaders/lines.wgsl");
 
+/// The pass that makes a UI drawn into a texture straight-alpha: its
+/// colour divided by its alpha, for the 3D pass to blend (stage 179a).
+pub const UI_STRAIGHT: &str = include_str!("shaders/ui_straight.wgsl");
+
 /// The full-screen post-processing pass of a 2D picture: grading and
 /// vignette, and the overlay's unpremultiplied grade.
 pub const POST: &str = concat!(

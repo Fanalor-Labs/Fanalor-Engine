@@ -276,6 +276,13 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   be 15 000), the 2D camera's red square on the 3D screen, and the HUD
   tag over the coin, each within a few pixels of the native frame's
   place.
+- **A UI panel in the 3D world** (stage 179a) adds nothing WebGL2 lacks:
+  its UI is drawn with the HUD's pipeline into a render target, then
+  straightened by a full-screen pass that reads it with `textureLoad`
+  (no sampler, so no filterable-float need), and shown as a `Sprite3D`
+  is. `ui_panel3d.mjs` requires, on both, `scenes/ui_panel3d.ron` as
+  natively drawn: the panel's red 100 × 50 corner (5 000 pixels round
+  (330, 195)) and its green 380 × 40 bar (15 200 round (480, 340)).
 - **A whole 3D game runs on both.** `courtyard.mjs` builds
   `games/courtyard` as `cargo xtask dist --web` ships it and opens it on
   WebGPU and WebGL2: the whole frame — shadows, the HDR sky, the
@@ -305,6 +312,7 @@ node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure me
 node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both
 node crates/fanalor-player/web/test/skinned3d.mjs     # a skinned leg bent by its walk, on both
 node crates/fanalor-player/web/test/sprites3d.mjs     # sprites, 2D on a 3D screen, a tag, on both
+node crates/fanalor-player/web/test/ui_panel3d.mjs    # a UI panel in the 3D world, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 node crates/fanalor-player/web/test/pointerlock.mjs   # pointer lock after a click, its release read back
 node crates/fanalor-player/web/test/courtyard.mjs     # the 3D sample's frame and minimap, on both

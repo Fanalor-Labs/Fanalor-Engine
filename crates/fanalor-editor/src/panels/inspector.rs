@@ -65,6 +65,7 @@ mod ui_button;
 mod ui_controls;
 mod ui_dropdown;
 mod ui_follow;
+mod ui_panel3d;
 mod ui_rect;
 mod ui_scroll;
 mod ui_slice;

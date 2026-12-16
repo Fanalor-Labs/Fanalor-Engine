@@ -16,6 +16,7 @@ use crate::store::Assets;
 mod access;
 mod decode;
 mod generated;
+mod made_target;
 mod preload;
 mod provided;
 mod recreate;
@@ -67,11 +68,17 @@ pub struct Textures {
     /// The targets render textures are drawn into, by the handle sprites
     /// show them through.
     targets: HashMap<Handle<Texture>, RenderTexture>,
+    /// The targets the engine draws into with no file behind them — UI
+    /// panels' — by the handle they are shown through.
+    made_targets: HashMap<Handle<Texture>, fanalor_render::RenderTarget>,
     /// The pixels each generated texture was last given: all
     /// [`recreate`](Self::recreate) has to make it from.
     generated: HashMap<Handle<Texture>, recreate::Generated>,
     /// Handles holding an image a model provided: no file of their own.
     provided: HashSet<Handle<Texture>>,
+    /// How many times pixels were put under each handle that already had
+    /// some: see [`revision_of`](Self::revision_of).
+    revisions: HashMap<Handle<Texture>, u64>,
 }
 
 impl Textures {
@@ -108,8 +115,10 @@ impl Textures {
             filter: Filter::Linear,
             target_format: fanalor_render::wgpu::TextureFormat::Rgba8UnormSrgb,
             targets: HashMap::new(),
+            made_targets: HashMap::new(),
             generated: HashMap::new(),
             provided: HashSet::new(),
+            revisions: HashMap::new(),
         }
     }
 
@@ -214,6 +223,17 @@ impl Textures {
         self.raw_bind_groups.insert(handle, raw_bind_group);
         // Real pixels now, whatever was there before.
         self.broken.remove(&handle);
+        *self.revisions.entry(handle).or_default() += 1;
+    }
+
+    /// A count that moves whenever `handle`'s pixels change under it — a
+    /// file reloaded, a generated texture replaced, a model's image
+    /// provided, a device made again — so a picture drawn from it and kept
+    /// (a UI panel's) knows to be drawn again; 0 for one never changed. A
+    /// new texture under a new handle moves nothing: whatever shows it
+    /// names another handle.
+    pub fn revision_of(&self, handle: Handle<Texture>) -> u64 {
+        self.revisions.get(&handle).copied().unwrap_or(0)
     }
 
     /// Reads, decodes and uploads one file.

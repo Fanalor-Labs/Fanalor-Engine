@@ -51,6 +51,10 @@ pub fn batch(
 ) -> SpriteBatch {
     let mut elements: Vec<(ElementKey, Entity, Element<'_>)> = Vec::new();
     for (entity, _) in world.query::<UiRect>() {
+        // Not laid out — hidden, or another root's: drawn by nothing here.
+        if layout.rect(entity).is_none() {
+            continue;
+        }
         if let Some(sprite) = world.get::<Sprite2D>(entity) {
             let (order, depth, index) = layout.draw_key(entity, sprite.sort_order);
             let slice = world.get::<UiSlice>(entity);

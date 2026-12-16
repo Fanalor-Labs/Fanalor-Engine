@@ -18,7 +18,7 @@ use crate::sprite3d::{quad, Sprite3D};
 
 /// Where a sprite candidate's surface slot starts: above every material
 /// file's, so the two never share one.
-const SPRITE_SLOTS: u32 = 1 << 31;
+pub(super) const SPRITE_SLOTS: u32 = 1 << 31;
 
 /// What gathering sprites reads besides the world and the view.
 pub(super) struct SpriteInputs<'a> {

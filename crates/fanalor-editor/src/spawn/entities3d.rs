@@ -7,7 +7,7 @@ use fanalor_ecs::Entity;
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_scene::{
     Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, Name, PointLight3D, SceneId,
-    SpotLight3D, Sprite3D, Transform3D,
+    SpotLight3D, Sprite3D, Transform3D, UiPanel3D,
 };
 
 /// A named entity with an identity and a [`Transform3D`] at the origin.
@@ -70,6 +70,15 @@ pub(crate) fn sprite_3d(world: &mut fanalor_ecs::World) -> Entity {
         entity,
         Sprite3D::default().with_billboard(fanalor_scene::Billboard3D::YAxis),
     );
+    entity
+}
+
+/// A UI panel at head height facing +Z, the default 1 × 0.5 m at 400
+/// pixels a metre: UI rects parented under it are drawn on it.
+pub(crate) fn ui_panel_3d(world: &mut fanalor_ecs::World) -> Entity {
+    let at = Transform3D::from_translation(Vec3::new(0.0, 1.0, 0.0));
+    let entity = named_3d(world, UiPanel3D::NAME, at);
+    world.insert(entity, UiPanel3D::default());
     entity
 }
 

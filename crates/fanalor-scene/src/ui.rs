@@ -6,7 +6,9 @@
 //! texture, a region or an atlas frame, tinted — drawn whole or, with a
 //! [`UiSlice`], as a 9-slice; a [`UiStack`] lays its children out in a row
 //! or a column. Stage 94 added [`UiDropdown`], [`UiTooltip`], [`UiTabs`]
-//! and a [`UiTheme`] the controls take.
+//! and a [`UiTheme`] the controls take. Stage 179a made a [`UiPanel3D`] a
+//! second kind of root: the UI under it is laid out on the panel and drawn
+//! into its texture, shown in the 3D world.
 
 pub mod button;
 pub mod controls;
@@ -17,7 +19,9 @@ pub mod hidden;
 pub mod layout;
 pub mod mesh;
 pub mod overlay;
+pub mod panel3d;
 pub mod rect;
+pub mod root;
 pub mod scaling;
 pub mod scroll;
 pub mod slice;
@@ -36,7 +40,9 @@ pub use edges::Edges;
 pub use follow::UiFollow;
 pub use hidden::UiHidden;
 pub use layout::UiLayout;
+pub use panel3d::{PanelPicture, UiPanel3D};
 pub use rect::{Rect, UiRect};
+pub use root::UiRoot;
 pub use scaling::UiScaling;
 pub use scroll::UiScroll;
 pub use slice::UiSlice;

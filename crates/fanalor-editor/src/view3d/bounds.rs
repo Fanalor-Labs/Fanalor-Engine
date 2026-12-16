@@ -8,15 +8,15 @@
 //! at all), or any mesh before the first 3D frame — falls back to its
 //! stand-in's: the built-in's shape, or the 1 m cube a file is drawn as. A
 //! [`Sprite3D`] is boxed as a 1 m square about its origin — its texels are
-//! the frame's to read — deep as wide when it turns to the camera. An
-//! entity with neither is a point, which the camera frames as a small
-//! sphere.
+//! the frame's to read — deep as wide when it turns to the camera; a
+//! [`UiPanel3D`] as its quad. An entity with none is a point, which the
+//! camera frames as a small sphere.
 
 use fanalor_assets::{BuiltinMesh, MeshPath};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_render::render3d::Aabb3;
-use fanalor_scene::{hierarchy, Billboard3D, MeshInstance3D, Sprite3D, Transform3D};
+use fanalor_scene::{hierarchy, Billboard3D, MeshInstance3D, Sprite3D, Transform3D, UiPanel3D};
 
 /// What F frames in a world with no 3D entity: the origin, 5 m round —
 /// where a first entity will be made.
@@ -57,20 +57,29 @@ pub fn framed(
     Some((all.center(), all.half_extents().length()))
 }
 
-/// The box `entity`'s mesh and sprite fill about its origin, together:
-/// what F frames and the marquee takes.
+/// The box `entity`'s mesh, sprite and UI panel fill about its origin,
+/// together: what F frames and the marquee takes.
 pub fn entity_box(world: &World, entity: Entity, bounds: MeshBounds<'_>) -> Aabb3 {
-    let mesh = local_box(world.get::<MeshInstance3D>(entity), bounds);
-    match world.get::<Sprite3D>(entity) {
-        Some(sprite) => {
-            let sprite = sprite_box(sprite);
-            if world.get::<MeshInstance3D>(entity).is_some() {
-                Aabb3::new(mesh.min.min(sprite.min), mesh.max.max(sprite.max))
-            } else {
-                sprite
-            }
-        }
-        None => mesh,
+    let mesh = world
+        .get::<MeshInstance3D>(entity)
+        .map(|mesh| local_box(Some(mesh), bounds));
+    let sprite = world.get::<Sprite3D>(entity).map(sprite_box);
+    let panel = world.get::<UiPanel3D>(entity).map(panel_box);
+    [mesh, sprite, panel]
+        .into_iter()
+        .flatten()
+        .reduce(|a, b| Aabb3::new(a.min.min(b.min), a.max.max(b.max)))
+        .unwrap_or_else(|| local_box(None, bounds))
+}
+
+/// A UI panel's box: its quad, `size` metres facing +Z; a point for a
+/// size that is not finite.
+pub fn panel_box(panel: &UiPanel3D) -> Aabb3 {
+    let half = (panel.size * 0.5).abs().extend(0.0);
+    if half.is_finite() {
+        Aabb3::new(-half, half)
+    } else {
+        Aabb3::new(Vec3::ZERO, Vec3::ZERO)
     }
 }
 
@@ -207,5 +216,19 @@ mod tests {
         let broken = |_: &MeshPath| Some(Aabb3::new(Vec3::NAN, Vec3::NAN));
         let (_, fallback) = framed(&world, [e], &broken).expect("framed");
         assert!((fallback - cube).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn a_ui_panel_is_framed_by_its_quad() {
+        let mut world = World::new();
+        let e = spawn(&mut world, Vec3::new(0.0, 1.0, 0.0), 2.0, None);
+        world.insert(e, UiPanel3D::new(fanalor_render::glam::Vec2::new(1.0, 0.5)));
+        // 2 × 1 m under a scale of 2, flat.
+        let (center, radius) = framed(&world, [e], &no_bounds).expect("framed");
+        assert_eq!(center, Vec3::new(0.0, 1.0, 0.0));
+        assert!((radius - Vec3::new(1.0, 0.5, 0.0).length()).abs() < 1.0e-5);
+        world.insert(e, UiPanel3D::new(fanalor_render::glam::Vec2::NAN));
+        let (_, point) = framed(&world, [e], &no_bounds).expect("a point");
+        assert_eq!(point, 0.0);
     }
 }
