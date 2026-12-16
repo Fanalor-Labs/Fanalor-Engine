@@ -5,7 +5,22 @@ use fanalor_render::glam::Vec3;
 use winit::event::MouseButton;
 
 /// Which pointer: the mouse, or one finger on a touch screen.
+///
+/// Marked `#[non_exhaustive]`: a pen, or a virtual cursor a pad drives,
+/// may come in a patch, so a `match` outside this crate keeps a `_` arm.
+/// One naming every variant does not compile (stage 173b):
+///
+/// ```compile_fail
+/// use fanalor_core::PointerId;
+///
+/// fn every(pointer: PointerId) -> u8 {
+///     match pointer {
+///         PointerId::Mouse | PointerId::Finger(_) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum PointerId {
     /// The mouse's cursor.
     Mouse,
