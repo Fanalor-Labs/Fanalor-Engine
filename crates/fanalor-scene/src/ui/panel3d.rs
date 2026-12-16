@@ -52,7 +52,26 @@ pub struct UiPanel3D {
 
 /// How a panel's texture is drawn: its UI's points, the texture's pixels,
 /// and how many pixels a point is.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it
+/// is made by [`UiPanel3D::picture`] and read field by field; a struct
+/// literal does not compile (stage 173b,
+/// docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::ui::PanelPicture as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         points: s.points,
+///         pixels: s.pixels,
+///         scale: s.scale,
+///         shrunk_from: s.shrunk_from,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct PanelPicture {
     /// The panel's size in its UI's points: what its rects lay out on.
     pub points: Vec2,

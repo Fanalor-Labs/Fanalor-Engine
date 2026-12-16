@@ -7,7 +7,23 @@ use super::panel3d::UiPanel3D;
 use crate::hierarchy;
 
 /// What a [`UiRect`](super::UiRect) element is laid out on and drawn into.
+///
+/// Non-exhaustive: a 0.6.x patch may add a root, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile
+/// (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::ui::UiRoot as E;
+///
+/// fn every(root: &E) -> u8 {
+///     match root {
+///         E::Screen => 0,
+///         E::Panel(_) => 1,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[non_exhaustive]
 pub enum UiRoot {
     /// The screen: the HUD, drawn over every camera's picture.
     Screen,

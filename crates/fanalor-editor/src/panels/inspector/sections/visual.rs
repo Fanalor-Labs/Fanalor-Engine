@@ -280,7 +280,8 @@ fn ui_parent_rect(frame: &UiFrame<'_>, entity: Entity) -> ui::Rect {
                 .map_or(Vec2::ZERO, |picture| picture.points);
             (UiLayout::panel(frame.world, panel, points), points)
         }
-        ui::UiRoot::Screen => {
+        // The screen, and whatever else a patch may add, as the screen.
+        _ => {
             let (width, height) = frame.viewport_size();
             let screen = Vec2::new(width as f32, height as f32) / frame.hud_scale();
             (UiLayout::from_world(frame.world, screen), screen)
