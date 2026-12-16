@@ -122,7 +122,10 @@ fn the_owners_players_fire_nothing_while_it_falls() {
 fn guide_example() -> String {
     let guide =
         std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../docs/guide/14-models.md");
-    let text = std::fs::read_to_string(&guide).expect("the guide is in the repository");
+    // A Windows checkout may give the guide CRLF line ends.
+    let text = std::fs::read_to_string(&guide)
+        .expect("the guide is in the repository")
+        .replace("\r\n", "\n");
     let section = text
         .split("## Falling as a ragdoll")
         .nth(1)
