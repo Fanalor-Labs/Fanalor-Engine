@@ -95,7 +95,8 @@ impl App {
         // reports a touch as the mouse does not click twice.
         let cursor = self
             .mouse_on_screen()
-            .filter(|_| input.touches().is_empty());
+            .filter(|_| input.touches().is_empty())
+            .filter(|_| !input.is_unfocused() || input.lost_focus());
         let mut fingers = input.world_fingers().peekable();
         if cursor.is_none() && fingers.peek().is_none() {
             return Vec::new();
@@ -127,6 +128,7 @@ impl App {
                     pressed: edge(finger.began),
                     released: edge(finger.ended),
                     lifted: finger.ended,
+                    cancelled: finger.was_cancelled(),
                 }
             })
             .collect();
@@ -143,7 +145,10 @@ impl App {
                     .into_iter()
                     .filter(|&b| input.was_mouse_button_released(b))
                     .collect(),
-                lifted: false,
+                // The frame the focus goes the mouse is taken away; after
+                // it, it points at nothing until the focus is back.
+                lifted: input.is_unfocused(),
+                cancelled: input.lost_focus(),
             });
         }
         samples

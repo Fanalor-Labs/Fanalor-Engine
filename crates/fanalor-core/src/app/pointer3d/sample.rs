@@ -27,8 +27,13 @@ pub(crate) struct Sample {
     pub(crate) pressed: Vec<MouseButton>,
     /// The buttons that came up this frame.
     pub(crate) released: Vec<MouseButton>,
-    /// It is gone after this frame: a finger lifted.
+    /// It is gone after this frame: a finger lifted, or the mouse as the
+    /// window lost the focus.
     pub(crate) lifted: bool,
+    /// What came up this frame was taken away, not let go of — a finger
+    /// cancelled, the focus lost: released, and no click (Bevy's
+    /// `Cancel`).
+    pub(crate) cancelled: bool,
 }
 
 /// The screen's 3D cameras, for the frame's pointers: each with the part

@@ -37,6 +37,10 @@ pub struct Touch {
     /// The bound zones it belongs to; `None` until actions are derived on a
     /// screen of some size after it went down.
     owner: Option<Owner>,
+    /// It was taken away rather than lifted: the platform cancelled it,
+    /// the window lost the focus, or its id came down again with no lift
+    /// seen. Its end then clicks nothing (`app/pointer3d.rs`).
+    cancelled: bool,
     /// It went down on what the UI takes — a control, or anywhere while a
     /// dropdown's list is open — so no zone is given it
     /// (`touch/pointer.rs`).
@@ -48,6 +52,13 @@ pub struct Touch {
 }
 
 impl Touch {
+    /// Whether it ended taken away rather than lifted: cancelled by the
+    /// platform, by the window losing the focus, or by its id coming down
+    /// again with no lift seen.
+    pub(crate) fn was_cancelled(&self) -> bool {
+        self.cancelled
+    }
+
     /// How far it moved this frame, in pixels: `position - previous`.
     pub fn moved(&self) -> Vec2 {
         self.position - self.previous
@@ -98,6 +109,7 @@ impl Touches {
                 // Lifted now, rather than held for ever.
                 if let Some(stale) = found {
                     stale.ended = true;
+                    stale.cancelled = true;
                 }
                 self.list.push(Touch {
                     id,
@@ -106,6 +118,7 @@ impl Touches {
                     previous: position,
                     began: true,
                     ended: false,
+                    cancelled: false,
                     owner: None,
                     ui: false,
                     resized: false,
@@ -118,7 +131,10 @@ impl Touches {
             }
             // Taken away where it last was: a cancel's own position is
             // not a move the finger made (a browser may report none).
-            (TouchPhase::Cancelled, Some(touch)) => touch.ended = true,
+            (TouchPhase::Cancelled, Some(touch)) => {
+                touch.ended = true;
+                touch.cancelled = true;
+            }
             // A move or an end for a finger never seen down: the window got
             // focus mid-touch. Nothing to follow.
             _ => {}
@@ -215,6 +231,7 @@ impl Touches {
     pub(super) fn release_all(&mut self) {
         for touch in &mut self.list {
             touch.ended = true;
+            touch.cancelled = true;
         }
     }
 }

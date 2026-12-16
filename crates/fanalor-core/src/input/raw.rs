@@ -56,6 +56,18 @@ impl Input {
         (self.last_cursor.is_some() && inside).then_some(at)
     }
 
+    /// Whether the window does not have the focus: the mouse points at
+    /// nothing then.
+    pub(crate) fn is_unfocused(&self) -> bool {
+        self.unfocused
+    }
+
+    /// Whether the focus went this frame: the buttons it let go of were
+    /// taken away, not released, and click nothing.
+    pub(crate) fn lost_focus(&self) -> bool {
+        self.focus_lost
+    }
+
     /// Cursor movement accumulated since the last [`Input::end_frame`].
     pub fn mouse_delta(&self) -> Vec2 {
         self.mouse_delta

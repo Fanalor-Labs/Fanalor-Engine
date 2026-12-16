@@ -82,6 +82,8 @@ const CLICK: [PointerEventKind; 3] = [
     PointerEventKind::Click(MouseButton::Left),
 ];
 
+#[path = "pick3d/cancel.rs"]
+mod cancel;
 #[path = "pick3d/gone.rs"]
 mod gone;
 #[path = "pick3d/hud.rs"]

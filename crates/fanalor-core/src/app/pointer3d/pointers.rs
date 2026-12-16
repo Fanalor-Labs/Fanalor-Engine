@@ -229,7 +229,7 @@ impl Tracked {
                 .map(|at| self.pressed.swap_remove(at).1);
             if let Some(over) = over {
                 out.push(event(pointer, PointerEventKind::Release(button), over.hit));
-                if went_down_on == Some(over.pickable) {
+                if went_down_on == Some(over.pickable) && !sample.cancelled {
                     out.push(event(pointer, PointerEventKind::Click(button), over.hit));
                 }
             }
