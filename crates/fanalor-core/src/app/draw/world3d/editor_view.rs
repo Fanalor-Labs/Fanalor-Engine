@@ -33,6 +33,11 @@ pub struct EditorView3D {
     /// show in an inset ([`UiFrame::view_3d_inset`](crate::UiFrame::view_3d_inset));
     /// `None` draws none.
     pub inset: Option<CameraInset3D>,
+    /// Side worlds drawn among the view's world, each at its tint, in
+    /// neither its pick nor its outline
+    /// ([`UiFrame::open_side_world`](crate::UiFrame::open_side_world)):
+    /// the scene around a prefab edited in context. Empty draws none.
+    pub merged: Vec<crate::MergedWorld3D>,
 }
 
 /// A camera's picture the 3D view asks for beside its own: the selected

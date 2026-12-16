@@ -34,7 +34,6 @@ use fanalor_render::{wgpu, Filter, Layer, RenderTarget, Renderer};
 use super::previews::{preview_lighting, KEEP_DRAWS, MAX_PREVIEW};
 use super::surfaces::{gpu_material, images};
 use crate::ui::TextureId;
-use framing::framing;
 
 /// The most thumbnails drawn in one frame: each may parse a model.
 pub(in crate::app) const DRAWS_PER_FRAME: usize = 2;
@@ -235,7 +234,7 @@ impl ModelPreviews {
                 })
                 .collect();
             let scene = Scene3D {
-                view: framing(bounds),
+                view: framing::framing(bounds, 1.0),
                 instances: &instance_data,
                 draws: &draws,
                 clear: wgpu::Color::TRANSPARENT,
@@ -295,7 +294,7 @@ fn placed_parts(
     parts
 }
 
-mod framing;
+pub(super) mod framing;
 
 #[cfg(test)]
 mod tests;

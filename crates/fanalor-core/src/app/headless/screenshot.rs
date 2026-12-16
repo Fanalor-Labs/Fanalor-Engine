@@ -2,6 +2,7 @@
 //! read back to the CPU.
 
 mod picture;
+mod side_world;
 
 pub use picture::{Screenshot, ScreenshotError};
 
@@ -56,6 +57,9 @@ impl Headless {
         if let Some(renderer) = self.app.renderer.as_mut() {
             renderer.set_gpu_timing(gpu_timing);
         }
+        // The models only side worlds dropped since named go, as a
+        // window's frame lets them go.
+        self.app.release_dropped_side_worlds();
         self.app.resolve_materials();
         self.app.resolve_text_icons();
         // What the window's draw does first: GPU emitters run the steps they

@@ -18,6 +18,9 @@ use crate::transform3d::Transform3D;
 #[derive(Debug, Default, Clone)]
 pub struct WorldTransforms3D {
     composed: Composed<Affine3A>,
+    /// Where the whole world is placed in another's space, applied after
+    /// every matrix ([`placed`](Self::placed)); `None` where it is not.
+    placement: Option<Affine3A>,
 }
 
 impl WorldTransforms3D {
@@ -44,14 +47,36 @@ impl WorldTransforms3D {
         this
     }
 
-    /// `entity`'s world matrix, or [`Affine3A::IDENTITY`] if it has none.
+    /// The same matrices with the whole world placed by `placement` in
+    /// another's space — a merged world set where it stands in the scene
+    /// around it ([`Merged3D`](crate::draw3d::Merged3D)): every matrix,
+    /// and the identity of an entity with none, moved by it.
+    pub(crate) fn placed(mut self, placement: Affine3A) -> Self {
+        self.placement = (placement != Affine3A::IDENTITY).then_some(placement);
+        self
+    }
+
+    /// `entity`'s world matrix, or [`Affine3A::IDENTITY`] if it has none
+    /// (its world's placement, when [`placed`](Self::placed)).
     pub fn matrix(&self, entity: Entity) -> Affine3A {
-        self.get(entity).unwrap_or(Affine3A::IDENTITY)
+        let own = self.composed.get(entity).unwrap_or(Affine3A::IDENTITY);
+        self.placement.map_or(own, |placement| placement * own)
+    }
+
+    /// `entity`'s matrix as a frame draws it: composed, else walked up its
+    /// parents ([`drawn_matrix_3d`](super::drawn_matrix_3d)) — where an
+    /// entity with no transform of its own draws — placed either way.
+    pub(crate) fn drawn_in(&self, world: &World, entity: Entity) -> Affine3A {
+        self.get(entity).unwrap_or_else(|| {
+            let own = super::drawn_matrix_3d(world, entity);
+            self.placement.map_or(own, |placement| placement * own)
+        })
     }
 
     /// `entity`'s world matrix, or `None` if it was not composed.
     pub fn get(&self, entity: Entity) -> Option<Affine3A> {
-        self.composed.get(entity)
+        let own = self.composed.get(entity)?;
+        Some(self.placement.map_or(own, |placement| placement * own))
     }
 
     /// How many entities have a composed matrix.

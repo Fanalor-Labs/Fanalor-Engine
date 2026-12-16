@@ -36,6 +36,7 @@ mod reload;
 mod restyle;
 mod scene_draws;
 mod scenes;
+mod side_world;
 mod simulation;
 mod simulation_controls;
 mod skinned_meshes;
@@ -94,6 +95,7 @@ pub use input_map::DEFAULT_INPUT_MAP;
 pub use loading::{LoadStats, SceneChangeStatus, StreamingStats, DEFAULT_LOAD_BUDGET};
 pub use net_counters::NET_COUNTERS;
 pub use scenes::SceneLoad;
+pub use side_world::{MergedWorld3D, SideWorldError, SideWorldId, SideWorldSource};
 pub use sorting_layers::{parse_sorting_layers, DEFAULT_SORTING_LAYERS};
 pub use tick::Tick;
 pub use tick_audio::TickAudio;
@@ -284,6 +286,9 @@ pub struct App {
     skinned_meshes: skinned_meshes::SkinnedMeshes,
     /// The 3D world's meshes and draw list, kept between frames.
     world3d: draw::world3d::World3D,
+    /// Worlds drawn on their own: previews and the scene around a prefab
+    /// edited in context; see `app/side_world.rs`.
+    side_worlds: side_world::SideWorlds,
     /// The scene. Populate it before calling [`App::run`].
     pub world: World,
     /// Which components a prefab can carry: the defaults, plus whatever a

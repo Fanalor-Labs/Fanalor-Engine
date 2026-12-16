@@ -9,6 +9,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Mat4, UVec2, Vec2};
 use fanalor_render::render3d::{
     IdScene3D, Instance3D, JointPalette3D, MeshDraw3D, PickLost, PickPixels, PickWindow, View3D,
+    PICK_NONE,
 };
 use fanalor_render::{RenderTarget, Renderer};
 
@@ -115,21 +116,24 @@ impl Picker3D {
 
     /// After the editor view's picture is drawn into `output` through
     /// `view` from `draws` over `instances` (each drawing the entity
-    /// beside it in `entities`), the skinned bent by `skins`: the outline
-    /// of `selection` over it, and the oldest pick waiting when none is in
-    /// flight.
+    /// beside it in `entities`, of a merged world's where `merged` says
+    /// so), the skinned bent by `skins`: the outline of `selection` over
+    /// it, and the oldest pick waiting when none is in flight. A merged
+    /// world's instance is in neither: it is drawn into the pick as
+    /// nothing ([`PICK_NONE`]), still hiding what is behind it, so a click
+    /// on it selects nothing, as on empty space.
     pub fn after_view(
         &mut self,
         renderer: &mut Renderer,
         output: &RenderTarget,
         (view, time): (&View3D, f32),
-        (instances, entities): (&[Instance3D], &[Entity]),
+        (instances, entities, merged): (&[Instance3D], &[Entity], &[bool]),
         (draws, skins): (&[MeshDraw3D<'_>], &[JointPalette3D]),
         selection: &Selection3D,
     ) {
         let outline_draws = outlined(
             instances,
-            entities,
+            (entities, merged),
             draws,
             selection,
             &mut self.outlined,
@@ -152,20 +156,21 @@ impl Picker3D {
             renderer,
             size,
             (view, time),
-            (instances, entities),
+            (instances, entities, merged),
             (draws, skins),
         );
     }
 
     /// Draws the oldest pick waiting, through `view` at `size` pixels, when
-    /// `gpu` has none in flight. One off the view by now is answered as
-    /// nothing, and the next tried.
+    /// `gpu` has none in flight — each of `instances` as its place among
+    /// them, but those `merged` names as nothing. One off the view by now
+    /// is answered as nothing, and the next tried.
     fn send(
         &mut self,
         gpu: &mut dyn PickGpu,
         size: UVec2,
         (view, time): (&View3D, f32),
-        (instances, entities): (&[Instance3D], &[Entity]),
+        (instances, entities, merged): (&[Instance3D], &[Entity], &[bool]),
         (draws, skins): (&[MeshDraw3D<'_>], &[JointPalette3D]),
     ) {
         let view_projection = view.view_projection();
@@ -186,7 +191,14 @@ impl Picker3D {
                 continue;
             };
             self.ids.clear();
-            self.ids.extend(1..=instances.len() as u32);
+            self.ids.extend((1..=instances.len() as u32).map(|id| {
+                let side = merged.get(id as usize - 1).copied().unwrap_or(false);
+                if side {
+                    PICK_NONE
+                } else {
+                    id
+                }
+            }));
             let scene = IdScene3D {
                 view: *view,
                 instances,

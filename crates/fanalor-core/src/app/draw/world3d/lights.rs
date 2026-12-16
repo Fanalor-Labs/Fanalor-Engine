@@ -8,23 +8,40 @@ use fanalor_scene::lighting3d::{self, Gathered3D};
 
 use super::World3D;
 
+/// Whose view a 3D shot is: what its lights' problems are said for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Seer {
+    /// A camera entity's.
+    Camera(Entity),
+    /// The editor's 3D view: no entity's.
+    EditorView,
+    /// A world drawn alone, framed whole (`framed.rs`).
+    Framed,
+}
+
+impl Seer {
+    /// The camera entity, if it is one's.
+    fn camera(self) -> Option<Entity> {
+        match self {
+            Self::Camera(camera) => Some(camera),
+            Self::EditorView | Self::Framed => None,
+        }
+    }
+}
+
 impl World3D {
-    /// What lights `camera`'s view of `world` through `view` — `None` for
-    /// the editor's view — saying once what is left out: a light or an
-    /// environment that cannot draw, a shadow that cannot or a second sun
-    /// that would cast one, lights past the caps, environments past the
-    /// one used.
-    pub(super) fn lighting(
-        &mut self,
-        world: &World,
-        camera: Option<Entity>,
-        view: &View3D,
-    ) -> Gathered3D {
+    /// What lights the view of `world` through `view` that `seer` has,
+    /// saying once what is left out: a light or an environment that
+    /// cannot draw, a shadow that cannot or a second sun that would cast
+    /// one, lights past the caps, environments past the one used.
+    pub(super) fn lighting(&mut self, world: &World, seer: Seer, view: &View3D) -> Gathered3D {
+        let camera = seer.camera();
         let gathered = lighting3d::gather_for(world, camera, view);
-        let seen_by = camera.map_or_else(
-            || "the editor's 3D view".to_owned(),
-            |c| format!("the camera on {c:?}"),
-        );
+        let seen_by = match seer {
+            Seer::Camera(c) => format!("the camera on {c:?}"),
+            Seer::EditorView => "the editor's 3D view".to_owned(),
+            Seer::Framed => "a world drawn alone".to_owned(),
+        };
         for &(entity, problem) in &gathered.broken {
             if self.light_warned.insert((Some(entity), problem)) {
                 log::warn!("the 3D light on {entity:?}: {problem}");
@@ -118,11 +135,11 @@ mod tests {
         }
         let view = View3D::perspective(Affine3A::IDENTITY, 1.0, 1.0, 0.1, None);
         let mut frame = World3D::default();
-        let first = frame.lighting(&world, Some(camera), &view);
+        let first = frame.lighting(&world, Seer::Camera(camera), &view);
         assert_eq!(first.dropped_directional, 2);
         assert!(frame.light_warned.contains(&(Some(camera), "directional")));
         let said = frame.light_warned.len();
-        frame.lighting(&world, Some(camera), &view);
+        frame.lighting(&world, Seer::Camera(camera), &view);
         assert_eq!(frame.light_warned.len(), said, "said once");
         for _ in 0..MAX_PUNCTUAL + 3 {
             let lamp = world.spawn();
@@ -133,11 +150,11 @@ mod tests {
             );
             world.insert(lamp, PointLight3D::default());
         }
-        let crowded_view = frame.lighting(&world, Some(camera), &view);
+        let crowded_view = frame.lighting(&world, Seer::Camera(camera), &view);
         assert_eq!(crowded_view.dropped_punctual, 3);
         assert!(frame.light_warned.contains(&(Some(camera), "punctual")));
         let said = frame.light_warned.len();
-        frame.lighting(&world, Some(camera), &view);
+        frame.lighting(&world, Seer::Camera(camera), &view);
         assert_eq!(frame.light_warned.len(), said, "said once");
         let crowded = Crowded3D {
             instances: 3,
@@ -177,7 +194,7 @@ mod tests {
         }
         let view = View3D::perspective(Affine3A::IDENTITY, 1.0, 1.0, 0.1, None);
         let mut frame = World3D::default();
-        let gathered = frame.lighting(&world, Some(camera), &view);
+        let gathered = frame.lighting(&world, Seer::Camera(camera), &view);
         assert_eq!(gathered.shadow.map(|(light, _)| light), Some(0));
         assert!(frame.light_warned.contains(&(Some(suns[1]), "unshadowed")));
         assert!(frame.light_warned.contains(&(Some(suns[2]), "unshadowed")));
@@ -187,7 +204,7 @@ mod tests {
             .any(|(e, why)| *e == Some(suns[2]) && why.contains("bias")));
         assert!(!frame.light_warned.iter().any(|(e, _)| *e == Some(suns[0])));
         let said = frame.light_warned.len();
-        frame.lighting(&world, Some(camera), &view);
+        frame.lighting(&world, Seer::Camera(camera), &view);
         assert_eq!(frame.light_warned.len(), said, "said once");
     }
 }

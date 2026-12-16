@@ -51,6 +51,23 @@ impl View2D {
         camera
     }
 
+    /// A view at `position` showing `half_height` world units above and
+    /// below it, whatever its size: a picture framed to fit something — a
+    /// world drawn alone, a thumbnail — not a camera a person zooms, so
+    /// not held to [`Self::MIN_ZOOM`]..=[`Self::MAX_ZOOM`]. A half height
+    /// that is not finite and positive, or whose zoom would not be, shows
+    /// one unit, as the default does.
+    pub fn framing(position: Vec2, half_height: f32, aspect: f32) -> Self {
+        let zoom = 1.0 / half_height;
+        let usable = half_height.is_finite() && half_height > 0.0 && zoom.is_finite();
+        Self {
+            position,
+            zoom: if usable { zoom } else { 1.0 },
+            aspect,
+            rotation: 0.0,
+        }
+    }
+
     /// The same view turned `radians` counter-clockwise; see
     /// [`Self::rotation`].
     pub fn with_rotation(mut self, radians: f32) -> Self {
@@ -102,7 +119,8 @@ impl View2D {
         (self.position - reach, self.position + reach)
     }
 
-    /// Current zoom. Always within [`Self::MIN_ZOOM`]..=[`Self::MAX_ZOOM`].
+    /// Current zoom: within [`Self::MIN_ZOOM`]..=[`Self::MAX_ZOOM`], but
+    /// for a view made by [`Self::framing`] — finite and positive always.
     pub fn zoom(&self) -> f32 {
         self.zoom
     }

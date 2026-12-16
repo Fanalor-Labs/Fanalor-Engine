@@ -50,6 +50,7 @@ impl App {
         self.batch_buffers = Default::default();
         self.gpu_rings = Default::default();
         self.skinned_meshes = Default::default();
+        self.side_worlds.forget_gpu();
 
         let remake = |target: Option<RenderTarget>, label: &str| {
             target.map(|old| {
