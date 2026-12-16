@@ -14,48 +14,84 @@
 use fanalor_ecs::hash::FastMap;
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::{parent_of, MAX_DEPTH};
-use fanalor_scene::RagdollPart3D;
+use fanalor_scene::{CharacterBody3D, RagdollPart3D, RigidBody3D};
 
 use crate::colliders::Placed;
 
-/// The top of `entity`'s hierarchy: itself when it is a root.
-fn top(world: &World, entity: Entity) -> Entity {
+/// What each part of a world's ragdolls belongs to: its owner — the
+/// entity whose `Ragdoll3D` spawned it — and the body nearest at or above
+/// the owner, a character the model hangs under. A collider under the
+/// owner, or one of that body's, is the part's own; anything else — a
+/// floor under the same grouping root — is not.
+pub(crate) struct Owners(FastMap<Entity, (Entity, Option<Entity>)>);
+
+impl Owners {
+    /// The parts of `world` and what they belong to; `None` in a world
+    /// with no part, which is then looked at no further.
+    pub(crate) fn of(world: &World) -> Option<Self> {
+        if world.component_count::<RagdollPart3D>() == 0 {
+            return None;
+        }
+        let owners: FastMap<Entity, (Entity, Option<Entity>)> = world
+            .query::<RagdollPart3D>()
+            .filter(|(_, part)| world.is_alive(part.owner))
+            .map(|(entity, part)| (entity, (part.owner, body_at_or_above(world, part.owner))))
+            .collect();
+        (!owners.is_empty()).then_some(Self(owners))
+    }
+
+    /// Whether `other` belongs to the ragdoll `part` is a part of: a
+    /// collider of its owner's body, or one at or under its owner.
+    pub(crate) fn owns(&self, world: &World, part: &Placed, other: &Placed) -> bool {
+        let Some(&(owner, body)) = self.0.get(&part.owner) else {
+            return false;
+        };
+        Some(other.owner) == body || at_or_under(world, other.entity, owner)
+    }
+
+    /// Whether `a` and `b` are a part and something its ragdoll owns,
+    /// either way round.
+    pub(crate) fn apart(&self, world: &World, a: &Placed, b: &Placed) -> bool {
+        self.owns(world, a, b) || self.owns(world, b, a)
+    }
+}
+
+/// The nearest `RigidBody3D` or `CharacterBody3D` at or above `entity`.
+fn body_at_or_above(world: &World, entity: Entity) -> Option<Entity> {
     let mut at = entity;
-    for _ in 0..MAX_DEPTH {
+    for _ in 0..=MAX_DEPTH {
+        if world.get::<RigidBody3D>(at).is_some() || world.get::<CharacterBody3D>(at).is_some() {
+            return Some(at);
+        }
+        at = parent_of(world, at)?;
+    }
+    None
+}
+
+/// Whether `entity` is `ancestor` or under it.
+fn at_or_under(world: &World, entity: Entity, ancestor: Entity) -> bool {
+    let mut at = entity;
+    for _ in 0..=MAX_DEPTH {
+        if at == ancestor {
+            return true;
+        }
         match parent_of(world, at) {
             Some(parent) => at = parent,
-            None => break,
+            None => return false,
         }
     }
-    at
+    false
 }
 
 /// Drops from `pairs` (indices into `placed`) every pair of a ragdoll's
-/// part and a collider in its owner's hierarchy — the character the model
+/// part and what its ragdoll owns ([`Owners`]): the character the model
 /// hangs under, the model's own colliders. Nothing is looked at in a world
 /// with no part.
 pub fn leave_out_owners(world: &World, pairs: &mut Vec<(usize, usize)>, placed: &[Placed]) {
-    if world.component_count::<RagdollPart3D>() == 0 {
+    let Some(owners) = Owners::of(world) else {
         return;
-    }
-    // Each part's body, and the top of its owner's hierarchy.
-    let owners: FastMap<Entity, Entity> = world
-        .query::<RagdollPart3D>()
-        .filter(|(_, part)| world.is_alive(part.owner))
-        .map(|(entity, part)| (entity, top(world, part.owner)))
-        .collect();
-    if owners.is_empty() {
-        return;
-    }
-    let apart = |part: &Placed, other: &Placed| {
-        owners
-            .get(&part.owner)
-            .is_some_and(|&owner| top(world, other.entity) == owner)
     };
-    pairs.retain(|&(i, j)| {
-        let (a, b) = (&placed[i], &placed[j]);
-        !(apart(a, b) || apart(b, a))
-    });
+    pairs.retain(|&(i, j)| !owners.apart(world, &placed[i], &placed[j]));
 }
 
 /// Drops every part from what a character's cast may meet.
