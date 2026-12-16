@@ -1,6 +1,8 @@
 //! The raw reads: a key, a button, the cursor and the wheel, as the frame
 //! left them — what an editor shortcut reads rather than an action.
 
+use std::collections::HashSet;
+
 use fanalor_render::glam::Vec2;
 use winit::keyboard::KeyCode;
 
@@ -37,12 +39,41 @@ impl Input {
         self.buttons_released.contains(&button)
     }
 
+    /// The buttons that went down this frame, `Other` ones included, in a
+    /// fixed order (`in_order`).
+    pub(crate) fn mouse_buttons_pressed(&self) -> Vec<MouseButton> {
+        in_order(&self.buttons_pressed)
+    }
+
+    /// The buttons that went up this frame, as
+    /// [`mouse_buttons_pressed`](Self::mouse_buttons_pressed) lists them.
+    pub(crate) fn mouse_buttons_released(&self) -> Vec<MouseButton> {
+        in_order(&self.buttons_released)
+    }
+
     /// Cursor position in physical pixels, origin at the top-left of the
     /// game's screen ([`screen`](Self::screen)): the window, or in the
     /// editor the game view while it plays — where, off the view or with
     /// no game view shown, it reads [`CURSOR_OUTSIDE`](super::CURSOR_OUTSIDE).
     pub fn cursor_position(&self) -> Vec2 {
         self.cursor
+    }
+
+    /// The cursor, in [`cursor_position`](Self::cursor_position)'s pixels,
+    /// while it is on a point of the game's screen: seen since it last
+    /// left it, and inside it. `None` before the mouse is first seen, off
+    /// the screen, and on a screen of no size — so a server, or a phone
+    /// that has had no mouse, has no cursor to point with.
+    pub(crate) fn cursor_on_screen(&self) -> Option<Vec2> {
+        let at = self.cursor;
+        let inside = at.cmpge(Vec2::ZERO).all() && at.cmplt(self.screen).all();
+        (self.last_cursor.is_some() && inside).then_some(at)
+    }
+
+    /// Whether the focus went this frame: the buttons it let go of were
+    /// taken away, not released, and click nothing.
+    pub(crate) fn lost_focus(&self) -> bool {
+        self.focus_lost
     }
 
     /// Cursor movement accumulated since the last [`Input::end_frame`].
@@ -70,5 +101,25 @@ impl Input {
         self.keys_pressed.iter().any(|key| *key != KeyCode::Escape)
             || !self.buttons_pressed.is_empty()
             || self.touches().iter().any(|touch| touch.began)
+    }
+}
+
+/// `buttons` in a fixed order, so a frame's events do not follow a hash:
+/// left, right, middle, back, forward, then the others by number.
+fn in_order(buttons: &HashSet<MouseButton>) -> Vec<MouseButton> {
+    let mut list: Vec<MouseButton> = buttons.iter().copied().collect();
+    list.sort_by_key(|&button| button_order(button));
+    list
+}
+
+/// Where `button` comes in [`in_order`].
+fn button_order(button: MouseButton) -> u32 {
+    match button {
+        MouseButton::Left => 0,
+        MouseButton::Right => 1,
+        MouseButton::Middle => 2,
+        MouseButton::Back => 3,
+        MouseButton::Forward => 4,
+        MouseButton::Other(number) => 5 + u32::from(number),
     }
 }

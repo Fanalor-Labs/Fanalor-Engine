@@ -42,6 +42,43 @@ pub fn ray(
     max: f32,
     filter: QueryFilter,
 ) -> Option<RayHit3D> {
+    cast(world, physics, origin, direction, max, filter, Inside::Met)
+}
+
+/// [`ray`], but a solid shape the ray starts inside is passed out of
+/// rather than met at distance zero — Godot's `hit_from_inside = false`,
+/// Unity's raycasts: what a pointer casts from an eye inside its own
+/// character's capsule (stage 178). A triangle mesh, which has no inside,
+/// is not met where the ray starts on it either.
+pub fn ray_from_outside(
+    world: &World,
+    physics: &PhysicsWorld3D,
+    origin: Vec3,
+    direction: Vec3,
+    max: f32,
+    filter: QueryFilter,
+) -> Option<RayHit3D> {
+    cast(
+        world,
+        physics,
+        origin,
+        direction,
+        max,
+        filter,
+        Inside::Passed,
+    )
+}
+
+/// [`ray`]'s and [`ray_from_outside`]'s work.
+fn cast(
+    world: &World,
+    physics: &PhysicsWorld3D,
+    origin: Vec3,
+    direction: Vec3,
+    max: f32,
+    filter: QueryFilter,
+    inside: Inside,
+) -> Option<RayHit3D> {
     let direction = direction.try_normalize()?;
     if !origin.is_finite() || max.is_nan() || max <= 0.0 {
         return None;
@@ -49,12 +86,22 @@ pub fn ray(
     // A ray of no end is bounded by its span of the world all the same.
     let end = origin + direction * max.min(1.0e6);
     let bounds = Aabb::new(origin.min(end), origin.max(end));
-    ray_among(
+    nearest_hit(
         &gather(world, physics.shapes(), &filter, Some(&bounds)),
         origin,
         direction,
         max,
+        inside,
     )
+}
+
+/// What a ray does with a solid shape it starts inside.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Inside {
+    /// Meets it at once, at distance zero.
+    Met,
+    /// Passes out of it, meeting it nowhere.
+    Passed,
 }
 
 /// [`ray`] among colliders already gathered, `direction` unit length.
@@ -63,6 +110,18 @@ pub(crate) fn ray_among(
     origin: Vec3,
     direction: Vec3,
     max: f32,
+) -> Option<RayHit3D> {
+    nearest_hit(candidates, origin, direction, max, Inside::Met)
+}
+
+/// The nearest of `candidates` the ray meets, a shape it starts inside
+/// met or passed as `inside` says.
+fn nearest_hit(
+    candidates: &[Placed],
+    origin: Vec3,
+    direction: Vec3,
+    max: f32,
+    inside: Inside,
 ) -> Option<RayHit3D> {
     let line = Ray::new(origin, direction);
     let mut nearest: Option<RayHit3D> = None;
@@ -76,6 +135,9 @@ pub(crate) fn ray_among(
         let distance = hit.time_of_impact;
         let normal = hit.normal.try_normalize().unwrap_or(-direction);
         if !distance.is_finite() || nearest.is_some_and(|best| best.distance <= distance) {
+            continue;
+        }
+        if inside == Inside::Passed && distance <= 0.0 {
             continue;
         }
         // From either side of a mesh's triangle: it faces the ray.

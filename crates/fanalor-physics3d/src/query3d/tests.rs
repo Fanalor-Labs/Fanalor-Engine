@@ -10,6 +10,8 @@ use fanalor_scene::{
 use super::*;
 use crate::PhysicsWorld3D;
 
+mod outside;
+
 fn spawn(world: &mut World, at: Vec3, collider: Collider3D) -> Entity {
     let entity = world.spawn();
     world.insert(entity, SceneId::new());

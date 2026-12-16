@@ -39,7 +39,7 @@ pub use cast::{shape_cast, ShapeHit3D};
 pub use fanalor_scene::QueryFilter;
 pub use mass::mass;
 pub(crate) use ray::ray_among;
-pub use ray::{ray, RayHit3D};
+pub use ray::{ray, ray_from_outside, RayHit3D};
 
 pub(crate) use candidates::{gather, gather_among};
 pub(crate) use cast::{cast_among, cast_where, query_shape, swept, TOUCH};

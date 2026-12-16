@@ -29,6 +29,7 @@ mod open;
 mod pacer;
 mod particles;
 mod pending_physics;
+pub(crate) mod pointer3d;
 mod pose_interpolation;
 mod prefab_sync;
 mod ragdolls;
@@ -304,6 +305,12 @@ pub struct App {
     /// What the frame's clips fired, for the next tick; see
     /// `app/clip_events.rs`.
     clip_events: clip_events::ClipEvents,
+    /// The pointers over the 3D world, and what they gave this frame;
+    /// see `app/pointer3d.rs`.
+    pointer_3d: pointer3d::Pointer3D,
+    pointer_events_3d: Vec<pointer3d::PointerEvent3D>,
+    /// The frame's pointers, sampled before the HUD's controls update.
+    pointer_samples_3d: Vec<pointer3d::Sample>,
     /// What the last frame's 3D IK wrote, to put back, and the problems it
     /// has said; see `app/ik3d.rs`.
     ik3d: fanalor_scene::ik3d::Ik3D,

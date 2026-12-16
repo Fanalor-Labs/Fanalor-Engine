@@ -57,6 +57,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 174 (0.6) | A model's collision meshes by name; the courtyard's level by them ("Models: glTF", "The sample") | [A model's collision meshes are named `-col` and `UCX_`](174-a-models-collision-meshes-are-named-col-and-ucx.md) |
 | 176 (0.6) | 3D IK: a two-bone limb and a look-at, `Game::late_update`, scene format version 3 ("Animation, prefabs and replication", "Naming", "The migration", "The sample") | [A 3D limb reaches by two bones and a pole](176-a-3d-limb-reaches-by-two-bones-and-a-pole.md) |
 | 177a (0.6) | Ragdolls simulated: bodies at the root driving a model's joints ("Physics", "Animation, prefabs and replication") | [A ragdoll is bodies at the root; its bones follow](177a-a-ragdoll-is-bodies-at-the-root-its-bones-follow.md) |
+| 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
 ## The rule: shared above the geometry, separate where it differs
@@ -1010,6 +1011,20 @@ own dimension.
 - **The HUD over a 3D entity**: `Camera3D::world_to_viewport` and a
   `UiFollow` component that places a `UiRect` over an entity's projected
   position — a name tag, a health bar — working for either dimension.
+- **A click in the world** (**built, stage 178**, decision 178): a
+  `Pickable` — a shared mark, on a `Collider3D` or a 3D body — is told
+  what the mouse and each finger do to it, in
+  `Tick::pointer_events_3d` (`Enter`, `Exit`, `Press`, `Release`,
+  `Click`, naming the collider met and its body). Each frame, sampled
+  before the HUD's controls update and picked before the tick, every
+  pointer the HUD (its controls, drawn panels and images — not text
+  alone) and the touch zones leave casts `query3d::ray_from_outside`
+  through the topmost 3D screen camera under it — a locked cursor from
+  the screen's middle, an eye inside its own capsule passing out of it;
+  every solid collider blocks, marked or not. Colliders, not the drawn
+  mesh: headless, nothing read back; met where the last step left them,
+  up to a step from the interpolated picture. 2D picking is **Not yet** (a `Pickable` on
+  a 2D entity warns once).
 
 ## 3D audio
 
@@ -1097,6 +1112,10 @@ ground under them — the character's `FootL`/`FootR` tips each end a
 the lower foot's drop, at most 0.35 m, and aiming each leg at its ground —
 and its head turns to the nearest other player within 4 m, 60° at most
 (`gaze.rs`, a `LookAt3D`).
+
+**Built (stage 178, 0.6)**, decision 178: the TV's `UBX_TV_01` box is
+`Pickable`, and a click or a tap on it switches the TV's game on and
+off on that screen.
 
 ## WebGL2 is the floor
 

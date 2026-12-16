@@ -12,12 +12,18 @@
 //!
 //! The level is opened without the platformer's library: the controls, the
 //! faces and the hover are the engine's, and the game's own components ride
-//! along unread.
+//! along unread. And a click on the courtyard's TV in play
+//! (`game_view/courtyard_tv.rs`, stage 178).
+//!
+//! The display has one pointer, so the two checks take turns.
 
 mod common;
+#[path = "game_view/courtyard_tv.rs"]
+mod courtyard_tv;
 
 use std::path::Path;
 use std::process::Command as Process;
+use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
 use base64::Engine;
@@ -27,6 +33,9 @@ use fanalor_scene::{Sprite2D, UiButton};
 use fanalor_testkit::Scratch;
 
 const SAVE: &str = "Save button";
+
+/// Held by each check for its whole run: the display's one pointer.
+static POINTER: Mutex<()> = Mutex::new(());
 
 /// The Save button's rect on the screen, in HUD points: top-left anchored
 /// at (16, 68) to (126, 102) in `scenes/platformer.ron`.
@@ -161,6 +170,7 @@ fn centre_pixel(client: &mut BridgeClient, scale: f32) -> image::Rgba<u8> {
 #[test]
 #[ignore = "launches the editor: needs a display, a GPU adapter and xdotool"]
 fn the_save_button_rests_while_editing_and_hovers_under_the_pointer_in_play() {
+    let _pointer = POINTER.lock().unwrap_or_else(|e| e.into_inner());
     let (_project, assets) = platformer("game-view");
     let (editor, mut client) = launch(&assets);
 
@@ -244,4 +254,11 @@ fn the_save_button_rests_while_editing_and_hovers_under_the_pointer_in_play() {
         off_by(at_rest, white) > 100,
         "not its white sprite: {at_rest:?}"
     );
+}
+
+#[test]
+#[ignore = "launches the editor: needs a display, a GPU adapter and xdotool"]
+fn a_click_on_the_courtyards_tv_in_play_clicks_it_once() {
+    let _pointer = POINTER.lock().unwrap_or_else(|e| e.into_inner());
+    courtyard_tv::a_click_on_the_tv_in_play_clicks_it_once();
 }

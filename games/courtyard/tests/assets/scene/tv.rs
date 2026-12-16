@@ -3,7 +3,9 @@
 use courtyard::{TvBall, TvPaddle};
 use fanalor_assets::{BuiltinMesh, MeshPath};
 use fanalor_render::glam::{Quat, Vec2, Vec3};
-use fanalor_scene::{Camera2D, CameraTarget, MeshInstance3D, Sprite2D, Transform3D};
+use fanalor_scene::{
+    Camera2D, CameraTarget, MeshInstance3D, Name, Pickable, PrefabPart, Sprite2D, Transform3D,
+};
 
 use super::{path, v, Build};
 use crate::layout::*;
@@ -13,8 +15,25 @@ const COURT: Vec2 = Vec2::new(100.0, 0.0);
 
 impl Build<'_> {
     /// The TV's screen in the yard, and the 2D mini-game it shows: a court,
-    /// a ball and two paddles, drawn by a `Camera2D` into its texture.
+    /// a ball and two paddles, drawn by a `Camera2D` into its texture. Its
+    /// collider, the level's, is `Pickable`: a click switches it.
     pub(super) fn tv(&mut self) {
+        let named = |world: &fanalor_ecs::World, name: &str| {
+            world
+                .query::<Name>()
+                .find(|(_, n)| n.as_str() == name)
+                .map(|(entity, _)| entity)
+                .unwrap_or_else(|| panic!("the level has {name}"))
+        };
+        let collider = named(&self.app.world, courtyard::tv::COLLIDER);
+        // An override of the level's part: the model does not mark it.
+        let world = &mut self.app.world;
+        world.insert(collider, Pickable);
+        world
+            .get_mut::<PrefabPart>(collider)
+            .expect("a part of the level")
+            .overridden
+            .insert(Pickable::NAME.to_owned());
         let face_west = Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2)
             * Quat::from_rotation_x(std::f32::consts::FRAC_PI_2);
         let screen = self.entity(
