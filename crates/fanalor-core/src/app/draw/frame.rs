@@ -144,6 +144,7 @@ impl FrameDraw<'_> {
             Plan::Lone3D(shot) => world3d.draw(
                 draw.renderer,
                 super::world3d::Sources3D {
+                    merged: &[],
                     world: draw.world,
                     textures: draw.textures,
                     atlases: draw.atlases,

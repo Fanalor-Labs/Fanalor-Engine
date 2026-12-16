@@ -1,6 +1,6 @@
 // Level 2: gaps, a crate to push, three coins and the last goal.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fe410-0000-7000-8000-000000000001",

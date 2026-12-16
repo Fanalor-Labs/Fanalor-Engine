@@ -56,6 +56,10 @@ pub(super) fn fingerprint() -> u64 {
     component::<fanalor_physics3d::Slide3D>(&mut hasher);
     component::<fanalor_physics3d::RayHit3D>(&mut hasher);
     component::<fanalor_physics3d::ShapeHit3D>(&mut hasher);
+    // 3D IK (stage 176): a game sets a limb's or a look's target and
+    // weight each frame, in its `late_update`.
+    component::<fanalor_scene::TwoBoneIk3D>(&mut hasher);
+    component::<fanalor_scene::LookAt3D>(&mut hasher);
     component::<fanalor_scene::Name>(&mut hasher);
     component::<fanalor_scene::Text>(&mut hasher);
     component::<fanalor_scene::AudioSource>(&mut hasher);

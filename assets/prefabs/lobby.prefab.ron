@@ -5,7 +5,7 @@
 // server found and of `Player row` per player; restyle anything, keep the
 // names.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "01a2c000-0000-7000-8000-000000000001",

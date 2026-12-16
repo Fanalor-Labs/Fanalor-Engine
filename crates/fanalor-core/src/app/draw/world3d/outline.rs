@@ -9,12 +9,13 @@ use fanalor_render::render3d::{Instance3D, MeshDraw3D, Outline3D};
 use super::editor_view::Selection3D;
 
 /// The outline's scene out of the view's: the instances whose entity
-/// `selection` names, into `instances` with their ids in `ids`
+/// `selection` names — none a merged world's, whose entities are not the
+/// world's the selection names — into `instances` with their ids in `ids`
 /// ([`Outline3D::PRIMARY`] or [`Outline3D::OTHER`]), and the draws over
 /// them — each of `draws` keeping only its selected instances.
 pub(super) fn outlined<'a>(
     all: &[Instance3D],
-    entities: &[Entity],
+    (entities, merged): (&[Entity], &[bool]),
     draws: &[MeshDraw3D<'a>],
     selection: &Selection3D,
     instances: &mut Vec<Instance3D>,
@@ -41,6 +42,9 @@ pub(super) fn outlined<'a>(
             else {
                 continue;
             };
+            if merged.get(at as usize).copied().unwrap_or(false) {
+                continue;
+            }
             if let Some(&id) = id_of.get(entity) {
                 instances.push(*instance);
                 ids.push(id);

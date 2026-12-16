@@ -187,6 +187,17 @@ impl App {
         self.take_turn(Turn::Fixed, delta);
     }
 
+    /// Runs the game's late turn, while the world is live: after the clips,
+    /// the steps and the pose blend, before 3D IK and the camera rigs
+    /// ([`Game::late_update`](crate::Game::late_update)), after the hook
+    /// [`App::with_late_update`] installed.
+    pub(super) fn run_late_update(&mut self, delta: f32) {
+        if !self.simulation.is_running() {
+            return;
+        }
+        self.take_turn(Turn::Late, delta);
+    }
+
     /// One turn: the hook installed for it, then the game's.
     ///
     /// Both are taken out of the app while they run, so the tick can borrow
@@ -195,6 +206,7 @@ impl App {
         let mut hook = match turn {
             Turn::Frame => self.update.take(),
             Turn::Fixed => self.fixed_update.take(),
+            Turn::Late => self.late_update.take(),
         };
         let mut game = self.game.take();
         if hook.is_some() || game.is_some() {
@@ -233,6 +245,9 @@ impl App {
                     &[],
                     &[],
                 ),
+                // After the frame's turn was handed them, and before the
+                // next frame's: nothing new to hand.
+                Turn::Late => (&[], &[], &[], &[], &[], &[]),
             };
             let mut tick = Tick {
                 world: &mut self.world,
@@ -282,6 +297,7 @@ impl App {
         match turn {
             Turn::Frame => self.update = hook,
             Turn::Fixed => self.fixed_update = hook,
+            Turn::Late => self.late_update = hook,
         }
         self.game = game;
     }
@@ -291,3 +307,5 @@ impl App {
 mod tests;
 #[cfg(test)]
 mod tests_3d;
+#[cfg(test)]
+mod tests_late;

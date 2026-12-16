@@ -134,6 +134,16 @@ impl Meshes {
         Ok(typed(handle))
     }
 
+    /// How many meshes are stored, the built-in ones included.
+    pub fn len(&self) -> usize {
+        self.store.len()
+    }
+
+    /// Whether no mesh is stored: never, as the built-in ones always are.
+    pub fn is_empty(&self) -> bool {
+        self.store.is_empty()
+    }
+
     /// Forgets the mesh `path` names — a primitive its model no longer
     /// has: an instance naming it draws the magenta cube from then on.
     /// Whether there was one.

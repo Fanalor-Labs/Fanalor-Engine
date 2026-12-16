@@ -37,16 +37,15 @@ pub(super) struct Posing<'a> {
 }
 
 impl<'a> Posing<'a> {
-    /// Posing `world`'s skins with `transforms` into the first of
-    /// `palettes` (emptied into the second, whose storage is posed into
-    /// again).
+    /// Posing `world`'s skins with `transforms`, appended to the first of
+    /// `palettes`, from the storage of the second (last rebuild's, which
+    /// the rebuild moved there before its first world).
     pub(super) fn new(
         world: &'a World,
         transforms: &'a WorldTransforms3D,
         (palettes, spare): (&'a mut Vec<JointPalette3D>, &'a mut Vec<JointPalette3D>),
         warned: &'a mut SkinWarnings,
     ) -> Self {
-        spare.append(palettes);
         let children = world
             .components::<Skin3D>()
             .filter(|skins| !skins.is_empty())
@@ -88,11 +87,7 @@ impl<'a> Posing<'a> {
             skin,
             model,
             &mut |root, path| children.resolve(world, root, path),
-            &|joint| {
-                transforms
-                    .get(joint)
-                    .unwrap_or_else(|| crate::hierarchy::drawn_matrix_3d(world, joint))
-            },
+            &|joint| transforms.drawn_in(world, joint),
             &mut |path| {
                 let said = missing.entry(entity).or_default();
                 // Looked up first: a joint missing every frame allocates

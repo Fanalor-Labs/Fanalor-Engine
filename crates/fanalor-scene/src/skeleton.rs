@@ -8,7 +8,7 @@
 //! player), the gizmo turns one, and a sprite parented to one is cut-out
 //! animation with nothing more. [`Bone2D`] adds what a transform does not
 //! say: how long the bone is (it points along its own +x) and its rest
-//! pose. [`Skeleton2D`] marks the root the bones are named from; [`TwoBoneIk`]
+//! pose. [`Skeleton2D`] marks the root the bones are named from; [`TwoBoneIk2D`]
 //! bends a limb to reach a target.
 
 pub mod bone;
@@ -20,7 +20,7 @@ use fanalor_render::glam::{Mat3, Vec2};
 use crate::hierarchy::{ancestors, descendants, WorldTransforms2D};
 
 pub use bone::Bone2D;
-pub use ik::{solve_two_bone, TwoBoneIk};
+pub use ik::{solve_two_bone, TwoBoneIk2D};
 
 /// The root of a skeleton: what its bones' names, an IK target's path and a
 /// skinned mesh's bone list are read from.

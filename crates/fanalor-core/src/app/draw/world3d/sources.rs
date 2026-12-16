@@ -2,13 +2,17 @@
 
 use fanalor_assets::{Atlases, Materials, Textures};
 use fanalor_ecs::World;
+use fanalor_scene::draw3d::Merged3D;
 
-/// What a 3D shot draws from: the world, and the asset stores its
-/// surfaces read — both resolved before the frame.
+/// What a 3D shot draws from: the world, the worlds merged into it, and
+/// the asset stores their surfaces read — all resolved before the frame.
 #[derive(Clone, Copy)]
 pub(in crate::app) struct Sources3D<'a> {
     /// The world drawn.
     pub world: &'a World,
+    /// Side worlds drawn among it, tinted, lit by its lights, never picked
+    /// (`app/side_world.rs`); empty for most shots.
+    pub merged: &'a [Merged3D<'a>],
     /// The images surfaces and sprites sample.
     pub textures: &'a Textures,
     /// The atlases sprites cut their frames from.

@@ -22,6 +22,7 @@ mod assets;
 mod cursor;
 mod previews;
 mod resolve;
+mod side_worlds;
 mod simulation;
 mod view3d;
 mod window;
@@ -170,6 +171,8 @@ pub struct UiFrame<'a> {
     pub(super) previews: &'a mut super::draw::world3d::SurfacePreviews,
     /// Models asked for framed whole; see [`UiFrame::model_preview`].
     pub(super) model_previews: &'a mut super::draw::world3d::ModelPreviews,
+    /// Worlds drawn on their own; see [`UiFrame::open_side_world`].
+    pub(super) side_worlds: &'a mut super::side_world::SideWorlds,
 }
 
 impl<'a> UiFrame<'a> {

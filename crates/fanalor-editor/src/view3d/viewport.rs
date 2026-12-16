@@ -49,7 +49,7 @@ impl Viewport3D {
     /// What the frame draws for `world`: this camera, the preview where
     /// the world has no light or environment of its own, the grid (`grid`
     /// with the snap `step`) and the cascade tint — no pick, nothing
-    /// outlined.
+    /// outlined, no side world merged.
     pub fn request(&self, world: &World, step: f32, grid: bool) -> EditorView3D {
         EditorView3D {
             placement: self.camera.placement(),
@@ -62,6 +62,7 @@ impl Viewport3D {
             picks: Vec::new(),
             selection: Selection3D::empty(outline()),
             inset: None,
+            merged: Vec::new(),
         }
     }
 

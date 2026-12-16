@@ -120,24 +120,31 @@ impl World3D {
         )
     }
 
-    /// After a scene change: forgets which paths were judged, and lets go
-    /// of every loaded model no mesh instance or mesh collider in `world`
-    /// names a part of any more ([`Models::unload`]: its triangles leave
-    /// the meshes). Not `drawn` — no renderer — only a mesh collider
+    /// After a scene change, or a side world dropped
+    /// (`app/side_world.rs`): forgets which paths were judged, and lets go
+    /// of every loaded model no mesh instance or mesh collider in any of
+    /// `worlds` names a part of any more ([`Models::unload`]: its triangles
+    /// leave the meshes). Not `drawn` — no renderer — only a mesh collider
     /// keeps one, as only a mesh collider loads one there. One a later
     /// scene names is read again. Answers how many went.
-    pub fn forget_unused_models(&mut self, world: &World, drawn: bool) -> usize {
+    pub fn forget_unused_models(&mut self, worlds: &[&World], drawn: bool) -> usize {
         self.models.seen.clear();
         let (Some(models), Some(meshes)) = (self.models.models.as_mut(), self.meshes.as_mut())
         else {
             return 0;
         };
         let file = |path: &AssetPath| ModelLabel::split(path).map(|(file, _)| file);
-        let named: HashSet<AssetPath> = if drawn {
-            named(world).filter_map(file).collect()
-        } else {
-            collided(world).filter_map(file).collect()
-        };
+        let named: HashSet<AssetPath> = worlds
+            .iter()
+            .flat_map(|&world| -> Box<dyn Iterator<Item = &AssetPath>> {
+                if drawn {
+                    Box::new(named(world))
+                } else {
+                    Box::new(collided(world))
+                }
+            })
+            .filter_map(file)
+            .collect();
         let unused: Vec<AssetPath> = models
             .paths()
             .filter(|path| !named.contains(*path))

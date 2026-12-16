@@ -55,7 +55,9 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 173a (0.6) | The 0.4 aliases removed ("Naming", "The migration") | [The 0.4 names go; the options are one file](173a-the-0-4-names-go-and-the-options-are-one-file.md) |
 | 173b (0.6) | The 2D names whose twin exists suffixed, the API a patch keeps ("Naming") | [From 0.6, a patch keeps the API](173b-from-0-6-a-patch-keeps-the-api.md) |
 | 174 (0.6) | A model's collision meshes by name; the courtyard's level by them ("Models: glTF", "The sample") | [A model's collision meshes are named `-col` and `UCX_`](174-a-models-collision-meshes-are-named-col-and-ucx.md) |
+| 176 (0.6) | 3D IK: a two-bone limb and a look-at, `Game::late_update`, scene format version 3 ("Animation, prefabs and replication", "Naming", "The migration", "The sample") | [A 3D limb reaches by two bones and a pole](176-a-3d-limb-reaches-by-two-bones-and-a-pole.md) |
 | 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
+| 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -216,6 +218,7 @@ it is read.
 | `JointBroken` | `JointBroken2D` (stage 153) | Rust only; alias removed in 0.6 |
 | `voltra-physics` | `fanalor-physics2d` (stage 148, after the project's rename) | crate rename, move-only commit; no alias |
 | `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases removed in 0.6 |
+| `TwoBoneIk`, `IkProblem` | `TwoBoneIk2D`, `IkProblem2D` (0.6, stage 176: `TwoBoneIk3D` landed) | scene key renamed by format version 3; no Rust alias |
 
 The 0.6 renames (stage 173b), Rust only, with no alias — 0.6.0 breaks
 API by design, and the `**Breaking**` entries of
@@ -229,7 +232,7 @@ released) name each:
 | `Shot` (scene's camera) | `Shot2D` |
 | `Lighting`, `SkinVertex`, `MeshDraw` (render) | `Lighting2D`, `SkinVertex2D`, `MeshDraw2D` |
 
-## The migration: format version 2
+## The migration: format versions 2 and 3
 
 **Built (stage 132).** Stage 132 bumped the scene format (`format::VERSION`) from 1 to 2. Version 2
 is version 1 with the components renamed; nothing else changes.
@@ -255,6 +258,12 @@ is version 1 with the components renamed; nothing else changes.
   `OLDEST` is still 1.
 - A v1 fixture is kept under `crates/fanalor-scene/tests/fixtures/` so "old
   files still load" is pinned rather than remembered.
+- **Version 3** (0.6, stage 176) is version 2 with `TwoBoneIk` renamed
+  `TwoBoneIk2D`, its 3D twin having landed: one more `RENAMES` row
+  (`(2, [("TwoBoneIk", "TwoBoneIk2D")])`), not a new mechanism. Every
+  shipped scene and prefab was written as version 3 by `cargo xtask
+  migrate`; the v1 and v2 fixtures stay, each with its v3 twin, and a v2
+  2D limb is pinned loading as `TwoBoneIk2D`.
 
 ## Where settings live
 
@@ -831,6 +840,12 @@ see *The 3D gizmo is the 2D one's screen-space handles, laid out in
 points and dragged in world space*. The surface material inspector's
 live lit preview is stage 137's — see *A mesh draws through a standard
 surface material*.
+**Built** (stage 181): the side world — a scene or prefab spawned into a
+`World` of its own, resolved through the app's stores and never run —
+drawn alone into a target framed by its bounds (a 3D shot, or a 2D view
+fitted to its batch) or merged into the 3D view's draw list at a tint
+and a placement, drawn as nothing in its pick: the "Side worlds"
+bullet — see *A world is drawn on its own, for previews and context*.
 
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
@@ -868,6 +883,13 @@ surface material*.
 - **A selected `Camera3D` shows its picture** in an inset of the view
   (Unity's camera preview); a surface material's inspector shows a live
   lit preview of it.
+- **Side worlds** (Godot's preview world, Unity's in-context stage): a
+  scene or prefab spawned into a `World` beside the app's, resolved
+  through the same stores, never ticked, stepped, heard or replicated.
+  Drawn alone, framed whole, for a thumbnail; or merged into the 3D view
+  at a tint and where its instance stands — lit by the view's lights, shadowed with its world, never
+  picked or outlined — for the scene around a prefab edited in context.
+  Dropped, its entities go and the models only it named are let go.
 
 ## Animation, prefabs and replication over both transforms
 
@@ -934,6 +956,15 @@ retrofitted:
   cast or overlap (`Rewound3D`, `tick.net.rewound_3d`) at the client's
   view time, with stage 128's `max_rewind` bound unchanged and the same
   rewind target as 2D.
+- **3D IK** (**built, stage 176**): `TwoBoneIk3D` on a limb's tip (a
+  pole for the middle joint, `align_tip`) and `LookAt3D` on a joint that
+  turns within a cone, each with a weight; paths from an ancestor, as
+  `Skin3D`'s. Solved after the clips, the steps, the pose blend, the
+  slot stage 177a's ragdoll drive will fill (empty until then) and a
+  game's `late_update`, before the camera
+  rigs, through the drawn poses, only while simulating; put back before
+  the next frame's clips — see *A 3D limb reaches by two bones and a
+  pole*. 2D's `TwoBoneIk2D` stays with the clips.
 - **A predicted character's contact** (**built, stage 156**, both
   dimensions): a correction leaves the contact a snapshot carries — none —
   so `tick.predict` re-derives it (`refresh_contact`, Godot's
@@ -1061,6 +1092,13 @@ mesh — and the scene places no level
 collider of its own; a dedicated server loads the level's meshes for
 them (stage 166).
 
+**Built (stage 176, 0.6)**, decision 176: a player's feet stand on the
+ground under them — the character's `FootL`/`FootR` tips each end a
+`TwoBoneIk3D`, the game's `late_update` (`feet.rs`) lowering the hips by
+the lower foot's drop, at most 0.35 m, and aiming each leg at its ground —
+and its head turns to the nearest other player within 4 m, 60° at most
+(`gaze.rs`, a `LookAt3D`).
+
 **Built (stage 178, 0.6)**, decision 178: the TV's `UBX_TV_01` box is
 `Pickable`, and a click or a tap on it switches the TV's game on and
 off on that screen.
@@ -1083,8 +1121,9 @@ measured with `gltf` and `parry3d` in it and again at stage 162 (about
 Global illumination (baked or real-time), lightmaps, reflection probes;
 SSAO, SSR, TAA, depth of field, motion blur; spot and point shadows;
 clustered lighting; histogram auto-exposure; terrain rendering and editing;
-LOD and occlusion culling; decals; 3D particles; morph targets; 3D inverse
-kinematics and ragdoll tooling; 3D navigation meshes (`fanalor-nav` stays a
+LOD and occlusion culling; decals; 3D particles; morph targets; ragdoll
+tooling (3D inverse kinematics was built in 0.6, stage 176); 3D
+navigation meshes (`fanalor-nav` stays a
 2D grid); vehicles; a 3D text label; order-independent transparency;
 pointer input into a UI shown on a 3D surface; HRTF and Doppler; 2D
 compound colliders; a shader graph; smoothing a predicted character's

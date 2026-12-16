@@ -2,7 +2,7 @@
 // rotations (animations/walk.anim.ron), its arm bent by two-bone IK towards
 // a goal the clip swings. Stage 102's sample.
 (
-    version: 2,
+    version: 3,
     entities: [
         (
             id: "019fb0e5-0000-7000-8000-000000000001",
@@ -137,7 +137,7 @@
                 "Name": "arm_lower",
                 "Parent": "019fb0e5-0000-7000-8000-00000000000d",
                 "Transform2D": (translation:(0.3,0.0),rotation:0.0,scale:(1.0,1.0)),
-                "TwoBoneIk": (target:"hand_goal",flip:true,enabled:true),
+                "TwoBoneIk2D": (target:"hand_goal",flip:true,enabled:true),
             },
         ),
         (

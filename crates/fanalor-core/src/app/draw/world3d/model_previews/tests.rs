@@ -4,11 +4,14 @@ use fanalor_testkit::gltf::GltfBuilder;
 use super::*;
 
 #[test]
-fn a_model_is_framed_whole_from_any_size() {
-    for half in [0.01f32, 1.0, 250.0] {
+fn a_model_is_framed_whole_from_any_size_at_any_aspect() {
+    for (half, aspect) in [0.01f32, 1.0, 250.0]
+        .into_iter()
+        .flat_map(|half| [0.5f32, 1.0, 2.0].map(|aspect| (half, aspect)))
+    {
         let centre = Vec3::new(3.0, -half, 2.0);
         let bounds = Aabb3::new(centre - half, centre + half);
-        let view = framing(Some(bounds));
+        let view = framing::framing(Some(bounds), aspect);
         let clip = view.projection * view.view;
         for corner in 0..8u32 {
             let pick = |bit: u32, lo: f32, hi: f32| if corner & bit == 0 { lo } else { hi };
