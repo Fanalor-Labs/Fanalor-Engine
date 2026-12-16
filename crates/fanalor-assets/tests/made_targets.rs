@@ -2,8 +2,8 @@
 //! UI panel's): made at a size under a handle, made again at another size
 //! under the same handle, and made again at their size on a second device,
 //! as after a lost one — then cleared there, which fails on a target left
-//! on the first device. New pixels under an old handle move the store's
-//! revision.
+//! on the first device. New pixels under an old handle move its revision,
+//! and no other's.
 
 use fanalor_assets::Textures;
 use fanalor_jobs::JobPool;
@@ -58,7 +58,11 @@ fn a_made_target_keeps_its_handle_through_a_resize_and_a_new_device() {
         !textures.resize_target(&device, panel, 400, 200),
         "same size"
     );
+    let other = textures.insert_target(&device, "other", 4, 4);
+    assert_eq!(textures.revision_of(panel), 0);
     assert!(textures.resize_target(&device, panel, 128, 64));
+    assert_eq!(textures.revision_of(panel), 1, "new pixels, old handle");
+    assert_eq!(textures.revision_of(other), 0, "another handle's");
     let made = textures.made_target(panel).expect("still made");
     assert_eq!((made.width(), made.height()), (128, 64));
     assert_eq!(textures.try_get(panel).map(|t| t.height()), Some(64));
@@ -77,6 +81,7 @@ fn a_made_target_keeps_its_handle_through_a_resize_and_a_new_device() {
     let made = textures.made_target(panel).expect("made again");
     assert_eq!((made.width(), made.height()), (128, 64));
     assert!(!textures.is_broken(panel));
+    assert_eq!(textures.revision_of(panel), 2, "made again");
     clear(&device2, &queue2, made.view());
     fanalor_testkit::wait_idle(&device2);
 }

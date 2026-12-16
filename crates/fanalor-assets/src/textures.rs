@@ -76,9 +76,9 @@ pub struct Textures {
     generated: HashMap<Handle<Texture>, recreate::Generated>,
     /// Handles holding an image a model provided: no file of their own.
     provided: HashSet<Handle<Texture>>,
-    /// How many times pixels were put under a handle that already had
-    /// some: see [`revision`](Self::revision).
-    revision: u64,
+    /// How many times pixels were put under each handle that already had
+    /// some: see [`revision_of`](Self::revision_of).
+    revisions: HashMap<Handle<Texture>, u64>,
 }
 
 impl Textures {
@@ -118,7 +118,7 @@ impl Textures {
             made_targets: HashMap::new(),
             generated: HashMap::new(),
             provided: HashSet::new(),
-            revision: 0,
+            revisions: HashMap::new(),
         }
     }
 
@@ -223,17 +223,17 @@ impl Textures {
         self.raw_bind_groups.insert(handle, raw_bind_group);
         // Real pixels now, whatever was there before.
         self.broken.remove(&handle);
-        self.revision += 1;
+        *self.revisions.entry(handle).or_default() += 1;
     }
 
-    /// A count that moves whenever a texture's pixels change under the
-    /// handle it already had — a file reloaded, a generated texture
-    /// replaced, a model's image provided, a device made again — so a
-    /// picture drawn from these textures and kept (a UI panel's) knows to
-    /// be drawn again. A new texture under a new handle does not move it:
-    /// whatever shows that names another handle.
-    pub fn revision(&self) -> u64 {
-        self.revision
+    /// A count that moves whenever `handle`'s pixels change under it — a
+    /// file reloaded, a generated texture replaced, a model's image
+    /// provided, a device made again — so a picture drawn from it and kept
+    /// (a UI panel's) knows to be drawn again; 0 for one never changed. A
+    /// new texture under a new handle moves nothing: whatever shows it
+    /// names another handle.
+    pub fn revision_of(&self, handle: Handle<Texture>) -> u64 {
+        self.revisions.get(&handle).copied().unwrap_or(0)
     }
 
     /// Reads, decodes and uploads one file.
