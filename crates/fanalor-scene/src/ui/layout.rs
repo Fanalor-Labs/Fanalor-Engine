@@ -5,9 +5,12 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
 use super::rect::{Rect, UiRect};
-use super::scroll::UiScroll;
 use super::stack::UiStack;
 use crate::hierarchy;
+
+mod inside;
+
+use inside::Inside;
 
 /// Where one element landed.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -15,7 +18,8 @@ struct Placed {
     rect: Rect,
     /// How many UI ancestors it has.
     depth: u32,
-    /// What of it may show: the overlap of every [`UiScroll`] above it.
+    /// What of it may show: the overlap of every
+    /// [`UiScroll`](super::scroll::UiScroll) above it.
     clip: Option<Rect>,
     /// The nearest scroll above it, whose content it is.
     scroll: Option<Entity>,
@@ -247,47 +251,6 @@ impl UiLayout {
     /// Whether no element has a resolved rectangle.
     pub fn is_empty(&self) -> bool {
         self.resolved.is_empty()
-    }
-}
-
-/// What a parent hands its children: its box, moved by its scroll if it
-/// has one, and the clip and scroll they inherit.
-struct Inside {
-    parent: Placed,
-    shift: Vec2,
-    clip: Option<Rect>,
-    scroll: Option<Entity>,
-}
-
-impl Inside {
-    fn of(world: &World, parent: Entity, placed: Placed) -> Self {
-        match world.get::<UiScroll>(parent) {
-            Some(scroll) => Self {
-                parent: placed,
-                shift: -scroll.shift(),
-                clip: Some(match placed.clip {
-                    Some(clip) => clip.intersection(placed.rect),
-                    None => placed.rect,
-                }),
-                scroll: Some(parent),
-            },
-            None => Self {
-                parent: placed,
-                shift: Vec2::ZERO,
-                clip: placed.clip,
-                scroll: placed.scroll,
-            },
-        }
-    }
-
-    /// A child laid out at `rect` in the parent's unscrolled box.
-    fn place(&self, rect: Rect) -> Placed {
-        Placed {
-            rect: rect.translated(self.shift),
-            depth: self.parent.depth + 1,
-            clip: self.clip,
-            scroll: self.scroll,
-        }
     }
 }
 
