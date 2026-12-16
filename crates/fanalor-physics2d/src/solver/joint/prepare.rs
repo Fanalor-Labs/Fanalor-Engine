@@ -3,7 +3,7 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Joint2D, JointImpulses, JointKind, Transform2D};
+use fanalor_scene::{Joint2D, JointImpulses2D, JointKind2D, Transform2D};
 
 use super::side::turn;
 use super::{active, numbers, JointConstraint, JointEnds, JointWarnings, Refused};
@@ -82,23 +82,23 @@ pub fn prepare_joints(
             continue;
         }
         let spring = match joint.kind {
-            JointKind::Distance {
+            JointKind2D::Distance {
                 spring: Some(spring),
                 ..
             } => Softness::new(spring.hertz, spring.damping_ratio, h),
-            JointKind::Revolute {
+            JointKind2D::Revolute {
                 spring: Some(spring),
                 ..
             }
-            | JointKind::Wheel {
+            | JointKind2D::Wheel {
                 spring: Some(spring),
                 ..
             }
-            | JointKind::Prismatic {
+            | JointKind2D::Prismatic {
                 spring: Some(spring),
                 ..
             } => Softness::new(spring.hertz, spring.damping_ratio, h),
-            JointKind::Mouse {
+            JointKind2D::Mouse {
                 hertz,
                 damping_ratio,
                 ..
@@ -108,7 +108,7 @@ pub fn prepare_joints(
         // A line's axis, in `b`'s space: a zero or broken one is no line,
         // and the joint joins nothing, as one naming a missing body does.
         let axis = match joint.kind {
-            JointKind::Wheel { axis, .. } | JointKind::Prismatic { axis, .. } => {
+            JointKind2D::Wheel { axis, .. } | JointKind2D::Prismatic { axis, .. } => {
                 match axis.try_normalize() {
                     Some(axis) => turn(angle_b, axis),
                     None => {
@@ -135,7 +135,7 @@ pub fn prepare_joints(
             impulses: if warm_starting {
                 active::active(&joint.kind, &joint.impulses, h)
             } else {
-                JointImpulses::default()
+                JointImpulses2D::default()
             },
         });
     }

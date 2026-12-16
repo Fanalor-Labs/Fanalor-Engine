@@ -2,7 +2,7 @@
 //! axis, sprung along it and free to turn, with an optional motor (Box2D's
 //! `b2SolveWheelJoint`).
 
-use fanalor_scene::JointKind;
+use fanalor_scene::JointKind2D;
 
 use super::line::Line;
 use super::{slide, JointConstraint, Side};
@@ -18,7 +18,7 @@ pub(super) fn solve(
     h: f32,
     use_bias: bool,
 ) {
-    let JointKind::Wheel {
+    let JointKind2D::Wheel {
         spring,
         limit,
         motor,

@@ -13,8 +13,9 @@
 //! docs/decisions/d150-benchmarks-are-an-in-house-harness-compared-base.md,
 //! has the reasoning and the noise the thresholds come from.
 //!
-//! [`suite`] holds the benchmarks. `cargo xtask bench` builds this crate in
-//! release and runs it; the binary's `--help` lists what it does.
+//! [`suite`] holds the benchmarks. `cargo xtask bench` builds this crate
+//! with the `bench` profile (release, thin LTO, one codegen unit) and runs
+//! it; the binary's `--help` lists what it does.
 
 #![warn(missing_docs)]
 

@@ -193,7 +193,7 @@ fn a_v_shaped_corner_stops_it_without_sinking_in() {
     }
     let settled = at(&world, me);
     assert!(settled.x.abs() < 0.05, "{settled}");
-    let manifold_free = fanalor_physics2d::query::cast(
+    let manifold_free = fanalor_physics2d::query2d::cast(
         &world,
         &Collider2D::Box {
             half_extents: Vec2::splat(0.25),

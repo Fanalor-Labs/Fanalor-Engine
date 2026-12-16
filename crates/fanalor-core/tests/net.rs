@@ -138,13 +138,11 @@ fn a_listen_server_s_own_player_joins_like_any_other() {
     let mut host = Headless::new(App::default().with_update(move |tick| {
         log.borrow_mut().extend(tick.net.events().iter().copied());
     }));
-    let options = HostOptions {
-        bind: [127, 0, 0, 1].into(),
-        udp_port: Some(0),
-        websocket_port: Some(0),
-        listen: true,
-        ..HostOptions::default()
-    };
+    let options = HostOptions::default()
+        .with_bind([127, 0, 0, 1].into())
+        .with_udp_port(Some(0))
+        .with_websocket_port(Some(0))
+        .with_listen(true);
     host.net_mut().host(&options).expect("the ports open");
     let addrs = host.net().endpoint().expect("hosting").local_addrs();
     let Some(Address::Udp(udp)) = addrs.iter().find(|a| matches!(a, Address::Udp(_))).copied()

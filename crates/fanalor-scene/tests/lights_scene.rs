@@ -20,7 +20,7 @@ use fanalor_render::camera::CameraBinding;
 use fanalor_render::glam::Vec2;
 use fanalor_render::graph::{RenderGraph, TexturePool};
 use fanalor_render::normals::{NormalPass, NORMAL_FORMAT};
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{
     pipeline, texture, wgpu, Filter, LayerPass, LightPass, PostPass, PostSettings, RenderTarget,
     SceneDraw, Texture,
@@ -325,12 +325,12 @@ fn render(mut world: World, width: u32, height: u32) -> Option<Vec<Rgba>> {
     let world = &world;
     let batch = SpriteBatch::from_world(world, Sheets::default());
     let mesh = batch.upload(&device, &queue);
-    let draws: Vec<MeshDraw> = batch
+    let draws: Vec<MeshDraw2D> = batch
         .ranges
         .iter()
         .map(|range| {
             assert!(range.texture.is_none(), "the scene is untextured");
-            MeshDraw {
+            MeshDraw2D {
                 texture: &white,
                 normal: range.normal.map(|handle| textures.raw_bind_group(handle)),
                 light_layers: range.light_layers,
@@ -342,7 +342,7 @@ fn render(mut world: World, width: u32, height: u32) -> Option<Vec<Rgba>> {
     let scene_draws: Vec<SceneDraw> = draws
         .iter()
         .map(|draw| {
-            SceneDraw::Mesh(MeshDraw {
+            SceneDraw::Mesh(MeshDraw2D {
                 texture: draw.texture,
                 normal: draw.normal,
                 light_layers: draw.light_layers,

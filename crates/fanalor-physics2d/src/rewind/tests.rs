@@ -4,7 +4,7 @@ use fanalor_render::glam::Vec2;
 use fanalor_scene::{Collider2D, LagCompensated, Transform2D};
 
 use super::*;
-use crate::query::{self, QueryFilter};
+use crate::query2d::{self, QueryFilter};
 
 /// A ray straight up through `x`, from below the floor of everything.
 fn up_at(rewound: &Rewound2D<'_>, x: f32) -> Option<Entity> {
@@ -136,7 +136,7 @@ fn the_newest_tick_or_later_and_an_empty_history_are_the_live_world() {
     assert_eq!(up_at(&live, 10.0), Some(entity));
     assert_eq!(
         live.ray(Vec2::new(10.0, -10.0), Vec2::Y, 20.0, QueryFilter::new()),
-        query::ray(
+        query2d::ray(
             &world,
             Vec2::new(10.0, -10.0),
             Vec2::Y,

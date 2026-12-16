@@ -6,7 +6,7 @@
 //! a body weighs ([`mass()`]). Unity's
 //! `Physics.Raycast` / `SphereCast` / `OverlapBox`, Godot's
 //! `PhysicsDirectSpaceState3D`, Rapier's `QueryPipeline` — and 2D's
-//! `fanalor_physics2d::query`, whose shape and [`QueryFilter`] these share.
+//! `fanalor_physics2d::query2d`, whose shape and [`QueryFilter`] these share.
 //!
 //! **Live poses, kept geometry.** Each query reads every collider's pose
 //! from the `World` as it is now — a platform the fixed tick just moved is

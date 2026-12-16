@@ -32,29 +32,20 @@ pub const INTEREST_RADIUS: f32 = 14.0;
 /// drop-in — a player joining a match under way walks in at once. Only
 /// the server's rules are read.
 pub fn lobby_config() -> LobbyConfig {
-    LobbyConfig {
-        max_players: 4,
-        min_players: 2,
-        late_join: LateJoin::Play,
-        ..LobbyConfig::default()
-    }
+    LobbyConfig::default()
+        .with_max_players(4)
+        .with_min_players(2)
+        .with_late_join(LateJoin::Play)
 }
 
 /// How the courtyard is found on the LAN when it hosts: as `name`.
 pub fn advertise(name: &str) -> Advertise {
-    Advertise {
-        name: name.to_owned(),
-        game: GAME_ID.to_owned(),
-        ..Advertise::default()
-    }
+    Advertise::new(name, GAME_ID)
 }
 
 /// The session config every end of a courtyard match uses.
 pub fn net_config() -> NetConfig {
-    NetConfig {
-        protocol: PROTOCOL,
-        ..NetConfig::default()
-    }
+    NetConfig::default().with_protocol(PROTOCOL)
 }
 
 /// The replication every end of a courtyard match runs: the engine's,
@@ -62,10 +53,7 @@ pub fn net_config() -> NetConfig {
 /// defaults (500 ms at most rewound). Only the server's is read; the
 /// clients carry the same for symmetry.
 pub fn replication_config() -> ReplicationConfig {
-    ReplicationConfig {
-        interest: Some(Interest::new(INTEREST_RADIUS)),
-        ..ReplicationConfig::default()
-    }
+    ReplicationConfig::default().with_interest(Some(Interest::new(INTEREST_RADIUS)))
 }
 
 /// How this run plays.
@@ -130,12 +118,10 @@ impl Session {
 /// How the courtyard hosts on these ports: a listen server, found on the
 /// LAN.
 pub fn host_options(udp: u16, websocket: u16) -> HostOptions {
-    HostOptions {
-        udp_port: Some(udp),
-        websocket_port: Some(websocket),
-        listen: true,
-        config: net_config(),
-        discovery: Some(advertise("Courtyard")),
-        ..HostOptions::default()
-    }
+    HostOptions::default()
+        .with_udp_port(Some(udp))
+        .with_websocket_port(Some(websocket))
+        .with_listen(true)
+        .with_config(net_config())
+        .with_discovery(Some(advertise("Courtyard")))
 }

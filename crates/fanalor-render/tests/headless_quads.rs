@@ -7,7 +7,7 @@
 
 use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::{Mat3, Vec2};
-use fanalor_render::pass::{self, MeshDraw};
+use fanalor_render::pass::{self, MeshDraw2D};
 use fanalor_render::{
     pipeline, texture, wgpu, Filter, Mesh2D, MeshBuffers, Primitives, QuadInstance, Texture,
 };
@@ -82,9 +82,9 @@ impl Scene {
         mesh: Option<&Mesh2D>,
         primitives: &[Primitives],
     ) -> Vec<Rgba> {
-        let draws: Vec<MeshDraw<'_>> = primitives
+        let draws: Vec<MeshDraw2D<'_>> = primitives
             .iter()
-            .map(|primitives| MeshDraw {
+            .map(|primitives| MeshDraw2D {
                 texture,
                 normal: None,
                 light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,

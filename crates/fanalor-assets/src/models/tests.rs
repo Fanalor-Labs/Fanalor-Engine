@@ -176,19 +176,15 @@ fn a_file_over_the_caps_or_requiring_draco_is_refused_with_its_reason() {
     let mut builder = GltfBuilder::new();
     builder.add_quad(None);
     write(&root, "big.gltf", builder.to_gltf().as_bytes());
-    let tight = Limits {
-        accessor_elements: 3,
-        ..Limits::DEFAULT
-    };
+    let mut tight = Limits::DEFAULT;
+    tight.accessor_elements = 3;
     let e = prepare(&root, &path("big.gltf"), &tight).expect_err("refused");
     assert!(e.reason.contains("over the cap of 3"), "{}", e.reason);
     let e = prepare(&root, &path("missing.glb"), &Limits::DEFAULT).expect_err("refused");
     assert!(e.reason.contains("cannot be read"), "{}", e.reason);
     // Over the file cap: refused from its size, before it is read.
-    let small = Limits {
-        file_bytes: 32,
-        ..Limits::DEFAULT
-    };
+    let mut small = Limits::DEFAULT;
+    small.file_bytes = 32;
     let e = prepare(&root, &path("big.gltf"), &small).expect_err("refused");
     assert!(e.reason.contains("over the 32 it may be"), "{}", e.reason);
 }
@@ -210,10 +206,8 @@ fn a_missing_buffer_refuses_the_model_and_is_still_its_dependency() {
     // A buffer over what is left of the buffer cap is refused from its
     // size, never read whole.
     write(&root, "models/later.data", &vec![0; 4096]);
-    let small = Limits {
-        buffer_bytes: 1024,
-        ..Limits::DEFAULT
-    };
+    let mut small = Limits::DEFAULT;
+    small.buffer_bytes = 1024;
     let e = prepare(&root, &path("models/later.gltf"), &small).expect_err("refused");
     assert!(
         e.reason.contains("4096 bytes, over the 1024"),

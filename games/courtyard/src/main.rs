@@ -88,13 +88,10 @@ fn page_query(key: &str) -> Option<String> {
 fn start() -> Result<(), String> {
     let (session, pilot) = chosen()?;
     let scene = AssetPath::new(FIRST_SCENE).map_err(|e| e.to_string())?;
-    let mut app = App::new(WindowConfig {
-        title: "Courtyard".into(),
-        ..Default::default()
-    })
-    .with_game_name("Courtyard")
-    .with_replication(replication_config())
-    .with_game(Courtyard::new(session, pilot));
+    let mut app = App::new(WindowConfig::new("Courtyard"))
+        .with_game_name("Courtyard")
+        .with_replication(replication_config())
+        .with_game(Courtyard::new(session, pilot));
     app.load_scene(&scene);
     app.with_simulation().run();
     Ok(())

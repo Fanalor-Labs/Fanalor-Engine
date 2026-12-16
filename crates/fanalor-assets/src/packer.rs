@@ -34,7 +34,26 @@ pub use folder::{default_atlas_path, pack_folder, read_folder, sheet_path, PackR
 use order::Slot;
 
 /// How a sheet is packed.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_assets::packer::PackOptions as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         padding: s.padding,
+///         extrude: s.extrude,
+///         trim: s.trim,
+///         max_size: s.max_size,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct PackOptions {
     /// Transparent texels between two regions' extruded edges.
     pub padding: u32,
@@ -83,7 +102,28 @@ pub struct Packed {
 }
 
 /// Why a sheet could not be packed.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_assets::packer::PackError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Io(..)
+///         | E::Image(..)
+///         | E::Empty(..)
+///         | E::Duplicate(..)
+///         | E::TooBig { .. }
+///         | E::Previous(..)
+///         | E::NotAnAtlas(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum PackError {
     /// A file or folder could not be read or written.
     Io(PathBuf, std::io::Error),

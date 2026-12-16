@@ -81,11 +81,9 @@ impl App {
                 due.player
             });
             let handle = clips.load(path);
-            let params = PlayParams {
-                volume: due.sound.volume,
-                bus: self.audio.buses_mut().id(&due.sound.bus),
-                ..PlayParams::default()
-            };
+            let params = PlayParams::new()
+                .with_volume(due.sound.volume)
+                .with_bus(self.audio.buses_mut().id(&due.sound.bus));
             self.scene_audio.shots.play(
                 &mut self.audio,
                 &self.world,

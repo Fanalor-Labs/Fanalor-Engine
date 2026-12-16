@@ -106,7 +106,23 @@ pub fn placed_in(world: &World, entity: Entity) -> Option<Dimension> {
 }
 
 /// What a loaded world holds against the rule.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it
+/// outside this crate keeps a `_` arm. One naming every variant does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::hierarchy::dimension::Problem as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::BothTransforms(..)
+///         | E::MixedLink { .. } => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Problem {
     /// The entity carries both transforms.
     BothTransforms(Entity),

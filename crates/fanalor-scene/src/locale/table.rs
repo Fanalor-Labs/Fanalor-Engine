@@ -36,7 +36,22 @@ pub struct StringTable {
 }
 
 /// Why a table did not read.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_scene::locale::TableError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Io(..) | E::Parse(..) | E::Version(..) => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum TableError {
     /// The file could not be read.
     Io(std::io::Error),

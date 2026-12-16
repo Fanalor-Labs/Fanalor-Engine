@@ -64,7 +64,24 @@ pub fn open_built(binary: &Path, package: &str) -> Result<GameLibrary, NoBuiltLi
 }
 
 /// No library of the game was found that this build can run.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// received, not built — the loader fills it; a struct literal does not compile
+/// (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::game::built::NoBuiltLibrary as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         package: s.package,
+///         beside: s.beside,
+///         refused: s.refused,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub struct NoBuiltLibrary {
     /// The game's package.
     pub package: String,

@@ -45,10 +45,7 @@ const HARD_LANDING: f32 = 9.0;
 
 fn main() {
     fanalor_core::logging::init(false);
-    let app = App::new(WindowConfig {
-        title: "Fanalor — character".into(),
-        ..Default::default()
-    });
+    let app = App::new(WindowConfig::new("Fanalor — character"));
     let (app, _) = game(app);
     app.with_simulation().run();
 }

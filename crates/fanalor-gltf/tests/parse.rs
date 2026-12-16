@@ -186,10 +186,8 @@ fn sizes_over_the_caps_are_refused() {
     let mesh = triangle(&mut builder);
     builder.add_node_json(format!(r#"{{"mesh":{mesh}}}"#));
     let gltf = builder.to_gltf();
-    let tight = Limits {
-        accessor_elements: 2,
-        ..Limits::DEFAULT
-    };
+    let mut tight = Limits::DEFAULT;
+    tight.accessor_elements = 2;
     let e = parse(gltf.as_bytes(), &tight, &mut no_files).expect_err("refused");
     assert_eq!(
         e,
@@ -200,16 +198,12 @@ fn sizes_over_the_caps_are_refused() {
             unit: "elements"
         }
     );
-    let small = Limits {
-        file_bytes: 16,
-        ..Limits::DEFAULT
-    };
+    let mut small = Limits::DEFAULT;
+    small.file_bytes = 16;
     let e = parse(gltf.as_bytes(), &small, &mut no_files).expect_err("refused");
     assert!(e.to_string().contains("the file is"), "{e}");
-    let buffers = Limits {
-        buffer_bytes: 8,
-        ..Limits::DEFAULT
-    };
+    let mut buffers = Limits::DEFAULT;
+    buffers.buffer_bytes = 8;
     let e = parse(gltf.as_bytes(), &buffers, &mut no_files).expect_err("refused");
     assert!(e.to_string().contains("the buffers together"), "{e}");
 }

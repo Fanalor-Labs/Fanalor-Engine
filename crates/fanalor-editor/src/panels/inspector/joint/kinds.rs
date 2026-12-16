@@ -1,15 +1,15 @@
 //! The rows of each joint kind's own parameters.
 
 use fanalor_core::egui::{RichText, Ui};
-use fanalor_scene::{JointKind, Motor, RestSpring};
+use fanalor_scene::{JointKind2D, Motor, RestSpring};
 
 use super::rows::{axis, degrees, number, toggle};
 
 /// The rows of `kind`'s own parameters, in the joint's grid.
-pub(super) fn show(ui: &mut Ui, kind: &mut JointKind) -> Option<&'static str> {
+pub(super) fn show(ui: &mut Ui, kind: &mut JointKind2D) -> Option<&'static str> {
     let mut claim = None;
     match kind {
-        JointKind::Revolute {
+        JointKind2D::Revolute {
             reference_angle,
             limit,
             motor,
@@ -39,7 +39,7 @@ pub(super) fn show(ui: &mut Ui, kind: &mut JointKind) -> Option<&'static str> {
                 claim = claim.or(rest_spring(ui, spring, true));
             }
         }
-        JointKind::Distance {
+        JointKind2D::Distance {
             length,
             min,
             max,
@@ -65,10 +65,10 @@ pub(super) fn show(ui: &mut Ui, kind: &mut JointKind) -> Option<&'static str> {
                 claim = claim.or(number(ui, "damping", &mut spring.damping_ratio, 0.0..=10.0));
             }
         }
-        JointKind::Weld { reference_angle } => {
+        JointKind2D::Weld { reference_angle } => {
             claim = claim.or(degrees(ui, "reference", reference_angle));
         }
-        JointKind::Wheel {
+        JointKind2D::Wheel {
             axis: line,
             spring,
             limit,
@@ -93,7 +93,7 @@ pub(super) fn show(ui: &mut Ui, kind: &mut JointKind) -> Option<&'static str> {
             claim = claim.or(slide_limit(ui, limit));
             claim = claim.or(turning_motor(ui, motor));
         }
-        JointKind::Prismatic {
+        JointKind2D::Prismatic {
             axis: line,
             reference_angle,
             limit,
@@ -130,7 +130,7 @@ pub(super) fn show(ui: &mut Ui, kind: &mut JointKind) -> Option<&'static str> {
                 claim = claim.or(rest_spring(ui, spring, false));
             }
         }
-        JointKind::Mouse {
+        JointKind2D::Mouse {
             max_force,
             hertz,
             damping_ratio,

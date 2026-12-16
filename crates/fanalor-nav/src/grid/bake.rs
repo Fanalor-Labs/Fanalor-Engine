@@ -11,7 +11,26 @@ use fanalor_scene::{
 use super::NavGrid;
 
 /// How a grid is baked.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_nav::NavSettings as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         cell_size: s.cell_size,
+///         clearance: s.clearance,
+///         mask: s.mask,
+///         diagonal: s.diagonal,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct NavSettings {
     /// The side of a cell, in world units: finer follows walls closer and
     /// costs more cells.
@@ -36,6 +55,32 @@ impl Default for NavSettings {
             mask: CollisionLayers::ALL,
             diagonal: true,
         }
+    }
+}
+
+impl NavSettings {
+    /// This, with [`cell_size`](Self::cell_size) set.
+    pub fn with_cell_size(mut self, cell_size: f32) -> Self {
+        self.cell_size = cell_size;
+        self
+    }
+
+    /// This, with [`clearance`](Self::clearance) set.
+    pub fn with_clearance(mut self, clearance: Vec2) -> Self {
+        self.clearance = clearance;
+        self
+    }
+
+    /// This, with [`mask`](Self::mask) set.
+    pub fn with_mask(mut self, mask: u32) -> Self {
+        self.mask = mask;
+        self
+    }
+
+    /// This, with [`diagonal`](Self::diagonal) set.
+    pub fn with_diagonal(mut self, diagonal: bool) -> Self {
+        self.diagonal = diagonal;
+        self
     }
 }
 

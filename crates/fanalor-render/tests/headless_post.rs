@@ -142,7 +142,7 @@ fn saturation_zero_is_grey_and_exposure_scales() {
 fn the_hud_drawn_after_the_grade_is_not_graded() {
     use fanalor_render::camera::{screen_projection, CameraBinding, View2D};
     use fanalor_render::glam::Vec2;
-    use fanalor_render::pass::{self, MeshDraw};
+    use fanalor_render::pass::{self, MeshDraw2D};
     use fanalor_render::{pipeline, texture, Mesh2D, Texture, Vertex2D};
 
     let Some((device, queue)) = headless_device() else {
@@ -170,7 +170,7 @@ fn the_hud_drawn_after_the_grade_is_not_graded() {
         Vertex2D::new([half, 0.0], red, [1.0, 0.0]),
     ];
     let hud_mesh = Mesh2D::indexed(&device, &queue, "hud", &hud, &[0, 1, 2, 0, 2, 3]);
-    let draws = [MeshDraw {
+    let draws = [MeshDraw2D {
         texture: &white,
         normal: None,
         light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,

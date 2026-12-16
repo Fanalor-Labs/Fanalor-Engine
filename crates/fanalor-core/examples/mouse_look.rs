@@ -80,45 +80,42 @@ fn start() -> Result<(), String> {
     // Yaw and pitch, read from the camera as the scene places it.
     let mut turn: Option<(f32, f32)> = None;
     let mut shown = CursorGrab::None;
-    let mut app = App::new(WindowConfig {
-        title: "Fanalor — mouse look".into(),
-        ..Default::default()
-    })
-    .with_actions(look_actions())
-    .with_update(move |tick| {
-        if tick.input.was_mouse_button_pressed(MouseButton::Left) {
-            tick.window.set_cursor_grab(CursorGrab::Locked);
-            tick.window.set_cursor_visible(false);
-        }
-        if tick.input.was_key_pressed(KeyCode::Escape) {
-            tick.window.set_cursor_grab(CursorGrab::None);
-            tick.window.set_cursor_visible(true);
-        }
-        let now = tick.window.cursor_grab();
-        if now != shown {
-            log::info!(
-                "cursor grab: {now:?} (asked for {:?})",
-                tick.window.cursor_grab_wanted()
-            );
-            shown = now;
-        }
+    let mut app = App::new(WindowConfig::new("Fanalor — mouse look"))
+        .with_actions(look_actions())
+        .with_update(move |tick| {
+            if tick.input.was_mouse_button_pressed(MouseButton::Left) {
+                tick.window.set_cursor_grab(CursorGrab::Locked);
+                tick.window.set_cursor_visible(false);
+            }
+            if tick.input.was_key_pressed(KeyCode::Escape) {
+                tick.window.set_cursor_grab(CursorGrab::None);
+                tick.window.set_cursor_visible(true);
+            }
+            let now = tick.window.cursor_grab();
+            if now != shown {
+                log::info!(
+                    "cursor grab: {now:?} (asked for {:?})",
+                    tick.window.cursor_grab_wanted()
+                );
+                shown = now;
+            }
 
-        let Some((camera, _)) = tick.world.query::<Camera3D>().next() else {
-            return;
-        };
-        let Some(transform) = tick.world.get_mut::<Transform3D>(camera) else {
-            return;
-        };
-        let (yaw, pitch) = turn.get_or_insert_with(|| {
-            let (yaw, pitch, _) = transform.rotation.to_euler(EulerRot::YXZ);
-            (yaw, pitch)
+            let Some((camera, _)) = tick.world.query::<Camera3D>().next() else {
+                return;
+            };
+            let Some(transform) = tick.world.get_mut::<Transform3D>(camera) else {
+                return;
+            };
+            let (yaw, pitch) = turn.get_or_insert_with(|| {
+                let (yaw, pitch, _) = transform.rotation.to_euler(EulerRot::YXZ);
+                (yaw, pitch)
+            });
+            // One line for the mouse and the stick: both are rates.
+            *yaw -= tick.input.action_axis("look_left", "look_right") * TURN_SPEED * tick.delta;
+            *pitch += tick.input.action_axis("look_down", "look_up") * TURN_SPEED * tick.delta;
+            *pitch = pitch.clamp(-PITCH_LIMIT, PITCH_LIMIT);
+            transform.rotation = Quat::from_euler(EulerRot::YXZ, *yaw, *pitch, 0.0);
         });
-        // One line for the mouse and the stick: both are rates.
-        *yaw -= tick.input.action_axis("look_left", "look_right") * TURN_SPEED * tick.delta;
-        *pitch += tick.input.action_axis("look_down", "look_up") * TURN_SPEED * tick.delta;
-        *pitch = pitch.clamp(-PITCH_LIMIT, PITCH_LIMIT);
-        transform.rotation = Quat::from_euler(EulerRot::YXZ, *yaw, *pitch, 0.0);
-    });
     app.load_scene(&scene);
     app.with_simulation().run();
     Ok(())

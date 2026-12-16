@@ -74,7 +74,25 @@ impl ViewTime {
 /// ([`ReplicationConfig::lag_compensation`](crate::ReplicationConfig)):
 /// what is remembered is only what a game marks `LagCompensated`, so it
 /// costs nothing until something is. Only the server's is read.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` and changed field by field or through its `with_…`
+/// setters; a struct literal does not compile
+/// (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_replication::LagCompensation as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         history: s.history,
+///         max_rewind: s.max_rewind,
+///         slack: s.slack,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq)]
+#[non_exhaustive]
 pub struct LagCompensation {
     /// How much of the past the server keeps — a pose a tick of every
     /// lag-compensated collider. One second by default, Source's; it need

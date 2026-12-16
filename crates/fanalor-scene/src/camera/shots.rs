@@ -9,7 +9,7 @@ use super::{eye, Camera2D, CameraTarget};
 
 /// One camera's part of a frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Shot {
+pub struct Shot2D {
     /// The camera's entity.
     pub entity: Entity,
     /// The camera component.
@@ -22,7 +22,7 @@ pub struct Shot {
     pub target: Option<Handle<Texture>>,
 }
 
-impl Shot {
+impl Shot2D {
     /// Its view on a target `width` × `height` pixels: the aspect theirs,
     /// turned as the camera is, and, pixel-perfect, the position moved by
     /// less than a pixel so the target's pixel edges fall on the world's
@@ -62,7 +62,7 @@ impl Shot {
 /// would be drawn for nothing. A scene of several active full-screen
 /// cameras draws only the highest, as it did when one camera took the
 /// frame. A camera whose render texture is not resolved is left out too.
-pub fn shots(world: &World) -> Vec<Shot> {
+pub fn shots(world: &World) -> Vec<Shot2D> {
     let all = candidates(world);
     let last_full = all
         .iter()
@@ -77,8 +77,8 @@ pub fn shots(world: &World) -> Vec<Shot> {
 /// Every active 2D camera's shot, none pruned: those with a resolved
 /// render texture first, then the screen's, each set by priority, then
 /// entity. A camera whose render texture is not resolved is left out.
-pub(super) fn candidates(world: &World) -> Vec<Shot> {
-    let mut all: Vec<Shot> = world
+pub(super) fn candidates(world: &World) -> Vec<Shot2D> {
+    let mut all: Vec<Shot2D> = world
         .query::<Camera2D>()
         .filter(|(_, camera)| camera.active)
         .filter_map(|(entity, camera)| {
@@ -87,7 +87,7 @@ pub(super) fn candidates(world: &World) -> Vec<Shot> {
                 None => None,
             };
             let (position, rotation) = eye(world, entity);
-            Some(Shot {
+            Some(Shot2D {
                 entity,
                 camera: *camera,
                 position,
@@ -176,7 +176,7 @@ mod tests {
     #[test]
     fn pixel_perfect_puts_the_edges_on_whole_pixels() {
         let mut world = World::new();
-        let shot = Shot {
+        let shot = Shot2D {
             entity: world.spawn(),
             camera: Camera2D {
                 size: 2.0,
@@ -198,12 +198,12 @@ mod tests {
         );
         assert!((bottom / pixel - (bottom / pixel).round()).abs() < 1e-4);
         assert!((view.position - shot.position).abs().max_element() <= pixel / 2.0 + 1e-6);
-        let loose = Shot {
+        let loose = Shot2D {
             camera: Camera2D::new(2.0),
             ..shot
         };
         assert_eq!(loose.view(65, 64).position, shot.position);
-        let turned = Shot {
+        let turned = Shot2D {
             rotation: 0.3,
             ..shot
         };

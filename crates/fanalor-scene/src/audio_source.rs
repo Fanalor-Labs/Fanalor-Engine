@@ -164,13 +164,12 @@ impl AudioSource {
     /// `buses` resolves the bus name, registering it if this is the first
     /// source to use it.
     pub fn params(&self, buses: &mut Buses) -> PlayParams {
-        PlayParams {
-            volume: self.volume,
-            pitch: self.pitch,
-            pan: 0.0,
-            looping: self.looping,
-            bus: buses.id(&self.bus),
-        }
+        PlayParams::new()
+            .with_volume(self.volume)
+            .with_pitch(self.pitch)
+            .with_pan(0.0)
+            .with_looping(self.looping)
+            .with_bus(buses.id(&self.bus))
     }
 }
 

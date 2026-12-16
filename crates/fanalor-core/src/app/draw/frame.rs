@@ -6,7 +6,7 @@
 use std::path::Path;
 
 use fanalor_render::{Layer, RenderTarget};
-use fanalor_scene::camera::{AnyShot, FrameShot, FrameShots, Shot, Shot3D};
+use fanalor_scene::camera::{AnyShot, FrameShot, FrameShots, Shot2D, Shot3D};
 
 use super::parts::mesh_draws;
 use super::shots::{self, ShotDraw};
@@ -44,7 +44,7 @@ pub(in crate::app) fn plan(frame: &FrameShots) -> Plan {
 }
 
 /// A frame's 2D shots, in its order: what the 2D path draws.
-pub(in crate::app) fn flat_shots(frame: &FrameShots) -> Vec<Shot> {
+pub(in crate::app) fn flat_shots(frame: &FrameShots) -> Vec<Shot2D> {
     frame
         .shots
         .iter()

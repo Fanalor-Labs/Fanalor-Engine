@@ -31,6 +31,7 @@ mod packet;
 #[cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 mod responder;
 mod scope;
+mod setters;
 // Native sockets only, as `limiter`.
 #[cfg_attr(target_arch = "wasm32", allow(dead_code, unused_imports))]
 mod search;
@@ -69,7 +70,27 @@ pub const MAX_SERVER_NAME: usize = 64;
 /// Whether and how a host answers probes: a field of
 /// [`HostOptions`](crate::HostOptions), opened beside the session by
 /// `tick.net.host` (or by [`advertise`] for a session made by hand).
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::Advertise as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         port: s.port,
+///         name: s.name,
+///         game: s.game,
+///         limits: s.limits,
+///         scope: s.scope,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Advertise {
     /// The UDP port to listen for probes on — the same on every server of
     /// a LAN, so a client knows where to ask. `0` takes any free one (a
@@ -176,7 +197,29 @@ impl ServerInfo {
 }
 
 /// How a client looks for servers.
+///
+/// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
+/// made from `Default` (or its constructor) and changed field by field or
+/// through its `with_…` setters where it has them; a struct literal does not
+/// compile (stage 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::SearchOptions as S;
+///
+/// fn rebuilt(s: S) -> S {
+///     S {
+///         port: s.port,
+///         timeout: s.timeout,
+///         resend: s.resend,
+///         broadcast: s.broadcast,
+///         targets: s.targets,
+///         game: s.game,
+///         fingerprint: s.fingerprint,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct SearchOptions {
     /// The port servers listen for probes on.
     pub port: u16,
@@ -226,7 +269,22 @@ impl SearchOptions {
 }
 
 /// Why discovery could not start.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_net::DiscoveryError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Io(..) | E::Unsupported => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum DiscoveryError {
     /// The socket would not open: the port is taken (another server on
     /// this machine listens for probes), or not ours to use.

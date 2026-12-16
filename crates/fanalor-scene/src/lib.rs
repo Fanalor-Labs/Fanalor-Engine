@@ -116,7 +116,7 @@ pub use ik3d::{LookAt3D, TwoBoneIk3D};
 pub use interpolate::Interpolate;
 pub use interpolated_pose::InterpolatedPose;
 pub use joint::{
-    AngleLimit, Joint2D, JointImpulses, JointKind, LinearMotor, Motor, RestSpring, Spring,
+    AngleLimit, Joint2D, JointImpulses2D, JointKind2D, LinearMotor, Motor, RestSpring, Spring,
     TranslationLimit,
 };
 pub use joint3d::{Joint3D, JointImpulses3D, JointKind3D};

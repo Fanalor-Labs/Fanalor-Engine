@@ -2,7 +2,7 @@
 //! (Box2D's `b2SolveDistanceJoint`).
 
 use fanalor_render::glam::Vec2;
-use fanalor_scene::JointKind;
+use fanalor_scene::JointKind2D;
 
 use super::revolute::limit_terms;
 use super::{spin, JointConstraint, Side};
@@ -19,7 +19,7 @@ pub(super) fn solve(
     h: f32,
     use_bias: bool,
 ) {
-    let JointKind::Distance {
+    let JointKind2D::Distance {
         length,
         min,
         max,

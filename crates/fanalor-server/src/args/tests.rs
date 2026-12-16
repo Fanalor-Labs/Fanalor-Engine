@@ -32,10 +32,7 @@ fn lobby_flags_lay_over_the_lobby_a_game_set() {
     args.discovery.apply(&mut args.options);
     assert_eq!(args.options.host.discovery, None);
     // The game's server says its lobby first; the flags win.
-    args.options.lobby = Some(LobbyConfig {
-        max_players: 4,
-        ..LobbyConfig::default()
-    });
+    args.options.lobby = Some(LobbyConfig::default().with_max_players(4));
     args.lobby.apply(&mut args.options);
     let lobby = args.options.lobby.expect("a lobby");
     assert_eq!((lobby.min_players, lobby.max_players), (1, 4));

@@ -11,7 +11,7 @@ use fanalor_render::glam::Vec2;
 use fanalor_render::graph::{RenderGraph, TexturePool};
 use fanalor_render::normals::{NormalPass, NORMAL_FORMAT};
 use fanalor_render::{
-    pass, pipeline, texture, wgpu, Filter, LightPass, Lighting, Mesh2D, MeshDraw, PointLight,
+    pass, pipeline, texture, wgpu, Filter, LightPass, Lighting2D, Mesh2D, MeshDraw2D, PointLight,
     PostPass, PostSettings, RenderTarget, SceneDraw, Texture, Vertex2D,
 };
 use fanalor_testkit::{headless_device, read_texture, Rgba};
@@ -88,7 +88,7 @@ fn frame(surface: Surface, mirrored: bool, lamp: PointLight) -> Option<Vec<Rgba>
         }
     };
     let mesh = quad(&device, &queue, mirrored);
-    let draws = [SceneDraw::Mesh(MeshDraw {
+    let draws = [SceneDraw::Mesh(MeshDraw2D {
         texture: &white,
         normal: map.as_ref(),
         light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,
@@ -99,7 +99,7 @@ fn frame(surface: Surface, mirrored: bool, lamp: PointLight) -> Option<Vec<Rgba>
     let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
         label: Some("normals-test"),
     });
-    let mesh_draws = [MeshDraw {
+    let mesh_draws = [MeshDraw2D {
         texture: &white,
         normal: None,
         light_layers: fanalor_render::DEFAULT_LIGHT_LAYERS,
@@ -124,10 +124,10 @@ fn frame(surface: Surface, mirrored: bool, lamp: PointLight) -> Option<Vec<Rgba>
         &draws,
     );
 
-    let lighting = Lighting {
+    let lighting = Lighting2D {
         ambient: Some([0.0; 3]),
         lights: vec![lamp],
-        ..Lighting::default()
+        ..Lighting2D::default()
     };
     let lights = LightPass::new(&device, camera.layout(), &layout);
     let grade = PostPass::new(&device, &queue, FORMAT);

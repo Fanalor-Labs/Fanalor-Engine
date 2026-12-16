@@ -47,7 +47,26 @@ pub struct GameLibrary {
 }
 
 /// Why a game library could not be used.
+///
+/// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it outside
+/// this crate keeps a `_` arm. One naming every variant does not compile (stage
+/// 173b, docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md):
+///
+/// ```compile_fail
+/// use fanalor_core::game::library::LoadError as E;
+///
+/// fn every(error: &E) -> u8 {
+///     match error {
+///         E::Missing(..)
+///         | E::Copy { .. }
+///         | E::Open { .. }
+///         | E::NotAGame(..)
+///         | E::Refused { .. } => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug)]
+#[non_exhaustive]
 pub enum LoadError {
     /// There is no file there: the game has not been built.
     Missing(PathBuf),

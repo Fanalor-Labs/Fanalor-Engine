@@ -17,7 +17,7 @@ use fanalor_scene::{
 
 use super::slide::Mover;
 use super::{inflated, Slide2D, TOUCH};
-use crate::query::QueryFilter;
+use crate::query2d::QueryFilter;
 
 /// The least the cast starts above where the character stands, in world
 /// units: clear of the touch band, where a normal a rounding off the

@@ -9,7 +9,7 @@
 //! mover is on it, not where the base's anchor is.
 
 use fanalor_render::glam::Vec2;
-use fanalor_scene::JointKind;
+use fanalor_scene::JointKind2D;
 
 use super::{turn, JointConstraint, Side};
 
@@ -107,7 +107,7 @@ pub(super) fn warm_start(joint: &JointConstraint, a: &mut Side, b: &mut Side) {
     let i = &joint.impulses;
     let (axial, angular) = match joint.kind {
         // A wheel's motor turns it; it does not slide it.
-        JointKind::Wheel { .. } => (i.spring + i.lower - i.upper, i.motor),
+        JointKind2D::Wheel { .. } => (i.spring + i.lower - i.upper, i.motor),
         _ => (i.spring + i.motor + i.lower - i.upper, i.angular),
     };
     line.push_along(a, b, axial);
