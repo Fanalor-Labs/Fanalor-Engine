@@ -173,10 +173,23 @@ fn floor_surface_and_vertex_snaps_and_the_front_view_s_grid_through_the_bridge()
     assert_eq!(dropped["moved"], 1, "{dropped}");
     let landed = translation_of(&mut client, "Cube");
     assert!(near(&landed, [0.0, 0.5, 0.0], 1.0e-4), "{landed:?}");
-    // One undo entry: one undo puts it back up.
+    // One undo entry, named as the bridge's edits are: one undo puts it
+    // back up.
+    let status = call(&mut client, Command::Status);
+    assert_eq!(status["undo"], "AI: snap", "{status}");
     call(&mut client, Command::Undo);
     let back = translation_of(&mut client, "Cube");
     assert!(near(&back, [0.0, 5.0, 0.0], 1.0e-4), "{back:?}");
+
+    // A snap it does not know is refused before anything else is asked.
+    let sideways = Command::Snap3D {
+        mode: "sideways".to_owned(),
+        entity: None,
+        from: None,
+        to: None,
+    };
+    let refused = client.call(sideways, WAIT).expect_err("no such snap");
+    assert!(refused.contains("no 3D snap"), "{refused}");
 
     // Over nothing: it stays, and one Console line says so.
     let over_nothing = snap(&mut client, "floor", "Floating", None, None);

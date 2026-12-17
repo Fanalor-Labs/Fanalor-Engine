@@ -132,9 +132,10 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         if let Some(meshes) = frame.meshes() {
             let tops = editor.selection.tops(frame.world);
             if editor.play.state() != crate::play::PlayState::Editing {
-                snap3d::floor::drop_to_floor(frame.world, meshes, &tops);
+                snap3d::floor::drop_to_floor(frame.world, meshes, &tops).report();
             } else {
-                snap3d::floor::drop_as_edit(editor, frame.world, meshes, &tops);
+                let label = snap3d::floor::LABEL;
+                snap3d::floor::drop_as_edit(editor, frame.world, meshes, &tops, label);
             }
         }
     }

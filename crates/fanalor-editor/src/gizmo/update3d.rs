@@ -92,13 +92,19 @@ impl Gizmo {
             let mut live = true;
             if let Some((at, ray)) = pointer.and_then(|p| Some((p, screen.ray(p)?))) {
                 let modifiers = response.ctx.input(|input| input.modifiers);
-                let surface = modifiers.command && modifiers.shift;
-                let snapped = snapped::change(held, world, snap, screen, (at, &ray), surface);
+                let keys = snapped::SnapKeys {
+                    vertex: vertex_keys,
+                    surface: modifiers.command && modifiers.shift,
+                };
+                let snapped = snapped::change(held, world, snap, screen, (at, &ray), keys);
+                // Ctrl held for the surface snap is not Ctrl's grid flip:
+                // off every surface the grid snaps as the menu says.
+                let flip = modifiers.command && !keys.surface;
                 let change = match snapped {
                     Some(change) => change,
                     None => held
                         .drag
-                        .change(ray, snap.grid.increment(held.drag.tool, modifiers.command)),
+                        .change(ray, snap.grid.increment(held.drag.tool, flip)),
                 };
                 live = held.apply(world, change, hints);
                 // The target the anchor landed on, marked.

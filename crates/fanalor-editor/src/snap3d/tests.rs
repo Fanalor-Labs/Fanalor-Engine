@@ -18,6 +18,22 @@ use crate::gizmo::screen3d::Screen3D;
 use crate::selection::Selection;
 use crate::undo::{History, SceneView, UndoContext, UndoHost};
 
+/// No snap key held.
+const NONE: held::SnapKeys = held::SnapKeys {
+    vertex: false,
+    surface: false,
+};
+/// V held.
+const VERTEX: held::SnapKeys = held::SnapKeys {
+    vertex: true,
+    surface: false,
+};
+/// Ctrl+Shift held.
+const SURFACE: held::SnapKeys = held::SnapKeys {
+    vertex: false,
+    surface: true,
+};
+
 /// A mesh instance of `mesh` placed by `transform`.
 fn spawn(world: &mut World, mesh: BuiltinMesh, transform: Transform3D) -> Entity {
     let e = world.spawn();
@@ -45,7 +61,7 @@ fn corners_of(world: &World, entity: Entity) -> Vec<Vec3> {
     group_corners(
         world,
         Some(&Meshes::new()),
-        &[(entity, hierarchy::world_transform_3d(world, entity))],
+        &[(entity, hierarchy::world_matrix_3d(world, entity))],
     )
 }
 
@@ -97,8 +113,26 @@ fn with_nothing_below_nothing_moves_and_one_line_says_so() {
     let three = Floored {
         moved: Vec::new(),
         nothing_below: vec![off; 3],
+        unwritten: Vec::new(),
     };
     assert_eq!(three.said().map(|s| s.lines().count()), Some(1));
+
+    // Over the floor but under a parent scaled to nothing: it cannot be
+    // moved, and the line says that rather than "nothing below".
+    let parent = world.spawn();
+    world.insert(parent, SceneId::new());
+    world.insert(
+        parent,
+        Transform3D::from_translation(Vec3::new(0.0, 5.0, 0.0)).with_scale(Vec3::ZERO),
+    );
+    let flat = cube(&mut world, Vec3::ZERO);
+    hierarchy::set_parent(&mut world, flat, parent).expect("no cycle");
+    let floored = drop_to_floor(&mut world, &meshes, &[flat]);
+    assert_eq!(floored.unwritten, vec![flat], "{floored:?}");
+    assert!(floored.nothing_below.is_empty(), "{floored:?}");
+    let said = floored.said().expect("said");
+    assert!(said.contains("could not be moved"), "{said}");
+    assert!(!said.contains("nothing is drawn below"), "{said}");
 }
 
 /// An [`UndoHost`] with no `App` and no GPU behind it.
@@ -211,7 +245,7 @@ fn a_cube_dragged_over_a_wall_sits_on_it_and_aligned_stands_up_along_its_normal(
             direction: Vec3::X,
         };
         let pointer = (Vec2::ZERO, &ray);
-        let change = held::change(&holding, &world, &snap, &screen, pointer, true)
+        let change = held::change(&holding, &world, &snap, &screen, pointer, SURFACE)
             .expect("the wall under the ray");
         let mut hints = EulerHints::default();
         assert!(holding.apply(&mut world, change, &mut hints));
@@ -233,13 +267,13 @@ fn a_cube_dragged_over_a_wall_sits_on_it_and_aligned_stands_up_along_its_normal(
             assert!(up.distance(Vec3::Y) <= 1.0e-6, "unturned: {up}");
         }
         // Without Ctrl+Shift, or over nothing, the surface does not snap.
-        assert!(held::change(&holding, &world, &snap, &screen, pointer, false).is_none());
+        assert!(held::change(&holding, &world, &snap, &screen, pointer, NONE).is_none());
         let away = Ray3D {
             direction: Vec3::NEG_X,
             ..ray
         };
         let nothing = (Vec2::ZERO, &away);
-        assert!(held::change(&holding, &world, &snap, &screen, nothing, true).is_none());
+        assert!(held::change(&holding, &world, &snap, &screen, nothing, SURFACE).is_none());
     }
 }
 
@@ -277,11 +311,13 @@ fn a_v_drag_lands_one_cube_s_corner_on_another_s() {
     // Off every vertex, it does not snap: the view plane moves it.
     let empty = near(Vec3::new(1.5, -1.0, 0.0));
     let ray = screen.ray(empty).expect("a ray");
-    assert!(held::change(&holding, &world, &snap, &screen, (empty, &ray), false).is_none());
+    assert!(held::change(&holding, &world, &snap, &screen, (empty, &ray), VERTEX).is_none());
     let to = near(b_corner);
     let ray = screen.ray(to).expect("a ray");
+    // V let go: the anchor rides the view's plane, no vertex snap.
+    assert!(held::change(&holding, &world, &snap, &screen, (to, &ray), NONE).is_none());
     let change =
-        held::change(&holding, &world, &snap, &screen, (to, &ray), false).expect("B's corner");
+        held::change(&holding, &world, &snap, &screen, (to, &ray), VERTEX).expect("B's corner");
     assert!(holding.apply(&mut world, change, &mut hints));
     let moved = hierarchy::world_transform_3d(&world, a).translation + a_corner;
     assert!(moved.distance(b_corner) <= 1.0e-5, "A's corner at {moved}");
@@ -313,4 +349,100 @@ fn what_is_drawn_leaves_the_group_out_and_a_mesh_not_loaded_is_its_magenta_cube(
     assert_eq!(corners.len(), 16);
     let top = corners.iter().map(|c| c.y).fold(f32::MIN, f32::max);
     assert!((top - 2.5).abs() < 1.0e-6);
+}
+
+#[test]
+fn set_on_a_ramp_from_an_orthographic_eye_it_rests_there_and_end_leaves_it() {
+    // An orthographic view's eye is kilometres back: the point the
+    // surface snap sets the cube on is the ramp's own, not a fraction of
+    // a millimetre into it, so End finds it resting and moves it nowhere.
+    let meshes = Meshes::new();
+    let tan = 30f32.to_radians().tan();
+    for (x, z) in [
+        (1.0, 0.5),
+        (-2.3, 1.7),
+        (3.1, -2.9),
+        (0.4, 4.2),
+        (-4.4, -0.8),
+    ] {
+        let mut world = World::new();
+        plane(&mut world, 30.0, Vec3::ZERO);
+        let a = cube(&mut world, Vec3::new(0.0, 6.0, 0.0));
+        let (screen, mut holding) = held_alone(&world, a, Vec3::new(-6.0, 9.0, 8.0));
+        let grid = crate::snap::Snap::default();
+        let snap = SnapTo3D {
+            grid: &grid,
+            meshes: Some(&meshes),
+        };
+        let direction = Vec3::new(0.2, -1.0, 0.1).normalize();
+        let ray = Ray3D {
+            origin: Vec3::new(x, x * tan, z) - direction * 5000.0,
+            direction,
+        };
+        let change = held::change(
+            &holding,
+            &world,
+            &snap,
+            &screen,
+            (Vec2::ZERO, &ray),
+            SURFACE,
+        )
+        .expect("the ramp under the ray");
+        let mut hints = EulerHints::default();
+        assert!(holding.apply(&mut world, change, &mut hints));
+        let set = hierarchy::world_transform_3d(&world, a).translation;
+        let floored = drop_to_floor(&mut world, &meshes, &[a]);
+        assert_eq!(floored.nothing_below, Vec::<Entity>::new(), "sunk into it");
+        let fall = floored.moved.first().map_or(f32::NAN, |&(_, fall)| fall);
+        assert!(fall <= 1.0e-4, "End dropped it {fall} m more");
+        let left = hierarchy::world_transform_3d(&world, a).translation;
+        assert!(left.distance(set) <= 1.0e-4, "{set} to {left}");
+    }
+}
+
+#[test]
+fn a_child_turned_under_a_parent_scaled_unevenly_is_boxed_and_dropped_as_drawn() {
+    // Scaled (2, 0.1, 1) and the child turned 30° about Z under it: the
+    // child's world matrix is sheared, which no translation, rotation and
+    // scale holds. What is boxed — for a drag and for End — is where it is
+    // drawn.
+    let meshes = Meshes::new();
+    let mut world = World::new();
+    plane(&mut world, 0.0, Vec3::ZERO);
+    let parent = world.spawn();
+    world.insert(parent, SceneId::new());
+    world.insert(
+        parent,
+        Transform3D::from_translation(Vec3::new(0.0, 5.0, 0.0))
+            .with_scale(Vec3::new(2.0, 0.1, 1.0)),
+    );
+    let child = spawn(
+        &mut world,
+        BuiltinMesh::Cube,
+        Transform3D::from_translation(Vec3::ZERO)
+            .with_rotation(Quat::from_rotation_z(30f32.to_radians())),
+    );
+    hierarchy::set_parent(&mut world, child, parent).expect("no cycle");
+    let cube_bounds = meshes
+        .bounds_of(&MeshPath::Builtin(BuiltinMesh::Cube))
+        .expect("the cube's box");
+    let drawn = |world: &World| {
+        let model = hierarchy::world_matrix_3d(world, child);
+        box_corners(&cube_bounds).map(|c| model.transform_point3(c))
+    };
+    let (_, holding) = held_alone(&world, child, Vec3::new(0.0, 8.0, 12.0));
+    let held = group_corners(&world, Some(&meshes), &holding.starts());
+    for (got, want) in held.iter().zip(drawn(&world)) {
+        assert!(
+            got.distance(want) <= 1.0e-5,
+            "{got} boxed where {want} is drawn"
+        );
+    }
+    let floored = drop_to_floor(&mut world, &meshes, &[child]);
+    assert_eq!(floored.moved.len(), 1, "{floored:?}");
+    let lowest = drawn(&world).iter().map(|c| c.y).fold(f32::MAX, f32::min);
+    assert!(
+        lowest.abs() <= 1.0e-4,
+        "its lowest drawn corner at {lowest}"
+    );
 }

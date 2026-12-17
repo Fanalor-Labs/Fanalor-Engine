@@ -9,7 +9,9 @@
 //! middle: a cube over a ramp comes to rest on its lowest corner, where a
 //! ray from the middle would land the middle and sink the downhill side.
 //! The selection itself is not a floor: each drops past the others, as
-//! each would alone. One with nothing below stays where it is.
+//! each would alone — a selected stack drops into a heap. One with
+//! nothing below stays where it is, and so does one under a parent scaled
+//! to nothing, which has no space to be moved in; the Console says which.
 
 use fanalor_assets::Meshes;
 use fanalor_ecs::{Entity, World};
@@ -37,34 +39,59 @@ pub struct Floored {
     pub moved: Vec<(Entity, f32)>,
     /// The entities with nothing drawn below them, left where they were.
     pub nothing_below: Vec<Entity>,
+    /// The entities with a floor below that could not be moved down to
+    /// it: under a parent scaled to nothing, with no space to write a
+    /// move in.
+    pub unwritten: Vec<Entity>,
 }
 
 impl Floored {
-    /// What the view says of it, when anything had nothing below: one
-    /// line however many.
+    /// What the view says of it, when anything stayed: one line however
+    /// many, saying why.
     pub fn said(&self) -> Option<String> {
-        match (self.nothing_below.len(), self.moved.len()) {
+        let below = match (self.nothing_below.len(), self.moved.len()) {
             (0, _) => None,
-            (n, 0) => Some(format!(
-                "Snap to floor: nothing is drawn below {}; nothing moved",
+            (n, 0) if self.unwritten.is_empty() => Some(format!(
+                "nothing is drawn below {}; nothing moved",
                 if n == 1 { "it" } else { "them" }
             )),
             (n, _) => Some(format!(
-                "Snap to floor: nothing is drawn below {n} of the selection; they stay where \
-                 they are"
+                "nothing is drawn below {n} of the selection; they stay where they are"
             )),
+        };
+        let unwritten = match self.unwritten.len() {
+            0 => None,
+            n => Some(format!(
+                "{n} could not be moved down: a parent is scaled to nothing"
+            )),
+        };
+        let parts: Vec<String> = below.into_iter().chain(unwritten).collect();
+        (!parts.is_empty()).then(|| format!("Snap to floor: {}", parts.join("; ")))
+    }
+
+    /// Says [`Floored::said`] in the log — the Console — as a warning
+    /// when something could not be moved, else as news.
+    pub fn report(&self) {
+        let Some(said) = self.said() else {
+            return;
+        };
+        if self.unwritten.is_empty() {
+            log::info!("{said}");
+        } else {
+            log::warn!("{said}");
         }
     }
 }
 
 /// End, or the bridge's `snap_3d` `floor`: drops `tops` (the selection's
-/// when the view's key asks) to the floor in `world` as one undo entry,
-/// and says in the log — the Console — what had nothing below.
+/// when the view's key asks) to the floor in `world` as one undo entry
+/// called `label`, and says in the log — the Console — what stayed.
 pub fn drop_as_edit(
     editor: &mut Editor,
     world: &mut World,
     meshes: &Meshes,
     tops: &[Entity],
+    label: &'static str,
 ) -> Floored {
     let ids: Vec<_> = tops
         .iter()
@@ -75,7 +102,7 @@ pub fn drop_as_edit(
         registry: &editor.registry,
         selected: editor.selection.ids(world),
     };
-    editor.history.begin(LABEL, view, ids);
+    editor.history.begin(label, view, ids);
     let floored = drop_to_floor(world, meshes, tops);
     let view = SceneView {
         world,
@@ -83,9 +110,7 @@ pub fn drop_as_edit(
         selected: editor.selection.ids(world),
     };
     editor.history.commit(view);
-    if let Some(said) = floored.said() {
-        log::info!("{said}");
-    }
+    floored.report();
     floored
 }
 
@@ -106,7 +131,7 @@ pub fn drop_to_floor(world: &mut World, meshes: &Meshes, tops: &[Entity]) -> Flo
         let floors = drawn(world, meshes, Among::Outside(&tops));
         tops.iter()
             .map(|&top| {
-                let at = hierarchy::world_transform_3d(world, top);
+                let at = hierarchy::world_matrix_3d(world, top);
                 let corners = group_corners(world, Some(meshes), &[(top, at)]);
                 let fall = Aabb3::from_points(corners).and_then(|b| {
                     floors
@@ -126,7 +151,7 @@ pub fn drop_to_floor(world: &mut World, meshes: &Meshes, tops: &[Entity]) -> Flo
         if write_move(world, top, Vec3::NEG_Y * fall) {
             floored.moved.push((top, fall));
         } else {
-            floored.nothing_below.push(top);
+            floored.unwritten.push(top);
         }
     }
     floored

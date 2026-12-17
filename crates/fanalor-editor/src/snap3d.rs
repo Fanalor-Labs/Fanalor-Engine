@@ -126,12 +126,15 @@ pub fn box_corners(b: &Aabb3) -> [Vec3; 8] {
 
 /// The world corners of everything `tops` draw — each top and what hangs
 /// under it, every drawn box's eight corners — with each top at the world
-/// transform given beside it (where a drag found it) and what hangs under
-/// it where it hangs. A group that draws nothing is its tops' origins.
+/// matrix given beside it (where a drag found it; its own for where it is)
+/// and what hangs under it where it hangs. A matrix, not a transform: a
+/// top turned under a parent scaled unevenly is sheared, which a
+/// translation, rotation and scale cannot hold. A group that draws
+/// nothing is its tops' origins.
 pub fn group_corners(
     world: &World,
     meshes: Option<&Meshes>,
-    tops: &[(Entity, Transform3D)],
+    tops: &[(Entity, Affine3A)],
 ) -> Vec<Vec3> {
     let mut corners = Vec::new();
     for &(top, at) in tops {
@@ -139,8 +142,13 @@ pub fn group_corners(
         if Transform3D::is_collapsed(&now) {
             continue;
         }
-        // What hangs under the top keeps its place relative to it.
-        let moved: Affine3A = at.matrix() * now.inverse();
+        // What hangs under the top keeps its place relative to it; where
+        // it is now, nothing moves — not even by a rounding.
+        let moved = if at == now {
+            Affine3A::IDENTITY
+        } else {
+            at * now.inverse()
+        };
         for entity in std::iter::once(top).chain(hierarchy::descendants(world, top)) {
             if entity != top && world.get::<Transform3D>(entity).is_none() {
                 continue;
@@ -153,7 +161,7 @@ pub fn group_corners(
         }
     }
     if corners.is_empty() {
-        corners.extend(tops.iter().map(|(_, at)| at.translation));
+        corners.extend(tops.iter().map(|(_, at)| Vec3::from(at.translation)));
     }
     corners.retain(|c| c.is_finite());
     corners

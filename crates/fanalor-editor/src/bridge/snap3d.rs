@@ -44,12 +44,21 @@ pub(super) fn apply(
     else {
         return Err("not a snap_3d command (a bridge bug)".into());
     };
+    if !["floor", "surface", "vertex"].contains(&mode.as_str()) {
+        return Err(format!("{mode:?} is no 3D snap: floor, surface or vertex"));
+    }
     let meshes = frame
         .meshes()
         .ok_or("the 3D view has drawn nothing yet: show it with view_camera_3d first")?;
     let world: &mut World = frame.world;
     let named = match entity {
-        Some(name) => Some(find(world, name).map_err(|e| e.to_string())?),
+        Some(name) => {
+            let found = find(world, name).map_err(|e| e.to_string())?;
+            if world.get::<Transform3D>(found).is_none() {
+                return Err(format!("{name} has no 3D transform to snap"));
+            }
+            Some(found)
+        }
         None => None,
     };
     if mode == "floor" {
@@ -60,17 +69,15 @@ pub(super) fn apply(
         if tops.is_empty() {
             return Err("nothing to drop: name an entity or select some".into());
         }
-        let floored = floor::drop_as_edit(editor, world, meshes, &tops);
+        let floored = floor::drop_as_edit(editor, world, meshes, &tops, Command::label(command));
         return Ok(json!({
             "moved": floored.moved.len(),
             "nothing_below": floored.nothing_below.len(),
+            "unwritten": floored.unwritten.len(),
             "said": floored.said(),
         }));
     }
     let target = named.ok_or_else(|| format!("a {mode} snap names the entity it moves"))?;
-    if world.get::<Transform3D>(target).is_none() {
-        return Err("it has no 3D transform to snap".into());
-    }
     let point = |p: &Option<[f32; 3]>, name: &str| {
         p.map(Vec3::from)
             .filter(|p| p.is_finite())
@@ -112,7 +119,11 @@ pub(super) fn apply(
         }
         other => return Err(format!("{other:?} is no 3D snap: floor, surface or vertex")),
     };
-    let change = held::change(&holding, world, &snap, &screen, (to, &ray), true).ok_or_else(
+    let keys = held::SnapKeys {
+        vertex: true,
+        surface: true,
+    };
+    let change = held::change(&holding, world, &snap, &screen, (to, &ray), keys).ok_or_else(
         || match mode.as_str() {
             "vertex" => format!(
                 "no other mesh's vertex is within {} points of `to`",
