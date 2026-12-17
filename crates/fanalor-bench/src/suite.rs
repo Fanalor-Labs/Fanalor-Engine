@@ -199,7 +199,9 @@ mod tests {
             let result = bench.run(&config);
             let gpu = bench.name.starts_with("frame/")
                 || bench.name.starts_with("courtyard_frame/")
-                || bench.name.contains("upload");
+                || bench.name.contains("upload")
+                // A thumbnail is a texture: its pictures need a device.
+                || bench.name.starts_with("thumbnails/");
             assert!(
                 result.stats.is_some() || gpu,
                 "{} skipped: {:?}",
