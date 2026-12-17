@@ -40,3 +40,36 @@ pub(in crate::app) fn framing(bounds: Option<Aabb3>, aspect: f32) -> View3D {
         Some(distance + radius * 1.5),
     )
 }
+
+#[cfg(test)]
+mod tests {
+    use fanalor_render::glam::Vec3;
+    use fanalor_render::render3d::Aabb3;
+
+    use super::framing;
+
+    #[test]
+    fn a_model_is_framed_whole_from_any_size_at_any_aspect() {
+        for (half, aspect) in [0.01f32, 1.0, 250.0]
+            .into_iter()
+            .flat_map(|half| [0.5f32, 1.0, 2.0].map(|aspect| (half, aspect)))
+        {
+            let centre = Vec3::new(3.0, -half, 2.0);
+            let bounds = Aabb3::new(centre - half, centre + half);
+            let view = framing(Some(bounds), aspect);
+            let clip = view.projection * view.view;
+            for corner in 0..8u32 {
+                let pick = |bit: u32, lo: f32, hi: f32| if corner & bit == 0 { lo } else { hi };
+                let p = Vec3::new(
+                    pick(1, bounds.min.x, bounds.max.x),
+                    pick(2, bounds.min.y, bounds.max.y),
+                    pick(4, bounds.min.z, bounds.max.z),
+                );
+                let c = clip * p.extend(1.0);
+                let ndc = c.truncate() / c.w;
+                assert!(ndc.x.abs() <= 1.0 && ndc.y.abs() <= 1.0, "{half}: {ndc:?}");
+                assert!((0.0..=1.0).contains(&ndc.z), "{half}: depth {}", ndc.z);
+            }
+        }
+    }
+}

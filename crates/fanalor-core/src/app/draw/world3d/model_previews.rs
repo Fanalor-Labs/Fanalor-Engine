@@ -234,7 +234,7 @@ impl ModelPreviews {
                 })
                 .collect();
             let scene = Scene3D {
-                view: framing::framing(bounds, 1.0),
+                view: super::framed::framing::framing(bounds, 1.0),
                 instances: &instance_data,
                 draws: &draws,
                 clear: wgpu::Color::TRANSPARENT,
@@ -293,8 +293,6 @@ fn placed_parts(
     }
     parts
 }
-
-pub(super) mod framing;
 
 #[cfg(test)]
 mod tests;
