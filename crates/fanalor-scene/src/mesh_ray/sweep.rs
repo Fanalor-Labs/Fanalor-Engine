@@ -11,16 +11,24 @@ use super::PlacedMesh3D;
 /// is on it rather than through it.
 pub const TOUCHING: f32 = 1.0e-4;
 
+/// Below this the cosine between a triangle's normal and the motion is a
+/// plane running along the motion — a wall a box drops beside — within
+/// some 0.06°.
+const ALONG: f32 = 1.0e-3;
+
 /// How far `moving`, a box in the world, goes along `direction` (unit
 /// length) before it first touches one of `placed`'s triangles, within
 /// `max` metres; `None` when it touches none on the way.
 ///
-/// A triangle whose plane already cuts through the box (deeper than
-/// [`TOUCHING`] on both sides) is not in the way: a box straddling a wall
-/// slides down along it rather than catching on the edge between two of
-/// its triangles, and a box half sunk in a floor falls through it to the
-/// next one below — what it touches first is what it is clear of now. A
-/// box of no size is a point swept as a ray.
+/// What the box already cuts into (deeper than [`TOUCHING`]) is not in
+/// the way — a box half sunk in a floor falls through it to the next one
+/// below: what it touches first is what it is clear of now. Nor is a
+/// triangle whose plane runs along the motion and through the box: a box
+/// straddling a wall slides down along it rather than catching on the
+/// edge between two of its triangles. A plane the box crosses at an
+/// angle does stop it — a box over a roof's ridge or a ramp's top edge
+/// lands on them, though the faces' planes reach up through it. A box of
+/// no size is a point swept as a ray.
 pub fn sweep(placed: &PlacedMesh3D<'_>, moving: &Aabb3, direction: Vec3, max: f32) -> Option<f32> {
     if placed.collapsed()
         || !moving.is_finite()
@@ -77,11 +85,15 @@ fn triangle(
         corners[2] - corners[1],
         corners[0] - corners[2],
     ];
-    // The triangle's plane through the box: not in the way (see `sweep`).
+    // The triangle's plane along the motion and through the box: not in
+    // the way (see `sweep`). One at an angle to the motion is: the box
+    // already cutting the triangle itself is what `enter < -TOUCHING`
+    // below leaves out.
     if let Some(normal) = edges[0].cross(edges[1]).try_normalize() {
         let off = (center - corners[0]).dot(normal);
         let reach = half.dot(normal.abs());
-        if off - reach < -TOUCHING && off + reach > TOUCHING {
+        let along = normal.dot(direction).abs() <= ALONG;
+        if along && off - reach < -TOUCHING && off + reach > TOUCHING {
             return None;
         }
     }

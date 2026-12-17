@@ -191,6 +191,45 @@ fn a_placed_mesh_is_met_through_its_model_matrix_and_its_normals_through_the_inv
     assert_eq!(super::ray(&at, &down, 4.0), None, "out of reach");
     let flat = placed(&cube, Affine3A::from_scale(Vec3::new(1.0, 0.0, 1.0)));
     assert_eq!(super::ray(&flat, &down, 100.0), None);
+    // A cube scaled down to a tenth of a millimetre is small, not flat:
+    // met on its top, 0.05 mm up.
+    let tiny = placed(&cube, Affine3A::from_scale(Vec3::splat(1.0e-4)));
+    let onto_tiny = Ray3D {
+        origin: Vec3::new(0.0, 1.0, 0.0),
+        direction: Vec3::NEG_Y,
+    };
+    let hit = super::ray(&tiny, &onto_tiny, 100.0).expect("the tiny cube");
+    assert!((hit.point.y - 0.5e-4).abs() < 1.0e-8, "{}", hit.point);
+}
+
+#[test]
+fn a_ray_from_an_orthographic_eye_kilometres_back_meets_the_plane_itself() {
+    // An orthographic view's eye is some 5000 m back: `origin + t·d` that
+    // far out is a fraction of a millimetre off the plane in f32; the
+    // point met is rebuilt from where on the triangle it fell.
+    let plane = BuiltinMesh::Plane.generate();
+    let slope = ramp(&plane, 30.0);
+    let normal = Quat::from_rotation_z(30f32.to_radians()) * Vec3::Y;
+    let mut noise = Noise::new(1800);
+    let mut worst = 0.0f32;
+    for _ in 0..1000 {
+        let x = uniform(&mut noise, -5.0, 5.0);
+        let z = uniform(&mut noise, -5.0, 5.0);
+        let target = Vec3::new(x, x * 30f32.to_radians().tan(), z);
+        let direction = Vec3::new(
+            uniform(&mut noise, -0.4, 0.4),
+            -1.0,
+            uniform(&mut noise, -0.4, 0.4),
+        )
+        .normalize();
+        let ray = Ray3D {
+            origin: target - direction * 5000.0,
+            direction,
+        };
+        let hit = super::ray(&slope, &ray, 10_000.0).expect("the ramp");
+        worst = worst.max(hit.point.dot(normal).abs());
+    }
+    assert!(worst <= 1.0e-5, "{worst} m off the plane");
 }
 
 /// A cube 1 m across centred at `at`, as a box in the world.
@@ -267,6 +306,58 @@ fn a_sweep_meets_nothing_away_from_it_and_is_not_stopped_by_what_it_already_cuts
     let point = Aabb3::new(Vec3::new(1.0, 2.0, 1.0), Vec3::new(1.0, 2.0, 1.0));
     let t = sweep(&flat, &point, Vec3::NEG_Y, 100.0).expect("a point drops");
     assert!((t - 2.0).abs() < 1.0e-5);
+}
+
+/// A mesh of `points` joined into `triangles`, placed where it was made.
+fn mesh_of(points: &[[f32; 3]], triangles: &[[u32; 3]]) -> MeshData3D {
+    let mut mesh = MeshData3D::default();
+    for &position in points {
+        mesh.vertices.push(Vertex3D {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            uv: [0.0, 0.0],
+            tangent: [1.0, 0.0, 0.0, 1.0],
+        });
+    }
+    mesh.indices = triangles.iter().flatten().copied().collect();
+    mesh
+}
+
+#[test]
+fn a_box_over_a_ridge_or_a_ramp_s_top_edge_lands_on_it_though_their_planes_reach_through_it() {
+    // A 45° gable roof: its ridge along Z at y = 1, its eaves at x = ±1,
+    // y = 0. A box 2 m wide half a metre over the ridge: both roof
+    // planes, extended, pass up through it; the ridge stops it.
+    let roof = mesh_of(
+        &[
+            [-1.0, 0.0, -2.0],
+            [-1.0, 0.0, 2.0],
+            [0.0, 1.0, -2.0],
+            [0.0, 1.0, 2.0],
+            [1.0, 0.0, -2.0],
+            [1.0, 0.0, 2.0],
+        ],
+        &[[0, 1, 3], [0, 3, 2], [2, 3, 5], [2, 5, 4]],
+    );
+    let roof = placed(&roof, Affine3A::IDENTITY);
+    let over_ridge = Aabb3::new(Vec3::new(-1.0, 1.5, -0.5), Vec3::new(1.0, 3.5, 0.5));
+    let t = sweep(&roof, &over_ridge, Vec3::NEG_Y, 100.0).expect("the ridge");
+    assert!((t - 0.5).abs() <= 1.0e-4, "fell {t}");
+    // A 45° ramp up to x = 1, y = 1 and no further: a box over its top
+    // edge, its plane through the box, lands on the edge.
+    let ramp = mesh_of(
+        &[
+            [0.0, 0.0, -2.0],
+            [0.0, 0.0, 2.0],
+            [1.0, 1.0, -2.0],
+            [1.0, 1.0, 2.0],
+        ],
+        &[[0, 1, 3], [0, 3, 2]],
+    );
+    let ramp = placed(&ramp, Affine3A::IDENTITY);
+    let over_edge = Aabb3::new(Vec3::new(0.5, 1.5, -0.5), Vec3::new(2.5, 2.5, 0.5));
+    let t = sweep(&ramp, &over_edge, Vec3::NEG_Y, 100.0).expect("the top edge");
+    assert!((t - 0.5).abs() <= 1.0e-4, "fell {t}");
 }
 
 #[test]

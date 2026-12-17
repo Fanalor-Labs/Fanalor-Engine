@@ -33,9 +33,11 @@ pub use vertex::{nearest_vertex, NearVertex3D};
 
 use crate::camera3d::Ray3D;
 
-/// Below this a determinant is a model matrix collapsed to a plane, a line
-/// or a point: nothing drawn through it can be hit.
-const COLLAPSED: f32 = 1.0e-12;
+/// Below this a model matrix's determinant, over the product of its
+/// three axes' lengths, is a matrix collapsed to a plane, a line or a
+/// point: nothing drawn through it can be hit. Relative, so a mesh scaled
+/// down to a tenth of a millimetre is still a solid.
+const COLLAPSED: f32 = 1.0e-6;
 
 /// A mesh placed in the world: its triangles, their box about its origin,
 /// and the matrix that places it.
@@ -76,8 +78,13 @@ impl PlacedMesh3D<'_> {
     /// Whether the model matrix is collapsed: nothing drawn through it has
     /// an area to meet.
     fn collapsed(&self) -> bool {
-        let det = self.model.matrix3.determinant();
-        !(det.is_finite() && det.abs() > COLLAPSED)
+        let m = self.model.matrix3;
+        let lengths = m.x_axis.length() * m.y_axis.length() * m.z_axis.length();
+        let det = m.determinant();
+        !(det.is_finite()
+            && lengths.is_finite()
+            && lengths > 0.0
+            && det.abs() > COLLAPSED * lengths)
     }
 }
 
@@ -109,7 +116,7 @@ pub fn ray(placed: &PlacedMesh3D<'_>, ray: &Ray3D, max: f32) -> Option<MeshHit3D
     let origin = inverse.transform_point3(ray.origin);
     let direction = inverse.transform_vector3(ray.direction);
     slab(&placed.bounds, origin, direction, max)?;
-    let mut best: Option<(f32, usize, Vec3)> = None;
+    let mut best: Option<(f32, usize, Vec3, Vec3)> = None;
     for (at, t) in placed.mesh.indices.as_chunks::<3>().0.iter().enumerate() {
         let corner = |i: u32| {
             placed
@@ -122,11 +129,12 @@ pub fn ray(placed: &PlacedMesh3D<'_>, ray: &Ray3D, max: f32) -> Option<MeshHit3D
             continue;
         };
         let limit = best.map_or(max, |(d, ..)| d);
-        if let Some(d) = triangle(origin, direction, [a, b, c], limit) {
-            best = Some((d, at, (b - a).cross(c - a)));
+        if let Some((d, u, v)) = triangle(origin, direction, [a, b, c], limit) {
+            let (ab, ac) = (b - a, c - a);
+            best = Some((d, at, a + ab * u + ac * v, ab.cross(ac)));
         }
     }
-    let (distance, triangle, local_normal) = best?;
+    let (distance, triangle, local_point, local_normal) = best?;
     // Normals go through the inverse transpose: a squashed mesh's slopes
     // steepen, as its triangles do.
     let normal = inverse
@@ -142,7 +150,10 @@ pub fn ray(placed: &PlacedMesh3D<'_>, ray: &Ray3D, max: f32) -> Option<MeshHit3D
     };
     Some(MeshHit3D {
         distance,
-        point: ray.at(distance),
+        // From where on the triangle it was met, not from `ray.at`: an
+        // orthographic eye kilometres back puts that a fraction of a
+        // millimetre off the plane, enough to sink what is snapped there.
+        point: placed.model.transform_point3(local_point),
         normal,
         triangle,
     })
@@ -173,8 +184,14 @@ fn slab(bounds: &Aabb3, origin: Vec3, direction: Vec3, max: f32) -> Option<f32> 
 
 /// Möller and Trumbore's ray against one triangle, either face: the
 /// distance along `direction` (in its own length) to the crossing, when it
-/// is between 0 and `max`.
-fn triangle(origin: Vec3, direction: Vec3, [a, b, c]: [Vec3; 3], max: f32) -> Option<f32> {
+/// is between 0 and `max`, and the crossing's barycentric `u` and `v`
+/// (`a + u·(b − a) + v·(c − a)`).
+fn triangle(
+    origin: Vec3,
+    direction: Vec3,
+    [a, b, c]: [Vec3; 3],
+    max: f32,
+) -> Option<(f32, f32, f32)> {
     let (ab, ac) = (b - a, c - a);
     let p = direction.cross(ac);
     let det = ab.dot(p);
@@ -193,5 +210,5 @@ fn triangle(origin: Vec3, direction: Vec3, [a, b, c]: [Vec3; 3], max: f32) -> Op
         return None;
     }
     let t = ac.dot(q) * inv;
-    (t >= 0.0 && t <= max).then_some(t)
+    (t >= 0.0 && t <= max).then_some((t, u, v))
 }
