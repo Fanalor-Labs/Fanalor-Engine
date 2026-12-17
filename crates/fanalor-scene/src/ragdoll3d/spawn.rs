@@ -141,7 +141,22 @@ pub(crate) fn spawn_moving(
 
 /// Where one bone's part goes and how it is held: what [`spawn`] makes,
 /// and what the editor draws of a ragdoll before it falls.
+///
+/// Read, not built: non-exhaustive, so a 0.6.x patch may add a field. A
+/// literal of it outside this crate does not compile (docs/CONVENTIONS.md,
+/// stage 173b):
+///
+/// ```compile_fail
+/// use fanalor_ecs::World;
+/// use fanalor_scene::ragdoll3d::Laid3D;
+/// use fanalor_scene::Transform3D;
+///
+/// let mut world = World::new();
+/// let joint = world.spawn();
+/// let _ = Laid3D { bone: 0, joint, at: Transform3D::default(), parent: None, link: None };
+/// ```
 #[derive(Debug, Clone, PartialEq)]
+#[non_exhaustive]
 pub struct Laid3D {
     /// The bone, by its place in the ragdoll's `bones`.
     pub bone: usize,
