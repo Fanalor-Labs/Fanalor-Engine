@@ -12,9 +12,9 @@ use fanalor_scene::draw3d::{DrawList3D, Stores3D};
 use fanalor_scene::lighting3d::Preview3D;
 use fanalor_scene::CameraClear;
 
-use framing::framing;
 use super::shot::Eye3D;
 use super::{Picture3D, Sources3D, World3D};
+use framing::framing;
 
 pub(super) mod framing;
 

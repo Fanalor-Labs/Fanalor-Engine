@@ -15,6 +15,7 @@ mod parts;
 pub mod render_settings;
 mod resolve;
 pub(super) mod shots;
+pub(in crate::app) mod thumbnails;
 pub(super) mod world;
 pub(super) mod world3d;
 
@@ -34,6 +35,12 @@ impl App {
         self.resolve_materials();
         self.resolve_text_icons();
         self.resolve_side_worlds();
+        // The asset thumbnails last frame's layout asked for, read or
+        // drawn before this layout shows them.
+        if let Some(mut egui) = self.egui.take() {
+            self.update_asset_thumbnails(&mut egui);
+            self.egui = Some(egui);
+        }
         self.draw_ui_panels();
         let (
             Some(renderer),
@@ -277,7 +284,7 @@ impl App {
             inset: &self.world3d.inset,
             meshes: self.world3d.meshes.as_ref(),
             previews: &mut self.world3d.previews,
-            model_previews: &mut self.world3d.model_previews,
+            asset_thumbnails: &mut self.asset_thumbnails,
             side_worlds: &mut self.side_worlds,
         };
         {
@@ -289,8 +296,7 @@ impl App {
         }
         // The material previews the layout asked for, before egui samples
         // them in the present below.
-        self.world3d
-            .draw_previews(renderer, egui, textures, self.materials.as_mut());
+        self.world3d.draw_previews(renderer, egui, textures);
 
         // After the UI, because the UI is what produced the segments, and
         // before `present_with`, because that is when egui samples the target.

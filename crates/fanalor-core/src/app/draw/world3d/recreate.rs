@@ -33,7 +33,6 @@ impl World3D {
         self.surfaces = Default::default();
         self.skies = Default::default();
         self.previews = Default::default();
-        self.model_previews = Default::default();
         self.picker.forget_flight();
         self.inset = Default::default();
         // Their textures are made again empty under the same handles.
