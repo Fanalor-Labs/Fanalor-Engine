@@ -13,20 +13,28 @@
 //! The modes nest: an instance inside the prefab can be opened in turn, and
 //! Back returns one level, as Unity's breadcrumb does.
 //!
+//! A 3D instance can be opened **in context** instead ([`context`], stage
+//! 182): the document set aside is drawn around the prefab at half
+//! strength, where the instance stood, through a side world of its own —
+//! seen, never picked, edited or saved — and the prefab bar toggles it
+//! off and on.
+//!
 //! Every way in or out that a panel asks for is queued and taken at the
 //! start of the next frame, by [`crate::scene_dialogs::show`]: a panel
 //! drawing an entity must not have the world replaced under it mid-draw.
 
+mod context;
 mod levels;
 mod swap;
 
 use fanalor_assets::AssetPath;
+use fanalor_core::{MergedWorld3D, UiFrame};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::View2D;
 use fanalor_scene::format::SceneFile;
 use fanalor_scene::{prefab, PrefabInstance, SceneId};
 
-pub(crate) use levels::{drop_held_2d_tools, enter, leave};
+pub(crate) use levels::{drop_held_2d_tools, enter, enter_in_context, leave};
 pub(crate) use swap::cycle_through;
 
 use crate::document::SceneDocument;
@@ -34,6 +42,7 @@ use crate::editor::Editor;
 use crate::undo::History;
 use crate::view3d::camera::ViewportCamera3D;
 use crate::view3d::dimension::Dimension;
+use context::InContext;
 
 /// A document set aside while a prefab is edited over it.
 #[derive(Debug)]
@@ -47,6 +56,9 @@ struct Parked {
     /// from.
     view: Dimension,
     camera3d: ViewportCamera3D,
+    /// The scene drawn around this document, when it was itself a prefab
+    /// opened in context: shown again when Back returns to it.
+    context: Option<InContext>,
 }
 
 /// What a panel asked prefab mode to do, taken next frame.
@@ -54,6 +66,9 @@ struct Parked {
 pub(crate) enum Pending {
     /// Open this prefab over whatever is open.
     Edit(AssetPath),
+    /// Open the prefab of the instance whose root or part has this id, in
+    /// context: the open document drawn around it.
+    EditInContext(SceneId),
     /// Return to the document under the prefab, asking to save it first.
     Back,
 }
@@ -63,6 +78,9 @@ pub(crate) enum Pending {
 pub(crate) struct PrefabMode {
     stack: Vec<Parked>,
     pending: Option<Pending>,
+    /// The document under the prefab being edited, drawn around it: `None`
+    /// in isolation.
+    context: Option<InContext>,
 }
 
 impl PrefabMode {
@@ -88,12 +106,44 @@ impl PrefabMode {
         // writes: there is nothing here to edit and save back.
         if fanalor_scene::model::is_model(&path) {
             log::warn!(
-                "{} is a model: change its import settings on an instance's root",
+                "{} is a model: change its import settings on an instance's root, \
+                 or Create variant to add components to it",
                 path.as_str()
             );
             return;
         }
         self.pending = Some(Pending::Edit(path));
+    }
+
+    /// Opens the prefab of the instance `part` belongs to next frame, in
+    /// context.
+    pub(crate) fn request_edit_in_context(&mut self, part: SceneId) {
+        self.pending = Some(Pending::EditInContext(part));
+    }
+
+    /// Whether the prefab being edited has the document under it drawn
+    /// around it — `None` in isolation, `Some(shown)` in context, `false`
+    /// while toggled off.
+    pub(crate) fn context(&self) -> Option<bool> {
+        self.context.map(|context| context.shown)
+    }
+
+    /// Shows or hides the document drawn around the prefab: the toggle
+    /// back to isolation and in again. Refused in isolation, where there is
+    /// none to show.
+    pub(crate) fn show_context(&mut self, shown: bool) -> Result<(), String> {
+        let context = self
+            .context
+            .as_mut()
+            .ok_or("the prefab was opened on its own: there is no context to show")?;
+        context.shown = shown;
+        Ok(())
+    }
+
+    /// What the 3D view merges this frame: the document around the prefab,
+    /// while it is shown.
+    pub(crate) fn merged(&self) -> Vec<MergedWorld3D> {
+        self.context.and_then(|c| c.merged()).into_iter().collect()
     }
 
     /// Returns to the document under the prefab next frame, through "save
@@ -109,15 +159,19 @@ impl PrefabMode {
 
     /// Drops every document set aside, unsaved changes and all. For a scene
     /// replaced wholesale while one was — which every caller avoids by
-    /// leaving first; logged, because it loses work.
-    pub(crate) fn abandon(&mut self) {
+    /// leaving first; logged, because it loses work. The scenes drawn
+    /// around a prefab go with them.
+    pub(crate) fn abandon(&mut self, frame: &mut UiFrame<'_>) {
         if self.is_active() {
             log::warn!(
                 "left prefab mode without returning: {} set aside and dropped",
                 self.trail().collect::<Vec<_>>().join(", ")
             );
         }
-        self.stack.clear();
+        let contexts = self.stack.drain(..).filter_map(|parked| parked.context);
+        for context in contexts.chain(self.context.take()) {
+            context.close(frame);
+        }
     }
 }
 

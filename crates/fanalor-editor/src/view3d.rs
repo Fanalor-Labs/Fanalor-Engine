@@ -14,7 +14,9 @@
 //! outlined, and the gizmo (stage 147, [`crate::gizmo::update3d`]) moves,
 //! turns and scales it. A selected joint draws its anchors, axis and
 //! limits ([`joints`]), and a selected skin its bones ([`bones`]); in
-//! play, a drag on a body pulls it ([`crate::grab3d`]).
+//! play, a drag on a body pulls it ([`crate::grab3d`]). A prefab opened in
+//! context has the scene it was opened from merged around it, at half
+//! strength and out of the pick ([`crate::prefab_mode`]).
 
 pub mod axis_view;
 pub mod axis_widget;
@@ -59,6 +61,9 @@ pub struct Tools3D {
     pub picking: Picking3D,
     /// The box being drawn, if any.
     pub marquee: Marquee3D,
+    /// Clicks the bridge asked for (`view_click_3d`), each a share of the
+    /// view from its top left, taken next frame as the mouse's are.
+    pub clicks: Vec<Vec2>,
 }
 
 impl Tools3D {
@@ -67,6 +72,7 @@ impl Tools3D {
     pub fn cancel(&mut self) {
         self.picking.cancel();
         self.marquee.cancel();
+        self.clicks.clear();
     }
 }
 
@@ -153,6 +159,14 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
             }
         }
     }
+    for share in std::mem::take(&mut editor.tools3d.clicks) {
+        picks.push(
+            editor
+                .tools3d
+                .picking
+                .ask(share, Asked3D::Click(Click::Replace)),
+        );
+    }
     // A release carrying an asset is a drop, not a click.
     if let Some(asset) = drop::released(editor, ui, scene) {
         match ui.ctx().pointer_interact_pos() {
@@ -202,6 +216,8 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, scene: &R
         .view3d
         .request(frame.world, editor.snap.step, editor.snap.show_grid);
     asked.picks = picks;
+    // In context, the document the prefab was opened from, around it.
+    asked.merged = editor.prefab_mode.merged();
     let (primary, others) = outlined(frame.world, &editor.selection);
     asked.selection.primary = primary;
     asked.selection.others = others;
