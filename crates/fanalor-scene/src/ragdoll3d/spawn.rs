@@ -88,21 +88,16 @@ pub(crate) fn spawn_moving(
             && e.seconds.is_finite()
     });
     let earlier = earlier.filter(|e| !teleported(world, &ragdoll, &joints, e));
-    // Parents first, so a child's link can name its parent's part; ties in
-    // the bones' order.
-    let mut order: Vec<usize> = (0..joints.len()).collect();
-    order.sort_by_key(|&bone| depth(world, joints[bone]));
-    let bone_of: HashMap<Entity, usize> = joints.iter().enumerate().map(|(i, &j)| (j, i)).collect();
-    let mut parts: Vec<Option<(Entity, SceneId, Transform3D)>> = vec![None; joints.len()];
-    let mut spawned = Vec::with_capacity(joints.len());
-    for bone in order {
-        let spec = &ragdoll.bones[bone];
-        let joint = joints[bone];
-        let now = drawn_pose(world, joint);
-        let at = placed(&now, spec);
+    let laid = lay(world, &ragdoll, &joints);
+    let mut ids: Vec<SceneId> = Vec::with_capacity(laid.len());
+    let mut spawned = Vec::with_capacity(laid.len());
+    for each in laid {
+        let spec = &ragdoll.bones[each.bone];
+        let joint = each.joint;
+        let at = each.at;
         let mut body = RigidBody3D::new_dynamic(spec.mass);
         if let Some(earlier) = &earlier {
-            let then = placed(&earlier.poses[bone], spec);
+            let then = placed(&earlier.poses[each.bone], spec);
             body.velocity = (at.translation - then.translation) / earlier.seconds;
             body.angular_velocity = turn_rate(then.rotation, at.rotation, earlier.seconds);
         }
@@ -134,27 +129,88 @@ pub(crate) fn spawn_moving(
                 local,
             },
         );
-        if let Some(parent) = parent_bone(world, joint, &bone_of) {
-            let (_, parent_id, parent_at) = parts[parent].expect("parents spawn first");
-            let into_parent = ragdoll.bones[parent].rotation.inverse();
-            let origin = now.translation;
-            world.insert(
-                part,
-                Joint3D {
-                    b: Some(parent_id),
+        if let (Some(parent), Some(mut link)) = (each.parent, each.link) {
+            link.b = Some(ids[parent]);
+            world.insert(part, link);
+        }
+        ids.push(id);
+        spawned.push(part);
+    }
+    Ok(spawned)
+}
+
+/// Where one bone's part goes and how it is held: what [`spawn`] makes,
+/// and what the editor draws of a ragdoll before it falls.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Laid3D {
+    /// The bone, by its place in the ragdoll's `bones`.
+    pub bone: usize,
+    /// The joint it drives.
+    pub joint: Entity,
+    /// Where its part is, in the world: the joint's drawn pose, placed by
+    /// the bone's offset and turn.
+    pub at: Transform3D,
+    /// The bone it is held to, by its place in the laid list — always
+    /// earlier: parents come first. `None` for the root bone.
+    pub parent: Option<usize>,
+    /// The `Joint3D` holding it to its parent's part, naming no body yet:
+    /// the spawn names the parent's fresh id. `None` for the root bone.
+    pub link: Option<Joint3D>,
+}
+
+/// Where `owner`'s ragdoll's parts would go for its joints drawn now, and
+/// how each is held, parents first — or why it cannot fall. Empty with no
+/// [`Ragdoll3D`].
+pub fn layout(world: &World, owner: Entity) -> Result<Vec<Laid3D>, RagdollProblem3D> {
+    let Some(ragdoll) = world.get::<Ragdoll3D>(owner) else {
+        return Ok(Vec::new());
+    };
+    let joints = joints(world, owner, ragdoll)?;
+    Ok(lay(world, ragdoll, &joints))
+}
+
+/// Each bone laid where its joint is drawn, parents first — ties in the
+/// bones' order.
+fn lay(world: &World, ragdoll: &Ragdoll3D, joints: &[Entity]) -> Vec<Laid3D> {
+    let mut order: Vec<usize> = (0..joints.len()).collect();
+    order.sort_by_key(|&bone| depth(world, joints[bone]));
+    let bone_of: HashMap<Entity, usize> = joints.iter().enumerate().map(|(i, &j)| (j, i)).collect();
+    // Each bone's place in the laid list and its part's pose, once laid.
+    let mut laid_at: Vec<Option<(usize, Transform3D)>> = vec![None; joints.len()];
+    let mut laid = Vec::with_capacity(joints.len());
+    for bone in order {
+        let spec = &ragdoll.bones[bone];
+        let joint = joints[bone];
+        let now = drawn_pose(world, joint);
+        let at = placed(&now, spec);
+        let (parent, link) = match parent_bone(world, joint, &bone_of) {
+            Some(parent) => {
+                let (place, parent_at) = laid_at[parent].expect("parents are laid first");
+                let into_parent = ragdoll.bones[parent].rotation.inverse();
+                let origin = now.translation;
+                let link = Joint3D {
+                    b: None,
                     anchor_a: Joint3D::anchor_on(&at, origin),
                     anchor_b: Joint3D::anchor_on(&parent_at, origin),
                     reference: (into_parent * spec.rest * spec.rotation).normalize(),
                     collide_connected: false,
                     kind: spec.link.kind(into_parent),
                     ..Joint3D::default()
-                },
-            );
-        }
-        parts[bone] = Some((part, id, at));
-        spawned.push(part);
+                };
+                (Some(place), Some(link))
+            }
+            None => (None, None),
+        };
+        laid_at[bone] = Some((laid.len(), at));
+        laid.push(Laid3D {
+            bone,
+            joint,
+            at,
+            parent,
+            link,
+        });
     }
-    Ok(spawned)
+    laid
 }
 
 /// Where a bone's part is for its joint drawn at `pose`.

@@ -27,8 +27,15 @@
 //! **Held while active** ([`held`]): IK leaves a driven joint alone, and
 //! the owner's players fire no clip events. All or nothing, and a snap
 //! back: a ragdoll blended with its animation is Not yet.
+//!
+//! **Made from its skin** ([`create`], stage 177b): the editor's Create
+//! ragdoll sizes a body for each joint from where the skeleton was
+//! authored — boxes for the pelvis and the chest, a sphere for the head,
+//! a capsule down every other bone — with each link's `rest` the joint's
+//! authored turn.
 
 pub mod bone;
+pub mod create;
 pub mod drive;
 pub mod held;
 pub mod motion;
@@ -47,11 +54,12 @@ use crate::filter::CollisionLayers;
 use crate::transform3d::Transform3D;
 
 pub use bone::{RagdollBone3D, RagdollLink3D};
+pub use create::{create, CreateRefused3D};
 pub use drive::drive;
 pub use motion::Ragdolls3D;
 pub use problem::{problem, RagdollProblem3D};
 pub use release::release;
-pub use spawn::spawn;
+pub use spawn::{layout, spawn, Laid3D};
 
 /// The bodies a model falls as: one per bone, each driving its joint while
 /// `active`.
