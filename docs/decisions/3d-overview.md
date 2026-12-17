@@ -59,6 +59,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 177a (0.6) | Ragdolls simulated: bodies at the root driving a model's joints ("Physics", "Animation, prefabs and replication") | [A ragdoll is bodies at the root; its bones follow](177a-a-ragdoll-is-bodies-at-the-root-its-bones-follow.md) |
 | 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
 | 179a (0.6) | A UI panel in the 3D world, drawn into its own texture ("2.5D bridges") | [A world UI is a panel drawn into its own texture](179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md) |
+| 180 (0.6) | Snapping to a surface, the floor and a vertex; the grid facing an axis view ("The editor in 3D") | [3D snapping lands on what is drawn](180-3d-snapping-lands-on-what-is-drawn.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
 ## The rule: shared above the geometry, separate where it differs
@@ -856,6 +857,14 @@ see *The 3D gizmo is the 2D one's screen-space handles, laid out in
 points and dragged in world space*. The surface material inspector's
 live lit preview is stage 137's — see *A mesh draws through a standard
 surface material*.
+**Built** (stage 180): snapping to what is drawn — a Ctrl+Shift drag
+of the move gizmo's centre sets the selection on the mesh under the
+pointer (turned up along its normal with the snap menu's **Align to
+normal**), End drops it straight down onto the mesh below, V held drags
+it by its vertex nearest the pointer onto another mesh's — through CPU
+rays and box sweeps against the meshes' triangles; an orthographic axis
+view's grid stands in that view's plane: the "Navigation" and "Gizmos"
+bullets — see *3D snapping lands on what is drawn*.
 **Built** (stage 181): the side world — a scene or prefab spawned into a
 `World` of its own, resolved through the app's stores and never run —
 drawn alone into a target framed by its bounds (a 3D shot, or a 2D view
@@ -873,7 +882,8 @@ bullet — see *A world is drawn on its own, for previews and context*.
   orbits as in Unity); `F` frames the selection, as in 2D; numpad 1/3/7 and
   a clickable axis widget give front/right/top, numpad 5 toggles
   orthographic (Blender and Godot). A grid on the ground plane fades with
-  distance.
+  distance; an orthographic front or side view turns it to face the view
+  (XY, ZY), as Blender's does (stage 180).
 - **A preview sun and sky** light a scene that has no light or
   environment of its own, in the editor only and never saved (Godot 4's
   preview environment), so a model dropped into a new scene is seen lit;
@@ -884,6 +894,11 @@ bullet — see *A world is drawn on its own, for previews and context*.
   size; an axis seen end-on fades and cannot be grabbed (Unity). Local and
   global space, pivot or centre of the selection, grid and angle snapping
   through stage 85's `snap.rs`. One `Gizmo` still serves the three tools.
+  Snapping to what is drawn (stage 180) — Unity's V and Ctrl+Shift
+  surface drag, Unreal's End and its rotation to the normal — lands on
+  the meshes the view shows, not on colliders, through CPU rays against
+  their triangles: what the ID pass picks, read now rather than a frame
+  later.
 - **Picking is an ID pass**: the 3D view's draw list drawn once more into
   an `Rgba32Uint` target holding the id and the depth's bits (stage 146:
   WebGL2 copies no depth texture and reads integers back only as four

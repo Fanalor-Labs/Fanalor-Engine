@@ -141,7 +141,8 @@ takes what no tool sends yet:
 | --- | --- |
 | `drag` | What a gizmo drag of `entity` with `tool` (`move`, `rotate`, `scale`) from `from` to `to` does, snapped as the viewport's would be, one undo entry: `[x, y]` points for a 2D entity, `[x, y, z]` for a 3D one, by the handle `axis` names (`x`, `y`, `z`, `xy`, `yz`, `xz`, `view`) in `space` `global` or `local` |
 | `camera_inset` | The selected `Camera3D`'s picture, as the 3D view's inset shows it, as PNG |
-| `snap` | The grid and snapping: `enabled`, `step`, `angle`, `scale` set when given, all answered |
+| `snap` | The grid and snapping: `enabled`, `step`, `angle`, `scale` and `align` (a 3D surface snap stands what it places up along the normal) set when given, all answered |
+| `snap_3d` | A 3D snap to what is drawn, one undo entry: `mode` `floor` drops `entity` (the selection when none) straight down onto the mesh below, answering `moved`, `nothing_below` and the Console line `said`; `surface` sets `entity` on the mesh under the point `to` as the 3D view's camera sees it; `vertex` moves `entity` so its vertex nearest `from` lands on another mesh's vertex nearest `to` (each within 12 points of a 1280 × 720 view); `surface` and `vertex` answer its world `translation` and `rotation` |
 | `prefab_create` | `entity` and everything under it written to the asset browser's folder as a prefab, and made an instance of it, as **Create prefab from selection** does; answers the new file's path |
 | `prefab_open` / `prefab_close` | A prefab opened on its own (by `path`, or the instance `entity` is part of) and back, as prefab mode does |
 | `prefab_variant` | A variant of the prefab at `path` written beside it |
