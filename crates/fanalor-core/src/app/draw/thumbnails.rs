@@ -23,6 +23,7 @@ mod key;
 mod painter;
 mod pixels;
 mod sky;
+mod stats;
 mod update;
 mod walk;
 mod waveform;
@@ -41,7 +42,7 @@ use fanalor_render::Texture;
 use self::cache::DiskCache;
 use crate::ui::TextureId;
 
-pub use update::ThumbnailStats;
+pub use stats::ThumbnailStats;
 
 /// A thumbnail's side, in pixels: what is drawn and kept.
 pub(in crate::app) const SIZE: u32 = 128;
