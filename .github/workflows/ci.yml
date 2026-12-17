@@ -377,6 +377,14 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a cargo test -p fanalor-editor --test prefab_mode -- --ignored
 
+      # The asset browser's thumbnails through the same bridge: a folder of
+      # prefabs drawn one a frame and kept on disk, read back by the next
+      # editor drawing none (crates/fanalor-editor/tests/thumbnails.rs,
+      # stage 183).
+      - name: Asset thumbnails through the bridge
+        if: runner.os == 'Linux'
+        run: xvfb-run -a cargo test -p fanalor-editor --test thumbnails -- --ignored
+
       # Variants and nested prefabs through the bridge: a variant made and
       # edited as an override; the base edited, and a plain instance, one of
       # the variant and one nested in an unsaved row prefab all following

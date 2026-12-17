@@ -141,6 +141,7 @@ takes what no tool sends yet:
 | --- | --- |
 | `drag` | What a gizmo drag of `entity` with `tool` (`move`, `rotate`, `scale`) from `from` to `to` does, snapped as the viewport's would be, one undo entry: `[x, y]` points for a 2D entity, `[x, y, z]` for a 3D one, by the handle `axis` names (`x`, `y`, `z`, `xy`, `yz`, `xz`, `view`) in `space` `global` or `local` |
 | `camera_inset` | The selected `Camera3D`'s picture, as the 3D view's inset shows it, as PNG |
+| `thumbnails` | The asset browser's thumbnails: how many were `drawn` by their generator and `read` from the disk cache (`.fanalor/thumbnails/`), the `most_drawn_in_a_frame`, how many are `shown`, and the frames the first was asked for (`first_asked`) and the last arrived in (`last_shown`) (stage 183) |
 | `snap` | The grid and snapping: `enabled`, `step`, `angle`, `scale` set when given, all answered |
 | `prefab_create` | `entity` and everything under it written to the asset browser's folder as a prefab, and made an instance of it, as **Create prefab from selection** does; answers the new file's path |
 | `prefab_open` / `prefab_close` | A prefab opened on its own (by `path`, or the instance `entity` is part of) and back, as prefab mode does |
