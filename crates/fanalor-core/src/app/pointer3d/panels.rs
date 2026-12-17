@@ -61,20 +61,20 @@ pub(crate) struct Reach<'a> {
 }
 
 impl PanelPointers {
-    /// Forgets this frame's pointers: none reached a panel.
-    pub(crate) fn clear(&mut self) {
-        self.now.clear();
-    }
-
-    /// Meets each of `samples`' rays with the interactive panels: the
-    /// nearest panel a ray meets on a face it shows, inside its edges and
-    /// no further than the solid collider the ray would hit
-    /// ([`Pointer3D`]'s filter and reach), has that pointer — the first
-    /// pointer to reach a panel, one per panel. A pointer a panel holds
-    /// meets that panel's plane wherever it is. Where the panel stops a
-    /// pointer — its controls, its drawn elements, anywhere while its list
-    /// is open or its field typed in (`UiControls::blocks_pointer_at`) —
-    /// the sample is marked the UI's: the world sees nothing of it.
+    /// Meets each of `samples`' rays with the interactive panels, nearest
+    /// first, within [`Pointer3D`]'s reach and no further than the solid
+    /// collider the ray would hit (its filter): the first panel that stops
+    /// the pointer there — its controls, its drawn elements, anywhere
+    /// while its list is open or its field typed in
+    /// (`UiControls::blocks_pointer_at`) — has that pointer, and the
+    /// sample is marked the UI's: the world sees nothing of it. A panel's
+    /// bare part or text alone lets the ray on, to a panel behind or the
+    /// world. One pointer per panel, the first to reach it. A pointer a
+    /// panel holds meets that panel's plane wherever it is.
+    ///
+    /// While a panel's list is open or its field typed in, every pointer
+    /// is the UI's, as the HUD's are then: a press anywhere closes the
+    /// list or ends the typing, and is no world's.
     pub(crate) fn reach(&mut self, reach: Reach<'_>, samples: &mut [Sample]) {
         self.now.clear();
         let Reach {
@@ -101,18 +101,27 @@ impl PanelPointers {
                 },
             });
         }
-        if !root::has_panels(world) {
+        let panels: Vec<Placed> = if root::has_panels(world) {
+            world
+                .query::<UiPanel3D>()
+                .filter(|(_, panel)| panel.interactive)
+                .map(|(entity, panel)| Placed {
+                    entity,
+                    panel: *panel,
+                    placement: hierarchy::drawn_matrix_3d(world, entity),
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        // A panel gone, or made a sign, holds nothing: its pointer is the
+        // world's again from this frame.
+        self.held
+            .retain(|(held, _)| panels.iter().any(|p| p.entity == *held));
+        if panels.is_empty() {
             return;
         }
-        let panels: Vec<Placed> = world
-            .query::<UiPanel3D>()
-            .filter(|(_, panel)| panel.interactive)
-            .map(|(entity, panel)| Placed {
-                entity,
-                panel: *panel,
-                placement: hierarchy::drawn_matrix_3d(world, entity),
-            })
-            .collect();
+        let reach_metres = pointer_3d.reach();
         for sample in samples.iter_mut() {
             let holder = self
                 .held
@@ -135,11 +144,8 @@ impl PanelPointers {
             if sample.ui {
                 continue;
             }
-            let Some((placed, point, distance)) = nearest(&panels, ray) else {
-                continue;
-            };
-            let reach_metres = pointer_3d.reach();
-            if distance > reach_metres {
+            let met = met(&panels, ray, reach_metres);
+            if met.is_empty() {
                 continue;
             }
             let solid = query3d::ray_from_outside(
@@ -150,18 +156,27 @@ impl PanelPointers {
                 reach_metres,
                 pointer_3d.filter(),
             );
-            if solid.is_some_and(|hit| hit.distance + FLUSH < distance) {
-                continue;
-            }
-            let Some(picture) = placed.panel.picture() else {
-                continue;
-            };
-            let layout = UiLayout::panel(world, placed.entity, picture.points);
-            if controls.blocks_pointer_at(world, &layout, point) {
+            for (placed, point, distance) in met {
+                if solid.is_some_and(|hit| hit.distance + FLUSH < distance) {
+                    break;
+                }
+                let Some(picture) = placed.panel.picture() else {
+                    continue;
+                };
+                let layout = UiLayout::panel(world, placed.entity, picture.points);
+                if !controls.blocks_pointer_at(world, &layout, point) {
+                    continue;
+                }
                 sample.ui = true;
+                if self.now.iter().all(|p| p.panel != placed.entity) {
+                    self.give(placed.entity, sample, Some(point), input);
+                }
+                break;
             }
-            if self.now.iter().all(|p| p.panel != placed.entity) {
-                self.give(placed.entity, sample, Some(point), input);
+        }
+        if takes_every_press(world, controls, &panels) {
+            for sample in samples.iter_mut() {
+                sample.ui = true;
             }
         }
     }
@@ -213,19 +228,40 @@ impl PanelPointers {
     }
 }
 
-/// The nearest panel `ray` meets on a face it shows, inside its edges:
-/// the panel, the point in its points, and how far along the ray.
-fn nearest(panels: &[Placed], ray: Ray3D) -> Option<(&Placed, Vec2, f32)> {
-    panels
+/// The panels `ray` meets on a face they show, inside their edges and
+/// within `reach` metres, nearest first: each panel, the point in its
+/// points, and how far along the ray.
+fn met(panels: &[Placed], ray: Ray3D, reach: f32) -> Vec<(&Placed, Vec2, f32)> {
+    let mut met: Vec<(&Placed, Vec2, f32)> = panels
         .iter()
         .filter_map(|placed| {
             let hit = placed.panel.hit(placed.placement, ray)?;
-            placed
-                .panel
-                .shows(&hit)
-                .then_some((placed, hit.point, hit.distance))
+            (placed.panel.shows(&hit) && hit.distance <= reach).then_some((
+                placed,
+                hit.point,
+                hit.distance,
+            ))
         })
-        .min_by(|a, b| a.2.total_cmp(&b.2))
+        .collect();
+    met.sort_by(|a, b| a.2.total_cmp(&b.2));
+    met
+}
+
+/// Whether the controls take every press on a panel's account: its
+/// dropdown's list open, or its text field typed in.
+fn takes_every_press(world: &World, controls: &UiControls, panels: &[Placed]) -> bool {
+    let owner = controls.open_list().or_else(|| controls.editing(world));
+    let Some(UiRoot::Panel(panel)) = owner.map(|e| root::root_of(world, e)) else {
+        return false;
+    };
+    panels
+        .iter()
+        .find(|p| p.entity == panel)
+        .and_then(|p| p.panel.picture())
+        .is_some_and(|picture| {
+            let layout = UiLayout::panel(world, panel, picture.points);
+            controls.takes_every_press(world, &layout)
+        })
 }
 
 /// The panels whose controls run this frame, each laid out on its points:

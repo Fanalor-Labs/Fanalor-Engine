@@ -47,8 +47,10 @@ impl App {
         if self.simulation.reset_pending() {
             self.panel_pointers.reset();
         }
+        // Controls that do not run hold nothing: a press from before a
+        // pause is not carried into the frame they run again.
         if !self.simulation.is_running() || self.ui_controls_run() != Run::Yes {
-            self.panel_pointers.clear();
+            self.panel_pointers.reset();
         }
         if !self.simulation.is_running() {
             return;

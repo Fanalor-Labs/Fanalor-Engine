@@ -130,7 +130,9 @@ fn the_cursor_over_the_buttons_middle_hovers_it_in_a_frame_and_a_click_clicks_on
     let (clicks, events) = click(&mut session, ok);
     assert_eq!(clicks, 1, "press and release: 1 click");
     assert!(events.is_empty(), "no world event: {events:?}");
-    assert_eq!(session.controls().focused(), Some(ok));
+    // A button on a panel keeps no keyboard focus: Enter across the yard
+    // does not press it again.
+    assert_eq!(session.controls().focused(), None);
 }
 
 #[test]
@@ -396,3 +398,8 @@ fn a_button_hides_the_pickable_behind_it_and_a_bare_part_or_a_sign_does_not() {
     assert_eq!(clicks, 0, "a sign takes no click");
     assert!(events.iter().any(|e| e.entity == behind), "{events:?}");
 }
+
+#[path = "ui_panel3d_input/press.rs"]
+mod press;
+#[path = "ui_panel3d_input/through.rs"]
+mod through;
