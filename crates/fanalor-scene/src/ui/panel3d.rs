@@ -7,8 +7,10 @@ use fanalor_render::glam::{UVec2, Vec2};
 use crate::sprite3d::SpriteAlpha3D;
 
 mod digest;
+mod hit;
 
 pub use digest::digest;
+pub use hit::PanelHit;
 
 /// A UI root in the 3D world: every [`UiRect`](super::UiRect) under its
 /// entity is laid out on the panel — its points are the panel's pixels,
@@ -48,6 +50,12 @@ pub struct UiPanel3D {
     /// cut out at a mask's cutoff.
     #[serde(default = "blend", skip_serializing_if = "is_blend")]
     pub alpha: SpriteAlpha3D,
+    /// Pressed through the pointers' rays, the default: its controls are
+    /// hovered, clicked, dragged and typed in, and its drawn elements stop
+    /// a pointer from reaching what is behind (stage 179b). Off, a sign:
+    /// every pointer passes through it.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub interactive: bool,
 }
 
 /// How a panel's texture is drawn: its UI's points, the texture's pixels,
@@ -94,6 +102,7 @@ impl Default for UiPanel3D {
             double_sided: false,
             unlit: true,
             alpha: SpriteAlpha3D::Blend,
+            interactive: true,
         }
     }
 }
@@ -129,6 +138,12 @@ impl UiPanel3D {
     /// The same panel, unlit or lit.
     pub fn with_unlit(mut self, unlit: bool) -> Self {
         self.unlit = unlit;
+        self
+    }
+
+    /// The same panel, pressed through the pointers or not.
+    pub fn with_interactive(mut self, interactive: bool) -> Self {
+        self.interactive = interactive;
         self
     }
 

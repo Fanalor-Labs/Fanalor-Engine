@@ -1,5 +1,6 @@
 //! A UI panel in the 3D world: its size in metres, its pixels a metre —
-//! the texture its UI is drawn into — and how its quad is drawn.
+//! the texture its UI is drawn into — how its quad is drawn and whether
+//! the pointer reaches its controls.
 
 use fanalor_core::egui::{self, RichText, Ui};
 use fanalor_scene::{SpriteAlpha3D, UiPanel3D};
@@ -95,6 +96,19 @@ pub(super) fn show(ui: &mut Ui, panel: &mut UiPanel3D) -> Option<&'static str> {
                 claim = claim.or(Some("Set panel double-sided"));
             }
         });
+        ui.end_row();
+
+        ui.label("pointer");
+        if ui
+            .checkbox(&mut panel.interactive, "interactive")
+            .on_hover_text(
+                "its controls hovered, pressed and typed in through the pointer's ray; \
+                 off, a sign the pointer passes through",
+            )
+            .changed()
+        {
+            claim = claim.or(Some("Set panel interactive"));
+        }
         ui.end_row();
     });
     claim

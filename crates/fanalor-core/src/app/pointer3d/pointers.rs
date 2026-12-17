@@ -41,9 +41,10 @@ struct Tracked {
     over: Option<Over>,
     /// Each button held since it went down over a pickable, and which.
     pressed: Vec<(MouseButton, Entity)>,
-    /// Each button held since the HUD took its press: its release is the
-    /// HUD's too, wherever it comes up (Godot's GUI keeps the press).
-    hud_held: Vec<MouseButton>,
+    /// Each button held since the UI — the HUD or a panel — took its
+    /// press: its release is the UI's too, wherever it comes up (Godot's
+    /// GUI keeps the press).
+    ui_held: Vec<MouseButton>,
 }
 
 /// A pickable under a pointer, and the hit that found it.
@@ -124,7 +125,7 @@ impl Pointer3D {
     pub(crate) fn pause(&mut self) {
         for tracked in &mut self.pointers {
             tracked.pressed.clear();
-            tracked.hud_held.clear();
+            tracked.ui_held.clear();
         }
     }
 
@@ -185,7 +186,7 @@ impl Pointer3D {
                         pointer: sample.pointer,
                         over: None,
                         pressed: Vec::new(),
-                        hud_held: Vec::new(),
+                        ui_held: Vec::new(),
                     });
                     self.pointers.len() - 1
                 }
@@ -220,9 +221,9 @@ impl Tracked {
         self.over = over;
         for &button in &sample.pressed {
             self.pressed.retain(|(held, _)| *held != button);
-            self.hud_held.retain(|held| *held != button);
-            if sample.hud {
-                self.hud_held.push(button);
+            self.ui_held.retain(|held| *held != button);
+            if sample.ui {
+                self.ui_held.push(button);
                 continue;
             }
             if let Some(over) = over {
@@ -231,8 +232,8 @@ impl Tracked {
             }
         }
         for &button in &sample.released {
-            if let Some(at) = self.hud_held.iter().position(|held| *held == button) {
-                self.hud_held.swap_remove(at);
+            if let Some(at) = self.ui_held.iter().position(|held| *held == button) {
+                self.ui_held.swap_remove(at);
                 continue;
             }
             let went_down_on = self

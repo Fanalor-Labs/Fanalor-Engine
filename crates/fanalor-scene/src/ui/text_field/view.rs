@@ -30,10 +30,11 @@ pub(crate) fn stops(style: &Text, content: &str, fonts: &Fonts) -> Option<Vec<f3
 }
 
 /// Brings every field's shown text, focus and scroll up to date, after the
-/// frame's input has edited them.
+/// frame's input has edited them; `rect_of` is where each field is laid
+/// out — on the screen or on its panel — this frame.
 pub(crate) fn refresh(
     world: &mut World,
-    layout: &UiLayout,
+    rect_of: &dyn Fn(Entity) -> Option<Rect>,
     fonts: Option<&Fonts>,
     focused: Option<Entity>,
 ) {
@@ -48,7 +49,7 @@ pub(crate) fn refresh(
             field.preedit = None;
         }
         let (shown, _) = field.display();
-        if let (Some(style), Some(rect), Some(fonts)) = (&style, layout.rect(entity), fonts) {
+        if let (Some(style), Some(rect), Some(fonts)) = (&style, rect_of(entity), fonts) {
             if let Some(stops) = stops(style, &shown, fonts) {
                 field.scroll = scrolled(field, &stops, rect, style.align);
             }

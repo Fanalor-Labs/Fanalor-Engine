@@ -412,6 +412,7 @@ its line here, in order.
 - [A ragdoll is bodies at the root; its bones follow (stage 177a)](decisions/177a-a-ragdoll-is-bodies-at-the-root-its-bones-follow.md)
 - [A click in the world is a ray through the colliders: a `Pickable` is told what the mouse and the fingers the HUD and the zones leave do to it (stage 178)](decisions/178-a-click-in-the-world-is-a-ray-through-the-colliders.md)
 - [A world UI is a panel drawn into its own texture (stage 179a)](decisions/179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md)
+- [A pointer reaches a panel through its plane: each UI root keeps its own pointer, the focus stays one (stage 179b)](decisions/179b-a-pointer-reaches-a-panel-through-its-plane.md)
 - [A world is drawn on its own, for previews and context (stage 181)](decisions/181-a-world-is-drawn-on-its-own-for-previews-and-context.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
