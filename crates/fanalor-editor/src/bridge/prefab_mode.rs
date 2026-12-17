@@ -42,7 +42,12 @@ pub(super) fn apply(
         }
         Command::PrefabOpenInContext { entity } => {
             let part = fanalor_scene::edit::find(frame.world, entity).map_err(|e| e.to_string())?;
-            let path = prefab_mode::enter_in_context(editor, frame, part)?;
+            // By its id: play, stopped first, restores the scene's entities.
+            let id = *frame
+                .world
+                .get::<SceneId>(part)
+                .ok_or_else(|| format!("{entity} is not part of the scene"))?;
+            let path = prefab_mode::enter_in_context(editor, frame, id)?;
             Ok(json!({
                 "editing": path.as_str(),
                 "from": editor.prefab_mode.returns_to(),

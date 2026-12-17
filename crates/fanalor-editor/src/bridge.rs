@@ -63,6 +63,9 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             // In prefab mode, whether the document under the prefab is
             // drawn around it: null in isolation, false while toggled off.
             "prefab_context": editor.prefab_mode.context(),
+            // How many side worlds are open: a scene drawn around a prefab
+            // is one, and Back drops it.
+            "side_worlds": frame.side_worlds_open(),
             // Which view the viewport shows: "2D" or "3D".
             "view": editor.views.dimension().label(),
         })),

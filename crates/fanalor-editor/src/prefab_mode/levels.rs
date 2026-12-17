@@ -6,7 +6,9 @@ use fanalor_assets::AssetPath;
 use fanalor_core::UiFrame;
 use fanalor_render::glam::Vec2;
 
-use fanalor_ecs::Entity;
+use fanalor_ecs::{Entity, World};
+use fanalor_scene::format::entity_with_id;
+use fanalor_scene::SceneId;
 
 use super::context::{Anchor, InContext};
 use super::{swap, Parked};
@@ -29,17 +31,34 @@ pub(crate) fn enter(
     enter_at(editor, frame, path, None)
 }
 
-/// Opens the prefab the instance `part` belongs to, in context: as
-/// [`enter`], and the document set aside drawn around it at half
-/// strength, where the instance stood, the 3D view's camera seeing it as
-/// it was seen. Refused, nothing changed, for an entity of no instance or
-/// of a model's (not edited here), and for an instance that is not 3D.
+/// Opens the prefab the instance whose root or part has the id `part`
+/// belongs to, in context: as [`enter`], and the document set aside drawn
+/// around it at half strength, where the instance stood, the 3D view's
+/// camera seeing it as it was seen. Refused, nothing changed, for an
+/// entity of no instance or of a model's (not edited here), and for an
+/// instance that is not 3D. While playing, play stops first, as for
+/// [`enter`], and the instance is found again in the scene play restored:
+/// it stands where it was edited, not where play moved it.
 pub(crate) fn enter_in_context(
     editor: &mut Editor,
     frame: &mut UiFrame<'_>,
-    part: Entity,
+    part: SceneId,
 ) -> Result<AssetPath, String> {
-    let path = super::source_of(frame.world, part)
+    // Asked of the world as it is first, so a refusal stops nothing.
+    in_context_of(frame.world, part)?;
+    editor.stop_play(frame);
+    let (path, anchor) =
+        in_context_of(frame.world, part).map_err(|e| format!("{e} once play stopped"))?;
+    enter_at(editor, frame, &path, Some(&anchor))?;
+    Ok(path)
+}
+
+/// The prefab the instance with the id `part` is of, and where it stands
+/// in `world`; or why it has no context to open.
+fn in_context_of(world: &World, part: SceneId) -> Result<(AssetPath, Anchor), String> {
+    let entity: Entity =
+        entity_with_id(world, part).ok_or("the instance to open in context is gone")?;
+    let path = super::source_of(world, entity)
         .ok_or("in context opens a prefab from one of its instances")?;
     if fanalor_scene::model::is_model(&path) {
         return Err(format!(
@@ -47,9 +66,7 @@ pub(crate) fn enter_in_context(
             path.as_str()
         ));
     }
-    let anchor = Anchor::of(frame.world, part)?;
-    enter_at(editor, frame, &path, Some(&anchor))?;
-    Ok(path)
+    Ok((path, Anchor::of(world, entity)?))
 }
 
 /// [`enter`], in context of `anchor` when one is given.
@@ -81,19 +98,17 @@ fn enter_at(
         selected: selected.clone(),
     });
     let scene = swap::set_aside(frame.world, &editor.registry)?;
-    let opened = anchor
-        .map(|anchor| InContext::open(frame, &scene, anchor))
-        .transpose()
-        .and_then(|context| {
-            match swap::open_prefab(frame.world, &editor.registry, frame.prefabs, &file) {
-                Ok(()) => Ok(context),
-                Err(e) => {
-                    if let Some(context) = context {
-                        context.close(frame);
-                    }
-                    Err(format!("could not open {}: {e}", path.as_str()))
-                }
-            }
+    // The prefab first: the scene around it stands so the instance's root
+    // lands on the root it opened with.
+    let opened = swap::open_prefab(frame.world, &editor.registry, frame.prefabs, &file)
+        .map_err(|e| format!("could not open {}: {e}", path.as_str()))
+        .and_then(|()| {
+            anchor
+                .map(|anchor| {
+                    let placement = anchor.placement(frame.world);
+                    InContext::open(frame, &scene, anchor, placement)
+                })
+                .transpose()
         });
     let context = match opened {
         Ok(context) => context,
@@ -126,12 +141,13 @@ fn enter_at(
     // prefab's and never the scene's — the 3D camera at the origin where
     // its root is, as the 2D one is. In context it is the 3D view, its
     // camera seeing the scene around the prefab as the scene's view saw it.
+    // The 3D view in context is for now, not remembered as the prefab's.
     let assets = frame.textures.root().to_path_buf();
     editor.views.opened(Some(&path), frame.world, &assets);
-    editor.view3d.camera = match anchor {
-        Some(anchor) => {
-            editor.views.set(Dimension::D3, Some(&path), &assets);
-            anchor.camera(&editor.view3d.camera)
+    editor.view3d.camera = match &editor.prefab_mode.context {
+        Some(context) => {
+            editor.views.set(Dimension::D3, None, &assets);
+            context.camera(&editor.view3d.camera)
         }
         None => ViewportCamera3D::default(),
     };

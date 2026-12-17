@@ -28,7 +28,7 @@ mod levels;
 mod swap;
 
 use fanalor_assets::AssetPath;
-use fanalor_core::{MergedWorld3D, UiFrame};
+use fanalor_core::MergedWorld3D;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::View2D;
 use fanalor_scene::format::SceneFile;
@@ -42,7 +42,7 @@ use crate::editor::Editor;
 use crate::undo::History;
 use crate::view3d::camera::ViewportCamera3D;
 use crate::view3d::dimension::Dimension;
-use context::InContext;
+use context::{InContext, SideWorldHost};
 
 /// A document set aside while a prefab is edited over it.
 #[derive(Debug)]
@@ -125,13 +125,16 @@ impl PrefabMode {
     /// around it — `None` in isolation, `Some(shown)` in context, `false`
     /// while toggled off.
     pub(crate) fn context(&self) -> Option<bool> {
-        self.context.map(|context| context.shown)
+        self.context.as_ref().map(|context| context.shown)
     }
 
     /// Shows or hides the document drawn around the prefab: the toggle
     /// back to isolation and in again. Refused in isolation, where there is
     /// none to show.
     pub(crate) fn show_context(&mut self, shown: bool) -> Result<(), String> {
+        if !self.is_active() {
+            return Err("no prefab is open: in context is prefab mode's".to_owned());
+        }
         let context = self
             .context
             .as_mut()
@@ -143,7 +146,11 @@ impl PrefabMode {
     /// What the 3D view merges this frame: the document around the prefab,
     /// while it is shown.
     pub(crate) fn merged(&self) -> Vec<MergedWorld3D> {
-        self.context.and_then(|c| c.merged()).into_iter().collect()
+        self.context
+            .as_ref()
+            .and_then(InContext::merged)
+            .into_iter()
+            .collect()
     }
 
     /// Returns to the document under the prefab next frame, through "save
@@ -161,7 +168,7 @@ impl PrefabMode {
     /// replaced wholesale while one was — which every caller avoids by
     /// leaving first; logged, because it loses work. The scenes drawn
     /// around a prefab go with them.
-    pub(crate) fn abandon(&mut self, frame: &mut UiFrame<'_>) {
+    pub(crate) fn abandon(&mut self, host: &mut impl SideWorldHost) {
         if self.is_active() {
             log::warn!(
                 "left prefab mode without returning: {} set aside and dropped",
@@ -170,7 +177,7 @@ impl PrefabMode {
         }
         let contexts = self.stack.drain(..).filter_map(|parked| parked.context);
         for context in contexts.chain(self.context.take()) {
-            context.close(frame);
+            context.close(host);
         }
     }
 }
