@@ -25,6 +25,10 @@ pub struct Snap {
     pub scale: f32,
     /// Whether the grid is drawn over the viewport.
     pub show_grid: bool,
+    /// Whether a surface snap in the 3D view also turns what it places to
+    /// stand up along the surface's normal (Unreal's "rotate to surface
+    /// normal"); off, it keeps its rotation ([`crate::snap3d::surface`]).
+    pub align: bool,
 }
 
 impl Default for Snap {
@@ -35,6 +39,7 @@ impl Default for Snap {
             angle: 15.0,
             scale: 0.25,
             show_grid: true,
+            align: false,
         }
     }
 }

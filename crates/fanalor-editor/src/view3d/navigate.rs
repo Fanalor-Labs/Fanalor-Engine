@@ -48,6 +48,8 @@ pub struct NavInput {
     pub fast: bool,
     /// F: frame the selection.
     pub frame: bool,
+    /// End: drop the selection to the floor ([`crate::snap3d::floor`]).
+    pub floor: bool,
     /// A digit key's axis view, Ctrl for the opposite one.
     pub axis_view: Option<AxisView>,
     /// 5: perspective ↔ orthographic.
@@ -110,6 +112,7 @@ impl NavInput {
             let bare = !(modifiers.alt || modifiers.shift);
             let plain = bare && !(modifiers.ctrl || modifiers.command);
             out.frame = plain && input.key_pressed(Key::F);
+            out.floor = plain && input.key_pressed(Key::End);
             out.toggle_projection = plain && input.key_pressed(Key::Num5);
             for (key, view) in [
                 (Key::Num1, AxisView::Front),

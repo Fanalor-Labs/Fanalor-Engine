@@ -74,7 +74,10 @@ impl Rig {
                 selection,
                 &screen,
                 stance,
-                &Snap::default(),
+                &SnapTo3D {
+                    grid: &crate::snap::Snap::default(),
+                    meshes: None,
+                },
                 hints,
             );
         });

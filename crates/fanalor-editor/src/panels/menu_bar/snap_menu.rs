@@ -7,6 +7,11 @@ pub(super) fn show(ui: &mut egui::Ui, snap: &mut crate::snap::Snap) {
     ui.checkbox(&mut snap.enabled, "Snap to grid")
         .on_hover_text("moves land on the grid, turns and scales on steps; Ctrl flips it");
     ui.checkbox(&mut snap.show_grid, "Show grid");
+    ui.checkbox(&mut snap.align, "Align to normal")
+        .on_hover_text(
+            "a surface snap (Ctrl+Shift while dragging the move gizmo's centre in 3D) \
+         stands what it places up along the surface",
+        );
     egui::Grid::new("snap_steps").num_columns(2).show(ui, |ui| {
         ui.label("grid");
         ui.add(

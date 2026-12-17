@@ -96,6 +96,7 @@ fn a_3d_drag_and_the_camera_inset_through_the_bridge() {
             step: Some(0.5),
             angle: None,
             scale: None,
+            align: None,
         },
     );
     let moved = drag_cube(&mut client, [0.7, 0.9, 0.3], "x");

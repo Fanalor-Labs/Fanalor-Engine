@@ -122,6 +122,7 @@ fn a_model_placed_moved_played_and_undone_then_cut_into_a_prefab() {
             step: None,
             angle: None,
             scale: None,
+            align: None,
         },
     );
 

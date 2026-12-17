@@ -137,6 +137,16 @@ pub fn draw(painter: &Painter, corner: Pos2, layout: &Layout3D, hot: Option<Hand
     }
 }
 
+/// The radius of the ring a vertex snap marks its vertex with, points.
+const VERTEX_MARK: f32 = 6.0;
+
+/// Marks the vertex a V press would hold, or a V drag landed on, at `at`
+/// (points in the view, offset by `corner`): a ring in the hot colour.
+pub fn vertex_mark(painter: &Painter, corner: Pos2, at: Vec2) {
+    let centre = Pos2::new(corner.x + at.x, corner.y + at.y);
+    painter.circle_stroke(centre, VERTEX_MARK, Stroke::new(2.0, color(HOT, 1.0)));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
