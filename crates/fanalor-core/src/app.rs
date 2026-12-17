@@ -311,6 +311,9 @@ pub struct App {
     pointer_events_3d: Vec<pointer3d::PointerEvent3D>,
     /// The frame's pointers, sampled before the HUD's controls update.
     pointer_samples_3d: Vec<pointer3d::Sample>,
+    /// The frame's pointers on UI panels in the world, and which pointer
+    /// holds each; see `app/pointer3d/panels.rs`.
+    panel_pointers: pointer3d::PanelPointers,
     /// What the last frame's 3D IK wrote, to put back, and the problems it
     /// has said; see `app/ik3d.rs`.
     ik3d: fanalor_scene::ik3d::Ik3D,
