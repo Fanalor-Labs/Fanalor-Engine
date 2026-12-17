@@ -72,7 +72,13 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             entity,
             component,
             ron,
-        } if !editing => edits::set_in_play(editor, frame.world, entity, component, ron),
+        } if !editing => {
+            let answer = edits::set_in_play(editor, frame.world, entity, component, ron)?;
+            // A path set on the running game draws as it would in the
+            // editor: its handle is looked up now, as after an edit.
+            frame.resolve_scene_assets();
+            Ok(answer)
+        }
         Command::Spawn { .. }
         | Command::Drag { .. }
         | Command::Delete { .. }
