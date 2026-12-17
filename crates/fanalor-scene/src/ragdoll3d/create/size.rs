@@ -80,6 +80,17 @@ pub(super) fn sphere(parent: Vec3, at: Vec3) -> Option<Body> {
     })
 }
 
+/// A head's sphere spanning its joint at `from` to the end of the head at
+/// `to` — an end bone, a top node: centred between them, half the
+/// distance across, 2–15 cm. `None` when they are one point.
+pub(super) fn span(from: Vec3, to: Vec3) -> Option<Body> {
+    let length = from.distance(to);
+    (length > 1e-4 && length.is_finite()).then(|| Body::Sphere {
+        centre: (from + to) / 2.0,
+        radius: (length / 2.0).clamp(MIN_RADIUS, MAX_RADIUS),
+    })
+}
+
 /// A box at the joint `at`, turned as `turn`, bounding the joint and each
 /// child bone's joint grown by that child's own radius (0 for a box):
 /// the hips and the thighs' tops, the chest and the shoulders. Every half

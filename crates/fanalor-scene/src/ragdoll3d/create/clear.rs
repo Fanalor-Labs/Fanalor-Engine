@@ -1,14 +1,21 @@
-//! No two bodies Create ragdoll makes overlap where they stand unless they
-//! are linked: the parts of one ragdoll collide with each other, and two
-//! thighs a quarter of their length across, 18 cm apart, would push each
-//! other out the frame the ragdoll falls — as a hand hanging by a chest's
-//! side would. Unreal's physics asset turns such pairs' collision off;
-//! here the shapes are made to fit instead, so nothing more is stored.
+//! The bodies Create ragdoll makes are kept from overlapping where they
+//! stand unless they are linked (one's link holds it to the other): the
+//! parts of one ragdoll collide with each other, and two thighs a quarter
+//! of their length across, 18 cm apart, would push each other out the
+//! frame the ragdoll falls — as a hand hanging by a chest's side would.
+//! Unreal's physics asset turns such pairs' collision off; here the shapes
+//! are made to fit instead, so nothing more is stored.
+//!
+//! The fit has floors, so it is not a guarantee: no radius is made under
+//! 2 cm and no box side under 4 cm, so bones closer than that still
+//! overlap; a box is tested at nine points along each round body's core;
+//! and a capsule's core is taken as its whole bone, caps included — which
+//! thins it a little more than it needs.
 
 use fanalor_render::glam::Vec3;
 
+use super::linked;
 use super::size::{Body, MIN_RADIUS};
-use super::{linked, Joint};
 
 /// How many points along a capsule are tested against a box.
 const SAMPLES: usize = 8;
@@ -32,10 +39,10 @@ fn set_radius(body: &mut Body, to: f32) {
 /// Every two round bodies not linked are thinned until they meet at most:
 /// each to half the distance between their cores, if it was more — and
 /// never below 2 cm.
-pub(super) fn rounds(joints: &[Joint], bodies: &mut [Option<Body>]) {
+pub(super) fn rounds(above: &[Option<usize>], bodies: &mut [Option<Body>]) {
     for a in 0..bodies.len() {
         for b in a + 1..bodies.len() {
-            if linked(joints, a, b) {
+            if linked(above, a, b) {
                 continue;
             }
             let (Some(ca), Some(cb)) = (
@@ -61,10 +68,10 @@ pub(super) fn rounds(joints: &[Joint], bodies: &mut [Option<Body>]) {
 /// Every box is cut back, on the side a round body not linked to it comes
 /// in from, to that body's surface: a chest no wider than where the hands
 /// hang.
-pub(super) fn boxes(joints: &[Joint], bodies: &mut [Option<Body>]) {
+pub(super) fn boxes(above: &[Option<usize>], bodies: &mut [Option<Body>]) {
     for b in 0..bodies.len() {
         for r in 0..bodies.len() {
-            if r == b || linked(joints, b, r) {
+            if r == b || linked(above, b, r) {
                 continue;
             }
             let Some((from, to, radius)) = bodies[r].as_ref().and_then(core) else {

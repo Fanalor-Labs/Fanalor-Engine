@@ -3,29 +3,35 @@
 //! Wizard's shapes, found from the skeleton rather than from 13 named
 //! humanoid bones.
 //!
-//! - **The pelvis** (a root joint: no joint above it) and **the chest**
-//!   (the joint the arms hang from: the first above the head with two
-//!   joints or more under it) get a box, bounding the joint and its child
-//!   bones' joints, each grown by that child's own radius — the hips are
-//!   7 cm from the spine on the courtyard's character, too short for a
-//!   capsule.
-//! - **The head** — the highest leaf, a joint with nothing under it to
-//!   size by — gets a sphere a quarter of its distance to its parent
-//!   across, sitting on the neck.
+//! - **The pelvis** — where the legs leave the spine — and **the chest** —
+//!   the joint the neck and the arms hang from — get a box, bounding the
+//!   joint and its child bones' joints, each grown by that child's own
+//!   radius: the hips are 7 cm from the spine on the courtyard's
+//!   character, too short for a capsule. Which joints they are is found
+//!   from the skeleton's branches and heights ([`roles`]); a root above
+//!   the pelvis, and anything not under it, gets no bone.
+//! - **The head** gets a sphere: spanning its joint to the end bone above
+//!   it (Mixamo's `HeadTop_End`), or a quarter of its neck across, sitting
+//!   on it.
 //! - **Every other joint with a child** gets a capsule from the joint to
 //!   its first child — a joint, else any node (a hand under a forearm) —
 //!   a quarter of the length across, 2–15 cm ([`size`]).
-//! - **The other leaves** (hands, feet with nothing under them) get none.
+//! - **The other leaves** (hands, feet, end bones, eyes) get none.
+//! - **A mirrored joint** (a negative scale) is refused: a part has no
+//!   mirror.
 //!
-//! Then no two bones that are not linked overlap where they stand
-//! ([`clear`]): two legs side by side would push each other apart the
-//! frame the ragdoll falls. Every link is a ball of 45° of cone and 30° of
+//! Then the bones that are not linked are kept from overlapping where
+//! they stand ([`clear`]): two legs side by side would push each other
+//! apart the frame the ragdoll falls. Every link is a ball of 45° of cone and 30° of
 //! twist about the bone as it hangs, its `rest` the joint's authored turn
 //! in its parent bone's frame; each mass is its shape's volume of water.
 
 mod clear;
+mod roles;
 mod size;
 
+#[cfg(test)]
+mod rigs;
 #[cfg(test)]
 mod tests;
 
@@ -45,7 +51,18 @@ use size::Body;
 /// Why Create ragdoll made nothing.
 ///
 /// Non-exhaustive: a 0.6.x patch may add a variant, so a `match` on it
-/// outside this crate keeps a `_` arm.
+/// outside this crate keeps a `_` arm. One naming every variant does not
+/// compile (docs/CONVENTIONS.md, stage 173b):
+///
+/// ```compile_fail
+/// use fanalor_scene::ragdoll3d::CreateRefused3D as R;
+///
+/// fn every(refused: R) -> u8 {
+///     match refused {
+///         R::NoSkin | R::NoRoot | R::NoJoints | R::Mirrored => 0,
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
 pub enum CreateRefused3D {
@@ -56,6 +73,9 @@ pub enum CreateRefused3D {
     /// None of the skin's joint paths names an entity with a `Transform3D`
     /// (or, from a model's root, one its paths can name).
     NoJoints,
+    /// A joint is mirrored — a negative scale turns its space inside out —
+    /// and a part, which has no mirror, could not stand where it is drawn.
+    Mirrored,
 }
 
 impl CreateRefused3D {
@@ -65,6 +85,7 @@ impl CreateRefused3D {
             Self::NoSkin => "no Skin3D on it or under it".to_owned(),
             Self::NoRoot => "the skin's root is deeper than the hierarchy".to_owned(),
             Self::NoJoints => "none of the skin's joints is found".to_owned(),
+            Self::Mirrored => "a joint is mirrored (a negative scale)".to_owned(),
         }
     }
 }
@@ -80,6 +101,9 @@ struct Joint {
     turn: Quat,
     /// Metres a unit of its own space is: the largest of its world scale.
     scale: f32,
+    /// Its world scale turns its space inside out: an odd number of axes
+    /// negative.
+    mirrored: bool,
     /// How high it stands in the ragdoll root's frame (its up is +Y).
     height: f32,
     /// The nearest joint above it, by its place in the skeleton.
@@ -105,15 +129,14 @@ pub fn create(world: &World, entity: Entity) -> Result<Ragdoll3D, CreateRefused3
         joints: found,
     } = skeleton(world, entity)?;
     let joints = read(world, path_root, found);
-    // Never empty: a joint with none above it is a pelvis, and gets a box.
-    let bodies = shapes(&joints);
-    let bones = joints
-        .iter()
-        .enumerate()
-        .filter_map(|(i, joint)| {
-            let body = bodies[i].as_ref()?;
-            Some(bone(&joints, &bodies, i, joint, body))
-        })
+    if let Some(mirrored) = joints.iter().find(|j| j.mirrored) {
+        log::debug!("Create ragdoll: {} is mirrored", mirrored.path);
+        return Err(CreateRefused3D::Mirrored);
+    }
+    // Never empty: the pelvis always gets a box.
+    let (bodies, above) = shapes(&joints);
+    let bones = (0..joints.len())
+        .filter_map(|i| Some(bone(&joints, &above, i, bodies[i].as_ref()?)))
         .collect();
     let mut ragdoll = world.get::<Ragdoll3D>(entity).cloned().unwrap_or_default();
     ragdoll.bones = bones;
@@ -211,6 +234,7 @@ fn read(world: &World, path_root: Entity, found: Vec<(String, Entity)>) -> Vec<J
                 at,
                 turn: turn.normalize(),
                 scale: scale.abs().max_element().max(f32::EPSILON),
+                mirrored: matrix.matrix3.determinant() < 0.0,
                 height,
                 parent: None,
                 children: Vec::new(),
@@ -249,75 +273,73 @@ fn above(
 }
 
 /// Each joint's body in the world, `None` for one that gets no bone:
-/// sized, then kept clear of the bodies it is not linked to.
-fn shapes(joints: &[Joint]) -> Vec<Option<Body>> {
-    let leaf = |j: &Joint| j.children.is_empty() && j.tip.is_none();
-    let head = joints
-        .iter()
-        .enumerate()
-        .filter(|(_, j)| j.parent.is_some() && leaf(j))
-        .max_by(|a, b| a.1.height.total_cmp(&b.1.height))
-        .map(|(i, _)| i);
-    let chest = head.and_then(|head| {
-        let mut at = joints[head].parent;
-        while let Some(i) = at {
-            if joints[i].children.len() >= 2 {
-                return joints[i].parent.is_some().then_some(i);
-            }
-            at = joints[i].parent;
-        }
-        None
-    });
-    let boxed = |i: usize| joints[i].parent.is_none() || Some(i) == chest;
+/// sized, then kept clear of the bodies it is not linked to — and the
+/// nearest joint with a body above each, what its link holds it to.
+fn shapes(joints: &[Joint]) -> (Vec<Option<Body>>, Vec<Option<usize>>) {
+    let roles = roles::find(joints);
+    let boxed = |i: usize| i == roles.pelvis || Some(i) == roles.chest;
     let mut bodies: Vec<Option<Body>> = joints
         .iter()
         .enumerate()
         .map(|(i, joint)| {
-            if boxed(i) {
-                None
-            } else if leaf(joint) {
-                let parent = joint.parent.map(|p| joints[p].at);
-                (Some(i) == head)
-                    .then(|| parent.and_then(|p| size::sphere(p, joint.at)))
-                    .flatten()
-            } else {
-                let to = joint.children.first().map(|&c| joints[c].at).or(joint.tip);
-                to.and_then(|to| size::capsule(joint.at, to))
+            if !roles.body[i] || boxed(i) {
+                return None;
             }
+            if let Some(head) = roles.head.filter(|h| h.joint == i) {
+                let end = head.to.map(|leaf| joints[leaf].at).or(joint.tip);
+                let parent = joint.parent.map(|p| joints[p].at);
+                return end
+                    .and_then(|end| size::span(joint.at, end))
+                    .or_else(|| parent.and_then(|p| size::sphere(p, joint.at)));
+            }
+            if roles::leaf(joints, i) {
+                return None;
+            }
+            // Along the bone to its first limb joint, else its first joint
+            // (an end bone), else the node under it.
+            let children = &joint.children;
+            let next = children
+                .iter()
+                .find(|&&c| !roles::leaf(joints, c))
+                .or(children.first());
+            let to = next.map(|&c| joints[c].at).or(joint.tip);
+            to.and_then(|to| size::capsule(joint.at, to))
         })
         .collect();
-    clear::rounds(joints, &mut bodies);
+    let has_body: Vec<bool> = (0..joints.len())
+        .map(|i| boxed(i) || bodies[i].is_some())
+        .collect();
+    let above: Vec<Option<usize>> = (0..joints.len())
+        .map(|i| bone_above(joints, &has_body, i))
+        .collect();
+    clear::rounds(&above, &mut bodies);
     // The boxes last, round what their child bones were made.
     for i in (0..joints.len()).filter(|&i| boxed(i)) {
-        let children: Vec<(Vec3, f32)> = joints[i]
-            .children
-            .iter()
-            .map(|&c| (joints[c].at, bodies[c].as_ref().map_or(0.0, Body::radius)))
+        // The bones held to it: its children's, or deeper past a joint
+        // with no bone (a shoulder of no length).
+        let children: Vec<(Vec3, f32)> = (0..joints.len())
+            .filter(|&c| above[c] == Some(i))
+            .map(|c| (joints[c].at, bodies[c].as_ref().map_or(0.0, Body::radius)))
             .collect();
         bodies[i] = Some(size::bounds(joints[i].at, joints[i].turn, &children));
     }
-    clear::boxes(joints, &mut bodies);
-    bodies
+    clear::boxes(&above, &mut bodies);
+    (bodies, above)
 }
 
-/// Whether bones `a` and `b` are linked: one is the other's parent.
-fn linked(joints: &[Joint], a: usize, b: usize) -> bool {
-    joints[a].parent == Some(b) || joints[b].parent == Some(a)
+/// Whether bones `a` and `b` are linked: one's link holds it to the other.
+fn linked(above: &[Option<usize>], a: usize, b: usize) -> bool {
+    above[a] == Some(b) || above[b] == Some(a)
 }
 
 /// The bone for joint `i`: its body written in the joint's space, its
 /// mass, and its link to the nearest bone above it.
-fn bone(
-    joints: &[Joint],
-    bodies: &[Option<Body>],
-    i: usize,
-    joint: &Joint,
-    body: &Body,
-) -> RagdollBone3D {
+fn bone(joints: &[Joint], above: &[Option<usize>], i: usize, body: &Body) -> RagdollBone3D {
+    let joint = &joints[i];
     let (shape, offset, rotation) = body.in_joint(joint.at, joint.turn, joint.scale);
     // The bone as it hangs: along a capsule, from the parent bone's joint
     // to a sphere or a box.
-    let parent_bone = bone_above(joints, bodies, i);
+    let parent_bone = above[i];
     let along = match body {
         Body::Capsule { from, to, .. } => *to - *from,
         _ => parent_bone.map_or(Vec3::ZERO, |p| joint.at - joints[p].at),
@@ -345,10 +367,10 @@ fn bone(
 
 /// The nearest joint above joint `i` that gets a bone: what its link holds
 /// it to, as the spawn finds it.
-fn bone_above(joints: &[Joint], bodies: &[Option<Body>], i: usize) -> Option<usize> {
+fn bone_above(joints: &[Joint], has_body: &[bool], i: usize) -> Option<usize> {
     let mut at = joints[i].parent;
     while let Some(p) = at {
-        if bodies[p].is_some() {
+        if has_body[p] {
             return Some(p);
         }
         at = joints[p].parent;
