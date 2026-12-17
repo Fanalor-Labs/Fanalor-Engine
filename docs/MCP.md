@@ -104,7 +104,10 @@ sees each change appear:
 
 **Every edit is one undo entry**, labelled `AI: spawn`, `AI: set component`
 and so on: Ctrl+Z in the editor takes it back like the person's own. Edits
-and saves are refused while playing; reads show the live world.
+and saves are refused while playing, but for `editor_component_set`, which
+then sets the component on the running game — no undo entry, and gone at
+Stop with the rest of play (switching a `Ragdoll3D` on to watch it fall,
+stage 177b); its answer says `"playing": true`. Reads show the live world.
 
 The file tools and the editor tools are separate on purpose: with an editor
 open on a scene, edit it through `editor_*` — a file written underneath it
@@ -142,6 +145,7 @@ takes what no tool sends yet:
 | `drag` | What a gizmo drag of `entity` with `tool` (`move`, `rotate`, `scale`) from `from` to `to` does, snapped as the viewport's would be, one undo entry: `[x, y]` points for a 2D entity, `[x, y, z]` for a 3D one, by the handle `axis` names (`x`, `y`, `z`, `xy`, `yz`, `xz`, `view`) in `space` `global` or `local` |
 | `camera_inset` | The selected `Camera3D`'s picture, as the 3D view's inset shows it, as PNG |
 | `snap` | The grid and snapping: `enabled`, `step`, `angle`, `scale` set when given, all answered |
+| `ragdoll_create` | **Create ragdoll** on `entity` — a `Skin3D` or a model's root: a `Ragdoll3D` with a bone for each joint that gets one, sized from the skeleton (stage 177b), one undo entry `AI: create ragdoll`; answers the entity and its `bones`, or why none was made (no skin, no joints) |
 | `prefab_create` | `entity` and everything under it written to the asset browser's folder as a prefab, and made an instance of it, as **Create prefab from selection** does; answers the new file's path |
 | `prefab_open` / `prefab_close` | A prefab opened on its own (by `path`, or the instance `entity` is part of) and back, as prefab mode does |
 | `prefab_variant` | A variant of the prefab at `path` written beside it |
