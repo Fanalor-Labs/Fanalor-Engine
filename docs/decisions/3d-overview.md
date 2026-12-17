@@ -59,6 +59,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 177a (0.6) | Ragdolls simulated: bodies at the root driving a model's joints ("Physics", "Animation, prefabs and replication") | [A ragdoll is bodies at the root; its bones follow](177a-a-ragdoll-is-bodies-at-the-root-its-bones-follow.md) |
 | 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
 | 179a (0.6) | A UI panel in the 3D world, drawn into its own texture ("2.5D bridges") | [A world UI is a panel drawn into its own texture](179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md) |
+| 179b (0.6) | A UI panel pressed through the pointer's ray ("2.5D bridges", "The sample") | [A pointer reaches a panel through its plane](179b-a-pointer-reaches-a-panel-through-its-plane.md) |
 | 180 (0.6) | Snapping to a surface, the floor and a vertex; the grid facing an axis view ("The editor in 3D") | [3D snapping lands on what is drawn](180-3d-snapping-lands-on-what-is-drawn.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
@@ -1024,7 +1025,8 @@ own dimension.
   surface material names that file as a texture. A 3D camera can draw into
   one too (a security monitor, a minimap shown by the HUD). A camera never
   draws a surface showing its own texture (stage 84's rule, applied to
-  materials). Pointer input on a 3D surface's UI is **Not yet**.
+  materials). Pointer input into a render texture's scene is **Not
+  yet**; a `UiPanel3D` (below) is pressed.
 - **The HUD over a 3D entity**: `Camera3D::world_to_viewport` and a
   `UiFollow` component that places a `UiRect` over an entity's projected
   position — a name tag, a health bar — working for either dimension.
@@ -1056,7 +1058,23 @@ and Godot's `SubViewport` on a quad, with no second layout:
   side) only when the batch's hash or a texture it names changed, before
   the frame's shots. The texture is shown on a quad as a `Sprite3D` is,
   through a generated surface: sorted, lit or unlit, picked in the
-  editor's ID pass. Pressing it through the pointer ray is 179b's.
+  editor's ID pass.
+- **Pressed** (**built, stage 179b**, decision 179b): every pointer the
+  HUD and the zones leave meets the interactive panels' planes on its
+  ray, nearest first (inside the quad, the face the renderer draws unless
+  double-sided), nearer than the first solid collider (a centimetre's
+  grace: a panel flush on a wall); the first whose control or drawn rect
+  is there takes it, a bare part lets it on to the panel behind, and the
+  hit's point in the panel's points is that panel's pointer.
+  `UiControls` keeps a pointer per root — the screen, each panel — so a
+  panel's buttons, sliders, scrolls, lists and text fields work as the
+  HUD's; a press on a panel's control holds that pointer until release,
+  off its edge or behind a wall. Where a panel's control or drawn rect
+  takes the pointer it gives no world event; its bare parts and texts
+  pass, as the HUD's do; while a list is open or a field typed in, every
+  press is the UI's. Focus and typing are one for every root; a panel's
+  button leaves no focus, its text field takes it.
+  `UiPanel3D::interactive` (true) makes a sign of it.
 
 ## 3D audio
 
@@ -1149,6 +1167,13 @@ and its head turns to the nearest other player within 4 m, 60° at most
 `Pickable`, and a click or a tap on it switches the TV's game on and
 off on that screen.
 
+**Built (stage 179b, 0.6)**, decision 179b: a UI panel on the north
+wall beside the doorway, its Open and Close buttons pressed through the
+pointer's ray; a click is sent to the server (a `DoorCommand` on the
+reliable ordered channel), which moves the hinge spring's rest to 90° or
+0° and puts a motor on the hinge until the door is there, then takes it
+off: the spring holds the door, and a door shoved swings back.
+
 ## WebGL2 is the floor
 
 Every 3D stage runs on WebGPU and on WebGL2 in the web test harness, so the
@@ -1172,8 +1197,8 @@ tooling (3D inverse kinematics was built in 0.6, stage 176; ragdolls'
 simulation in 0.6, stage 177a); 3D
 navigation meshes (`fanalor-nav` stays a
 2D grid); vehicles; a 3D text label; order-independent transparency;
-pointer input into a UI shown on a 3D surface (a UI panel is drawn in
-0.6, stage 179a; pressed, 179b); HRTF and Doppler; 2D
+pointer input into a render texture's 2D scene on a 3D surface (a UI
+panel is drawn in 0.6, stage 179a, and pressed, 179b); HRTF and Doppler; 2D
 compound colliders; a shader graph; smoothing a predicted character's
 correction, or predicting the server's bodies it touches (a predicted
 player pushing a crate is corrected by up to a tick of its own speed,

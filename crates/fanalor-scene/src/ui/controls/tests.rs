@@ -2,7 +2,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
 use super::*;
-use crate::ui::button::ButtonFrames;
+use crate::ui::button::{ButtonFrames, UiButton};
 use crate::{hierarchy, SceneId, Sprite2D, Text, UiRect};
 
 const SCREEN: Vec2 = Vec2::new(800.0, 600.0);
@@ -281,5 +281,6 @@ fn a_button_without_frames_leaves_the_frame_alone() {
 }
 
 mod hit;
+mod panels;
 mod popups;
 mod widgets;

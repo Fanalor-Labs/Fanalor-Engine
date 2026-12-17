@@ -25,17 +25,22 @@ impl UiControls {
         self.submitted.contains(&control)
     }
 
-    /// Whether the pointer is over `control`.
+    /// Whether a pointer is over `control`: the screen's, or the one on
+    /// the panel it is on.
     pub fn hovered(&self, control: Entity) -> bool {
-        self.hovered == Some(control)
+        self.roots
+            .iter()
+            .any(|state| state.hovered == Some(control))
     }
 
-    /// Whether the pointer holds `control` down: pressed on it and not yet
+    /// Whether a pointer holds `control` down: pressed on it and not yet
     /// let go — a slider being dragged. False again on the update that
     /// reads the release, which still moves a slider to where it was let
     /// go.
     pub fn held(&self, control: Entity) -> bool {
-        self.pressed == Some(control)
+        self.roots
+            .iter()
+            .any(|state| state.pressed == Some(control))
     }
 
     /// The control holding the focus, if any.
@@ -61,6 +66,15 @@ impl UiControls {
     /// screen backing out on cancel should not, this frame.
     pub fn cancelled(&self) -> bool {
         self.cancelled
+    }
+
+    /// Whether this frame's press — any pointer's, on any root — was the
+    /// controls': it landed on a control, or a list was open or a field
+    /// typed in, which a press anywhere closes or ends. A game that also
+    /// acts on a raw press (grabbing the cursor for mouse look) leaves
+    /// these alone.
+    pub fn took_press(&self) -> bool {
+        self.took_press
     }
 
     /// Whether the last update wrote `button`'s face into its sprite. One
