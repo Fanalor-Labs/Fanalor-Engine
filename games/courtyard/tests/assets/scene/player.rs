@@ -19,7 +19,8 @@ use crate::layout::*;
 
 impl Build<'_> {
     /// The player: a capsule character and its model (the skinned
-    /// character, playing its blend tree, whose clips sound its footsteps). Replicated — its transform
+    /// character, playing its blend tree, whose clips sound its footsteps,
+    /// with the ragdoll it falls as when tagged). Replicated — its transform
     /// and its [`Player`] — ahead of the crates, and remembered tick by
     /// tick on the server so a tag is tested where its shooter saw it.
     pub(super) fn player(&mut self) -> Entity {
@@ -42,6 +43,7 @@ impl Build<'_> {
                 radius: 0.3,
             }),
         );
+        world.insert(player, courtyard::layers::movers());
         // The model stands on the capsule's foot; the game turns it.
         let model = self.entity(
             courtyard::animate::MODEL,
@@ -58,6 +60,7 @@ impl Build<'_> {
         );
         self.app.world.insert(figure, Animator::new(path(ANIMATOR)));
         self.limbs(model, figure);
+        self.ragdoll(figure);
         self.keep(figure);
         self.child(figure, model);
         player
@@ -116,6 +119,17 @@ impl Build<'_> {
             },
         );
         self.keep(head);
+    }
+
+    /// The figure's ragdoll (stage 177b), made by the editor's Create
+    /// ragdoll from its skin — pelvis and chest boxes, a head's sphere, a
+    /// capsule down each arm's and leg's two bones — on the level's layer
+    /// alone. Off: the game switches it on for a stun (`courtyard::fall`).
+    fn ragdoll(&mut self, figure: Entity) {
+        let mut ragdoll =
+            fanalor_scene::ragdoll3d::create(&self.app.world, figure).expect("the figure's skin");
+        ragdoll.layers = courtyard::layers::ragdolls();
+        self.app.world.insert(figure, ragdoll);
     }
 
     /// The part of the model instance `root` called `name`.

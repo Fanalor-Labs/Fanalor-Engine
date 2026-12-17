@@ -24,7 +24,8 @@
 //! keys', or a touch screen's from its first finger ([`controls`]). Once
 //! the clips have posed them, each player's feet are set on the ground
 //! under them ([`feet`]) and its head turned to whoever is near
-//! ([`gaze`]), by the engine's 3D IK.
+//! ([`gaze`]), by the engine's 3D IK. A tagged player falls as a ragdoll
+//! for its stun on every end but the server ([`fall`], [`layers`]).
 //! Everything else is the engine's, set up in the scene: the
 //! `CharacterBody3D` that pushes crates, the hinged door (`Joint3D`), the
 //! `CameraFollow3D` the mouse, the stick or a finger turns (with an
@@ -47,11 +48,13 @@ pub mod animate;
 mod authority;
 mod components;
 pub mod controls;
+pub mod fall;
 pub mod feet;
 pub mod follow;
 pub mod gaze;
 pub mod gems;
 pub mod hud;
+pub mod layers;
 mod lobby;
 mod look;
 mod pilot;
@@ -116,6 +119,8 @@ pub struct Courtyard {
     bot: lobby::Bot,
     /// The TV was clicked off: its game stands still until clicked again.
     tv_off: bool,
+    /// The ragdolls switched on last frame, to knock down.
+    falls: fall::Falls,
 }
 
 impl Courtyard {
@@ -225,14 +230,20 @@ impl Game for Courtyard {
 
     /// Every player's feet on the ground under them and its head turned
     /// to whoever is near, once the clips have posed them — on every end
-    /// that draws them. A dedicated server draws nobody, and its tags meet
-    /// capsules, which these do not move.
+    /// that draws them — and a stunned one's ragdoll switched, on every
+    /// end but a server. A dedicated server draws nobody, and its tags
+    /// meet capsules, which these do not move.
     fn late_update(&mut self, tick: &mut Tick<'_>) {
         if dedicated(tick) {
             return;
         }
         self.feet.place(tick.world, tick.physics_3d, tick.delta);
         gaze::look(tick.world, tick.delta);
+        // A stunned player falls on every screen; the server, which
+        // decides the match, never drops one.
+        if !tick.net.is_server() {
+            self.falls.turn(tick.world);
+        }
     }
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {

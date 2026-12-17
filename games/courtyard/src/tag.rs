@@ -61,12 +61,16 @@ pub fn targets(world: &World, player: Entity) -> Vec<(Entity, Vec3)> {
 }
 
 /// The player a tag from `shooter` along `direction` meets in `seen`, if
-/// it meets one before anything else: the shooter's own colliders, and
-/// sensors (the gems), are passed through.
+/// it meets one before anything else: the shooter's own colliders,
+/// sensors (the gems) and ragdolls' parts are passed through.
 pub fn meets(seen: &Rewound3D<'_>, shooter: Entity, direction: Vec3) -> Option<Entity> {
     let world = seen.world();
     let from = eye(world, shooter)?;
-    let filter = QueryFilter::new().excluding(shooter);
+    // Through the ragdolls: a fallen player is drawn on a screen, never
+    // on the server.
+    let filter = QueryFilter::new()
+        .excluding(shooter)
+        .looking_at(crate::layers::tag_mask());
     let hit = seen.ray(from, direction, TAG_RANGE, filter)?;
     [hit.entity, hit.body]
         .into_iter()
