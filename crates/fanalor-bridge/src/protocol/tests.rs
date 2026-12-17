@@ -144,3 +144,17 @@ fn the_game_view_is_game_view_on_the_wire_and_show_optional() {
             .expect("reads");
     assert_eq!(shown.command, Command::GameView { show: Some(true) });
 }
+
+#[test]
+fn create_ragdoll_is_ragdoll_create_on_the_wire_and_its_own_undo_entry() {
+    let request: Request =
+        serde_json::from_str(r#"{"id":6,"command":{"op":"ragdoll_create","entity":"Character"}}"#)
+            .expect("reads");
+    assert_eq!(
+        request.command,
+        Command::RagdollCreate {
+            entity: "Character".to_owned()
+        }
+    );
+    assert_eq!(request.command.label(), "AI: create ragdoll");
+}
