@@ -139,6 +139,51 @@ mod hit {
         let flat = Affine3A::from_scale(Vec3::new(1.0, 0.0, 1.0));
         assert_eq!(one_sided.hit(flat, ray(Vec3::Z, Vec3::ZERO)), None);
     }
+
+    #[test]
+    fn a_panel_flat_along_z_or_tiny_is_met_where_it_is_drawn() {
+        let panel = UiPanel3D::default();
+        // Its z scaled to nothing: the quad is drawn the same.
+        let flat = Affine3A::from_scale(Vec3::new(1.0, 1.0, 0.0));
+        let hit = panel
+            .hit(
+                flat,
+                ray(Vec3::new(0.25, 0.0, 2.0), Vec3::new(0.25, 0.0, 0.0)),
+            )
+            .expect("met");
+        assert!(
+            hit.point.distance(Vec2::new(300.0, 100.0)) < 1e-3,
+            "{hit:?}"
+        );
+        assert!(hit.inside && hit.front && (hit.distance - 2.0).abs() < 1e-5);
+        // 4 mm across a metre's panel: its determinant 6.4e-8, still a quad.
+        let tiny = Affine3A::from_scale(Vec3::splat(0.004));
+        let hit = panel
+            .hit(
+                tiny,
+                ray(Vec3::new(0.001, 0.0, 1.0), Vec3::new(0.001, 0.0, 0.0)),
+            )
+            .expect("met");
+        assert!(
+            hit.point.distance(Vec2::new(300.0, 100.0)) < 1e-2,
+            "{hit:?}"
+        );
+        assert!(hit.inside && hit.front);
+        // Flat along z it is drawn with no face culled: a front either way.
+        let behind = panel
+            .hit(flat, ray(Vec3::new(0.0, 0.0, -2.0), Vec3::ZERO))
+            .expect("met");
+        assert!(behind.front);
+        // Mirrored along z the renderer turns its front round: −Z.
+        let mirrored = Affine3A::from_scale(Vec3::new(1.0, 1.0, -1.0));
+        let from = |z: f32| {
+            panel
+                .hit(mirrored, ray(Vec3::new(0.0, 0.0, z), Vec3::ZERO))
+                .expect("met")
+                .front
+        };
+        assert_eq!((from(-2.0), from(2.0)), (true, false));
+    }
 }
 
 mod layout {

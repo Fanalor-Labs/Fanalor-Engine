@@ -2,7 +2,8 @@
 //! and how far along the ray — what a pointer pressing a panel reads
 //! (stage 179b).
 
-use fanalor_render::glam::{Affine3A, Vec2};
+use fanalor_render::glam::{Affine3A, Vec2, Vec3};
+use fanalor_render::render3d::Winding;
 
 use super::UiPanel3D;
 use crate::camera3d::Ray3D;
@@ -36,8 +37,10 @@ pub struct PanelHit {
     pub point: Vec2,
     /// Whether the point is on the panel: within its size.
     pub inside: bool,
-    /// Whether the ray came from the face its +Z looks out of — the one a
-    /// one-sided panel is drawn on.
+    /// Whether the ray came from the face a one-sided panel is drawn on:
+    /// the one its +Z looks out of — the other when its placement mirrors
+    /// it, either when it is scaled flat along z, as the renderer culls
+    /// (`Winding::of`).
     pub front: bool,
 }
 
@@ -46,8 +49,9 @@ impl UiPanel3D {
     /// `placement` (its entity's world matrix, as drawn): ahead of the
     /// ray's origin, on either face, inside the panel or not. `None` for
     /// a ray along the plane or away from it, a panel with no
-    /// [`picture`](Self::picture), or a placement that does not turn back
-    /// (a scale of zero).
+    /// [`picture`](Self::picture), or a placement that flattens the quad
+    /// itself (its x or y scaled to nothing). Its z does not matter: a
+    /// panel scaled flat along it, or a tiny one, is met where it is drawn.
     ///
     /// The quad is `size` metres across before the placement's scale,
     /// centred on its entity and facing its +Z; its UI's top-left is the
@@ -56,35 +60,56 @@ impl UiPanel3D {
     /// its place on the picture from either face.
     pub fn hit(&self, placement: Affine3A, ray: Ray3D) -> Option<PanelHit> {
         let picture = self.picture()?;
-        if !placement.is_finite() || placement.matrix3.determinant().abs() <= f32::EPSILON {
+        if !placement.is_finite() || !ray.origin.is_finite() || !ray.direction.is_finite() {
             return None;
         }
-        let local = placement.inverse();
-        let origin = local.transform_point3(ray.origin);
-        let direction = local.transform_vector3(ray.direction);
-        if !origin.is_finite() || !direction.is_finite() || direction.z == 0.0 {
+        // The quad's plane from what draws it: its centre and the world
+        // vectors of its local x and y; their cross is the face it shows.
+        let centre = Vec3::from(placement.translation);
+        let (x, y) = (
+            Vec3::from(placement.matrix3.x_axis),
+            Vec3::from(placement.matrix3.y_axis),
+        );
+        let normal = x.cross(y);
+        let area = normal.length_squared();
+        if area <= 0.0 || !area.is_finite() {
             return None;
         }
-        // The same `t` along the ray in either space: the map is affine.
-        let distance = -origin.z / direction.z;
+        let facing = normal.dot(ray.direction);
+        // Along the plane, to within rounding: met nowhere.
+        if facing.abs() <= 1e-6 * normal.length() * ray.direction.length() {
+            return None;
+        }
+        let distance = normal.dot(centre - ray.origin) / facing;
         if !distance.is_finite() || distance <= 0.0 {
             return None;
         }
-        let on = origin + direction * distance;
+        // Its local x and y: `on − centre = u·x + v·y`, solved by the
+        // crosses with the plane's normal, so a sheared placement holds.
+        let on = ray.origin + ray.direction * distance - centre;
+        let u = on.cross(y).dot(normal) / area;
+        let v = x.cross(on).dot(normal) / area;
         let point = Vec2::new(
-            (on.x / self.size.x + 0.5) * picture.points.x,
-            (0.5 - on.y / self.size.y) * picture.points.y,
+            (u / self.size.x + 0.5) * picture.points.x,
+            (0.5 - v / self.size.y) * picture.points.y,
         );
         if !point.is_finite() {
             return None;
         }
         let inside = (0.0..=picture.points.x).contains(&point.x)
             && (0.0..=picture.points.y).contains(&point.y);
+        // The face drawn as its front is the renderer's: mirrored, the
+        // other one; flattened along z, both (no face culled).
+        let front = match Winding::of(&placement) {
+            Winding::CounterClockwise => facing < 0.0,
+            Winding::Clockwise => facing > 0.0,
+            Winding::Flat => true,
+        };
         Some(PanelHit {
             distance,
             point,
             inside,
-            front: origin.z > 0.0,
+            front,
         })
     }
 
