@@ -4,6 +4,7 @@
 mod drag;
 mod focus;
 mod hit;
+mod input;
 mod list;
 mod navigate;
 mod reads;
@@ -19,14 +20,11 @@ use fanalor_assets::Fonts;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
-use super::button::UiButton;
 use super::layout::UiLayout;
 use super::scroll::UiScroll;
-use super::text_field::{view, TextInput, UiTextField};
+use super::tabs;
+use super::text_field::TextInput;
 use super::theme::{self, UiTheme};
-use super::toggle::UiToggle;
-use super::{tabs, UiDropdown, UiTab};
-use crate::text::Text;
 
 pub use focus::is_control;
 
@@ -73,9 +71,10 @@ pub struct UiInput {
 /// changed or submitted this frame. One per game; the loop updates it
 /// before the tick reads it.
 ///
-/// A control is an element with a [`UiButton`] (a [`UiToggle`], a
-/// [`UiTab`] and a [`UiDropdown`] are one too), a [`UiSlider`](super::UiSlider) or a
-/// [`UiTextField`]. They share one focus, moved by the pointer and by the
+/// A control is an element with a [`UiButton`](super::UiButton) (a
+/// [`UiToggle`](super::UiToggle), a [`UiTab`](super::UiTab) and a
+/// [`UiDropdown`](super::UiDropdown) are one too), a
+/// [`UiSlider`](super::UiSlider) or a [`UiTextField`](super::UiTextField). They share one focus, moved by the pointer and by the
 /// navigation, as Godot's viewport keeps one focus owner for every
 /// `Control`. It also holds the [`UiTheme`] the controls take and the
 /// game's [`scale`](Self::scale) of the whole UI.
@@ -195,81 +194,7 @@ impl UiControls {
         self.pressed = None;
     }
 
-    /// The frame's input when no list has it: hover, press, drag, click,
-    /// the wheel, the navigation, typing — and what clicks do to toggles,
-    /// tabs and dropdowns.
-    fn input(
-        &mut self,
-        world: &mut World,
-        layout: &UiLayout,
-        fonts: Option<&Fonts>,
-        input: &UiInput,
-    ) {
-        let pointer = input.pointer;
-        self.hovered = pointer
-            .position
-            .and_then(|at| hit::control_at(world, layout, at));
-        if pointer.went_down {
-            self.pressed = self.hovered;
-            if self.hovered.is_some() {
-                self.focused = self.hovered;
-            } else if self.editing(world).is_some() {
-                // A click off a text field ends typing in it.
-                self.focused = None;
-            }
-        }
-        if let (Some(held), Some(at)) = (self.pressed, pointer.position) {
-            self.drag(world, layout, fonts, held, at, pointer);
-        }
-        if pointer.went_up {
-            if let Some(control) = self.pressed.take() {
-                if self.hovered == Some(control) && world.get::<UiButton>(control).is_some() {
-                    self.clicked.push(control);
-                }
-            }
-        }
-        if pointer.scroll != Vec2::ZERO {
-            if let Some(at) = pointer.position {
-                scrolling::wheel(world, layout, at, pointer.scroll);
-            }
-        }
-
-        self.navigate(world, layout, input.navigation);
-        if let Some(field) = self.editing(world) {
-            // Measured as the field's text is drawn, so the arrows step in
-            // visual order through mixed-direction text.
-            let style = world.get::<Text>(field).cloned();
-            let measure = |content: &str| -> Option<Vec<f32>> {
-                view::stops(style.as_ref()?, content, fonts?)
-            };
-            let edited = world
-                .get_mut::<UiTextField>(field)
-                .map(|f| f.take_measured(&input.text, &measure))
-                .unwrap_or_default();
-            self.mark(field, edited.changed, edited.submitted);
-        }
-        for control in self.clicked.clone() {
-            if let Some(dropdown) = world.get_mut::<UiDropdown>(control) {
-                dropdown.open_list();
-                if dropdown.open {
-                    self.open_list = Some(control);
-                }
-                continue;
-            }
-            if world.get::<UiTab>(control).is_some() {
-                if let Some(container) = tabs::select(world, control) {
-                    self.mark(container, true, false);
-                }
-                continue;
-            }
-            if let Some(toggle) = world.get_mut::<UiToggle>(control) {
-                toggle.on = !toggle.on;
-                self.changed.push(control);
-            }
-        }
-    }
-
-    fn mark(&mut self, control: Entity, changed: bool, submitted: bool) {
+    pub(super) fn mark(&mut self, control: Entity, changed: bool, submitted: bool) {
         if changed && !self.changed.contains(&control) {
             self.changed.push(control);
         }
