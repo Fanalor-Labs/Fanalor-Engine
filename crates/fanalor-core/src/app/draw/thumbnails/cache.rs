@@ -7,15 +7,33 @@
 //! read. Kept under [`LIMIT`] bytes: past it, the least recently shown
 //! go first, a file's modified time being when it was last shown — no
 //! index beside them to fall out of step or be corrupt.
+//!
+//! A file there is anyone's to put: one larger than a thumbnail is ever
+//! written ([`MOST_BYTES`]) is not read, and one is decoded only up to
+//! [`SIZE`] a side.
 
 use std::collections::{HashMap, HashSet};
+use std::io::Read;
 use std::path::{Path, PathBuf};
-use std::time::SystemTime;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::time::{Duration, SystemTime};
 
 use super::SIZE;
 
 /// The most the folder holds, in bytes.
 pub(super) const LIMIT: u64 = 64 * 1024 * 1024;
+
+/// The largest file read as a picture: a 128-pixel PNG is a few tens of
+/// kilobytes, so anything past this was not written here.
+const MOST_BYTES: u64 = 1024 * 1024;
+
+/// How old a temporary file left in the folder is before it is swept: a
+/// write cut short, not one another editor on the project is making.
+const STALE_PARTIAL: Duration = Duration::from_secs(60 * 60);
+
+/// Counts this process's writes: each one's temporary file is its own,
+/// whatever other cache or editor writes the same key at once.
+static WRITES: AtomicU64 = AtomicU64::new(0);
 
 /// What the cache holds under a key.
 #[derive(Debug, PartialEq, Eq)]
@@ -73,7 +91,9 @@ impl DiskCache {
         self.dir.join(format!("{key:016x}.png"))
     }
 
-    /// Every picture in the folder, by key: its size and its modified time.
+    /// Every picture in the folder, by key: its size and its modified
+    /// time. Listing it sweeps the temporary files of writes cut short
+    /// ([`STALE_PARTIAL`] old).
     fn files(&mut self) -> &mut HashMap<u64, File> {
         let dir = &self.dir;
         self.files.get_or_insert_with(|| {
@@ -81,8 +101,22 @@ impl DiskCache {
             let Ok(entries) = std::fs::read_dir(dir) else {
                 return files;
             };
+            let now = SystemTime::now();
             for entry in entries.flatten() {
                 let name = entry.file_name();
+                if name.to_str().is_some_and(|n| n.ends_with(".tmp")) {
+                    let stale = entry
+                        .metadata()
+                        .and_then(|meta| meta.modified())
+                        .is_ok_and(|at| {
+                            now.duration_since(at).is_ok_and(|age| age >= STALE_PARTIAL)
+                        });
+                    if stale {
+                        // Best effort: one left is swept next session.
+                        let _ = std::fs::remove_file(entry.path());
+                    }
+                    continue;
+                }
                 let Some(key) = name
                     .to_str()
                     .and_then(|n| n.strip_suffix(".png"))
@@ -113,22 +147,7 @@ impl DiskCache {
             return Kept::Missing;
         }
         let path = self.path(key);
-        let decoded = std::fs::read(&path)
-            .map_err(|e| e.to_string())
-            .and_then(|bytes| {
-                image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
-                    .map_err(|e| e.to_string())
-            })
-            .and_then(|picture| {
-                let picture = picture.to_rgba8();
-                if picture.dimensions() == (SIZE, SIZE) {
-                    Ok(picture.into_raw())
-                } else {
-                    let (w, h) = picture.dimensions();
-                    Err(format!("it is {w} × {h}, not {SIZE} × {SIZE}"))
-                }
-            });
-        match decoded {
+        match decode(&path) {
             Ok(rgba) => {
                 let now = SystemTime::now();
                 // Best effort: a picture whose time will not change is only
@@ -177,7 +196,11 @@ impl DiskCache {
                 .map_err(|e| e.to_string())?;
                 // Whole or not at all: a session ended mid-write leaves a
                 // temporary file, never a cut-short picture under its key.
-                let partial = path.with_extension("png.tmp");
+                let partial = self.dir.join(format!(
+                    "{key:016x}.png.{}.{}.tmp",
+                    std::process::id(),
+                    WRITES.fetch_add(1, Ordering::Relaxed)
+                ));
                 std::fs::write(&partial, &png)
                     .and_then(|()| std::fs::rename(&partial, &path))
                     .map_err(|e| e.to_string())?;
@@ -233,6 +256,34 @@ impl DiskCache {
     #[cfg(test)]
     pub(super) fn bytes(&mut self) -> u64 {
         self.files().values().map(|f| f.bytes).sum()
+    }
+}
+
+/// The picture in the file at `path`: straight-alpha sRGB RGBA,
+/// [`SIZE`] a side — or why it is not one. Reads at most
+/// [`MOST_BYTES`] and decodes at most [`SIZE`] a side, whatever the file
+/// claims.
+fn decode(path: &Path) -> Result<Vec<u8>, String> {
+    let file = std::fs::File::open(path).map_err(|e| e.to_string())?;
+    let mut bytes = Vec::new();
+    file.take(MOST_BYTES + 1)
+        .read_to_end(&mut bytes)
+        .map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > MOST_BYTES {
+        return Err(format!("it is over {MOST_BYTES} bytes"));
+    }
+    let mut reader =
+        image::ImageReader::with_format(std::io::Cursor::new(bytes), image::ImageFormat::Png);
+    let mut limits = image::Limits::default();
+    limits.max_image_width = Some(SIZE);
+    limits.max_image_height = Some(SIZE);
+    reader.limits(limits);
+    let picture = reader.decode().map_err(|e| e.to_string())?.to_rgba8();
+    if picture.dimensions() == (SIZE, SIZE) {
+        Ok(picture.into_raw())
+    } else {
+        let (w, h) = picture.dimensions();
+        Err(format!("it is {w} × {h}, not {SIZE} × {SIZE}"))
     }
 }
 
