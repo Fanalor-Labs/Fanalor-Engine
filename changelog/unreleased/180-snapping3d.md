@@ -3,8 +3,9 @@
   drag of the move gizmo's centre sets the selection on the mesh under
   the pointer, the side facing the surface on it; with Edit ▸ **Align to
   normal** it also stands up along the surface's normal. End drops the
-  selection straight down until it touches a mesh, one undo entry for
-  all of it, and says in the Console what had nothing below. V held
+  selection straight down until its world box touches a mesh, one undo
+  entry for all of it, and says in the Console what had nothing below or
+  could not be moved. V held
   drags the selection by its vertex nearest the pointer, marked by a
   ring, onto another mesh's vertex. All of it lands on the meshes the
   view draws, colliders or none.
@@ -15,7 +16,8 @@
   bounds and a model matrix), `mesh_ray::ray` answering a `MeshHit3D`
   (distance, point, normal through the inverse transpose, triangle),
   `mesh_ray::sweep` (how far a box moves along a direction before it
-  touches the mesh) and `mesh_ray::nearest_vertex`.
+  touches the mesh; it lands on a ridge or a ramp's top edge, and slides
+  past a wall it straddles) and `mesh_ray::nearest_vertex`.
 - **`fanalor-render`: `GridPlane3D`** (`Ground`, `Front`, `Side`), the
   plane the 3D grid stands in.
 - **`fanalor-bridge`: `snap_3d`** (`Command::Snap3D`): `floor`,
