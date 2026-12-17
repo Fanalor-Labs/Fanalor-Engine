@@ -4,6 +4,9 @@
 use fanalor_render::glam::{Affine3A, Mat3, Vec3};
 use fanalor_render::render3d::{Aabb3, View3D};
 
+// A change to how a world is framed changes every thumbnail kept on
+// disk: bump `VERSION` in `app/draw/thumbnails/key.rs` with it.
+
 /// The vertical field of view a model is framed with.
 const FOV_Y_DEGREES: f32 = 30.0;
 

@@ -112,6 +112,9 @@ impl World3D {
             view,
             clear: CameraClear::Color([0.0; 4]),
             look: Look3D::default(),
+            // Its lights and look are every thumbnail's: a change to them
+            // (or to `Preview3D`'s sun and sky) bumps `VERSION` in
+            // `app/draw/thumbnails/key.rs`.
             preview: Preview3D::for_world(sources.world, true),
             overlay: Overlay3D::NONE,
         };

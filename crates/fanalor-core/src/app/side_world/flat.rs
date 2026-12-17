@@ -15,6 +15,9 @@ use super::super::gpu_particles::GpuParticleRings;
 use super::super::scene_draws::{prepare_materials, scene_draws};
 use super::super::skinned_meshes::SkinnedMeshes;
 
+// A change to how a 2D world is framed or lit here changes every
+// thumbnail kept on disk: bump `VERSION` in `app/draw/thumbnails/key.rs`.
+
 /// How much room is left around a world's bounds: a twentieth of them.
 const MARGIN: f32 = 1.05;
 

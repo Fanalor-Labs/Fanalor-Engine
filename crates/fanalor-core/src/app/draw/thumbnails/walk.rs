@@ -17,7 +17,11 @@ use std::path::Path;
 
 use fanalor_assets::browse::EntryKind;
 use fanalor_assets::fanalor_gltf::Limits;
-use fanalor_assets::AssetPath;
+use fanalor_assets::{AssetPath, ModelImport};
+
+use super::Kind;
+use crate::app::draw::render_settings::DEFAULT_RENDER_SETTINGS;
+use crate::app::DEFAULT_SORTING_LAYERS;
 
 /// The most of a RON file read for the strings it holds: far past any
 /// scene an editor writes; a larger file's strings are not followed.
@@ -41,11 +45,30 @@ pub(super) fn walk(root: &Path, path: &AssetPath) -> Vec<AssetPath> {
     files
 }
 
+/// What a thumbnail of `kind` is drawn from: `path`'s walk, and for one
+/// drawn through a side world the project's render settings and sorting
+/// layers, which its picture's look and its sprites' order follow.
+pub(super) fn files_of(root: &Path, path: &AssetPath, kind: Kind) -> Vec<AssetPath> {
+    let mut files = walk(root, path);
+    if matches!(kind, Kind::World | Kind::Material) {
+        for settings in [DEFAULT_RENDER_SETTINGS, DEFAULT_SORTING_LAYERS] {
+            let settings = AssetPath::new(settings).expect("the settings' names are asset paths");
+            if !files.contains(&settings) {
+                files.push(settings);
+            }
+        }
+    }
+    files
+}
+
 /// The files `file` names directly.
 fn named_by(root: &Path, file: &AssetPath) -> Vec<AssetPath> {
     let name = file.as_str();
     if fanalor_assets::watch::is_model(name) {
-        return fanalor_assets::read_model_files(root, file, &Limits::DEFAULT).unwrap_or_default();
+        let mut files =
+            fanalor_assets::read_model_files(root, file, &Limits::DEFAULT).unwrap_or_default();
+        files.push(ModelImport::path_for(file));
+        return files;
     }
     if !name.ends_with(".ron") {
         return Vec::new();
@@ -66,8 +89,8 @@ fn named_by(root: &Path, file: &AssetPath) -> Vec<AssetPath> {
 
 /// The file `s` names, if it names one: an asset path — a model's part
 /// (`models/crate.glb#Mesh0/Primitive0`) cut to its file — whose last
-/// component has an extension, and which is there or is of a kind the
-/// engine loads.
+/// component has an extension, and which is a regular file there or, not
+/// there, of a kind the engine loads.
 fn asset_file(root: &Path, s: &str) -> Option<AssetPath> {
     let file = s.split_once('#').map_or(s, |(file, _)| file);
     let name = file.rsplit('/').next()?;
@@ -79,8 +102,10 @@ fn asset_file(root: &Path, s: &str) -> Option<AssetPath> {
         return None;
     }
     let path = AssetPath::new(file).ok()?;
-    let there = root.join(path.as_str()).is_file();
-    (there || EntryKind::of_file(path.as_str()) != EntryKind::Other).then_some(path)
+    match std::fs::metadata(root.join(path.as_str())) {
+        Ok(meta) => meta.is_file().then_some(path),
+        Err(_) => (EntryKind::of_file(path.as_str()) != EntryKind::Other).then_some(path),
+    }
 }
 
 /// Every string literal in RON `text`, unescaped: `"…"` and raw
@@ -209,5 +234,39 @@ mod tests {
         assert_eq!(at("Hello world."), None, "no extension");
         assert_eq!(at("Player"), None);
         assert_eq!(at("../outside.png"), None, "not an asset path");
+
+        std::fs::create_dir_all(root.join("folder.png")).expect("a folder");
+        assert_eq!(at("folder.png"), None, "there, but no regular file");
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink("/dev/zero", root.join("zero.png")).expect("linked");
+            assert_eq!(at("zero.png"), None, "a link to a device");
+        }
+    }
+
+    #[test]
+    fn a_model_is_read_with_its_import_settings_there_or_not() {
+        let root = fanalor_testkit::scratch_root();
+        let mut builder = fanalor_testkit::gltf::GltfBuilder::new();
+        builder.add_quad(None);
+        std::fs::write(root.join("crate.gltf"), builder.to_gltf()).expect("written");
+        let model = AssetPath::new("crate.gltf").expect("valid");
+        let names = |root: &Path| -> Vec<String> {
+            walk(root, &model)
+                .iter()
+                .map(|p| p.as_str().to_owned())
+                .collect()
+        };
+        assert_eq!(names(&root), ["crate.gltf", "crate.gltf.import.ron"]);
+        std::fs::write(
+            root.join("crate.gltf.import.ron"),
+            r#"(materials: {"Wood": "oak.material.ron"})"#,
+        )
+        .expect("written");
+        assert_eq!(
+            names(&root),
+            ["crate.gltf", "crate.gltf.import.ron", "oak.material.ron"],
+            "its remapped material followed"
+        );
     }
 }

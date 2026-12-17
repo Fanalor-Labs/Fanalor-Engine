@@ -87,13 +87,13 @@ impl App {
         // same model finds it loaded.
         self.drop_side_world(id);
         if !drawn {
-            return Err(Unpainted::NotYet);
+            return Err(Unpainted::Retry("its side world was not drawn".to_owned()));
         }
         let Some(renderer) = self.renderer.as_ref() else {
             return Err(Unpainted::NotYet);
         };
         let mut rgba = fanalor_render::read_rgba8(renderer.context(), output.texture(), SIZE, SIZE)
-            .map_err(|_| Unpainted::NotYet)?;
+            .map_err(|e| Unpainted::Retry(format!("its picture was not read back: {e}")))?;
         unpremultiply(&mut rgba);
         Ok(rgba)
     }

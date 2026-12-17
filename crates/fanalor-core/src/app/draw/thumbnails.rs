@@ -13,9 +13,9 @@
 //!
 //! A panel asks during the layout ([`AssetThumbnails::ask`]); before the
 //! next layout ([`AssetThumbnails::update`]) each asked for is keyed,
-//! read from the disk cache if it is there — every one at once — and the
-//! first that is not is drawn: [`DRAWS_PER_FRAME`] a frame, whatever its
-//! kind, so a folder of prefabs is spread over frames.
+//! read from the disk cache if it is there — [`READS_PER_FRAME`] a frame
+//! — and the first that is not is drawn: [`DRAWS_PER_FRAME`] a frame,
+//! whatever its kind, so a folder of prefabs is spread over frames.
 
 mod cache;
 mod face;
@@ -24,6 +24,7 @@ mod painter;
 mod pixels;
 mod sky;
 mod stats;
+mod sums;
 mod update;
 mod walk;
 mod waveform;
@@ -37,9 +38,9 @@ use std::path::{Path, PathBuf};
 
 use fanalor_assets::browse::EntryKind;
 use fanalor_assets::AssetPath;
-use fanalor_render::Texture;
 
 use self::cache::DiskCache;
+use self::sums::FileSums;
 use crate::ui::TextureId;
 
 pub use stats::ThumbnailStats;
@@ -59,9 +60,21 @@ pub(in crate::app) const DRAWS_PER_FRAME: u64 = 1;
 /// on disk.
 const KEEP_FRAMES: u64 = 120;
 
-/// The most bytes hashed for keys in one frame, past the first key: a
-/// folder of large models is keyed over frames, not in one stall.
+/// The most bytes read for keys in one frame, past the first key: a
+/// folder of large models is keyed over frames, not in one stall. A file
+/// is read at most [`sums::READ_LIMIT`] and once a session, so the first
+/// key is bounded too.
 const HASH_BYTES_PER_FRAME: u64 = 32 * 1024 * 1024;
+
+/// The most pictures read from the disk cache in one frame: a folder of a
+/// thousand seen before arrives over frames, not in one stall. More than
+/// a browser's panel shows at once.
+const READS_PER_FRAME: usize = 64;
+
+/// How many draws of one thumbnail may come back with nothing — a side
+/// world that would not draw, a read-back that failed — before it is
+/// given up on for the session, said once.
+const TRIES: u32 = 30;
 
 /// What a file's thumbnail is drawn by.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -94,10 +107,10 @@ impl Kind {
     }
 }
 
-/// A picture shown: its texture and the UI's id for it.
+/// A picture shown: what holds it (its texture) and the UI's id for it.
 pub(in crate::app) struct Picture {
-    /// Kept alive while the UI draws it.
-    pub _texture: Texture,
+    /// Kept alive while the UI draws it: the painter's texture.
+    pub _kept: Box<dyn std::any::Any>,
     /// What the UI draws it by.
     pub id: TextureId,
 }
@@ -113,8 +126,11 @@ enum State {
         key: u64,
         read: bool,
     },
-    /// Shown — or failed, said — for these files.
+    /// Shown for these files.
     Done { files: Vec<AssetPath>, key: u64 },
+    /// Not drawn for these files, said once: its badge is shown until one
+    /// of them changes — not after a lost device, nor when asked again.
+    Failed { files: Vec<AssetPath> },
 }
 
 impl State {
@@ -122,7 +138,7 @@ impl State {
     fn files(&self) -> &[AssetPath] {
         match self {
             Self::Unkeyed => &[],
-            Self::Keyed { files, .. } | Self::Done { files, .. } => files,
+            Self::Keyed { files, .. } | Self::Done { files, .. } | Self::Failed { files } => files,
         }
     }
 }
@@ -135,17 +151,27 @@ struct Shown {
     state: State,
     /// The frame it was last asked for in.
     asked: u64,
+    /// Where in that frame's asks: the layout's order, drawn first first.
+    order: u64,
+    /// Draws that came back with nothing, since it last changed.
+    tries: u32,
+    /// A file of its walk changed since it was last drawn: drawn again
+    /// rather than read from disk, where a picture drawn before its
+    /// stores followed the change may have been kept under the new key.
+    redraw: bool,
 }
 
 /// Every thumbnail asked for, and the disk cache they are kept in.
 #[derive(Default)]
 pub(in crate::app) struct AssetThumbnails {
-    /// Asked for since the last update, in the order asked: the layout's.
-    requests: Vec<AssetPath>,
     shown: HashMap<AssetPath, Shown>,
     /// Counts the updates.
     frame: u64,
+    /// Counts the asks: each one's [`Shown::order`].
+    asks: u64,
     cache: Option<DiskCache>,
+    /// Every file read for a key this session.
+    sums: FileSums,
     stats: ThumbnailStats,
 }
 
@@ -170,18 +196,21 @@ pub(in crate::app) fn cache_dir(root: &Path) -> PathBuf {
 impl AssetThumbnails {
     /// Asks for `path`'s thumbnail this frame; the id to show it by, once
     /// there is a picture. `None`, and nothing asked, for a file whose
-    /// kind has none ([`Kind::of`]).
+    /// kind has none ([`Kind::of`]). A tile asks every frame it is on
+    /// screen: one map lookup, no allocation, once it is known.
     pub fn ask(&mut self, path: &AssetPath) -> Option<TextureId> {
-        let kind = Kind::of(path)?;
         let frame = self.frame;
-        self.stats.first_asked.get_or_insert(frame);
         if let Some(shown) = self.shown.get_mut(path) {
             if shown.asked != frame {
                 shown.asked = frame;
-                self.requests.push(path.clone());
+                shown.order = self.asks;
+                self.asks += 1;
             }
+            self.stats.first_asked.get_or_insert(frame);
             return shown.picture.as_ref().map(|p| p.id);
         }
+        let kind = Kind::of(path)?;
+        self.stats.first_asked.get_or_insert(frame);
         self.shown.insert(
             path.clone(),
             Shown {
@@ -189,26 +218,35 @@ impl AssetThumbnails {
                 picture: None,
                 state: State::Unkeyed,
                 asked: frame,
+                order: self.asks,
+                tries: 0,
+                redraw: false,
             },
         );
-        self.requests.push(path.clone());
+        self.asks += 1;
         None
     }
 
     /// The file at `path` changed: every thumbnail whose walk holds it is
-    /// keyed again, and drawn again unless the cache holds its new key.
-    /// The old picture is shown until then.
+    /// keyed again and drawn again — not read from disk, where a picture
+    /// drawn while the stores still held the old file (inside the
+    /// watcher's wait) may have been kept under the new key. A failed one
+    /// is tried again. The old picture is shown until then.
     pub fn file_changed(&mut self, path: &AssetPath) {
+        self.sums.forget(path);
         for (file, shown) in &mut self.shown {
             if file == path || shown.state.files().contains(path) {
                 shown.state = State::Unkeyed;
+                shown.tries = 0;
+                shown.redraw = true;
             }
         }
     }
 
     /// Lets go of every texture after the device was lost
     /// (`app/recovery.rs`), freeing their ids through `free`: each is read
-    /// from the disk cache again when next asked for, without a walk.
+    /// from the disk cache again when next asked for, without a walk. A
+    /// failed one stays failed.
     pub fn forget_gpu(&mut self, free: &mut dyn FnMut(TextureId)) {
         for shown in self.shown.values_mut() {
             if let Some(picture) = shown.picture.take() {

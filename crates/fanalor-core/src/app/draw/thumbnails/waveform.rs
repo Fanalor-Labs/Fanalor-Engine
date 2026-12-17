@@ -4,7 +4,6 @@
 use std::path::Path;
 
 use fanalor_assets::{AssetPath, ClipSettings};
-use fanalor_audio::Clip;
 
 use super::pixels::{blend, card};
 use super::SIZE;
@@ -16,46 +15,28 @@ const WAVE: [u8; 3] = [140, 196, 255];
 /// margin.
 const HALF: f32 = (SIZE / 2 - 4) as f32;
 
-/// The sound at `path` under `root` decoded whole: the file, or the one a
-/// clip's settings (`*.clip.ron`) name — streamed or not, as its waveform
-/// is the file's.
-pub(super) fn read(root: &Path, path: &AssetPath) -> Result<Clip, String> {
+/// The loudest sample in each of the picture's columns of the sound at
+/// `path` under `root` — the file, or the one a clip's settings
+/// (`*.clip.ron`) name: decoded a packet at a time
+/// ([`fanalor_audio::peaks`]), so a long piece of music takes the
+/// columns' memory, not its own.
+pub(super) fn peaks(root: &Path, path: &AssetPath) -> Result<Vec<f32>, String> {
     let sound = if fanalor_assets::watch::is_clip_settings(path.as_str()) {
         let text = std::fs::read_to_string(root.join(path.as_str())).map_err(|e| e.to_string())?;
         ClipSettings::parse(&text)?.file
     } else {
         path.clone()
     };
-    fanalor_audio::decode(&root.join(sound.as_str())).map_err(|e| e.to_string())
+    fanalor_audio::peaks(&root.join(sound.as_str()), SIZE as usize).map_err(|e| e.to_string())
 }
 
-/// The loudest a sample is in each of `columns` equal spans of `clip`, on
-/// any channel, `0..=1`: none for a clip with no frames.
-pub(super) fn peaks(clip: &Clip, columns: usize) -> Vec<f32> {
-    let frames = clip.frames();
-    let channels = usize::from(clip.channels()).max(1);
-    let samples = clip.samples();
-    (0..columns)
-        .map(|column| {
-            let from = frames * column / columns;
-            let to = (frames * (column + 1) / columns).max(from + 1).min(frames);
-            samples
-                .get(from * channels..to * channels)
-                .unwrap_or(&[])
-                .iter()
-                .fold(0.0f32, |peak, s| peak.max(s.abs()))
-                .min(1.0)
-        })
-        .collect()
-}
-
-/// `clip`'s waveform, [`SIZE`] a side: each column a bar from the middle
-/// up and down to its peak ([`peaks`]), a full-scale peak [`HALF`] rows
-/// each way.
-pub(super) fn picture(clip: &Clip) -> Vec<u8> {
+/// The waveform of `peaks`, one a column, [`SIZE`] a side: each column a
+/// bar from the middle up and down to its peak, a full-scale peak
+/// [`HALF`] rows each way.
+pub(super) fn picture(peaks: &[f32]) -> Vec<u8> {
     let mut rgba = card(SIZE);
     let middle = (SIZE / 2) as f32;
-    for (x, peak) in peaks(clip, SIZE as usize).into_iter().enumerate() {
+    for (x, &peak) in peaks.iter().take(SIZE as usize).enumerate() {
         // At least the middle row, so silence still reads as a line.
         let reach = (peak * HALF).max(0.5);
         let (top, bottom) = (middle - reach, middle + reach);

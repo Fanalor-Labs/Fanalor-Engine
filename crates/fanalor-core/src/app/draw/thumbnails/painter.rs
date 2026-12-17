@@ -28,6 +28,10 @@ impl Painter for AppPainter<'_> {
             .unwrap_or_else(fanalor_assets::default_root)
     }
 
+    fn can_show(&mut self) -> bool {
+        self.app.renderer.is_some() && self.app.gpu_usable()
+    }
+
     fn draw(&mut self, path: &AssetPath, kind: Kind) -> Result<Vec<u8>, Unpainted> {
         let root = self.root();
         let failed = Unpainted::Failed;
@@ -35,8 +39,8 @@ impl Painter for AppPainter<'_> {
             Kind::World => self.app.draw_world_thumbnail(path),
             Kind::Material => self.app.draw_material_thumbnail(path),
             Kind::Sky => sky::picture(&root, path).map_err(failed),
-            Kind::Sound => waveform::read(&root, path)
-                .map(|clip| waveform::picture(&clip))
+            Kind::Sound => waveform::peaks(&root, path)
+                .map(|peaks| waveform::picture(&peaks))
                 .map_err(failed),
             Kind::Face => face::picture(&root, path).map_err(failed),
         }
@@ -59,7 +63,7 @@ impl Painter for AppPainter<'_> {
             .views
             .register_view(device, texture.raw_view(), Filter::Linear);
         Some(Picture {
-            _texture: texture,
+            _kept: Box::new(texture),
             id,
         })
     }

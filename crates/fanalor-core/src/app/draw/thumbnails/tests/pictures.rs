@@ -22,13 +22,12 @@ fn a_sine_at_half_scale_peaks_at_half_in_every_column() {
     std::fs::write(root.join("tone.wav"), wav_mono16(&samples, RATE)).expect("written");
     let path = AssetPath::new("tone.wav").expect("valid");
 
-    let clip = waveform::read(root.path(), &path).expect("decoded");
-    let peaks = waveform::peaks(&clip, SIZE as usize);
+    let peaks = waveform::peaks(root.path(), &path).expect("decoded");
     assert_eq!(peaks.len(), SIZE as usize);
     for (column, peak) in peaks.iter().enumerate() {
         assert!((peak - 0.5).abs() <= 0.02, "column {column}: {peak}");
     }
-    let picture = waveform::picture(&clip);
+    let picture = waveform::picture(&peaks);
     assert_eq!(picture.len(), (SIZE * SIZE * 4) as usize);
     for x in 0..SIZE {
         let drawn = waveform::drawn_peak(&picture, x);

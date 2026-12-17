@@ -1,11 +1,14 @@
 //! The dependency walk: a prefab nesting a prefab that names a model
-//! with an image lists all four files, and changing the image draws
-//! exactly the three thumbnails holding it again.
+//! with an image lists all five files (the model's import settings,
+//! there or not, among them); changing the image draws exactly the three
+//! thumbnails holding it again, and changing the material the import
+//! settings put on the model the two holding them.
 
 use std::path::Path;
 
-use fanalor_assets::AssetPath;
+use fanalor_assets::{AssetPath, ModelImport};
 use fanalor_ecs::World;
+use fanalor_scene::model::write_import;
 use fanalor_scene::{prefab, ComponentRegistry, MeshInstance3D, Placement, Prefabs};
 use fanalor_testkit::gltf::GltfBuilder;
 use fanalor_testkit::png_bytes;
@@ -14,6 +17,9 @@ use super::helpers::{assets, frame, session, sprite_prefab, write_scene};
 use crate::app::draw::thumbnails::walk::walk;
 use crate::app::ui_views::RecordedViews;
 
+/// The name of the model's material in its file.
+const BRICK: &str = "Brick";
+
 /// `models/quad.gltf`: a quad textured by `textures/brick.png` beside
 /// it, the image `color`.
 fn textured_model(assets: &Path, color: [u8; 4]) -> AssetPath {
@@ -21,7 +27,7 @@ fn textured_model(assets: &Path, color: [u8; 4]) -> AssetPath {
     let image = builder.add_image_uri("../textures/brick.png");
     let texture = builder.add_texture(image);
     let material = builder.add_material_json(format!(
-        r#"{{"pbrMetallicRoughness":{{"baseColorTexture":{{"index":{texture}}}}}}}"#
+        r#"{{"name":"{BRICK}","pbrMetallicRoughness":{{"baseColorTexture":{{"index":{texture}}}}}}}"#
     ));
     builder.add_quad(Some(material));
     for folder in ["models", "textures"] {
@@ -76,6 +82,7 @@ fn a_nested_prefab_walks_to_its_models_image() {
         names(&walk(&assets, &outer)),
         [
             "models/quad.gltf",
+            "models/quad.gltf.import.ron",
             "prefabs/inner.prefab.ron",
             "prefabs/outer.prefab.ron",
             "textures/brick.png",
@@ -85,13 +92,18 @@ fn a_nested_prefab_walks_to_its_models_image() {
         names(&walk(&assets, &inner)),
         [
             "models/quad.gltf",
+            "models/quad.gltf.import.ron",
             "prefabs/inner.prefab.ron",
             "textures/brick.png"
         ]
     );
     assert_eq!(
         names(&walk(&assets, &model)),
-        ["models/quad.gltf", "textures/brick.png"]
+        [
+            "models/quad.gltf",
+            "models/quad.gltf.import.ron",
+            "textures/brick.png"
+        ]
     );
 }
 
@@ -126,4 +138,52 @@ fn a_changed_image_draws_again_exactly_the_three_holding_it() {
     assert_eq!(after.drawn - before.drawn, 3, "{after:?}");
     assert_eq!(after.read, 0, "a new key is on no file");
     assert_eq!(after.shown, 4);
+}
+
+/// A surface material of `color` written as `path`.
+fn material(assets: &Path, path: &str, color: [f32; 4]) -> AssetPath {
+    let [r, g, b, a] = color;
+    std::fs::create_dir_all(assets.join("materials")).expect("the folder");
+    std::fs::write(
+        assets.join(path),
+        format!("(version: 1, domain: Surface, standard: (base_color: ({r}, {g}, {b}, {a})))"),
+    )
+    .expect("written");
+    AssetPath::new(path).expect("valid")
+}
+
+#[test]
+fn a_changed_import_material_draws_again_the_model_and_its_prefab() {
+    let project = fanalor_testkit::scratch_root();
+    let assets = assets(&project);
+    let model = textured_model(&assets, [200, 60, 40, 255]);
+    let (inner, _) = nested(&assets, &model);
+    let red = material(&assets, "materials/red.material.ron", [1.0, 0.0, 0.0, 1.0]);
+    let blue = material(&assets, "materials/blue.material.ron", [0.0, 0.0, 1.0, 1.0]);
+    let apart = sprite_prefab(&assets, "prefabs/apart.prefab.ron", [0.2, 0.4, 1.0, 1.0]);
+    let import = |to: &AssetPath| {
+        let mut settings = ModelImport::default();
+        settings.materials.insert(BRICK.to_owned(), to.clone());
+        write_import(&assets, &model, &settings).expect("written");
+    };
+    import(&red);
+    let asked = [inner, model.clone(), apart];
+    let Some(mut session) = session(&assets) else {
+        return;
+    };
+    let mut views = RecordedViews::default();
+    for _ in 0..10 {
+        frame(&mut session, &mut views, &asked);
+    }
+    let before = session.app().asset_thumbnails.stats();
+    assert_eq!((before.drawn, before.shown), (3, 3), "{before:?}");
+
+    import(&blue);
+    session.reload(&ModelImport::path_for(&model));
+    for _ in 0..10 {
+        frame(&mut session, &mut views, &asked);
+    }
+    let after = session.app().asset_thumbnails.stats();
+    assert_eq!(after.drawn - before.drawn, 2, "{after:?}");
+    assert_eq!(after.shown, 3);
 }
