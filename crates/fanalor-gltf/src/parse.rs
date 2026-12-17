@@ -3,6 +3,7 @@
 mod animation;
 mod buffers;
 mod checks;
+mod files;
 mod image;
 mod material;
 mod mesh;
@@ -19,6 +20,7 @@ use crate::model::{AnimationFile, Model, Skin};
 use crate::warnings::Warnings;
 use checks::{check_counts, check_glb_header, check_json_length, refuse_required_extensions};
 
+pub use files::files;
 pub use outline::{glb_json_range, outline, GLB_HEAD_BYTES};
 
 /// The extensions this engine reads: any other one a file *requires* is

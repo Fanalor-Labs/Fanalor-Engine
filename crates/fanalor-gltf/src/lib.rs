@@ -35,5 +35,6 @@ pub use model::{
     PrimitiveOutline, Projection, Skin, TextureRef, UvTransform,
 };
 pub use parse::{
-    animations, glb_json_range, outline, parse, skins, Fetch, GLB_HEAD_BYTES, READ_EXTENSIONS,
+    animations, files, glb_json_range, outline, parse, skins, Fetch, GLB_HEAD_BYTES,
+    READ_EXTENSIONS,
 };
