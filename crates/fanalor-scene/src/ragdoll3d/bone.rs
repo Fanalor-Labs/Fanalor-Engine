@@ -104,11 +104,19 @@ fn across() -> Vec3 {
 }
 
 impl Default for RagdollLink3D {
-    /// A ball hanging down, 45° of cone and 30° of twist either way:
-    /// Unity's wizard's shoulders, Godot's pin with limits.
+    /// A ball hanging down: [`RagdollLink3D::ball`] about −Y.
     fn default() -> Self {
+        Self::ball(Vec3::NEG_Y)
+    }
+}
+
+impl RagdollLink3D {
+    /// A ball about `axis` with 45° of cone and 30° of twist either way:
+    /// Unity's wizard's shoulders, Godot's pin with limits — what Create
+    /// ragdoll links every bone with (stage 177b).
+    pub fn ball(axis: Vec3) -> Self {
         Self::Ball {
-            axis: Vec3::NEG_Y,
+            axis,
             cone_limit: Some(45f32.to_radians()),
             twist_limit: Some(AngleLimit {
                 lower: -30f32.to_radians(),
@@ -116,9 +124,7 @@ impl Default for RagdollLink3D {
             }),
         }
     }
-}
 
-impl RagdollLink3D {
     /// The [`Joint3D`](crate::Joint3D) kind holding it, its axis carried
     /// from the parent bone's joint's space into the parent part's by
     /// `into_parent` — the parent bone's `rotation`, undone.

@@ -46,7 +46,7 @@ pub use exposure::{
     EXPOSURE_FORMAT, LUMINANCE_SIZE, PHOTOMETRIC_K,
 };
 pub use frustum::Frustum;
-pub use grid::Grid3D;
+pub use grid::{Grid3D, GridPlane3D};
 pub use hdr::{Hdr3D, HdrDegraded};
 pub use instance::{Instance3D, InstanceRefused};
 pub use lighting::{

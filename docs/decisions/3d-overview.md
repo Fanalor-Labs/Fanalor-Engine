@@ -57,9 +57,13 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 174 (0.6) | A model's collision meshes by name; the courtyard's level by them ("Models: glTF", "The sample") | [A model's collision meshes are named `-col` and `UCX_`](174-a-models-collision-meshes-are-named-col-and-ucx.md) |
 | 176 (0.6) | 3D IK: a two-bone limb and a look-at, `Game::late_update`, scene format version 3 ("Animation, prefabs and replication", "Naming", "The migration", "The sample") | [A 3D limb reaches by two bones and a pole](176-a-3d-limb-reaches-by-two-bones-and-a-pole.md) |
 | 177a (0.6) | Ragdolls simulated: bodies at the root driving a model's joints ("Physics", "Animation, prefabs and replication") | [A ragdoll is bodies at the root; its bones follow](177a-a-ragdoll-is-bodies-at-the-root-its-bones-follow.md) |
+| 177b (0.6) | Ragdolls made from a skin, edited and drawn in the 3D view; the courtyard's stun ("Physics", "The editor in 3D", "The sample") | [A ragdoll is made from its skin in the 3D view](177b-a-ragdoll-is-made-from-its-skin-in-the-3d-view.md) |
 | 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
 | 179a (0.6) | A UI panel in the 3D world, drawn into its own texture ("2.5D bridges") | [A world UI is a panel drawn into its own texture](179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md) |
+| 179b (0.6) | A UI panel pressed through the pointer's ray ("2.5D bridges", "The sample") | [A pointer reaches a panel through its plane](179b-a-pointer-reaches-a-panel-through-its-plane.md) |
+| 180 (0.6) | Snapping to a surface, the floor and a vertex; the grid facing an axis view ("The editor in 3D") | [3D snapping lands on what is drawn](180-3d-snapping-lands-on-what-is-drawn.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
+| 182 (0.6) | A model's variant; a prefab edited in context ("The editor in 3D", "Models: glTF") | [A model gets a variant, and a prefab is edited in its scene](182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md) |
 | 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
 
 ## The rule: shared above the geometry, separate where it differs
@@ -607,6 +611,10 @@ drawn, a render mesh with its own collision meshes taking no
 `colliders:` shape, a name a sibling holds left as the file's, clips and
 joints finding the renamed entities, `collision_names: false` to read
 none — see *A model's collision meshes are named `-col` and `UCX_`*.
+**Built (stage 182, 0.6)** for a model's variant — a `.prefab.ron` whose
+root is the model's instance, where components are added and Apply
+lands, following re-imports — see *A model gets a variant, and a prefab
+is edited in its scene*.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -637,6 +645,10 @@ none — see *A model's collision meshes are named `-col` and `UCX_`*.
   override; the entities of an instance are `SceneId::derived` from the
   instance root and the record, which are UUID v7 carrying the root's
   timestamp, so they sort among their instance as every derived id does.
+  A model is read-only — no Apply, never opened in prefab mode — and its
+  **variant** (stage 182; Unity's Prefab Variant of a model prefab,
+  Godot's inherited scene) is where it takes what its exporter cannot
+  write.
 - **Import settings beside the file**: `crate.glb.import.ron` (scale,
   colliders to generate — convex hulls or a static mesh —, whether node
   names make colliders, material overrides by name), Godot's `.import`
@@ -757,7 +769,12 @@ owner's colliders or the body it hangs under (the step and the sweep),
 and a character's casts and a camera's arm never see a part, so a
 predicted player walks through a ragdoll uncorrected. Parts are left out
 of saves, the play snapshot, the hierarchy and replication; switched
-off, they go and the clips pose the joints again (a snap).
+off, they go and the clips pose the joints again (a snap). **Made
+(stage 177b)**, decision 177b: Create ragdoll reads a skin's skeleton as
+authored — a box for the pelvis and the chest, a sphere for the head, a
+capsule down every other bone, no two unlinked bodies overlapping, a
+45°/30° ball between each and the bone above at the joint's authored
+turn.
 
 **Versions and the gate.**
 
@@ -857,12 +874,29 @@ see *The 3D gizmo is the 2D one's screen-space handles, laid out in
 points and dragged in world space*. The surface material inspector's
 live lit preview is stage 137's — see *A mesh draws through a standard
 surface material*.
+**Built** (stage 177b): a ragdoll made and edited from the inspector —
+Create ragdoll, a row per bone — and the selected one's bodies drawn
+through the collider outlines and its links through the joint gizmos,
+from the layout its spawn uses: the "Ragdolls" bullet — see *A ragdoll is
+made from its skin in the 3D view*.
+**Built** (stage 180): snapping to what is drawn — a Ctrl+Shift drag
+of the move gizmo's centre sets the selection on the mesh under the
+pointer (turned up along its normal with the snap menu's **Align to
+normal**), End drops it straight down onto the mesh below, V held drags
+it by its vertex nearest the pointer onto another mesh's — through CPU
+rays and box sweeps against the meshes' triangles; an orthographic axis
+view's grid stands in that view's plane: the "Navigation" and "Gizmos"
+bullets — see *3D snapping lands on what is drawn*.
 **Built** (stage 181): the side world — a scene or prefab spawned into a
 `World` of its own, resolved through the app's stores and never run —
 drawn alone into a target framed by its bounds (a 3D shot, or a 2D view
 fitted to its batch) or merged into the 3D view's draw list at a tint
 and a placement, drawn as nothing in its pick: the "Side worlds"
 bullet — see *A world is drawn on its own, for previews and context*.
+**Built** (stage 182): 3D prefab editing — a model's variant, and a
+prefab edited in context over the side world — the "Prefabs in 3D"
+bullet — see *A model gets a variant, and a prefab is edited in its
+scene*.
 **Built** (stage 183): the asset browser's thumbnails — a 3D prefab, a
 model, a scene or a surface material drawn alone through a side world,
 seen from +Z (glTF's front), one a frame, kept on disk by a key over
@@ -879,7 +913,8 @@ per kind and kept on disk*.
   orbits as in Unity); `F` frames the selection, as in 2D; numpad 1/3/7 and
   a clickable axis widget give front/right/top, numpad 5 toggles
   orthographic (Blender and Godot). A grid on the ground plane fades with
-  distance.
+  distance; an orthographic front or side view turns it to face the view
+  (XY, ZY), as Blender's does (stage 180).
 - **A preview sun and sky** light a scene that has no light or
   environment of its own, in the editor only and never saved (Godot 4's
   preview environment), so a model dropped into a new scene is seen lit;
@@ -890,6 +925,11 @@ per kind and kept on disk*.
   size; an axis seen end-on fades and cannot be grabbed (Unity). Local and
   global space, pivot or centre of the selection, grid and angle snapping
   through stage 85's `snap.rs`. One `Gizmo` still serves the three tools.
+  Snapping to what is drawn (stage 180) — Unity's V and Ctrl+Shift
+  surface drag, Unreal's End and its rotation to the normal — lands on
+  the meshes the view shows, not on colliders, through CPU rays against
+  their triangles: what the ID pass picks, read now rather than a frame
+  later.
 - **Picking is an ID pass**: the 3D view's draw list drawn once more into
   an `Rgba32Uint` target holding the id and the depth's bits (stage 146:
   WebGL2 copies no depth texture and reads integers back only as four
@@ -905,6 +945,10 @@ per kind and kept on disk*.
 - **A selected `Camera3D` shows its picture** in an inset of the view
   (Unity's camera preview); a surface material's inspector shows a live
   lit preview of it.
+- **Ragdolls** (Godot's Create Physical Skeleton, Unity's Ragdoll Wizard,
+  Unreal's Physics Asset): made from the selected skin or model in one
+  undo entry, edited bone by bone in the inspector, drawn where they
+  would fall while selected; they fall only in play.
 - **Side worlds** (Godot's preview world, Unity's in-context stage): a
   scene or prefab spawned into a `World` beside the app's, resolved
   through the same stores, never ticked, stepped, heard or replicated.
@@ -912,6 +956,16 @@ per kind and kept on disk*.
   at a tint and where its instance stands — lit by the view's lights, shadowed with its world, never
   picked or outlined — for the scene around a prefab edited in context.
   Dropped, its entities go and the models only it named are let go.
+- **Prefabs in 3D** (Unity's model Prefab Variant and Prefab Mode in
+  context; Godot's inherited scene): a model is its exporter's, so
+  **Create variant** writes a `.prefab.ron` whose root is the model's
+  instance, where colliders, `Pickable`, a ragdoll or IK are added; it
+  follows every re-import and takes Apply, the glTF never written.
+  **Open in context** opens a 3D instance's prefab with the scene set
+  aside drawn around it in a side world at half strength — standing at
+  the inverse of the instance's placement, the prefab at the origin,
+  the view's camera carried with it — never picked, edited or saved;
+  toggled off and on in the prefab bar, dropped by Back.
 - **Thumbnails** (Godot's generator per kind): a 3D prefab or model is
   drawn alone through a side world, framed whole from +Z, the face a
   glTF asset is modelled with; a surface material on a sphere, a sky's
@@ -1021,7 +1075,8 @@ own dimension.
   surface material names that file as a texture. A 3D camera can draw into
   one too (a security monitor, a minimap shown by the HUD). A camera never
   draws a surface showing its own texture (stage 84's rule, applied to
-  materials). Pointer input on a 3D surface's UI is **Not yet**.
+  materials). Pointer input into a render texture's scene is **Not
+  yet**; a `UiPanel3D` (below) is pressed.
 - **The HUD over a 3D entity**: `Camera3D::world_to_viewport` and a
   `UiFollow` component that places a `UiRect` over an entity's projected
   position — a name tag, a health bar — working for either dimension.
@@ -1053,7 +1108,23 @@ and Godot's `SubViewport` on a quad, with no second layout:
   side) only when the batch's hash or a texture it names changed, before
   the frame's shots. The texture is shown on a quad as a `Sprite3D` is,
   through a generated surface: sorted, lit or unlit, picked in the
-  editor's ID pass. Pressing it through the pointer ray is 179b's.
+  editor's ID pass.
+- **Pressed** (**built, stage 179b**, decision 179b): every pointer the
+  HUD and the zones leave meets the interactive panels' planes on its
+  ray, nearest first (inside the quad, the face the renderer draws unless
+  double-sided), nearer than the first solid collider (a centimetre's
+  grace: a panel flush on a wall); the first whose control or drawn rect
+  is there takes it, a bare part lets it on to the panel behind, and the
+  hit's point in the panel's points is that panel's pointer.
+  `UiControls` keeps a pointer per root — the screen, each panel — so a
+  panel's buttons, sliders, scrolls, lists and text fields work as the
+  HUD's; a press on a panel's control holds that pointer until release,
+  off its edge or behind a wall. Where a panel's control or drawn rect
+  takes the pointer it gives no world event; its bare parts and texts
+  pass, as the HUD's do; while a list is open or a field typed in, every
+  press is the UI's. Focus and typing are one for every root; a panel's
+  button leaves no focus, its text field takes it.
+  `UiPanel3D::interactive` (true) makes a sign of it.
 
 ## 3D audio
 
@@ -1142,9 +1213,24 @@ the lower foot's drop, at most 0.35 m, and aiming each leg at its ground —
 and its head turns to the nearest other player within 4 m, 60° at most
 (`gaze.rs`, a `LookAt3D`).
 
+**Built (stage 177b, 0.6)**, decision 177b: a tagged player falls as a
+ragdoll for its stun on every client — its model's ragdoll made by Create
+ragdoll at generation, switched in the late turn by the stun the client
+sees, knocked backwards about its feet — and stands in its clip again the
+frame after; the server never switches one on. The level is on every
+layer; players, crates and the door on `MOVERS`; ragdolls on `RAGDOLLS`,
+looking at the level and ragdolls only, and a tag's ray past them.
+
 **Built (stage 178, 0.6)**, decision 178: the TV's `UBX_TV_01` box is
 `Pickable`, and a click or a tap on it switches the TV's game on and
 off on that screen.
+
+**Built (stage 179b, 0.6)**, decision 179b: a UI panel on the north
+wall beside the doorway, its Open and Close buttons pressed through the
+pointer's ray; a click is sent to the server (a `DoorCommand` on the
+reliable ordered channel), which moves the hinge spring's rest to 90° or
+0° and puts a motor on the hinge until the door is there, then takes it
+off: the spring holds the door, and a door shoved swings back.
 
 ## WebGL2 is the floor
 
@@ -1166,11 +1252,11 @@ SSAO, SSR, TAA, depth of field, motion blur; spot and point shadows;
 clustered lighting; histogram auto-exposure; terrain rendering and editing;
 LOD and occlusion culling; decals; 3D particles; morph targets; ragdoll
 tooling (3D inverse kinematics was built in 0.6, stage 176; ragdolls'
-simulation in 0.6, stage 177a); 3D
+simulation in 0.6, stage 177a, and their tooling, 177b); 3D
 navigation meshes (`fanalor-nav` stays a
 2D grid); vehicles; a 3D text label; order-independent transparency;
-pointer input into a UI shown on a 3D surface (a UI panel is drawn in
-0.6, stage 179a; pressed, 179b); HRTF and Doppler; 2D
+pointer input into a render texture's 2D scene on a 3D surface (a UI
+panel is drawn in 0.6, stage 179a, and pressed, 179b); HRTF and Doppler; 2D
 compound colliders; a shader graph; smoothing a predicted character's
 correction, or predicting the server's bodies it touches (a predicted
 player pushing a crate is corrected by up to a tick of its own speed,

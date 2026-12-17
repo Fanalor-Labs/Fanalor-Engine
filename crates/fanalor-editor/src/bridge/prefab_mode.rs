@@ -1,5 +1,5 @@
-//! Prefab mode over the bridge: into a prefab, back to the scene, a variant
-//! of one, and one cut from the scene.
+//! Prefab mode over the bridge: into a prefab — on its own or in context —
+//! back to the scene, a variant of one, and one cut from the scene.
 
 use fanalor_assets::AssetPath;
 use fanalor_bridge::Command;
@@ -10,8 +10,8 @@ use serde_json::{json, Value};
 use crate::editor::Editor;
 use crate::prefab_mode;
 
-/// Applies `prefab_open`, `prefab_close`, `prefab_variant` or
-/// `prefab_create`.
+/// Applies `prefab_open`, `prefab_open_in_context`, `prefab_context`,
+/// `prefab_close`, `prefab_variant` or `prefab_create`.
 pub(super) fn apply(
     editor: &mut Editor,
     frame: &mut UiFrame<'_>,
@@ -39,6 +39,25 @@ pub(super) fn apply(
                 "from": editor.prefab_mode.returns_to(),
                 "entities": frame.world.query::<SceneId>().count(),
             }))
+        }
+        Command::PrefabOpenInContext { entity } => {
+            let part = fanalor_scene::edit::find(frame.world, entity).map_err(|e| e.to_string())?;
+            // By its id: play, stopped first, restores the scene's entities.
+            let id = *frame
+                .world
+                .get::<SceneId>(part)
+                .ok_or_else(|| format!("{entity} is not part of the scene"))?;
+            let path = prefab_mode::enter_in_context(editor, frame, id)?;
+            Ok(json!({
+                "editing": path.as_str(),
+                "from": editor.prefab_mode.returns_to(),
+                "in_context": editor.prefab_mode.context(),
+                "entities": frame.world.query::<SceneId>().count(),
+            }))
+        }
+        Command::PrefabContext { shown } => {
+            editor.prefab_mode.show_context(*shown)?;
+            Ok(json!({ "in_context": editor.prefab_mode.context() }))
         }
         Command::PrefabClose { discard_changes } => {
             if !editor.prefab_mode.is_active() {

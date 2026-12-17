@@ -2,27 +2,36 @@
 
 use fanalor_ecs::World;
 
+use super::roots::Frame;
 use super::{UiControls, UiInput};
-use crate::ui::layout::UiLayout;
 use crate::ui::UiDropdown;
 
 impl UiControls {
     /// Gives the frame's input to the open list, if there is one; whether
-    /// it took it. The pointer highlights an item and a click picks it, a
-    /// click anywhere else closes the list unchanged — the dropdown's own
-    /// box included, as a second click on a closed one opened it; up and
-    /// down move the highlight, accept picks it, cancel closes the list.
+    /// it took it. The pointer on the list's root highlights an item and a
+    /// click picks it, a click anywhere else closes the list unchanged —
+    /// the dropdown's own box included, as a second click on a closed one
+    /// opened it, and a press on another root (off the panel the list is
+    /// on) too; up and down move the highlight, accept picks it, cancel
+    /// closes the list.
     pub(super) fn list_input(
         &mut self,
         world: &mut World,
-        layout: &UiLayout,
+        frame: &Frame<'_>,
         input: &UiInput,
     ) -> bool {
         let Some(owner) = self.open_list else {
             return false;
         };
-        let (Some(rect), Some(dropdown)) = (layout.rect(owner), world.get_mut::<UiDropdown>(owner))
-        else {
+        let Some((root, layout, pointer)) = frame.root_with(owner) else {
+            self.close_list(world, owner);
+            return false;
+        };
+        let Some(rect) = layout.rect(owner) else {
+            self.close_list(world, owner);
+            return false;
+        };
+        let Some(dropdown) = world.get_mut::<UiDropdown>(owner) else {
             self.open_list = None;
             return false;
         };
@@ -31,10 +40,13 @@ impl UiControls {
             self.open_list = None;
             return false;
         }
-        self.hovered = Some(owner);
-        self.pressed = None;
+        // The list has the pointers: nothing else is hovered or held.
+        for state in &mut self.roots {
+            state.hovered = None;
+            state.pressed = None;
+        }
+        self.state(root).hovered = Some(owner);
         let list = dropdown.list(rect, layout.screen());
-        let pointer = input.pointer;
         let row = list.and_then(|list| pointer.position.and_then(|at| list.row_at(at)));
         if let Some(row) = row {
             dropdown.highlighted =
@@ -47,6 +59,9 @@ impl UiControls {
                 Some(_) => changed = dropdown.pick(),
                 None => dropdown.open = false,
             }
+            close = true;
+        } else if frame.any_press() {
+            dropdown.open = false;
             close = true;
         }
         let navigation = input.navigation;

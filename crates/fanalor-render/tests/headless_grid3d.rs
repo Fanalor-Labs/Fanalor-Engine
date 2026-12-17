@@ -1,14 +1,16 @@
 //! The editor's overlays on a headless device: the ground grid's lines
 //! fall where its spacing says and hide behind what stands on the ground,
-//! and the cascade debug view tints a surface by the cascade it reads.
+//! the front plane's grid fills a view from the front where the ground's
+//! is one line, and the cascade debug view tints a surface by the cascade
+//! it reads.
 
 mod common;
 
 use common::shadows::{one_cascade, sun, top_down, white};
 use common::*;
-use fanalor_render::glam::{Quat, Vec2, Vec3};
+use fanalor_render::glam::{Affine3A, Quat, Vec2, Vec3};
 use fanalor_render::render3d::{
-    Grid3D, Instance3D, Lighting3D, Look3D, Mesh3D, MeshDraw3D, Overlay3D, Scene3D,
+    Grid3D, GridPlane3D, Instance3D, Lighting3D, Look3D, Mesh3D, MeshDraw3D, Overlay3D, Scene3D,
     ShadowCasters3D, SurfaceMaterial3D, View3D, Winding,
 };
 use fanalor_render::{read_rgba8, Filter, Layer, RenderTarget};
@@ -70,10 +72,16 @@ fn shot(
 /// A white grid a metre apart, every line major, reaching far past the
 /// picture.
 fn metre_grid() -> Overlay3D {
+    plane_grid(GridPlane3D::Ground)
+}
+
+/// [`metre_grid`] on `plane`.
+fn plane_grid(plane: GridPlane3D) -> Overlay3D {
     Overlay3D {
         grid: Some(Grid3D {
             spacing: 1.0,
             major_every: 1,
+            plane,
             center: Vec2::ZERO,
             extent: 100.0,
             color: [1.0; 4],
@@ -147,6 +155,71 @@ fn the_grid_s_lines_fall_where_its_spacing_says_and_hide_behind_a_cube() {
     }
     // Away from the cube, the line is still drawn.
     assert!(bright(hidden[(40 * SIZE + 40) as usize]));
+}
+
+/// From the front, 10 m out down −Z, orthographic, 4 m to each side and
+/// offset half a pixel as [`over_the_origin`] is: column `p` is at
+/// `p / 8 − 4` metres of x, row `p` at `4 − p / 8` of y.
+fn from_the_front() -> View3D {
+    View3D::orthographic(
+        Affine3A::from_translation(Vec3::new(-0.0625, 0.0625, 10.0)),
+        4.0,
+        1.0,
+        0.1,
+        20.0,
+    )
+}
+
+/// How many columns of `picture` have a bright pixel.
+fn lit_columns(picture: &[[u8; 4]]) -> usize {
+    (0..SIZE)
+        .filter(|&x| column(picture, x).any(bright))
+        .count()
+}
+
+#[test]
+fn the_front_plane_s_grid_fills_a_view_from_the_front_where_the_ground_s_is_one_line() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let ground = shot(
+        &mut gpu,
+        from_the_front(),
+        Lighting3D::DARK,
+        None,
+        metre_grid(),
+    );
+    // Edge-on, the ground is the one row y = 0 (row 32) at most.
+    let rows = (0..SIZE)
+        .filter(|&y| (0..SIZE).any(|x| bright(ground[(y * SIZE + x) as usize])))
+        .count();
+    assert!(rows <= 2, "the ground seen edge-on lights {rows} rows");
+
+    let front = shot(
+        &mut gpu,
+        from_the_front(),
+        Lighting3D::DARK,
+        None,
+        plane_grid(GridPlane3D::Front),
+    );
+    let lit = lit_columns(&front);
+    assert_eq!(lit, SIZE as usize, "every column crosses a y line");
+    // Its x lines: column 40 (x = 1 m) bright all the way down, column 44
+    // (x = 1.5 m) only where the eight y lines cross it.
+    let on = column(&front, 40).filter(|&p| bright(p)).count();
+    let between = column(&front, 44).filter(|&p| bright(p)).count();
+    assert!(on >= 60, "x = 1 m: {on} of {SIZE} rows bright");
+    assert!(between <= 12, "x = 1.5 m: {between} of {SIZE} rows bright");
+    // The axes in their colours: y = 0 (row 32) is X's red, x = 0
+    // (column 32) Y's green.
+    let x_axis = front[(32 * SIZE + 20) as usize];
+    let y_axis = front[(20 * SIZE + 32) as usize];
+    assert!(x_axis[0] > x_axis[1] + 60, "the X axis is red: {x_axis:?}");
+    assert!(
+        y_axis[1] > y_axis[0] + 60,
+        "the Y axis is green: {y_axis:?}"
+    );
 }
 
 #[test]

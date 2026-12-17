@@ -76,8 +76,9 @@ is what finds every camera in a large scene.
 discard_changes }`, `HierarchySearch { query }` (matches and the parents
 kept) and `AssetSearch { query }`; `Status` gains `prefab_trail`.
 
-**Not yet**: Unity's "in context" mode (the level drawn dimmed behind the
-prefab); searching by a component's field values. (A variant — a prefab of
+**Not yet**: ~~Unity's "in context" mode (the level drawn dimmed behind the
+prefab)~~ (built in 0.6 for 3D instances: *A model gets a variant, and a
+prefab is edited in its scene*, stage 182); searching by a component's field values. (A variant — a prefab of
 a prefab with overrides — is stage 126: opened here, its edits are its
 overrides on its base; see "An instance follows its file".)
 

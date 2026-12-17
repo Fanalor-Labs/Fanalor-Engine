@@ -217,7 +217,7 @@ hinges at the elbows and knees) on a y = 0 floor, headless:
    that follows the pelvis, so getting up starts where it lay).
 7. **Making, seeing and playing one** — Create ragdoll, the bones'
    inspector rows, the 3D view's shapes and links, the courtyard's stun —
-   are 177b's. Create ragdoll must write each bone's `rest` from the
+   are 177b's (built: *A ragdoll is made from its skin in the 3D view*). Create ragdoll must write each bone's `rest` from the
    model's authored local rotations: identity is right only for a
    skeleton authored unturned (the courtyard's), and wrong for most glTF
    and Mixamo rigs, whose joints carry a rest turn.

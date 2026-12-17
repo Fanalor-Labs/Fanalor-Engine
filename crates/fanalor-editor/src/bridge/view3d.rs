@@ -1,8 +1,9 @@
 //! The 3D view through the bridge: `view_camera_3d` shows it and places
-//! its camera, as a person would by flying there.
+//! its camera, as a person would by flying there; `view_click_3d` clicks
+//! on it, as a person would with the mouse.
 
 use fanalor_core::UiFrame;
-use fanalor_render::glam::Vec3;
+use fanalor_render::glam::{Vec2, Vec3};
 use serde_json::{json, Value};
 
 use crate::editor::Editor;
@@ -57,4 +58,22 @@ pub(super) fn answer(camera: &ViewportCamera3D) -> Value {
         "fly_speed": camera.fly_speed(),
         "projection": if camera.orthographic { "orthographic" } else { "perspective" },
     })
+}
+
+/// Queues a click at `at`, a share of the 3D view from its top left, for
+/// the view to take next frame as the mouse's: picked through the ID pass,
+/// selecting what is under it or clearing over nothing. Refused while the
+/// 3D view is not what the viewport shows, or `at` is off it.
+pub(super) fn click(editor: &mut Editor, at: [f32; 2]) -> Result<Value, String> {
+    if editor.views.dimension() != Dimension::D3 || editor.view.is_game() {
+        return Err("the 3D view is not up: view_camera_3d shows it".into());
+    }
+    let share = Vec2::from(at);
+    if !(share.is_finite() && (0.0..=1.0).contains(&share.x) && (0.0..=1.0).contains(&share.y)) {
+        return Err(format!(
+            "{at:?} is off the view: a share of it, each from 0 to 1"
+        ));
+    }
+    editor.tools3d.clicks.push(share);
+    Ok(json!({ "clicked": at }))
 }

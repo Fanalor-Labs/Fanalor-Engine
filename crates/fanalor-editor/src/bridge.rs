@@ -5,7 +5,9 @@
 //! history has watched and before any panel draws, every request that
 //! arrived is applied and answered: an edit only while editing, as one undo
 //! entry under an "AI: …" label, so a person's Ctrl+Z takes it back like
-//! their own; play, step and stop through the toolbar's own paths; a
+//! their own — but a component set while playing, which lands in the
+//! running game as an inspector edit does; play, step and stop through the
+//! toolbar's own paths; a
 //! screenshot from the viewport as this frame drew it; the 3D view's camera
 //! placed as a person would fly it.
 
@@ -15,9 +17,11 @@ mod drag3d;
 mod edits;
 mod game_view;
 mod instantiate;
+mod overrides;
 mod prefab_mode;
 mod read;
 mod search;
+mod snap3d;
 mod tiles;
 mod unsaved;
 mod view3d;
@@ -59,6 +63,12 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             // The documents a prefab is open over, the scene first; empty
             // outside prefab mode.
             "prefab_trail": editor.prefab_mode.trail().collect::<Vec<_>>(),
+            // In prefab mode, whether the document under the prefab is
+            // drawn around it: null in isolation, false while toggled off.
+            "prefab_context": editor.prefab_mode.context(),
+            // How many side worlds are open: a scene drawn around a prefab
+            // is one, and Back drops it.
+            "side_worlds": frame.side_worlds_open(),
             // Which view the viewport shows: "2D" or "3D".
             "view": editor.views.dimension().label(),
         })),
@@ -66,13 +76,25 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
         Command::Snap { .. } | Command::Console { .. } | Command::Settings { .. } => {
             comforts::apply(editor, frame, command)
         }
+        Command::ComponentSet {
+            entity,
+            component,
+            ron,
+        } if !editing => {
+            let answer = edits::set_in_play(editor, frame.world, entity, component, ron)?;
+            // A path set on the running game draws as it would in the
+            // editor: its handle is looked up now, as after an edit.
+            frame.resolve_scene_assets();
+            Ok(answer)
+        }
         Command::Spawn { .. }
         | Command::Drag { .. }
         | Command::Delete { .. }
         | Command::Reparent { .. }
         | Command::Rename { .. }
         | Command::ComponentSet { .. }
-        | Command::ComponentRemove { .. } => {
+        | Command::ComponentRemove { .. }
+        | Command::RagdollCreate { .. } => {
             if !editing {
                 return Err(
                     "the editor is playing: stop first, edits land in the authored scene".into(),
@@ -85,6 +107,14 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             // the placeholder and a text nothing, with no word why.
             frame.resolve_scene_assets();
             Ok(answer)
+        }
+        Command::Snap3D { .. } => {
+            if !editing {
+                return Err(
+                    "the editor is playing: stop first, edits land in the authored scene".into(),
+                );
+            }
+            snap3d::apply(editor, frame, command)
         }
         Command::Instantiate { .. } => {
             if !editing {
@@ -222,7 +252,17 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
         Command::PrefabOpen { .. }
         | Command::PrefabClose { .. }
         | Command::PrefabVariant { .. }
-        | Command::PrefabCreate { .. } => prefab_mode::apply(editor, frame, command),
+        | Command::PrefabCreate { .. }
+        | Command::PrefabOpenInContext { .. }
+        | Command::PrefabContext { .. } => prefab_mode::apply(editor, frame, command),
+        Command::PrefabApply { .. } | Command::PrefabRevert { .. } => {
+            if !editing {
+                return Err(
+                    "the editor is playing: stop first, edits land in the authored scene".into(),
+                );
+            }
+            overrides::apply(editor, frame, command)
+        }
         Command::HierarchySearch { .. } | Command::AssetSearch { .. } => {
             search::apply(editor, frame, command)
         }
@@ -259,6 +299,7 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             target,
             projection,
         } => view3d::camera(editor, frame, *position, *target, projection.as_deref()),
+        Command::ViewClick3D { at } => view3d::click(editor, *at),
         Command::GameView { show } => Ok(game_view::apply(editor, frame, *show)),
         Command::Thumbnails => {
             let stats = frame.thumbnail_stats();

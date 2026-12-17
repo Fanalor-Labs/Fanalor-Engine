@@ -119,6 +119,26 @@ impl OutlineCache {
     }
 }
 
+/// The edges of `shape` scaled by `scale` and placed at `at` (its
+/// translation and turn; the scale is the shape's), as the step would
+/// build it — uncached: for a shape no entity carries yet, such as a
+/// ragdoll's bone the editor draws before it falls (stage 177b). Empty
+/// for a shape that cannot be built.
+pub fn shape_edges(
+    shape: &ColliderShape3D,
+    at: &fanalor_scene::Transform3D,
+    meshes: &Meshes,
+) -> Vec<Edge3D> {
+    let Ok(built) = shape::build(shape, at.scale, meshes) else {
+        return Vec::new();
+    };
+    let pose = shape::pose(at, Vec3::ZERO);
+    local_edges(&*built.0)
+        .into_iter()
+        .map(|(a, b)| (pose * a, pose * b))
+        .collect()
+}
+
 /// The edges of `shape` in its own frame. A mesh's edge shared by two
 /// triangles is drawn once.
 fn local_edges(shape: &dyn Shape) -> Vec<Edge3D> {
@@ -208,5 +228,40 @@ mod tests {
         cache.sweep();
         cache.sweep();
         assert!(cache.is_empty(), "nothing asked since: forgotten");
+    }
+
+    #[test]
+    fn a_shape_no_entity_carries_draws_its_edges_where_it_is_placed() {
+        let meshes = Meshes::new();
+        let capsule = ColliderShape3D::Capsule {
+            half_height: 0.5,
+            radius: 0.1,
+        };
+        // Laid along X by a quarter turn about Z, three metres up.
+        let at = Transform3D {
+            translation: Vec3::new(0.0, 3.0, 0.0),
+            rotation: Quat::from_rotation_z(std::f32::consts::FRAC_PI_2),
+            scale: Vec3::ONE,
+        };
+
+        let edges = shape_edges(&capsule, &at, &meshes);
+
+        assert!(!edges.is_empty());
+        let points = edges.iter().flat_map(|&(a, b)| [a, b]);
+        let (low, high) = points.fold((Vec3::MAX, Vec3::MIN), |(l, h), p| (l.min(p), h.max(p)));
+        assert!(
+            (high.x - 0.5).abs() < 1e-3 && (low.x + 0.5).abs() < 1e-3,
+            "{low} {high}"
+        );
+        assert!(
+            (high.y - 3.1).abs() < 1e-3 && (low.y - 2.9).abs() < 1e-3,
+            "{low} {high}"
+        );
+        // A mesh the meshes do not hold draws nothing.
+        let missing = ColliderShape3D::Mesh {
+            mesh: fanalor_assets::MeshPath::parse("models/nowhere.glb").expect("a path"),
+            convex: true,
+        };
+        assert!(shape_edges(&missing, &at, &meshes).is_empty());
     }
 }

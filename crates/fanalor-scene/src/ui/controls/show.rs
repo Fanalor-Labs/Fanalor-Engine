@@ -3,12 +3,12 @@
 use fanalor_assets::Fonts;
 use fanalor_ecs::{Entity, World};
 
+use super::roots::Frame;
 use super::UiControls;
 use crate::hierarchy;
 use crate::sprite::Sprite2D;
 use crate::text::Text;
 use crate::ui::button::{State, UiButton};
-use crate::ui::layout::UiLayout;
 use crate::ui::slider::{UiSlider, UiSliderPart};
 use crate::ui::text_field::view;
 use crate::ui::toggle::UiToggle;
@@ -17,14 +17,14 @@ use crate::ui::{UiDropdown, UiRect};
 impl UiControls {
     /// What every control shows after this frame: buttons' faces, sliders'
     /// parts, fields' text, dropdowns' choices.
-    pub(super) fn show(&mut self, world: &mut World, layout: &UiLayout, fonts: Option<&Fonts>) {
+    pub(super) fn show(&mut self, world: &mut World, frame: &Frame<'_>, fonts: Option<&Fonts>) {
         let buttons: Vec<(Entity, UiButton)> =
             world.query::<UiButton>().map(|(e, b)| (e, *b)).collect();
         self.faced.clear();
         for (entity, button) in buttons {
-            let state = if self.pressed == Some(entity) {
+            let state = if self.held(entity) {
                 State::Pressed
-            } else if self.hovered == Some(entity)
+            } else if self.hovered(entity)
                 || self.focused == Some(entity)
                 || self.open_list == Some(entity)
             {
@@ -69,6 +69,7 @@ impl UiControls {
             }
         }
 
-        view::refresh(world, layout, fonts, self.editing(world));
+        let editing = self.editing(world);
+        view::refresh(world, &|entity| frame.rect(entity), fonts, editing);
     }
 }

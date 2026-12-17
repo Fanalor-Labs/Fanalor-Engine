@@ -45,7 +45,7 @@ pub(crate) fn new_scene(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     editor.stop_play(frame);
     // Every caller leaves prefab mode first; one that did not loses the
     // scenes set aside, and is told.
-    editor.prefab_mode.abandon();
+    editor.prefab_mode.abandon(frame);
     // Identity, not appearance, decides what belongs to the scene — the
     // rule `save` uses — so what is left is exactly what was never saved.
     let all: Vec<Entity> = frame.world.query::<SceneId>().map(|(e, _)| e).collect();
@@ -89,7 +89,7 @@ pub(crate) fn open(
         .map_err(|e| format!("could not open {}: {e}", path.as_str()))?;
     // As for a new scene: the world the scenes set aside belong under is
     // going.
-    editor.prefab_mode.abandon();
+    editor.prefab_mode.abandon(frame);
     for entity in previous {
         frame.world.despawn(entity);
     }

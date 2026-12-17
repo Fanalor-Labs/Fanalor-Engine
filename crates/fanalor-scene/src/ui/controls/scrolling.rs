@@ -7,8 +7,9 @@ use crate::hierarchy;
 use crate::ui::{UiLayout, UiScroll};
 
 /// The wheel scrolls the innermost scroll under the pointer — the nearest
-/// scroll above the element there, or one whose own rect holds it.
-pub(super) fn wheel(world: &mut World, layout: &UiLayout, at: Vec2, lines: Vec2) {
+/// scroll above the element there, or one whose own rect holds it; whether
+/// there was one.
+pub(super) fn wheel(world: &mut World, layout: &UiLayout, at: Vec2, lines: Vec2) -> bool {
     let hit = crate::ui::element_at(world, layout, at);
     let from_hit = hit.and_then(|e| {
         std::iter::once(e)
@@ -22,8 +23,12 @@ pub(super) fn wheel(world: &mut World, layout: &UiLayout, at: Vec2, lines: Vec2)
             .max_by_key(|(e, _)| layout.depth(*e))
             .map(|(e, _)| e)
     });
-    if let Some(scroll) = scroll.and_then(|e| world.get_mut::<UiScroll>(e)) {
-        scroll.wheel(lines);
+    match scroll.and_then(|e| world.get_mut::<UiScroll>(e)) {
+        Some(scroll) => {
+            scroll.wheel(lines);
+            true
+        }
+        None => false,
     }
 }
 

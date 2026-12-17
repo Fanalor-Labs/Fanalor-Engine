@@ -34,13 +34,13 @@ pub mod toggle;
 pub mod tooltip;
 
 pub use button::{ButtonFrames, UiButton};
-pub use controls::{Navigation, Pointer, UiControls, UiInput};
+pub use controls::{Navigation, PanelInput, Pointer, UiControls, UiInput};
 pub use dropdown::UiDropdown;
 pub use edges::Edges;
 pub use follow::UiFollow;
 pub use hidden::UiHidden;
 pub use layout::UiLayout;
-pub use panel3d::{PanelPicture, UiPanel3D};
+pub use panel3d::{PanelHit, PanelPicture, UiPanel3D};
 pub use rect::{Rect, UiRect};
 pub use root::UiRoot;
 pub use scaling::UiScaling;

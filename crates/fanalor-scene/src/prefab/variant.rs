@@ -18,11 +18,13 @@ use super::{spawn, Placement, Prefabs};
 use crate::format::{ComponentRegistry, SceneError};
 
 /// What a variant of `base` is called before a number makes it free: the
-/// base's file name without its suffix, then ` Variant` — Unity's name.
+/// base's file name without its suffix, then ` Variant` — Unity's name. A
+/// model's is its file's (`crate.glb` → `crate Variant`): the variant is
+/// a `.prefab.ron` beside it, never a second glTF.
 pub fn variant_name(base: &AssetPath) -> String {
     let file = base.as_str().rsplit('/').next().unwrap_or(base.as_str());
     let lower = file.to_ascii_lowercase();
-    let stem = [".prefab.ron", ".ron"]
+    let stem = [".prefab.ron", ".ron", ".glb", ".gltf"]
         .iter()
         .find(|suffix| lower.ends_with(*suffix))
         .map_or(file, |suffix| &file[..file.len() - suffix.len()]);

@@ -197,8 +197,9 @@ overrides, revert — runs on it unchanged.
   unloaded — its mesh missing, the paths forgotten — and read again
   when named).
 - **Not yet**: loading a model on the load pool (above); ~~a drop onto a
-  surface~~ (built: 146's drop places a model as an instance); a variant of a model, or Apply into one (a `.ron`
-  prefab holding a model instance works, as any nested instance);
+  surface~~ (built: 146's drop places a model as an instance); ~~a variant of a model~~ (built: stage 182, *A model gets a variant,
+  and a prefab is edited in its scene*; Apply from its instances writes
+  the variant), Apply into the glTF itself (never: it is its exporter's);
   replacing an unnamed material (by name only); per-node import options
   (Godot's) and a choice of the file's scenes (the default scene's roots,
   as 143 reads them); a glTF light's infinite range (5 m) and a camera's

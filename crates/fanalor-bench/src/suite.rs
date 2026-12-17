@@ -20,6 +20,8 @@ mod interest;
 mod keyframes;
 mod lag;
 mod lights3d;
+mod mesh_ray;
+mod panel_pointer;
 mod physics;
 mod physics3d;
 mod pick3d;
@@ -108,7 +110,9 @@ pub fn all() -> Vec<Bench> {
     benches.extend(physics::benches());
     benches.extend(physics3d::benches());
     benches.extend(pick3d::benches());
+    benches.extend(mesh_ray::benches());
     benches.extend(ui::benches());
+    benches.extend(panel_pointer::benches());
     benches.extend(text::benches());
     benches.extend(scene::benches());
     benches.extend(prefab::benches());

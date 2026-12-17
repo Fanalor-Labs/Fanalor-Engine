@@ -1,4 +1,5 @@
-//! A glTF model's tile: the model drawn whole, and Instantiate.
+//! A glTF model's tile: the model drawn whole, Instantiate, and a variant
+//! to add components to.
 
 use fanalor_assets::browse::Entry;
 use fanalor_core::egui::{self, Ui};
@@ -14,7 +15,10 @@ use crate::editor::Editor;
 /// Double-clicked, or Instantiate in its menu, it is placed at the world
 /// origin as a prefab instance of the file, one undo entry; dragged into
 /// the 3D view, it lands on the surface under the pointer
-/// (`view3d/drop.rs`).
+/// (`view3d/drop.rs`). "Create variant" writes `<name> Variant.prefab.ron`
+/// beside it: a prefab whose root is the model's instance, following its
+/// re-imports, where colliders, `Pickable`, a ragdoll or IK are added in
+/// prefab mode — the model itself is its exporter's.
 pub(super) fn tile(
     editor: &mut Editor,
     ui: &mut Ui,
@@ -35,6 +39,19 @@ pub(super) fn tile(
             .clicked()
         {
             instantiate(editor, frame, entry);
+            ui.close();
+        }
+        if ui
+            .button("Create variant")
+            .on_hover_text(
+                "a prefab beside it whose root is the model: add components there, \
+                 and it follows every re-import",
+            )
+            .clicked()
+        {
+            if let Err(e) = crate::prefab::create_variant(editor, frame, &entry.path) {
+                log::error!("{e}");
+            }
             ui.close();
         }
     });

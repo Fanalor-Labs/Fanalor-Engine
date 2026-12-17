@@ -12,12 +12,14 @@
 //! [`Pickable`]: fanalor_scene::Pickable
 
 mod event;
+mod panels;
 mod pointers;
 mod sample;
 #[cfg(test)]
 mod tests;
 
 pub use event::{PointerEvent3D, PointerEventKind, PointerId};
+pub(crate) use panels::{panel_layouts, PanelPointers};
 pub use pointers::Pointer3D;
 pub(crate) use sample::Sample;
 
@@ -35,10 +37,35 @@ impl App {
     /// open list a click off closes, a typed-in field a click off ends,
     /// take that click, which is no world's (`app/update.rs` orders it).
     /// None while the simulation is off.
+    ///
+    /// Then each pointer meets the UI panels standing in the world: one
+    /// whose ray meets a panel before the solid it would hit is that
+    /// panel's pointer for its controls' update, and none of the world's
+    /// where the panel stops it (`pointer3d/panels.rs`, stage 179b).
     pub(super) fn sample_pointers_3d(&mut self) {
         self.pointer_samples_3d.clear();
-        if self.simulation.is_running() {
-            self.pointer_samples_3d = self.pointer_samples();
+        if self.simulation.reset_pending() {
+            self.panel_pointers.reset();
+        }
+        // Controls that do not run hold nothing: a press from before a
+        // pause is not carried into the frame they run again.
+        if !self.simulation.is_running() || self.ui_controls_run() != Run::Yes {
+            self.panel_pointers.reset();
+        }
+        if !self.simulation.is_running() {
+            return;
+        }
+        self.pointer_samples_3d = self.pointer_samples();
+        if self.ui_controls_run() == Run::Yes {
+            let reach = panels::Reach {
+                world: &self.world,
+                physics: &self.physics_world_3d,
+                pointer_3d: &self.pointer_3d,
+                controls: &self.ui_controls,
+                input: &self.input,
+            };
+            self.panel_pointers
+                .reach(reach, &mut self.pointer_samples_3d);
         }
     }
 
@@ -122,7 +149,7 @@ impl App {
                     // A finger on a control is the UI's, and none of
                     // these; one on a panel is the world's no more than
                     // the mouse there.
-                    hud: blocks(at),
+                    ui: blocks(at),
                     pressed: edge(finger.began),
                     released: edge(finger.ended),
                     lifted: finger.ended,
@@ -134,7 +161,7 @@ impl App {
             samples.push(Sample {
                 pointer: crate::PointerId::Mouse,
                 ray: lenses.ray(at),
-                hud: blocks(at),
+                ui: blocks(at),
                 pressed: input.mouse_buttons_pressed(),
                 released: input.mouse_buttons_released(),
                 // The frame the focus goes the mouse is taken away: what

@@ -58,7 +58,10 @@ pub enum Command {
         /// The new name.
         name: String,
     },
-    /// Sets `component` on `entity` from RON.
+    /// Sets `component` on `entity` from RON. While the editor plays, it
+    /// is set on the running game, outside the undo history — as the
+    /// inspector edits a playing world — and Stop puts the authored scene
+    /// back.
     ComponentSet {
         /// The entity to change.
         entity: String,
@@ -73,6 +76,14 @@ pub enum Command {
         entity: String,
         /// The registered component name.
         component: String,
+    },
+    /// Create ragdoll on `entity` — a `Skin3D`, or a model's root with
+    /// one under it — as the inspector's button does: a `Ragdoll3D` whose
+    /// bones are sized from the skeleton as authored (stage 177b). One
+    /// undo entry; refused while playing.
+    RagdollCreate {
+        /// The skin or the model's root.
+        entity: String,
     },
     /// Places an instance of the prefab or glTF model at `path`, linked to
     /// its file as the asset browser's drop places one — its root at `at`,
@@ -182,6 +193,18 @@ pub enum Command {
         #[serde(default)]
         projection: Option<String>,
     },
+    /// A click on the 3D view at `at` — a share of the view from its top
+    /// left, `[0.5, 0.5]` its middle — taken next frame as the mouse's is:
+    /// what the ID pass finds under it selected, or the selection cleared
+    /// over nothing. Answered as asked; `status` shows the selection once
+    /// the pick lands, a frame or two later. Refused unless the 3D view is
+    /// up.
+    #[serde(rename = "view_click_3d")]
+    ViewClick3D {
+        /// Where, as a share of the view's width and height from its top
+        /// left.
+        at: [f32; 2],
+    },
     /// The grid and snapping: sets what is given, answers all of it.
     Snap {
         /// Whether snapping is on.
@@ -196,6 +219,34 @@ pub enum Command {
         /// The increment a scale snaps to; ignored unless positive.
         #[serde(default)]
         scale: Option<f32>,
+        /// Whether a 3D surface snap turns what it places up along the
+        /// surface's normal (the snap menu's **Align to normal**).
+        #[serde(default)]
+        align: Option<bool>,
+    },
+    /// A 3D snap to what is drawn (stage 180), as the 3D view's keys do
+    /// it, one undo entry: `floor` drops `entity` — the selection when
+    /// none — straight down until it touches a mesh (End); `surface` sets
+    /// `entity` on the mesh under `to` seen from the 3D view's camera, as
+    /// a Ctrl+Shift drag of the move gizmo's centre to there does;
+    /// `vertex` moves it so its vertex nearest `from` on the view lands on
+    /// another mesh's vertex nearest `to` (a drag with V held), each
+    /// within 12 points of a 1280 × 720 view.
+    #[serde(rename = "snap_3d")]
+    Snap3D {
+        /// `floor`, `surface` or `vertex`.
+        mode: String,
+        /// The entity to snap; for `floor`, none drops the selection.
+        #[serde(default)]
+        entity: Option<String>,
+        /// Where a `vertex` drag starts, `[x, y, z]` metres: near the
+        /// vertex it holds, as the view sees it.
+        #[serde(default)]
+        from: Option<[f32; 3]>,
+        /// Where a `surface` or `vertex` drag ends, `[x, y, z]` metres:
+        /// the point the pointer is over.
+        #[serde(default)]
+        to: Option<[f32; 3]>,
     },
     /// What a gizmo drag of `entity` with `tool` — `move`, `rotate` or
     /// `scale` — from `from` to `to`, world units, does: snapped as the
@@ -388,10 +439,48 @@ pub enum Command {
     /// root is an instance of it, following every edit to it but for what
     /// the variant is edited to override — as the asset browser's "Create
     /// variant" does, and answers the new file's path
-    /// (`<name> Variant.prefab.ron`, numbered when taken).
+    /// (`<name> Variant.prefab.ron`, numbered when taken). A glTF model's
+    /// path makes a model's variant (`crate.glb` → `crate Variant.prefab.ron`):
+    /// the model's instance as its root, where components are added.
     PrefabVariant {
-        /// The base prefab's asset path.
+        /// The base prefab's or model's asset path.
         path: String,
+    },
+    /// Opens the prefab the instance `entity` is part of in context, as the
+    /// inspector's "Open in context" does: `prefab_open`, and the document
+    /// it was opened from drawn around it at half strength in the 3D view,
+    /// where the instance stood — seen, never picked or saved. Refused for
+    /// an instance that is not 3D, or of a model.
+    PrefabOpenInContext {
+        /// An entity of a 3D instance, by id or path.
+        entity: String,
+    },
+    /// Shows (`true`) or hides (`false`) the document drawn around a
+    /// prefab opened in context — the prefab bar's toggle back to isolation
+    /// and in again. Refused for a prefab opened on its own.
+    PrefabContext {
+        /// The document around the prefab drawn, or not.
+        shown: bool,
+    },
+    /// Writes the instance `entity` is part of over its prefab, as the
+    /// inspector's "Apply to prefab" does — one undo entry; every instance
+    /// follows — and answers the file written. Refused for a model's
+    /// instance: a glTF is its exporter's (a variant of it takes Apply).
+    PrefabApply {
+        /// An entity of the instance, by id or path.
+        entity: String,
+    },
+    /// Takes `entity`'s override of `component` back to its prefab's, as
+    /// the inspector's "Revert" does, or with no `component` the whole
+    /// instance `entity` is the root of ("Revert instance") — one undo
+    /// entry. Answers what `entity` still overrides.
+    PrefabRevert {
+        /// An entity of an instance, by id or path.
+        entity: String,
+        /// The registered component to revert; every override of the
+        /// instance when none.
+        #[serde(default)]
+        component: Option<String>,
     },
     /// Writes `entity` and everything under it to the asset browser's
     /// folder as a prefab and makes it an instance of the file, as "Create
@@ -451,7 +540,9 @@ impl Command {
             Self::Rename { .. } => "AI: rename",
             Self::ComponentSet { .. } => "AI: set component",
             Self::ComponentRemove { .. } => "AI: remove component",
+            Self::RagdollCreate { .. } => "AI: create ragdoll",
             Self::Drag { .. } => "AI: drag",
+            Self::Snap3D { .. } => "AI: snap",
             Self::Instantiate { .. } => "AI: instantiate",
             Self::TilePaint { .. } => "AI: paint tiles",
             _ => "AI",

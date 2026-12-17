@@ -46,6 +46,7 @@ pub mod line2d;
 pub mod locale;
 pub mod material;
 pub mod mesh_instance3d;
+pub mod mesh_ray;
 pub mod model;
 pub mod name;
 pub mod one_way;

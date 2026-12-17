@@ -151,3 +151,103 @@ fn the_game_view_is_game_view_on_the_wire_and_show_optional() {
             .expect("reads");
     assert_eq!(shown.command, Command::GameView { show: Some(true) });
 }
+
+#[test]
+fn create_ragdoll_is_ragdoll_create_on_the_wire_and_its_own_undo_entry() {
+    let request: Request =
+        serde_json::from_str(r#"{"id":6,"command":{"op":"ragdoll_create","entity":"Character"}}"#)
+            .expect("reads");
+    assert_eq!(
+        request.command,
+        Command::RagdollCreate {
+            entity: "Character".to_owned()
+        }
+    );
+    assert_eq!(request.command.label(), "AI: create ragdoll");
+}
+
+#[test]
+fn a_3d_snap_is_snap_3d_on_the_wire_and_snap_reads_without_align() {
+    let request = Request {
+        id: 8,
+        command: Command::Snap3D {
+            mode: "vertex".into(),
+            entity: Some("Cube".into()),
+            from: Some([0.5, 1.0, 0.5]),
+            to: Some([2.5, 0.0, -0.5]),
+        },
+    };
+    let line = serde_json::to_string(&request).expect("writes");
+    assert!(line.contains("\"op\":\"snap_3d\""), "{line}");
+    assert_eq!(
+        serde_json::from_str::<Request>(&line).expect("reads"),
+        request
+    );
+    let floor: Request =
+        serde_json::from_str(r#"{"id":9,"command":{"op":"snap_3d","mode":"floor"}}"#)
+            .expect("a floor snap of the selection reads");
+    assert_eq!(
+        floor.command,
+        Command::Snap3D {
+            mode: "floor".into(),
+            entity: None,
+            from: None,
+            to: None,
+        }
+    );
+    // A client from before `align` still reads.
+    let snap: Request =
+        serde_json::from_str(r#"{"id":10,"command":{"op":"snap","enabled":true}}"#).expect("reads");
+    assert_eq!(
+        snap.command,
+        Command::Snap {
+            enabled: Some(true),
+            step: None,
+            angle: None,
+            scale: None,
+            align: None,
+        }
+    );
+}
+
+#[test]
+fn the_3d_prefab_commands_are_named_on_the_wire_as_their_tools_are() {
+    let wire = [
+        (
+            r#"{"id":1,"command":{"op":"view_click_3d","at":[0.25,0.5]}}"#,
+            Command::ViewClick3D { at: [0.25, 0.5] },
+        ),
+        (
+            r#"{"id":1,"command":{"op":"prefab_open_in_context","entity":"Crate"}}"#,
+            Command::PrefabOpenInContext {
+                entity: "Crate".into(),
+            },
+        ),
+        (
+            r#"{"id":1,"command":{"op":"prefab_context","shown":false}}"#,
+            Command::PrefabContext { shown: false },
+        ),
+        (
+            r#"{"id":1,"command":{"op":"prefab_apply","entity":"Crate"}}"#,
+            Command::PrefabApply {
+                entity: "Crate".into(),
+            },
+        ),
+        (
+            r#"{"id":1,"command":{"op":"prefab_revert","entity":"Crate/Box"}}"#,
+            Command::PrefabRevert {
+                entity: "Crate/Box".into(),
+                component: None,
+            },
+        ),
+    ];
+    for (line, command) in wire {
+        let read: Request = serde_json::from_str(line).expect("reads");
+        assert_eq!(read.command, command, "{line}");
+        let written = serde_json::to_string(&read).expect("writes");
+        assert_eq!(
+            serde_json::from_str::<Request>(&written).expect("reads"),
+            read
+        );
+    }
+}
