@@ -205,7 +205,9 @@ shown — a click on it selects nothing, it has no gizmo, and saving
 writes the prefab alone. **In context** in prefab mode's bar turns it
 off and on; **◀ Back** returns to the scene, as it was. The scene drawn
 is a copy taken when the prefab opened, lit by the prefab's lights (or
-the preview sun) and seen through the prefab's look.
+the preview sun) and seen through the prefab's look. Asked while the
+game plays, play stops first: the prefab opens where the instance was
+placed, not where play moved it.
 
 ## Import settings
 

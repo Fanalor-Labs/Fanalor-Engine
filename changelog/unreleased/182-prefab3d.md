@@ -11,13 +11,16 @@
   instance's inspector opens its prefab with the scene drawn around it at
   half strength, where the instance stood — a side world (stage 181),
   never picked, outlined, given a gizmo or saved into the prefab — the 3D
-  view's camera carried so the scene is seen as it was; **In context** in
-  prefab mode's bar turns it off and on; Back drops it.
+  view's camera carried so the scene is seen as it was, a prefab saved
+  turned or scaled included; opened while playing, play stops first;
+  **In context** in prefab mode's bar turns it off and on; Back drops it.
 - **`fanalor-bridge`: `PrefabOpenInContext`, `PrefabContext`,
   `PrefabApply`, `PrefabRevert` and `ViewClick3D`** (`prefab_open_in_context`,
   `prefab_context`, `prefab_apply`, `prefab_revert`, `view_click_3d` on
-  the wire); `status` answers `prefab_context`. The MCP's `prefab_variant`
-  takes a glTF model.
+  the wire); `status` answers `prefab_context` and `side_worlds`. The
+  MCP's `prefab_variant` takes a glTF model.
+- **`fanalor-core`: `UiFrame::side_worlds_open`**, how many side worlds
+  are open.
 
 ### Changed
 - **Breaking, `fanalor-bridge`: `Command` has five more variants** (stage

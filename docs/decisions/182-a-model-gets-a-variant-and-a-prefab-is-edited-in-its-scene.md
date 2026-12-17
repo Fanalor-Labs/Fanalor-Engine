@@ -42,18 +42,30 @@ in-context mode, drawn through stage 181's side world.
   prefab mode does, and the document it set aside — a `SceneFile` already,
   d132's snapshot — is spawned into a side world (181,
   `SideWorldSource::Loaded`) **without the instance's records**: the
-  prefab is drawn in their place. The side world stands at the **inverse**
-  of the instance root's world placement (`Anchor`), the prefab staying
-  at the origin where its root is saved: so the instance's place is the
-  prefab's, and Save writes the prefab's root as authored — moving the
-  prefab to the instance instead would have written the instance's
-  placement into the file. (181's decision called the merged placement
-  "the instance's world placement"; it is that placement's inverse.) The
-  3D view merges it each frame at half strength (`STRENGTH`, the linear
-  half 181 defines); its camera is the scene's carried by the same
-  placement (`Anchor::camera`: eye and target, through `look_at`), so the
-  scene is seen as it was — a move and a turn about Y exactly; a roll,
-  which the view's camera has none of, is dropped. A side world is
+  prefab is drawn in their place. The side world stands at
+  **`M_p · W⁻¹`** (`Anchor::placement`): `W` the instance root's world
+  matrix, `M_p` the root prefab mode spawned — the record the instance's
+  root names (`PrefabPart::record`), which keeps the turn and scale the
+  root was saved with, its move zeroed (`prefab::placement::at_origin`).
+  So the instance's root lands exactly on the prefab's, and Save writes
+  the prefab's root as authored — moving the prefab to the instance
+  instead would have written the instance's placement into the file. The
+  prefab is opened first and the side world after it, so `M_p` is the
+  root as opened; one not found (a file changed since) is taken at the
+  identity, and said. (181's decision called the merged placement "the
+  instance's world placement"; it is that placement's inverse, times the
+  root's own.) The 3D view merges it each frame at half strength
+  (`STRENGTH`, the linear half 181 defines); its camera is the scene's
+  carried by the same placement (`InContext::camera`: eye and target,
+  through `look_at`), so the scene is seen as it was — a move and a turn
+  about Y exactly; a roll, which the view's camera has none of, is
+  dropped; a distance a scale carries past the view's range is clamped,
+  and logged. The 3D view is shown for the level and not remembered as
+  the prefab's view. **While playing**, Open in context stops play first,
+  as Open does, and finds the instance again by its `SceneId` in the
+  scene play restored, so it stands where it was edited, not where play
+  moved it; a refusal (no instance, a model's, not 3D) is decided on the
+  world as it is and stops nothing. A side world is
   never the app's: nothing of it is picked (181 draws it as `PICK_NONE`),
   outlined, boxed by the marquee, given a gizmo or an icon, ticked, saved
   into the prefab or touched by an undo — by construction, as each of
@@ -63,7 +75,8 @@ in-context mode, drawn through stage 181's side world.
   file, as in isolation; nested levels each keep their own (`Parked`
   holds the level's context, shown again when Back returns to it), and a
   scene replaced while prefab mode was open drops every one
-  (`PrefabMode::abandon`). Refused for an instance with no `Transform3D`
+  (`PrefabMode::abandon`). The bridge's `status` counts the open side
+  worlds (`side_worlds`, `UiFrame::side_worlds_open`). Refused for an instance with no `Transform3D`
   (merging into a 2D view is 181's Not yet), one scaled flat (no
   inverse), and a model's own instance (a model is not opened; its
   variant is).
@@ -76,7 +89,8 @@ in-context mode, drawn through stage 181's side world.
   `prefab_open_in_context { entity }`, `prefab_context { shown }`,
   `prefab_apply { entity }` and `prefab_revert { entity, component? }`
   (the inspector's buttons, one undo entry each; `instance::apply` and
-  `revert` now answer their error as well as logging it), and
+  `revert` now answer their error as well as logging it, a refusal before
+  anything is touched too), and
   `view_click_3d { at }` — a click at a share of the 3D view, taken next
   frame as the mouse's. `status` gains `prefab_context` (`null` in
   isolation). A separate `prefab_open_in_context` rather than a flag on
@@ -105,8 +119,16 @@ in-context mode, drawn through stage 181's side world.
   the instance's −Z on the prefab's −Z; the scene drawn around it holds
   the post alone (3 records, the instance's 2 left out); the carried
   camera's frame is the anchor times the parked one's within 1e-5, its
-  distance kept; a non-instance, a flat one and a 2D one refused.
-  Mutation: the placement not inverted fails the first.
+  distance kept; a non-instance, a flat one and a 2D one refused. A
+  prefab saved turned a quarter about Y and scaled twice: its instance's
+  root lands on that root, `placement · W = M_p` within 1e-5, the
+  placement a move alone; so under a parent turned about X and Z and
+  scaled (1.5, 0.5, 3), the lid too; a root the prefab does not hold
+  taken at the identity. A context opened in a headless run drops its
+  side world when closed; `abandon` over a stack holding one in context,
+  and one in context on top, drops both (`drop_side_world` answers
+  false for each after). Mutations: the placement not inverted fails
+  the first; `W⁻¹` without `M_p` fails the turned and the tilted ones.
 - `crates/fanalor-editor/tests/prefab_mode3d.rs` (Xvfb, lavapipe, in
   CI): a yard of an unlit wall `[0.8, 0.6, 0.4]` and an instance of an
   unlit pillar prefab at (1.5, 0.5, 0), seen through no tone curve. In
@@ -131,7 +153,21 @@ in-context mode, drawn through stage 181's side world.
   it with its box at 0.25 writes the variant and a second instance's
   box is at (0, 0.25, 0), the `.glb` as exported; Apply on the model's
   own instance refused; a `Transform3D` override on the second instance's
-  box reverted: 0 overrides, back at 0.25.
+  box reverted: 0 overrides, back at 0.25. `status`'s `side_worlds` is
+  one more in context and as before after Back.
+- `prefab_mode3d/turned.rs` (Xvfb, the same binary): a post saved turned
+  a quarter about Y and scaled (2, 1, ½), with a dynamic body, placed at
+  (2, 0.5, 1) — its root's turn and scale kept. Played until it falls,
+  then opened in context: play is `Editing`, the camera carried to
+  (−2, 2.5, 8) looking at (−2, 0, −1) within 1e-4 (a move alone), and
+  the post seen as the scene saw it — its middle from the view's
+  centre, its width and its height in view heights within 0.005
+  (0.0015 measured; the prefab bar's row changes the view's pixels, not
+  its field). The pillar opened over it in isolation: `prefab_context`
+  null, `side_worlds` still one more; Back to the post: in context
+  again, the carried camera back; Back to the yard: as many side worlds
+  as before. Mutations: `W⁻¹` alone, the camera turned (−4, 2.5, −4);
+  the instance taken from the playing world, the camera 0.14 m high.
 - `fanalor-bridge` `protocol/tests.rs`: the five commands' names on the
   wire, read and written back.
 
@@ -141,7 +177,8 @@ in-context mode, drawn through stage 181's side world.
   beyond the name: 126's variant and 144's model-as-prefab already
   composed. The stage is UI, the bridge and in context.
 - *"placed at the instance's world placement"*: the scene is placed at
-  its inverse, the prefab at the origin (above).
+  its inverse times the prefab root's own turn and scale, the prefab at
+  the origin (above).
 - *"a known scene entity's pixel is half its colour"* holds through no
   tone curve, and the view's curve is the prefab's, so the test's prefab
   carries a camera with `tonemap: None`, as 181's test set it on the
