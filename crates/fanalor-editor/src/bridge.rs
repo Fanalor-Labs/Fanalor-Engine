@@ -18,6 +18,7 @@ mod instantiate;
 mod prefab_mode;
 mod read;
 mod search;
+mod snap3d;
 mod tiles;
 mod unsaved;
 mod view3d;
@@ -85,6 +86,14 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             // the placeholder and a text nothing, with no word why.
             frame.resolve_scene_assets();
             Ok(answer)
+        }
+        Command::Snap3D { .. } => {
+            if !editing {
+                return Err(
+                    "the editor is playing: stop first, edits land in the authored scene".into(),
+                );
+            }
+            snap3d::apply(editor, frame, command)
         }
         Command::Instantiate { .. } => {
             if !editing {

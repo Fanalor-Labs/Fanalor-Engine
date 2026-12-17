@@ -389,13 +389,16 @@ jobs:
       # gizmo's drag and the camera inset (tests/view3d.rs, gizmo3d.rs), and
       # the 0.5 dogfood script — a glTF model placed, moved, played over and
       # undone, a 3D entity holding it cut into a prefab and instanced back
-      # (tests/place3d.rs, stage 162).
+      # (tests/place3d.rs, stage 162); snapping to what is drawn — the
+      # floor, a surface, a vertex — and the front view's grid (tests/
+      # snap3d.rs, stage 180).
       - name: The 3D view through the bridge
         if: runner.os == 'Linux'
         run: |
           xvfb-run -a cargo test -p fanalor-editor --test view3d -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test gizmo3d -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test place3d -- --ignored
+          xvfb-run -a cargo test -p fanalor-editor --test snap3d -- --ignored
 
       # A game made from the template builds natively, lints clean, is as
       # rustfmt writes it, and its library loads and plays as the editor

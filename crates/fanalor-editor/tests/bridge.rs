@@ -80,6 +80,7 @@ fn grid_snapping_the_console_and_project_settings_through_the_bridge() {
             step: Some(0.5),
             angle: Some(15.0),
             scale: None,
+            align: None,
         },
     );
     assert_eq!(snap["enabled"], true);
@@ -124,6 +125,7 @@ fn grid_snapping_the_console_and_project_settings_through_the_bridge() {
             step: None,
             angle: None,
             scale: None,
+            align: None,
         },
     );
     let loose = call(

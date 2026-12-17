@@ -23,6 +23,16 @@ pub enum Change3D {
     Turn(Quat),
     /// Stretched by these factors along the gizmo's axes, about the origin.
     Stretch(Vec3),
+    /// Turned by `turn` about `pivot`, then moved so `pivot` lands on
+    /// `to`: a surface snap's placement ([`crate::snap3d::surface`]).
+    Place {
+        /// The point turned about, which lands on `to`.
+        pivot: Vec3,
+        /// The turn.
+        turn: Quat,
+        /// Where `pivot` goes.
+        to: Vec3,
+    },
 }
 
 impl Change3D {
@@ -37,6 +47,11 @@ impl Change3D {
             },
             Self::Turn(turn) => Transform3D {
                 translation: origin + turn * (from.translation - origin),
+                rotation: (turn * from.rotation).normalize(),
+                ..*from
+            },
+            Self::Place { pivot, turn, to } => Transform3D {
+                translation: to + turn * (from.translation - pivot),
                 rotation: (turn * from.rotation).normalize(),
                 ..*from
             },
@@ -60,8 +75,8 @@ impl Change3D {
     /// were `world` and `local` when the drag began, under `parent`
     /// (every ancestor's matrix), takes: a move adds the delta in the
     /// parent's space to the translation and leaves the rotation and
-    /// scale alone; a turn swings the translation the same way and turns
-    /// the rotation by the turn seen from the parent's frame; a stretch
+    /// scale alone; a turn (or a placement) swings the translation the same
+    /// way and turns the rotation by the turn seen from the parent's frame; a stretch
     /// goes through the world matrix, as nothing else can express it.
     /// `None` under a collapsed parent, which has no space to write in.
     pub fn local(
@@ -81,7 +96,7 @@ impl Change3D {
                 translation: local.translation + inverse.transform_vector3(delta),
                 ..*local
             },
-            Self::Turn(turn) => {
+            Self::Turn(turn) | Self::Place { turn, .. } => {
                 let (_, parent_rotation, _) = parent.to_scale_rotation_translation();
                 let seen = parent_rotation.inverse() * turn * parent_rotation;
                 Transform3D {

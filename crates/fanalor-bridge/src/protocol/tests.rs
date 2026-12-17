@@ -144,3 +144,47 @@ fn the_game_view_is_game_view_on_the_wire_and_show_optional() {
             .expect("reads");
     assert_eq!(shown.command, Command::GameView { show: Some(true) });
 }
+
+#[test]
+fn a_3d_snap_is_snap_3d_on_the_wire_and_snap_reads_without_align() {
+    let request = Request {
+        id: 8,
+        command: Command::Snap3D {
+            mode: "vertex".into(),
+            entity: Some("Cube".into()),
+            from: Some([0.5, 1.0, 0.5]),
+            to: Some([2.5, 0.0, -0.5]),
+        },
+    };
+    let line = serde_json::to_string(&request).expect("writes");
+    assert!(line.contains("\"op\":\"snap_3d\""), "{line}");
+    assert_eq!(
+        serde_json::from_str::<Request>(&line).expect("reads"),
+        request
+    );
+    let floor: Request =
+        serde_json::from_str(r#"{"id":9,"command":{"op":"snap_3d","mode":"floor"}}"#)
+            .expect("a floor snap of the selection reads");
+    assert_eq!(
+        floor.command,
+        Command::Snap3D {
+            mode: "floor".into(),
+            entity: None,
+            from: None,
+            to: None,
+        }
+    );
+    // A client from before `align` still reads.
+    let snap: Request =
+        serde_json::from_str(r#"{"id":10,"command":{"op":"snap","enabled":true}}"#).expect("reads");
+    assert_eq!(
+        snap.command,
+        Command::Snap {
+            enabled: Some(true),
+            step: None,
+            angle: None,
+            scale: None,
+            align: None,
+        }
+    );
+}

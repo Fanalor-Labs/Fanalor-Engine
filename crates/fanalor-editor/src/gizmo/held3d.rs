@@ -105,7 +105,14 @@ struct Start3D {
 pub struct Held3D {
     /// The grab.
     pub drag: Drag3D,
+    /// The selection's vertex a V drag holds, in the world where the drag
+    /// found it: what lands on the target vertex
+    /// ([`crate::snap3d::vertex`]). `None` for a drag of a handle.
+    pub anchor: Option<Vec3>,
     primary: Entity,
+    /// The primary's world transform when the drag began: whose up a
+    /// surface snap aligns.
+    primary_start: Transform3D,
     carried: Vec<Start3D>,
 }
 
@@ -136,7 +143,9 @@ impl Held3D {
             .collect();
         Self {
             drag,
+            anchor: None,
             primary,
+            primary_start: hierarchy::world_transform_3d(world, primary),
             carried,
         }
     }
@@ -144,6 +153,17 @@ impl Held3D {
     /// The primary.
     pub fn primary(&self) -> Entity {
         self.primary
+    }
+
+    /// The primary's world transform when the drag began.
+    pub fn primary_start(&self) -> Transform3D {
+        self.primary_start
+    }
+
+    /// Everything carried, each with its world transform when the drag
+    /// began.
+    pub fn starts(&self) -> Vec<(Entity, Transform3D)> {
+        self.carried.iter().map(|s| (s.entity, s.world)).collect()
     }
 
     /// The entities carried, in order.
