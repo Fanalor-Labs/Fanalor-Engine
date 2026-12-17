@@ -38,21 +38,29 @@ on a panel and no UV read back: the panel is a plane the engine already
 knows.
 
 - **A plane, not a collider** (`UiPanel3D::hit(placement, ray)`, a
-  `PanelHit { distance, point, inside, front }`): the ray taken into the
-  panel's own space by the inverse of its drawn matrix, met with `z = 0`
-  ahead of its origin; `point` in the panel's points (the UI's top-left at
-  the quad's top-left seen from the front); `inside` within the quad;
-  `front` on its +Z side. `UiPanel3D::shows(hit)`: inside, and on the
-  front unless double-sided. A scaled, turned, moved panel is met exactly;
-  a zero-scaled one is met nowhere. A collider per panel would be a second
+  `PanelHit { distance, point, inside, front }`): the ray met with the
+  plane the drawn matrix's x and y axes span (its normal `x × y`), ahead
+  of the ray's origin; `point` in the panel's points (the UI's top-left
+  at the quad's top-left seen from the front); `inside` within the quad;
+  `front` the side the renderer draws — `Winding::of` the matrix, so a
+  panel mirrored by a negative scale is pressed on the face it shows,
+  and one flat along z (z-scale 0, drawn with no culling) on both. The
+  matrix is never inverted: a z-scale of 0 or a panel scaled to a few
+  millimetres is met where it is drawn. `UiPanel3D::shows(hit)`: inside,
+  and on the front unless double-sided. A scaled, turned, moved panel is
+  met exactly; one whose x or y scale is 0 has no area and is met
+  nowhere. A collider per panel would be a second
   shape to keep with `size`, in the physics world, for a test a plane does
   in a dozen multiplies.
 - **Who gets a pointer** (`app/pointer3d/panels.rs`, between 178's
   sample and the controls' update): each pointer the HUD and the touch
-  zones left (178's sample) meets the nearest *interactive* panel it
-  shows, no further than `Pointer3D`'s reach, and not behind the first
-  solid collider `query3d::ray_from_outside` meets with `Pointer3D`'s
-  filter — every solid blocks, as in 178. **A centimetre's grace**
+  zones left (178's sample) walks the *interactive* panels it shows,
+  nearest first, no further than `Pointer3D`'s reach and not behind the
+  first solid collider `query3d::ray_from_outside` meets with
+  `Pointer3D`'s filter — every solid blocks, as in 178. The first whose
+  layout stops the pointer there (below) takes it; one whose part there
+  does not — its bare part, a caption — lets the ray on to the panel
+  behind it, as it lets it on to the world. **A centimetre's grace**
   (`FLUSH`): a panel hung flush on a wall's face is met even when the
   wall's hit rounds a hair nearer. The first pointer to reach a panel is
   its pointer this frame (fingers before the mouse, 178's order); the
@@ -63,18 +71,30 @@ knows.
   says `UiControls::blocks_pointer_at` — a control, a drawn rect, an
   image, anywhere while its list is open — the pointer is the UI's and
   the world sees nothing of it (no `Pickable` event, no hover). A panel's
-  bare part and its texts alone pass the pointer on, as the HUD's do
+  bare part and its texts alone pass the pointer on, to the next panel
+  or the world, as the HUD's do
   (Godot's `mouse_filter` defaults, decision 178). The spec said "a
   pointer on a panel gives no world event"; a panel that is all drawn —
   a backdrop, as the courtyard's has — is exactly that, and a transparent
   label floating in front of a door does not eat the door's click.
+- **While a list is open or a field typed in, every press is the UI's**
+  (178's `takes_every_press`, now `pub`): when the open list or the
+  focused field is on a panel, every pointer's press, wherever it is,
+  is marked the UI's — it closes the list or ends the typing and reaches
+  no `Pickable`, as on the HUD. `UiControls::took_press` says a frame's
+  press was the UI's (it landed on a control, closed a list or ended
+  typing); the courtyard's mouse look reads it so such a click does not
+  grab the cursor.
 - **Capture**: a press that lands on a panel's control holds that pointer
   for the panel until it lets go (`PanelPointers::settle` reads
   `UiControls::held_on`). While held, the pointer meets the panel's plane
   wherever it is — off its edge, behind a wall, the plane's point outside
   the quad — so a slider dragged past the panel's end reads 1.0 and a
   release off the button clicks nothing, as on the HUD. Off every 3D
-  camera, or with the pointer gone, it lets go on no point.
+  camera, or with the pointer gone, it lets go on no point. A panel
+  despawned, made a sign or left without a picture mid-press is let go
+  of at once; and while the controls do not run (the editor paused) the
+  pointers are reset, so nothing held carries over.
 - **`UiControls` keeps a pointer per root** (`ui/controls/roots.rs`):
   hovered, pressed and tip for the screen and for each panel that has a
   pointer or state; `update_with_panels(world, screen, panels, fonts,
@@ -83,10 +103,13 @@ knows.
   none. Each root hovers, presses, drags and clicks by its own pointer,
   so two fingers on two panels press both. What is one for the whole UI
   stays one, as Unity's selection and the keyboard are: the **focus**
-  (a press on a control on any root takes it; a press on no control
-  anywhere ends typing), the frame's `clicked`/`changed`/`submitted`,
+  (a press on a HUD control or on a panel's text field takes it; a press
+  on a panel's other controls leaves none, so a panel's button clicked
+  once is not then pressed by Enter from across the room; a press on no
+  control anywhere ends typing), the frame's `clicked`/`changed`/`submitted`,
   and the **open list** — one at a time, driven by its own root's
-  pointer, closed unchanged by a press on any other root. Keyboard and
+  pointer, closed unchanged by a press on any other root, and closed
+  (`UiDropdown::open` false) when its panel drops out. Keyboard and
   pad navigation run in the focused control's root's layout. The wheel
   scrolls the HUD first; a panel only when the HUD scrolled nothing.
   Typing goes to the focused field wherever it is, the cursor anywhere.
@@ -108,10 +131,14 @@ knows.
   `DoorCommand` (`postcard`, on the default layout's reliable ordered
   channel, which no part of the engine claims); where the match is
   decided (a server, or a run alone) it moves the hinge spring's rest to
-  90° or 0° and drives the hinge's motor —
+  90° or 0° and puts a motor on the hinge while it turns —
   `speed = clamp(4 × (target − angle), ±2.5 rad/s)`, 60 N·m — until the
-  door is within 2°, then stops it; the spring holds it there and a
-  player still pushes it. The door's hinge gap went from 3 cm to 6 cm:
+  door is within 2°, then takes it off again (giving back a motor the
+  hinge had of its own; the courtyard's has none: a hinge limit of
+  ±100° and a 0.15 Hz spring). The spring holds the door at its new
+  rest, a player still pushes it, and a door shoved swings back to its
+  rest, as before 179b it swung shut. A command that does not decode is
+  warned once per peer; each command is logged at `debug`. The door's hinge gap went from 3 cm to 6 cm:
   the hinge runs up the middle of its 10 cm edge, and at 3 cm its back
   corner met the jamb near 40° — driven, the door stopped at 47°. A
   press a UI control took no longer grabs the cursor for mouse look.
@@ -150,7 +177,19 @@ world (a transparent sign in front of a door would eat its clicks).
     it **0**, the mouse there **1**;
   - a `Pickable` behind a button: the button's click, **0** world
     events; through the panel's bare corner, the `Pickable`'s; the panel
-    made a sign, **0** clicks on its button and the `Pickable`'s events.
+    made a sign, **0** clicks on its button and the `Pickable`'s events;
+  - a panel's list open, a click on a `Pickable` beside the panel:
+    **0** world events (but enter/exit), `took_press`, the list closed
+    and `dropdown.open` false; the next click is the `Pickable`'s; the
+    panel made a sign with its list open closes it;
+  - a press on a panel's button, the panel despawned or made a sign
+    before the release: **0** clicks; the next click on the `Pickable`
+    behind gives its press, release and click;
+  - two fingers, each on one of two panels' buttons, held at once:
+    **1** click each in the same frames;
+  - a panel with only a caption in front of another: the ray passes its
+    bare part, the button behind clicks **1** time;
+  - a button clicked: no focus left (`focused` is `None`).
 - `controls::tests::panels` (scene, 6): a panel's button hovered and
   clicked by its own pointer; the screen and a panel each hovering by
   theirs, a panel given no pointer letting go; a held slider dragged past
@@ -158,14 +197,23 @@ world (a transparent sign in front of a door would eat its clicks).
   field takes `abc` and a press on the screen ends typing; a panel's open
   list stays open (`dropdown.open`) until a press on the screen closes
   it; a panel no longer given drops the focus.
-- `panel3d::tests::hit` (scene, 3): square on, the middle is (200, 100)
+- `panel3d::tests::hit` (scene, 4): square on, the middle is (200, 100)
   at **2 m**; turned 60°, scaled and moved, a corner maps to **(4, 4)**;
   behind, off the edge, along the plane, pointing away and zero-scaled
-  are met nowhere or outside.
+  are met nowhere or outside; z-scale 0, the middle at (300, 100), **2 m**,
+  front from both sides; scaled 0.004, met; mirrored along z, front from
+  behind only.
 - `door_panel` (courtyard): a client's click on Open — over a link that
   waits 60 ms ± 10 and loses 1 in 20 — turns the door past **80°** on
   the dedicated server in **55** frames (0.92 s), Close back under
-  **10°** in **55**; alone, **47** and **48** frames.
+  **10°** in **55**; alone, **47** and **48** frames. Sent open and
+  settled, then shoved back for 0.3 s (to about 50°), the door is past
+  **80°** again 8 s later; with a still motor left on (the review's
+  brake) it stays at **41°** and the test fails. The hinge with no motor
+  of its own has none once the door is there; one with a motor of its
+  own gets it back.
+- A mutation: the every-press marking taken out, the click off a
+  panel's open list reaches the `Pickable` (the list test fails).
 - A mutation each way: `FLUSH` taken out of the solid test, the crate
   in front gave a click (the crate test fails); `FLUSH` at −1 cm, the
   flush panel gave none (fails); the client's send removed, the door

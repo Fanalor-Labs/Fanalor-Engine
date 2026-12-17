@@ -1045,16 +1045,20 @@ and Godot's `SubViewport` on a quad, with no second layout:
   through a generated surface: sorted, lit or unlit, picked in the
   editor's ID pass.
 - **Pressed** (**built, stage 179b**, decision 179b): every pointer the
-  HUD and the zones leave meets the nearest interactive panel's plane on
-  its ray (inside its quad, its front unless double-sided), nearer than
-  the first solid collider (a centimetre's grace: a panel flush on a
-  wall); the hit's point in the panel's points is that panel's pointer.
+  HUD and the zones leave meets the interactive panels' planes on its
+  ray, nearest first (inside the quad, the face the renderer draws unless
+  double-sided), nearer than the first solid collider (a centimetre's
+  grace: a panel flush on a wall); the first whose control or drawn rect
+  is there takes it, a bare part lets it on to the panel behind, and the
+  hit's point in the panel's points is that panel's pointer.
   `UiControls` keeps a pointer per root — the screen, each panel — so a
   panel's buttons, sliders, scrolls, lists and text fields work as the
   HUD's; a press on a panel's control holds that pointer until release,
   off its edge or behind a wall. Where a panel's control or drawn rect
   takes the pointer it gives no world event; its bare parts and texts
-  pass, as the HUD's do. Focus and typing are one for every root.
+  pass, as the HUD's do; while a list is open or a field typed in, every
+  press is the UI's. Focus and typing are one for every root; a panel's
+  button leaves no focus, its text field takes it.
   `UiPanel3D::interactive` (true) makes a sign of it.
 
 ## 3D audio
@@ -1151,8 +1155,9 @@ off on that screen.
 **Built (stage 179b, 0.6)**, decision 179b: a UI panel on the north
 wall beside the doorway, its Open and Close buttons pressed through the
 pointer's ray; a click is sent to the server (a `DoorCommand` on the
-reliable ordered channel), which drives the door's hinge motor to 90° or
-0° and moves its spring's rest there.
+reliable ordered channel), which moves the hinge spring's rest to 90° or
+0° and puts a motor on the hinge until the door is there, then takes it
+off: the spring holds the door, and a door shoved swings back.
 
 ## WebGL2 is the floor
 
