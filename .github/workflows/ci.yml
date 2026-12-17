@@ -385,6 +385,16 @@ jobs:
         if: runner.os == 'Linux'
         run: xvfb-run -a cargo test -p fanalor-editor --test prefab_variant -- --ignored
 
+      # 3D prefab editing through the bridge: a prefab opened in context,
+      # the scene around it at half its colour and never picked or saved,
+      # Back leaving it and the 3D camera as they were; a variant of the
+      # courtyard's crate.glb given a collider, following a re-export, and
+      # an override applied to it and reverted, the glTF never written
+      # (crates/fanalor-editor/tests/prefab_mode3d.rs, stage 182).
+      - name: 3D prefab editing through the bridge
+        if: runner.os == 'Linux'
+        run: xvfb-run -a cargo test -p fanalor-editor --test prefab_mode3d -- --ignored
+
       # The 3D view through the same bridge: the preview sun and sky, the 3D
       # gizmo's drag and the camera inset (tests/view3d.rs, gizmo3d.rs), and
       # the 0.5 dogfood script — a glTF model placed, moved, played over and

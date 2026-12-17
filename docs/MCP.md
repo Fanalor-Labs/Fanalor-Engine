@@ -47,7 +47,7 @@ not a compile):
 | `entity_rename` | An entity's name |
 | `component_set` / `component_remove` | One component, by registered name |
 | `prefab_instantiate` | A prefab placed in a scene, linked to its file: at `x`, `y` — and `z` for a 3D prefab or a glTF model, refused without one |
-| `prefab_variant` | A new prefab whose root is an instance of a base, following it but for its overrides |
+| `prefab_variant` | A new prefab whose root is an instance of a base — a prefab or a glTF model — following it but for its overrides |
 | `asset_read` / `asset_write` | A RON asset's text; written only once it reads as what its name says (scene, `.anim.ron`, `.animator.ron`, `.input.ron`, `.atlas.ron`, `.layers.ron`, a model's `.glb.import.ron`) |
 | `run_scene` | The scene run headless for some frames, actions held on the frames given; answers where things ended up (or chosen entities in full), the engine's log, a screenshot, and with `profile` where each frame's time went |
 | `project_build` / `project_test` / `project_dist` | cargo, with arguments the tool builds |
@@ -149,7 +149,10 @@ takes what no tool sends yet:
 | `ragdoll_create` | **Create ragdoll** on `entity` — a `Skin3D` or a model's root: a `Ragdoll3D` with a bone for each joint that gets one, sized from the skeleton (stage 177b), one undo entry `AI: create ragdoll`; answers the entity and its `bones`, or why none was made (no skin, no joints) |
 | `prefab_create` | `entity` and everything under it written to the asset browser's folder as a prefab, and made an instance of it, as **Create prefab from selection** does; answers the new file's path |
 | `prefab_open` / `prefab_close` | A prefab opened on its own (by `path`, or the instance `entity` is part of) and back, as prefab mode does |
-| `prefab_variant` | A variant of the prefab at `path` written beside it |
+| `prefab_open_in_context` / `prefab_context` | The prefab of the 3D instance `entity` opened in context — the scene drawn around it at half strength where the instance stood, never picked or saved, standing so the instance's root lands on the prefab's as saved, turn and scale and all; play stopped first — and that scene shown or hidden (`shown`); `status`'s `prefab_context` says which, its `side_worlds` how many such scenes are open (stage 182) |
+| `prefab_variant` | A variant of the prefab or glTF model at `path` written beside it (`crate.glb` → `crate Variant.prefab.ron`: the model's instance as its root, where components are added) |
+| `prefab_apply` / `prefab_revert` | The inspector's **Apply to prefab** on the instance `entity` is part of (refused for a model's own instance), and **Revert** of `entity`'s override of `component` — or, with none, of the whole instance it is the root of; one undo entry each |
+| `view_click_3d` | A click on the 3D view at `at`, a share of it from its top left, taken next frame as the mouse's: what is under it selected, or the selection cleared; `status` shows the result once the pick lands |
 | `console` | The Console's lines at `level` or louder holding `filter`, the `last` few |
 | `settings` | A project settings file — `input`, `layers`, `buses`, `render` or `build` — read, or with `text` checked and saved |
 | `hierarchy_search` / `asset_search` | The hierarchy's or the asset browser's search box, and what it matches |

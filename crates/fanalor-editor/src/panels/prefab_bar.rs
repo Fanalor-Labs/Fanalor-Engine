@@ -1,5 +1,6 @@
 //! The row prefab mode adds to the toolbar: the trail from the scene to
-//! the prefab being edited, the way back, Save, and a variant of it.
+//! the prefab being edited, the way back, Save, a variant of it, and — for
+//! a prefab opened in context — the toggle back to isolation and in again.
 //!
 //! Unity's Prefab Mode breadcrumb, with its back arrow. A row on screen
 //! rather than the window title alone, because the one thing an author
@@ -52,6 +53,20 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 .clicked()
             {
                 if let Err(e) = crate::prefab::create_variant(editor, frame, &path) {
+                    log::error!("{e}");
+                }
+            }
+        }
+        if let Some(mut shown) = editor.prefab_mode.context() {
+            if ui
+                .checkbox(&mut shown, "In context")
+                .on_hover_text(
+                    "the scene drawn around the prefab at half strength, as it was when \
+                     opened; off edits it in isolation",
+                )
+                .changed()
+            {
+                if let Err(e) = editor.prefab_mode.show_context(shown) {
                     log::error!("{e}");
                 }
             }

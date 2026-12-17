@@ -416,6 +416,7 @@ its line here, in order.
 - [A pointer reaches a panel through its plane: each UI root keeps its own pointer, the focus stays one (stage 179b)](decisions/179b-a-pointer-reaches-a-panel-through-its-plane.md)
 - [3D snapping lands on what is drawn: a surface, the floor below, a vertex (stage 180)](decisions/180-3d-snapping-lands-on-what-is-drawn.md)
 - [A world is drawn on its own, for previews and context (stage 181)](decisions/181-a-world-is-drawn-on-its-own-for-previews-and-context.md)
+- [A model gets a variant, and a prefab is edited in its scene (stage 182)](decisions/182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

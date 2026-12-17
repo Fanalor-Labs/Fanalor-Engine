@@ -139,7 +139,7 @@ impl FanalorMcp {
     }
 
     #[tool(
-        description = "Make a variant of a prefab: a new prefab file whose root is an instance of the base, following every later edit to it but for what the variant overrides (edit those in the editor's prefab mode). Never overwrites a file."
+        description = "Make a variant of a prefab or a glTF model: a new prefab file whose root is an instance of the base, following every later edit to it — or re-export of the model — but for what the variant overrides (edit those in the editor's prefab mode: a model's variant is where colliders and other components are added). Never overwrites a file."
     )]
     fn prefab_variant(
         &self,

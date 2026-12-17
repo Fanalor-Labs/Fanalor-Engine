@@ -172,7 +172,42 @@ models/car.glb no longer has Lamp: its overrides of PointLight3D are gone with i
 
 An instance of a model cannot be applied back to the model — the `.glb`
 is its exporter's — and is not opened in prefab mode. Change it through
-its overrides, or for every instance, through the import settings.
+its overrides, for every instance through the import settings, or make
+a variant of it (below) to add what the file cannot hold.
+
+## A variant of a model
+
+A model holds what its 3D tool wrote: meshes, materials, lights, a
+skeleton. A collider, a `Pickable`, a ragdoll or IK is the engine's, so
+it goes on a **variant**: right-click the model in the asset browser,
+**Create variant**, or press **Create variant** on an instance's root in
+the inspector. `crate Variant.prefab.ron` appears beside `crate.glb` — a
+prefab whose root is an instance of the model, overriding nothing yet.
+
+Open it (double-click) and it is the model, in prefab mode: add a
+`Collider3D` to the root, a child holding a light, a `Pickable` on a
+node, move a node — each is the variant's override on the model, and
+**Save** writes the variant, never the glTF. Place the variant in your
+levels instead of the model: every instance has what you added.
+
+Export the model again and the variant follows it, as any instance does
+— moved nodes move, new nodes arrive — keeping what it added and what it
+overrides. **Apply to prefab** on an instance of the variant writes the
+variant; every other instance follows, and the `.glb` is never touched.
+
+### Editing a prefab where it stands
+
+**Open in context** on a 3D instance's inspector opens its prefab in
+prefab mode with the scene drawn around it, at half its brightness,
+where the instance stood: the view's camera sees it as it did, so a
+door is fitted to its frame and a lamp to its wall. The scene is only
+shown — a click on it selects nothing, it has no gizmo, and saving
+writes the prefab alone. **In context** in prefab mode's bar turns it
+off and on; **◀ Back** returns to the scene, as it was. The scene drawn
+is a copy taken when the prefab opened, lit by the prefab's lights (or
+the preview sun) and seen through the prefab's look. Asked while the
+game plays, play stops first: the prefab opens where the instance was
+placed, not where play moved it.
 
 ## Import settings
 
@@ -472,8 +507,9 @@ loaded again.
 
 ## Not yet
 
-- A variant of a model, replacing a material that has no name, per-node
-  import options.
+- Replacing a material that has no name, per-node import options.
+- In context in the 2D view, and the scene around a prefab lit by its
+  own lights and seen through its own camera's look.
 - Godot's other suffixes (`-rigid`, `-navmesh`, `-noimp`, …), Unreal's
   legacy `MCDCX_`, a `-convcolonly` decomposed into several hulls, and
   colliders from glTF's physics extensions (`OMI_physics_shape`).

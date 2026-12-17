@@ -63,6 +63,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 179b (0.6) | A UI panel pressed through the pointer's ray ("2.5D bridges", "The sample") | [A pointer reaches a panel through its plane](179b-a-pointer-reaches-a-panel-through-its-plane.md) |
 | 180 (0.6) | Snapping to a surface, the floor and a vertex; the grid facing an axis view ("The editor in 3D") | [3D snapping lands on what is drawn](180-3d-snapping-lands-on-what-is-drawn.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
+| 182 (0.6) | A model's variant; a prefab edited in context ("The editor in 3D", "Models: glTF") | [A model gets a variant, and a prefab is edited in its scene](182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -609,6 +610,10 @@ drawn, a render mesh with its own collision meshes taking no
 `colliders:` shape, a name a sibling holds left as the file's, clips and
 joints finding the renamed entities, `collision_names: false` to read
 none — see *A model's collision meshes are named `-col` and `UCX_`*.
+**Built (stage 182, 0.6)** for a model's variant — a `.prefab.ron` whose
+root is the model's instance, where components are added and Apply
+lands, following re-imports — see *A model gets a variant, and a prefab
+is edited in its scene*.
 
 - **`fanalor-gltf` parses bytes, `fanalor-assets` fetches them.** `gltf` with
   `default-features = false` and `utils`, `names`, `KHR_lights_punctual`,
@@ -639,6 +644,10 @@ none — see *A model's collision meshes are named `-col` and `UCX_`*.
   override; the entities of an instance are `SceneId::derived` from the
   instance root and the record, which are UUID v7 carrying the root's
   timestamp, so they sort among their instance as every derived id does.
+  A model is read-only — no Apply, never opened in prefab mode — and its
+  **variant** (stage 182; Unity's Prefab Variant of a model prefab,
+  Godot's inherited scene) is where it takes what its exporter cannot
+  write.
 - **Import settings beside the file**: `crate.glb.import.ron` (scale,
   colliders to generate — convex hulls or a static mesh —, whether node
   names make colliders, material overrides by name), Godot's `.import`
@@ -883,6 +892,10 @@ drawn alone into a target framed by its bounds (a 3D shot, or a 2D view
 fitted to its batch) or merged into the 3D view's draw list at a tint
 and a placement, drawn as nothing in its pick: the "Side worlds"
 bullet — see *A world is drawn on its own, for previews and context*.
+**Built** (stage 182): 3D prefab editing — a model's variant, and a
+prefab edited in context over the side world — the "Prefabs in 3D"
+bullet — see *A model gets a variant, and a prefab is edited in its
+scene*.
 
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
@@ -937,6 +950,16 @@ bullet — see *A world is drawn on its own, for previews and context*.
   at a tint and where its instance stands — lit by the view's lights, shadowed with its world, never
   picked or outlined — for the scene around a prefab edited in context.
   Dropped, its entities go and the models only it named are let go.
+- **Prefabs in 3D** (Unity's model Prefab Variant and Prefab Mode in
+  context; Godot's inherited scene): a model is its exporter's, so
+  **Create variant** writes a `.prefab.ron` whose root is the model's
+  instance, where colliders, `Pickable`, a ragdoll or IK are added; it
+  follows every re-import and takes Apply, the glTF never written.
+  **Open in context** opens a 3D instance's prefab with the scene set
+  aside drawn around it in a side world at half strength — standing at
+  the inverse of the instance's placement, the prefab at the origin,
+  the view's camera carried with it — never picked, edited or saved;
+  toggled off and on in the prefab bar, dropped by Back.
 
 ## Animation, prefabs and replication over both transforms
 

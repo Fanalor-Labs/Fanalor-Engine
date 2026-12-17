@@ -37,6 +37,18 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
     if model && root == entity {
         ui.label(RichText::new(format!("instance of {}", source.as_str())).weak());
         super::model_import::show(editor, ui, frame, &source);
+        if ui
+            .button("Create variant")
+            .on_hover_text(
+                "a prefab beside the model whose root is its instance: open it to add \
+                 colliders and other components, kept through every re-import",
+            )
+            .clicked()
+        {
+            if let Err(e) = crate::prefab::create_variant(editor, frame, &source) {
+                log::error!("{e}");
+            }
+        }
     } else if root == entity {
         ui.label(RichText::new(format!("instance of {}", source.as_str())).weak());
         let handle = frame.prefabs.load(&source);
@@ -66,6 +78,24 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
         // Next frame: the rest of this inspector still draws this entity.
         editor.prefab_mode.request_edit(source.clone());
     }
+    let three_d = frame
+        .world
+        .get::<fanalor_scene::Transform3D>(root)
+        .is_some();
+    if !model && three_d {
+        if let Some(&id) = frame.world.get::<fanalor_scene::SceneId>(entity) {
+            if ui
+                .button("Open in context")
+                .on_hover_text(
+                    "edit the prefab where this instance stands, the scene drawn around it \
+                     at half strength; Back returns here",
+                )
+                .clicked()
+            {
+                editor.prefab_mode.request_edit_in_context(id);
+            }
+        }
+    }
 
     let mut revert = None;
     for name in &overridden {
@@ -85,7 +115,8 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
         editor
             .timeline
             .end_record(frame.world, frame.animation_clips);
-        crate::instance::revert(editor, frame, entity, Some(&name));
+        // Refused only as the log says.
+        let _ = crate::instance::revert(editor, frame, entity, Some(&name));
     }
 
     if root == entity {
@@ -101,7 +132,8 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
                 editor
                     .timeline
                     .end_record(frame.world, frame.animation_clips);
-                crate::instance::apply(editor, frame, root);
+                // Refused only as the log says.
+                let _ = crate::instance::apply(editor, frame, root);
             }
             if ui
                 .button("Revert instance")
@@ -111,7 +143,8 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
                 editor
                     .timeline
                     .end_record(frame.world, frame.animation_clips);
-                crate::instance::revert_instance(editor, frame, root);
+                // Refused only as the log says.
+                let _ = crate::instance::revert_instance(editor, frame, root);
             }
         });
     }

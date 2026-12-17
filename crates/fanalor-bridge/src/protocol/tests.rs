@@ -202,3 +202,45 @@ fn a_3d_snap_is_snap_3d_on_the_wire_and_snap_reads_without_align() {
         }
     );
 }
+
+#[test]
+fn the_3d_prefab_commands_are_named_on_the_wire_as_their_tools_are() {
+    let wire = [
+        (
+            r#"{"id":1,"command":{"op":"view_click_3d","at":[0.25,0.5]}}"#,
+            Command::ViewClick3D { at: [0.25, 0.5] },
+        ),
+        (
+            r#"{"id":1,"command":{"op":"prefab_open_in_context","entity":"Crate"}}"#,
+            Command::PrefabOpenInContext {
+                entity: "Crate".into(),
+            },
+        ),
+        (
+            r#"{"id":1,"command":{"op":"prefab_context","shown":false}}"#,
+            Command::PrefabContext { shown: false },
+        ),
+        (
+            r#"{"id":1,"command":{"op":"prefab_apply","entity":"Crate"}}"#,
+            Command::PrefabApply {
+                entity: "Crate".into(),
+            },
+        ),
+        (
+            r#"{"id":1,"command":{"op":"prefab_revert","entity":"Crate/Box"}}"#,
+            Command::PrefabRevert {
+                entity: "Crate/Box".into(),
+                component: None,
+            },
+        ),
+    ];
+    for (line, command) in wire {
+        let read: Request = serde_json::from_str(line).expect("reads");
+        assert_eq!(read.command, command, "{line}");
+        let written = serde_json::to_string(&read).expect("writes");
+        assert_eq!(
+            serde_json::from_str::<Request>(&written).expect("reads"),
+            read
+        );
+    }
+}

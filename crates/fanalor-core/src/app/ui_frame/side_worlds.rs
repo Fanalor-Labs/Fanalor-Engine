@@ -24,4 +24,10 @@ impl UiFrame<'_> {
     pub fn drop_side_world(&mut self, id: SideWorldId) -> bool {
         self.side_worlds.drop_world(id)
     }
+
+    /// How many side worlds are open: what a tool that opens them checks
+    /// it dropped every one.
+    pub fn side_worlds_open(&self) -> usize {
+        self.side_worlds.len()
+    }
 }

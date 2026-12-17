@@ -101,7 +101,9 @@ own undo history; the toolbar shows the trail (`level.ron ›
 coin.prefab.ron`). Edit it with every tool, **Save**, then **◀ Back**: the
 scene comes back as it was, undo history and all, and every instance has
 the prefab's changes. An instance inside the prefab opens in turn, one
-level deeper.
+level deeper. A 3D instance can be opened **in context** instead, the
+scene shown around the prefab (chapter 14, "Editing a prefab where it
+stands").
 
 A prefab inside another stays linked to its own file: edit and save the
 inner one (a coin inside a `row.prefab.ron`) and every row in the scene

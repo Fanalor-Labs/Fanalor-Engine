@@ -200,6 +200,11 @@ pub(crate) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 log::error!("{e}");
             }
         }
+        Some(Pending::EditInContext(id)) => {
+            if let Err(e) = crate::prefab_mode::enter_in_context(editor, frame, id) {
+                log::error!("{e}");
+            }
+        }
         Some(Pending::Back) if !editor.dialogs.busy() => request(editor, frame, Then::Back),
         _ => {}
     }

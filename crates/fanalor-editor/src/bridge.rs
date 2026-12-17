@@ -17,6 +17,7 @@ mod drag3d;
 mod edits;
 mod game_view;
 mod instantiate;
+mod overrides;
 mod prefab_mode;
 mod read;
 mod search;
@@ -62,6 +63,12 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             // The documents a prefab is open over, the scene first; empty
             // outside prefab mode.
             "prefab_trail": editor.prefab_mode.trail().collect::<Vec<_>>(),
+            // In prefab mode, whether the document under the prefab is
+            // drawn around it: null in isolation, false while toggled off.
+            "prefab_context": editor.prefab_mode.context(),
+            // How many side worlds are open: a scene drawn around a prefab
+            // is one, and Back drops it.
+            "side_worlds": frame.side_worlds_open(),
             // Which view the viewport shows: "2D" or "3D".
             "view": editor.views.dimension().label(),
         })),
@@ -245,7 +252,17 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
         Command::PrefabOpen { .. }
         | Command::PrefabClose { .. }
         | Command::PrefabVariant { .. }
-        | Command::PrefabCreate { .. } => prefab_mode::apply(editor, frame, command),
+        | Command::PrefabCreate { .. }
+        | Command::PrefabOpenInContext { .. }
+        | Command::PrefabContext { .. } => prefab_mode::apply(editor, frame, command),
+        Command::PrefabApply { .. } | Command::PrefabRevert { .. } => {
+            if !editing {
+                return Err(
+                    "the editor is playing: stop first, edits land in the authored scene".into(),
+                );
+            }
+            overrides::apply(editor, frame, command)
+        }
         Command::HierarchySearch { .. } | Command::AssetSearch { .. } => {
             search::apply(editor, frame, command)
         }
@@ -282,6 +299,7 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             target,
             projection,
         } => view3d::camera(editor, frame, *position, *target, projection.as_deref()),
+        Command::ViewClick3D { at } => view3d::click(editor, *at),
         Command::GameView { show } => Ok(game_view::apply(editor, frame, *show)),
         Command::Screenshot => picture(&frame.capture_viewport().map_err(|e| e.to_string())?),
         Command::CameraInset => {

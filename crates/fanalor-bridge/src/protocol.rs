@@ -187,6 +187,18 @@ pub enum Command {
         #[serde(default)]
         projection: Option<String>,
     },
+    /// A click on the 3D view at `at` — a share of the view from its top
+    /// left, `[0.5, 0.5]` its middle — taken next frame as the mouse's is:
+    /// what the ID pass finds under it selected, or the selection cleared
+    /// over nothing. Answered as asked; `status` shows the selection once
+    /// the pick lands, a frame or two later. Refused unless the 3D view is
+    /// up.
+    #[serde(rename = "view_click_3d")]
+    ViewClick3D {
+        /// Where, as a share of the view's width and height from its top
+        /// left.
+        at: [f32; 2],
+    },
     /// The grid and snapping: sets what is given, answers all of it.
     Snap {
         /// Whether snapping is on.
@@ -421,10 +433,48 @@ pub enum Command {
     /// root is an instance of it, following every edit to it but for what
     /// the variant is edited to override — as the asset browser's "Create
     /// variant" does, and answers the new file's path
-    /// (`<name> Variant.prefab.ron`, numbered when taken).
+    /// (`<name> Variant.prefab.ron`, numbered when taken). A glTF model's
+    /// path makes a model's variant (`crate.glb` → `crate Variant.prefab.ron`):
+    /// the model's instance as its root, where components are added.
     PrefabVariant {
-        /// The base prefab's asset path.
+        /// The base prefab's or model's asset path.
         path: String,
+    },
+    /// Opens the prefab the instance `entity` is part of in context, as the
+    /// inspector's "Open in context" does: `prefab_open`, and the document
+    /// it was opened from drawn around it at half strength in the 3D view,
+    /// where the instance stood — seen, never picked or saved. Refused for
+    /// an instance that is not 3D, or of a model.
+    PrefabOpenInContext {
+        /// An entity of a 3D instance, by id or path.
+        entity: String,
+    },
+    /// Shows (`true`) or hides (`false`) the document drawn around a
+    /// prefab opened in context — the prefab bar's toggle back to isolation
+    /// and in again. Refused for a prefab opened on its own.
+    PrefabContext {
+        /// The document around the prefab drawn, or not.
+        shown: bool,
+    },
+    /// Writes the instance `entity` is part of over its prefab, as the
+    /// inspector's "Apply to prefab" does — one undo entry; every instance
+    /// follows — and answers the file written. Refused for a model's
+    /// instance: a glTF is its exporter's (a variant of it takes Apply).
+    PrefabApply {
+        /// An entity of the instance, by id or path.
+        entity: String,
+    },
+    /// Takes `entity`'s override of `component` back to its prefab's, as
+    /// the inspector's "Revert" does, or with no `component` the whole
+    /// instance `entity` is the root of ("Revert instance") — one undo
+    /// entry. Answers what `entity` still overrides.
+    PrefabRevert {
+        /// An entity of an instance, by id or path.
+        entity: String,
+        /// The registered component to revert; every override of the
+        /// instance when none.
+        #[serde(default)]
+        component: Option<String>,
     },
     /// Writes `entity` and everything under it to the asset browser's
     /// folder as a prefab and makes it an instance of the file, as "Create
