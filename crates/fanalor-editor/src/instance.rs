@@ -48,7 +48,7 @@ pub(crate) fn revert(
     name: Option<&str>,
 ) -> Result<(), String> {
     let Some(root) = prefab::instance_root(frame.world, entity) else {
-        return Err("not part of a prefab instance".to_owned());
+        return Err(refused("revert to prefab", "not part of a prefab instance"));
     };
     recorded(
         editor,
@@ -95,7 +95,10 @@ pub(crate) fn apply(
         .get::<PrefabInstance>(root)
         .map(|l| l.source.clone())
     else {
-        return Err("not the root of a prefab instance".to_owned());
+        return Err(refused(
+            "apply to prefab",
+            "not the root of a prefab instance",
+        ));
     };
     // Every instance of the file changes, not only this one — and every
     // instance of a variant of it, or of a prefab it is nested in.
@@ -127,6 +130,13 @@ pub(crate) fn apply(
     });
     editor.assets.refresh();
     applied
+}
+
+/// `why` an action refused before it touched anything, logged as its other
+/// refusals are.
+fn refused(action: &str, why: &str) -> String {
+    log::error!("{action}: {why}");
+    why.to_owned()
 }
 
 /// `entities` by name, or by handle where they have none, for a message.
