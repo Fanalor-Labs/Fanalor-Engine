@@ -76,7 +76,11 @@ impl Column {
         reach: f32,
     ) -> Option<f32> {
         let start = self.start(foot, from);
-        let filter = QueryFilter::new().excluding(self.player);
+        // Not a fallen player's parts: a foot stands on what the
+        // character's move meets ([`crate::layers::tag_mask`]).
+        let filter = QueryFilter::new()
+            .excluding(self.player)
+            .looking_at(crate::layers::tag_mask());
         let hit = ray(world, physics, start, Vec3::NEG_Y, reach, filter)?;
         self.stands(world, &hit).then_some(hit.point.y)
     }

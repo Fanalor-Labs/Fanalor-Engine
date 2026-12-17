@@ -35,7 +35,8 @@ pub fn ragdolls() -> CollisionLayers {
     )
 }
 
-/// What a tag's ray looks at: everything but the ragdolls.
+/// What a ray that must not meet a fallen player looks at — a tag's, and
+/// a foot's for the ground: everything but the ragdolls.
 pub fn tag_mask() -> u32 {
     !CollisionLayers::bit(RAGDOLLS)
 }

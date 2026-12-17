@@ -7,7 +7,8 @@
 //! brings it, and the target's own, predicting it — the target's hips
 //! fall below 0.4 m within 1 s of the stun reaching it, and one frame
 //! after its stun ends the hips stand where the clip holds them again,
-//! with no part left. On the server there is never a part, and the
+//! with no part left; its ragdoll was switched on once and off once, no
+//! flicker between. On the server there is never a part, and the
 //! target's capsule does not move while it lies on the screens; nor does
 //! the target's own predicted capsule.
 //!
@@ -40,6 +41,16 @@ fn hips(end: &Headless, peer: PeerId) -> f32 {
     drawn_matrix_3d(world, hips).translation.y
 }
 
+/// Whether `peer`'s player's ragdoll is on, on `end`.
+fn ragdoll_on(end: &Headless, peer: PeerId) -> bool {
+    let world = end.world();
+    descendants(world, player(end, peer))
+        .into_iter()
+        .find_map(|e| world.get::<Ragdoll3D>(e))
+        .expect("the model's ragdoll")
+        .active
+}
+
 fn parts(end: &Headless) -> usize {
     end.world().query::<RagdollPart3D>().count()
 }
@@ -63,6 +74,10 @@ struct Seen {
     after: Option<(f32, usize)>,
     /// Its stun ended last frame: the next is the one looked at.
     ended: bool,
+    /// Its ragdoll last frame, and how often it went on and went off.
+    on: bool,
+    switched_on: u32,
+    switched_off: u32,
 }
 
 #[test]
@@ -113,6 +128,15 @@ fn a_tagged_player_falls_on_every_client_for_its_stun_and_never_on_the_server() 
         assert_eq!(own.distance(own_from), 0.0, "its prediction too");
         for (c, seen) in seen.iter_mut().enumerate() {
             let client = &game.clients[c];
+            let on = ragdoll_on(client, target);
+            if on != seen.on {
+                if on {
+                    seen.switched_on += 1;
+                } else {
+                    seen.switched_off += 1;
+                }
+                seen.on = on;
+            }
             if seen.ended && seen.after.is_none() {
                 seen.after = Some((hips(client, target), parts(client)));
             }
@@ -138,6 +162,11 @@ fn a_tagged_player_falls_on_every_client_for_its_stun_and_never_on_the_server() 
             .after
             .unwrap_or_else(|| panic!("client {c}: the stun ended: {seen:?}"));
         assert_eq!(left, 0, "client {c}: no part after the stun");
+        assert_eq!(
+            (seen.switched_on, seen.switched_off),
+            (1, 1),
+            "client {c}: on once and off once, no flicker: {seen:?}"
+        );
         assert!(
             (after - standing[c]).abs() < 0.03,
             "client {c}: the hips back at {after}, stood at {}",

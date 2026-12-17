@@ -31,22 +31,27 @@ use crate::Player;
 /// further than their 45° cones — so a tag knocks it over.
 pub const KNOCK: f32 = 4.0;
 
-/// The ragdolls switched on last frame, knocked once their parts are
-/// there.
+/// The ragdolls switched on and not knocked yet, knocked once their parts
+/// are there.
 #[derive(Debug, Default)]
 pub struct Falls {
     fresh: Vec<Entity>,
 }
 
 impl Falls {
-    /// Knocks the ragdolls switched on last frame, whose parts have just
-    /// appeared, then switches each player's ragdoll on while it is
-    /// stunned and off once it is not.
+    /// Knocks the ragdolls switched on and not knocked yet whose parts
+    /// have appeared, then switches each player's ragdoll on while it is
+    /// stunned and off once it is not. One still on with no parts — the
+    /// world was paused the frame after it was switched, so the engine
+    /// spawned none — waits for them; one switched off is dropped.
     pub fn turn(&mut self, world: &mut World) {
-        for owner in std::mem::take(&mut self.fresh) {
-            knock(world, owner);
-        }
-        self.fresh = fall(world);
+        self.fresh.retain(|&owner| {
+            knock(world, owner) == 0
+                && world
+                    .get::<Ragdoll3D>(owner)
+                    .is_some_and(|ragdoll| ragdoll.active)
+        });
+        self.fresh.extend(fall(world));
     }
 }
 
@@ -75,11 +80,12 @@ pub fn fall(world: &mut World) -> Vec<Entity> {
 
 /// Sets `owner`'s parts turning backwards about its feet at [`KNOCK`]:
 /// each part's speed away from where the model faces (its +Z, glTF's
-/// front) grows with its height over the model's root. Nothing when it
-/// has no part (switched off again, or despawned).
-pub fn knock(world: &mut World, owner: Entity) {
+/// front) grows with its height over the model's root. Answers how many
+/// parts it knocked: none when it has none (not spawned yet, switched off
+/// again, or despawned).
+pub fn knock(world: &mut World, owner: Entity) -> usize {
     if !world.is_alive(owner) {
-        return;
+        return 0;
     }
     let model = world_matrix_3d(world, owner);
     let facing = model
@@ -92,12 +98,15 @@ pub fn knock(world: &mut World, owner: Entity) {
         .filter(|(_, part)| part.owner == owner)
         .map(|(entity, _)| entity)
         .collect();
+    let mut knocked = 0;
     for part in parts {
         let height = world_matrix_3d(world, part).translation.y - feet;
         if let Some(body) = world.get_mut::<RigidBody3D>(part) {
             body.velocity -= facing * KNOCK * height.max(0.0);
+            knocked += 1;
         }
     }
+    knocked
 }
 
 #[cfg(test)]
@@ -169,7 +178,7 @@ mod tests {
         let stranger = world.spawn();
         let other = part(&mut world, 1.0, stranger);
 
-        knock(&mut world, owner);
+        assert_eq!(knock(&mut world, owner), 2, "its two parts");
 
         let speed = |e: Entity| world.get::<RigidBody3D>(e).expect("a body").velocity;
         assert!(
@@ -184,7 +193,7 @@ mod tests {
         );
         assert_eq!(speed(other), Vec3::ZERO, "another's part");
         world.despawn(owner);
-        knock(&mut world, owner);
+        assert_eq!(knock(&mut world, owner), 0, "despawned: nothing");
     }
 
     #[test]
@@ -212,5 +221,39 @@ mod tests {
         );
         falls.turn(&mut world);
         assert!(speed(&world).length() < 4.1, "and only once");
+    }
+
+    #[test]
+    fn a_knock_waits_for_parts_a_paused_frame_did_not_spawn_and_not_for_a_ragdoll_off() {
+        let mut world = World::new();
+        let player = world.spawn();
+        world.insert(player, Player::default());
+        world.insert(player, SceneId::new());
+        world.get_mut::<Player>(player).expect("a player").stunned = 0.5;
+        let model = world.spawn();
+        world.insert(model, Ragdoll3D::default());
+        set_parent(&mut world, model, player).expect("a plain reparent");
+        let mut falls = Falls::default();
+
+        falls.turn(&mut world);
+        falls.turn(&mut world);
+        assert_eq!(falls.fresh, [model], "on, no parts yet: still owed");
+        let chest = part(&mut world, 1.0, model);
+        falls.turn(&mut world);
+        assert!(falls.fresh.is_empty());
+        let speed = world.get::<RigidBody3D>(chest).expect("a body").velocity;
+        assert!(speed.length() > 3.9, "knocked once they came: {speed}");
+
+        // Switched on, then off before any part came: nothing owed.
+        world.despawn(chest);
+        world.get_mut::<Player>(player).expect("a player").stunned = 0.0;
+        falls.turn(&mut world);
+        world.get_mut::<Player>(player).expect("a player").stunned = 0.5;
+        falls.turn(&mut world);
+        assert_eq!(falls.fresh, [model]);
+        world.get_mut::<Player>(player).expect("a player").stunned = 0.0;
+        falls.turn(&mut world);
+        falls.turn(&mut world);
+        assert!(falls.fresh.is_empty(), "off: dropped");
     }
 }
