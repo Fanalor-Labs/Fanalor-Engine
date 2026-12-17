@@ -11,7 +11,7 @@ use courtyard::door;
 use fanalor_core::{Headless, MouseButton};
 use fanalor_ecs::World;
 use fanalor_render::glam::{Affine3A, Vec2, Vec3};
-use fanalor_scene::{Camera3D, CameraFollow3D, Transform3D, UiLayout, UiPanel3D};
+use fanalor_scene::{Camera3D, CameraFollow3D, RigidBody3D, Transform3D, UiLayout, UiPanel3D};
 
 #[path = "support/netplay.rs"]
 mod netplay;
@@ -132,4 +132,43 @@ fn alone_a_click_swings_the_door() {
             angle(&end).to_degrees()
         );
     }
+}
+
+#[test]
+fn a_door_sent_open_and_shoved_swings_back_open() {
+    let mut end = session::open(session::app(), SCREEN.x as u32, SCREEN.y as u32);
+    let camera = before_the_panel(end.world_mut());
+    end.step(2, session::FRAME);
+    let at = seen(end.world(), camera, door::OPEN);
+    click(&mut end, at, &mut |end| end.step(1, session::FRAME));
+    // Open and settled: the motor off, the spring holding it there.
+    end.step((3.0 / session::FRAME) as u32, session::FRAME);
+    assert!(angle(&end) > OPEN, "{}°", angle(&end).to_degrees());
+    // A shove back towards the doorway, as a player walking into it.
+    // Held against it for a third of a second, a push the hinge's
+    // constraint and the spring cannot shrug off in one step.
+    let shoved = session::named(end.world(), door::DOOR);
+    for _ in 0..(0.3 / session::FRAME) as u32 {
+        end.world_mut()
+            .get_mut::<RigidBody3D>(shoved)
+            .expect("the door's body")
+            .angular_velocity = Vec3::new(0.0, -3.0, 0.0);
+        end.step(1, session::FRAME);
+    }
+    let pushed = angle(&end);
+    assert!(
+        pushed < 70f32.to_radians(),
+        "shoved to {}°",
+        pushed.to_degrees()
+    );
+    // The spring alone, its rest open, swings it back: no brake holds it
+    // where it was shoved. It is a soft spring (0.15 Hz), and the shove
+    // carries the door past the doorway first, so it takes its time.
+    end.step((8.0 / session::FRAME) as u32, session::FRAME);
+    assert!(
+        angle(&end) > OPEN,
+        "back to {}° from {}°",
+        angle(&end).to_degrees(),
+        pushed.to_degrees()
+    );
 }

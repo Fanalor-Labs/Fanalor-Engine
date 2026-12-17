@@ -121,6 +121,8 @@ pub struct Courtyard {
     /// Where the door's panel last sent the door, where the match is
     /// decided.
     door: door::DoorDrive,
+    /// The door commands a server's clients send.
+    door_inbox: door::DoorInbox,
 }
 
 impl Courtyard {
@@ -268,10 +270,10 @@ impl Courtyard {
             .into_iter()
             .collect();
         if tick.net.is_server() {
-            asked.extend(door::received(tick.net));
+            asked.extend(self.door_inbox.received(tick.net));
         }
         for (peer, command) in asked {
-            log::info!(
+            log::debug!(
                 "courtyard: {} asks the door {command:?}",
                 tick.net.who(peer)
             );

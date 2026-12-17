@@ -4,10 +4,11 @@
 //! The door is the server's physics, so the buttons only ask: a client's
 //! click is sent to the server as a [`DoorCommand`], and where the match
 //! is decided — a server, or a run alone — the command aims the hinge's
-//! motor at the angle ([`DoorDrive`]). The motor runs until the door is
-//! there, then stops, and the hinge's spring, its rest moved to the same
-//! angle, keeps it there: a player still pushes the door, and it swings
-//! back to where it was last sent.
+//! motor at the angle ([`DoorDrive`]). The hinge has no motor of its own:
+//! one is put on it until the door is there, then taken off, and the
+//! hinge's spring, its rest moved to the same angle, keeps it there — a
+//! player still pushes the door, and it swings back to where it was last
+//! sent.
 
 use fanalor_core::net::{ChannelId, PeerId};
 use fanalor_core::Net;
@@ -81,25 +82,6 @@ pub fn send(net: &mut Net, command: DoorCommand) {
     }
 }
 
-/// The commands this frame brought the server, with who sent each. A
-/// message on [`CHANNEL`] that is not one is said and skipped.
-pub fn received(net: &Net) -> Vec<(PeerId, DoorCommand)> {
-    net.received()
-        .iter()
-        .filter(|message| message.channel == CHANNEL)
-        .filter_map(|message| match message.decode::<DoorCommand>() {
-            Ok(command) => Some((message.from, command)),
-            Err(e) => {
-                log::warn!(
-                    "courtyard: {} sent a message that is no door command: {e}",
-                    net.who(message.from)
-                );
-                None
-            }
-        })
-        .collect()
-}
-
 /// The door's angle on its hinge, radians: its turn about up from where
 /// the scene placed it, within half a turn either way.
 pub fn angle(world: &World) -> Option<f32> {
@@ -134,6 +116,9 @@ fn named(world: &World, name: &str) -> Option<Entity> {
 #[derive(Debug, Default)]
 pub struct DoorDrive {
     target: Option<f32>,
+    /// The hinge's own motor before this drive began — none in the
+    /// courtyard — put back once the door is there.
+    own: Option<Motor>,
 }
 
 impl DoorDrive {
@@ -141,12 +126,15 @@ impl DoorDrive {
     /// from now on, and the motor turns it there.
     pub fn aim(&mut self, world: &mut World, command: DoorCommand) {
         let target = command.angle();
-        let Some(JointKind3D::Hinge { spring, .. }) = hinge(world) else {
+        let Some(JointKind3D::Hinge { spring, motor, .. }) = hinge(world) else {
             log::warn!("courtyard: no hinged {DOOR} for the panel to swing");
             return;
         };
         if let Some(spring) = spring {
             spring.rest = target;
+        }
+        if self.target.is_none() {
+            self.own = *motor;
         }
         self.target = Some(target);
     }
@@ -157,26 +145,61 @@ impl DoorDrive {
     }
 
     /// One fixed step: the motor's speed set from how far the door is from
-    /// where it was sent — none once it is there.
+    /// where it was sent; once it is there, the hinge's own motor back —
+    /// none, so the spring alone holds the door and a shove swings it.
     pub fn drive(&mut self, world: &mut World) {
         let Some(target) = self.target else {
             return;
         };
-        let Some(now) = angle(world) else {
+        let speed = angle(world)
+            .map(|now| target - now)
+            .filter(|off| off.abs() >= SETTLED)
+            .map(|off| (GAIN * off).clamp(-MAX_SPEED, MAX_SPEED));
+        let Some(JointKind3D::Hinge { motor, .. }) = hinge(world) else {
             self.target = None;
             return;
         };
-        let off = target - now;
-        let speed = if off.abs() < SETTLED {
-            self.target = None;
-            0.0
-        } else {
-            (GAIN * off).clamp(-MAX_SPEED, MAX_SPEED)
-        };
-        if let Some(JointKind3D::Hinge { motor, .. }) = hinge(world) {
-            let max_torque = motor.map_or(TORQUE, |m| m.max_torque);
-            *motor = Some(Motor { speed, max_torque });
+        match speed {
+            Some(speed) => {
+                let max_torque = self.own.map_or(TORQUE, |m| m.max_torque);
+                *motor = Some(Motor { speed, max_torque });
+            }
+            None => {
+                *motor = self.own.take();
+                self.target = None;
+            }
         }
+    }
+}
+
+/// The commands clients send the server, read once each, with what a peer
+/// sent that is none said once for that peer.
+#[derive(Debug, Default)]
+pub struct DoorInbox {
+    warned: Vec<PeerId>,
+}
+
+impl DoorInbox {
+    /// The commands this frame brought the server, with who sent each. A
+    /// message on [`CHANNEL`] that is not one is skipped, and said the
+    /// first time its peer sends one.
+    pub fn received(&mut self, net: &Net) -> Vec<(PeerId, DoorCommand)> {
+        let mut commands = Vec::new();
+        for message in net.received().iter().filter(|m| m.channel == CHANNEL) {
+            match message.decode::<DoorCommand>() {
+                Ok(command) => commands.push((message.from, command)),
+                Err(e) if !self.warned.contains(&message.from) => {
+                    self.warned.push(message.from);
+                    log::warn!(
+                        "courtyard: {} sent a message that is no door command: {e}; \
+                         its next are skipped unsaid",
+                        net.who(message.from)
+                    );
+                }
+                Err(_) => {}
+            }
+        }
+        commands
     }
 }
 
@@ -197,6 +220,10 @@ mod tests {
     use fanalor_scene::joint::RestSpring;
 
     fn door(world: &mut World, turned: f32) -> Entity {
+        door_with(world, turned, None)
+    }
+
+    fn door_with(world: &mut World, turned: f32, motor: Option<Motor>) -> Entity {
         let door = world.spawn();
         world.insert(door, Name::new(DOOR));
         world.insert(
@@ -209,10 +236,7 @@ mod tests {
                 kind: JointKind3D::Hinge {
                     axis: Vec3::Y,
                     limit: None,
-                    motor: Some(Motor {
-                        speed: 0.0,
-                        max_torque: 40.0,
-                    }),
+                    motor,
                     spring: Some(RestSpring {
                         hertz: 0.15,
                         damping_ratio: 1.0,
@@ -225,15 +249,19 @@ mod tests {
         door
     }
 
-    fn hinge_of(world: &World, door: Entity) -> (f32, f32, f32) {
+    fn hinge_of(world: &World, door: Entity) -> (Option<Motor>, f32) {
         match world.get::<Joint3D>(door).map(|j| j.kind) {
             Some(JointKind3D::Hinge {
-                motor: Some(m),
+                motor,
                 spring: Some(s),
                 ..
-            }) => (m.speed, m.max_torque, s.rest),
-            other => panic!("a hinge with a motor and a spring: {other:?}"),
+            }) => (motor, s.rest),
+            other => panic!("a hinge with a spring: {other:?}"),
         }
+    }
+
+    fn speed(world: &World, door: Entity) -> Option<f32> {
+        hinge_of(world, door).0.map(|m| m.speed)
     }
 
     #[test]
@@ -256,34 +284,71 @@ mod tests {
     }
 
     #[test]
-    fn the_motor_turns_the_door_towards_its_angle_and_stops_there() {
+    fn the_motor_turns_the_door_towards_its_angle_and_comes_off_there() {
         let mut world = World::new();
         let shut = door(&mut world, 0.0);
         let mut drive = DoorDrive::default();
         drive.aim(&mut world, DoorCommand::Open);
         drive.drive(&mut world);
-        let (speed, torque, rest) = hinge_of(&world, shut);
-        assert_eq!((speed, torque), (MAX_SPEED, 40.0), "full speed, its torque");
+        let (motor, rest) = hinge_of(&world, shut);
+        assert_eq!(
+            motor,
+            Some(Motor {
+                speed: MAX_SPEED,
+                max_torque: TORQUE
+            }),
+            "full speed, the torque for a hinge with no motor"
+        );
         assert_eq!(rest, DoorCommand::Open.angle(), "the spring rests open");
-        // Nearly there: slower; there: stopped, and the drive done.
-        world.insert(
-            shut,
-            Transform3D::default().with_rotation(Quat::from_rotation_y(80f32.to_radians())),
-        );
+        // Nearly there: slower; there: no motor, and the drive done.
+        let turn = |world: &mut World, degrees: f32| {
+            world.insert(
+                shut,
+                Transform3D::default().with_rotation(Quat::from_rotation_y(degrees.to_radians())),
+            );
+        };
+        turn(&mut world, 80.0);
         drive.drive(&mut world);
-        let (speed, ..) = hinge_of(&world, shut);
-        assert!(speed > 0.0 && speed < MAX_SPEED, "{speed}");
-        world.insert(
-            shut,
-            Transform3D::default().with_rotation(Quat::from_rotation_y(89.5f32.to_radians())),
-        );
+        let slower = speed(&world, shut).expect("driving");
+        assert!(slower > 0.0 && slower < MAX_SPEED, "{slower}");
+        turn(&mut world, 89.5);
         drive.drive(&mut world);
-        assert_eq!(hinge_of(&world, shut).0, 0.0);
+        assert_eq!(
+            hinge_of(&world, shut).0,
+            None,
+            "no brake: the spring holds it"
+        );
         assert_eq!(drive.target(), None);
         // Close turns it back the other way.
         drive.aim(&mut world, DoorCommand::Close);
         drive.drive(&mut world);
-        assert_eq!(hinge_of(&world, shut).0, -MAX_SPEED);
+        assert_eq!(speed(&world, shut), Some(-MAX_SPEED));
+    }
+
+    #[test]
+    fn a_hinge_with_a_motor_of_its_own_gets_it_back() {
+        let mut world = World::new();
+        let own = Motor {
+            speed: 0.5,
+            max_torque: 40.0,
+        };
+        let shut = door_with(&mut world, 0.0, Some(own));
+        let mut drive = DoorDrive::default();
+        drive.aim(&mut world, DoorCommand::Open);
+        drive.drive(&mut world);
+        assert_eq!(
+            hinge_of(&world, shut).0.map(|m| m.max_torque),
+            Some(40.0),
+            "driven with its torque"
+        );
+        // Sent again mid-swing: the motor kept is still its own.
+        drive.aim(&mut world, DoorCommand::Close);
+        drive.drive(&mut world);
+        assert_eq!(
+            hinge_of(&world, shut).0,
+            Some(own),
+            "shut already: put back"
+        );
     }
 
     #[test]

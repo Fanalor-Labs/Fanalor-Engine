@@ -311,7 +311,7 @@
             id: "00000000-0000-76bb-af43-0a14020f46a3",
             components: {
                 "Collider3D": (shape:Box(half_extents:(0.56,1.15,0.05)),offset:(0.56,1.15,0.0)),
-                "Joint3D": (anchor_a:(0.0,0.0,0.0),anchor_b:(5.46,0.03,-12.0),collide_connected:false,kind:Hinge(axis:(0.0,1.0,0.0),limit:Some((lower:-1.7453293,upper:1.7453293)),motor:Some((speed:0.0,max_torque:60.0)),spring:Some((hertz:0.15,damping_ratio:1.0,rest:0.0)))),
+                "Joint3D": (anchor_a:(0.0,0.0,0.0),anchor_b:(5.46,0.03,-12.0),collide_connected:false,kind:Hinge(axis:(0.0,1.0,0.0),limit:Some((lower:-1.7453293,upper:1.7453293)),spring:Some((hertz:0.15,damping_ratio:1.0,rest:0.0)))),
                 "Name": "Door",
                 "PrefabInstance": (source:Path("models/door.glb"),own:true),
                 "PrefabPart": (record:"97b16d4d-eda6-88aa-936f-51a2ee8a5f36",overridden:["Collider3D","Joint3D","Name","Replicated","RigidBody3D"]),
