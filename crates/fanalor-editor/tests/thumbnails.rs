@@ -16,6 +16,8 @@ use std::time::{Duration, Instant};
 
 use common::{call, launch, project, wait_for_scene, Editor};
 use fanalor_bridge::{BridgeClient, Command};
+use fanalor_scene::format::VERSION;
+use fanalor_scene::{Name, Sprite2D, Transform2D};
 use serde_json::Value;
 
 /// How many prefabs the project holds: fewer than a row of the browser's
@@ -28,7 +30,10 @@ fn prefabs(assets: &Path) {
     for n in 0..COUNT {
         let shade = n as f32 / COUNT as f32;
         let text = format!(
-            r#"(version: 1, entities: [(id: "019fe500-0000-7000-8000-0000000b{n:04}", components: {{"Name": "P{n}", "Transform": (translation:(0.0,0.0),rotation:0.0,scale:(1.0,1.0)), "Sprite": (color:({shade},0.5,{inverse},1.0),sort_order:0)}})])"#,
+            r#"(version: {VERSION}, entities: [(id: "019fe500-0000-7000-8000-0000000b{n:04}", components: {{"{name}": "P{n}", "{transform}": (translation:(0.0,0.0),rotation:0.0,scale:(1.0,1.0)), "{sprite}": (color:({shade},0.5,{inverse},1.0),sort_order:0)}})])"#,
+            name = Name::NAME,
+            transform = Transform2D::NAME,
+            sprite = Sprite2D::NAME,
             inverse = 1.0 - shade,
         );
         std::fs::write(assets.join(format!("prefabs/p{n:02}.prefab.ron")), text).expect("written");
