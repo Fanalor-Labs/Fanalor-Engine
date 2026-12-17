@@ -10,6 +10,7 @@ use super::{Pointer, UiControls};
 use crate::ui::layout::UiLayout;
 use crate::ui::rect::Rect;
 use crate::ui::root::UiRoot;
+use crate::ui::UiDropdown;
 
 /// A panel's part of a frame's input: the layout of its UI, in its
 /// points ([`UiLayout::panel`]), and the pointer on it this frame —
@@ -151,7 +152,7 @@ impl UiControls {
 
     /// Lets go of the roots `frame` does not run — their pointers are
     /// gone — and of what each kept that is gone or no longer usable.
-    pub(super) fn keep_live(&mut self, world: &World, frame: &Frame<'_>) {
+    pub(super) fn keep_live(&mut self, world: &mut World, frame: &Frame<'_>) {
         self.roots.retain(|state| frame.has(state.root));
         for state in &mut self.roots {
             let Some(layout) = frame.layout_of_root(state.root) else {
@@ -165,16 +166,27 @@ impl UiControls {
                 }
             }
         }
-        for slot in [&mut self.focused, &mut self.open_list] {
-            let live = |e: Entity| {
-                world.is_alive(e)
-                    && frame
-                        .layout_of(e)
-                        .is_some_and(|layout| super::focus::usable(world, layout, e))
-            };
-            if slot.is_some_and(|e| !live(e)) {
-                *slot = None;
-            }
+        let live = |e: Entity| {
+            world.is_alive(e)
+                && frame
+                    .layout_of(e)
+                    .is_some_and(|layout| super::focus::usable(world, layout, e))
+        };
+        if self.focused.is_some_and(|e| !live(e)) {
+            self.focused = None;
+        }
+        if let Some(owner) = self.open_list.filter(|&e| !live(e)) {
+            self.close_list(world, owner);
+        }
+    }
+
+    /// Forgets the open list of `owner` and closes it: a list whose
+    /// dropdown left the frame — its panel made a sign, or no longer
+    /// drawn — is not left drawn open with nothing to close it.
+    pub(super) fn close_list(&mut self, world: &mut World, owner: Entity) {
+        self.open_list = None;
+        if let Some(dropdown) = world.get_mut::<UiDropdown>(owner) {
+            dropdown.open = false;
         }
     }
 

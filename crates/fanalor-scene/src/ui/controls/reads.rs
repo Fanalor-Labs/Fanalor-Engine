@@ -68,6 +68,15 @@ impl UiControls {
         self.cancelled
     }
 
+    /// Whether this frame's press — any pointer's, on any root — was the
+    /// controls': it landed on a control, or a list was open or a field
+    /// typed in, which a press anywhere closes or ends. A game that also
+    /// acts on a raw press (grabbing the cursor for mouse look) leaves
+    /// these alone.
+    pub fn took_press(&self) -> bool {
+        self.took_press
+    }
+
     /// Whether the last update wrote `button`'s face into its sprite. One
     /// it has not — no update ran since it was made, as while a HUD is
     /// authored in the editor — draws its face at rest, its sprite left as

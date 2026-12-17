@@ -104,6 +104,9 @@ pub struct UiControls {
     open_list: Option<Entity>,
     /// Whether this frame's cancel closed a list.
     cancelled: bool,
+    /// Whether this frame's press was the controls': on a control, or
+    /// anywhere while a list was open or a field typed in.
+    took_press: bool,
     theme: Option<Arc<UiTheme>>,
     /// The elements the theme has been written into.
     styled: HashSet<Entity>,
@@ -187,9 +190,13 @@ impl UiControls {
             .flat_map(|(_, layout, _)| scrolling::reaches(world, layout))
             .collect();
 
-        if !self.list_input(world, &frame, input) {
-            self.input(world, &frame, fonts, input);
-        }
+        // A press while a list is open or a field typed in is the
+        // controls' wherever it lands: it closes the list, ends the typing.
+        let every =
+            frame.any_press() && (self.open_list.is_some() || self.editing(world).is_some());
+        let landed =
+            !self.list_input(world, &frame, input) && self.input(world, &frame, fonts, input);
+        self.took_press = every || landed;
         tabs::apply(world);
         if self.focused != self.revealed {
             if let Some(focused) = self.focused {
@@ -218,6 +225,7 @@ impl UiControls {
         self.changed.clear();
         self.submitted.clear();
         self.cancelled = false;
+        self.took_press = false;
         for state in &mut self.roots {
             state.hovered = None;
             state.pressed = None;

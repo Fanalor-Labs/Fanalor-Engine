@@ -6,7 +6,9 @@ use fanalor_render::glam::Vec2;
 
 use super::{at, button, SCREEN};
 use crate::ui::controls::{PanelInput, Pointer, UiControls, UiInput};
-use crate::ui::{TextInput, UiButton, UiDropdown, UiLayout, UiPanel3D, UiRoot, UiSlider};
+use crate::ui::{
+    TextInput, UiButton, UiDropdown, UiLayout, UiPanel3D, UiRoot, UiSlider, UiTextField,
+};
 use crate::{hierarchy, SceneId, Sprite2D, Text, Transform3D, UiRect};
 
 /// A 1 × 0.5 m panel: 400 × 200 points.
@@ -114,7 +116,14 @@ fn a_panels_button_is_hovered_and_clicked_by_the_pointer_on_it() {
     click_on(&mut world, &mut state, panel, 200.0, 100.0);
     assert!(state.clicked(open), "1 click");
     assert!(!state.clicked(hud));
-    assert_eq!(state.focused(), Some(open), "the press moved the focus");
+    // A button on a panel keeps no keyboard focus — the arrows and Enter
+    // would press it from across the room — and a press on it takes the
+    // focus off the HUD's.
+    assert_eq!(state.focused(), None, "a panel's button keeps no focus");
+    state.focus(Some(hud));
+    click_on(&mut world, &mut state, panel, 200.0, 100.0);
+    assert_eq!(state.focused(), None, "taken off the HUD's");
+    assert!(!state.took_press(), "the release's frame pressed nothing");
 }
 
 #[test]
@@ -261,6 +270,9 @@ fn a_panel_that_takes_no_part_in_a_frame_drops_its_focus() {
     let mut world = World::new();
     let panel = panel(&mut world);
     let ok = button_on(&mut world, panel, Vec2::new(20.0, 20.0));
+    world.remove::<UiButton>(ok);
+    world.insert(ok, UiTextField::default());
+    world.insert(ok, Text::new(""));
     let mut state = UiControls::default();
     click_on(&mut world, &mut state, panel, 50.0, 40.0);
     assert_eq!(state.focused(), Some(ok));

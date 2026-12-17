@@ -9,6 +9,7 @@ use super::roots::Frame;
 use super::{hit, scrolling, UiControls, UiInput};
 use crate::text::Text;
 use crate::ui::button::UiButton;
+use crate::ui::root::UiRoot;
 use crate::ui::text_field::{view, UiTextField};
 use crate::ui::toggle::UiToggle;
 use crate::ui::{tabs, UiDropdown, UiTab};
@@ -17,14 +18,14 @@ impl UiControls {
     /// The frame's input when no list has it: each root's hover, press,
     /// drag, click and wheel by its own pointer; the focus; the
     /// navigation; typing — and what clicks do to toggles, tabs and
-    /// dropdowns.
+    /// dropdowns. Whether a press landed on a control.
     pub(super) fn input(
         &mut self,
         world: &mut World,
         frame: &Frame<'_>,
         fonts: Option<&Fonts>,
         input: &UiInput,
-    ) {
+    ) -> bool {
         // The control a press landed on, on any root, and whether any
         // pointer went down: one physical press is seen by the screen's
         // pointer and by the panel's it is over.
@@ -40,8 +41,8 @@ impl UiControls {
             if pointer.went_down {
                 pressed = true;
                 state.pressed = hovered;
-                if hovered.is_some() {
-                    landed = hovered;
+                if let Some(control) = hovered {
+                    landed = Some((root, control));
                 }
             }
             if let (Some(held), Some(at)) = (state.pressed, pointer.position) {
@@ -66,11 +67,17 @@ impl UiControls {
                 }
             }
         }
-        if landed.is_some() {
-            self.focused = landed;
-        } else if pressed && self.editing(world).is_some() {
+        match landed {
+            // A panel's control keeps the keyboard only when it is typed
+            // in: a button pressed on a sign across the yard is not one
+            // the arrows and Enter keep pressing from anywhere.
+            Some((UiRoot::Panel(_), control)) if world.get::<UiTextField>(control).is_none() => {
+                self.focused = None;
+            }
+            Some((_, control)) => self.focused = Some(control),
             // A click off a text field ends typing in it.
-            self.focused = None;
+            None if pressed && self.editing(world).is_some() => self.focused = None,
+            None => {}
         }
 
         // Within the root the focus is on: pad navigation into a panel is
@@ -112,5 +119,6 @@ impl UiControls {
                 self.changed.push(control);
             }
         }
+        landed.is_some()
     }
 }

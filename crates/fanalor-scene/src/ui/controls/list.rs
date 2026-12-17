@@ -24,11 +24,14 @@ impl UiControls {
             return false;
         };
         let Some((root, layout, pointer)) = frame.root_with(owner) else {
-            self.open_list = None;
+            self.close_list(world, owner);
             return false;
         };
-        let (Some(rect), Some(dropdown)) = (layout.rect(owner), world.get_mut::<UiDropdown>(owner))
-        else {
+        let Some(rect) = layout.rect(owner) else {
+            self.close_list(world, owner);
+            return false;
+        };
+        let Some(dropdown) = world.get_mut::<UiDropdown>(owner) else {
             self.open_list = None;
             return false;
         };
