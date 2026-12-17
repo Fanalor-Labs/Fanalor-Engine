@@ -413,6 +413,7 @@ its line here, in order.
 - [A click in the world is a ray through the colliders: a `Pickable` is told what the mouse and the fingers the HUD and the zones leave do to it (stage 178)](decisions/178-a-click-in-the-world-is-a-ray-through-the-colliders.md)
 - [A world UI is a panel drawn into its own texture (stage 179a)](decisions/179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md)
 - [A world is drawn on its own, for previews and context (stage 181)](decisions/181-a-world-is-drawn-on-its-own-for-previews-and-context.md)
+- [A model gets a variant, and a prefab is edited in its scene (stage 182)](decisions/182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)
