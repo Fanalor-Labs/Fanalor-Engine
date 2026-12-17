@@ -60,6 +60,8 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 177b (0.6) | Ragdolls made from a skin, edited and drawn in the 3D view; the courtyard's stun ("Physics", "The editor in 3D", "The sample") | [A ragdoll is made from its skin in the 3D view](177b-a-ragdoll-is-made-from-its-skin-in-the-3d-view.md) |
 | 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
 | 179a (0.6) | A UI panel in the 3D world, drawn into its own texture ("2.5D bridges") | [A world UI is a panel drawn into its own texture](179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md) |
+| 179b (0.6) | A UI panel pressed through the pointer's ray ("2.5D bridges", "The sample") | [A pointer reaches a panel through its plane](179b-a-pointer-reaches-a-panel-through-its-plane.md) |
+| 180 (0.6) | Snapping to a surface, the floor and a vertex; the grid facing an axis view ("The editor in 3D") | [3D snapping lands on what is drawn](180-3d-snapping-lands-on-what-is-drawn.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 
 ## The rule: shared above the geometry, separate where it differs
@@ -867,6 +869,14 @@ Create ragdoll, a row per bone — and the selected one's bodies drawn
 through the collider outlines and its links through the joint gizmos,
 from the layout its spawn uses: the "Ragdolls" bullet — see *A ragdoll is
 made from its skin in the 3D view*.
+**Built** (stage 180): snapping to what is drawn — a Ctrl+Shift drag
+of the move gizmo's centre sets the selection on the mesh under the
+pointer (turned up along its normal with the snap menu's **Align to
+normal**), End drops it straight down onto the mesh below, V held drags
+it by its vertex nearest the pointer onto another mesh's — through CPU
+rays and box sweeps against the meshes' triangles; an orthographic axis
+view's grid stands in that view's plane: the "Navigation" and "Gizmos"
+bullets — see *3D snapping lands on what is drawn*.
 **Built** (stage 181): the side world — a scene or prefab spawned into a
 `World` of its own, resolved through the app's stores and never run —
 drawn alone into a target framed by its bounds (a 3D shot, or a 2D view
@@ -884,7 +894,8 @@ bullet — see *A world is drawn on its own, for previews and context*.
   orbits as in Unity); `F` frames the selection, as in 2D; numpad 1/3/7 and
   a clickable axis widget give front/right/top, numpad 5 toggles
   orthographic (Blender and Godot). A grid on the ground plane fades with
-  distance.
+  distance; an orthographic front or side view turns it to face the view
+  (XY, ZY), as Blender's does (stage 180).
 - **A preview sun and sky** light a scene that has no light or
   environment of its own, in the editor only and never saved (Godot 4's
   preview environment), so a model dropped into a new scene is seen lit;
@@ -895,6 +906,11 @@ bullet — see *A world is drawn on its own, for previews and context*.
   size; an axis seen end-on fades and cannot be grabbed (Unity). Local and
   global space, pivot or centre of the selection, grid and angle snapping
   through stage 85's `snap.rs`. One `Gizmo` still serves the three tools.
+  Snapping to what is drawn (stage 180) — Unity's V and Ctrl+Shift
+  surface drag, Unreal's End and its rotation to the normal — lands on
+  the meshes the view shows, not on colliders, through CPU rays against
+  their triangles: what the ID pass picks, read now rather than a frame
+  later.
 - **Picking is an ID pass**: the 3D view's draw list drawn once more into
   an `Rgba32Uint` target holding the id and the depth's bits (stage 146:
   WebGL2 copies no depth texture and reads integers back only as four
@@ -1024,7 +1040,8 @@ own dimension.
   surface material names that file as a texture. A 3D camera can draw into
   one too (a security monitor, a minimap shown by the HUD). A camera never
   draws a surface showing its own texture (stage 84's rule, applied to
-  materials). Pointer input on a 3D surface's UI is **Not yet**.
+  materials). Pointer input into a render texture's scene is **Not
+  yet**; a `UiPanel3D` (below) is pressed.
 - **The HUD over a 3D entity**: `Camera3D::world_to_viewport` and a
   `UiFollow` component that places a `UiRect` over an entity's projected
   position — a name tag, a health bar — working for either dimension.
@@ -1056,7 +1073,23 @@ and Godot's `SubViewport` on a quad, with no second layout:
   side) only when the batch's hash or a texture it names changed, before
   the frame's shots. The texture is shown on a quad as a `Sprite3D` is,
   through a generated surface: sorted, lit or unlit, picked in the
-  editor's ID pass. Pressing it through the pointer ray is 179b's.
+  editor's ID pass.
+- **Pressed** (**built, stage 179b**, decision 179b): every pointer the
+  HUD and the zones leave meets the interactive panels' planes on its
+  ray, nearest first (inside the quad, the face the renderer draws unless
+  double-sided), nearer than the first solid collider (a centimetre's
+  grace: a panel flush on a wall); the first whose control or drawn rect
+  is there takes it, a bare part lets it on to the panel behind, and the
+  hit's point in the panel's points is that panel's pointer.
+  `UiControls` keeps a pointer per root — the screen, each panel — so a
+  panel's buttons, sliders, scrolls, lists and text fields work as the
+  HUD's; a press on a panel's control holds that pointer until release,
+  off its edge or behind a wall. Where a panel's control or drawn rect
+  takes the pointer it gives no world event; its bare parts and texts
+  pass, as the HUD's do; while a list is open or a field typed in, every
+  press is the UI's. Focus and typing are one for every root; a panel's
+  button leaves no focus, its text field takes it.
+  `UiPanel3D::interactive` (true) makes a sign of it.
 
 ## 3D audio
 
@@ -1157,6 +1190,13 @@ looking at the level and ragdolls only, and a tag's ray past them.
 `Pickable`, and a click or a tap on it switches the TV's game on and
 off on that screen.
 
+**Built (stage 179b, 0.6)**, decision 179b: a UI panel on the north
+wall beside the doorway, its Open and Close buttons pressed through the
+pointer's ray; a click is sent to the server (a `DoorCommand` on the
+reliable ordered channel), which moves the hinge spring's rest to 90° or
+0° and puts a motor on the hinge until the door is there, then takes it
+off: the spring holds the door, and a door shoved swings back.
+
 ## WebGL2 is the floor
 
 Every 3D stage runs on WebGPU and on WebGL2 in the web test harness, so the
@@ -1180,8 +1220,8 @@ tooling (3D inverse kinematics was built in 0.6, stage 176; ragdolls'
 simulation in 0.6, stage 177a, and their tooling, 177b); 3D
 navigation meshes (`fanalor-nav` stays a
 2D grid); vehicles; a 3D text label; order-independent transparency;
-pointer input into a UI shown on a 3D surface (a UI panel is drawn in
-0.6, stage 179a; pressed, 179b); HRTF and Doppler; 2D
+pointer input into a render texture's 2D scene on a 3D surface (a UI
+panel is drawn in 0.6, stage 179a, and pressed, 179b); HRTF and Doppler; 2D
 compound colliders; a shader graph; smoothing a predicted character's
 correction, or predicting the server's bodies it touches (a predicted
 player pushing a crate is corrected by up to a tick of its own speed,

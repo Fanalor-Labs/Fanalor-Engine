@@ -43,6 +43,7 @@ mod search;
 mod selection;
 mod shape_edit;
 mod snap;
+mod snap3d;
 mod spawn;
 mod surface_doc;
 mod timeline;

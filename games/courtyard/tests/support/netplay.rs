@@ -20,7 +20,7 @@ use fanalor_core::net::{
 };
 use fanalor_core::{App, Headless, Net, WindowConfig};
 use fanalor_ecs::Entity;
-use fanalor_render::glam::Vec3;
+use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::Transform3D;
 
 /// A tick at the game's rate.
@@ -61,6 +61,16 @@ impl Match {
     /// A dedicated server and two clients played by the keys, joined over
     /// [`link`]; nothing stepped yet.
     pub fn new() -> Self {
+        Self::joined(None)
+    }
+
+    /// [`new`](Self::new), each client laid out on a `screen` — its UI
+    /// controls run, as a player's do.
+    pub fn with_screens(screen: Vec2) -> Self {
+        Self::joined(Some(screen))
+    }
+
+    fn joined(screen: Option<Vec2>) -> Self {
         let network = MemoryNetwork::new();
         let transport = Conditioned::new(network.endpoint(), link(), 1);
         let address = transport.inner().address();
@@ -68,6 +78,9 @@ impl Match {
         server.net_mut().host_on(transport, net_config());
         let joined = [2, 3].map(|seed| {
             let mut client = end(Pilot::Keys);
+            if let Some(screen) = screen {
+                client = client.with_screen(screen);
+            }
             let transport = Conditioned::new(network.endpoint(), link(), seed);
             let control = transport.control();
             client.net_mut().join_on(transport, address, net_config());

@@ -1,8 +1,10 @@
-// The editor's ground grid: a square on the plane y = 0 round a centre,
-// drawn after the opaque and the sky and before the blended, depth-tested
-// without writing, blended over what is there. Minor lines every
-// `spacing`, major ones every `major` of them, the X axis red and the Z
-// axis blue; each line a pixel wide whatever the distance (screen-space
+// The editor's grid: a square on a plane through the origin — the ground
+// y = 0, or the front or side plane an orthographic axis view faces — round
+// a centre, drawn after the opaque and the sky and before the blended,
+// depth-tested without writing, blended over what is there. Minor lines
+// every `spacing`, major ones every `major` of them, each world axis in
+// its colour (X red, Y green, Z blue); each line a pixel wide whatever the
+// distance (screen-space
 // derivatives), the minor lines thinning out where they would crowd under
 // a pixel, everything fading to nothing at `extent` from its centre. Follows
 // frame3d.wgsl; `render3d::grid` is the CPU side.
@@ -12,20 +14,23 @@ struct Grid3D {
     // spans; z: where the fade starts and w: where it ends, metres from
     // the centre — w is also the square's half size.
     params: vec4<f32>,
-    // xy: the square's centre on the ground, (x, z) metres; zw: the
+    // xy: the square's centre on its plane, (u, v) metres; zw: the
     // grid's origin, a major line's crossing near the centre, which the
     // lines are found from — far from the world's origin a fragment's
     // place relative to it keeps the precision its absolute place lost.
     center: vec4<f32>,
     // The lines' colour, linear, straight alpha.
     color: vec4<f32>,
+    // The plane's across (u) and up (v) axes in the world, w unused.
+    across: vec4<f32>,
+    up: vec4<f32>,
 };
 
 @group(1) @binding(0) var<uniform> grid: Grid3D;
 
 struct GridOut {
     @builtin(position) clip: vec4<f32>,
-    // Where the fragment is on the ground, metres from the grid's origin.
+    // Where the fragment is on the plane, metres from the grid's origin.
     @location(0) local: vec2<f32>,
 };
 
@@ -42,21 +47,29 @@ fn vs_grid(@builtin(vertex_index) index: u32) -> GridOut {
         vec2<f32>(1.0, 1.0),
     );
     let corner = corners[index] * grid.params.w;
-    let ground = grid.center.xy + corner;
+    let on_plane = grid.center.xy + corner;
     var out: GridOut;
-    out.clip = frame.view_proj * vec4<f32>(ground.x, 0.0, ground.y, 1.0);
+    let world = grid.across.xyz * on_plane.x + grid.up.xyz * on_plane.y;
+    out.clip = frame.view_proj * vec4<f32>(world, 1.0);
     // Both near each other, so the difference is exact.
     out.local = (grid.center.xy - grid.center.zw) + corner;
     return out;
 }
 
 // How much of a line of the grid every `spacing` metres covers the
-// fragment at `ground`: 1 on a line, 0 a pixel away.
+// fragment at `local`: 1 on a line, 0 a pixel away.
 fn lines(local: vec2<f32>, spacing: f32) -> f32 {
     let coord = local / spacing;
     let width = max(fwidth(coord), vec2<f32>(1.0e-6));
     let distance = abs(fract(coord - 0.5) - 0.5) / width;
     return 1.0 - min(min(distance.x, distance.y), 1.0);
+}
+
+// A world axis's colour: X red, Y green, Z blue.
+fn axis_color(axis: vec3<f32>) -> vec3<f32> {
+    let a = abs(axis);
+    return a.x * vec3<f32>(0.9, 0.15, 0.15) + a.y * vec3<f32>(0.3, 0.8, 0.15)
+        + a.z * vec3<f32>(0.15, 0.3, 0.95);
 }
 
 @fragment
@@ -73,17 +86,18 @@ fn fs_grid(in: GridOut) -> @location(0) vec4<f32> {
     // first, the major ones too at a grazing angle near the horizon.
     let crowd = 1.0 - smoothstep(0.15, 0.35, max(cell.x, cell.y));
     let major_crowd = 1.0 - smoothstep(0.15, 0.35, max(major_cell.x, major_cell.y));
-    // The axes, where the world's x or z is 0.
+    // The axes, where the plane's v or u is 0: the line along u is u's
+    // world axis, the line along v is v's.
     let world = in.local + grid.center.zw;
-    let along_x = 1.0 - min(abs(world.y) / axis_width.y, 1.0);
-    let along_z = 1.0 - min(abs(world.x) / axis_width.x, 1.0);
+    let along_u = 1.0 - min(abs(world.y) / axis_width.y, 1.0);
+    let along_v = 1.0 - min(abs(world.x) / axis_width.x, 1.0);
     let distance = length(in.local - (grid.center.xy - grid.center.zw));
     let fade = 1.0 - smoothstep(grid.params.z, grid.params.w, distance);
     var color = grid.color.rgb;
     var coverage = max(minor * 0.5 * crowd, major * major_crowd);
-    color = mix(color, vec3<f32>(0.9, 0.15, 0.15), along_x);
-    color = mix(color, vec3<f32>(0.15, 0.3, 0.95), along_z);
-    coverage = max(coverage, max(along_x, along_z));
+    color = mix(color, axis_color(grid.across.xyz), along_u);
+    color = mix(color, axis_color(grid.up.xyz), along_v);
+    coverage = max(coverage, max(along_u, along_v));
     let alpha = clamp(coverage * grid.color.a * fade, 0.0, 1.0);
     return vec4<f32>(color, alpha);
 }

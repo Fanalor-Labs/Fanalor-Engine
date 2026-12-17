@@ -201,6 +201,34 @@ pub enum Command {
         /// The increment a scale snaps to; ignored unless positive.
         #[serde(default)]
         scale: Option<f32>,
+        /// Whether a 3D surface snap turns what it places up along the
+        /// surface's normal (the snap menu's **Align to normal**).
+        #[serde(default)]
+        align: Option<bool>,
+    },
+    /// A 3D snap to what is drawn (stage 180), as the 3D view's keys do
+    /// it, one undo entry: `floor` drops `entity` — the selection when
+    /// none — straight down until it touches a mesh (End); `surface` sets
+    /// `entity` on the mesh under `to` seen from the 3D view's camera, as
+    /// a Ctrl+Shift drag of the move gizmo's centre to there does;
+    /// `vertex` moves it so its vertex nearest `from` on the view lands on
+    /// another mesh's vertex nearest `to` (a drag with V held), each
+    /// within 12 points of a 1280 × 720 view.
+    #[serde(rename = "snap_3d")]
+    Snap3D {
+        /// `floor`, `surface` or `vertex`.
+        mode: String,
+        /// The entity to snap; for `floor`, none drops the selection.
+        #[serde(default)]
+        entity: Option<String>,
+        /// Where a `vertex` drag starts, `[x, y, z]` metres: near the
+        /// vertex it holds, as the view sees it.
+        #[serde(default)]
+        from: Option<[f32; 3]>,
+        /// Where a `surface` or `vertex` drag ends, `[x, y, z]` metres:
+        /// the point the pointer is over.
+        #[serde(default)]
+        to: Option<[f32; 3]>,
     },
     /// What a gizmo drag of `entity` with `tool` — `move`, `rotate` or
     /// `scale` — from `from` to `to`, world units, does: snapped as the
@@ -458,6 +486,7 @@ impl Command {
             Self::ComponentRemove { .. } => "AI: remove component",
             Self::RagdollCreate { .. } => "AI: create ragdoll",
             Self::Drag { .. } => "AI: drag",
+            Self::Snap3D { .. } => "AI: snap",
             Self::Instantiate { .. } => "AI: instantiate",
             Self::TilePaint { .. } => "AI: paint tiles",
             _ => "AI",

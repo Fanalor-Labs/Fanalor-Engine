@@ -2,7 +2,7 @@
 //! and the window told to take IME input while a text field has the focus.
 
 use fanalor_render::glam::Vec2;
-use fanalor_scene::ui::{Navigation, Pointer, UiInput};
+use fanalor_scene::ui::{Navigation, PanelInput, Pointer, UiInput};
 use fanalor_scene::UiLayout;
 use winit::event::MouseButton;
 
@@ -22,7 +22,9 @@ const CANCEL: &str = "ui_cancel";
 
 impl App {
     /// Updates hover, press, click, focus and typing before the tick reads
-    /// them, laid out on the game's screen in points.
+    /// them, laid out on the game's screen in points — and on each UI panel
+    /// in the world a pointer is on, in its own points, by the pointer the
+    /// frame's sampling gave it.
     ///
     /// Laid out on the frame's HUD screen, at the scale the HUD is drawn
     /// at: both set once this frame with the game's screen
@@ -66,8 +68,23 @@ impl App {
             text: self.input.typing().text().clone(),
             delta,
         };
-        self.ui_controls
-            .update(&mut self.world, &layout, self.fonts.as_ref(), &input);
+        // Each panel a pointer reached, or that keeps what the controls
+        // hold, the focus or an open list, with its own pointer (stage
+        // 179b, `pointer3d/panels.rs`).
+        let panels =
+            super::pointer3d::panel_layouts(&self.world, &self.ui_controls, &self.panel_pointers);
+        let panel_inputs: Vec<PanelInput<'_>> = panels
+            .iter()
+            .map(|(panel, layout, pointer)| PanelInput::new(*panel, layout, *pointer))
+            .collect();
+        self.ui_controls.update_with_panels(
+            &mut self.world,
+            &layout,
+            &panel_inputs,
+            self.fonts.as_ref(),
+            &input,
+        );
+        self.panel_pointers.settle(&self.ui_controls);
 
         // The IME only while typing: a game's keys are its own otherwise,
         // and on some platforms an IME swallows them. Not in the editor,

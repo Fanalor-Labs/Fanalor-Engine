@@ -41,13 +41,16 @@ impl Build<'_> {
     }
 
     /// The door in the north wall: a body on a hinge up its edge, held to
-    /// the world, turning either way up to 100° and closing itself gently.
+    /// the world, turning either way up to 100° and swinging itself gently
+    /// back to its spring's rest; no motor of its own — the panel beside
+    /// it puts one on while it sends the door somewhere, and moves the
+    /// rest there (`courtyard::door`).
     pub(super) fn door(&mut self) {
         let [w, h, t] = DOOR_SIZE;
         let hinge = Vec3::new(DOORWAY[0] + DOOR_GAP, DOOR_LIFT, NORTH_WALL);
         let root = self.model(
             "models/door.glb",
-            "Door",
+            courtyard::door::DOOR,
             Transform3D::from_translation(hinge),
         );
         let world = &mut self.app.world;

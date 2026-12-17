@@ -18,6 +18,7 @@ use fanalor_scene::prefab::{fragment, refresh_overrides, Prefabs};
 use fanalor_scene::{ComponentRegistry, Name, SceneId, Transform2D, Transform3D, UiRect};
 
 mod bodies;
+mod door_panel;
 mod hud;
 mod ids;
 mod mira;
@@ -64,6 +65,7 @@ pub fn files(assets: &Path) -> Vec<(String, String)> {
     b.level();
     b.crates();
     b.door();
+    b.door_panel();
     b.gems();
     b.fountain();
     b.mira();

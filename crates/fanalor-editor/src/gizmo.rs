@@ -63,6 +63,9 @@ pub struct Gizmo {
     held3d: Option<held3d::Held3D>,
     /// The 3D handle under the pointer, or held: drawn lit.
     hot3d: Option<handle3d::Handle3D>,
+    /// Where the vertex a V press would hold, or a V drag landed on, is
+    /// drawn: points in the 3D view, marked by [`draw3d::vertex_mark`].
+    vertex_hint: Option<Vec2>,
 }
 
 /// What one frame of gizmo interaction did.
@@ -109,6 +112,7 @@ impl Gizmo {
     pub fn cancel_3d_drag(&mut self) {
         self.held3d = None;
         self.hot3d = None;
+        self.vertex_hint = None;
     }
 
     /// What a live drag is doing, if one is live.
@@ -120,6 +124,15 @@ impl Gizmo {
         self.drag
             .map(|drag| drag.tool)
             .or(self.held3d.as_ref().map(|held| held.drag.tool))
+    }
+
+    /// What the history calls the live 3D drag when a snap holds it from
+    /// its start: a V drag ([`crate::snap3d::vertex`]).
+    pub fn snap_label_3d(&self) -> Option<&'static str> {
+        self.held3d
+            .as_ref()
+            .and_then(|held| held.anchor)
+            .map(|_| crate::snap3d::vertex::LABEL)
     }
 
     /// Applies one frame of interaction, reporting what it did.

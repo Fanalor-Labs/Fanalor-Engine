@@ -87,6 +87,9 @@ struct Start3D {
     entity: Entity,
     /// Its world transform: what the change applies to.
     world: Transform3D,
+    /// Its world matrix: where it is drawn, shear under a parent scaled
+    /// unevenly included, which `world` splits away.
+    drawn: Affine3A,
     /// Its own transform: what an Escape puts back, and what a move or a
     /// turn changes.
     local: Transform3D,
@@ -105,7 +108,14 @@ struct Start3D {
 pub struct Held3D {
     /// The grab.
     pub drag: Drag3D,
+    /// The selection's vertex a V drag holds, in the world where the drag
+    /// found it: what lands on the target vertex
+    /// ([`crate::snap3d::vertex`]). `None` for a drag of a handle.
+    pub anchor: Option<Vec3>,
     primary: Entity,
+    /// The primary's world transform when the drag began: whose up a
+    /// surface snap aligns.
+    primary_start: Transform3D,
     carried: Vec<Start3D>,
 }
 
@@ -127,6 +137,7 @@ impl Held3D {
                 Some(Start3D {
                     entity,
                     world: from,
+                    drawn: hierarchy::world_matrix_3d(world, entity),
                     local,
                     parent: hierarchy::parent_matrix_3d(world, entity),
                     shown: hints.degrees(entity, local.rotation),
@@ -136,7 +147,9 @@ impl Held3D {
             .collect();
         Self {
             drag,
+            anchor: None,
             primary,
+            primary_start: hierarchy::world_transform_3d(world, primary),
             carried,
         }
     }
@@ -144,6 +157,17 @@ impl Held3D {
     /// The primary.
     pub fn primary(&self) -> Entity {
         self.primary
+    }
+
+    /// The primary's world transform when the drag began.
+    pub fn primary_start(&self) -> Transform3D {
+        self.primary_start
+    }
+
+    /// Everything carried, each with its world matrix when the drag
+    /// began: where it was drawn.
+    pub fn starts(&self) -> Vec<(Entity, Affine3A)> {
+        self.carried.iter().map(|s| (s.entity, s.drawn)).collect()
     }
 
     /// The entities carried, in order.

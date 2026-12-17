@@ -1,5 +1,6 @@
 //! Courtyard: a third-person walk around a walled yard — push the crates,
-//! open the door on its hinge, climb the tower, pick up the gems, meet Mira
+//! open the door on its hinge (by hand, or from the panel beside it:
+//! [`door`]), climb the tower, pick up the gems, meet Mira
 //! by the fountain, watch the TV play itself, and tag the other players.
 //! Fanalor's 3D sample, alone or networked.
 //!
@@ -48,6 +49,7 @@ pub mod animate;
 mod authority;
 mod components;
 pub mod controls;
+pub mod door;
 pub mod fall;
 pub mod feet;
 pub mod follow;
@@ -121,6 +123,11 @@ pub struct Courtyard {
     tv_off: bool,
     /// The ragdolls switched on last frame, to knock down.
     falls: fall::Falls,
+    /// Where the door's panel last sent the door, where the match is
+    /// decided.
+    door: door::DoorDrive,
+    /// The door commands a server's clients send.
+    door_inbox: door::DoorInbox,
 }
 
 impl Courtyard {
@@ -216,6 +223,7 @@ impl Game for Courtyard {
         }
         // On this screen alone: what one player's TV shows is theirs.
         self.tv_off ^= tv::switched(tick.world, tick.pointer_events_3d);
+        self.door_panel(tick);
         if !self.tv_off {
             tv::play(tick.world, tick.delta);
         }
@@ -248,6 +256,7 @@ impl Game for Courtyard {
 
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
         if decides(tick) {
+            self.door.drive(tick.world);
             authority::step(tick, self.pilot, &mut self.held);
         } else {
             self.predict(tick);
@@ -256,6 +265,33 @@ impl Game for Courtyard {
 }
 
 impl Courtyard {
+    /// The door's panel: a click on it aims the door where the match is
+    /// decided, and is sent there from a client; a server takes its
+    /// clients' too.
+    fn door_panel(&mut self, tick: &mut Tick<'_>) {
+        let clicked = door::clicked(tick.world, tick.ui);
+        if !decides(tick) {
+            if let Some(command) = clicked {
+                door::send(tick.net, command);
+            }
+            return;
+        }
+        let mut asked: Vec<(PeerId, door::DoorCommand)> = clicked
+            .map(|command| (PeerId::SERVER, command))
+            .into_iter()
+            .collect();
+        if tick.net.is_server() {
+            asked.extend(self.door_inbox.received(tick.net));
+        }
+        for (peer, command) in asked {
+            log::debug!(
+                "courtyard: {} asks the door {command:?}",
+                tick.net.who(peer)
+            );
+            self.door.aim(tick.world, command);
+        }
+    }
+
     /// A client's step: its own player, ahead of the server, with what a
     /// tag it fires meets on this screen said in the log — in the step's
     /// first pass, after any correction, so it fires when the server's

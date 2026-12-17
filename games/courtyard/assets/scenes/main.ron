@@ -65,6 +65,16 @@
             },
         ),
         (
+            id: "00000000-0000-71da-b9b8-a5b2eaa49638",
+            components: {
+                "Name": "Door Close",
+                "Parent": "00000000-0000-7649-9c1d-eebd367597d3",
+                "Sprite2D": (color:(1.0,1.0,1.0,1.0),sort_order:0,texture:None,atlas:None,frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
+                "UiButton": (normal:(0.2,0.22,0.28,1.0),hovered:(0.3,0.34,0.44,1.0),pressed:(0.14,0.15,0.2,1.0),disabled_color:(0.2,0.2,0.2,0.5),disabled:false),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(126.00001,64.0),offset_max:(224.00002,136.0)),
+            },
+        ),
+        (
             id: "00000000-0000-725a-a550-6edab0ecb48c",
             components: {
                 "Collider3D": (shape:Box(half_extents:(0.25,1.5,15.25)),offset:(12.25,1.5,-3.25)),
@@ -236,6 +246,14 @@
             },
         ),
         (
+            id: "00000000-0000-7568-956a-f00b9c31289c",
+            components: {
+                "Name": "Door Panel",
+                "Transform3D": (translation:(7.3,1.4,-11.74),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "UiPanel3D": (size:(0.6,0.4)),
+            },
+        ),
+        (
             id: "00000000-0000-75d8-940f-b357e6f98a47",
             components: {
                 "Collider3D": (shape:Box(half_extents:(4.5,0.1500001,0.75)),offset:(-7.5,16.050001,-15.75)),
@@ -243,6 +261,15 @@
                 "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
                 "PrefabPart": (record:"1f6a3119-13be-8f31-8b56-c7b6bfdaca82"),
                 "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7649-9c1d-eebd367597d3",
+            components: {
+                "Name": "Door Panel Back",
+                "Parent": "00000000-0000-7568-956a-f00b9c31289c",
+                "Sprite2D": (color:(0.12,0.13,0.16,1.0),sort_order:0,texture:None,atlas:None,frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(0.0,0.0),offset_max:(240.00002,160.0)),
             },
         ),
         (
@@ -287,13 +314,13 @@
             components: {
                 "Collider3D": (shape:Box(half_extents:(0.56,1.15,0.05)),offset:(0.56,1.15,0.0)),
                 "CollisionLayers": (layers:2,mask:4294967295),
-                "Joint3D": (anchor_a:(0.0,0.0,0.0),anchor_b:(5.4300003,0.03,-12.0),collide_connected:false,kind:Hinge(axis:(0.0,1.0,0.0),limit:Some((lower:-1.7453293,upper:1.7453293)),spring:Some((hertz:0.15,damping_ratio:1.0,rest:0.0)))),
+                "Joint3D": (anchor_a:(0.0,0.0,0.0),anchor_b:(5.46,0.03,-12.0),collide_connected:false,kind:Hinge(axis:(0.0,1.0,0.0),limit:Some((lower:-1.7453293,upper:1.7453293)),spring:Some((hertz:0.15,damping_ratio:1.0,rest:0.0)))),
                 "Name": "Door",
                 "PrefabInstance": (source:Path("models/door.glb"),own:true),
                 "PrefabPart": (record:"97b16d4d-eda6-88aa-936f-51a2ee8a5f36",overridden:["Collider3D","CollisionLayers","Joint3D","Name","Replicated","RigidBody3D"]),
                 "Replicated": (priority:1.0,always_relevant:true),
                 "RigidBody3D": (body_type:Dynamic,mass:Total(15.0),velocity:(0.0,0.0,0.0),angular_velocity:(0.0,0.0,0.0),gravity_scale:1.0,linear_damping:0.0,angular_damping:0.0,lock_translation:(false,false,false),lock_rotation:(false,false,false),can_sleep:true),
-                "Transform3D": (translation:(5.4300003,0.03,-12.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+                "Transform3D": (translation:(5.46,0.03,-12.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
@@ -594,6 +621,24 @@
             },
         ),
         (
+            id: "00000000-0000-7cf3-9d25-db4083d58563",
+            components: {
+                "Name": "Door Panel Title",
+                "Parent": "00000000-0000-7649-9c1d-eebd367597d3",
+                "Text": (content:"Door",font:None,size:28.0,pixels_per_em:48,color:(0.92,0.93,0.96,1.0),align:Left,sort_order:0),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(16.0,12.0),offset_max:(224.00002,48.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7df1-96c1-d3fe58bc15c6",
+            components: {
+                "Name": "Door Open Label",
+                "Parent": "00000000-0000-7efb-8f86-8fdf2b34e9c6",
+                "Text": (content:"Open",font:None,size:26.0,pixels_per_em:48,color:(0.92,0.93,0.96,1.0),align:Left,sort_order:0),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(14.0,20.0),offset_max:(84.00001,52.0)),
+            },
+        ),
+        (
             id: "00000000-0000-7e25-a837-a93df0c1bbdf",
             components: {
                 "Collider3D": (shape:Sphere(radius:1.1428572),offset:(0.0,0.0,0.0)),
@@ -629,6 +674,16 @@
             },
         ),
         (
+            id: "00000000-0000-7efb-8f86-8fdf2b34e9c6",
+            components: {
+                "Name": "Door Open",
+                "Parent": "00000000-0000-7649-9c1d-eebd367597d3",
+                "Sprite2D": (color:(1.0,1.0,1.0,1.0),sort_order:0,texture:None,atlas:None,frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
+                "UiButton": (normal:(0.2,0.22,0.28,1.0),hovered:(0.3,0.34,0.44,1.0),pressed:(0.14,0.15,0.2,1.0),disabled_color:(0.2,0.2,0.2,0.5),disabled:false),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(16.0,64.0),offset_max:(114.00001,136.0)),
+            },
+        ),
+        (
             id: "00000000-0000-7f0f-a575-6e0865bc5475",
             components: {
                 "Name": "Mira Tag",
@@ -654,6 +709,15 @@
                 "Parent": "00000000-0000-78c4-9930-a924dc8e621b",
                 "PrefabPart": (record:"e7196637-9719-8078-84f2-c6047eeb7645"),
                 "Transform3D": (translation:(0.0,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "00000000-0000-7f2e-951b-64d58e73827c",
+            components: {
+                "Name": "Door Close Label",
+                "Parent": "00000000-0000-71da-b9b8-a5b2eaa49638",
+                "Text": (content:"Close",font:None,size:26.0,pixels_per_em:48,color:(0.92,0.93,0.96,1.0),align:Left,sort_order:0),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(14.0,20.0),offset_max:(84.00001,52.0)),
             },
         ),
         (
