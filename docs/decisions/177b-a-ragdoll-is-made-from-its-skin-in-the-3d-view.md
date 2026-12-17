@@ -41,30 +41,53 @@ entry.
   root's up, its nearest joint above in the skeleton, its joint children
   and its first child node that is no joint (a hand under a forearm).
   Refused, with why, on no skin (`CreateRefused3D::NoSkin`), a skin
-  root deeper than the hierarchy (`NoRoot`), or no joint found
-  (`NoJoints`), `#[non_exhaustive]`.
-- **What gets a bone.** The **pelvis** — a joint with no joint above —
-  and the **chest** — the first joint above the head with two joints or
-  more under it, the one the arms hang from — get a box round the joint
-  and its children's joints, each grown by that child's own radius, every
-  half side at least 2 cm and a quarter of the largest. The **head** —
-  the highest leaf — gets a sphere a quarter of its distance to its
-  parent across, sitting on the neck. **Every other joint with a child**
-  gets a capsule to its first joint child, else to its first other child
-  node, a quarter of the length across, clamped to 2–15 cm. The other
-  leaves get none. Unity's table, found from the skeleton instead of
-  from 13 bones a person picks: a skeleton with fingers gets fingers
-  (Not yet).
-- **No two bones that are not linked overlap where they stand**
-  (`clear.rs`). Unreal turns such pairs' collision off; the parts of one
-  ragdoll here collide with each other (177a), and a per-pair switch would
-  be stored data and a filter in the step. Instead each pair of round
-  bodies (capsules, spheres) is shrunk to half their cores' distance
-  (segment to segment, Ericson's closest points), and a box is cut back
-  from any unlinked round body's core it holds (nine points along it, one
-  side of the box moved on the axis the point is nearest to leaving by).
-  Two thighs a quarter of their 42 cm across, 15 cm apart, would push
-  each other out the frame the ragdoll falls; they get 7.5 cm.
+  root deeper than the hierarchy (`NoRoot`), no joint found
+  (`NoJoints`), or a joint mirrored by a negative scale (`Mirrored`: its
+  shapes would be read unsigned and spawned signed, every offset
+  mirrored), `#[non_exhaustive]`.
+- **What gets a bone** (`create/roles.rs`), by the skeleton's shape,
+  not by names. A joint **branches** when two or more of its children
+  have children of their own — a leaf (an eye, a `HeadTop_End`, an
+  `ik_` helper with nothing under it) is no branch. The **chest** is the
+  nearest branching joint below the highest joint — the one the neck and
+  the arms leave from, found apart from the head, so eyes under a VRM
+  head do not make the head a chest; the **pelvis** is the nearest
+  branching joint below the chest — where the legs leave — so a root at
+  the feet (the Unreal mannequin's) and the roots above the pelvis get
+  no bone, nor anything that hangs from them and not from the pelvis
+  (its `ik_` helpers). Without a chest the pelvis is the topmost joint.
+  Both get a box round the joint and its bodied children's joints, each
+  grown by that child's own radius, every half side at least 2 cm and a
+  quarter of the largest. The **head**: when the highest joint is a leaf
+  whose parent holds only leaves and is neither box (Mixamo's `Head` over
+  its `HeadTop_End`), the parent gets a sphere spanning it to that end,
+  half their distance across; else the highest joint, if it holds only
+  leaves, gets a sphere a quarter of its bone across, sitting on the
+  neck, or out to its first child node that is no joint. **Every other
+  joint with a child** gets a capsule to its first child with children,
+  else its first child, else its first other child node, a quarter of
+  the length across, clamped to 2–15 cm. The other leaves get none.
+  Unity's table, found from the skeleton instead of from 13 bones a
+  person picks: a skeleton with fingers gets fingers (Not yet).
+- **Linked is the spawn's link.** A bone's link (and the box's children,
+  and the fit below) goes to its nearest joint above that has a bone —
+  `spawn`'s rule — not to its joint parent, so a joint of no length, or a
+  leaf, between two bones neither gets one nor unlinks them.
+- **Two bones that are not linked are kept from overlapping where they
+  stand** (`clear.rs`). Unreal turns such pairs' collision off; the parts
+  of one ragdoll here collide with each other (177a), and a per-pair
+  switch would be stored data and a filter in the step. Instead each
+  pair of round bodies (capsules, spheres) is shrunk to half their cores'
+  distance (segment to segment, Ericson's closest points), and a box is
+  cut back from any unlinked round body's core it holds, sampled at nine
+  points along that core, one side of the box moved on the axis the
+  point is nearest to leaving by. It has floors: no radius under 2 cm and
+  no box side under 4 cm (2 cm half), so two bones closer than those
+  still touch; and a capsule's core is taken as its whole bone, caps
+  included — a conservative cut, never an overlap left. Two thighs a
+  quarter of their 42 cm across, 18 cm apart, would push each other out
+  the frame the ragdoll falls; they get 9 cm each, and a forearm hanging
+  15 cm from a thigh cuts it to 7.5 cm.
 - **Each bone, in its joint's space** (`RagdollBone3D`): its shape
   scaled into the joint (a unit of its space is its largest world scale);
   `offset` and `rotation` placing it (a capsule laid along its bone with
@@ -107,9 +130,13 @@ entry.
   game's late turn — after the steps, so a predicting client switches by
   the stun it predicts and not by the older one a snapshot lands with —
   and knocks it backwards about its feet (`KNOCK`, 4 rad/s) the frame its
-  parts appear: let go standing, a ragdoll whose legs bend 45° at most
-  only buckles (its hips 0.84 m at the lowest, from 0.96). A server never
-  switches one on.
+  parts appear — or, if the world was paused the frame after the switch
+  and no part came, the first frame they do: let go standing, a ragdoll
+  whose legs bend 45° at most only buckles (its hips 0.84 m at the
+  lowest, from 0.96). A server never switches one on — **a listening
+  host included**: its own screen never shows a fall (Not yet). A foot's
+  ground ray looks past `RAGDOLLS` as a tag's does, so a standing
+  player's foot never plants on a fallen one.
 
 ## Rejected
 
@@ -144,6 +171,16 @@ entry.
   chest's half width to 17 cm). A rig with every joint turned: each rest
   its authored local turn, and spawned, each link's reference at its rest
   and the bone's line on its ball's axis — inside its limits; 10 links.
+- **Rigs it was not built on** (`create/rigs.rs`): a Mixamo-like rig
+  at 0.01 scale with `HeadTop_End` — 20 bones, `Head`'s sphere spanning
+  to its end (9 cm of radius, centred 9 cm up, so it ends where the skull
+  does), the box at `Spine2` where the arms leave; a VRM-like rig with
+  eyes under `Head` — the chest box at the upper chest, the head a
+  sphere, no bone for the eyes; a rig rooted at the feet with `ik_`
+  helpers under the root — 11 bones, the courtyard's shapes, none for
+  the root or the helpers; a joint of no length in a chain — no bone,
+  and the bones round it linked to each other; two skins over one
+  skeleton — each bone once; a mirrored skeleton — refused, `Mirrored`.
 - **The editor** (`crates/fanalor-editor/tests/ragdoll3d.rs`, Xvfb,
   lavapipe): `ragdoll_create` on the instanced character answers 11
   bones — 2 boxes, 1 sphere, 8 capsules in the RON; `undo` is
@@ -169,19 +206,30 @@ entry.
 ## Not yet
 
 1. **Bones a person picks**, or a humanoid map: a Mixamo rig gets a
-   capsule per finger joint; a skeleton whose head is not its highest
-   leaf (a raised hand in the bind pose) gets the hand's sphere.
-2. **Non-uniform joint scale** is read as its largest.
-3. **Shapes fitted to the skinned vertices** (Unreal's), and a mass by a
+   capsule per finger and toe joint; a skeleton whose highest joint is
+   not its head (a raised hand in the bind pose) gets the hand's sphere;
+   a chain with no branch (no arms) takes its end bone for the head, so
+   the joint below it gets the sphere; helpers that hang from the pelvis
+   or below it (Unreal's `ik_foot_*` under its pelvis, twist bones) get
+   capsules like any bone — telling them apart needs the skin's weights
+   or names, and neither rule is principled yet.
+2. **Non-uniform joint scale** is read as its largest; a **mirrored
+   joint** (a negative scale) is refused rather than handled.
+3. **Several skeletons in one model**: only the pelvis's subtree gets
+   bones; a second character's joints under the same root get none.
+4. **Falls on a listening host**: the courtyard switches ragdolls on
+   every end but a server, and a listening host is one, so its own
+   screen never shows a tagged player fall.
+5. **Shapes fitted to the skinned vertices** (Unreal's), and a mass by a
    total split by a table (Unity's) rather than by volume.
-4. **Limits per joint by kind** — a hinge at the elbows and knees, as
+6. **Limits per joint by kind** — a hinge at the elbows and knees, as
    177a's hand-made test ragdoll has; Create makes every link a ball.
-5. **Editing a bone in the 3D view** — dragging a shape's ends or a
+7. **Editing a bone in the 3D view** — dragging a shape's ends or a
    link's cone; picking a bone by clicking its shape.
-6. **Simulating in the editor without play** (Godot's).
-7. **The knock from the tag's direction**: the courtyard knocks a player
+8. **Simulating in the editor without play** (Godot's).
+9. **The knock from the tag's direction**: the courtyard knocks a player
    backwards from where it faces, since a client does not know where the
    server's tag came from.
-8. **177a's Not yet** stand: blending back to the clip, part of a body,
-   powered ragdolls, replicated parts, a root bone pinned to its
-   character.
+10. **177a's Not yet** stand: blending back to the clip, part of a
+    body, powered ragdolls, replicated parts, a root bone pinned to its
+    character.
