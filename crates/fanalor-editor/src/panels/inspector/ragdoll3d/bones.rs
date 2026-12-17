@@ -5,7 +5,7 @@
 
 use fanalor_core::egui::{self, DragValue, RichText, TextEdit, Ui};
 use fanalor_render::glam::Quat;
-use fanalor_scene::{Ragdoll3D, RagdollBone3D, Transform3D};
+use fanalor_scene::{BodyType, Collider3D, Ragdoll3D, RagdollBone3D, RigidBody3D, Transform3D};
 
 use super::super::{active, collider3d};
 use super::link;
@@ -91,6 +91,16 @@ fn rows(ui: &mut Ui, bone: &mut RagdollBone3D) -> Option<&'static str> {
             }
             ui.end_row();
             claim = claim.or(collider3d::sizes(ui, &mut bone.shape).map(|_| BONE));
+            // A part is a dynamic body: what such a body refuses, it does.
+            let part = RigidBody3D {
+                body_type: BodyType::Dynamic,
+                ..RigidBody3D::default()
+            };
+            if let Some(problem) = Collider3D::new(bone.shape.clone()).problem(Some(&part)) {
+                ui.label("");
+                ui.label(RichText::new(problem).color(ui.visuals().warn_fg_color));
+                ui.end_row();
+            }
             ui.label("offset")
                 .on_hover_text("where the shape's centre sits in the joint's space");
             ui.horizontal(|ui| {

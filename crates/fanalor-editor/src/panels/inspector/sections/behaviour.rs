@@ -2,7 +2,7 @@
 //! skin and bones, 3D IK, parallax, light, joint, animation, camera, sound and
 //! replication (with lag compensation).
 
-use fanalor_core::egui::Ui;
+use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_scene::{AudioSource, Camera2D, LagCompensated, Parallax, Replicated, Transform2D};
@@ -112,14 +112,25 @@ pub(in crate::panels::inspector) fn show(
     }
     if multi.editable(&[fanalor_scene::Ragdoll3D::NAME]) {
         mixed::marker(ui, multi, &[fanalor_scene::Ragdoll3D::NAME]);
-        let asked = ragdoll3d::show(ui, frame.world, entity);
+        let playing = editor.play.state() != crate::play::PlayState::Editing;
+        // Under an id of its own, not one counted from the widgets above,
+        // whether it draws the whole section or the button alone: neither
+        // it nor what comes after changes ids as the section comes and goes.
+        let scope = egui::UiBuilder::new().id(ui.id().with(fanalor_scene::Ragdoll3D::NAME));
+        let asked = ui
+            .scope_builder(scope, |ui| {
+                ragdoll3d::show(ui, frame.world, entity, playing)
+            })
+            .inner;
         claim = claim.or(asked.claim);
-        if asked.create {
+        if asked.create && !playing {
             // Each from its own skin: the primary's bones name its joints.
             for each in multi.all().collect::<Vec<_>>() {
-                if ragdoll3d::create(frame.world, each).is_ok() {
+                let made = ragdoll3d::create(frame.world, each);
+                if made.is_ok() {
                     claim = Some(ragdoll3d::CREATE);
                 }
+                ragdoll3d::remember(ui, each, made.err());
             }
             multi.done_for_each(fanalor_scene::Ragdoll3D::NAME);
         }

@@ -17,6 +17,7 @@ use std::time::{Duration, Instant};
 use base64::Engine;
 use common::{call, launch, project_with, wait_for, WAIT};
 use fanalor_bridge::{BridgeClient, Command, DragPoint};
+use fanalor_scene::Ragdoll3D;
 use fanalor_testkit::Scratch;
 use serde_json::Value;
 
@@ -80,7 +81,7 @@ fn ragdoll_of(client: &mut BridgeClient, entity: &str) -> Option<String> {
     entities(client)
         .into_iter()
         .find(|e| e["id"] == entity)
-        .and_then(|e| e["components"]["Ragdoll3D"].as_str().map(str::to_owned))
+        .and_then(|e| e["components"][Ragdoll3D::NAME].as_str().map(str::to_owned))
 }
 
 /// Each joint's Transform3D, in [`JOINTS`] order.
@@ -214,7 +215,7 @@ fn create_ragdoll_makes_eleven_bones_undoes_saves_and_falls_in_play() {
         &mut client,
         Command::ComponentSet {
             entity: model.clone(),
-            component: "Ragdoll3D".to_owned(),
+            component: Ragdoll3D::NAME.to_owned(),
             ron: on,
         },
     );
@@ -243,4 +244,8 @@ fn create_ragdoll_makes_eleven_bones_undoes_saves_and_falls_in_play() {
     assert_eq!(stopped["play"], "Editing", "{stopped}");
     assert_eq!(pose(&mut client), standing);
     assert_eq!(ragdoll_of(&mut client, &model).as_deref(), Some(&*ragdoll));
+    // The section came and went (create, undo, redo) without the widgets
+    // after it changing ids between egui's passes.
+    let log = editor.log();
+    assert!(!log.contains("changed id between passes"), "{log}");
 }
