@@ -42,8 +42,10 @@ impl UiControls {
     }
 
     /// Whether the controls take a press wherever it lands: a dropdown's
-    /// list is open, or a text field is typed in.
-    fn takes_every_press(&self, world: &World, layout: &UiLayout) -> bool {
+    /// list is open, or a text field is typed in — on `layout`, the root
+    /// the list or the field is laid out on; on another root's layout,
+    /// neither counts.
+    pub fn takes_every_press(&self, world: &World, layout: &UiLayout) -> bool {
         let live = |e: Entity| world.is_alive(e) && focus::usable(world, layout, e);
         let list_open = self
             .open_list

@@ -1,6 +1,9 @@
-//! The ground grid the 3D view asks the renderer for: its spacing growing
-//! with the eye's height as the 2D grid's doubles with the zoom, its fade
-//! with the distance it can see.
+//! The grid the 3D view asks the renderer for: on the ground, or — in an
+//! orthographic view along X or Z — on the plane the view faces, as
+//! Blender's and Godot's side views draw theirs (stage 180; edge-on, the
+//! ground is one line there). Its spacing grows with the eye's height as
+//! the 2D grid's doubles with the zoom, its fade with the distance it can
+//! see.
 //!
 //! The spacing starts at the snap step (the 2D grid's, "The editor snaps
 //! to a grid") and doubles until the eye's height is at most
@@ -8,8 +11,7 @@
 //! hundred it is 4 m. The renderer thins the minor lines that would crowd
 //! under a pixel on its own; the doubling keeps the major ones apart.
 
-use fanalor_render::glam::Vec2;
-use fanalor_render::render3d::Grid3D;
+use fanalor_render::render3d::{Grid3D, GridPlane3D};
 
 use super::camera::ViewportCamera3D;
 
@@ -30,6 +32,28 @@ pub const COLOR: [f32; 4] = [0.55, 0.55, 0.55, 0.5];
 
 /// Minor lines a major one spans.
 pub const MAJOR_EVERY: u32 = 10;
+
+/// How near an axis an orthographic view must look to be that axis's view
+/// — the cosine between its forward and the axis: the axis views' own
+/// turns, rounded.
+pub const ALONG_AXIS: f32 = 1.0 - 1.0e-4;
+
+/// The plane the grid lies on through `camera`: the one an orthographic
+/// view along Z (front, back) or X (right, left) faces; the ground
+/// otherwise — in perspective, from above or below, or turned off an axis.
+pub fn plane_for(camera: &ViewportCamera3D) -> GridPlane3D {
+    if !camera.orthographic {
+        return GridPlane3D::Ground;
+    }
+    let forward = camera.forward();
+    if forward.z.abs() >= ALONG_AXIS {
+        GridPlane3D::Front
+    } else if forward.x.abs() >= ALONG_AXIS {
+        GridPlane3D::Side
+    } else {
+        GridPlane3D::Ground
+    }
+}
 
 /// The grid for `camera` with the snap `step` (metres; not positive or
 /// not a number: 1).
@@ -52,11 +76,12 @@ pub fn grid_for(camera: &ViewportCamera3D, step: f32) -> Grid3D {
     while height / spacing > LINES_UNDER_EYE && spacing < MAX_EXTENT {
         spacing *= 2.0;
     }
-    let center = if camera.orthographic {
+    let plane = plane_for(camera);
+    let center = plane.on_plane(if camera.orthographic {
         camera.pivot()
     } else {
         eye
-    };
+    });
     let extent = (height * HEIGHTS)
         .max(spacing * MIN_CELLS)
         .max(camera.distance() * 2.0)
@@ -64,7 +89,8 @@ pub fn grid_for(camera: &ViewportCamera3D, step: f32) -> Grid3D {
     Grid3D {
         spacing,
         major_every: MAJOR_EVERY,
-        center: Vec2::new(center.x, center.z),
+        plane,
+        center,
         extent,
         color: COLOR,
     }
@@ -72,9 +98,10 @@ pub fn grid_for(camera: &ViewportCamera3D, step: f32) -> Grid3D {
 
 #[cfg(test)]
 mod tests {
-    use fanalor_render::glam::Vec3;
+    use fanalor_render::glam::{Vec2, Vec3};
 
     use super::*;
+    use crate::view3d::camera::AxisView;
 
     fn at_height(height: f32) -> ViewportCamera3D {
         let mut camera = ViewportCamera3D::default();
@@ -117,5 +144,38 @@ mod tests {
             assert!(grid.spacing.is_finite() && grid.spacing > 0.0, "{step}");
             assert!(grid.extent.is_finite() && grid.extent <= MAX_EXTENT);
         }
+    }
+
+    #[test]
+    fn an_orthographic_axis_view_faces_its_grid_and_the_rest_keep_the_ground() {
+        let mut camera = at_height(10.0);
+        assert_eq!(plane_for(&camera), GridPlane3D::Ground, "perspective");
+        camera.orthographic = true;
+        assert_eq!(
+            plane_for(&camera),
+            GridPlane3D::Ground,
+            "turned off an axis"
+        );
+        for (view, plane) in [
+            (AxisView::Front, GridPlane3D::Front),
+            (AxisView::Back, GridPlane3D::Front),
+            (AxisView::Right, GridPlane3D::Side),
+            (AxisView::Left, GridPlane3D::Side),
+            (AxisView::Top, GridPlane3D::Ground),
+            (AxisView::Bottom, GridPlane3D::Ground),
+        ] {
+            camera.set_axis_view(view);
+            assert_eq!(plane_for(&camera), plane, "{view:?}");
+            let grid = grid_for(&camera, 1.0);
+            assert_eq!(grid.plane, plane);
+            assert_eq!(grid.center, plane.on_plane(camera.pivot()), "{view:?}");
+        }
+        camera.set_axis_view(AxisView::Front);
+        camera.orthographic = false;
+        assert_eq!(
+            plane_for(&camera),
+            GridPlane3D::Ground,
+            "front, in perspective"
+        );
     }
 }

@@ -18,10 +18,14 @@ pub(super) fn apply(
             step,
             angle,
             scale,
+            align,
         } => {
             let snap = &mut editor.snap;
             if let Some(v) = enabled {
                 snap.enabled = *v;
+            }
+            if let Some(v) = align {
+                snap.align = *v;
             }
             for (field, value) in [
                 (&mut snap.step, step),
@@ -37,6 +41,7 @@ pub(super) fn apply(
                 "step": snap.step,
                 "angle": snap.angle,
                 "scale": snap.scale,
+                "align": snap.align,
             }))
         }
         Command::Console {

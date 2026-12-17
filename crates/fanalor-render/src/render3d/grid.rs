@@ -1,5 +1,7 @@
-//! The editor's ground grid, drawn in the 3D pass: a square on y = 0 whose
-//! lines are found per pixel, fading with distance.
+//! The editor's grid, drawn in the 3D pass: a square on the ground (y = 0)
+//! — or, in an orthographic view along an axis, on the plane the view
+//! faces (stage 180) — whose lines are found per pixel, fading with
+//! distance.
 //!
 //! Per pixel rather than as line geometry, as Blender's and Godot's 3D
 //! grids are: a line is a pixel wide at any distance and any angle, the
@@ -9,19 +11,55 @@
 //! grid behind it and nothing drawn later is hidden by the grid.
 
 use bytemuck::{Pod, Zeroable};
-use glam::Vec2;
+use glam::{Vec2, Vec3};
 
 use super::depth::{DEPTH_COMPARE, DEPTH_FORMAT};
 
-/// A ground grid, as the editor's 3D view asks for it.
+/// Which plane through the origin a [`Grid3D`] lies on, and which two
+/// world axes are its across (u) and up (v).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum GridPlane3D {
+    /// The ground, y = 0: u is x, v is z. The perspective view's, and the
+    /// top and bottom views'.
+    #[default]
+    Ground,
+    /// The front plane, z = 0: u is x, v is y. Seen in the front and back
+    /// orthographic views.
+    Front,
+    /// The side plane, x = 0: u is z, v is y. Seen in the right and left
+    /// orthographic views.
+    Side,
+}
+
+impl GridPlane3D {
+    /// Its across and up axes, in the world.
+    pub fn axes(self) -> (Vec3, Vec3) {
+        match self {
+            Self::Ground => (Vec3::X, Vec3::Z),
+            Self::Front => (Vec3::X, Vec3::Y),
+            Self::Side => (Vec3::Z, Vec3::Y),
+        }
+    }
+
+    /// A world point's place on the plane, (u, v): what the grid's centre
+    /// is given in.
+    pub fn on_plane(self, point: Vec3) -> Vec2 {
+        let (u, v) = self.axes();
+        Vec2::new(point.dot(u), point.dot(v))
+    }
+}
+
+/// The editor's grid, as its 3D view asks for it.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Grid3D {
     /// Metres between two minor lines.
     pub spacing: f32,
     /// How many minor lines a major one spans.
     pub major_every: u32,
-    /// The square's centre on the ground, (x, z) metres: where the fade
-    /// is measured from.
+    /// The plane it lies on.
+    pub plane: GridPlane3D,
+    /// The square's centre on its plane, (u, v) metres
+    /// ([`GridPlane3D::on_plane`]): where the fade is measured from.
     pub center: Vec2,
     /// Metres from the centre where the grid has faded to nothing; the
     /// square's half size.
@@ -36,13 +74,15 @@ impl Grid3D {
     pub const FADE_FROM: f32 = 0.5;
 }
 
-/// `grid3d.wgsl`'s `Grid3D`: 48 bytes.
+/// `grid3d.wgsl`'s `Grid3D`: 80 bytes.
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub(super) struct GridUniform {
     params: [f32; 4],
     center: [f32; 4],
     color: [f32; 4],
+    across: [f32; 4],
+    up: [f32; 4],
 }
 
 impl GridUniform {
@@ -78,6 +118,8 @@ impl GridUniform {
             ],
             center: [center.x, center.y, origin.x, origin.y],
             color: [color[0], color[1], color[2], color[3].min(1.0)],
+            across: grid.plane.axes().0.extend(0.0).to_array(),
+            up: grid.plane.axes().1.extend(0.0).to_array(),
         }
     }
 
@@ -217,11 +259,12 @@ mod tests {
     }
 
     #[test]
-    fn the_uniform_is_48_bytes_and_draws_nothing_from_broken_numbers() {
-        assert_eq!(size_of::<GridUniform>(), 48);
+    fn the_uniform_is_80_bytes_and_draws_nothing_from_broken_numbers() {
+        assert_eq!(size_of::<GridUniform>(), 80);
         let grid = Grid3D {
             spacing: 1.0,
             major_every: 10,
+            plane: GridPlane3D::Ground,
             center: Vec2::new(2.0, -3.0),
             extent: 80.0,
             color: [0.5, 0.5, 0.5, 0.6],
@@ -238,6 +281,27 @@ mod tests {
         assert_eq!(far.center[2..], [1.0e6, -2.0e6 - 20.0]);
         let offset = Vec2::new(far.center[0] - far.center[2], far.center[1] - far.center[3]);
         assert!(offset.cmpge(Vec2::ZERO).all() && offset.cmplt(Vec2::splat(10.0)).all());
+        // The plane's axes: x and z on the ground, x and y in front, z and
+        // y on the side.
+        assert_eq!(
+            (uniform.across, uniform.up),
+            ([1.0, 0.0, 0.0, 0.0], [0.0, 0.0, 1.0, 0.0])
+        );
+        let front = GridUniform::new(&Grid3D {
+            plane: GridPlane3D::Front,
+            ..grid
+        });
+        assert_eq!(front.up, [0.0, 1.0, 0.0, 0.0]);
+        let side = GridUniform::new(&Grid3D {
+            plane: GridPlane3D::Side,
+            ..grid
+        });
+        assert_eq!(
+            (side.across, side.up),
+            ([0.0, 0.0, 1.0, 0.0], [0.0, 1.0, 0.0, 0.0])
+        );
+        let point = Vec3::new(1.0, 2.0, 3.0);
+        assert_eq!(GridPlane3D::Side.on_plane(point), Vec2::new(3.0, 2.0));
         for broken in [
             Grid3D {
                 spacing: f32::NAN,

@@ -14,10 +14,17 @@ pub const WALL_THICKNESS: f32 = 0.5;
 pub const DOORWAY: [f32; 2] = [5.4, 6.6];
 pub const DOORWAY_HEIGHT: f32 = 2.4;
 /// The door: the gap it keeps at its hinge, its width, height and
-/// thickness, and how high it hangs above the floor.
-pub const DOOR_GAP: f32 = 0.03;
+/// thickness, and how high it hangs above the floor. The hinge runs up
+/// the middle of its edge, so the gap is more than half its thickness:
+/// its back corner clears the jamb all the way round to 90°, where at
+/// 3 cm it met the wall at 40° (stage 179b).
+pub const DOOR_GAP: f32 = 0.06;
 pub const DOOR_SIZE: [f32; 3] = [1.12, 2.3, 0.1];
 pub const DOOR_LIFT: f32 = 0.03;
+/// The door's panel: its middle, on the yard's face of the north wall
+/// east of the doorway — a centimetre off it — and its size.
+pub const DOOR_PANEL: [f32; 3] = [7.3, 1.4, NORTH_WALL + WALL_THICKNESS / 2.0 + 0.01];
+pub const DOOR_PANEL_SIZE: [f32; 2] = [0.6, 0.4];
 
 /// The fountain: its centre, its basin's radii and height, its column.
 pub const FOUNTAIN: [f32; 2] = [-6.0, 2.0];

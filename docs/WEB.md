@@ -283,6 +283,10 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   is. `ui_panel3d.mjs` requires, on both, `scenes/ui_panel3d.ron` as
   natively drawn: the panel's red 100 × 50 corner (5 000 pixels round
   (330, 195)) and its green 380 × 40 bar (15 200 round (480, 340)).
+  Pressing one (stage 179b) is the frame's pointers met with the panels'
+  planes on the CPU, the same on the web; no harness script presses a
+  panel yet — `ui_panel3d_input` and the courtyard's `door_panel` run
+  natively, headless.
 - **A whole 3D game runs on both.** `courtyard.mjs` builds
   `games/courtyard` as `cargo xtask dist --web` ships it and opens it on
   WebGPU and WebGL2: the whole frame — shadows, the HDR sky, the
