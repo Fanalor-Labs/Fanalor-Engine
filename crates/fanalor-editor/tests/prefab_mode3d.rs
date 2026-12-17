@@ -4,7 +4,9 @@
 //! on, and left as it was by Back, the 3D camera with it; then a variant
 //! of the courtyard's `crate.glb` given a collider, following a re-export,
 //! and an override of a `Transform3D` applied to it and reverted — the
-//! glTF's bytes never written.
+//! glTF's bytes never written. And a prefab saved turned and scaled,
+//! opened in context while playing, with one opened over it in isolation
+//! (`prefab_mode3d/turned.rs`).
 //!
 //! Launches the editor, so it needs a display and a GPU adapter; ignored by
 //! default. Under Xvfb with a software Vulkan driver:
@@ -12,6 +14,8 @@
 //!   xvfb-run -a cargo test -p fanalor-editor --test prefab_mode3d -- --ignored
 
 mod common;
+#[path = "prefab_mode3d/turned.rs"]
+mod turned;
 
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -365,7 +369,12 @@ fn a_prefab_in_context_and_a_model_s_variant_through_the_bridge() {
         "the wall drawn: {wall_pixels}\n{}",
         editor.log()
     );
-    let (pillar_scene_at, _) = centre_of(&shot, encode(PILLAR));
+    let (pillar_scene_at, pillar_scene_pixels) = centre_of(&shot, encode(PILLAR));
+    assert!(
+        pillar_scene_pixels > 200,
+        "the pillar drawn in the scene: {pillar_scene_pixels}"
+    );
+    let side_worlds = before["side_worlds"].as_u64().expect("a count");
 
     // In context: the pillar's prefab, the yard around it at half strength.
     let opened = call(
@@ -381,6 +390,7 @@ fn a_prefab_in_context_and_a_model_s_variant_through_the_bridge() {
     );
     let now = status(&mut client);
     assert_eq!(now["prefab_context"], true, "{now}");
+    assert_eq!(now["side_worlds"], side_worlds + 1, "{now}");
     assert_eq!(now["view"], "3D");
     // The view's camera carried into the prefab's frame: the instance's
     // place, (1.5, 0.5, 0), is the origin, so the yard is seen as it was.
@@ -452,7 +462,14 @@ fn a_prefab_in_context_and_a_model_s_variant_through_the_bridge() {
     );
     let back = status(&mut client);
     assert_eq!(back["prefab_context"], Value::Null, "{back}");
-    for key in ["unsaved_changes", "undo", "redo", "entities", "scene"] {
+    for key in [
+        "unsaved_changes",
+        "undo",
+        "redo",
+        "entities",
+        "scene",
+        "side_worlds",
+    ] {
         assert_eq!(back[key], before[key], "{key}: {back} against {before}");
     }
     assert_eq!(
