@@ -113,7 +113,8 @@ morph target weights.
 ## Importing a model into a scene
 
 In the editor's asset browser a model's tile shows the model itself, lit
-and framed whole. Double-click it, or pick **Instantiate** in its menu,
+and framed whole from its front (+Z), drawn once and kept in
+`.fanalor/thumbnails/`. Double-click it, or pick **Instantiate** in its menu,
 and an instance of it is placed at the world origin and selected — one
 undo entry. Drag it into the 3D view instead and the instance lands on
 the surface under the pointer, or on the ground. In code, a model is spawned as any prefab is:
@@ -475,7 +476,7 @@ loaded again.
   legacy `MCDCX_`, a `-convcolonly` decomposed into several hulls, and
   colliders from glTF's physics extensions (`OMI_physics_shape`).
 - Loading a large model without a hitch: its first load is parsed on the
-  frame it is first drawn (thumbnails: two a frame).
+  frame it is first drawn (thumbnails: one a frame, then kept on disk).
 - Telling same-named siblings apart when they are reordered; undoing a
   Save of import settings.
 - More than four joints a vertex; a skin's inverse binds shared by its

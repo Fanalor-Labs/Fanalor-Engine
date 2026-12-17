@@ -60,6 +60,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 178 (0.6) | Clicks on 3D surfaces: `Pickable` and pointer events ("2.5D bridges", "The sample") | [A click in the world is a ray through the colliders](178-a-click-in-the-world-is-a-ray-through-the-colliders.md) |
 | 179a (0.6) | A UI panel in the 3D world, drawn into its own texture ("2.5D bridges") | [A world UI is a panel drawn into its own texture](179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
+| 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -862,6 +863,11 @@ drawn alone into a target framed by its bounds (a 3D shot, or a 2D view
 fitted to its batch) or merged into the 3D view's draw list at a tint
 and a placement, drawn as nothing in its pick: the "Side worlds"
 bullet — see *A world is drawn on its own, for previews and context*.
+**Built** (stage 183): the asset browser's thumbnails — a 3D prefab, a
+model, a scene or a surface material drawn alone through a side world,
+seen from +Z (glTF's front), one a frame, kept on disk by a key over
+every file it reads: the "Thumbnails" bullet — see *A thumbnail is drawn
+per kind and kept on disk*.
 
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
@@ -906,6 +912,12 @@ bullet — see *A world is drawn on its own, for previews and context*.
   at a tint and where its instance stands — lit by the view's lights, shadowed with its world, never
   picked or outlined — for the scene around a prefab edited in context.
   Dropped, its entities go and the models only it named are let go.
+- **Thumbnails** (Godot's generator per kind): a 3D prefab or model is
+  drawn alone through a side world, framed whole from +Z, the face a
+  glTF asset is modelled with; a surface material on a sphere, a sky's
+  panorama tone-mapped small. 2D and 3D share the cache, the key and the
+  one-a-frame budget; only the generator differs, by what the asset
+  holds.
 
 ## Animation, prefabs and replication over both transforms
 

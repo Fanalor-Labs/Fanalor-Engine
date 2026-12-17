@@ -2,7 +2,8 @@
 **/*.rs.bk
 *.pdb
 
-# The editor's per-user state (the view each scene was last shown in)
+# The editor's per-user state (the view each scene was last shown in) and
+# its asset thumbnails' cache (.fanalor/thumbnails/, stage 183)
 .fanalor/
 
 # agent worktrees
