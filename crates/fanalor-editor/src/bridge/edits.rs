@@ -34,7 +34,8 @@ pub(crate) fn apply(
         | Command::Reparent { entity, .. }
         | Command::Rename { entity, .. }
         | Command::ComponentSet { entity, .. }
-        | Command::ComponentRemove { entity, .. } => {
+        | Command::ComponentRemove { entity, .. }
+        | Command::RagdollCreate { entity } => {
             let target = find(world, entity).map_err(|e| e.to_string())?;
             std::iter::once(target)
                 .chain(descendants(world, target))
@@ -75,6 +76,25 @@ pub(crate) fn apply(
     // history drops.
     editor.history.commit_including(view, made);
     outcome.map(|(_, answer)| answer)
+}
+
+/// `component` set on `entity` from RON in the running game, while the
+/// editor plays: no undo entry — the history is the authored scene's, and
+/// Stop puts that back — as the inspector edits a playing world. Answers
+/// what the entity is now.
+pub(crate) fn set_in_play(
+    editor: &Editor,
+    world: &mut World,
+    entity: &str,
+    component: &str,
+    ron: &str,
+) -> Result<Value, String> {
+    let target = find(world, entity).map_err(|e| e.to_string())?;
+    edit::set_component(world, &editor.registry, target, component, ron)
+        .map_err(|e| e.to_string())?;
+    let (id, components) =
+        edit::components_of(world, &editor.registry, target).map_err(|e| e.to_string())?;
+    Ok(json!({ "id": id.0.to_string(), "components": components, "playing": true }))
 }
 
 /// The edit itself: the entity it leaves (if any), and the answer.
@@ -146,6 +166,16 @@ fn run(
             edit::remove_component(world, registry, target, component)
                 .map_err(|e| e.to_string())?;
             Ok((Some(target), describe(world, target)?))
+        }
+        Command::RagdollCreate { entity } => {
+            let target = find(world, entity).map_err(|e| e.to_string())?;
+            let ragdoll = fanalor_scene::ragdoll3d::create(world, target)
+                .map_err(|refused| format!("no ragdoll made: {}", refused.describe()))?;
+            let bones = ragdoll.bones.len();
+            world.insert(target, ragdoll);
+            let mut answer = describe(world, target)?;
+            answer["bones"] = json!(bones);
+            Ok((Some(target), answer))
         }
         Command::Drag {
             entity,

@@ -112,7 +112,17 @@ pub(in crate::panels::inspector) fn show(
     }
     if multi.editable(&[fanalor_scene::Ragdoll3D::NAME]) {
         mixed::marker(ui, multi, &[fanalor_scene::Ragdoll3D::NAME]);
-        claim = claim.or(ragdoll3d::show(ui, frame.world, entity));
+        let asked = ragdoll3d::show(ui, frame.world, entity);
+        claim = claim.or(asked.claim);
+        if asked.create {
+            // Each from its own skin: the primary's bones name its joints.
+            for each in multi.all().collect::<Vec<_>>() {
+                if ragdoll3d::create(frame.world, each).is_ok() {
+                    claim = Some(ragdoll3d::CREATE);
+                }
+            }
+            multi.done_for_each(fanalor_scene::Ragdoll3D::NAME);
+        }
     }
     if let Some(layer) = gate(
         frame.world.get_mut::<Parallax>(entity),

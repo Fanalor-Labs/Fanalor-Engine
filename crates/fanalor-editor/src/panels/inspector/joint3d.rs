@@ -12,7 +12,7 @@ use super::joint::{ends_of, Ends};
 use super::{active, mixed};
 
 mod kinds;
-mod rows;
+pub(super) mod rows;
 
 /// The section's rows for `joint`, which joins `ends`; what to call the
 /// edit one of them is in the middle of, if any.
