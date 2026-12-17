@@ -301,6 +301,18 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
         } => view3d::camera(editor, frame, *position, *target, projection.as_deref()),
         Command::ViewClick3D { at } => view3d::click(editor, *at),
         Command::GameView { show } => Ok(game_view::apply(editor, frame, *show)),
+        Command::Thumbnails => {
+            let stats = frame.thumbnail_stats();
+            Ok(json!({
+                "frames": stats.frames,
+                "drawn": stats.drawn,
+                "read": stats.read,
+                "most_drawn_in_a_frame": stats.most_drawn_in_a_frame,
+                "shown": stats.shown,
+                "first_asked": stats.first_asked,
+                "last_shown": stats.last_shown,
+            }))
+        }
         Command::Screenshot => picture(&frame.capture_viewport().map_err(|e| e.to_string())?),
         Command::CameraInset => {
             let shot = frame.capture_view_3d_inset().ok_or_else(|| {

@@ -17,10 +17,18 @@ use crate::path::AssetPath;
 /// never its binary chunk; a `.gltf` whole, refused unread when larger.
 /// No buffer beside it is read.
 pub fn read_outline(root: &Path, path: &AssetPath, limits: &Limits) -> Result<Outline, String> {
+    let json = read_json(root, path, limits)?;
+    fanalor_gltf::outline(&json, limits).map_err(|e| e.to_string())
+}
+
+/// The JSON of the model at `path` under `root`, read as
+/// [`read_outline`] reads it: a `.glb`'s JSON chunk, a `.gltf` whole, each
+/// within [`Limits::json_bytes`].
+pub(super) fn read_json(root: &Path, path: &AssetPath, limits: &Limits) -> Result<Vec<u8>, String> {
     let file = root.join(path.as_str());
     let cannot = |e: std::io::Error| format!("cannot be read: {e}");
     let head = crate::fs::read_range(&file, 0, fanalor_gltf::GLB_HEAD_BYTES).map_err(cannot)?;
-    let json = match fanalor_gltf::glb_json_range(&head, limits).map_err(|e| e.to_string())? {
+    match fanalor_gltf::glb_json_range(&head, limits).map_err(|e| e.to_string())? {
         Some(range) => {
             let json =
                 crate::fs::read_range(&file, range.start as u64, range.len()).map_err(cannot)?;
@@ -31,12 +39,12 @@ pub fn read_outline(root: &Path, path: &AssetPath, limits: &Limits) -> Result<Ou
                     json.len()
                 ));
             }
-            json
+            Ok(json)
         }
-        None => crate::fs::read_at_most(&file, limits.file_bytes.min(limits.json_bytes))
-            .map_err(cannot)?,
-    };
-    fanalor_gltf::outline(&json, limits).map_err(|e| e.to_string())
+        None => {
+            crate::fs::read_at_most(&file, limits.file_bytes.min(limits.json_bytes)).map_err(cannot)
+        }
+    }
 }
 
 #[cfg(test)]

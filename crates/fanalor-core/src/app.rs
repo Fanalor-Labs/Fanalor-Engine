@@ -58,6 +58,7 @@ mod ui_frame;
 mod ui_input;
 mod ui_scaling;
 mod ui_touch;
+mod ui_views;
 mod update;
 #[cfg(target_arch = "wasm32")]
 mod web;
@@ -92,6 +93,7 @@ use crate::time::Clock;
 use crate::ui::{EguiLayer, TextureId};
 use crate::window::WindowConfig;
 pub use bus_layout::{parse_bus_layout, DEFAULT_BUS_LAYOUT};
+pub use draw::thumbnails::{ThumbnailStats, CACHE_DIR as THUMBNAIL_CACHE_DIR};
 pub use draw::world3d::ExposureReadout;
 pub use input_map::DEFAULT_INPUT_MAP;
 pub use loading::{LoadStats, SceneChangeStatus, StreamingStats, DEFAULT_LOAD_BUDGET};
@@ -291,6 +293,9 @@ pub struct App {
     /// Worlds drawn on their own: previews and the scene around a prefab
     /// edited in context; see `app/side_world.rs`.
     side_worlds: side_world::SideWorlds,
+    /// Every file's thumbnail the asset browser asked for, and the disk
+    /// cache they are kept in; see `app/draw/thumbnails.rs`.
+    asset_thumbnails: draw::thumbnails::AssetThumbnails,
     /// The scene. Populate it before calling [`App::run`].
     pub world: World,
     /// Which components a prefab can carry: the defaults, plus whatever a

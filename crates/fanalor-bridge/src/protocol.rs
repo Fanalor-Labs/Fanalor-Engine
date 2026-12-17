@@ -170,6 +170,12 @@ pub enum Command {
     /// showed it, as PNG bytes in base64. Refused when the inset shows
     /// none: no 3D camera is the primary, or the 3D view is not up.
     CameraInset,
+    /// The asset browser's thumbnails (stage 183): how many were drawn
+    /// by their generator and read from the disk cache, the most drawn in
+    /// one frame, how many show a picture now, and the frames — counted
+    /// from the first update — the first was asked for in and the last
+    /// arrived in.
+    Thumbnails,
     /// Shows the 3D view and places its camera: the eye at `position`,
     /// looking at `target`, in metres, projecting as `projection` —
     /// `perspective` or `orthographic`; each kept when not given. Answers

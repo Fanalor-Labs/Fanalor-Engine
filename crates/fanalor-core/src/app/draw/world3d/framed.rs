@@ -12,9 +12,11 @@ use fanalor_scene::draw3d::{DrawList3D, Stores3D};
 use fanalor_scene::lighting3d::Preview3D;
 use fanalor_scene::CameraClear;
 
-use super::model_previews::framing::framing;
 use super::shot::Eye3D;
 use super::{Picture3D, Sources3D, World3D};
+use framing::framing;
+
+pub(super) mod framing;
 
 /// What one world drawn alone keeps from one draw to the next: its draw
 /// list, and what was said about its meshes, sprites and lights. Its own,
@@ -110,6 +112,9 @@ impl World3D {
             view,
             clear: CameraClear::Color([0.0; 4]),
             look: Look3D::default(),
+            // Its lights and look are every thumbnail's: a change to them
+            // (or to `Preview3D`'s sun and sky) bumps `VERSION` in
+            // `app/draw/thumbnails/key.rs`.
             preview: Preview3D::for_world(sources.world, true),
             overlay: Overlay3D::NONE,
         };

@@ -40,6 +40,10 @@ impl App {
         // whose renderer is not up yet still hears the edit.
         let mut images = Vec::with_capacity(changed.len());
         for path in changed {
+            // Every asset thumbnail whose walk holds it — the file's own, a
+            // prefab's naming it, however deep — is keyed again, and drawn
+            // again unless its new key is kept.
+            self.asset_thumbnails.file_changed(&path);
             // A sound reaches its own clip and every clip a settings file
             // makes of it.
             let reloaded = match self.clips.as_mut() {
@@ -58,9 +62,6 @@ impl App {
             if self.reload_animation_clip(&path) || self.reload_state_machine(&path) {
                 continue;
             }
-            // A thumbnail drawn from it — a model or a buffer one read —
-            // is drawn again, whether or not a scene holds the model.
-            self.world3d.model_previews.file_changed(&path);
             // A prefab's instances take the edit, but for what they override.
             // A model is a prefab and its parts too: its meshes, materials
             // and images are swapped in below as well — and so is a buffer

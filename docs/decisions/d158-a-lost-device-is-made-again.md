@@ -220,6 +220,12 @@ which none is a failure (CI's lavapipe step).
   hidden again, the level's crates on screen again). **Not run here**:
   the container had no Chromium.
 
+The thumbnails pointed again after the models' images (not before,
+which left a model image's thumbnail the checker) were pinned by no test
+until stage 183: `a_rebuild_points_the_ui_at_a_models_image_not_its_checker`
+(`app/headless/recovery_tests.rs`) rebuilds the stores with a UI that
+records what it is handed, and fails with the order reversed.
+
 **Not yet**:
 - A loss *during* the store rebuild, after the replacement's first
   poll: a destroyed device's errors before the next poll are not yet
@@ -240,6 +246,3 @@ which none is a failure (CI's lavapipe step).
   fixed in `recovery/stores.rs`. A test would have caught it.
 - Keeping a pick in flight, a GPU emitter's particles or a render
   texture's last picture across a loss.
-- The thumbnails pointed again after the models' images (not before,
-  which left a model image's thumbnail the checker) are pinned by no
-  test: a headless run has no UI, so no thumbnails.

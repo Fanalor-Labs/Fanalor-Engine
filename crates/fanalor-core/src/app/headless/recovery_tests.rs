@@ -3,7 +3,8 @@
 //! without a panic — on the strict headless device too — the lost renderer
 //! stays in place, and the next try draws the healthy frame again. And a
 //! hook installed for every loss runs on each; a model's meshes keep
-//! their revisions.
+//! their revisions; the UI's texture ids point at a model's image again,
+//! not at the checker it was mid-rebuild.
 
 use std::cell::RefCell;
 use std::rc::Rc;
@@ -13,6 +14,7 @@ use fanalor_render::{wgpu, Renderer};
 use fanalor_scene::MeshInstance3D;
 
 use super::{Headless, ScreenshotError};
+use crate::app::ui_views::RecordedViews;
 use crate::app::App;
 
 const SIZE: u32 = 48;
@@ -188,4 +190,50 @@ fn a_recovery_moves_no_mesh_revision_and_reads_no_model_whole() {
         differing, 0,
         "the {SIZE}x{SIZE} frame again, its images too"
     );
+}
+
+#[test]
+fn a_rebuild_points_the_ui_at_a_models_image_not_its_checker() {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let app = App::default().with_asset_root(&root);
+    let scene = AssetPath::new("scenes/models3d.ron").expect("valid");
+    let mut session = Headless::open(app, &scene).expect("the models sample loads");
+    match session.screenshot(SIZE, SIZE) {
+        Ok(_) => {}
+        Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => {
+            eprintln!("no GPU adapter; skipping");
+            return;
+        }
+        Err(e) => panic!("the healthy frame: {e}"),
+    }
+    let image = AssetPath::new("models/pair.gltf#Image0").expect("valid");
+    let mut views = RecordedViews::default();
+    let app = session.app_mut();
+    let device = app
+        .renderer
+        .as_ref()
+        .expect("the screenshot made it")
+        .context()
+        .device()
+        .clone();
+    let textures = app.textures.as_ref().expect("the sample's textures");
+    let handle = textures
+        .by_path_handle(&image)
+        .expect("the model's image provided");
+    app.thumbnails.sync(&mut views, &device, textures);
+    let id = app.thumbnails.ids()[&handle];
+
+    app.rebuild_gpu_stores_for(Some(&mut views));
+
+    let textures = app.textures.as_ref().expect("the sample's textures");
+    assert!(
+        views.views[&id] == *textures.get(handle).raw_view(),
+        "the model's image's id shows the image provided again"
+    );
+    for (&handle, &id) in app.thumbnails.ids() {
+        assert!(
+            views.views[&id] == *textures.get(handle).raw_view(),
+            "every id points at its texture as it now is"
+        );
+    }
 }

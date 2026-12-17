@@ -14,11 +14,27 @@ use fanalor_assets::ImageSink;
 use fanalor_jobs::JobPool;
 use fanalor_render::{Filter, RenderTarget};
 
+use super::super::ui_views::UiViews;
 use super::super::App;
 
 impl App {
-    /// Rebuilds every GPU store against the renderer in place.
+    /// Rebuilds every GPU store against the renderer in place, the UI's
+    /// layer with them.
     pub(super) fn rebuild_gpu_stores(&mut self) {
+        let mut egui = self.egui.take();
+        if let (Some(egui), Some(renderer)) = (egui.as_mut(), self.renderer.as_ref()) {
+            let context = renderer.context();
+            egui.recreate(context.device(), context.queue(), context.format());
+        }
+        self.rebuild_gpu_stores_for(egui.as_mut().map(|egui| egui as &mut dyn UiViews));
+        self.egui = egui;
+    }
+
+    /// Rebuilds every GPU store against the renderer in place, then points
+    /// `ui`'s ids at the new views — the viewport's, every thumbnail's —
+    /// after the models' images are provided again, so a thumbnail of one
+    /// shows its picture, not the checker it was until then.
+    pub(in crate::app) fn rebuild_gpu_stores_for(&mut self, ui: Option<&mut dyn UiViews>) {
         let Some(renderer) = self.renderer.as_mut() else {
             return;
         };
@@ -75,15 +91,18 @@ impl App {
         self.world3d.recreate(self.materials.as_mut(), images);
 
         // After the models' images are provided again: a thumbnail of one
-        // points at its picture, not the checker it was until then.
-        if let Some(egui) = self.egui.as_mut() {
-            egui.recreate(&device, &queue, format);
-            if let (Some(id), Some(graded)) = (self.viewport, self.post_target.as_ref()) {
-                egui.update_view(&device, id, graded.raw_view(), Filter::Linear);
-            }
-            if let Some(textures) = self.textures.as_ref() {
-                self.thumbnails.repoint(egui, &device, textures);
-            }
+        // points at its picture, not the checker it was until then. The
+        // asset thumbnails are read from their disk cache again.
+        let Some(ui) = ui else {
+            self.asset_thumbnails.forget_gpu(&mut |_| {});
+            return;
+        };
+        if let (Some(id), Some(graded)) = (self.viewport, self.post_target.as_ref()) {
+            ui.update_view(&device, id, graded.raw_view(), Filter::Linear);
         }
+        if let Some(textures) = self.textures.as_ref() {
+            self.thumbnails.repoint(&mut *ui, &device, textures);
+        }
+        self.asset_thumbnails.forget_gpu(&mut |id| ui.free_view(id));
     }
 }

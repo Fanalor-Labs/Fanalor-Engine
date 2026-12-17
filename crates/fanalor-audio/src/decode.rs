@@ -13,6 +13,7 @@
 //! [streamed](crate::stream).
 
 mod open;
+mod peaks;
 
 use std::fs::File;
 use std::path::Path;
@@ -26,6 +27,7 @@ use crate::error::AudioError;
 use crate::stream::{StreamInfo, StreamSource};
 
 pub(crate) use open::{frame_to_ts, open, ts_to_frame, Opened};
+pub use peaks::peaks;
 
 /// Decodes the whole file at `path` into memory.
 pub fn decode(path: &Path) -> Result<Clip, AudioError> {

@@ -85,6 +85,52 @@ pub enum EntryKind {
     Other,
 }
 
+impl EntryKind {
+    /// What a file named `name` is, by its name alone: what a listing says
+    /// of it, and what an asset's thumbnail is drawn as.
+    pub fn of_file(name: &str) -> Self {
+        if is_texture(name) {
+            Self::Texture
+        } else if is_panorama(name) {
+            Self::Panorama
+        } else if is_atlas(name) {
+            // Before `Other` and after `Texture`: the suffix is longer than an
+            // extension, and only one of the two can match a given name.
+            Self::Atlas
+        } else if is_clip(name) {
+            Self::Clip
+        } else if is_font(name) {
+            Self::Font
+        } else if is_input_map(name) {
+            Self::InputMap
+        } else if is_sorting_layers(name) {
+            Self::SortingLayers
+        } else if is_bus_layout(name) {
+            Self::BusLayout
+        } else if is_render_settings(name) {
+            Self::RenderSettings
+        } else if is_animation(name) {
+            Self::Animation
+        } else if is_animator(name) {
+            Self::Animator
+        } else if is_model(name) {
+            Self::Model
+        } else if is_model_import(name) {
+            // Before scenes: it is a `.ron` too.
+            Self::ModelImport
+        } else if is_material(name) {
+            // Before scenes: `is_scene` takes any other `.ron`.
+            Self::Material
+        } else if is_scene(name) {
+            // After `Atlas`, which is a `.ron` too; `is_scene` refuses one
+            // anyway, and the order says so without having to read it.
+            Self::Scene
+        } else {
+            Self::Other
+        }
+    }
+}
+
 /// One directory or file under the asset root.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Entry {
@@ -171,44 +217,8 @@ pub fn list(root: &Path, dir: Option<&AssetPath>) -> Result<Vec<Entry>, AssetErr
 
         let kind = if is_dir {
             EntryKind::Directory
-        } else if is_texture(&name) {
-            EntryKind::Texture
-        } else if is_panorama(&name) {
-            EntryKind::Panorama
-        } else if is_atlas(&name) {
-            // Before `Other` and after `Texture`: the suffix is longer than an
-            // extension, and only one of the two can match a given name.
-            EntryKind::Atlas
-        } else if is_clip(&name) {
-            EntryKind::Clip
-        } else if is_font(&name) {
-            EntryKind::Font
-        } else if is_input_map(&name) {
-            EntryKind::InputMap
-        } else if is_sorting_layers(&name) {
-            EntryKind::SortingLayers
-        } else if is_bus_layout(&name) {
-            EntryKind::BusLayout
-        } else if is_render_settings(&name) {
-            EntryKind::RenderSettings
-        } else if is_animation(&name) {
-            EntryKind::Animation
-        } else if is_animator(&name) {
-            EntryKind::Animator
-        } else if is_model(&name) {
-            EntryKind::Model
-        } else if is_model_import(&name) {
-            // Before scenes: it is a `.ron` too.
-            EntryKind::ModelImport
-        } else if is_material(&name) {
-            // Before scenes: `is_scene` takes any other `.ron`.
-            EntryKind::Material
-        } else if is_scene(&name) {
-            // After `Atlas`, which is a `.ron` too; `is_scene` refuses one
-            // anyway, and the order says so without having to read it.
-            EntryKind::Scene
         } else {
-            EntryKind::Other
+            EntryKind::of_file(&name)
         };
 
         entries.push(Entry { name, path, kind });

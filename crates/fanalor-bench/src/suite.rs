@@ -32,6 +32,7 @@ mod scene;
 mod shadows3d;
 mod skinning3d;
 mod text;
+mod thumbnails;
 mod tilemap;
 mod ui;
 
@@ -115,6 +116,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(text::benches());
     benches.extend(scene::benches());
     benches.extend(prefab::benches());
+    benches.extend(thumbnails::benches());
     benches.extend(keyframes::benches());
     benches.extend(ik3d::benches());
     benches.extend(ragdoll3d::benches());
@@ -197,7 +199,9 @@ mod tests {
             let result = bench.run(&config);
             let gpu = bench.name.starts_with("frame/")
                 || bench.name.starts_with("courtyard_frame/")
-                || bench.name.contains("upload");
+                || bench.name.contains("upload")
+                // A thumbnail is a texture: its pictures need a device.
+                || bench.name.starts_with("thumbnails/");
             assert!(
                 result.stats.is_some() || gpu,
                 "{} skipped: {:?}",

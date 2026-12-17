@@ -198,4 +198,6 @@ fail:
   needs the bank's uniforms written per prepared batch, not per bank.
 - **A framed world seen from its front**: the thumbnail's view looks
   from +Z, as a model's does; a prefab authored facing −Z (the
-  engine's forward) is seen from behind — 183 decides.
+  engine's forward) is seen from behind. Stage 183 kept +Z, glTF's
+  front (*A thumbnail is drawn per kind and kept on disk*); a view per
+  asset is its Not yet.

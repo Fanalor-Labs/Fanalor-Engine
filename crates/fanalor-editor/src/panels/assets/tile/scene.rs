@@ -4,18 +4,19 @@ use fanalor_assets::browse::Entry;
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
 
-use super::badge_tile;
 use crate::editor::Editor;
 use crate::scene_dialogs::{self, Then};
 
-/// A block with a word on it, and the same drag as every loadable tile.
-/// Dropped on the viewport, a scene is spawned as a prefab.
+/// The scene drawn alone in a side world of its own, one a frame, kept
+/// on disk and drawn again only when it or a file it reads changes
+/// ([`UiFrame::asset_thumbnail`]); until then a block with a word on it.
+/// Either way the same drag as every loadable tile: dropped on the
+/// viewport, a scene is spawned as a prefab.
 ///
-/// A colour of its own rather than the sound's, so a folder holding both
-/// reads at a glance. Not a rendered thumbnail: that would mean spawning
-/// every scene on screen into a world of its own to draw it. A file named
-/// as a prefab says PREFAB instead, in the selection colour: the same
-/// format, meant for a different gesture.
+/// The block's colour is its own rather than the sound's, so a folder
+/// holding both reads at a glance. A file named as a prefab says PREFAB
+/// instead, in the selection colour: the same format, meant for a
+/// different gesture.
 ///
 /// Double-clicked, a scene opens, through "save changes?" like every other
 /// way to Open — Unity's and Godot's gesture — and a file named as a prefab
@@ -35,7 +36,7 @@ pub(super) fn tile(
     } else {
         ("SCENE", ui.visuals().widgets.active.bg_fill)
     };
-    badge_tile(ui, entry, response, text, fill);
+    super::thumbnail::tile(ui, frame, entry, response, text, fill);
 
     if super::double_clicked(editor, response) {
         if prefab {

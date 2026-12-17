@@ -64,6 +64,7 @@ it with friends over a LAN or a dedicated server and ships it to the web;
 | 180 (0.6) | Snapping to a surface, the floor and a vertex; the grid facing an axis view ("The editor in 3D") | [3D snapping lands on what is drawn](180-3d-snapping-lands-on-what-is-drawn.md) |
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 | 182 (0.6) | A model's variant; a prefab edited in context ("The editor in 3D", "Models: glTF") | [A model gets a variant, and a prefab is edited in its scene](182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md) |
+| 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -896,6 +897,11 @@ bullet — see *A world is drawn on its own, for previews and context*.
 prefab edited in context over the side world — the "Prefabs in 3D"
 bullet — see *A model gets a variant, and a prefab is edited in its
 scene*.
+**Built** (stage 183): the asset browser's thumbnails — a 3D prefab, a
+model, a scene or a surface material drawn alone through a side world,
+seen from +Z (glTF's front), one a frame, kept on disk by a key over
+every file it reads: the "Thumbnails" bullet — see *A thumbnail is drawn
+per kind and kept on disk*.
 
 - **One editor; the scene view switches.** A toolbar toggle chooses 2D or
   3D; a scene opens in the view it was last shown in, else in 3D when it
@@ -960,6 +966,12 @@ scene*.
   the inverse of the instance's placement, the prefab at the origin,
   the view's camera carried with it — never picked, edited or saved;
   toggled off and on in the prefab bar, dropped by Back.
+- **Thumbnails** (Godot's generator per kind): a 3D prefab or model is
+  drawn alone through a side world, framed whole from +Z, the face a
+  glTF asset is modelled with; a surface material on a sphere, a sky's
+  panorama tone-mapped small. 2D and 3D share the cache, the key and the
+  one-a-frame budget; only the generator differs, by what the asset
+  holds.
 
 ## Animation, prefabs and replication over both transforms
 

@@ -283,6 +283,12 @@ impl Headless {
     pub(in crate::app) fn app(&self) -> &App {
         &self.app
     }
+
+    /// The app, for a test of this crate to drive by hand between frames.
+    #[cfg(test)]
+    pub(in crate::app) fn app_mut(&mut self) -> &mut App {
+        &mut self.app
+    }
 }
 
 mod adapter;
@@ -295,6 +301,7 @@ mod reload;
 mod screenshot;
 #[cfg(not(target_arch = "wasm32"))]
 mod swap;
+mod thumbnails;
 mod window;
 
 /// The size a headless window pretends to be when no screen was given.

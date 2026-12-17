@@ -97,6 +97,13 @@ fn the_camera_inset_is_camera_inset_on_the_wire() {
 }
 
 #[test]
+fn the_thumbnails_are_thumbnails_on_the_wire() {
+    let request: Request =
+        serde_json::from_str(r#"{"id":6,"command":{"op":"thumbnails"}}"#).expect("reads");
+    assert_eq!(request.command, Command::Thumbnails);
+}
+
+#[test]
 fn a_drag_point_of_another_length_is_refused_by_name() {
     let error = serde_json::from_str::<DragPoint>("[1, 2, 3, 4]").expect_err("four numbers");
     assert!(error.to_string().contains("not 4 numbers"), "{error}");

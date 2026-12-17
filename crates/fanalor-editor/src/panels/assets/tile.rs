@@ -10,6 +10,7 @@ use crate::editor::Editor;
 mod material;
 mod model;
 mod scene;
+mod thumbnail;
 
 /// Side of a tile's picture, in points.
 const TILE: f32 = 64.0;
@@ -67,16 +68,17 @@ pub(super) fn tile(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>, en
                 }
             });
         }
-        // Dragged onto an environment's panorama field.
-        EntryKind::Panorama => badge_tile(
+        // The sky, small; dragged onto an environment's panorama field.
+        EntryKind::Panorama => thumbnail::tile(
             ui,
+            frame,
             entry,
             &response,
             "HDR",
             ui.visuals().widgets.active.bg_fill,
         ),
-        EntryKind::Clip => clip_tile(ui, entry, &response),
-        EntryKind::Font => font_tile(ui, entry, &response),
+        EntryKind::Clip => clip_tile(ui, frame, entry, &response),
+        EntryKind::Font => font_tile(ui, frame, entry, &response),
         // Loadable, so not dimmed; nothing to place, so no drag.
         EntryKind::InputMap => settings_tile(ui, rect, "INPUT"),
         EntryKind::SortingLayers => settings_tile(ui, rect, "LAYERS"),
@@ -194,13 +196,13 @@ fn atlas_tile(ui: &mut Ui, frame: &mut UiFrame<'_>, entry: &Entry, response: &eg
     drag_source(ui, entry, response);
 }
 
-/// A sound tile: a block in the selection colour, since a waveform thumbnail
-/// would mean decoding every file on screen, and the same drag as every other
-/// loadable tile.
+/// A sound tile: its waveform, decoded once and kept on disk; until then a
+/// block in the selection colour saying its format, and the same drag as
+/// every other loadable tile.
 ///
 /// The colour rather than the dimmed fill is the point: dimmed already means
 /// "this engine cannot load it", and a sound can be loaded.
-fn clip_tile(ui: &mut Ui, entry: &Entry, response: &egui::Response) {
+fn clip_tile(ui: &mut Ui, frame: &mut UiFrame<'_>, entry: &Entry, response: &egui::Response) {
     // The format, which is what tells two takes of one sound apart, and which
     // every font egui ships can draw — a glyph like a note may not be.
     let format = entry
@@ -208,22 +210,17 @@ fn clip_tile(ui: &mut Ui, entry: &Entry, response: &egui::Response) {
         .rsplit_once('.')
         .map(|(_, extension)| extension.to_ascii_uppercase())
         .unwrap_or_default();
-    badge_tile(ui, entry, response, &format, ui.visuals().selection.bg_fill);
+    let fill = ui.visuals().selection.bg_fill;
+    thumbnail::tile(ui, frame, entry, response, &format, fill);
 }
 
-/// A font tile: a block saying "Aa", and the same drag. Dropped on the
-/// viewport, a font becomes a label written in it.
-///
-/// Not the face itself: that would mean registering an egui font per file
-/// on screen.
-fn font_tile(ui: &mut Ui, entry: &Entry, response: &egui::Response) {
-    badge_tile(
-        ui,
-        entry,
-        response,
-        "Aa",
-        ui.visuals().widgets.hovered.bg_fill,
-    );
+/// A font tile: "Aa" in the face itself, rasterised by the engine into a
+/// picture rather than registered with egui as a font per file; a block
+/// saying it until then. The same drag: dropped on the viewport, a font
+/// becomes a label written in it.
+fn font_tile(ui: &mut Ui, frame: &mut UiFrame<'_>, entry: &Entry, response: &egui::Response) {
+    let fill = ui.visuals().widgets.hovered.bg_fill;
+    thumbnail::tile(ui, frame, entry, response, "Aa", fill);
 }
 
 /// A project file's tile — the input map, the sorting layers: a block with

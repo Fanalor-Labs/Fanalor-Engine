@@ -85,6 +85,14 @@ a kind of file: `texture`, `atlas`, `sound`, `font`, `scene`, `prefab`,
 `folder`.
 A `t:` nobody knows says so rather than showing an empty list.
 
+Each tile shows its asset: a texture or a sheet itself, a scene, prefab
+or model drawn whole, a material on its shape, a sky small, a sound's
+waveform, a font's "Aa". They are drawn one a frame while a folder is
+first shown, and kept in `.fanalor/thumbnails/` beside the assets
+(git-ignored), so the next time the folder is shown whole at once. A
+picture is drawn again when its file, or any file it reads — a nested
+prefab, a model's image — changes.
+
 ## Prefabs
 
 Select an entity and choose Scene ▸ Create prefab from selection: its

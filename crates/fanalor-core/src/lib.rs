@@ -28,8 +28,8 @@ pub use app::pointer3d::{Pointer3D, PointerEvent3D, PointerEventKind, PointerId}
 pub use app::{
     parse_bus_layout, parse_sorting_layers, App, ExposureReadout, LoadStats, MergedWorld3D, Net,
     SceneChangeStatus, SceneLoad, SideWorldError, SideWorldId, SideWorldSource, StreamingStats,
-    Tick, UiFrame, DEFAULT_BUS_LAYOUT, DEFAULT_INPUT_MAP, DEFAULT_LOAD_BUDGET,
-    DEFAULT_SORTING_LAYERS, NET_COUNTERS,
+    ThumbnailStats, Tick, UiFrame, DEFAULT_BUS_LAYOUT, DEFAULT_INPUT_MAP, DEFAULT_LOAD_BUDGET,
+    DEFAULT_SORTING_LAYERS, NET_COUNTERS, THUMBNAIL_CACHE_DIR,
 };
 pub use game::Game;
 pub use input::{

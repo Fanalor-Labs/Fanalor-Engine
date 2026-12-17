@@ -14,7 +14,8 @@ use std::collections::HashMap;
 use fanalor_assets::{Handle, Textures};
 use fanalor_render::{wgpu, Filter, Texture};
 
-use crate::ui::{EguiLayer, TextureId};
+use super::ui_views::UiViews;
+use crate::ui::TextureId;
 
 /// The egui id every loaded texture is known by, kept in step with the store.
 #[derive(Default)]
@@ -31,7 +32,7 @@ impl Thumbnails {
     /// arise yet, and freeing on a guess would hand egui a dangling id.
     pub(super) fn sync(
         &mut self,
-        egui: &mut EguiLayer,
+        views: &mut dyn UiViews,
         device: &wgpu::Device,
         textures: &Textures,
     ) {
@@ -43,7 +44,7 @@ impl Thumbnails {
             // nearest-neighbour on a 512-pixel sprite drawn at 64 is a mess of
             // aliasing. The sprite's own sampler is untouched — this view is
             // only ever sampled by egui.
-            let id = egui.register_view(device, textures.get(handle).raw_view(), Filter::Linear);
+            let id = views.register_view(device, textures.get(handle).raw_view(), Filter::Linear);
             self.ids.insert(handle, id);
         }
     }
@@ -57,7 +58,7 @@ impl Thumbnails {
     /// to refresh.
     pub(super) fn refresh(
         &mut self,
-        egui: &mut EguiLayer,
+        views: &mut dyn UiViews,
         device: &wgpu::Device,
         textures: &Textures,
         handle: Handle<Texture>,
@@ -65,7 +66,7 @@ impl Thumbnails {
         let Some(&id) = self.ids.get(&handle) else {
             return;
         };
-        egui.update_view(device, id, textures.get(handle).raw_view(), Filter::Linear);
+        views.update_view(device, id, textures.get(handle).raw_view(), Filter::Linear);
     }
 
     /// Points every id at its texture again: after the textures were made
@@ -74,14 +75,14 @@ impl Thumbnails {
     /// need not ask again.
     pub(super) fn repoint(
         &mut self,
-        egui: &mut EguiLayer,
+        views: &mut dyn UiViews,
         device: &wgpu::Device,
         textures: &Textures,
     ) {
         for (&handle, &id) in &self.ids {
             match textures.try_get(handle) {
-                Some(texture) => egui.update_view(device, id, texture.raw_view(), Filter::Linear),
-                None => egui.free_view(id),
+                Some(texture) => views.update_view(device, id, texture.raw_view(), Filter::Linear),
+                None => views.free_view(id),
             }
         }
         self.ids
