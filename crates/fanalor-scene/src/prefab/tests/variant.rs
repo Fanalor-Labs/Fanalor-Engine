@@ -125,6 +125,13 @@ fn a_variant_names_its_base_and_spawns_what_the_base_does() {
 }
 
 #[test]
+fn a_model_s_variant_is_named_after_its_file() {
+    assert_eq!(variant_name(&path("models/crate.glb")), "crate Variant");
+    assert_eq!(variant_name(&path("Hero.GLTF")), "Hero Variant");
+    assert_eq!(variant_name(&path("a.glb.ron")), "a.glb Variant");
+}
+
+#[test]
 fn a_base_edit_reaches_a_variant_and_an_instance_of_it() {
     let root = scratch_root();
     let mut prefabs = Prefabs::new(&root);
