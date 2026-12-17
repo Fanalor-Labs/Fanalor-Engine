@@ -11,9 +11,12 @@
   (git-ignored), under a key over its file and every file it reads — a
   nested prefab, a model's buffers and images, a material's images — so
   a folder seen before is shown whole in its first frame, and an edit to
-  any of those files draws exactly the thumbnails that hold it again. A
-  corrupt file is drawn again and said once; past 64 MB the least
-  recently shown go.
+  any of those files — a model's import settings and the project's
+  render settings among them — draws exactly the thumbnails that hold it
+  again. A file is read once a session for its key, at most 16 MB of it;
+  up to 64 pictures are read from disk a frame. A corrupt file is drawn
+  again and said once; a draw that keeps failing is given up on, said
+  once; past 64 MB the least recently shown go.
 - **`fanalor-core`: `UiFrame::asset_thumbnail(path)`**, the thumbnail's
   UI texture once it is made, and **`UiFrame::thumbnail_stats()`**
   (`ThumbnailStats`: drawn, read, the most drawn in a frame, shown, and
@@ -24,6 +27,9 @@
 - **`fanalor-assets`: `EntryKind::of_file(name)`**, the kind a file's
   name says, and **`read_model_files`**, the buffers and images a glTF
   model names, as asset paths.
+- **`fanalor-audio`: `peaks(path, columns)`**, a sound's loudest
+  sample in each of `columns` spans, folded while it decodes: the
+  sound is never held whole.
 - **`fanalor-gltf`: `files(bytes, limits)`**, the relative URIs a glTF
   document's buffers and images name, `data:` URIs left out.
 - **The editor bridge's `thumbnails`** answers the thumbnails' counts

@@ -36,9 +36,14 @@ all change what is drawn without touching the asset's own file.
     thousand times brighter reads the same — tone-mapped by AgX and
     letterboxed, transparent above and below;
   - a **sound** (`waveform.rs`): the file (or the one a `*.clip.ron`
-    names) decoded whole on the CPU, each of the 128 columns a bar from
-    the middle to its span's loudest sample, a full-scale peak 60 rows
-    each way, its ends covered by the fraction they reach;
+    names) decoded on the CPU packet by packet
+    (`fanalor_audio::peaks`), each packet's frames folded into the
+    loudest sample of the column they fall in — 128 numbers held, never
+    the sound: an hour of music costs its decoding time, not its
+    samples' memory (a length the file does not declare is folded in
+    blocks of 1024 frames, then into the columns). Each column is a bar
+    from the middle to its peak, a full-scale peak 60 rows each way, its
+    ends covered by the fraction they reach;
   - a **font** (`face.rs`): "Aa" rasterised in the face by `fontdue`,
     fitted to 112 pixels, light on the browser's card colour.
   - Textures and atlases keep d040's thumbnail (their loaded texture);
@@ -48,33 +53,66 @@ all change what is drawn without touching the asset's own file.
   disk. A tile asks (`UiFrame::asset_thumbnail`) only while it is on
   screen (`ui.is_rect_visible`), so a long folder scrolled past draws
   nothing; a picture unasked for 120 frames lets its texture go, its file
-  stays. Until its picture arrives a tile shows its badge.
+  stays. Until its picture arrives a tile shows its badge. Without a
+  device nothing is read from disk, drawn or written: neither could be
+  shown. A draw that cannot start yet (the asset root's materials not
+  known) is skipped, and the next tile drawn that frame; one that is
+  tried and comes back with nothing (a side world that did not draw, a
+  failed read-back) is tried again next frame, 30 times, then given up
+  on like a failure: said once, its badge shown — not tried again when
+  asked again or after a lost device, only when one of its files
+  changes.
 - **The key** (`key.rs`) is FNV-1a 64 — stable across runs and builds,
-  which std's hasher is not — over a format version, the size, the
-  path, and each file the walk lists: its path, whether it is there, and
-  its bytes. At most 32 MiB of files are hashed a frame past the first
-  thumbnail keyed, so opening a folder of large models spreads its
-  hashing.
+  which std's hasher is not — over a format version, the engine's
+  version (`CARGO_PKG_VERSION`: a release draws everything again), the
+  size, the path, and each file the walk lists: its path and its sum. A
+  change to how pictures look between two builds of one version — a
+  generator, the framing (`framing.rs`, `side_world/flat.rs`), the side
+  world's preview light or look (`world3d/framed.rs`) — bumps
+  `key.rs`'s `VERSION`; a comment at each of those says so. A world's
+  and a material's key also hold the project's render settings
+  (`default.render.ron`) and sorting layers (`default.layers.ron`),
+  which change how they draw.
+- **A file's sum** (`sums.rs`): an in-house 64-bit hash over 8-byte
+  words with a final avalanche, read through one 64 KiB buffer, at most
+  16 MiB of it — past that its length and modified time stand in, so a
+  4 GiB video named by a scene costs a `stat`. Only a regular file is
+  opened: a folder, a FIFO or a link to `/dev/zero` is summed as
+  missing, never read. Each file is summed once a session, remembered
+  by its path, length and modified time, and forgotten when hot reload
+  says it changed — so a material ten prefabs share is read once. At
+  most 32 MiB are read for keys a frame past the first thumbnail keyed,
+  so opening a folder of large models spreads its hashing; the first is
+  bounded by the 16 MiB a file.
 - **The walk** (`walk.rs`) lists the asset and every file it reads, to
   the end: every string in a RON asset — a scene, prefab, material,
   atlas or clip's settings — that is an asset path with an extension
   and either there or of a kind the engine loads (`EntryKind::of_file`),
   a model's part (`crate.glb#Mesh0/Primitive0`) cut to its file; a glTF
   model's buffers and images by URI (`fanalor_gltf::files`, through
-  `fanalor_assets::read_model_files`, relative to the model). A string,
+  `fanalor_assets::read_model_files`, relative to the model), and its
+  import settings (`crate.glb.import.ron`, `ModelImport::path_for`),
+  there or not — walked as RON, so the materials it puts on the model
+  are followed, and its arrival changes the key. A string,
   not a field list, because the registry knows a component's fields only
   as serde data: a new component with an asset field is followed without
   joining a list. A file the walk lists that is missing is hashed as
   missing, so its arrival changes the key. A hot-reloaded file
   (`file_changed`) sends every thumbnail whose walk holds it back to be
-  keyed: a changed key is a picture not on disk, drawn again.
+  keyed, and drawn again rather than read from disk: inside the
+  watcher's wait a picture can be drawn from the stores' old file but
+  kept under the new key, and reading that would show it for good.
 - **The cache** (`cache.rs`): one `<key as 16 hex digits>.png` a
-  picture. Every thumbnail asked for is keyed and its file read in the
-  update before the first draw, so a folder seen before is shown whole
-  the first frame it is asked for. A file that does not decode as a
-  128-pixel PNG is said once, by path, removed and drawn again. Written
-  to a `.png.tmp` and renamed, so a crash leaves no half picture under a
-  key. Past 64 MiB the least recently shown go — a read or a write sets
+  picture. The thumbnails asked for are keyed and up to 64 of them read
+  from disk in the update before the first draw, so a folder seen
+  before is shown whole the first frame it is asked for — a browser's
+  panel holds fewer — and a thousand arrive over 16 frames. A file that
+  does not decode as a 128-pixel PNG is said once, by path, removed and
+  drawn again; one over 1 MiB is not read, and none is decoded past
+  128 pixels a side, whatever it claims. Written to
+  `<key>.png.<pid>.<n>.tmp` — its own, whatever else writes the key at
+  once — and renamed, so a crash leaves no half picture under a key;
+  one left an hour is swept when the folder is next listed. Past 64 MiB the least recently shown go — a read or a write sets
   the file's modification time, so the order survives a restart with no
   index file to fall out of step — until it is under. A folder that will
   not write is said once a session; the thumbnails still show.
@@ -114,7 +152,9 @@ guards and seeing it fail:
   files; the inner prefab three, the model two. The image changed and
   hot-reloaded redraws exactly 3 (outer, inner, model) and not a sprite
   prefab beside them; 0 read (a new key is on no file). The model's
-  files left out of the walk: 0 redrawn.
+  files left out of the walk: 0 redrawn. The model's import settings
+  are listed too, there or not; changing the material they put on the
+  model's `Brick` redraws exactly the model and the prefab holding it.
 - A 1 s, 440 Hz sine at amplitude 0.5, 48 kHz (`pictures.rs`): every
   one of the 128 columns' peak, read from the decoded sound and from
   the drawn picture's coverage, is 0.5 ± 0.02.
@@ -125,7 +165,35 @@ guards and seeing it fail:
 - The cache (`cache/tests.rs`): a picture reads back as written; a
   garbage file and a 2 × 2 PNG each said once (2 warnings, each naming
   the file), removed, missing after; ten 8 MiB files a minute apart and
-  a new one written: the two oldest go, 64 MiB or less kept.
+  a new one written: the three oldest go (two leave 64 MiB and the new
+  picture, still over), 64 MiB or less kept; a picture dated a day ago
+  and read in a new session is dated now on disk (the `set_modified`
+  removed: the test fails); a real picture padded past 1 MiB is not
+  read; a write leaves no temporary file, and sweeps one an hour old
+  but not one just made.
+- What a frame spends (`budgets.rs`, `failures.rs`, through a painter
+  with no app, `fake.rs`): without a device nothing is drawn and no
+  folder made; 70 pictures on disk read 64 then 6; a thumbnail unasked
+  for 120 updates keeps its id, freed on the 121st, and read back from
+  disk when asked again; six files of a fifth of 32 MiB keyed five
+  then one; a thumbnail whose file changed drawn again, 0 read (the
+  redraw skipped: 1 read, the test fails). A draw coming back empty
+  tried 30 times, said once, not tried after a lost device, tried again
+  once its file changes; a failure tried once, said once, likewise; a
+  thumbnail not drawable yet in front of three others: one of them
+  drawn each frame, it asked every frame and never given up on
+  (`NotYet` stopping the frame's draws: the test fails).
+- Drawn pixels (`drawn.rs`): a sprite of red at half alpha kept as
+  (255, 0, 0, 128) ± 3 (the alpha left multiplied in: the test fails);
+  an unlit green glTF quad green at the centre (AgX-toned) and clear at
+  the corners; a red surface material's sphere red at the centre, clear
+  at the corners; a sprite material whose shader returns blue kept as
+  (0, 0, 255, 255) ± 3.
+- A file's sum (`sums/tests.rs`, `key.rs`): the same bytes split
+  anywhere sum the same; a file is read once until it changes or is
+  forgotten; a folder and a link to `/dev/zero` summed as missing,
+  unread; a sparse file past 16 MiB summed by its length and time,
+  unread; a file two thumbnails share read for the first alone.
 - A rebuild (`recovered.rs`): every picture's UI id freed, then read
   back from disk — 1 drawn, 1 read in all.
 - d158's order (`headless/recovery_tests.rs`,
@@ -162,8 +230,9 @@ guards and seeing it fail:
 - **The readback waits**: a drawn thumbnail is read back from the GPU
   in the frame it is drawn (`read_rgba8`), one 128² stall a frame while a
   folder fills. A readback a frame later is the picking pass's shape.
-- **A sound decoded whole** for its waveform, on the frame its tile is
-  drawn: a long piece of music is a hitch once, then kept.
+- **A sound decoded on the frame** its tile is drawn: a long piece of
+  music is a hitch once (its decoding time; its memory is 128 peaks),
+  then kept.
 - **A scene drawn whole**: a large level spawned into a side world is a
   hitch the frame its thumbnail is drawn.
 - **Stale pictures** — of keys no thumbnail has any more — stay on disk
@@ -173,7 +242,7 @@ guards and seeing it fail:
   needless redraw, never a missed one. A shader's own includes are not
   followed.
 - **Keys hashed again each session**: every file a thumbnail reads is
-  read once a session to key it (32 MiB a frame).
+  read once a session to key it (32 MiB a frame, 16 MiB a file).
 - **A view per asset**, and 2D parts of a 3D prefab, which a side world
   drawn alone leaves out (181's Not yet).
 - **A sky's exposure** is its own average, not the environment's
