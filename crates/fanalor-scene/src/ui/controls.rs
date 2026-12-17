@@ -8,6 +8,7 @@ mod input;
 mod list;
 mod navigate;
 mod reads;
+mod roots;
 mod scale;
 mod scrolling;
 mod show;
@@ -27,6 +28,9 @@ use super::text_field::TextInput;
 use super::theme::{self, UiTheme};
 
 pub use focus::is_control;
+pub use roots::PanelInput;
+
+use roots::{Frame, RootState};
 
 /// The pointer this frame, in points from the top-left of the screen.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
@@ -71,17 +75,24 @@ pub struct UiInput {
 /// changed or submitted this frame. One per game; the loop updates it
 /// before the tick reads it.
 ///
+/// One pointer per root (stage 179b): the screen's HUD and each
+/// [`UiPanel3D`](super::UiPanel3D) a frame gives
+/// ([`update_with_panels`](Self::update_with_panels)) has its own hover,
+/// press and drag, and its own tooltip counting; the focus — where the
+/// keyboard types — and an open dropdown's list are one, wherever they
+/// are.
+///
 /// A control is an element with a [`UiButton`](super::UiButton) (a
 /// [`UiToggle`](super::UiToggle), a [`UiTab`](super::UiTab) and a
 /// [`UiDropdown`](super::UiDropdown) are one too), a
-/// [`UiSlider`](super::UiSlider) or a [`UiTextField`](super::UiTextField). They share one focus, moved by the pointer and by the
-/// navigation, as Godot's viewport keeps one focus owner for every
+/// [`UiSlider`](super::UiSlider) or a [`UiTextField`](super::UiTextField).
+/// They share one focus, moved by the pointers and by the navigation, as Godot's viewport keeps one focus owner for every
 /// `Control`. It also holds the [`UiTheme`] the controls take and the
 /// game's [`scale`](Self::scale) of the whole UI.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct UiControls {
-    hovered: Option<Entity>,
-    pressed: Option<Entity>,
+    /// Each root's pointer: what it hovers and holds, its tooltip's count.
+    roots: Vec<RootState>,
     focused: Option<Entity>,
     clicked: Vec<Entity>,
     changed: Vec<Entity>,
@@ -93,8 +104,6 @@ pub struct UiControls {
     open_list: Option<Entity>,
     /// Whether this frame's cancel closed a list.
     cancelled: bool,
-    /// The element whose tooltip is counting, and for how long.
-    tip: Option<(Entity, f32)>,
     theme: Option<Arc<UiTheme>>,
     /// The elements the theme has been written into.
     styled: HashSet<Entity>,
@@ -127,9 +136,10 @@ impl UiControls {
         self.theme.as_deref()
     }
 
-    /// Updates every control for one frame: the theme, hover, press, drag,
-    /// click, focus, the wheel, typing, an open list, tabs, tooltips — then
-    /// what each shows.
+    /// Updates every control on the screen for one frame: the theme,
+    /// hover, press, drag, click, focus, the wheel, typing, an open list,
+    /// tabs, tooltips — then what each shows. A HUD alone:
+    /// [`update_with_panels`](Self::update_with_panels) with none.
     ///
     /// `fonts` measures text fields — where a click puts the caret, how far
     /// the text scrolls — and may be `None`, which puts the caret at the end.
@@ -140,6 +150,28 @@ impl UiControls {
         fonts: Option<&Fonts>,
         input: &UiInput,
     ) {
+        self.update_with_panels(world, layout, &[], fonts, input);
+    }
+
+    /// Updates every control for one frame, on the screen laid out as
+    /// `screen` with `input`'s pointer, and on each panel of `panels` with
+    /// its own: each root's hover, press and drag by its pointer; a press
+    /// on a control anywhere moves the one focus to it, a press on none
+    /// anywhere ends the typing; the navigation moves the focus within the
+    /// root it is on, and typing goes to the focused field wherever it is.
+    ///
+    /// A panel not given this frame lets go of what its pointer held and
+    /// hovered, and a focus or an open list on it is dropped: give every
+    /// panel a pointer is on, and every one of [`roots`](Self::roots) and
+    /// of the focus and the open list, each frame.
+    pub fn update_with_panels(
+        &mut self,
+        world: &mut World,
+        screen: &UiLayout,
+        panels: &[PanelInput<'_>],
+        fonts: Option<&Fonts>,
+        input: &UiInput,
+    ) {
         self.clicked.clear();
         self.changed.clear();
         self.submitted.clear();
@@ -147,27 +179,23 @@ impl UiControls {
         if let Some(theme) = self.theme.clone() {
             theme::apply(world, &theme, &mut self.styled);
         }
-        let usable = |world: &World, e: Entity| focus::usable(world, layout, e);
-        for slot in [
-            &mut self.hovered,
-            &mut self.pressed,
-            &mut self.focused,
-            &mut self.open_list,
-        ] {
-            if slot.is_some_and(|e| !world.is_alive(e) || !usable(world, e)) {
-                *slot = None;
-            }
-        }
-        // Taken before anything scrolls: the layout is of these offsets.
-        let reaches = scrolling::reaches(world, layout);
+        let frame = Frame::new(screen, input.pointer, panels);
+        self.keep_live(world, &frame);
+        // Taken before anything scrolls: the layouts are of these offsets.
+        let reaches: Vec<(Entity, Vec2)> = frame
+            .roots()
+            .flat_map(|(_, layout, _)| scrolling::reaches(world, layout))
+            .collect();
 
-        if !self.list_input(world, layout, input) {
-            self.input(world, layout, fonts, input);
+        if !self.list_input(world, &frame, input) {
+            self.input(world, &frame, fonts, input);
         }
         tabs::apply(world);
         if self.focused != self.revealed {
             if let Some(focused) = self.focused {
-                scrolling::reveal(world, layout, focused);
+                if let Some(layout) = frame.layout_of(focused) {
+                    scrolling::reveal(world, layout, focused);
+                }
             }
             self.revealed = self.focused;
         }
@@ -176,13 +204,13 @@ impl UiControls {
                 scroll.clamp(reach);
             }
         }
-        self.tips(world, layout, input);
-        self.show(world, layout, fonts);
+        self.tips(world, &frame, input);
+        self.show(world, &frame, fonts);
     }
 
     /// A frame the controls do not run — a game paused, or not on its
     /// screen: it clicked, changed, submitted and cancelled nothing, and
-    /// nothing is hovered or held, so a press from before is not carried
+    /// nothing is hovered or held on any root, so a press from before is not carried
     /// into the frame they run again. The faces written, the focus, an
     /// open list and the theme are kept.
     pub fn idle(&mut self) {
@@ -190,8 +218,10 @@ impl UiControls {
         self.changed.clear();
         self.submitted.clear();
         self.cancelled = false;
-        self.hovered = None;
-        self.pressed = None;
+        for state in &mut self.roots {
+            state.hovered = None;
+            state.pressed = None;
+        }
     }
 
     pub(super) fn mark(&mut self, control: Entity, changed: bool, submitted: bool) {

@@ -53,9 +53,92 @@ fn the_defaults_are_not_written_and_read_back() {
         .with_pixels_per_metre(200.0)
         .with_double_sided(true)
         .with_unlit(false)
-        .with_alpha(SpriteAlpha3D::Mask(0.4));
+        .with_alpha(SpriteAlpha3D::Mask(0.4))
+        .with_interactive(false);
+    assert!(ron::to_string(&set)
+        .expect("writes")
+        .contains("interactive:false"));
     let back: UiPanel3D = ron::from_str(&ron::to_string(&set).expect("writes")).expect("reads");
     assert_eq!(back, set);
+}
+
+mod hit {
+    use fanalor_render::glam::{Affine3A, Quat, Vec2, Vec3};
+
+    use crate::camera3d::Ray3D;
+    use crate::ui::UiPanel3D;
+
+    fn ray(origin: Vec3, toward: Vec3) -> Ray3D {
+        Ray3D {
+            origin,
+            direction: (toward - origin).normalize(),
+        }
+    }
+
+    #[test]
+    fn a_ray_square_on_meets_the_point_under_it_in_points() {
+        let panel = UiPanel3D::default();
+        let middle = panel
+            .hit(
+                Affine3A::IDENTITY,
+                ray(Vec3::new(0.0, 0.0, 2.0), Vec3::ZERO),
+            )
+            .expect("met");
+        assert!((middle.distance - 2.0).abs() < 1e-6);
+        assert!(middle.point.distance(Vec2::new(200.0, 100.0)) < 1e-3);
+        assert!(middle.inside && middle.front && panel.shows(&middle));
+        // A quarter metre right, an eighth up: right of the middle, above.
+        let off = Vec3::new(0.25, 0.125, 0.0);
+        let hit = panel
+            .hit(Affine3A::IDENTITY, ray(off + Vec3::Z * 2.0, off))
+            .expect("met");
+        assert!(hit.point.distance(Vec2::new(300.0, 50.0)) < 1e-3, "{hit:?}");
+    }
+
+    #[test]
+    fn a_turned_scaled_and_moved_panel_maps_its_corner_to_zero() {
+        let panel = UiPanel3D::default();
+        let placement = Affine3A::from_scale_rotation_translation(
+            Vec3::splat(2.0),
+            Quat::from_rotation_y(60f32.to_radians()),
+            Vec3::new(1.0, 2.0, -3.0),
+        );
+        // The top-left corner, a point in from it, seen from 1 m ahead.
+        let corner = placement.transform_point3(Vec3::new(-0.5 + 0.01, 0.25 - 0.01, 0.0));
+        let normal = placement.transform_vector3(Vec3::Z).normalize();
+        let hit = panel
+            .hit(placement, ray(corner + normal, corner))
+            .expect("met");
+        assert!(hit.point.distance(Vec2::new(4.0, 4.0)) < 1e-3, "{hit:?}");
+        assert!((hit.distance - 1.0).abs() < 1e-4);
+    }
+
+    #[test]
+    fn behind_off_the_edge_along_and_away_say_so() {
+        let one_sided = UiPanel3D::default();
+        let behind = one_sided
+            .hit(
+                Affine3A::IDENTITY,
+                ray(Vec3::new(0.0, 0.0, -2.0), Vec3::ZERO),
+            )
+            .expect("the plane is met from behind");
+        assert!(!behind.front && !one_sided.shows(&behind));
+        assert!(one_sided.with_double_sided(true).shows(&behind));
+        let past = Vec3::new(0.6, 0.0, 0.0);
+        let off = one_sided
+            .hit(Affine3A::IDENTITY, ray(past + Vec3::Z, past))
+            .expect("the plane");
+        assert!(!off.inside && off.point.x > 400.0, "{off:?}");
+        let along = Ray3D {
+            origin: Vec3::Z,
+            direction: Vec3::X,
+        };
+        assert_eq!(one_sided.hit(Affine3A::IDENTITY, along), None);
+        let away = ray(Vec3::Z, Vec3::Z * 2.0);
+        assert_eq!(one_sided.hit(Affine3A::IDENTITY, away), None);
+        let flat = Affine3A::from_scale(Vec3::new(1.0, 0.0, 1.0));
+        assert_eq!(one_sided.hit(flat, ray(Vec3::Z, Vec3::ZERO)), None);
+    }
 }
 
 mod layout {

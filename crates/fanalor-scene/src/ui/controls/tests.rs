@@ -281,5 +281,6 @@ fn a_button_without_frames_leaves_the_frame_alone() {
 }
 
 mod hit;
+mod panels;
 mod popups;
 mod widgets;

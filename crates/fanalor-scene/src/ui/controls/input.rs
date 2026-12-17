@@ -5,54 +5,80 @@ use fanalor_assets::Fonts;
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
 
+use super::roots::Frame;
 use super::{hit, scrolling, UiControls, UiInput};
 use crate::text::Text;
 use crate::ui::button::UiButton;
-use crate::ui::layout::UiLayout;
 use crate::ui::text_field::{view, UiTextField};
 use crate::ui::toggle::UiToggle;
 use crate::ui::{tabs, UiDropdown, UiTab};
 
 impl UiControls {
-    /// The frame's input when no list has it: hover, press, drag, click,
-    /// the wheel, the navigation, typing — and what clicks do to toggles,
-    /// tabs and dropdowns.
+    /// The frame's input when no list has it: each root's hover, press,
+    /// drag, click and wheel by its own pointer; the focus; the
+    /// navigation; typing — and what clicks do to toggles, tabs and
+    /// dropdowns.
     pub(super) fn input(
         &mut self,
         world: &mut World,
-        layout: &UiLayout,
+        frame: &Frame<'_>,
         fonts: Option<&Fonts>,
         input: &UiInput,
     ) {
-        let pointer = input.pointer;
-        self.hovered = pointer
-            .position
-            .and_then(|at| hit::control_at(world, layout, at));
-        if pointer.went_down {
-            self.pressed = self.hovered;
-            if self.hovered.is_some() {
-                self.focused = self.hovered;
-            } else if self.editing(world).is_some() {
-                // A click off a text field ends typing in it.
-                self.focused = None;
+        // The control a press landed on, on any root, and whether any
+        // pointer went down: one physical press is seen by the screen's
+        // pointer and by the panel's it is over.
+        let mut landed = None;
+        let mut pressed = false;
+        let mut wheeled = false;
+        for (root, layout, pointer) in frame.roots() {
+            let hovered = pointer
+                .position
+                .and_then(|at| hit::control_at(world, layout, at));
+            let state = self.state(root);
+            state.hovered = hovered;
+            if pointer.went_down {
+                pressed = true;
+                state.pressed = hovered;
+                if hovered.is_some() {
+                    landed = hovered;
+                }
             }
-        }
-        if let (Some(held), Some(at)) = (self.pressed, pointer.position) {
-            self.drag(world, layout, fonts, held, at, pointer);
-        }
-        if pointer.went_up {
-            if let Some(control) = self.pressed.take() {
-                if self.hovered == Some(control) && world.get::<UiButton>(control).is_some() {
-                    self.clicked.push(control);
+            if let (Some(held), Some(at)) = (state.pressed, pointer.position) {
+                self.drag(world, layout, fonts, held, at, pointer);
+            }
+            if pointer.went_up {
+                let state = self.state(root);
+                if let Some(control) = state.pressed.take() {
+                    if state.hovered == Some(control)
+                        && world.get::<UiButton>(control).is_some()
+                        && !self.clicked.contains(&control)
+                    {
+                        self.clicked.push(control);
+                    }
+                }
+            }
+            // The screen's first: a panel behind a scroll the HUD wheeled
+            // is not wheeled too.
+            if pointer.scroll != Vec2::ZERO && !wheeled {
+                if let Some(at) = pointer.position {
+                    wheeled = scrolling::wheel(world, layout, at, pointer.scroll);
                 }
             }
         }
-        if pointer.scroll != Vec2::ZERO {
-            if let Some(at) = pointer.position {
-                scrolling::wheel(world, layout, at, pointer.scroll);
-            }
+        if landed.is_some() {
+            self.focused = landed;
+        } else if pressed && self.editing(world).is_some() {
+            // A click off a text field ends typing in it.
+            self.focused = None;
         }
 
+        // Within the root the focus is on: pad navigation into a panel is
+        // not built, and out of one it would jump to the screen's corner.
+        let layout = self
+            .focused
+            .and_then(|focused| frame.layout_of(focused))
+            .unwrap_or_else(|| frame.screen());
         self.navigate(world, layout, input.navigation);
         if let Some(field) = self.editing(world) {
             // Measured as the field's text is drawn, so the arrows step in
