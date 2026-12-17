@@ -146,6 +146,20 @@ fn the_game_view_is_game_view_on_the_wire_and_show_optional() {
 }
 
 #[test]
+fn create_ragdoll_is_ragdoll_create_on_the_wire_and_its_own_undo_entry() {
+    let request: Request =
+        serde_json::from_str(r#"{"id":6,"command":{"op":"ragdoll_create","entity":"Character"}}"#)
+            .expect("reads");
+    assert_eq!(
+        request.command,
+        Command::RagdollCreate {
+            entity: "Character".to_owned()
+        }
+    );
+    assert_eq!(request.command.label(), "AI: create ragdoll");
+}
+
+#[test]
 fn a_3d_snap_is_snap_3d_on_the_wire_and_snap_reads_without_align() {
     let request = Request {
         id: 8,

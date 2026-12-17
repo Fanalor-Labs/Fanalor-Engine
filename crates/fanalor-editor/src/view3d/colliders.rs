@@ -78,6 +78,12 @@ impl ColliderWires {
         self.outlines.sweep();
         out
     }
+
+    /// What a shape's mesh is read from: the view's store, or the
+    /// built-in meshes before the first 3D frame made one.
+    pub fn meshes<'a>(&'a self, view: Option<&'a Meshes>) -> &'a Meshes {
+        view.unwrap_or(&self.builtin)
+    }
 }
 
 #[cfg(test)]

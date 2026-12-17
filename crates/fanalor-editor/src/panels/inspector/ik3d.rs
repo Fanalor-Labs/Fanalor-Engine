@@ -3,6 +3,7 @@
 
 use fanalor_core::egui::{self, DragValue, RichText, TextEdit, Ui};
 use fanalor_ecs::{Entity, World};
+use fanalor_scene::hierarchy::MAX_DEPTH;
 use fanalor_scene::ik3d::{look_at, two_bone, IkProblem3D};
 use fanalor_scene::{LookAt3D, TwoBoneIk3D};
 
@@ -118,7 +119,7 @@ fn path(ui: &mut Ui, label: &str, path: &mut String, hover: &str) -> Option<&'st
 fn root(ui: &mut Ui, root: &mut u32) -> Option<&'static str> {
     ui.label("root")
         .on_hover_text("how many parents up from this joint the paths start");
-    let response = ui.add(DragValue::new(root).range(0..=64));
+    let response = ui.add(DragValue::new(root).range(0..=MAX_DEPTH));
     ui.end_row();
     active(&response, EDIT)
 }

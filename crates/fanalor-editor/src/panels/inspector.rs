@@ -173,12 +173,19 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 let mut multi = MultiEdit::begin(frame.world, &editor.registry, entity, selected);
                 // Touches left by a frame whose sections never ran.
                 mixed::take_touched(ui);
-                let added = partial::show(ui, frame.world, &editor.registry, &multi);
-                if !added.is_empty() {
-                    frame.resolve_assets_of(&added);
-                    claim = claim.or(Some("Add component"));
-                }
-                claim = claim.or(sections::show(editor, ui, frame, entity, &mut multi));
+                // The components under an id of their own, not one counted
+                // from the widgets above: a row the prefab section gains (an
+                // override) would otherwise shift every id below it, and egui
+                // would see each field there change id between passes.
+                let components = egui::UiBuilder::new().id(ui.id().with("components"));
+                ui.scope_builder(components, |ui| {
+                    let added = partial::show(ui, frame.world, &editor.registry, &multi);
+                    if !added.is_empty() {
+                        frame.resolve_assets_of(&added);
+                        claim = claim.or(Some("Add component"));
+                    }
+                    claim = claim.or(sections::show(editor, ui, frame, entity, &mut multi));
+                });
                 for (name, path, how) in mixed::take_touched(ui) {
                     multi.touch(name, path, how);
                 }

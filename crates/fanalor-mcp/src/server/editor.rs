@@ -135,7 +135,7 @@ impl FanalorMcp {
     }
 
     #[tool(
-        description = "Set one component from RON on an entity in the running editor, as one undo entry."
+        description = "Set one component from RON on an entity in the running editor, as one undo entry. While the editor plays, it sets the running game instead, with no undo entry: stopping play puts the authored value back."
     )]
     async fn editor_component_set(
         &self,

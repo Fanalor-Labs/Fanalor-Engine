@@ -10,7 +10,12 @@ use super::super::active;
 /// A row for a direction stored as a vector, edited as its three parts
 /// and kept unit length — an edit that would leave it of no length is
 /// refused, so the inspector can never make a zero one.
-pub(super) fn axis(ui: &mut Ui, label: &str, hint: &str, axis: &mut Vec3) -> Option<&'static str> {
+pub(in crate::panels::inspector) fn axis(
+    ui: &mut Ui,
+    label: &str,
+    hint: &str,
+    axis: &mut Vec3,
+) -> Option<&'static str> {
     ui.label(label).on_hover_text(hint);
     let mut claim = None;
     ui.horizontal(|ui| {
@@ -28,13 +33,16 @@ pub(super) fn axis(ui: &mut Ui, label: &str, hint: &str, axis: &mut Vec3) -> Opt
 }
 
 /// `edited` made unit length, or `before` when it has none to make.
-pub(super) fn unit_or(edited: Vec3, before: Vec3) -> Vec3 {
+pub(in crate::panels::inspector) fn unit_or(edited: Vec3, before: Vec3) -> Vec3 {
     edited.try_normalize().unwrap_or(before)
 }
 
 /// A row for the reference rotation, shown as Euler angles in degrees in
 /// the transform's YXZ order.
-pub(super) fn reference(ui: &mut Ui, reference: &mut Quat) -> Option<&'static str> {
+pub(in crate::panels::inspector) fn reference(
+    ui: &mut Ui,
+    reference: &mut Quat,
+) -> Option<&'static str> {
     ui.label("reference").on_hover_text(
         "a's rotation in b's frame at which the joint stands at zero: what angles, limits and held turns are measured from",
     );
@@ -61,7 +69,11 @@ pub(super) fn reference(ui: &mut Ui, reference: &mut Quat) -> Option<&'static st
 /// A row for a ball's cone, which may be off: a box, and its half-angle in
 /// degrees when on. Switched on, it starts at `start` radians — not at
 /// zero, which would hold the axis rigid.
-pub(super) fn cone(ui: &mut Ui, cone: &mut Option<f32>, start: f32) -> Option<&'static str> {
+pub(in crate::panels::inspector) fn cone(
+    ui: &mut Ui,
+    cone: &mut Option<f32>,
+    start: f32,
+) -> Option<&'static str> {
     ui.label("cone")
         .on_hover_text("how far a's axis may swing from b's, either way");
     let mut claim = None;

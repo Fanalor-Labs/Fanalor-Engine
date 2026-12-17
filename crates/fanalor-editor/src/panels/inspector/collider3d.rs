@@ -8,7 +8,7 @@ use fanalor_scene::{Collider3D, ColliderShape3D, RigidBody3D};
 use super::active;
 
 /// The kinds offered, in the order the dropdown lists them.
-const KINDS: [&str; 6] = ["Sphere", "Box", "Capsule", "Cylinder", "ConvexHull", "Mesh"];
+pub(super) const KINDS: [&str; 6] = ["Sphere", "Box", "Capsule", "Cylinder", "ConvexHull", "Mesh"];
 
 /// The collider's kind, sizes and offset; why it cannot collide on this
 /// entity, if it cannot, under them.
@@ -57,7 +57,7 @@ pub(super) fn show(
 }
 
 /// The rows of the shape's own sizes.
-fn sizes(ui: &mut Ui, shape: &mut ColliderShape3D) -> Option<&'static str> {
+pub(super) fn sizes(ui: &mut Ui, shape: &mut ColliderShape3D) -> Option<&'static str> {
     match shape {
         ColliderShape3D::Sphere { radius } => length(ui, "radius", radius),
         ColliderShape3D::Box { half_extents } => {
@@ -135,7 +135,7 @@ fn drag(ui: &mut Ui, value: &mut f32) -> Option<&'static str> {
 /// `shape` as `kind`, at about the size it had: a box's largest half
 /// extent becomes a radius, and so on, so switching kinds keeps the
 /// collider around what it covered.
-fn converted(shape: &ColliderShape3D, kind: &str) -> ColliderShape3D {
+pub(super) fn converted(shape: &ColliderShape3D, kind: &str) -> ColliderShape3D {
     let half = match shape {
         ColliderShape3D::Sphere { radius } => Vec3::splat(*radius),
         ColliderShape3D::Box { half_extents } => *half_extents,

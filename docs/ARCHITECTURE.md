@@ -410,6 +410,7 @@ its line here, in order.
 - [A clip fires named events as its clock passes them: once a crossing at any frame rate, at its weight in a blend, a footstep's sound built in (stage 175)](decisions/175-a-clip-fires-named-events-as-its-clock-passes-them.md)
 - [A 3D limb reaches by two bones and a pole; a joint looks within a cone; the courtyard's feet stand on its flights (stage 176)](decisions/176-a-3d-limb-reaches-by-two-bones-and-a-pole.md)
 - [A ragdoll is bodies at the root; its bones follow (stage 177a)](decisions/177a-a-ragdoll-is-bodies-at-the-root-its-bones-follow.md)
+- [A ragdoll is made from its skin in the 3D view; the courtyard's tagged players fall (stage 177b)](decisions/177b-a-ragdoll-is-made-from-its-skin-in-the-3d-view.md)
 - [A click in the world is a ray through the colliders: a `Pickable` is told what the mouse and the fingers the HUD and the zones leave do to it (stage 178)](decisions/178-a-click-in-the-world-is-a-ray-through-the-colliders.md)
 - [A world UI is a panel drawn into its own texture (stage 179a)](decisions/179a-a-world-ui-is-a-panel-drawn-into-its-own-texture.md)
 - [A pointer reaches a panel through its plane: each UI root keeps its own pointer, the focus stays one (stage 179b)](decisions/179b-a-pointer-reaches-a-panel-through-its-plane.md)

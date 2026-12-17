@@ -35,7 +35,7 @@ pub const MARK: f32 = 0.06;
 /// The lines drawn for the 3D joint `entity` carries: empty with none, or
 /// with a body it names gone or placed where no number is.
 pub fn segments(world: &World, entity: Entity) -> Vec<Segment3D> {
-    let mut out = Vec::new();
+    let out = Vec::new();
     let Some(joint) = world.get::<Joint3D>(entity) else {
         return out;
     };
@@ -54,8 +54,17 @@ pub fn segments(world: &World, entity: Entity) -> Vec<Segment3D> {
             None => return out,
         },
     };
-    let pa = Joint3D::anchor_in_world(&placed_a, joint.anchor_a);
-    let pb = Joint3D::anchor_in_world(&placed_b, joint.anchor_b);
+    between(joint, &placed_a, &placed_b)
+}
+
+/// The lines drawn for `joint` holding a body placed at `placed_a` to one
+/// at `placed_b` (unscaled): what [`segments`] draws for an entity's
+/// joint, and the 3D view for a ragdoll's links before they are spawned
+/// (stage 177b). Empty where no number is.
+pub fn between(joint: &Joint3D, placed_a: &Transform3D, placed_b: &Transform3D) -> Vec<Segment3D> {
+    let mut out = Vec::new();
+    let pa = Joint3D::anchor_in_world(placed_a, joint.anchor_a);
+    let pb = Joint3D::anchor_in_world(placed_b, joint.anchor_b);
     let (qa, qb) = (placed_a.rotation, placed_b.rotation);
     let reference = joint.reference.normalize();
     if !pa.is_finite() || !pb.is_finite() || !reference.is_finite() {

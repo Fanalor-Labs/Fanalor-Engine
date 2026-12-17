@@ -451,7 +451,10 @@ if let Some(ragdoll) = tick.world.get_mut::<Ragdoll3D>(model) {
 
 Angles are radians, measured from the pose the model was made in. The
 inspector shows whether it is on and, when it cannot fall (a bone whose
-joint is not there, two bones on one joint), why.
+joint is not there, two bones on one joint), why. You rarely write one
+by hand: **Create ragdoll** in the inspector makes it from the model's
+skeleton, and the 3D view shows its bodies where they will fall
+(chapter 13, *A ragdoll from its skeleton*).
 
 ## Changing a model
 
@@ -483,9 +486,10 @@ loaded again.
   (pick its entity in the hierarchy).
 - IK chains longer than two bones (FABRIK, CCD), a foot turned to the
   ground's slope, joint limits, and IK while editing.
-- Making a ragdoll in the editor (its bones are written in the scene for
-  now), getting up from a fall smoothly rather than snapping to the clip,
-  and a ragdoll for part of a body.
+- Getting up from a fall smoothly rather than snapping to the clip, a
+  ragdoll for part of a body, and Create ragdoll picking a humanoid's
+  bones (a rig with fingers gets a capsule per finger joint) or making
+  hinges at the elbows and knees.
 - An animation's morph target weights; a cubic curve kept with its
   tangents rather than cut into keys; `KHR_animation_pointer` (a file
   holding one is refused).

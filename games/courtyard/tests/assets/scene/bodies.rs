@@ -6,7 +6,8 @@
 //! level — out of interest a client took them out of its world, and the
 //! doorway stood open from the spawn, 21 m away (stage 162). Five bodies
 //! that sleep most of the time cost next to nothing to send; interest
-//! still leaves the other players out.
+//! still leaves the other players out. The crates and the door are on the
+//! movers' layer, which a ragdoll does not look at (`courtyard::layers`).
 
 use courtyard::Gem;
 use fanalor_assets::{BuiltinMesh, MeshPath};
@@ -31,6 +32,7 @@ impl Build<'_> {
             self.app
                 .world
                 .insert(root, Collider3D::cuboid(Vec3::splat(0.5)));
+            self.app.world.insert(root, courtyard::layers::movers());
             self.app
                 .world
                 .insert(root, Replicated::default().always_relevant());
@@ -53,6 +55,7 @@ impl Build<'_> {
         );
         let world = &mut self.app.world;
         world.insert(root, RigidBody3D::new_dynamic(15.0));
+        world.insert(root, courtyard::layers::movers());
         world.insert(
             root,
             Collider3D::cuboid(Vec3::new(w / 2.0, h / 2.0, t / 2.0)).with_offset(Vec3::new(
