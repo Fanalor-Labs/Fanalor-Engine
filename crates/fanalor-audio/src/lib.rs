@@ -47,7 +47,7 @@ pub use audio::Audio;
 pub use bus::{BusId, Buses, DEFAULT_BUSES, MAX_BUSES};
 pub use clip::Clip;
 pub use command::Command;
-pub use decode::{decode, decode_bytes, probe};
+pub use decode::{decode, decode_bytes, peaks, probe};
 pub use device::Output;
 pub use effect::{Effect, EffectDesc, Param, MAX_DELAY, MAX_EFFECTS};
 pub use error::AudioError;
