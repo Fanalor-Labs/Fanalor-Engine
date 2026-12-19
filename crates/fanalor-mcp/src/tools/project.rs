@@ -1,6 +1,8 @@
 //! Building, testing and packaging the project: cargo, with arguments the
 //! tool chooses — never a command line the client wrote.
 
+mod pair;
+
 use std::path::Path;
 use std::process::Command;
 use std::time::Instant;
@@ -100,8 +102,16 @@ pub fn cargo_args(project: &Project, job: &CargoJob) -> Result<Vec<String>, Tool
 /// Runs cargo for `job` in the project's root and answers whether it
 /// succeeded, how long it took, and the end of what it printed. Blocking:
 /// call it off the async runtime.
+///
+/// A build of no named package, in a game's own repository, builds the
+/// game and its editor rather than the workspace: the workspace's tools
+/// turn on engine features the editor is built without, and its stamp
+/// would refuse the game's library.
 pub fn run_cargo(project: &Project, job: &CargoJob) -> ToolResult {
-    let args = cargo_args(project, job)?;
+    let args = match (job, pair::find(project.root())) {
+        (CargoJob::Build { package: None }, Some(pair)) => pair_args(&pair),
+        _ => cargo_args(project, job)?,
+    };
     let started = Instant::now();
     let output = Command::new(std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into()))
         .args(&args)
@@ -125,9 +135,29 @@ pub fn run_cargo(project: &Project, job: &CargoJob) -> ToolResult {
     }))
 }
 
+/// `cargo build` of each of `packages`.
+fn pair_args(packages: &[String]) -> Vec<String> {
+    std::iter::once("build".to_owned())
+        .chain(
+            packages
+                .iter()
+                .flat_map(|package| ["-p".to_owned(), package.clone()]),
+        )
+        .collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pair_is_built_by_name() {
+        let pair = ["my-game".to_owned(), "my-game-editor".to_owned()];
+        assert_eq!(
+            pair_args(&pair),
+            ["build", "-p", "my-game", "-p", "my-game-editor"]
+        );
+    }
 
     #[test]
     fn arguments_are_built_from_checked_pieces() {

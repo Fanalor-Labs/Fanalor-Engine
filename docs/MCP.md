@@ -50,7 +50,7 @@ not a compile):
 | `prefab_variant` | A new prefab whose root is an instance of a base — a prefab or a glTF model — following it but for its overrides |
 | `asset_read` / `asset_write` | A RON asset's text; written only once it reads as what its name says (scene, `.anim.ron`, `.animator.ron`, `.input.ron`, `.atlas.ron`, `.layers.ron`, a model's `.glb.import.ron`) |
 | `run_scene` | The scene run headless for some frames, actions held on the frames given; answers where things ended up (or chosen entities in full), the engine's log, a screenshot, and with `profile` where each frame's time went |
-| `project_build` / `project_test` / `project_dist` | cargo, with arguments the tool builds |
+| `project_build` / `project_test` / `project_dist` | cargo, with arguments the tool builds; `project_build` of no package, in a game's own repository, builds the game and its editor — not the workspace, whose tools would make a library the editor refuses (stage 184) |
 
 **Entities** are named by id (the UUID `scene_read` gives) or by a path of
 names from a root: `"Player"`, `"Player/Arm"`.
@@ -87,7 +87,7 @@ sees each change appear:
 
 | Tool | What it does |
 | --- | --- |
-| `editor_status` | Scene, unsaved changes, play state, selection, entity count, what undo and redo would do; `game`: the game library loaded (`loaded`) or why none is (`problem`) (stage 184) |
+| `editor_status` | Scene, unsaved changes, play state, selection, entity count, what undo and redo would do; `game`: the game library loaded (`loaded`) or why none is (`problem`), and whether a build of it runs or is asked for (`building`) — a library the editor refused at start-up is built with it once (stage 184) |
 | `editor_read` | The open scene, live: entities with ids, names, parents, components as RON |
 | `editor_spawn` / `editor_delete` / `editor_reparent` / `editor_rename` | As the file tools, on the open scene |
 | `editor_component_set` / `editor_component_remove` | One component, by registered name |
