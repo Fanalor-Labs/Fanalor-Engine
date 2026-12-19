@@ -35,6 +35,23 @@ fn a_pre_release_sorts_before_its_release_and_5_bad_tags_are_none() {
     let rc = Version::parse("v0.7.0-rc.1").expect("parses");
     let release = Version::parse("v0.7.0").expect("parses");
     assert!(rc < release);
+    let order = [
+        "v0.7.0-alpha",
+        "v0.7.0-rc.2",
+        "v0.7.0-rc.10",
+        "v0.7.0-rc.10.1",
+        "v0.7.0",
+    ];
+    let parsed: Vec<Version> = order
+        .iter()
+        .map(|t| Version::parse(t).expect("parses"))
+        .collect();
+    for pair in parsed.windows(2) {
+        assert!(pair[0] < pair[1], "{} before {}", pair[0], pair[1]);
+    }
+    assert!(
+        Version::parse("v0.7.0-1").expect("parses") < Version::parse("v0.7.0-a").expect("parses")
+    );
     for bad in ["0.6.0", "v0.6", "v0.6.0.1", "v0.6.x", "v0.6.0-"] {
         assert_eq!(Version::parse(bad), None, "{bad}");
     }
@@ -94,4 +111,35 @@ fn a_repository_with_no_git_program_is_unknown_not_clean() {
         check_clean(&no_git, dir.path()),
         Err(Unclean::Unknown(_))
     ));
+}
+
+#[test]
+fn a_change_beside_the_project_in_its_repository_is_not_1_of_its_own() {
+    let dir = Scratch::new("hub-git-beside");
+    let git_program = Path::new(GIT);
+    std::fs::create_dir_all(dir.join("game")).expect("folder");
+    std::fs::write(dir.join("game/Cargo.toml"), "[workspace]\n").expect("write");
+    std::fs::write(dir.join("notes.md"), "one").expect("write");
+    git(dir.path(), &["init", "--quiet"]);
+    git(dir.path(), &["add", "."]);
+    git(dir.path(), &["commit", "--quiet", "-m", "first"]);
+    std::fs::write(dir.join("notes.md"), "two").expect("write");
+
+    assert_eq!(check_clean(git_program, &dir.join("game")), Ok(()));
+    assert!(check_clean(git_program, dir.path()).is_err());
+}
+
+#[cfg(unix)]
+#[test]
+fn a_git_that_never_answers_is_given_up_on_within_its_limit_and_3_s() {
+    let dir = Scratch::new("hub-git-slow");
+    let slow = dir.join("slow-git");
+    std::fs::write(&slow, "#!/bin/sh\nsleep 60\n").expect("write");
+    let made = Command::new("chmod").args(["+x"]).arg(&slow).status();
+    assert!(made.is_ok_and(|s| s.success()));
+    let start = std::time::Instant::now();
+    let limit = std::time::Duration::from_millis(300);
+    let answer = remote_versions_within(&slow, "https://e", limit);
+    assert!(answer.is_err_and(|e| e.contains("no answer")));
+    assert!(start.elapsed() < limit + std::time::Duration::from_secs(3));
 }

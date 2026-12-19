@@ -5,6 +5,8 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 repository.workspace = true
+# A binary; its library is for its tests (docs/decisions/185-the-project-manager.md, "Its API").
+publish = false
 
 # Off for `cargo run`, on for the release workflow's build: no console
 # window, and the log in a file beside the executable instead, as the

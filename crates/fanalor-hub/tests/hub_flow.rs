@@ -113,7 +113,11 @@ fn a_made_project_is_listed_built_and_opened_with_1_game_within_5_minutes() {
     );
 
     hub.open(&folder);
-    let log = hub.paths().editor_log("Toy One");
+    let refused = hub
+        .upgrade(&folder, TAG, true)
+        .expect_err("no upgrade under a running build");
+    assert!(refused.contains("running"), "{refused}");
+    let log = hub.paths().editor_log(&folder, "Toy One");
     wait(&mut hub, limit, "the editor's line in its log", |_| {
         std::fs::read_to_string(&log).is_ok_and(|text| text.contains("Toy One toy"))
     });
@@ -189,7 +193,7 @@ fn a_removed_project_leaves_the_list_and_keeps_its_1_folder() {
     hub.add_existing(&folder).expect("a standalone project");
     assert_eq!(hub.rows().len(), 1);
     assert!(hub.task(&folder).is_none(), "no Rust: nothing prepared");
-    hub.remove(&folder);
+    hub.remove(&folder).expect("a writable list");
 
     assert!(hub.rows().is_empty());
     let saved = ProjectList::load(hub.paths().projects_file()).expect("saved");

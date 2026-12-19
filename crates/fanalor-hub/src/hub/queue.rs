@@ -116,10 +116,12 @@ impl Task {
         }
     }
 
-    /// Stops it, running or waiting.
-    pub fn cancel(&self) {
-        if let State::Running(job) = &self.state {
-            job.cancel();
+    /// Stops it if it runs; the handle of the thread stopping its
+    /// program, if one runs ([`Job::cancel`]).
+    pub fn cancel(&self) -> Option<std::thread::JoinHandle<()>> {
+        match &self.state {
+            State::Running(job) => job.cancel(),
+            _ => None,
         }
     }
 
@@ -128,7 +130,7 @@ impl Task {
         if self.is_waiting() {
             self.state = State::Cancelled;
         } else {
-            self.cancel();
+            let _ = self.cancel();
         }
     }
 
@@ -159,6 +161,18 @@ pub(super) fn start_ready(tasks: &mut [Task]) {
             tasks[i].start();
         }
     }
+}
+
+/// Forgets every ended task but each project's last: the one the window
+/// shows.
+pub(super) fn prune(tasks: &mut Vec<Task>) {
+    let mut keep = vec![true; tasks.len()];
+    for (i, task) in tasks.iter().enumerate() {
+        let later = tasks[i + 1..].iter().any(|t| t.project == task.project);
+        keep[i] = !(task.is_finished() && later);
+    }
+    let mut keep = keep.into_iter();
+    tasks.retain(|_| keep.next().unwrap_or(true));
 }
 
 #[cfg(test)]
@@ -209,6 +223,34 @@ mod tests {
             outcomes,
             [1, 2, 3].map(|n| Some(Ok(Finished::Editor(PathBuf::from(n.to_string())))))
         );
+    }
+
+    #[test]
+    fn pruning_keeps_1_ended_task_per_project_and_every_unended_one() {
+        let folder = Path::new("/f");
+        let ended = |project: &str| {
+            let mut task = Task::new(
+                "t",
+                Path::new(project),
+                Purpose::Prepare,
+                folder,
+                finishes(1),
+            );
+            task.cancel_waiting();
+            task
+        };
+        let mut tasks = vec![
+            ended("/a"),
+            ended("/a"),
+            ended("/b"),
+            Task::new("w", Path::new("/a"), Purpose::Open, folder, finishes(2)),
+        ];
+        prune(&mut tasks);
+        let left: Vec<(&Path, bool)> = tasks
+            .iter()
+            .map(|t| (t.project(), t.is_finished()))
+            .collect();
+        assert_eq!(left, [(Path::new("/b"), true), (Path::new("/a"), false)]);
     }
 
     #[test]

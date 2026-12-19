@@ -4,21 +4,19 @@
 use fanalor_core::egui::{self, Ui};
 
 use super::forms::Dialog;
-use super::new_project::version;
+use super::new_project::{version, versions_note};
 use super::{HubWindow, PROBLEM};
-use crate::hub::{own_tag, Versions};
+use crate::hub::{own_tag, NOT_IN_GIT};
 
 pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     let offered = window.hub.versions().offered(&own_tag());
-    let failed = match window.hub.versions() {
-        Versions::Failed { error, .. } => Some(error.clone()),
-        _ => None,
-    };
+    let versions = window.hub.versions();
     let Dialog::Upgrade(form) = &mut window.dialog else {
         return;
     };
     let mut open = true;
     let mut upgrade = false;
+    let mut again = false;
     egui::Window::new(format!("Upgrade {}", form.name))
         .open(&mut open)
         .collapsible(false)
@@ -27,21 +25,31 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
         .show(ui.ctx(), |ui| {
             ui.label(format!("At {}. Move it to:", form.from));
             version(&mut form.tag, &offered, ui);
-            if let Some(error) = &failed {
-                ui.weak(format!("The engine's versions could not be read ({error}); type one."));
+            again = versions_note(versions, ui);
+            ui.label("Its Cargo.toml's fanalor-* tags are rewritten, then cargo update, cargo xtask migrate and a build run.");
+            if form.in_git {
+                ui.label("A project with uncommitted changes is refused, so git can undo it.");
+            } else {
+                ui.colored_label(super::WARNING, format!("Not upgraded until you agree: {NOT_IN_GIT}."));
+                ui.checkbox(&mut form.without_git, "Upgrade it without git, with a backup");
             }
-            ui.label("Its Cargo.toml's fanalor-* tags are rewritten, then cargo update, cargo xtask migrate and a build run. A project with uncommitted changes is refused, so git can undo it.");
             if let Some(error) = &form.error {
                 ui.colored_label(PROBLEM, error);
             }
             let changed = !form.tag.trim().is_empty() && form.tag.trim() != form.from;
+            let agreed = form.in_git || form.without_git;
             upgrade = ui
-                .add_enabled(changed, egui::Button::new("Upgrade"))
+                .add_enabled(changed && agreed, egui::Button::new("Upgrade"))
                 .clicked();
         });
+    if again {
+        let url = form.url.clone();
+        window.hub.fetch_versions(url.as_deref());
+        return;
+    }
     if upgrade {
         let (project, tag) = (form.project.clone(), form.tag.trim().to_owned());
-        match window.hub.upgrade(&project, &tag) {
+        match window.hub.upgrade(&project, &tag, form.without_git) {
             Ok(()) => window.dialog = Dialog::None,
             Err(e) => {
                 if let Dialog::Upgrade(form) = &mut window.dialog {

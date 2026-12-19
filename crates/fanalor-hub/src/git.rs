@@ -8,10 +8,11 @@
 mod tags;
 
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 pub use tags::{parse_ls_remote, Version};
 
-use crate::process::{command, output_text};
+use crate::process::{command, output_text, output_within};
 
 /// The `git` program: on `PATH`.
 pub const GIT: &str = "git";
@@ -26,7 +27,22 @@ pub fn repository_of(folder: &Path) -> Option<PathBuf> {
 }
 
 /// Why a project may not be changed now.
+///
+/// Non-exhaustive: a 0.6.x patch may add a reason, so a `match` on it
+/// outside this crate needs a `_` arm (stage 173b):
+///
+/// ```compile_fail
+/// use fanalor_hub::git::Unclean;
+///
+/// fn said(e: &Unclean) -> &'static str {
+///     match e {
+///         Unclean::Changes(_) => "changes",
+///         Unclean::Unknown(_) => "unknown",
+///     }
+/// }
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub enum Unclean {
     /// Tracked files have uncommitted changes, listed as `git status
     /// --short` lists them.
@@ -52,15 +68,16 @@ impl std::fmt::Display for Unclean {
 }
 
 /// `Ok` when `folder` may be changed: it is in no repository, or its
-/// tracked files are as committed. Untracked files are not counted:
-/// nothing the Hub does changes them, and `git checkout -- .` would not
-/// bring them back either.
+/// tracked files under it are as committed. Only `folder` is asked about
+/// (`-- .`), not the whole repository a project may sit in. Untracked
+/// files are not counted: nothing the Hub does changes them, and `git
+/// checkout -- .` would not bring them back either.
 pub fn check_clean(git: &Path, folder: &Path) -> Result<(), Unclean> {
     if repository_of(folder).is_none() {
         return Ok(());
     }
     let output = command(git)
-        .args(["status", "--porcelain", "--untracked-files=no"])
+        .args(["status", "--porcelain", "--untracked-files=no", "--", "."])
         .current_dir(folder)
         .output()
         .map_err(|e| Unclean::Unknown(format!("cannot run git: {e}")))?;
@@ -79,16 +96,30 @@ pub fn check_clean(git: &Path, folder: &Path) -> Result<(), Unclean> {
     }
 }
 
+/// How long `git ls-remote` may take before the Hub gives up on it.
+pub const LS_REMOTE_LIMIT: Duration = Duration::from_secs(20);
+
 /// The release versions the repository at `url` has tagged, newest first,
-/// from `git ls-remote --tags`; the error is git's own words.
+/// from `git ls-remote --tags`; the error is git's own words, or that it
+/// took longer than [`LS_REMOTE_LIMIT`].
 pub fn remote_versions(git: &Path, url: &str) -> Result<Vec<Version>, String> {
-    let output = command(git)
+    remote_versions_within(git, url, LS_REMOTE_LIMIT)
+}
+
+/// [`remote_versions`] with a limit of `limit`.
+pub fn remote_versions_within(
+    git: &Path,
+    url: &str,
+    limit: Duration,
+) -> Result<Vec<Version>, String> {
+    let mut ls_remote = command(git);
+    ls_remote
         .args(["ls-remote", "--tags", "--refs", url])
-        // A private repository with no credentials stored would otherwise
-        // wait for a password on a terminal the Hub does not have.
+        // A repository that wants a password or a host key would otherwise
+        // wait for an answer on a terminal the Hub does not have.
         .env("GIT_TERMINAL_PROMPT", "0")
-        .output()
-        .map_err(|e| format!("cannot run git: {e}"))?;
+        .env("GIT_SSH_COMMAND", "ssh -o BatchMode=yes");
+    let output = output_within(ls_remote, limit)?;
     if !output.status.success() {
         return Err(output_text(&output));
     }

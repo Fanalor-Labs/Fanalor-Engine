@@ -159,13 +159,19 @@ fn a_total_too_small_grows_to_what_was_done() {
 }
 
 #[test]
-fn metadata_counts_3_crates_to_build_and_4_members_leaving_the_dev_dependency_out() {
+fn metadata_counts_3_crates_to_build_and_4_local_packages_leaving_the_dev_dependency_out() {
     let json: serde_json::Value = serde_json::from_str(METADATA).expect("json");
     let metadata = from_json(&json, &["my-game-editor", "my-game"]).expect("reads");
     assert_eq!(metadata.total, 3);
-    let mut members = metadata.members.clone();
-    members.sort();
-    assert_eq!(members, ["dep", "devonly", "my-game", "my-game-editor"]);
+    assert_eq!(
+        metadata.local_names(),
+        ["dep", "devonly", "my-game", "my-game-editor"]
+    );
+    assert_eq!(metadata.spec("my-game"), "my-game@0.1.0");
+    assert_eq!(
+        metadata.local_name("path+file:///work/my-game/game#my-game@0.1.0"),
+        Some("my-game")
+    );
     assert!(from_json(&json, &["not-a-member"]).is_err());
 }
 
@@ -179,33 +185,113 @@ fn the_host_is_read_from_cargos_5th_line() {
     assert_eq!(host_triple("cargo 1.0"), None);
 }
 
+/// A unit of `name` in `build` as cargo 1.91 lays it out, its fingerprint
+/// written now.
+fn unit(build: &Path, name: &str, hash: &str, text: &str) {
+    let folder = build
+        .join("debug/build")
+        .join(name)
+        .join(hash)
+        .join("fingerprint");
+    std::fs::create_dir_all(&folder).expect("folder");
+    std::fs::write(folder.join(format!("lib-{name}")), text).expect("write");
+}
+
+fn later() -> std::time::SystemTime {
+    std::time::SystemTime::now() + std::time::Duration::from_secs(60)
+}
+
 #[test]
-fn a_member_another_project_built_is_cleaned_once_then_owned() {
+fn a_package_another_project_built_is_cleaned_once_then_owned() {
     let dir = fanalor_testkit::Scratch::new("hub-owners");
     let build = dir.join("build");
     let names = ["my-game-editor".to_owned(), "xtask".to_owned()];
     let (a, b) = (dir.join("a"), dir.join("b"));
 
     // A folder never built in hands nothing over.
+    assert!(Owners::load(&build).foreign(&names, &a).is_empty());
+    unit(&build, "my-game-editor", "1111", "a's editor");
+    unit(&build, "xtask", "2222", "a's xtask");
     let mut owners = Owners::load(&build);
-    assert_eq!(owners.foreign(&names, &a).len(), 0);
-    owners.claim(&names, &a);
+    owners.claim(&names, &a, later());
     owners.save().expect("saved");
 
-    let mut owners = Owners::load(&build);
-    assert_eq!(owners.foreign(&names, &a).len(), 0);
-    assert_eq!(owners.foreign(&names, &b), names);
-    owners.claim(&names[1..], &b);
-    owners.save().expect("saved");
     let owners = Owners::load(&build);
-    assert_eq!(owners.foreign(&names, &a), ["xtask"]);
+    assert!(owners.foreign(&names, &a).is_empty());
+    assert_eq!(owners.foreign(&names, &b), names);
+
+    // b builds its xtask over a's and claims it.
+    unit(&build, "xtask", "2222", "b's xtask, longer");
+    let mut owners = Owners::load(&build);
+    owners.claim(&names[1..], &b, later());
+    owners.save().expect("saved");
+    assert_eq!(Owners::load(&build).foreign(&names, &a), ["xtask"]);
 }
 
 #[test]
-fn a_build_folder_with_no_record_hands_over_all_2_members() {
+fn a_build_the_hub_never_saw_makes_1_package_foreign_even_to_its_owner() {
+    let dir = fanalor_testkit::Scratch::new("hub-owners-unseen");
+    let build = dir.join("build");
+    let names = ["editor".to_owned(), "game".to_owned()];
+    let (a, b) = (dir.join("a"), dir.join("b"));
+    unit(&build, "editor", "1111", "b's editor");
+    unit(&build, "game", "2222", "b's game");
+    let mut owners = Owners::load(&build);
+    owners.claim(&names, &b, later());
+    owners.save().expect("saved");
+
+    // a's editor, open on a, rebuilds `editor` through its MCP tools; the
+    // record still says b.
+    unit(&build, "editor", "1111", "a's editor, rebuilt by hand");
+    let owners = Owners::load(&build);
+    assert_eq!(owners.foreign(&names, &b), ["editor"]);
+    assert_eq!(
+        owners.foreign(&names, &a),
+        names,
+        "a never had them recorded"
+    );
+}
+
+#[test]
+fn a_file_written_after_the_build_ended_is_not_claimed_and_stays_foreign() {
+    let dir = fanalor_testkit::Scratch::new("hub-owners-after");
+    let build = dir.join("build");
+    let names = ["game".to_owned()];
+    let a = dir.join("a");
+    let before = std::time::SystemTime::now() - std::time::Duration::from_secs(60);
+    unit(&build, "game", "2222", "written by a later build");
+    let mut owners = Owners::load(&build);
+    owners.claim(&names, &a, before);
+    owners.save().expect("saved");
+    assert_eq!(Owners::load(&build).foreign(&names, &a), names);
+}
+
+#[test]
+fn a_build_folder_with_no_record_hands_over_all_2_packages_and_their_old_layout() {
     let dir = fanalor_testkit::Scratch::new("hub-owners-unknown");
     let build = dir.join("build");
-    std::fs::create_dir_all(&build).expect("a folder something built in");
+    unit(&build, "editor", "1111", "someone's");
+    // The layout before cargo 1.91: `.fingerprint/<name>-<hash>`.
+    let old = build.join("debug/.fingerprint/game-0123456789abcdef");
+    std::fs::create_dir_all(&old).expect("folder");
+    std::fs::write(old.join("lib-game"), "someone's").expect("write");
+    // `game-editor-<hash>` is no unit of `game`.
+    let other = build.join("debug/.fingerprint/game-editor-0123456789abcdef");
+    std::fs::create_dir_all(&other).expect("folder");
+    std::fs::write(other.join("bin-game-editor"), "x").expect("write");
+    assert_eq!(super::owners::units(&build, "game").len(), 1);
     let names = ["editor".to_owned(), "game".to_owned()];
     assert_eq!(Owners::load(&build).foreign(&names, &dir.join("a")), names);
+}
+
+#[test]
+fn a_finished_build_s_total_is_the_3_it_compiled_not_the_5_estimated() {
+    let progress = progress_of(BUILT, 5);
+    assert_eq!(progress.finished(), Some(true));
+    assert_eq!((progress.done(), progress.total()), (3, 3));
+    let mut running = Progress::new(5);
+    running.feed(&parse_line(BUILT.lines().next().expect("a line")).expect("json"));
+    assert_eq!(running.total(), 5, "the estimate while it runs");
+    assert_eq!(progress_of(FRESH, 3).fresh().count(), 3);
+    assert_eq!(progress_of(BUILT, 3).fresh().count(), 0);
 }

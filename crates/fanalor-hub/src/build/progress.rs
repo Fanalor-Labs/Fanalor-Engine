@@ -10,6 +10,7 @@ use super::messages::CargoMessage;
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Progress {
     done: HashSet<String>,
+    compiled: HashSet<String>,
     total: usize,
     errors: Vec<String>,
     warnings: usize,
@@ -35,6 +36,9 @@ impl Progress {
                 // A crate is done once any of its units is: its build
                 // script and its library are one crate to the user.
                 self.done.insert(artifact.package_id.clone());
+                if !artifact.fresh {
+                    self.compiled.insert(artifact.package_id.clone());
+                }
                 if let Some(executable) = &artifact.executable {
                     self.executables
                         .insert(artifact.target.clone(), executable.clone());
@@ -56,9 +60,22 @@ impl Progress {
     }
 
     /// Crates in the build: the estimate, or the count done when that is
-    /// more.
+    /// more — or, once the build has succeeded, the count done. The
+    /// estimate counts the packages the workspace resolves; a build of two
+    /// of its members may compile fewer (features only another member
+    /// turns on), so a finished build says what it did.
     pub fn total(&self) -> usize {
-        self.total.max(self.done())
+        if self.finished == Some(true) {
+            self.done()
+        } else {
+            self.total.max(self.done())
+        }
+    }
+
+    /// The packages this build found built and compiled nothing of, by
+    /// package id.
+    pub fn fresh(&self) -> impl Iterator<Item = &str> {
+        self.done.difference(&self.compiled).map(String::as_str)
     }
 
     /// The compiler's errors, each as a terminal shows it.

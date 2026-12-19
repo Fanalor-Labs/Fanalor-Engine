@@ -94,7 +94,7 @@ pub fn toy_project(folder: &Path, url: &str, game: &str, editor: &str, label: &s
     );
     write(
         &folder.join("editor/src/main.rs"),
-        "fn main() {\n    let args: Vec<String> = std::env::args().skip(1).collect();\n    let build = std::env::var(\"CARGO_BUILD_BUILD_DIR\").unwrap_or_default();\n    println!(\"{} {} {:?} {}\", game::LABEL, fanalor_core::engine(), args, build);\n}\n",
+        "fn main() {\n    let args: Vec<String> = std::env::args().skip(1).collect();\n    let build = std::env::var(\"CARGO_BUILD_BUILD_DIR\").unwrap_or_default();\n    println!(\"{} {} {:?} {}\", game::LABEL, fanalor_core::engine(), args, build);\n    println!(\"cargo {}\", std::env::var(\"CARGO\").unwrap_or_default());\n}\n",
     );
 }
 

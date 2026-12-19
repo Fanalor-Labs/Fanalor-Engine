@@ -15,6 +15,8 @@ use std::sync::{Arc, Mutex};
 
 pub use reporter::Reporter;
 
+use crate::process;
+
 /// Lines of output a job keeps for the window; older ones are dropped.
 pub const KEPT_LINES: usize = 2_000;
 
@@ -173,18 +175,26 @@ impl Job {
         }
     }
 
-    /// Stops it: the program it is running is killed, and it starts no
-    /// other.
-    pub fn cancel(&self) {
+    /// Stops it: the program it is running, and everything that program
+    /// started, is stopped ([`process::stop`]) on a thread of its own, and
+    /// the job starts no other. The thread's handle, for a caller that
+    /// must see it done (the Hub closing); `None` when nothing ran.
+    pub fn cancel(&self) -> Option<std::thread::JoinHandle<()>> {
         self.cancelled.store(true, Ordering::SeqCst);
         let child = self.child.lock().map(|mut child| child.take());
-        if let Ok(Some(mut child)) = child {
-            if let Err(e) = child.kill() {
-                log::warn!("cannot stop {}: {e}", self.title);
+        let Ok(Some(mut child)) = child else {
+            return None;
+        };
+        let title = self.title.clone();
+        let stopper = std::thread::Builder::new()
+            .name(format!("hub stop: {title}"))
+            .spawn(move || process::stop(&mut child, process::STOP_GRACE));
+        match stopper {
+            Ok(handle) => Some(handle),
+            Err(e) => {
+                log::warn!("cannot stop {title} on a thread ({e})");
+                None
             }
-            // Reaped here: the job's thread lets go of it once it is in the
-            // lock, and waits for its output to end instead.
-            let _ = child.wait();
         }
     }
 }

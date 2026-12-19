@@ -6,12 +6,15 @@
 //! and acts on it — a project made is listed, an editor built is launched.
 
 mod actions;
+mod poller;
 mod queue;
 mod versions;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+pub use actions::{absolute, NOT_IN_GIT};
+pub use poller::keep_polling;
 pub use queue::{Purpose, Task};
 pub use versions::{own_tag, Versions, ENGINE_REPOSITORY};
 
@@ -20,7 +23,7 @@ use crate::git::GIT;
 use crate::jobs::JobEvent;
 use crate::launch::RunningEditor;
 use crate::paths::HubPaths;
-use crate::projects::{layout, Layout, LayoutError, Project, ProjectList};
+use crate::projects::{layout, Layout, LayoutError, ListError, Project, ProjectList};
 use crate::toolchain::{Missing, Toolchain};
 
 /// One project as the list shows it.
@@ -92,11 +95,21 @@ impl Hub {
             Ok(list) => list,
             Err(e) => {
                 log::error!("{e}");
+                // A list moved aside starts again empty; one that is a
+                // newer Hub's, or could not be read, is never written.
+                let list = match &e {
+                    ListError::Malformed { .. } => ProjectList::empty(paths.projects_file()),
+                    _ => ProjectList::read_only(paths.projects_file(), e.to_string()),
+                };
+                let text = match &e {
+                    ListError::Malformed { .. } => e.to_string(),
+                    _ => format!("{e}. Nothing this Hub does is saved to it."),
+                };
                 notice = Some(Notice {
                     problem: true,
-                    text: e.to_string(),
+                    text,
                 });
-                ProjectList::empty(paths.projects_file())
+                list
             }
         };
         let mut hub = Self {
@@ -142,6 +155,12 @@ impl Hub {
         &self.versions
     }
 
+    /// Why the list is not saved, when it is not: a newer Hub's file, or
+    /// one that could not be read.
+    pub fn read_only(&self) -> Option<&str> {
+        self.list.read_only_reason()
+    }
+
     /// What the user is being told.
     pub fn notice(&self) -> Option<&Notice> {
         self.notice.as_ref()
@@ -152,7 +171,9 @@ impl Hub {
         self.notice = None;
     }
 
-    fn tell(&mut self, problem: bool, text: impl Into<String>) {
+    /// Tells the user `text`, at the top of the window; a `problem` is
+    /// drawn as one and logged as a warning.
+    pub fn tell(&mut self, problem: bool, text: impl Into<String>) {
         let text = text.into();
         if problem {
             log::warn!("{text}");
@@ -184,29 +205,45 @@ impl Hub {
         self.editors.iter().find(|e| e.project() == folder)
     }
 
+    /// Stops the jobs still running and everything their programs started,
+    /// and waits for that (a few seconds at most). The editors it started
+    /// stay open. Dropping the Hub does it too.
+    pub fn stop_jobs(&mut self) {
+        let stopping: Vec<_> = self.tasks.iter().filter_map(Task::cancel).collect();
+        for stopper in stopping {
+            let _ = stopper.join();
+        }
+    }
+
     /// Takes in what the jobs did, starts the tasks that were waiting, and
-    /// forgets the editors that closed. Once a frame.
+    /// forgets the editors that closed. On a clock of its own
+    /// ([`keep_polling`]) and once a frame.
     pub fn poll(&mut self) {
         let mut events = Vec::new();
         for task in &mut self.tasks {
+            let (project, purpose, opens) =
+                (task.project().to_owned(), task.purpose(), task.opens());
             for event in task.poll() {
-                events.push((task.project().to_owned(), task.purpose(), event));
+                events.push((project.clone(), purpose, opens, event));
             }
         }
-        for (project, purpose, event) in events {
-            self.on_event(&project, purpose, event);
+        for (project, purpose, opens, event) in events {
+            self.on_event(&project, purpose, opens, event);
         }
         queue::start_ready(&mut self.tasks);
+        queue::prune(&mut self.tasks);
         self.editors.retain_mut(RunningEditor::is_running);
         self.versions.poll();
     }
 
-    fn on_event(&mut self, project: &Path, purpose: Purpose, event: JobEvent) {
+    /// Acts on what the task for `project` said: `opens` is whether that
+    /// task — not a later one for the project — launches its editor.
+    fn on_event(&mut self, project: &Path, purpose: Purpose, opens: bool, event: JobEvent) {
         match event {
             JobEvent::Created(folder) => self.listed(&folder),
             JobEvent::Finished(Ok(crate::jobs::Finished::Editor(editor))) => {
                 self.refresh();
-                if purpose == Purpose::Open || self.task(project).is_some_and(Task::opens) {
+                if purpose == Purpose::Open || opens {
                     self.launch(project, &editor);
                 }
             }
@@ -217,11 +254,11 @@ impl Hub {
 }
 
 impl Drop for Hub {
-    /// Stops the jobs still running: a build the window no longer shows is
-    /// work nobody waits for. The editors it started stay open.
+    /// Stops the jobs still running, and everything their programs
+    /// started, and waits for that (a few seconds at most): a build the
+    /// window no longer shows is work nobody waits for. The editors it
+    /// started stay open.
     fn drop(&mut self) {
-        for task in &self.tasks {
-            task.cancel();
-        }
+        self.stop_jobs();
     }
 }

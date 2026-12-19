@@ -8,7 +8,7 @@ use super::forms::{Dialog, NewForm};
 use super::{HubWindow, PROBLEM};
 use crate::engine::EngineSource;
 use crate::generator::{Dimension, NewProject};
-use crate::hub::{own_tag, ENGINE_REPOSITORY};
+use crate::hub::{own_tag, Versions, ENGINE_REPOSITORY};
 
 pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     let Dialog::New(form) = &mut window.dialog else {
@@ -17,12 +17,22 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     let offered = window.hub.versions().offered(&own_tag());
     let mut open = true;
     let mut create = false;
+    let mut again = false;
+    let versions = window.hub.versions();
     egui::Window::new("New project")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
-        .show(ui.ctx(), |ui| create = fields(form, &offered, ui));
+        .show(ui.ctx(), |ui| {
+            create = fields(form, &offered, ui);
+            if !form.local_engine {
+                again = versions_note(versions, ui);
+            }
+        });
+    if again {
+        window.hub.fetch_versions(None);
+    }
     if create {
         let request = request(form);
         match window.hub.create(request) {
@@ -83,6 +93,29 @@ fn fields(form: &mut NewForm, offered: &[String], ui: &mut Ui) -> bool {
     }
     ui.add_enabled(!form.name.trim().is_empty(), egui::Button::new("Create"))
         .clicked()
+}
+
+/// What is known of the engine's versions, under a version field: being
+/// read, or why they could not be, with a button to ask again; whether it
+/// was pressed.
+pub(super) fn versions_note(versions: &Versions, ui: &mut Ui) -> bool {
+    match versions {
+        Versions::Loading { .. } => {
+            ui.horizontal(|ui| {
+                ui.spinner();
+                ui.weak("reading versions…");
+            });
+            false
+        }
+        Versions::Failed { error, .. } => {
+            ui.colored_label(
+                super::WARNING,
+                format!("The engine's versions could not be read: {error}. This Hub's own is offered; another can be typed."),
+            );
+            ui.button("Ask again").clicked()
+        }
+        _ => false,
+    }
 }
 
 /// A tag field with the versions on offer beside it.

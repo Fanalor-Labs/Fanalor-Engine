@@ -155,3 +155,21 @@ fanalor-scene = { git = "https://e", tag = "v0.5.3" }
         Err(EngineError::Mixed { .. })
     ));
 }
+
+#[test]
+fn retag_keeps_1_single_quoted_tag_single_quoted_and_1_double_quoted_double() {
+    let quoted = r#"[workspace.dependencies]
+fanalor-core = { git = "https://e", tag = 'v0.6.0' }
+fanalor-scene = { git = "https://e", tag = "v0.6.0" }
+"#;
+    let moved = retag(quoted, "v0.6.2").expect("retags");
+    assert_eq!(
+        moved,
+        quoted
+            .replace("'v0.6.0'", "'v0.6.2'")
+            .replace("\"v0.6.0\"", "\"v0.6.2\"")
+    );
+    // A tag a literal string cannot hold is written double-quoted.
+    let odd = retag(quoted, "v0.6.2-it's").expect("retags");
+    assert_eq!(odd.matches(r#"tag = "v0.6.2-it's""#).count(), 2);
+}

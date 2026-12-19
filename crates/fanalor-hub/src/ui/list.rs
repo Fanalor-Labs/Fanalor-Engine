@@ -53,7 +53,11 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     let folder = row.project.folder.clone();
     match action {
         Asked::Open => window.hub.open(&folder),
-        Asked::Remove => window.hub.remove(&folder),
+        Asked::Remove => {
+            if let Err(e) = window.hub.remove(&folder) {
+                window.hub.tell(true, e);
+            }
+        }
         Asked::Details => window.hub.focus = Some(folder),
         Asked::Upgrade => {
             let (from, url) = match &row.layout {
@@ -67,10 +71,13 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
             };
             window.hub.fetch_versions(url.as_deref());
             window.dialog = Dialog::Upgrade(UpgradeForm {
+                in_git: crate::git::repository_of(&folder).is_some(),
                 project: folder,
                 name: row.project.name.clone(),
                 tag: from.clone(),
                 from,
+                url,
+                without_git: false,
                 error: None,
             });
         }

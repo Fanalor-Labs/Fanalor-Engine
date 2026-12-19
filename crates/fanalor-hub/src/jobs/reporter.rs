@@ -7,6 +7,7 @@ use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 
 use super::{Finished, JobEvent};
+use crate::process;
 
 /// What a job's thread reports through, and runs its programs with.
 #[derive(Debug)]
@@ -67,6 +68,7 @@ impl Reporter {
             return Err(CANCELLED.to_owned());
         }
         let program = command.get_program().to_string_lossy().into_owned();
+        process::own_group(&mut command);
         let mut child = command
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
@@ -100,25 +102,22 @@ impl Reporter {
         }
     }
 
-    /// Keeps `child` where `Job::cancel` can reach it; killed at once when
-    /// the job was cancelled before it started.
+    /// Keeps `child` where `Job::cancel` can reach it; stopped at once
+    /// when the job was cancelled before or while it was put there. The
+    /// flag is read again under the lock: a cancel that came between a
+    /// first look and the lock found nothing to stop.
     fn hold(&self, mut child: Child) -> Result<(), String> {
+        let Ok(mut held) = self.child.lock() else {
+            process::stop(&mut child, process::STOP_GRACE);
+            return Err("a job's lock was poisoned".to_owned());
+        };
         if self.is_cancelled() {
-            let _ = child.kill();
-            let _ = child.wait();
+            drop(held);
+            process::stop(&mut child, process::STOP_GRACE);
             return Err(CANCELLED.to_owned());
         }
-        match self.child.lock() {
-            Ok(mut held) => {
-                *held = Some(child);
-                Ok(())
-            }
-            Err(_) => {
-                let _ = child.kill();
-                let _ = child.wait();
-                Err("a job's lock was poisoned".to_owned())
-            }
-        }
+        *held = Some(child);
+        Ok(())
     }
 }
 

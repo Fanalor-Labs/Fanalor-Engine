@@ -42,8 +42,26 @@ pub fn retag(manifest: &str, tag: &str) -> Result<String, EngineError> {
             continue;
         };
         let decor = old.decor().clone();
-        *old = Value::from(tag);
+        *old = quoted_as(old, tag);
         *old.decor_mut() = decor;
     }
     Ok(document.to_string())
+}
+
+/// `tag` as a string written the way `old` was: a literal `'…'` stays
+/// literal when `tag` can be one (no `'`, no line break), else `"…"`.
+fn quoted_as(old: &Value, tag: &str) -> Value {
+    let literal = match old {
+        Value::String(string) => string
+            .as_repr()
+            .and_then(|repr| repr.as_raw().as_str())
+            .is_some_and(|raw| raw.starts_with('\'')),
+        _ => false,
+    };
+    if literal && !tag.contains(['\'', '\n', '\r']) {
+        if let Ok(value) = format!("'{tag}'").parse::<Value>() {
+            return value;
+        }
+    }
+    Value::from(tag)
 }

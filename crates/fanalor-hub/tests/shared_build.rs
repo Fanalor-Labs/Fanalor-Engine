@@ -8,7 +8,7 @@ mod common;
 use std::path::PathBuf;
 use std::time::{Duration, Instant, SystemTime};
 
-use common::{build, editor_of, says, toy_engine, toy_project, TAG};
+use common::{build, cargo, editor_of, says, toy_engine, toy_project, TAG};
 use fanalor_hub::build::BuildFolders;
 use fanalor_hub::launch::Launch;
 use fanalor_hub::paths::HubPaths;
@@ -96,6 +96,44 @@ fn a_project_with_the_same_2_member_names_gets_its_own_build_not_the_others() {
 }
 
 #[test]
+fn a_build_by_another_projects_editor_outside_the_hub_is_not_taken_for_the_first_s() {
+    let dir = Scratch::new("hub-hot-reload");
+    let url = toy_engine(&dir.join("engine"));
+    let hub = HubPaths::at(dir.join("hub"));
+    let (first, second) = (dir.join("first"), dir.join("second"));
+    toy_project(&first, &url, "same", "same-editor", "First");
+    toy_project(&second, &url, "same", "same-editor", "Second");
+    let built = editor_of(&build(&first, &hub));
+    assert!(says(&built).starts_with("First"), "{}", says(&built));
+    // The second's sources edited after that build, so cargo rebuilds them
+    // for it — and then calls that build fresh for the first, whose
+    // sources are older than it.
+    for file in ["game/src/lib.rs", "editor/src/main.rs"] {
+        let later = SystemTime::now() + Duration::from_secs(2);
+        std::fs::File::options()
+            .write(true)
+            .open(second.join(file))
+            .and_then(|f| f.set_modified(later))
+            .expect("dated");
+    }
+
+    // The second's editor, launched by the Hub, rebuilds its game the way
+    // hot reload does: cargo in the same folders, the Hub never told.
+    let layout = layout::read(&second).expect("a project");
+    let folders = BuildFolders::for_project(&second, &layout.engine, &hub);
+    let status = std::process::Command::new(cargo())
+        .current_dir(&second)
+        .envs(folders.env())
+        .args(["build", "--quiet", "-p", "same", "-p", "same-editor"])
+        .status()
+        .expect("cargo runs");
+    assert!(status.success());
+
+    let built = editor_of(&build(&first, &hub));
+    assert!(says(&built).starts_with("First"), "{}", says(&built));
+}
+
+#[test]
 fn the_editor_is_launched_with_its_game_and_the_folders_it_was_built_in_within_30_s() {
     let dir = Scratch::new("hub-launch");
     let url = toy_engine(&dir.join("engine"));
@@ -110,7 +148,8 @@ fn the_editor_is_launched_with_its_game_and_the_folders_it_was_built_in_within_3
         project: project.clone(),
         manifest: layout.manifest.clone(),
         folders: BuildFolders::for_project(&project, &layout.engine, &hub),
-        log: hub.editor_log(&layout.name),
+        log: hub.editor_log(&project, &layout.name),
+        cargo: cargo(),
         extra: vec!["--bridge".to_owned(), "7798".to_owned()],
     };
     let mut running = launch.start().expect("started");
@@ -119,14 +158,20 @@ fn the_editor_is_launched_with_its_game_and_the_folders_it_was_built_in_within_3
         assert!(start.elapsed() < Duration::from_secs(30), "never ended");
         std::thread::sleep(Duration::from_millis(20));
     }
-    let log = std::fs::read_to_string(hub.editor_log("Gamma")).expect("its log");
+    let log = std::fs::read_to_string(hub.editor_log(&project, "Gamma")).expect("its log");
     let manifest = project.join("game").join("build.ron");
     let expected = format!(
         "Gamma toy [\"--game\", {:?}, \"--bridge\", \"7798\"] {}",
         manifest.display().to_string(),
         hub.build_dir(TAG).display()
     );
-    assert_eq!(log.trim(), expected);
+    let mut lines = log.lines();
+    assert_eq!(lines.next(), Some(expected.as_str()));
+    // The cargo the Hub built it with, for the editor's own hot reload.
+    assert_eq!(
+        lines.next(),
+        Some(format!("cargo {}", cargo().display()).as_str())
+    );
 }
 
 fn exe(name: &str) -> String {

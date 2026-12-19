@@ -72,19 +72,31 @@ const UNAVAILABLE: &str =
     "this Hub was built without the standalone project template (stage 184): add an existing project instead";
 
 /// Makes `request`'s project with `generator`, refusing a folder that
-/// exists, then pins it to the requested tag when the template pinned
-/// another (a Hub making a project for a version other than its own).
-pub fn create(generator: &dyn Generator, request: &NewProject) -> Result<PathBuf, String> {
+/// exists; `made` is told the folder as soon as it is written, then the
+/// project is pinned to the requested tag when the template pinned another
+/// (a Hub making a project for a version other than its own). A project
+/// that fails to be pinned is made all the same, and listed.
+pub fn create(
+    generator: &dyn Generator,
+    request: &NewProject,
+    made: impl FnOnce(&Path),
+) -> Result<PathBuf, String> {
     let folder = request.folder();
     if folder.exists() {
         return Err(format!("{} is there already", folder.display()));
     }
     generator.check_name(&request.name, request.dimension)?;
-    let made = generator.generate(request)?;
+    let written = generator.generate(request)?;
+    made(&written);
     if let EngineSource::Git { tag, .. } = &request.engine {
-        pin(&made, tag)?;
+        pin(&written, tag).map_err(|e| {
+            format!(
+                "{} was made, but not pinned to {tag}: {e}",
+                written.display()
+            )
+        })?;
     }
-    Ok(made)
+    Ok(written)
 }
 
 /// Rewrites the project at `folder` to engine `tag` when it is at another.

@@ -23,19 +23,51 @@ pub struct Toolchain {
 }
 
 /// No `cargo` was found: what to install, for this platform.
+///
+/// Non-exhaustive: a 0.6.x patch may say more, so it is made with
+/// [`Missing::new`] outside this crate, never spelled out (stage 173b):
+///
+/// ```compile_fail
+/// use fanalor_core::saves::dir::Platform;
+/// use fanalor_hub::toolchain::Missing;
+///
+/// let missing = Missing {
+///     searched: Vec::new(),
+///     instructions: "install Rust",
+///     platform: Platform::Unix,
+/// };
+/// ```
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[non_exhaustive]
 pub struct Missing {
     /// Where it was looked for, for the screen.
     pub searched: Vec<PathBuf>,
     /// rustup's instructions for the platform.
     pub instructions: &'static str,
+    /// The platform looked on, which says where rustup puts `cargo`.
+    pub platform: Platform,
+}
+
+impl Missing {
+    /// `cargo` not found on `platform` in `searched`.
+    pub fn new(platform: Platform, searched: Vec<PathBuf>) -> Self {
+        Self {
+            searched,
+            instructions: instructions(platform),
+            platform,
+        }
+    }
 }
 
 impl std::fmt::Display for Missing {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let home = match self.platform {
+            Platform::Windows => r"%USERPROFILE%\.cargo\bin",
+            _ => "~/.cargo/bin",
+        };
         write!(
             f,
-            "Rust is not installed: no `cargo` on PATH or in ~/.cargo/bin.\n{}",
+            "Rust is not installed: no `cargo` on PATH or in {home}.\n{}",
             self.instructions
         )
     }
@@ -89,10 +121,7 @@ pub fn find_in(
             cargo,
             rustup: find("rustup"),
         }),
-        None => Err(Missing {
-            searched: folders,
-            instructions: instructions(platform),
-        }),
+        None => Err(Missing::new(platform, folders)),
     }
 }
 
@@ -148,6 +177,8 @@ mod tests {
         let windows = find_in(Platform::Windows, None, env(&[])).expect_err("none");
         assert_eq!(windows.searched.len(), 0);
         assert!(windows.instructions.contains("rustup-init.exe"));
+        assert!(windows.to_string().contains(r"%USERPROFILE%\.cargo\bin"));
+        assert!(missing.to_string().contains("~/.cargo/bin"));
     }
 
     #[test]

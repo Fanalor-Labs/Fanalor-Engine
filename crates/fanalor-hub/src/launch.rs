@@ -47,6 +47,10 @@ pub struct Launch {
     pub folders: BuildFolders,
     /// Where its log goes.
     pub log: PathBuf,
+    /// The `cargo` the Hub built it with: its hot reload and its MCP
+    /// tools run the same one, though it may be on no `PATH` the editor
+    /// inherits (`~/.cargo/bin`, found by the Hub alone).
+    pub cargo: PathBuf,
     /// More arguments, after `--game`: `--bridge 7798` for a tool driving
     /// it.
     pub extra: Vec<String>,
@@ -61,6 +65,31 @@ impl Launch {
         ];
         args.extend(self.extra.iter().cloned());
         args
+    }
+
+    /// The variables it is started with: the build folders, `CARGO`, and
+    /// `PATH` with `cargo`'s folder first; `path` is the Hub's own `PATH`.
+    pub fn env(&self, path: Option<&std::ffi::OsStr>) -> Vec<(String, std::ffi::OsString)> {
+        let mut env: Vec<(String, std::ffi::OsString)> = self
+            .folders
+            .env()
+            .into_iter()
+            .map(|(key, value)| (key.to_owned(), value.as_os_str().to_owned()))
+            .collect();
+        env.push(("CARGO".to_owned(), self.cargo.clone().into_os_string()));
+        let mut folders: Vec<PathBuf> = self
+            .cargo
+            .parent()
+            .filter(|dir| !dir.as_os_str().is_empty())
+            .map(Path::to_path_buf)
+            .into_iter()
+            .collect();
+        folders.extend(path.map(std::env::split_paths).into_iter().flatten());
+        match std::env::join_paths(folders) {
+            Ok(joined) => env.push(("PATH".to_owned(), joined)),
+            Err(e) => log::warn!("the editor keeps the Hub's PATH: {e}"),
+        }
+        env
     }
 
     /// Starts it, detached from the Hub: in a process group of its own on
@@ -80,15 +109,10 @@ impl Launch {
         editor
             .args(self.args())
             .current_dir(&self.project)
-            .envs(self.folders.env())
+            .envs(self.env(std::env::var_os("PATH").as_deref()))
             .stdin(Stdio::null())
             .stdout(log)
             .stderr(log_too);
-        #[cfg(unix)]
-        {
-            use std::os::unix::process::CommandExt;
-            editor.process_group(0);
-        }
         let child = editor
             .spawn()
             .map_err(|e| format!("cannot start {}: {e}", self.editor.display()))?;
@@ -121,11 +145,42 @@ mod tests {
                 shared: true,
             },
             log: PathBuf::from("/hub/logs/p.log"),
+            cargo: PathBuf::from("/home/me/.cargo/bin/cargo"),
             extra: vec!["--bridge".to_owned(), "7798".to_owned()],
         };
         assert_eq!(
             launch.args(),
             ["--game", "/p/game/build.ron", "--bridge", "7798"]
+        );
+    }
+
+    #[test]
+    fn the_editor_gets_the_hubs_cargo_first_on_its_path_and_in_4_variables() {
+        let launch = Launch {
+            editor: PathBuf::from("/p/target/debug/my-game-editor"),
+            project: PathBuf::from("/p"),
+            manifest: PathBuf::from("/p/game/build.ron"),
+            folders: BuildFolders {
+                target: PathBuf::from("/p/target"),
+                build: PathBuf::from("/hub/build/v0.6.0"),
+                shared: true,
+            },
+            log: PathBuf::from("/hub/logs/p.log"),
+            cargo: PathBuf::from("/home/me/.cargo/bin/cargo"),
+            extra: Vec::new(),
+        };
+        let hubs = std::env::join_paths(["/usr/bin", "/bin"]).expect("a PATH");
+        let env = launch.env(Some(&hubs));
+        let keys: Vec<&str> = env.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(
+            keys,
+            ["CARGO_TARGET_DIR", "CARGO_BUILD_BUILD_DIR", "CARGO", "PATH"]
+        );
+        assert_eq!(env[2].1, "/home/me/.cargo/bin/cargo");
+        let path: Vec<PathBuf> = std::env::split_paths(&env[3].1).collect();
+        assert_eq!(
+            path,
+            ["/home/me/.cargo/bin", "/usr/bin", "/bin"].map(PathBuf::from)
         );
     }
 }

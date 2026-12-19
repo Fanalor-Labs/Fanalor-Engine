@@ -51,6 +51,11 @@ impl Project {
 pub struct ProjectList {
     projects: Vec<Project>,
     file: PathBuf,
+    /// The projects as last read from or written to the file: what this
+    /// list changed since is what a save makes to the file as it is now.
+    base: Vec<Project>,
+    /// Why the file must not be written, when it must not.
+    read_only: Option<String>,
 }
 
 impl ProjectList {
@@ -59,7 +64,22 @@ impl ProjectList {
         Self {
             projects: Vec::new(),
             file: file.into(),
+            base: Vec::new(),
+            read_only: None,
         }
+    }
+
+    /// An empty list over `file` that is never saved, because of `reason`:
+    /// the file is a newer Hub's, or could not be read.
+    pub fn read_only(file: impl Into<PathBuf>, reason: impl Into<String>) -> Self {
+        let mut list = Self::empty(file);
+        list.read_only = Some(reason.into());
+        list
+    }
+
+    /// Why the list is not saved, when it is not.
+    pub fn read_only_reason(&self) -> Option<&str> {
+        self.read_only.as_deref()
     }
 
     /// The projects, most recently opened first, then by name.

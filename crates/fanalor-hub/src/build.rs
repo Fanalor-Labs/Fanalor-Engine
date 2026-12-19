@@ -25,7 +25,7 @@ use std::process::Command;
 
 pub use messages::{parse_line, Artifact, CargoMessage};
 pub use progress::Progress;
-pub use run::{compile, hand_back, read_metadata, run};
+pub use run::{compile, hand_back, outcome, read_metadata, run, run_with, LOCK_FILE};
 
 use crate::engine::EngineSource;
 use crate::paths::HubPaths;

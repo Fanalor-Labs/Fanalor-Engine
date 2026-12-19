@@ -1,20 +1,59 @@
 //! What a build will compile, before it starts: from `cargo metadata`, the
 //! crates the editor and the game need on this machine (the total the
-//! progress counts towards) and the workspace's own members (which
-//! [`owners`](super::owners) guards).
+//! progress counts towards) and the project's local packages — its
+//! members and any other path dependency — which
+//! [`owners`](super::owners) guards.
 
 use std::collections::{HashMap, HashSet};
 
 use serde_json::Value;
 
+/// A package taken by path: a workspace member, or a folder beside it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Local {
+    /// Its name.
+    pub name: String,
+    /// Cargo's package id, as its build messages name it.
+    pub id: String,
+    /// `name@version`: the spec `cargo clean -p` takes. Its full id would
+    /// do no better — cargo cleans by name and version whatever the
+    /// path, and says it ignored the rest.
+    pub spec: String,
+}
+
 /// What `cargo metadata` says of a project.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Metadata {
-    /// The workspace members' package names.
-    pub members: Vec<String>,
+    /// Every package taken by path — no registry, no git — sorted by name:
+    /// what another project's build in a shared folder can be mistaken
+    /// for.
+    pub local: Vec<Local>,
     /// How many crates building `roots` compiles: the roots and every
     /// crate they need to build and run, not their tests' crates.
     pub total: usize,
+}
+
+impl Metadata {
+    /// The local packages' names.
+    pub fn local_names(&self) -> Vec<String> {
+        self.local.iter().map(|l| l.name.clone()).collect()
+    }
+
+    /// The `cargo clean -p` spec of the local package `name`.
+    pub fn spec(&self, name: &str) -> String {
+        self.local
+            .iter()
+            .find(|l| l.name == name)
+            .map_or_else(|| name.to_owned(), |l| l.spec.clone())
+    }
+
+    /// The local package with the id `id`, if it is one.
+    pub fn local_name(&self, id: &str) -> Option<&str> {
+        self.local
+            .iter()
+            .find(|l| l.id == id)
+            .map(|l| l.name.as_str())
+    }
 }
 
 /// The host triple from `cargo -vV` (its `host: …` line).
@@ -73,11 +112,21 @@ pub fn from_json(json: &Value, roots: &[&str]) -> Result<Metadata, String> {
             }
         }
     }
+    let mut local: Vec<Local> = packages
+        .iter()
+        .filter(|p| p["source"].is_null())
+        .filter_map(|p| {
+            let name = p["name"].as_str()?;
+            Some(Local {
+                name: name.to_owned(),
+                id: p["id"].as_str()?.to_owned(),
+                spec: format!("{name}@{}", p["version"].as_str()?),
+            })
+        })
+        .collect();
+    local.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
     Ok(Metadata {
-        members: members
-            .iter()
-            .filter_map(|id| name_of.get(id).map(|name| (*name).to_owned()))
-            .collect(),
+        local,
         total: seen.len(),
     })
 }

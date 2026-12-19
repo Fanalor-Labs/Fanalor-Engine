@@ -70,6 +70,12 @@ pub struct UpgradeForm {
     pub from: String,
     /// The tag chosen or typed.
     pub tag: String,
+    /// The engine's repository, its versions read from.
+    pub url: Option<String>,
+    /// Whether the project is in a git repository.
+    pub in_git: bool,
+    /// Whether the user agreed to upgrade it outside git, backed up.
+    pub without_git: bool,
     /// Why the last Upgrade was refused.
     pub error: Option<String>,
 }

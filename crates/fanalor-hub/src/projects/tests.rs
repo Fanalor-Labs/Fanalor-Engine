@@ -26,7 +26,12 @@ fn a_list_of_2_survives_a_save_and_a_load_most_recent_first() {
     assert_eq!(names, ["Beta", "Alpha"]);
     assert_eq!(read.projects()[0].last_opened, Some(1_000));
     assert_eq!(read.projects()[1].last_opened, None);
-    assert!(!dir.join("projects.ron.partial").exists());
+    let left: Vec<_> = std::fs::read_dir(dir.path())
+        .expect("read")
+        .flatten()
+        .filter(|e| e.file_name().to_string_lossy().contains("partial"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
 }
 
 #[test]
@@ -78,30 +83,103 @@ fn count_files(folder: &Path) -> usize {
 }
 
 #[test]
-fn a_malformed_list_is_kept_aside_and_a_newer_one_untouched() {
+fn a_malformed_list_is_kept_aside_twice_and_a_newer_one_untouched() {
     let dir = Scratch::new("hub-list-bad");
     let file = dir.join("projects.ron");
-    std::fs::write(&file, "not ron at all [").expect("write");
-    match ProjectList::load(&file) {
-        Err(ListError::Malformed { kept, .. }) => {
-            assert_eq!(
-                std::fs::read_to_string(kept).expect("kept"),
-                "not ron at all ["
-            );
+    let mut kept_files = Vec::new();
+    for text in ["not ron at all [", "(version: 1, projects: 7)"] {
+        std::fs::write(&file, text).expect("write");
+        match ProjectList::load(&file) {
+            Err(ListError::Malformed { kept, .. }) => {
+                assert_eq!(std::fs::read_to_string(&kept).expect("kept"), text);
+                kept_files.push(kept);
+            }
+            other => panic!("expected malformed, got {other:?}"),
         }
-        other => panic!("expected malformed, got {other:?}"),
+        assert!(!file.exists());
     }
-    assert!(!file.exists());
+    assert_ne!(
+        kept_files[0], kept_files[1],
+        "the second kept beside the first"
+    );
 
-    std::fs::write(&file, "(version: 2, projects: [])").expect("write");
+    // A newer list in a shape this Hub cannot parse: refused by its
+    // version alone, and not moved.
+    let newer = "(version: 2, projects: {\"a\": (path: \"/a\")}, groups: [])";
+    std::fs::write(&file, newer).expect("write");
     assert!(matches!(
         ProjectList::load(&file),
         Err(ListError::Newer { version: 2, .. })
     ));
+    assert_eq!(std::fs::read_to_string(&file).expect("left"), newer);
+}
+
+#[test]
+fn a_read_only_list_saves_0_bytes_and_says_why() {
+    let dir = Scratch::new("hub-list-read-only");
+    let file = dir.join("projects.ron");
+    std::fs::write(&file, "(version: 9)").expect("write");
+    let mut list = ProjectList::read_only(&file, "a newer Hub's list");
+    list.add(Project::new("A", dir.join("a")))
+        .expect("added in memory");
+    let refused = list.save().expect_err("never written");
+    assert!(
+        refused.to_string().contains("a newer Hub's list"),
+        "{refused}"
+    );
     assert_eq!(
         std::fs::read_to_string(&file).expect("left"),
-        "(version: 2, projects: [])"
+        "(version: 9)"
     );
+    assert_eq!(list.read_only_reason(), Some("a newer Hub's list"));
+}
+
+#[test]
+fn two_hubs_saving_1_list_keep_both_adds_and_the_later_open() {
+    let dir = Scratch::new("hub-list-merge");
+    let file = dir.join("projects.ron");
+    let mut first = ProjectList::empty(&file);
+    first
+        .add(Project::new("Shared", dir.join("shared")))
+        .expect("added");
+    first
+        .add(Project::new("Doomed", dir.join("doomed")))
+        .expect("added");
+    first.save().expect("saved");
+
+    let mut second = ProjectList::load(&file).expect("loads");
+    second
+        .add(Project::new("Second's", dir.join("b")))
+        .expect("added");
+    second.opened(&dir.join("shared"), 50);
+    second.save().expect("saved");
+
+    // The first Hub never saw those; its own changes go on top.
+    first
+        .add(Project::new("First's", dir.join("a")))
+        .expect("added");
+    first.remove(&dir.join("doomed"));
+    first.opened(&dir.join("shared"), 10);
+    first.save().expect("saved");
+
+    let read = ProjectList::load(&file).expect("loads");
+    let mut names: Vec<&str> = read.projects().iter().map(|p| p.name.as_str()).collect();
+    names.sort_unstable();
+    assert_eq!(names, ["First's", "Second's", "Shared"]);
+    let shared = read.get(&dir.join("shared")).expect("kept");
+    assert_eq!(shared.last_opened, Some(50), "the later open of the two");
+    assert_eq!(first.projects().len(), 3, "the first Hub holds the merge");
+
+    // A project the other Hub removed is not put back by one that kept it.
+    let mut third = ProjectList::load(&file).expect("loads");
+    first.remove(&dir.join("b"));
+    first.save().expect("saved");
+    third.opened(&dir.join("a"), 70);
+    third.save().expect("saved");
+    assert!(ProjectList::load(&file)
+        .expect("loads")
+        .get(&dir.join("b"))
+        .is_none());
 }
 
 #[test]
