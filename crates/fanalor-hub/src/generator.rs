@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use fanalor_build::new_game::standalone::{self, Engine};
 use fanalor_build::new_game::Names;
 
-use crate::engine::{self, EngineSource};
+use crate::engine::EngineSource;
 
 /// Which defaults a new project starts from, as `new-game` and `--3d`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -96,10 +96,11 @@ fn template_dimension(dimension: Dimension) -> fanalor_build::new_game::Dimensio
 }
 
 /// Makes `request`'s project with `generator`, refusing a folder that
-/// exists; `made` is told the folder as soon as it is written, then the
-/// project is pinned to the requested tag when the template pinned another
-/// (a Hub making a project for a version other than its own). A project
-/// that fails to be pinned is made all the same, and listed.
+/// exists; `made` is told the folder once it is written. The template
+/// writes the requested tag or path itself, so nothing is rewritten after.
+/// A project the generator fails part-way through is removed — the folder
+/// did not exist before, so all of it is the generator's — and a retry
+/// with the same name is not refused for a half-written folder.
 pub fn create(
     generator: &dyn Generator,
     request: &NewProject,
@@ -110,29 +111,72 @@ pub fn create(
         return Err(format!("{} is there already", folder.display()));
     }
     generator.check_name(&request.name, request.dimension)?;
-    let written = generator.generate(request)?;
-    made(&written);
-    if let EngineSource::Git { tag, .. } = &request.engine {
-        pin(&written, tag).map_err(|e| {
-            format!(
-                "{} was made, but not pinned to {tag}: {e}",
-                written.display()
-            )
-        })?;
+    match generator.generate(request) {
+        Ok(written) => {
+            made(&written);
+            Ok(written)
+        }
+        Err(e) => Err(remove_half_written(&folder, e)),
     }
-    Ok(written)
 }
 
-/// Rewrites the project at `folder` to engine `tag` when it is at another.
-fn pin(folder: &Path, tag: &str) -> Result<(), String> {
-    let manifest = engine::manifest_path(folder);
-    let text = std::fs::read_to_string(&manifest)
-        .map_err(|e| format!("cannot read {}: {e}", manifest.display()))?;
-    let source = engine::read_manifest(&text, folder).map_err(|e| e.to_string())?;
-    if source.tag() == Some(tag) {
-        return Ok(());
+/// `error`, after `folder` — written part-way by a failed generator — is
+/// removed; the error names the folder when it cannot be.
+fn remove_half_written(folder: &Path, error: String) -> String {
+    if !folder.exists() {
+        return error;
     }
-    let moved = engine::retag(&text, tag).map_err(|e| e.to_string())?;
-    std::fs::write(&manifest, moved)
-        .map_err(|e| format!("cannot write {}: {e}", manifest.display()))
+    match std::fs::remove_dir_all(folder) {
+        Ok(()) => {
+            log::info!("removed the half-written {}", folder.display());
+            error
+        }
+        Err(e) => format!(
+            "{error} (and {} is left half-written: {e}; remove it before trying again)",
+            folder.display()
+        ),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use fanalor_testkit::Scratch;
+
+    use super::*;
+
+    /// Writes one file, then fails, as a template failing part-way does.
+    struct FailsPartWay;
+
+    impl Generator for FailsPartWay {
+        fn check_name(&self, _: &str, _: Dimension) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn generate(&self, request: &NewProject) -> Result<PathBuf, String> {
+            std::fs::create_dir_all(request.folder()).expect("folder");
+            std::fs::write(request.folder().join("Cargo.toml"), "[workspace]\n").expect("write");
+            Err("the template stopped".to_owned())
+        }
+    }
+
+    #[test]
+    fn a_project_failed_part_way_is_removed_so_the_same_name_can_be_retried() {
+        let dir = Scratch::new("hub-generator-half-written");
+        let request = NewProject {
+            name: "my-game".to_owned(),
+            dimension: Dimension::D2,
+            parent: dir.path().to_owned(),
+            engine: EngineSource::Path(dir.path().join("engine")),
+        };
+        let mut told = false;
+        let error = create(&FailsPartWay, &request, |_| told = true).expect_err("fails");
+        assert_eq!(error, "the template stopped");
+        assert!(!told, "a failed project is not announced");
+        assert!(
+            !request.folder().exists(),
+            "the half-written folder is gone"
+        );
+        let again = create(&FailsPartWay, &request, |_| {}).expect_err("fails again");
+        assert_eq!(again, "the template stopped", "not refused as being there");
+    }
 }
