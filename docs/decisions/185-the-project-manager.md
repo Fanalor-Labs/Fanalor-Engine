@@ -84,28 +84,46 @@ refuses uncommitted tracked changes under the project's folder
 upgrade. A project in no repository is upgraded only after the user
 confirms it, and first copies `Cargo.toml`, `Cargo.lock` and, just
 before migrating, every file `cargo xtask migrate --check` names into
-`.fanalor/upgrade-backups/<UTC date>-from-<tag>/`. Then the lock, the
+`.fanalor/upgrade-backups/<UTC date>-from-<tag>/`. In a repository, a
+`Cargo.lock` git does not track (untracked or ignored: `git ls-files
+--error-unmatch`) is copied into that folder first, since `git
+checkout` cannot bring it back. Then the lock, the
 project's `cargo xtask migrate`, and the build. A failure says how
 to go back from the step it reached: nothing changed; the manifests
-(`git checkout -- Cargo.toml Cargo.lock`, or the backup's two files); or
-everything (`git checkout -- .`, or every file of the backup).
+(`git checkout --` the tracked ones of `Cargo.toml` and `Cargo.lock`,
+plus the backup's path for an untracked lock; or the backup's two
+files); or everything (`git checkout -- .`, or every file of the
+backup). Test:
+`a_lock_git_does_not_track_is_backed_up_and_a_tracked_one_is_not`.
 
 **The lock follows 184's decision: never `cargo update`**, which would
 move every third-party crate past what the release was tested with.
-After the retag, `standalone::reseed_lock` merges the engine's lock for
-the new tag into the project's (its own additions kept). This Hub
-carries one lock, its own release's, so `reseed_lock` refuses every
-other tag. For those the Hub keeps the project's lock, says so in the
-job's output and the log, and builds: cargo re-locks only what the moved
-pin forces — the engine's git crates (184's reviewer counted the 19) and
-any crate the new engine needs newer than the lock has. Refusing would
-have been the other choice, but an upgrade to a release other than the
-Hub's own is the ordinary case (a Hub older than the release, or a
-project kept a version behind), and the result is the same lock a user
-moving the tag by hand gets, which 184's guide tells them to do. Tests:
-`the_hubs_own_tag_takes_the_engines_lock_and_keeps_the_projects_2_packages`,
-`another_tag_leaves_the_lock_byte_for_byte_and_says_why`, and the
-measured upgrade below.
+After the retag, the engine's lock of the new tag is merged into the
+project's, its own additions kept. For the Hub's own release that is the
+lock fanalor-build carries (`standalone::reseed_lock`). For another tag
+the Hub reads the engine's `Cargo.lock` at that tag — `git init --bare`
+in a scratch folder under its cache, `git fetch --depth 1 <url> tag
+<tag>` (no prompt, stopped after 120 s), `git show
+refs/tags/<tag>:Cargo.lock`, the scratch removed whatever happened — and
+merges it with `standalone::reseed_lock_from`, the same merge with the
+lock passed in. One commit's objects, not the history: the fetch costs
+what the engine's tree does once, the same tree cargo fetches for the
+build. When that read fails (offline, a repository whose tag has no
+lock), the Hub keeps the project's lock, says so in the job's output and
+the log with what it risks, and builds: cargo re-locks only what the
+moved pin forces — the engine's git crates (184's reviewer counted the
+19) and any crate the new engine needs newer than the lock has; a crate
+new in the target release resolves to the newest version its
+requirement allows, not the one the release was tested with. Refusing
+would have been the other choice, but the read fails mostly offline,
+where the user moving the tag by hand gets the same lock, which 184's
+guide tells them to do. Either way the third-party versions the
+project's root `[workspace.dependencies]` names are never moved (Not
+yet). Tests:
+`the_hubs_own_tag_takes_the_lock_it_carries_and_keeps_the_projects_2_packages`,
+`another_tag_takes_its_lock_from_the_engines_repository`,
+`a_tag_whose_lock_cannot_be_read_leaves_it_byte_for_byte_and_says_what_that_risks`,
+and the measured upgrade below.
 
 The versions offered are `git ls-remote --tags` of the engine's
 repository (the Hub's `CARGO_PKG_REPOSITORY`): `vX.Y.Z[-pre]` tags,
@@ -127,16 +145,27 @@ set, so a different set could build the engine with other features and
 the stamp would refuse the first reloaded game, or the reload would
 compile the engine again. The Hub reads the set from `cargo metadata`
 as the editor does; the launched editor is added when it does not take
-`fanalor-editor` (only the tests' toy editor). The editor's reload builds
+`fanalor-editor` (only the tests' toy editor), and the job then logs and
+says that its hot reload will build a different set. The editor's reload builds
 into the target folder its executable is in (`--target-dir`) and the
 build folder it inherits (`CARGO_BUILD_BUILD_DIR`, from the launch):
 the Hub's two. The end-to-end test proves the agreement on 184's real
-template: a game edit hot-reloads, the editor logs the Hub's set, and no
-engine crate's files in the build folder change. With the Hub building
-every member instead (`<game>-xtask` and `<game>-mcp` too), the same test
-fails as the finding said it would: the editor's reload compiled the
-engine again (594 s instead of 5.7 s) and its stamp refused the game it
-made ("its engine types differ from this editor's"). Progress is *done of
+template, on a git tag of a `file://` repository holding this
+checkout's `HEAD` — so the shared `build/<tag>/`, its `owners.ron`, the
+inherited `CARGO_BUILD_BUILD_DIR` and `--target-dir` from the editor's
+executable are all in play: the editor starts with no repair of the game
+the Hub built (no "building the game with this editor" or "rebuilding"
+line in its log), a game edit hot-reloads, the editor's rebuild line
+written after the edit names the Hub's set, no engine crate's files in
+`build/<tag>/` change and the project's `target/` holds none. With the
+Hub building every member instead (`<game>-xtask` and `<game>-mcp` too),
+the same test fails as the finding said it would: the editor took the
+game the Hub built at startup (built with it, in one set), but its
+reload compiled the engine again (541 s instead of 4.2 s) and its stamp
+refused the game it made ("its engine types differ from this
+editor's"); on the path engine before, the same mutation took 594 s and
+failed the same way.
+Progress is *done of
 total*: the total is the closure of the set over normal and build
 dependencies in `cargo metadata
 --filter-platform <host>` (dev-dependencies are not built), the done
@@ -314,17 +343,26 @@ The release workflow passes `actionlint`.
 
 End to end on 184's template (`tests/end_to_end.rs`, ignored by
 default; CI's `standalone` job runs it under Xvfb on lavapipe):
-`a_3d_project_on_a_path_engine_is_made_built_opened_and_hot_reloaded`
-makes a 3D project on this checkout by path through the Hub's
-`EngineTemplate`, builds it as a task showing its progress, opens it
-with `--bridge`, waits for the game loaded, saves a change to the game,
-and waits for the editor's hot reload to swap it in, with the editor's
-`--package` set the Hub's and every engine crate's files unchanged;
-then an upgrade of the path engine is refused.
+`a_3d_project_on_a_git_tag_is_made_built_opened_and_hot_reloaded_in_its_shared_build`
+copies this checkout's `HEAD` into a `file://` repository tagged with
+this release's tag, makes a 3D project on that tag through the Hub's
+`EngineTemplate`, builds it as a task showing its progress into
+`build/<tag>/` (its `owners.ron` there, no engine crate in the
+project's `target/`), opens it with `--bridge`, waits for the game
+loaded with no startup repair in the editor's log, saves a change to
+the game, and waits for the editor's hot reload to swap it in, with the
+`--package` set the editor logged after the change the Hub's, every
+engine crate's files in `build/<tag>/` unchanged and none in
+`target/`. That a path engine's project is refused an upgrade before any
+job is `hub_flow`'s
+`a_project_on_a_path_engine_is_refused_an_upgrade_before_any_job`.
 `two_projects_on_a_git_engine_share_its_build_and_1_upgrades_between_2_local_tags`
-clones this checkout to a `file://` engine with two local tags and
-times the builds below, ending with an upgrade between the tags (the
-lock kept, said, and the build passing). Also
+makes the same repository with a second tag, the next patch (`v0.5.3`
+and `v0.5.4`), and times the builds below: the second project compiles
+no engine crate (their files in `build/<tag>/` unchanged), and the
+upgrade between the tags reads the second's lock from the repository
+and builds. It prints `CARGO_INCREMENTAL`, `CARGO_PROFILE_DEV_DEBUG` and
+`RUSTFLAGS` beside the numbers, which the Hub's cargo inherits. Also
 `a_184_project_builds_its_game_and_1_editor_as_its_hot_reload_does_not_its_mcp_or_xtask`.
 The release workflow's dry run waits for this branch on GitHub.
 
@@ -345,7 +383,15 @@ template, timed from the Hub's action to its build's end.
 | Opening again with nothing changed | 0.70 s (0.60 s on the path engine) |
 | After a game-only edit | 4.4 s |
 | The editor's hot reload, from the saved edit to the game swapped in | 5.7 s |
-| An upgrade between two local tags (the lock kept, `migrate`'s xtask and the engine compiled in the new version's folder) | 683 s |
+| An upgrade between two local tags (to `v0.5.3-trial.1`, the lock kept; `migrate`'s xtask and the engine compiled in the new version's folder) | 683 s |
+
+These numbers are from the measuring test's run before this stage's
+review: it then upgraded to `v0.5.3-trial.1` and kept the lock (the Hub
+now reads the tag's lock), and asserted nothing of the engine's units;
+the path-engine rows are the end-to-end test's from when it made its
+project on a path engine. They stand: the two tags' locks are the same
+file, so reading it changes nothing compiled, and the new assertions
+only read the build folder. The tests were not run again for them.
 
 The engine dominates: once a version's folder holds it, every other
 project on it builds in seconds. An upgrade costs a clean build, since a
@@ -372,6 +418,9 @@ new tag is a new folder, plus compiling the project's xtask for
 - The spec's "-p <editor> -p <game>" is the set only for 184's template;
   the Hub builds whatever set the editor's hot reload would, read the
   same way.
+- The numbers were measured in the development container only, not on a
+  CI runner, and the measured upgrade went to `v0.5.3-trial.1`, a
+  pre-release, not to a next release; the test now tags `v0.5.4`.
 
 ## Not yet
 
@@ -381,9 +430,15 @@ new tag is a new folder, plus compiling the project's xtask for
 - A New project on a version other than the Hub's own is written from
   the Hub's template, pinned to that version, with no `Cargo.lock`;
   a template that changed between the two versions is not fetched.
-- An upgrade to a version other than the Hub's own keeps the project's
-  lock (above): third-party crates stay where the project had them
-  unless the new engine needs newer, not where that release was tested.
+- An upgrade whose target tag's lock cannot be read keeps the project's
+  lock (above): a crate new in the target release resolves to the
+  newest version its requirement allows, not the one the release was
+  tested with.
+- An upgrade never moves the third-party versions the project's root
+  `[workspace.dependencies]` names: a release that moves one of them a
+  major version (`egui`, say) leaves the project's pin on the old one,
+  and cargo builds both versions — the game's and the engine's types of
+  it differ.
 - The editor's own hot reload builds into the shared folder without
   `owners.ron`, so its build is foreign even to its own project: the
   next Hub build of that project cleans and recompiles its own crates

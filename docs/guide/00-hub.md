@@ -96,7 +96,10 @@ change takes seconds. A project on a `path` engine builds alone, in its
 own `target/`. The Hub notes which project each crate there was built
 for; a crate another project's build — or its editor's hot reload —
 left there is compiled again rather than used, so two projects whose
-crates share a name never get each other's code.
+crates share a name never get each other's code. An editor started by
+hand, not from the Hub, does not know that folder: its hot reload
+builds into the project's own `target/` and compiles the engine there
+once.
 
 **Add existing…** lists a project that is on disk already, made on
 another machine or cloned. A folder that is not a standalone project is
@@ -116,21 +119,30 @@ project's editor to be closed and its build to end. It:
    is upgraded only once you confirm it, and its `Cargo.toml`,
    `Cargo.lock` and every file the migration changes are copied first
    into `.fanalor/upgrade-backups/<date>-from-<version>/` in the project;
+   in a repository whose git does not track the project's `Cargo.lock`
+   (untracked or ignored), that one file is copied there first;
 2. changes every `fanalor-*` tag in the project's `Cargo.toml`, leaving
    the rest of the file as it was, comments included;
-3. takes the engine's `Cargo.lock` for the new version when it is the
-   Hub's own (keeping the crates the project added itself); for another
-   version it keeps the project's lock and says so, and the build
-   re-locks only the engine's crates — never `cargo update`, which would
-   move every crate past what the release was tested with;
+3. takes the engine's `Cargo.lock` of the new version, keeping the
+   crates the project added itself: the one the Hub carries when the
+   version is the Hub's own, otherwise the one at that version's tag in
+   the engine's repository (one shallow fetch). When that cannot be read
+   — offline, say — it keeps the project's lock and says what that
+   risks: crates new in that release take the newest versions allowed,
+   not the ones it was tested with. Never `cargo update`, which would
+   move every crate past what the release was tested with. The
+   third-party versions the project's own `Cargo.toml` names are never
+   changed: when a release moves one of them a major version, change
+   yours to match, or both versions are built;
 4. runs the project's `cargo xtask migrate`, which brings its scenes and
    prefabs to the new format;
 5. builds the editor on the new version.
 
 When a step fails the panel shows the failure and how to go back from
 the step it reached: `git checkout -- Cargo.toml Cargo.lock` after the
-tag moved, `git checkout -- .` after the migration — or, with no git,
-copying the backup's files back. A project on a `path` engine has no tag
+tag moved (only `Cargo.toml` when git does not track the lock, which is
+copied back from the backup), `git checkout -- .` after the migration —
+or, with no git, copying the backup's files back. A project on a `path` engine has no tag
 to move; edit the path instead.
 
 ## Checked
