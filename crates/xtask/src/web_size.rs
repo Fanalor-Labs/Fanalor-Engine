@@ -28,14 +28,17 @@ pub fn run(mut args: impl Iterator<Item = String>) -> Result<(), String> {
                 ))
             }
             other if other.starts_with("--") => {
-                return Err(format!("unknown option `{other}`\n\n{}", crate::USAGE))
+                return Err(format!("unknown option `{other}`\n\n{}", crate::usage()))
             }
             other if wasm.is_none() => wasm = Some(PathBuf::from(other)),
             other => return Err(format!("one wasm file only, not `{other}` too")),
         }
     }
-    let budget = budget.ok_or(format!("web-size needs --budget FILE\n\n{}", crate::USAGE))?;
-    let wasm = wasm.ok_or(format!("web-size needs a wasm file\n\n{}", crate::USAGE))?;
+    let budget = budget.ok_or(format!(
+        "web-size needs --budget FILE\n\n{}",
+        crate::usage()
+    ))?;
+    let wasm = wasm.ok_or(format!("web-size needs a wasm file\n\n{}", crate::usage()))?;
     println!("{}", check(&wasm, &budget)?);
     Ok(())
 }

@@ -10,7 +10,8 @@ From a clean machine to a game in a browser. Read in order the first time; each 
    editing many at once, search, prefabs and variants, atlases, tilemaps,
    cameras that follow, frame a group, shake and turn.
 3. [A first game](03-first-game.md) — a game crate: components, turns, hot
-   reload; a 3D game from `--3d`; coming from 0.4 (the renames,
+   reload; a 3D game from `--3d`; a game in a repository of its own and
+   upgrading its engine; coming from 0.4 (the renames,
    `cargo xtask migrate`).
 4. [Physics](04-physics.md) — bodies, colliders, contacts, characters that push
    and climb, tile shapes, joints that spring and break, paths around walls;

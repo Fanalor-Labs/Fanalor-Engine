@@ -77,7 +77,7 @@ impl FanalorMcp {
 #[tool_router(router = project_router, vis = "pub(super)")]
 impl FanalorMcp {
     #[tool(
-        description = "Build the workspace, or one package, with cargo. Answers success, time taken and the end of the output."
+        description = "Build one package with cargo, or with none named the workspace — in a game's own repository the game and its editor, which the editor's stamp needs built together. Answers success, time taken and the end of the output."
     )]
     async fn project_build(
         &self,

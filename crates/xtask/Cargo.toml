@@ -8,24 +8,15 @@ repository.workspace = true
 publish = false
 
 [dependencies]
-# For the build manifest, which the player reads too: one parser, not two.
-fanalor-player.workspace = true
-# The asset pack's format, which the web player reads back.
-fanalor-assets.workspace = true
-# `migrate`: scenes and clips read and written by the engine's own code.
-fanalor-scene.workspace = true
-fanalor-ecs.workspace = true
+# The tasks a game needs wherever it lives (dist, migrate, pack-atlas) and
+# `new-game`'s template: a library a game repository's xtask calls too.
+fanalor-build.workspace = true
 serde.workspace = true
 ron.workspace = true
 # `web-size`: the wasm gzipped, as a host sends it.
 flate2.workspace = true
-# `new-game`: the names the workspace uses, from `cargo metadata`.
-serde_json.workspace = true
-# `new-game`: dependency names from the template's manifest and Cargo.lock.
+# The conventions and release checks read manifests and Cargo.lock.
 toml_edit.workspace = true
 
 [dev-dependencies]
 fanalor-testkit.workspace = true
-# The new-game tests read a 3D game's input map and render settings as the
-# engine does.
-fanalor-core.workspace = true

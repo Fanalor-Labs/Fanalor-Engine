@@ -7,7 +7,7 @@
 //! made during a build queues one more, so the last edit is always the one
 //! built.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use fanalor_core::game::builder::{summary, BuildOutcome, GameBuild};
 use fanalor_core::game::watch::SourceWatcher;
@@ -15,6 +15,7 @@ use fanalor_core::UiFrame;
 
 use super::project::NamedGame;
 use super::source::{locate, GameSource};
+use super::target::built_library;
 use crate::editor::Editor;
 
 /// How many compiler errors the Game menu shows.
@@ -68,6 +69,11 @@ impl Reload {
         self.build.is_some()
     }
 
+    /// Whether a build runs or is asked for: the game may yet change.
+    pub(crate) fn pending(&self) -> bool {
+        self.build.is_some() || self.queued
+    }
+
     /// The last build's errors, while it is the last.
     pub(crate) fn failure(&self) -> Option<&str> {
         self.failure.as_deref()
@@ -100,14 +106,28 @@ impl Reload {
 
     /// The library a finished build produced, once the build is over and
     /// it built; `None` while it runs, or when it failed — said in
-    /// [`failure`](Self::failure).
+    /// [`failure`](Self::failure). A build that made its library anywhere
+    /// but beside this editor, where it is loaded from, failed too: loading
+    /// would bring back the old one.
     fn finished(&mut self) -> Option<PathBuf> {
-        let outcome = self.build.as_mut()?.poll()?;
+        let build = self.build.as_mut()?;
+        let outcome = build.poll()?;
+        let messages = build.stdout();
         self.build = None;
         match outcome {
             BuildOutcome::Built => {
-                self.failure = None;
-                self.source.as_ref().map(|(named, _)| named.library.clone())
+                let (named, _) = self.source.as_ref()?;
+                match checked(&messages, named) {
+                    Ok(library) => {
+                        self.failure = None;
+                        Some(library)
+                    }
+                    Err(problem) => {
+                        log::error!("{problem}; the old code keeps running");
+                        self.failure = Some(problem);
+                        None
+                    }
+                }
             }
             BuildOutcome::Failed(output) => {
                 let errors = summary(&output, SHOWN_ERRORS);
@@ -117,6 +137,31 @@ impl Reload {
             }
         }
     }
+}
+
+/// The library cargo's `messages` say it made for `named`, if it is the
+/// one beside this editor that `named` loads.
+fn checked(messages: &str, named: &NamedGame) -> Result<PathBuf, String> {
+    let file = named
+        .library
+        .file_name()
+        .ok_or_else(|| format!("{} names no file", named.library.display()))?;
+    let built = built_library(messages, &named.package, file).ok_or_else(|| {
+        format!(
+            "the build of {} named no library {}",
+            named.package,
+            file.to_string_lossy()
+        )
+    })?;
+    let same = |path: &Path| std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    if same(&built) != same(&named.library) {
+        return Err(format!(
+            "the build wrote {}, not {} beside this editor, which it loads",
+            built.display(),
+            named.library.display()
+        ));
+    }
+    Ok(named.library.clone())
 }
 
 /// Once a frame: notices changed sources, starts the build they ask for,
@@ -131,4 +176,39 @@ pub(crate) fn poll(editor: &mut Editor, frame: &mut UiFrame<'_>) {
         super::open_and_install(editor, frame, &library);
     }
     editor.game.reload.start_queued();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(library: &str) -> NamedGame {
+        NamedGame {
+            package: "my-game".to_owned(),
+            project: PathBuf::from("/g/game"),
+            library: PathBuf::from(library),
+        }
+    }
+
+    #[test]
+    fn a_library_built_anywhere_but_beside_the_editor_is_refused() {
+        let message = |path: &str| {
+            format!(
+                r#"{{"reason":"compiler-artifact","target":{{"name":"my_game"}},"filenames":["{path}"]}}"#
+            )
+        };
+        let beside = "/t/debug/libmy_game.so";
+        assert_eq!(
+            checked(&message(beside), &named(beside)),
+            Ok(PathBuf::from(beside))
+        );
+        let refused = checked(&message("/g/target/debug/libmy_game.so"), &named(beside))
+            .expect_err("built elsewhere");
+        assert!(
+            refused.contains("/g/target/debug/libmy_game.so"),
+            "{refused}"
+        );
+        assert!(refused.contains(beside), "{refused}");
+        assert!(checked("", &named(beside)).is_err(), "no library named");
+    }
 }

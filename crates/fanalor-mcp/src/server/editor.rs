@@ -31,7 +31,7 @@ impl FanalorMcp {
 #[tool_router(router = editor_router, vis = "pub(super)")]
 impl FanalorMcp {
     #[tool(
-        description = "Ask the running editor (started with `fanalor-editor --bridge`) what it has open: the scene path, play state, selection, entity count, and what undo and redo would do."
+        description = "Ask the running editor (started with `--bridge`: `fanalor-editor`, or `<game>-editor` in a game's own repository) what it has open: the scene path, play state, selection, entity count, and what undo and redo would do."
     )]
     async fn editor_status(&self) -> Result<CallToolResult, ErrorData> {
         answer(self.bridge(Command::Status).await)

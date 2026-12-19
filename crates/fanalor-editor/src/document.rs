@@ -5,6 +5,11 @@ use fanalor_assets::AssetPath;
 
 use crate::undo::History;
 
+/// The editor's name and the engine's version, as the window title ends:
+/// a screenshot says which engine a game was made with — in a game's own
+/// repository, the tag its root `Cargo.toml` pins.
+pub(crate) const EDITOR: &str = concat!("Fanalor Editor ", env!("CARGO_PKG_VERSION"));
+
 /// What the window title, Save and the "save changes?" prompt know about
 /// the open scene.
 ///
@@ -54,7 +59,7 @@ impl SceneDocument {
     /// windows reads by what is in them.
     pub(crate) fn title(&self, history: &History) -> String {
         let star = if self.is_dirty(history) { "*" } else { "" };
-        format!("{}{star} — Fanalor Editor", self.name())
+        format!("{}{star} — {EDITOR}", self.name())
     }
 }
 
@@ -66,7 +71,11 @@ mod tests {
     fn an_untitled_scene_is_clean_until_edited_and_named_after_its_file_once_saved() {
         let history = History::default();
         let mut document = SceneDocument::default();
-        assert_eq!(document.title(&history), "Untitled — Fanalor Editor");
+        assert_eq!(
+            document.title(&history),
+            format!("Untitled — Fanalor Editor {}", env!("CARGO_PKG_VERSION"))
+        );
+        assert!(EDITOR.ends_with(env!("CARGO_PKG_VERSION")), "{EDITOR}");
         assert!(!document.is_dirty(&history));
 
         let path = AssetPath::new("scenes/level.ron").expect("a path");

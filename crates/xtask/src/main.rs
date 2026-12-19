@@ -8,42 +8,21 @@
 mod bench;
 mod changelog;
 mod conventions;
-mod dist;
-mod files;
 mod guide;
-mod migrate;
-mod new_game;
-mod pack;
-mod pack_atlas;
-mod packaging;
-mod profile;
 mod release_check;
-mod server;
 mod version;
-mod web;
 mod web_size;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use fanalor_player::{MANIFEST_FILE, PACK_FILE};
+use fanalor_build::cli::Workspace;
+use fanalor_build::new_game::{self, standalone};
 
-const USAGE: &str = "\
-Usage: cargo xtask <TASK>
-
-Tasks:
-  dist [--web] [--manifest FILE] [--out DIR]
-        Build the player with the `dist` profile (release, fat LTO, one
-        codegen unit) and package it with its assets and manifest into
-        DIR/<name> (default: build.ron, dist/). With --web,
-        build it for the browser into DIR/<name>-web: the page, the wasm
-        and the pack, for any static server. A game whose manifest names
-        its server (`game: (package: …, server: BIN)`) ships it too, either
-        way, natively into DIR/<name>-server with its assets
-  pack [--manifest FILE] [--out FILE]
-        Write the manifest and its assets as the one file a web build
-        fetches (default: build.ron, dist/<name>-web/game.pak)
-  new-game NAME [--title TITLE] [--3d]
+/// The engine repository's own tasks' lines of the usage, after the game
+/// tasks' ([`fanalor_build::cli::USAGE`]).
+const ENGINE_TASKS: &str = "\
+  new-game NAME [--title TITLE] [--3d] [--standalone DIR [--engine-path ENGINE]]
         Make games/NAME: a game crate the editor loads and plays, with its
         build.ron, a first scene and a test that loads it as the editor
         does. With --3d, the first scene is 3D: a character walked where a
@@ -53,24 +32,11 @@ Tasks:
         the workspace uses — a package, a library, a binary, a package in
         Cargo.lock, a dependency the template gives every game — and one
         cargo forbids a binary (deps, build, …) or Windows a folder (con,
-        nul, …)
-  pack-atlas FOLDER [--out FILE.atlas.ron] [--padding N] [--extrude N]
-             [--trim] [--max-size N] [--root DIR]
-        Pack every PNG under FOLDER into one sheet and the .atlas.ron
-        that cuts it (default: FOLDER.atlas.ron and FOLDER.png beside
-        it). Regions are named after the files and keep their index on
-        a re-pack. Padding defaults to 2, extrusion to 1, the largest
-        sheet to 4096; --trim cuts transparent borders off. --root is
-        the asset root the texture hint is written against (default:
-        assets/)
-  migrate [FOLDER]... [--check]
-        Rewrite every scene, prefab and clip under each FOLDER (default:
-        the asset root of each build.ron in the workspace) as the engine
-        reads and writes it: the current format, renamed components under
-        their new names, as an editor save writes them (leading comments
-        kept, any other dropped). With --check, write nothing, list what is
-        out of date — an older version, or a file not as a save writes it —
-        and fail if anything is
+        nul, …). With --standalone, make DIR instead: a workspace of its
+        own for a game in a repository of its own — game/, the editor
+        built beside it, its xtask and MCP server, a README, CLAUDE.md and
+        CI — taking the engine by this release's git tag (v<version>), or
+        with --engine-path by the path of the engine's checkout ENGINE
   guide
         Run the user guide's checked commands (docs/guide), in order, as
         someone following it from a clean checkout would
@@ -141,22 +107,21 @@ Tasks:
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let result = match args.next().as_deref() {
-        Some("dist") => dist_command(args),
-        Some("pack") => pack_command(args),
         Some("new-game") => new_game_command(args),
-        Some("pack-atlas") => pack_atlas::run(args, &workspace_root()),
         Some("guide") => guide::run(&workspace_root()),
-        Some("migrate") => migrate::run(args, &workspace_root()),
         Some("bench") => bench::run(args, &workspace_root()),
         Some("web-size") => web_size::run(args),
         Some("changelog") => changelog::run(args, &workspace_root()),
         Some("conventions") => conventions::run(args, &workspace_root()),
         Some("release-check") => release_check::run(args, &workspace_root()),
         Some("-h" | "--help") | None => {
-            println!("{USAGE}");
+            println!("{}", usage());
             return ExitCode::SUCCESS;
         }
-        Some(other) => Err(format!("unknown task `{other}`\n\n{USAGE}")),
+        Some(other) => {
+            fanalor_build::cli::run(other, args, &Workspace::new(workspace_root()), &usage())
+                .unwrap_or_else(|| Err(format!("unknown task `{other}`\n\n{}", usage())))
+        }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -167,40 +132,51 @@ fn main() -> ExitCode {
     }
 }
 
-fn dist_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
-    let workspace = workspace_root();
-    let mut manifest = workspace.join(MANIFEST_FILE);
-    let mut out = workspace.join("dist");
-    let mut for_web = false;
-    while let Some(arg) = args.next() {
-        let mut value = || args.next().ok_or(format!("`{arg}` needs a value"));
-        match arg.as_str() {
-            "--manifest" => manifest = PathBuf::from(value()?),
-            "--out" => out = PathBuf::from(value()?),
-            "--web" => for_web = true,
-            other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
-        }
-    }
-    packaging::plan(&manifest, &out, for_web)?.run(&workspace)
-}
-
 fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
     let mut name = None;
     let mut title = None;
     let mut dimension = new_game::Dimension::D2;
+    let mut standalone = None;
+    let mut engine_path = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--title" => title = Some(args.next().ok_or("`--title` needs a value")?),
             "--3d" => dimension = new_game::Dimension::D3,
+            "--standalone" => {
+                standalone = Some(PathBuf::from(
+                    args.next().ok_or("`--standalone` needs a folder")?,
+                ))
+            }
+            "--engine-path" => {
+                engine_path = Some(PathBuf::from(
+                    args.next()
+                        .ok_or("`--engine-path` needs the engine's folder")?,
+                ))
+            }
             other if other.starts_with("--") => {
-                return Err(format!("unknown option `{other}`\n\n{USAGE}"))
+                return Err(format!("unknown option `{other}`\n\n{}", usage()))
             }
             other if name.is_none() => name = Some(other.to_owned()),
             other => return Err(format!("one name only, not `{other}` too")),
         }
     }
-    let name = name.ok_or(format!("new-game needs a name\n\n{USAGE}"))?;
+    let name = name.ok_or(format!("new-game needs a name\n\n{}", usage()))?;
     let names = new_game::Names::new(&name, title.as_deref())?;
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    if let Some(dir) = standalone {
+        // Not inside this repository, whichever engine it takes: under
+        // games/* it would be this workspace's member.
+        standalone::outside(&dir, &workspace_root())?;
+        // `create` makes the path absolute (never `\\?\`-prefixed, as
+        // `canonicalize` makes one on Windows), and formats what it writes.
+        let engine = engine_path.map_or_else(standalone::Engine::release, standalone::Engine::Path);
+        let dir = standalone::create(&dir, &names, dimension, &engine)?;
+        println!("{}", standalone::next_steps(&dir, &names));
+        return Ok(());
+    }
+    if engine_path.is_some() {
+        return Err("`--engine-path` is for a `--standalone` game: a game in this workspace takes the engine from it".into());
+    }
     let workspace = workspace_root();
     new_game::free_folder(&workspace, &names)?;
     // Read before anything is written: a name the workspace uses breaks it.
@@ -210,7 +186,6 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     }
     let dir = new_game::create(&workspace, &names, dimension, &taken)?;
     // Best effort: a template filled in with a long name may want rewrapping.
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let _ = std::process::Command::new(cargo)
         .args(["fmt", "--package", &names.package])
         .current_dir(&dir)
@@ -219,25 +194,12 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     Ok(())
 }
 
-fn pack_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
-    let workspace = workspace_root();
-    let mut manifest = workspace.join(MANIFEST_FILE);
-    let mut out = None;
-    while let Some(arg) = args.next() {
-        let mut value = || args.next().ok_or(format!("`{arg}` needs a value"));
-        match arg.as_str() {
-            "--manifest" => manifest = PathBuf::from(value()?),
-            "--out" => out = Some(PathBuf::from(value()?)),
-            other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
-        }
-    }
-    let dist = workspace.join("dist");
-    let plan = dist::plan(&manifest, &dist)?;
-    let out = out.unwrap_or_else(|| {
-        dist.join(format!("{}-web", plan.manifest.file_name()))
-            .join(PACK_FILE)
-    });
-    pack::run(&plan, &out)
+/// The whole usage: the game tasks, then the repository's own.
+fn usage() -> String {
+    format!(
+        "Usage: cargo xtask <TASK>\n\nTasks:\n{}\n{ENGINE_TASKS}",
+        fanalor_build::cli::USAGE
+    )
 }
 
 /// The workspace root: two levels above this crate's manifest. Not the

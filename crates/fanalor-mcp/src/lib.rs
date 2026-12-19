@@ -15,6 +15,7 @@
 
 #![warn(missing_docs)]
 
+pub mod cli;
 pub mod project;
 pub mod server;
 pub mod tools;

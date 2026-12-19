@@ -75,7 +75,8 @@ impl ServerHandler for FanalorMcp {
              names from a root (\"Player/Arm\"). Components are RON as scene files hold them; \
              components_list gives each one's template. Edits are saved to the scene file at \
              once, or not at all when they fail. The editor_* tools drive a running editor \
-             started with `fanalor-editor --bridge`, its edits undoable by the person there.",
+             started with `--bridge` (`fanalor-editor` in the engine's repository, \
+             `<game>-editor` in a game's own), its edits undoable by the person there.",
         )
     }
 }

@@ -13,6 +13,7 @@ repository = "https://github.com/Fanalor-Labs/Fanalor-Engine"
 [workspace.dependencies]
 fanalor-assets = { path = "crates/fanalor-assets" }
 fanalor-bridge = { path = "crates/fanalor-bridge" }
+fanalor-build = { path = "crates/fanalor-build" }
 fanalor-audio = { path = "crates/fanalor-audio" }
 fanalor-core = { path = "crates/fanalor-core" }
 fanalor-ecs = { path = "crates/fanalor-ecs" }
@@ -170,7 +171,7 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
 
-# What `cargo xtask dist` ships with (crates/xtask/src/profile.rs): release
+# What `cargo xtask dist` ships with (crates/fanalor-build/src/cli/profile.rs): release
 # with fat LTO and one codegen unit — the wasm 7 % smaller gzipped, the
 # native binary 16 % smaller, about 7 % faster, for a relink of minutes
 # instead of seconds. `--release` keeps the defaults for everyday builds

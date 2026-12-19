@@ -28,7 +28,7 @@ fn shipped() -> Vec<PathBuf> {
     let root = workspace();
     let mut maps = vec![
         root.join("assets/default.input.ron"),
-        root.join("crates/xtask/template/3d/default.input.ron.tpl"),
+        root.join("crates/fanalor-build/template/3d/default.input.ron.tpl"),
     ];
     let games = std::fs::read_dir(root.join("games")).expect("the games folder");
     for game in games {
@@ -132,7 +132,7 @@ fn the_stick_walks_up_and_down_too() {
     // (forward and back) and arena's (seen from above, stage 170b).
     for path in [
         "assets/default.input.ron",
-        "crates/xtask/template/3d/default.input.ron.tpl",
+        "crates/fanalor-build/template/3d/default.input.ron.tpl",
         "games/arena/assets/default.input.ron",
     ] {
         let map = read_map(path);
@@ -152,7 +152,7 @@ fn the_stick_walks_up_and_down_too() {
 
 #[test]
 fn the_3d_template_looks_by_a_drag_and_jumps_by_a_button_inside_it() {
-    let map = read_map("crates/xtask/template/3d/default.input.ron.tpl");
+    let map = read_map("crates/fanalor-build/template/3d/default.input.ron.tpl");
     let looks = |input: &Input| {
         (
             input.action_axis("look_left", "look_right"),

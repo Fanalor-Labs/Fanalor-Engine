@@ -30,6 +30,7 @@ use crate::selection::Selection;
 mod project;
 pub(crate) mod reload;
 mod source;
+mod target;
 
 use fanalor_core::game::swap::rebuild;
 
@@ -112,11 +113,24 @@ struct Wanted {
 
 /// Loads the game once, on the first frame, before a scene the command
 /// line asked for is read: its components must be named by then.
+///
+/// A library that will not load — built apart from this editor, so its
+/// stamp differs (a `cargo build --workspace`, whose tools turn on other
+/// engine features), or not built yet — is built with this editor once,
+/// as a change to its sources would be (d109), when its sources are
+/// known, and loaded when that is done: the editor does not stay without
+/// its game.
 pub(crate) fn load_at_start(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     if std::mem::replace(&mut editor.game.tried, true) {
         return;
     }
     load(editor, frame);
+    if editor.game.library.is_none() && editor.game.reload.can_build() {
+        if let Some(problem) = editor.game.problem() {
+            log::info!("{problem}: building the game with this editor, once, then loading it");
+            editor.game.reload.rebuild();
+        }
+    }
 }
 
 /// Loads the project's game, replacing one already loaded — mid-play too —

@@ -202,8 +202,9 @@ pub(crate) fn title(editor: &Editor) -> String {
                 ""
             };
             format!(
-                "{}{star} (prefab, from {from}) — Fanalor Editor",
-                editor.document.name()
+                "{}{star} (prefab, from {from}) — {}",
+                editor.document.name(),
+                crate::document::EDITOR
             )
         }
     }

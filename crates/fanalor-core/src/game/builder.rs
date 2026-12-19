@@ -26,7 +26,22 @@ pub struct GameBuild {
     /// What cargo writes to stderr, read by its own thread so a chatty build
     /// cannot fill the pipe and stall.
     output: Arc<Mutex<String>>,
-    reader: Option<JoinHandle<()>>,
+    /// What cargo writes to stdout, likewise: with `--message-format=json…`,
+    /// one message a line, the artifacts it built among them.
+    messages: Arc<Mutex<String>>,
+    readers: Vec<JoinHandle<()>>,
+}
+
+/// A thread reading all of `from` into `into`.
+fn drain(mut from: impl Read + Send + 'static, into: &Arc<Mutex<String>>) -> JoinHandle<()> {
+    let into = Arc::clone(into);
+    std::thread::spawn(move || {
+        let mut bytes = Vec::new();
+        let _ = from.read_to_end(&mut bytes);
+        if let Ok(mut text) = into.lock() {
+            text.push_str(&String::from_utf8_lossy(&bytes));
+        }
+    })
 }
 
 /// The cargo to run: the one running this process when there is one
@@ -43,25 +58,37 @@ impl GameBuild {
             .current_dir(dir)
             .env("CARGO_TERM_COLOR", "never")
             .stdin(Stdio::null())
-            .stdout(Stdio::null())
+            .stdout(Stdio::piped())
             .stderr(Stdio::piped())
             .spawn()?;
         let output = Arc::new(Mutex::new(String::new()));
-        let reader = child.stderr.take().map(|mut stderr| {
-            let output = Arc::clone(&output);
-            std::thread::spawn(move || {
-                let mut bytes = Vec::new();
-                let _ = stderr.read_to_end(&mut bytes);
-                if let Ok(mut text) = output.lock() {
-                    text.push_str(&String::from_utf8_lossy(&bytes));
-                }
-            })
-        });
+        let messages = Arc::new(Mutex::new(String::new()));
+        let mut readers = Vec::new();
+        if let Some(stderr) = child.stderr.take() {
+            readers.push(drain(stderr, &output));
+        }
+        if let Some(stdout) = child.stdout.take() {
+            readers.push(drain(stdout, &messages));
+        }
         Ok(Self {
             child,
             output,
-            reader,
+            messages,
+            readers,
         })
+    }
+
+    /// What cargo wrote to its standard output, whole once [`poll`]
+    /// answered: with `--message-format=json-render-diagnostics`, one JSON
+    /// message a line — each artifact it built or found fresh, with its
+    /// files — while the diagnostics stay on stderr for [`summary`].
+    ///
+    /// [`poll`]: Self::poll
+    pub fn stdout(&self) -> String {
+        self.messages
+            .lock()
+            .map(|text| text.clone())
+            .unwrap_or_default()
     }
 
     /// The outcome once the build is over; `None` while it runs. Never
@@ -76,7 +103,7 @@ impl GameBuild {
                 )))
             }
         };
-        if let Some(reader) = self.reader.take() {
+        for reader in self.readers.drain(..) {
             let _ = reader.join();
         }
         if status.success() {
@@ -156,6 +183,18 @@ mod tests {
         let build =
             GameBuild::start(Path::new("."), &["--version".to_owned()]).expect("cargo runs");
         assert_eq!(finish(build), BuildOutcome::Built);
+    }
+
+    #[test]
+    fn what_cargo_prints_is_kept_once_it_is_over() {
+        let mut build =
+            GameBuild::start(Path::new("."), &["--version".to_owned()]).expect("cargo runs");
+        let start = Instant::now();
+        while build.poll().is_none() {
+            assert!(start.elapsed() < Duration::from_secs(120), "never ended");
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(build.stdout().starts_with("cargo "), "{}", build.stdout());
     }
 
     #[test]
