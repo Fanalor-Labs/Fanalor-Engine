@@ -1,6 +1,7 @@
 //! The Hub's actions end to end on the toy engine: a project made, listed,
-//! built and opened; a folder that is no project refused; a project
-//! removed from the list and left on disk.
+//! built and opened; a folder that is no project refused; a project on
+//! a path engine refused an upgrade; a project removed from the list and
+//! left on disk.
 
 mod common;
 
@@ -168,9 +169,74 @@ fn a_folder_that_is_no_project_and_a_bad_name_are_refused_writing_0_files() {
     let refused = hub.create(request).expect_err("its folder is there");
     assert!(refused.contains("there already"), "{refused}");
 
+    let engine = root.join("engine");
+    let request = NewProject {
+        name: "inside".to_owned(),
+        dimension: Dimension::D2,
+        parent: engine.join("games"),
+        engine: EngineSource::Path(engine.clone()),
+    };
+    let refused = hub
+        .create(request)
+        .expect_err("a folder inside its path engine");
+    assert!(
+        refused.contains("inside the engine's repository"),
+        "{refused}"
+    );
+
     assert!(hub.rows().is_empty());
     assert_eq!(std::fs::read_dir(&empty).expect("folder").count(), 0);
-    assert!(!root.join("bad").exists());
+    assert!(!root.join("bad").exists() && !engine.exists());
+}
+
+#[test]
+fn a_project_on_a_path_engine_is_refused_an_upgrade_before_any_job() {
+    let root = scratch_root();
+    let folder = root.join("on-path");
+    toy_project(
+        &folder,
+        "file:///nowhere",
+        "on-path",
+        "on-path-editor",
+        "On Path",
+    );
+    let manifest = folder.join("Cargo.toml");
+    let text = std::fs::read_to_string(&manifest).expect("its manifest");
+    let engine = root.join("engine").join("crates").join("fanalor-core");
+    let line = format!(
+        "fanalor-core = {{ path = {:?} }}",
+        engine.display().to_string()
+    );
+    let moved = text
+        .lines()
+        .map(|l| {
+            if l.starts_with("fanalor-core") {
+                line.as_str()
+            } else {
+                l
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    std::fs::write(&manifest, &moved).expect("write");
+    let mut hub = hub(&root);
+    hub.add_existing(&folder).expect("a standalone project");
+    wait(
+        &mut hub,
+        Duration::from_secs(120),
+        "its failed prepare",
+        |hub| hub.task(&folder).is_none_or(|t| t.is_finished()),
+    );
+
+    let refused = hub
+        .upgrade(&folder, TAG, true)
+        .expect_err("a path engine has no tag to move");
+    assert!(refused.contains("its engine is a path"), "{refused}");
+    assert!(hub.task(&folder).is_none_or(|t| t.is_finished()), "no job");
+    assert_eq!(
+        std::fs::read_to_string(&manifest).expect("its manifest"),
+        moved
+    );
 }
 
 #[test]

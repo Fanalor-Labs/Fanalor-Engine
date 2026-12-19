@@ -4,6 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use fanalor_build::new_game::standalone;
+
 use super::queue::{Purpose, Task, Work};
 use super::Hub;
 use crate::build::{self, BuildFolders, BuildPlan};
@@ -76,7 +78,8 @@ impl Hub {
 
     /// Makes `request`'s project, lists it, and prepares its editor in the
     /// background. Refused before anything is written: no Rust, a folder
-    /// that exists, a name the template refuses.
+    /// that exists, a folder inside a path engine's repository, a name the
+    /// template refuses.
     pub fn create(&mut self, mut request: NewProject) -> Result<(), String> {
         self.writable()?;
         let cargo = self
@@ -90,6 +93,9 @@ impl Hub {
             request.engine = EngineSource::Path(absolute(engine)?);
         }
         let folder = request.folder();
+        if let EngineSource::Path(engine) = &request.engine {
+            standalone::outside(&folder, engine)?;
+        }
         if folder.exists() {
             return Err(format!("{} is there already", folder.display()));
         }
