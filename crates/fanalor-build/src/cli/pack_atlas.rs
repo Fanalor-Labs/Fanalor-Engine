@@ -22,13 +22,13 @@ pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(
             "--max-size" => options.max_size = number(&arg, &value()?)?.max(1),
             "--trim" => options.trim = true,
             other if other.starts_with("--") => {
-                return Err(format!("unknown option `{other}`\n\n{}", crate::USAGE))
+                return Err(format!("unknown option `{other}`\n\n{}", super::USAGE))
             }
             other if folder.is_none() => folder = Some(PathBuf::from(other)),
             other => return Err(format!("one folder only, not `{other}` too")),
         }
     }
-    let folder = folder.ok_or(format!("pack-atlas needs a folder\n\n{}", crate::USAGE))?;
+    let folder = folder.ok_or(format!("pack-atlas needs a folder\n\n{}", super::USAGE))?;
     if !folder.is_dir() {
         return Err(format!("{} is not a folder", folder.display()));
     }

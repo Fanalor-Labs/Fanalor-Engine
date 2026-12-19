@@ -18,9 +18,9 @@ use std::path::{Path, PathBuf};
 
 use fanalor_player::MANIFEST_FILE;
 
-use crate::dist::{shipped, Plan, SHIPPED_ASSETS};
-use crate::files::{copy_tree, prepare_build_dir};
-use crate::profile;
+use crate::cli::dist::{shipped, Plan, SHIPPED_ASSETS};
+use crate::cli::files::{copy_tree, prepare_build_dir};
+use crate::cli::profile;
 
 /// Where the server lands and what it is built from.
 #[derive(Debug, PartialEq)]
@@ -97,7 +97,7 @@ fn package(plan: &Plan, server: &ServerPlan, built: &Path) -> Result<(), String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
+    use crate::cli::dist;
 
     fn workspace() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")

@@ -17,7 +17,7 @@ use super::krate::Crate;
 const SKIPPED: [&str; 2] = ["target", "node_modules"];
 
 /// The template `cargo xtask new-game` fills in, from the root.
-const TEMPLATE: &str = "crates/xtask/template";
+const TEMPLATE: &str = "crates/fanalor-build/template";
 
 /// Every member under `root`, sorted by folder; an error when there is
 /// none.
@@ -217,11 +217,11 @@ mod tests {
         write(&root, "crates/a/.hidden/z.rs", "");
         write(
             &root,
-            "crates/xtask/Cargo.toml",
-            "[package]\nname = \"xtask\"\n",
+            "crates/fanalor-build/Cargo.toml",
+            "[package]\nname = \"fanalor-build\"\n",
         );
-        write(&root, "crates/xtask/src/main.rs", "//! Tasks.\n");
-        write(&root, "crates/xtask/template/lib.rs", "");
+        write(&root, "crates/fanalor-build/src/lib.rs", "//! Tasks.\n");
+        write(&root, "crates/fanalor-build/template/lib.rs", "");
         write(&root, "crates/loose/README.md", "no manifest");
         write(&root, "games/g/Cargo.toml", "[package]\nname = \"g\"\n");
         write(&root, "games/g/tests/play.rs", "");
@@ -241,8 +241,8 @@ mod tests {
                     vec!["crates/a/src/lib.rs".to_owned()]
                 ),
                 (
-                    "crates/xtask".to_owned(),
-                    vec!["crates/xtask/src/main.rs".to_owned()]
+                    "crates/fanalor-build".to_owned(),
+                    vec!["crates/fanalor-build/src/lib.rs".to_owned()]
                 ),
                 (
                     "games/g".to_owned(),

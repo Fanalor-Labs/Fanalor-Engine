@@ -28,11 +28,12 @@ fn a_new_game_has_every_file_filled_in_and_packages_as_it_is() {
 
         // The manifest is a build `dist` and `dist --web` plan as they are,
         // and the pack the web build fetches holds the game's assets.
-        let plan = crate::dist::plan(&dir.join("build.ron"), &root.join("dist")).expect("plans");
+        let plan =
+            crate::cli::dist::plan(&dir.join("build.ron"), &root.join("dist")).expect("plans");
         assert_eq!(plan.manifest.name, title);
-        let web = crate::web::plan(&plan, &root.join("dist"));
+        let web = crate::cli::web::plan(&plan, &root.join("dist"));
         assert_eq!(web.cargo_args, ["--package", package, "--bin", package]);
-        let packed: Vec<String> = crate::pack::files(&plan)
+        let packed: Vec<String> = crate::cli::pack::files(&plan)
             .expect("packs")
             .into_iter()
             .map(|(path, _)| path)
@@ -42,7 +43,7 @@ fn a_new_game_has_every_file_filled_in_and_packages_as_it_is() {
             .filter_map(|(path, _)| path.strip_prefix("assets/"))
             .chain(dimension.copied())
         {
-            let shipped = format!("{}/{path}", crate::dist::SHIPPED_ASSETS);
+            let shipped = format!("{}/{path}", crate::cli::dist::SHIPPED_ASSETS);
             assert!(packed.contains(&shipped), "{shipped} in {packed:?}");
         }
 
@@ -108,11 +109,12 @@ fn nothing_records_the_dimension_a_game_was_made_with() {
         }
         std::fs::write(game.join("assets").join(added), scene).expect("added");
         let (seen, outdated) =
-            crate::migrate::survey(&game.join("assets"), &registry).expect("reads");
+            crate::cli::migrate::survey(&game.join("assets"), &registry).expect("reads");
         assert_eq!(seen, 4, "both scenes and the two prefabs");
         assert!(outdated.is_empty(), "{outdated:#?}");
-        let plan = crate::dist::plan(&game.join("build.ron"), Path::new("out")).expect("plans");
-        let packed = crate::pack::files(&plan).expect("packs");
+        let plan =
+            crate::cli::dist::plan(&game.join("build.ron"), Path::new("out")).expect("plans");
+        let packed = crate::cli::pack::files(&plan).expect("packs");
         assert!(packed.iter().any(|(path, _)| path.ends_with(added)));
     }
 }
@@ -130,7 +132,7 @@ fn a_new_game_s_scenes_are_as_an_editor_saves_them() {
             let names = Names::new(&package, title).expect("a name");
             let dir = create(&root, &names, dimension, &Taken::always()).expect("made");
             let (seen, outdated) =
-                crate::migrate::survey(&dir.join("assets"), &registry).expect("reads");
+                crate::cli::migrate::survey(&dir.join("assets"), &registry).expect("reads");
             assert_eq!(seen, 3, "the scene and the two prefabs");
             assert!(outdated.is_empty(), "{outdated:#?}");
         }

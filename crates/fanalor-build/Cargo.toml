@@ -1,0 +1,28 @@
+[package]
+name = "fanalor-build"
+description = "A game's build tasks — dist, dist --web, migrate, pack-atlas — and the new-game template, for the engine's xtask and a game repository's."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[dependencies]
+# For the build manifest, which the player reads too: one parser, not two.
+fanalor-player.workspace = true
+# The asset pack's format, which the web player reads back.
+fanalor-assets.workspace = true
+# `migrate`: scenes and clips read and written by the engine's own code.
+fanalor-scene.workspace = true
+fanalor-ecs.workspace = true
+serde.workspace = true
+ron.workspace = true
+# `new-game`: the names the workspace uses, from `cargo metadata`.
+serde_json.workspace = true
+# `new-game`: dependency names from the template's manifest and Cargo.lock.
+toml_edit.workspace = true
+
+[dev-dependencies]
+fanalor-testkit.workspace = true
+# The new-game tests read a 3D game's input map and render settings as the
+# engine does.
+fanalor-core.workspace = true

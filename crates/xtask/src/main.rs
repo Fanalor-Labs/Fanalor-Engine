@@ -8,41 +8,19 @@
 mod bench;
 mod changelog;
 mod conventions;
-mod dist;
-mod files;
 mod guide;
-mod migrate;
-mod new_game;
-mod pack;
-mod pack_atlas;
-mod packaging;
-mod profile;
 mod release_check;
-mod server;
 mod version;
-mod web;
 mod web_size;
 
 use std::path::PathBuf;
 use std::process::ExitCode;
 
-use fanalor_player::{MANIFEST_FILE, PACK_FILE};
+use fanalor_build::new_game;
 
-const USAGE: &str = "\
-Usage: cargo xtask <TASK>
-
-Tasks:
-  dist [--web] [--manifest FILE] [--out DIR]
-        Build the player with the `dist` profile (release, fat LTO, one
-        codegen unit) and package it with its assets and manifest into
-        DIR/<name> (default: build.ron, dist/). With --web,
-        build it for the browser into DIR/<name>-web: the page, the wasm
-        and the pack, for any static server. A game whose manifest names
-        its server (`game: (package: …, server: BIN)`) ships it too, either
-        way, natively into DIR/<name>-server with its assets
-  pack [--manifest FILE] [--out FILE]
-        Write the manifest and its assets as the one file a web build
-        fetches (default: build.ron, dist/<name>-web/game.pak)
+/// The engine repository's own tasks' lines of the usage, after the game
+/// tasks' ([`fanalor_build::cli::USAGE`]).
+const ENGINE_TASKS: &str = "\
   new-game NAME [--title TITLE] [--3d]
         Make games/NAME: a game crate the editor loads and plays, with its
         build.ron, a first scene and a test that loads it as the editor
@@ -54,23 +32,6 @@ Tasks:
         Cargo.lock, a dependency the template gives every game — and one
         cargo forbids a binary (deps, build, …) or Windows a folder (con,
         nul, …)
-  pack-atlas FOLDER [--out FILE.atlas.ron] [--padding N] [--extrude N]
-             [--trim] [--max-size N] [--root DIR]
-        Pack every PNG under FOLDER into one sheet and the .atlas.ron
-        that cuts it (default: FOLDER.atlas.ron and FOLDER.png beside
-        it). Regions are named after the files and keep their index on
-        a re-pack. Padding defaults to 2, extrusion to 1, the largest
-        sheet to 4096; --trim cuts transparent borders off. --root is
-        the asset root the texture hint is written against (default:
-        assets/)
-  migrate [FOLDER]... [--check]
-        Rewrite every scene, prefab and clip under each FOLDER (default:
-        the asset root of each build.ron in the workspace) as the engine
-        reads and writes it: the current format, renamed components under
-        their new names, as an editor save writes them (leading comments
-        kept, any other dropped). With --check, write nothing, list what is
-        out of date — an older version, or a file not as a save writes it —
-        and fail if anything is
   guide
         Run the user guide's checked commands (docs/guide), in order, as
         someone following it from a clean checkout would
@@ -141,22 +102,19 @@ Tasks:
 fn main() -> ExitCode {
     let mut args = std::env::args().skip(1);
     let result = match args.next().as_deref() {
-        Some("dist") => dist_command(args),
-        Some("pack") => pack_command(args),
         Some("new-game") => new_game_command(args),
-        Some("pack-atlas") => pack_atlas::run(args, &workspace_root()),
         Some("guide") => guide::run(&workspace_root()),
-        Some("migrate") => migrate::run(args, &workspace_root()),
         Some("bench") => bench::run(args, &workspace_root()),
         Some("web-size") => web_size::run(args),
         Some("changelog") => changelog::run(args, &workspace_root()),
         Some("conventions") => conventions::run(args, &workspace_root()),
         Some("release-check") => release_check::run(args, &workspace_root()),
         Some("-h" | "--help") | None => {
-            println!("{USAGE}");
+            println!("{}", usage());
             return ExitCode::SUCCESS;
         }
-        Some(other) => Err(format!("unknown task `{other}`\n\n{USAGE}")),
+        Some(other) => fanalor_build::cli::run(other, args, &workspace_root())
+            .unwrap_or_else(|| Err(format!("unknown task `{other}`\n\n{}", usage()))),
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,
@@ -165,23 +123,6 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
-}
-
-fn dist_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
-    let workspace = workspace_root();
-    let mut manifest = workspace.join(MANIFEST_FILE);
-    let mut out = workspace.join("dist");
-    let mut for_web = false;
-    while let Some(arg) = args.next() {
-        let mut value = || args.next().ok_or(format!("`{arg}` needs a value"));
-        match arg.as_str() {
-            "--manifest" => manifest = PathBuf::from(value()?),
-            "--out" => out = PathBuf::from(value()?),
-            "--web" => for_web = true,
-            other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
-        }
-    }
-    packaging::plan(&manifest, &out, for_web)?.run(&workspace)
 }
 
 fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
@@ -193,13 +134,13 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
             "--title" => title = Some(args.next().ok_or("`--title` needs a value")?),
             "--3d" => dimension = new_game::Dimension::D3,
             other if other.starts_with("--") => {
-                return Err(format!("unknown option `{other}`\n\n{USAGE}"))
+                return Err(format!("unknown option `{other}`\n\n{}", usage()))
             }
             other if name.is_none() => name = Some(other.to_owned()),
             other => return Err(format!("one name only, not `{other}` too")),
         }
     }
-    let name = name.ok_or(format!("new-game needs a name\n\n{USAGE}"))?;
+    let name = name.ok_or(format!("new-game needs a name\n\n{}", usage()))?;
     let names = new_game::Names::new(&name, title.as_deref())?;
     let workspace = workspace_root();
     new_game::free_folder(&workspace, &names)?;
@@ -219,25 +160,12 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     Ok(())
 }
 
-fn pack_command(mut args: impl Iterator<Item = String>) -> Result<(), String> {
-    let workspace = workspace_root();
-    let mut manifest = workspace.join(MANIFEST_FILE);
-    let mut out = None;
-    while let Some(arg) = args.next() {
-        let mut value = || args.next().ok_or(format!("`{arg}` needs a value"));
-        match arg.as_str() {
-            "--manifest" => manifest = PathBuf::from(value()?),
-            "--out" => out = Some(PathBuf::from(value()?)),
-            other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
-        }
-    }
-    let dist = workspace.join("dist");
-    let plan = dist::plan(&manifest, &dist)?;
-    let out = out.unwrap_or_else(|| {
-        dist.join(format!("{}-web", plan.manifest.file_name()))
-            .join(PACK_FILE)
-    });
-    pack::run(&plan, &out)
+/// The whole usage: the game tasks, then the repository's own.
+fn usage() -> String {
+    format!(
+        "Usage: cargo xtask <TASK>\n\nTasks:\n{}\n{ENGINE_TASKS}",
+        fanalor_build::cli::USAGE
+    )
 }
 
 /// The workspace root: two levels above this crate's manifest. Not the

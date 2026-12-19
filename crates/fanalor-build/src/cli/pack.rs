@@ -8,8 +8,8 @@ use std::path::Path;
 
 use fanalor_player::MANIFEST_FILE;
 
-use crate::dist::{self, Plan, SHIPPED_ASSETS};
-use crate::files::tree_files;
+use crate::cli::dist::{self, Plan, SHIPPED_ASSETS};
+use crate::cli::files::tree_files;
 
 /// The pack's files for `plan`: `build.ron`, then `assets/…`, `/`-separated.
 ///

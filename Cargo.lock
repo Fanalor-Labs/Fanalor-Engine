@@ -1135,6 +1135,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "fanalor-build"
+version = "0.5.3"
+dependencies = [
+ "fanalor-assets",
+ "fanalor-core",
+ "fanalor-ecs",
+ "fanalor-player",
+ "fanalor-scene",
+ "fanalor-testkit",
+ "ron",
+ "serde",
+ "serde_json",
+ "toml_edit",
+]
+
+[[package]]
 name = "fanalor-core"
 version = "0.5.3"
 dependencies = [
@@ -5341,16 +5357,11 @@ checksum = "3ae8337f8a065cfc972643663ea4279e04e7256de865aa66fe25cec5fb912d3f"
 name = "xtask"
 version = "0.5.3"
 dependencies = [
- "fanalor-assets",
- "fanalor-core",
- "fanalor-ecs",
- "fanalor-player",
- "fanalor-scene",
+ "fanalor-build",
  "fanalor-testkit",
  "flate2",
  "ron",
  "serde",
- "serde_json",
  "toml_edit",
 ]
 

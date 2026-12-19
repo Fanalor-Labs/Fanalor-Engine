@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     # The games these tests build link with plain `release`: `dist`'s fat
     # LTO would add a multi-minute link per game to every pull request.
-    # The Pages job ships with `dist` (crates/xtask/src/profile.rs).
+    # The Pages job ships with `dist` (crates/fanalor-build/src/cli/profile.rs).
     env:
       FANALOR_DIST_PROFILE: release
     steps:

@@ -7,9 +7,9 @@
 
 use std::path::Path;
 
-use crate::dist::{self, Plan};
-use crate::server::{self, ServerPlan};
-use crate::web::{self, WebPlan};
+use crate::cli::dist::{self, Plan};
+use crate::cli::server::{self, ServerPlan};
+use crate::cli::web::{self, WebPlan};
 
 /// The game's own build: a native folder, or a web one.
 #[derive(Debug, PartialEq)]

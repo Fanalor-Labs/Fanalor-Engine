@@ -14,17 +14,17 @@ use fanalor_scene::ComponentRegistry;
 const NOT_THE_COMPONENT: &[(&str, &str)] = &[
     // Rust type names a new game may not take, the template's among them.
     (
-        "crates/xtask/src/new_game.rs",
+        "crates/fanalor-build/src/new_game.rs",
         r#""Game" | "Tick" | "Player" | "App""#,
     ),
     // The template's test finds the player by its entity name.
     (
-        "crates/xtask/template/plugin.rs.tpl",
+        "crates/fanalor-build/template/plugin.rs.tpl",
         r#"name.as_str() == "Player""#,
     ),
     // The 3D template's test finds its player by its entity name too.
     (
-        "crates/xtask/template/3d/plugin.rs.tpl",
+        "crates/fanalor-build/template/3d/plugin.rs.tpl",
         r#"named(&session, "Player")"#,
     ),
     // A new text's placeholder content.

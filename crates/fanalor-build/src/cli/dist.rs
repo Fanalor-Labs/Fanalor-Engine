@@ -11,8 +11,8 @@ use std::path::{Path, PathBuf};
 
 use fanalor_player::{Manifest, MANIFEST_FILE};
 
-use crate::files::{copy_tree, prepare_build_dir};
-use crate::profile;
+use crate::cli::files::{copy_tree, prepare_build_dir};
+use crate::cli::profile;
 
 /// Where the build lands and what is in it, worked out before anything is
 /// written — so a bad manifest fails before a long `dist` build.

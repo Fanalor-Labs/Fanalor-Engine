@@ -19,12 +19,12 @@ use std::process::Command;
 
 use fanalor_player::PACK_FILE;
 
-use crate::dist::Plan;
-use crate::files::prepare_build_dir;
-use crate::profile;
+use crate::cli::dist::Plan;
+use crate::cli::files::prepare_build_dir;
+use crate::cli::profile;
 
 /// The page every web build ships; its `<title>` becomes the game's name.
-const PAGE: &str = include_str!("../../fanalor-player/web/index.html");
+const PAGE: &str = include_str!("../../../fanalor-player/web/index.html");
 
 /// The name wasm-bindgen gives its output (`--out-name`), and so what the
 /// page imports, whichever binary it is.
@@ -116,7 +116,7 @@ pub fn run(plan: &Plan, web: &WebPlan, workspace: &Path) -> Result<(), String> {
     }
     std::fs::write(web.folder.join("index.html"), page(&plan.manifest.name))
         .map_err(|e| format!("could not write the page: {e}"))?;
-    crate::pack::run(plan, &web.folder.join(PACK_FILE))?;
+    crate::cli::pack::run(plan, &web.folder.join(PACK_FILE))?;
 
     println!(
         "{} → {} (serve the folder; see docs/WEB.md)",
@@ -196,7 +196,7 @@ fn page(name: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::dist;
+    use crate::cli::dist;
 
     fn workspace() -> PathBuf {
         Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
