@@ -35,6 +35,24 @@ pub(crate) fn locate(project: &Path, package: &str) -> Result<GameSource, String
     from_metadata(&metadata, package, project)
 }
 
+/// The workspace's packages that build an editor: this crate, and each
+/// that depends on it.
+fn editors(packages: &[serde_json::Value]) -> Vec<&str> {
+    let editor = env!("CARGO_PKG_NAME");
+    packages
+        .iter()
+        .filter(|p| {
+            p["name"].as_str() == Some(editor)
+                || p["dependencies"].as_array().is_some_and(|dependencies| {
+                    dependencies
+                        .iter()
+                        .any(|d| d["name"].as_str() == Some(editor) && d["kind"].is_null())
+                })
+        })
+        .filter_map(|p| p["name"].as_str())
+        .collect()
+}
+
 /// [`locate`], from what `cargo metadata` answered.
 fn from_metadata(
     metadata: &serde_json::Value,
@@ -59,14 +77,15 @@ fn from_metadata(
         .ok_or("the game's manifest is in no folder")?;
     // Built with the editor when the editor is in the same workspace, so
     // every dependency resolves the features the running editor was built
-    // with — or the stamp would refuse the result.
-    let editor = env!("CARGO_PKG_NAME");
+    // with — or the stamp would refuse the result. The editor is this
+    // crate, or in a game's own repository the launcher depending on it
+    // (`editor/`, whose `main` is `fanalor_editor::main`).
     let mut build = vec![
         "build".to_owned(),
         "--package".to_owned(),
         package.to_owned(),
     ];
-    if manifest(editor).is_some() {
+    for editor in editors(packages) {
         build.extend(["--package".to_owned(), editor.to_owned()]);
     }
     if !cfg!(debug_assertions) {
@@ -102,6 +121,35 @@ mod tests {
             .build
             .windows(2)
             .any(|w| w == ["--package", "my-game"]));
+    }
+
+    #[test]
+    fn in_a_game_s_own_repository_the_game_is_built_with_its_editor_launcher() {
+        let metadata = serde_json::json!({
+            "packages": [
+                {"name": "my-game", "manifest_path": "/g/game/Cargo.toml", "dependencies": [
+                    {"name": "fanalor-core", "kind": null},
+                ]},
+                {"name": "editor", "manifest_path": "/g/editor/Cargo.toml", "dependencies": [
+                    {"name": "fanalor-editor", "kind": null},
+                    {"name": "fanalor-bridge", "kind": "dev"},
+                ]},
+                {"name": "mcp", "manifest_path": "/g/mcp/Cargo.toml", "dependencies": [
+                    {"name": "fanalor-mcp", "kind": null},
+                    {"name": "fanalor-editor", "kind": "dev"},
+                ]},
+            ]
+        });
+        let source = from_metadata(&metadata, "my-game", Path::new("/g")).expect("found");
+        assert_eq!(
+            source.build[..5],
+            ["build", "--package", "my-game", "--package", "editor"],
+            "{source:?}"
+        );
+        assert!(
+            !source.build.iter().any(|a| a == "mcp"),
+            "a dev-dependency builds no editor"
+        );
     }
 
     #[test]

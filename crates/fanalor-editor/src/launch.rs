@@ -30,7 +30,7 @@ pub fn main() {
         std::process::exit(2);
     };
 
-    let mut app = App::new(WindowConfig::new("Fanalor Editor"));
+    let mut app = App::new(WindowConfig::new(crate::document::EDITOR));
 
     let mut editor = Editor::default();
     let mut asset_root = None;

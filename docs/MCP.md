@@ -87,7 +87,7 @@ sees each change appear:
 
 | Tool | What it does |
 | --- | --- |
-| `editor_status` | Scene, unsaved changes, play state, selection, entity count, what undo and redo would do |
+| `editor_status` | Scene, unsaved changes, play state, selection, entity count, what undo and redo would do; `game`: the game library loaded (`loaded`) or why none is (`problem`) (stage 184) |
 | `editor_read` | The open scene, live: entities with ids, names, parents, components as RON |
 | `editor_spawn` / `editor_delete` / `editor_reparent` / `editor_rename` | As the file tools, on the open scene |
 | `editor_component_set` / `editor_component_remove` | One component, by registered name |
