@@ -229,6 +229,63 @@ other in `editor.ron`'s view (2D without one), and every scene after in
 the view it was last shown in. Chapter 13 has the rest of 3D, chapter 4
 its physics.
 
+## A game in a repository of its own
+
+A game in `games/` lives in the engine's repository. A game you keep in a
+repository of its own — private, on its own history, taking the engine
+by a release — is made with `--standalone` and a folder outside the
+engine:
+
+```sh
+cargo xtask new-game my-game --standalone ../my-game        # --3d for 3D
+cd ../my-game && git init
+```
+
+The folder is a workspace of its own: `game/` (the game above, its
+manifest `game/build.ron`), `editor/` (the engine's editor, built here),
+`xtask/` (`cargo xtask dist`, `dist --web`, `pack`, `pack-atlas`,
+`migrate`), `mcp/` with its `.mcp.json`, a README, a `CLAUDE.md` and a CI
+workflow. Its root `Cargo.toml` takes every `fanalor-*` crate from the
+engine's repository at this release's tag (`tag = "v0.6.0"`), and the
+third-party crates, profiles and `Cargo.lock` the engine was tested with.
+
+```sh
+cargo run -p my-game                                        # play it
+cargo build -p my-game-editor -p my-game                    # the editor and the game, together
+cargo run -p my-game-editor -- --game game/build.ron scenes/main.ron
+cargo xtask dist                                            # dist/My Game/
+```
+
+The editor is built in the game's workspace because it loads the game's
+library, and the two must be one build: built apart, every engine type
+differs and the editor refuses the library, saying why. Build them in one
+command, as above. The editor's title names the engine's version. Each
+member is named after the game (`my-game-editor`, `my-game-xtask`,
+`my-game-mcp`), so two games never build a package of the same name.
+
+To work on the engine and the game at once, `--engine-path <engine>` takes
+the engine from a checkout instead (`path = "<engine>/crates/…"`); an
+edit there is in the game's next build.
+
+### Upgrading the engine
+
+When the game needs something the engine lacks, it is added to the
+engine and released; the game then moves to that release:
+
+1. In the root `Cargo.toml`, change the `tag` on every `fanalor-*` line
+   to the new one (`tag = "v0.7.0"`) — they move together.
+2. `cargo update`.
+3. `cargo xtask migrate` — the scenes, prefabs and clips to the new
+   format (`--check` says whether any need it).
+4. `cargo build --workspace`; what it stops at, the release's notes say
+   how to change (each **Breaking** entry, and a "Migrating from" section
+   when a release breaks much), listed in the engine's `CHANGELOG.md`.
+5. `cargo test --workspace`, and play it in the editor.
+
+A private engine repository is fetched with the machine's own git
+(`.cargo/config.toml`), so its credentials apply; the game's CI needs a
+key to it too.
+
 ## Coming from 0.4
 
 First, 0.4 was called Voltra, and 0.5 is the first release named Fanalor,

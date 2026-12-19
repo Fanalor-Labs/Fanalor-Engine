@@ -418,6 +418,7 @@ its line here, in order.
 - [A world is drawn on its own, for previews and context (stage 181)](decisions/181-a-world-is-drawn-on-its-own-for-previews-and-context.md)
 - [A model gets a variant, and a prefab is edited in its scene (stage 182)](decisions/182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md)
 - [A thumbnail is drawn per kind and kept on disk (stage 183)](decisions/183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md)
+- [A game in a repository of its own (stage 184)](decisions/184-a-game-in-a-repository-of-its-own.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)
