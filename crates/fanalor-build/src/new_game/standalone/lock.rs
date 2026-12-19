@@ -47,10 +47,7 @@ pub(super) fn of(engine: &Engine) -> Result<Option<String>, String> {
 /// tag whose lock this library does not carry — it carries
 /// [`Engine::release`]'s; a path's is read from the checkout.
 pub fn reseed_lock(dir: &Path, engine: &Engine) -> Result<(), String> {
-    let manifest_path = dir.join("Cargo.toml");
-    let manifest = std::fs::read_to_string(&manifest_path)
-        .map_err(|e| format!("cannot read {}: {e}", manifest_path.display()))?;
-    pinned_to(&manifest, engine)?;
+    pinned(dir, engine)?;
     let engine_lock = of(engine)?.ok_or_else(|| {
         format!(
             "this build of fanalor-build carries the engine's {} Cargo.lock, not that of {}",
@@ -58,6 +55,17 @@ pub fn reseed_lock(dir: &Path, engine: &Engine) -> Result<(), String> {
             describe(engine)
         )
     })?;
+    reseed_lock_from(dir, engine, &engine_lock)
+}
+
+/// [`reseed_lock`] from `engine_lock`, the engine's `Cargo.lock` at
+/// `engine` read elsewhere — a project manager fetches the lock of a tag
+/// this library does not carry from the engine's repository. Refuses,
+/// changing nothing, a root `Cargo.toml` whose `fanalor-*` dependencies
+/// do not all name `engine`.
+pub fn reseed_lock_from(dir: &Path, engine: &Engine, engine_lock: &str) -> Result<(), String> {
+    pinned(dir, engine)?;
+    let engine_lock = engine_lock.to_owned();
     let lock_path = dir.join("Cargo.lock");
     let merged = match std::fs::read_to_string(&lock_path) {
         Ok(game) => merge(&engine_lock, &game)?,
@@ -66,6 +74,15 @@ pub fn reseed_lock(dir: &Path, engine: &Engine) -> Result<(), String> {
     };
     std::fs::write(&lock_path, merged)
         .map_err(|e| format!("cannot write {}: {e}", lock_path.display()))
+}
+
+/// Refuses unless the root `Cargo.toml` in `dir` takes every `fanalor-*`
+/// crate from `engine`.
+fn pinned(dir: &Path, engine: &Engine) -> Result<(), String> {
+    let manifest_path = dir.join("Cargo.toml");
+    let manifest = std::fs::read_to_string(&manifest_path)
+        .map_err(|e| format!("cannot read {}: {e}", manifest_path.display()))?;
+    pinned_to(&manifest, engine)
 }
 
 /// `engine` in words, for an error.
