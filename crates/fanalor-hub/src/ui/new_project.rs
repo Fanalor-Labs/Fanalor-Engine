@@ -56,7 +56,7 @@ fn fields(form: &mut NewForm, offered: &[String], ui: &mut Ui) -> bool {
         .num_columns(2)
         .spacing([12.0, 8.0])
         .show(ui, |ui| {
-            ui.label("Name");
+            ui.label("Project name");
             ui.add(egui::TextEdit::singleline(&mut form.name).hint_text("my-game"));
             ui.end_row();
             ui.label("Kind");
