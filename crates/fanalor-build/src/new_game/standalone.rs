@@ -7,6 +7,7 @@
 //! <dir>/
 //!   Cargo.toml          the workspace: the engine's crates and the
 //!                       third-party ones at the engine's versions, its profiles
+//!   Cargo.lock          the engine's, so the game starts on its versions
 //!   game/               the game, as `games/<name>` in the engine's workspace
 //!   editor/             the engine's editor, built here: the stamp accepts
 //!                       a library built in the editor's own workspace only
@@ -118,6 +119,12 @@ const GAME_README: &str = include_str!("../../template/standalone/game-README.md
 /// `dist` is given.
 const GAME_DIR: &str = "game";
 
+/// The engine's lockfile, as this library was built: a standalone game's
+/// first `Cargo.lock`, so it starts on the versions the engine was tested
+/// with — cargo drops what the game does not use and resolves the
+/// engine's crates from their tag or path on the first build.
+pub(super) const ENGINE_LOCK: &str = include_str!("../../../../Cargo.lock");
+
 /// The workspace's members beside the game: packages and binaries a game
 /// of the same name would clash with.
 pub const MEMBERS: [&str; 3] = ["editor", "xtask", "mcp"];
@@ -144,6 +151,7 @@ pub fn create(
     let extra: Vec<(&str, &str)> = owned.iter().map(|(k, v)| (*k, v.as_str())).collect();
 
     write(&dir.join("Cargo.toml"), &names.fill(&root.text, &extra))?;
+    write(&dir.join("Cargo.lock"), ENGINE_LOCK)?;
     for (path, template) in WORKSPACE {
         write(&dir.join(path), &names.fill(template, &extra))?;
     }

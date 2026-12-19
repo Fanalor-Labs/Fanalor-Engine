@@ -88,10 +88,6 @@ enum RustName {
     BuiltIn,
 }
 
-/// The engine's lockfile, as this library was built: the packages a
-/// standalone game's workspace depends on.
-const ENGINE_LOCK: &str = include_str!("../../../../Cargo.lock");
-
 /// The target kinds whose name a game's library or binary would share an
 /// output with. Tests, benches, examples and build scripts are built apart
 /// per package.
@@ -192,7 +188,7 @@ impl Taken {
                 format!("the workspace's package and binary `{member}` ({member}/)"),
             );
         }
-        let locked = manifest::locked_engine_dependencies(ENGINE_LOCK)
+        let locked = manifest::locked_engine_dependencies(super::standalone::ENGINE_LOCK)
             .expect("the engine's Cargo.lock is TOML (cargo wrote it)");
         for name in locked {
             let what = format!("the engine's dependency `{name}` (its Cargo.lock)");

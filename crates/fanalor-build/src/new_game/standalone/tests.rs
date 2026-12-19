@@ -42,6 +42,7 @@ fn a_standalone_game_is_a_workspace_with_every_file_filled_in() {
         let written = files(&dir);
         for path in [
             "Cargo.toml",
+            "Cargo.lock",
             "README.md",
             "CLAUDE.md",
             ".gitignore",
@@ -69,7 +70,7 @@ fn a_standalone_game_is_a_workspace_with_every_file_filled_in() {
         }
         assert_eq!(
             written.len(),
-            WORKSPACE.len() + 1 + dimension.files().count() + dimension.copied().count()
+            WORKSPACE.len() + 2 + dimension.files().count() + dimension.copied().count()
         );
         for path in written
             .iter()
@@ -81,6 +82,12 @@ fn a_standalone_game_is_a_workspace_with_every_file_filled_in() {
                 "{path} still has a placeholder:\n{text}"
             );
         }
+        // The engine's lockfile: the versions it was tested with.
+        let lock = std::fs::read_to_string(dir.join("Cargo.lock")).expect("Cargo.lock");
+        let engine_lock =
+            std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock"))
+                .expect("the engine's");
+        assert_eq!(lock, engine_lock);
         let mcp: serde_json::Value = serde_json::from_str(
             &std::fs::read_to_string(dir.join(".mcp.json")).expect(".mcp.json"),
         )
