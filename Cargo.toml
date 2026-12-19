@@ -13,6 +13,7 @@ repository = "https://github.com/Fanalor-Labs/Fanalor-Engine"
 [workspace.dependencies]
 fanalor-assets = { path = "crates/fanalor-assets" }
 fanalor-bridge = { path = "crates/fanalor-bridge" }
+fanalor-build = { path = "crates/fanalor-build" }
 fanalor-audio = { path = "crates/fanalor-audio" }
 fanalor-core = { path = "crates/fanalor-core" }
 fanalor-ecs = { path = "crates/fanalor-ecs" }
@@ -50,9 +51,9 @@ rmcp = { version = "3.11.0", default-features = false, features = ["server", "ma
 tokio = { version = "1.54.1", features = ["rt-multi-thread", "macros", "io-std"] }
 schemars = "1.2.3"
 serde_json = "1.0.154"
-# `cargo xtask new-game` reads the template's manifest and the lockfile;
-# parsing only, as the lockfile already has it.
-toml_edit = { version = "0.25.13", default-features = false, features = ["parse"] }
+# `cargo xtask new-game` reads the template's manifest and the lockfile,
+# and writes a standalone game's root manifest from the engine's (`display`).
+toml_edit = { version = "0.25.13", default-features = false, features = ["parse", "display"] }
 base64 = "0.23.1"
 # `cargo xtask web-size`: the web build's wasm measured as a host sends it,
 # gzipped (stage 164). Already in the tree through `png`.
@@ -170,7 +171,7 @@ opt-level = 1
 [profile.dev.package."*"]
 opt-level = 3
 
-# What `cargo xtask dist` ships with (crates/xtask/src/profile.rs): release
+# What `cargo xtask dist` ships with (crates/fanalor-build/src/cli/profile.rs): release
 # with fat LTO and one codegen unit — the wasm 7 % smaller gzipped, the
 # native binary 16 % smaller, about 7 % faster, for a relink of minutes
 # instead of seconds. `--release` keeps the defaults for everyday builds

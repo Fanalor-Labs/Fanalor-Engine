@@ -38,7 +38,7 @@ pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(
                 passed.extend([arg, value]);
             }
             "--quick" => passed.push(arg),
-            other => return Err(format!("unknown option `{other}`\n\n{}", crate::USAGE)),
+            other => return Err(format!("unknown option `{other}`\n\n{}", crate::usage())),
         }
     }
     if threshold.is_some() && bases.is_empty() {

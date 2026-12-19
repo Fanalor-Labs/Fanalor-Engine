@@ -32,7 +32,26 @@ pub(crate) fn locate(project: &Path, package: &str) -> Result<GameSource, String
     }
     let metadata: serde_json::Value = serde_json::from_slice(&output.stdout)
         .map_err(|e| format!("cannot read cargo metadata: {e}"))?;
-    from_metadata(&metadata, package, project)
+    let exe = std::env::current_exe().map_err(|e| format!("cannot find this editor: {e}"))?;
+    from_metadata(&metadata, package, project, &exe)
+}
+
+/// The workspace's packages that build an editor: this crate, and each
+/// that depends on it.
+fn editors(packages: &[serde_json::Value]) -> Vec<&str> {
+    let editor = env!("CARGO_PKG_NAME");
+    packages
+        .iter()
+        .filter(|p| {
+            p["name"].as_str() == Some(editor)
+                || p["dependencies"].as_array().is_some_and(|dependencies| {
+                    dependencies
+                        .iter()
+                        .any(|d| d["name"].as_str() == Some(editor) && d["kind"].is_null())
+                })
+        })
+        .filter_map(|p| p["name"].as_str())
+        .collect()
 }
 
 /// [`locate`], from what `cargo metadata` answered.
@@ -40,6 +59,7 @@ fn from_metadata(
     metadata: &serde_json::Value,
     package: &str,
     project: &Path,
+    exe: &Path,
 ) -> Result<GameSource, String> {
     let packages = metadata["packages"]
         .as_array()
@@ -59,19 +79,24 @@ fn from_metadata(
         .ok_or("the game's manifest is in no folder")?;
     // Built with the editor when the editor is in the same workspace, so
     // every dependency resolves the features the running editor was built
-    // with — or the stamp would refuse the result.
-    let editor = env!("CARGO_PKG_NAME");
+    // with — or the stamp would refuse the result. The editor is this
+    // crate, or in a game's own repository the launcher depending on it
+    // (`editor/`, whose `main` is `fanalor_editor::main`).
     let mut build = vec![
         "build".to_owned(),
         "--package".to_owned(),
         package.to_owned(),
     ];
-    if manifest(editor).is_some() {
+    for editor in editors(packages) {
         build.extend(["--package".to_owned(), editor.to_owned()]);
     }
-    if !cfg!(debug_assertions) {
-        build.push("--release".to_owned());
-    }
+    let (target, profile) = super::target::target_of(exe)?;
+    build.push("--target-dir".to_owned());
+    build.push(target.to_string_lossy().into_owned());
+    build.extend(profile);
+    // The artifacts on stdout, to check the library is the one loaded; the
+    // errors rendered on stderr as ever.
+    build.push("--message-format=json-render-diagnostics".to_owned());
     Ok(GameSource {
         dir,
         workspace: project.to_path_buf(),
@@ -83,6 +108,9 @@ fn from_metadata(
 mod tests {
     use super::*;
 
+    /// An editor as `cargo build` leaves it: `<target>/debug/<exe>`.
+    const EXE: &str = "/t/debug/my-game-editor";
+
     #[test]
     fn the_game_is_built_with_the_editor_when_they_share_a_workspace() {
         let metadata = serde_json::json!({
@@ -91,7 +119,8 @@ mod tests {
                 {"name": "fanalor-editor", "manifest_path": "/w/crates/fanalor-editor/Cargo.toml"},
             ]
         });
-        let source = from_metadata(&metadata, "my-game", Path::new("/w")).expect("found");
+        let source =
+            from_metadata(&metadata, "my-game", Path::new("/w"), Path::new(EXE)).expect("found");
 
         assert_eq!(source.dir, PathBuf::from("/w/games/my-game"));
         assert!(source
@@ -105,13 +134,59 @@ mod tests {
     }
 
     #[test]
+    fn in_a_game_s_own_repository_the_game_is_built_with_its_editor_launcher() {
+        let metadata = serde_json::json!({
+            "packages": [
+                {"name": "my-game", "manifest_path": "/g/game/Cargo.toml", "dependencies": [
+                    {"name": "fanalor-core", "kind": null},
+                ]},
+                {"name": "my-game-editor", "manifest_path": "/g/editor/Cargo.toml", "dependencies": [
+                    {"name": "fanalor-editor", "kind": null},
+                    {"name": "fanalor-bridge", "kind": "dev"},
+                ]},
+                {"name": "my-game-mcp", "manifest_path": "/g/mcp/Cargo.toml", "dependencies": [
+                    {"name": "fanalor-mcp", "kind": null},
+                    {"name": "fanalor-editor", "kind": "dev"},
+                ]},
+            ]
+        });
+        let source =
+            from_metadata(&metadata, "my-game", Path::new("/g"), Path::new(EXE)).expect("found");
+        assert_eq!(
+            source.build[..5],
+            [
+                "build",
+                "--package",
+                "my-game",
+                "--package",
+                "my-game-editor"
+            ],
+            "{source:?}"
+        );
+        assert!(
+            !source.build.iter().any(|a| a == "my-game-mcp"),
+            "a dev-dependency builds no editor"
+        );
+        // Into the editor's own target folder, whatever the environment
+        // says: the library is loaded from beside the editor.
+        assert!(
+            source.build.windows(2).any(|w| w == ["--target-dir", "/t"]),
+            "{source:?}"
+        );
+        assert!(source
+            .build
+            .contains(&"--message-format=json-render-diagnostics".to_owned()));
+    }
+
+    #[test]
     fn a_game_alone_in_its_workspace_is_built_alone_and_a_missing_one_said() {
         let metadata = serde_json::json!({
             "packages": [{"name": "my-game", "manifest_path": "/g/Cargo.toml"}]
         });
-        let source = from_metadata(&metadata, "my-game", Path::new("/g")).expect("found");
+        let source =
+            from_metadata(&metadata, "my-game", Path::new("/g"), Path::new(EXE)).expect("found");
         assert!(!source.build.iter().any(|a| a == "fanalor-editor"));
-        assert!(from_metadata(&metadata, "other", Path::new("/g")).is_err());
+        assert!(from_metadata(&metadata, "other", Path::new("/g"), Path::new(EXE)).is_err());
     }
 
     #[test]

@@ -18,7 +18,7 @@ const ANSWER: Duration = Duration::from_secs(30);
 pub fn call(port: u16, command: Command) -> Result<Value, ToolError> {
     let mut client = BridgeClient::connect(port, CONNECT).map_err(|e| {
         ToolError(format!(
-            "no editor is listening on port {port} ({e}): start it with `fanalor-editor --bridge`"
+            "no editor is listening on port {port} ({e}): start the project's editor with `--bridge` — `cargo run -p fanalor-editor -- --bridge` in the engine's repository, `cargo run -p <game>-editor -- --game game/build.ron --bridge` in a game's own"
         ))
     })?;
     client.call(command, ANSWER).map_err(ToolError)

@@ -71,6 +71,15 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             "side_worlds": frame.side_worlds_open(),
             // Which view the viewport shows: "2D" or "3D".
             "view": editor.views.dimension().label(),
+            // The game's library loaded, or why none is: what a game's own
+            // repository checks its editor plays it with.
+            "game": {
+                "loaded": editor.game.loaded().map(|path| path.display().to_string()),
+                "problem": editor.game.problem(),
+                // A build of it running or asked for: what was refused may
+                // yet load (the start-up rebuild, a change to its sources).
+                "building": editor.game.reload.pending(),
+            },
         })),
         Command::Read => read::entities(frame.world, &editor.registry),
         Command::Snap { .. } | Command::Console { .. } | Command::Settings { .. } => {

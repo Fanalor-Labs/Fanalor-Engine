@@ -19,6 +19,10 @@ after it is written, and refuses a folder that is there already.
   beside it. A game in a repository of its own needs the editor built in
   that repository too — an editor launcher crate depending on the editor
   as a library, Fyrox's `editor` package — which is a stage of its own.
+  Stage 184 is that stage
+  (184-a-game-in-a-repository-of-its-own.md): `new-game --standalone`
+  writes a workspace of its own, the editor built in it; a game in
+  `games/` is still this one.
 - **A game brings its assets.** `--game games/<name>/build.ron` makes the
   editor's asset root the folder that manifest names: the game's scenes,
   input map and sprites are the ones it opens and watches. `dist` and

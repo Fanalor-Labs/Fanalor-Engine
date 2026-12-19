@@ -59,7 +59,7 @@ jobs:
     runs-on: ubuntu-latest
     # The games these tests build link with plain `release`: `dist`'s fat
     # LTO would add a multi-minute link per game to every pull request.
-    # The Pages job ships with `dist` (crates/xtask/src/profile.rs).
+    # The Pages job ships with `dist` (crates/fanalor-build/src/cli/profile.rs).
     env:
       FANALOR_DIST_PROFILE: release
     steps:
@@ -438,6 +438,58 @@ jobs:
           cargo fmt -p ci-game-3d --check
           cargo test -p ci-game-3d
           cargo clippy -p ci-game-3d --all-targets -- -D warnings
+
+  # A game in a repository of its own (stage 184,
+  # docs/decisions/184-a-game-in-a-repository-of-its-own.md): `new-game
+  # --standalone` writes a workspace of its own for a 2D and a 3D game,
+  # taking the engine by this checkout's path instead of the release's git
+  # tag, and each builds, tests and lints clean as its own CI would run it;
+  # the 2D one packages with `cargo xtask dist` (plain `release`, as the
+  # web tests build) and its scenes migrate clean; the 3D one's editor
+  # opens the game, plays it and stops under Xvfb, and rebuilds and loads a
+  # game `cargo build --workspace` left (its editor/tests/play.rs, one test
+  # at a time: each builds what it needs). One target folder for both: the
+  # engine is the same path for each, and each game's members are named
+  # after it (ci-standalone-editor, ci-standalone-3d-editor, …), so neither
+  # game's build disturbs the other's.
+  standalone:
+    name: A game in a repository of its own
+    runs-on: ubuntu-latest
+    env:
+      CARGO_TARGET_DIR: ${{ github.workspace }}/../standalone-target
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: standalone
+          workspaces: ". -> ../standalone-target"
+      - name: ALSA and udev headers, Xvfb and a software Vulkan driver
+        run: .github/scripts/mesa.sh libasound2-dev libudev-dev pkg-config xvfb libxkbcommon-x11-0
+      - name: A 2D game
+        run: |
+          cargo xtask new-game ci-standalone --standalone ../standalone-2d --engine-path .
+          cd ../standalone-2d
+          cargo fmt --all --check
+          cargo build --workspace
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo xtask migrate --check
+          FANALOR_DIST_PROFILE=release cargo xtask dist
+          test -x "dist/Ci Standalone/Ci Standalone"
+          test -f "dist/Ci Standalone/assets/scenes/main.ron"
+      - name: A 3D game, played in its editor
+        run: |
+          cargo xtask new-game ci-standalone-3d --3d --standalone ../standalone-3d --engine-path .
+          cd ../standalone-3d
+          cargo fmt --all --check
+          cargo build --workspace
+          cargo test --workspace
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo xtask migrate --check
+          xvfb-run -a cargo test -p ci-standalone-3d-editor --test play -- --ignored --test-threads=1
 
   # Stage 148's gate
   # (docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md),
