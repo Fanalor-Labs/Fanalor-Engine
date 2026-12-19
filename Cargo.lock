@@ -1228,6 +1228,8 @@ dependencies = [
 name = "fanalor-hub"
 version = "0.5.3"
 dependencies = [
+ "fanalor-bridge",
+ "fanalor-build",
  "fanalor-core",
  "fanalor-player",
  "fanalor-render",

@@ -15,6 +15,9 @@ publish = false
 windowed = []
 
 [dependencies]
+# Stage 184's standalone template (New project) and its lock reseeding
+# (Upgrade): the same code `cargo xtask new-game --standalone` runs.
+fanalor-build.workspace = true
 # The window, egui, and the per-user data folder the list and builds live in.
 fanalor-core.workspace = true
 log.workspace = true
@@ -31,6 +34,8 @@ serde_json.workspace = true
 toml_edit.workspace = true
 
 [dev-dependencies]
+# The end-to-end test asks the editor it launched for its status.
+fanalor-bridge.workspace = true
 # The window's screenshot test draws the Hub's egui through the engine's
 # backend, headless.
 fanalor-render.workspace = true

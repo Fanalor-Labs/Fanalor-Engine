@@ -8,6 +8,9 @@
 
 use std::path::{Path, PathBuf};
 
+use fanalor_build::new_game::standalone::{self, Engine};
+use fanalor_build::new_game::Names;
+
 use crate::engine::{self, EngineSource};
 
 /// Which defaults a new project starts from, as `new-game` and `--3d`.
@@ -52,24 +55,45 @@ pub trait Generator: Send + Sync {
     fn generate(&self, request: &NewProject) -> Result<PathBuf, String>;
 }
 
-/// The engine's own template, the one this Hub was built with.
+/// The engine's own template, the one this Hub was built with: stage
+/// 184's `fanalor_build::new_game::standalone`, the workspace `cargo xtask
+/// new-game --standalone` writes — the game, `<game>-editor`,
+/// `<game>-xtask`, `<game>-mcp`, its CI — pinned to the request's tag (its
+/// `Cargo.lock` the engine's when the tag is this Hub's own) or path.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct EngineTemplate;
 
 impl Generator for EngineTemplate {
-    fn check_name(&self, _name: &str, _dimension: Dimension) -> Result<(), String> {
-        Err(UNAVAILABLE.to_owned())
+    fn check_name(&self, name: &str, dimension: Dimension) -> Result<(), String> {
+        let names = Names::new(name, None)?;
+        standalone::refuses(&names, template_dimension(dimension))
     }
 
-    fn generate(&self, _request: &NewProject) -> Result<PathBuf, String> {
-        Err(UNAVAILABLE.to_owned())
+    fn generate(&self, request: &NewProject) -> Result<PathBuf, String> {
+        let names = Names::new(&request.name, None)?;
+        let engine = match &request.engine {
+            EngineSource::Git { url, tag } => Engine::Git {
+                url: url.clone(),
+                tag: tag.clone(),
+            },
+            EngineSource::Path(root) => Engine::Path(root.clone()),
+        };
+        standalone::create(
+            &request.folder(),
+            &names,
+            template_dimension(request.dimension),
+            &engine,
+        )
     }
 }
 
-/// What [`EngineTemplate`] says until stage 184's generator is a library
-/// this crate can call.
-const UNAVAILABLE: &str =
-    "this Hub was built without the standalone project template (stage 184): add an existing project instead";
+/// The template's dimension for the Hub's.
+fn template_dimension(dimension: Dimension) -> fanalor_build::new_game::Dimension {
+    match dimension {
+        Dimension::D2 => fanalor_build::new_game::Dimension::D2,
+        Dimension::D3 => fanalor_build::new_game::Dimension::D3,
+    }
+}
 
 /// Makes `request`'s project with `generator`, refusing a folder that
 /// exists; `made` is told the folder as soon as it is written, then the
