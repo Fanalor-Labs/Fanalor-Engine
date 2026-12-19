@@ -118,8 +118,10 @@ fn main() -> ExitCode {
             println!("{}", usage());
             return ExitCode::SUCCESS;
         }
-        Some(other) => fanalor_build::cli::run(other, args, &Workspace::new(workspace_root()))
-            .unwrap_or_else(|| Err(format!("unknown task `{other}`\n\n{}", usage()))),
+        Some(other) => {
+            fanalor_build::cli::run(other, args, &Workspace::new(workspace_root()), &usage())
+                .unwrap_or_else(|| Err(format!("unknown task `{other}`\n\n{}", usage())))
+        }
     };
     match result {
         Ok(()) => ExitCode::SUCCESS,

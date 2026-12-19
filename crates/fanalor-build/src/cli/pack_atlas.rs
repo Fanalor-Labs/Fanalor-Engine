@@ -9,7 +9,11 @@ use fanalor_assets::packer::{default_atlas_path, pack_folder, PackOptions};
 use super::Workspace;
 
 /// Parses the arguments after `pack-atlas` and packs.
-pub fn run(mut args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<(), String> {
+pub fn run(
+    mut args: impl Iterator<Item = String>,
+    workspace: &Workspace,
+    usage: &str,
+) -> Result<(), String> {
     let mut folder = None;
     let mut out = None;
     let mut root = None;
@@ -24,13 +28,13 @@ pub fn run(mut args: impl Iterator<Item = String>, workspace: &Workspace) -> Res
             "--max-size" => options.max_size = number(&arg, &value()?)?.max(1),
             "--trim" => options.trim = true,
             other if other.starts_with("--") => {
-                return Err(format!("unknown option `{other}`\n\n{}", super::USAGE))
+                return Err(format!("unknown option `{other}`\n\n{usage}"))
             }
             other if folder.is_none() => folder = Some(PathBuf::from(other)),
             other => return Err(format!("one folder only, not `{other}` too")),
         }
     }
-    let folder = folder.ok_or(format!("pack-atlas needs a folder\n\n{}", super::USAGE))?;
+    let folder = folder.ok_or(format!("pack-atlas needs a folder\n\n{usage}"))?;
     if !folder.is_dir() {
         return Err(format!("{} is not a folder", folder.display()));
     }

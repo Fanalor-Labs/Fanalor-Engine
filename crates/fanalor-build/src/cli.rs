@@ -63,7 +63,7 @@ pub fn main(workspace: &Workspace) -> ExitCode {
             println!("{usage}");
             return ExitCode::SUCCESS;
         }
-        Some(task) => run(task, args, workspace)
+        Some(task) => run(task, args, workspace, &usage)
             .unwrap_or_else(|| Err(format!("unknown task `{task}`\n\n{usage}"))),
     };
     match result {
@@ -76,16 +76,18 @@ pub fn main(workspace: &Workspace) -> ExitCode {
 }
 
 /// Runs the game task `task` with the arguments after it, in `workspace`;
-/// `None` for a task that is not one of these.
+/// `None` for a task that is not one of these. `usage` is the calling
+/// command line's whole usage, which an unknown option's error ends with.
 pub fn run(
     task: &str,
     args: impl Iterator<Item = String>,
     workspace: &Workspace,
+    usage: &str,
 ) -> Option<Result<(), String>> {
     Some(match task {
-        "dist" => dist_command(args, workspace),
-        "pack" => pack_command(args, workspace),
-        "pack-atlas" => pack_atlas::run(args, workspace),
+        "dist" => dist_command(args, workspace, usage),
+        "pack" => pack_command(args, workspace, usage),
+        "pack-atlas" => pack_atlas::run(args, workspace, usage),
         "migrate" => migrate::run(args, workspace),
         _ => return None,
     })
@@ -94,6 +96,7 @@ pub fn run(
 fn dist_command(
     mut args: impl Iterator<Item = String>,
     workspace: &Workspace,
+    usage: &str,
 ) -> Result<(), String> {
     let mut manifest = workspace.manifest().to_path_buf();
     let mut out = workspace.root().join("dist");
@@ -104,7 +107,7 @@ fn dist_command(
             "--manifest" => manifest = PathBuf::from(value()?),
             "--out" => out = PathBuf::from(value()?),
             "--web" => for_web = true,
-            other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
+            other => return Err(format!("unknown option `{other}`\n\n{usage}")),
         }
     }
     packaging::plan(&manifest, &out, for_web)?.run(workspace.root())
@@ -113,6 +116,7 @@ fn dist_command(
 fn pack_command(
     mut args: impl Iterator<Item = String>,
     workspace: &Workspace,
+    usage: &str,
 ) -> Result<(), String> {
     let mut manifest = workspace.manifest().to_path_buf();
     let mut out = None;
@@ -121,7 +125,7 @@ fn pack_command(
         match arg.as_str() {
             "--manifest" => manifest = PathBuf::from(value()?),
             "--out" => out = Some(PathBuf::from(value()?)),
-            other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
+            other => return Err(format!("unknown option `{other}`\n\n{usage}")),
         }
     }
     let dist = workspace.root().join("dist");
@@ -131,4 +135,22 @@ fn pack_command(
             .join(PACK_FILE)
     });
     pack::run(&plan, &out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn an_unknown_option_ends_with_the_caller_s_whole_usage() {
+        let workspace = Workspace::new(std::env::temp_dir());
+        for task in ["dist", "pack", "pack-atlas"] {
+            let args = ["--no-such-option".to_owned()].into_iter();
+            let error = run(task, args, &workspace, "THE WHOLE USAGE")
+                .expect("a game task")
+                .expect_err("unknown option");
+            assert!(error.ends_with("THE WHOLE USAGE"), "{task}: {error}");
+        }
+        assert!(run("bench", std::iter::empty(), &workspace, "").is_none());
+    }
 }
