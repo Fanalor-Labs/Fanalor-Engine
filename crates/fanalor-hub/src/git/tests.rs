@@ -143,3 +143,45 @@ fn a_git_that_never_answers_is_given_up_on_within_its_limit_and_3_s() {
     assert!(answer.is_err_and(|e| e.contains("no answer")));
     assert!(start.elapsed() < limit + std::time::Duration::from_secs(3));
 }
+
+#[test]
+fn a_file_is_read_at_1_tag_of_a_remote_and_its_scratch_is_gone_after() {
+    let dir = Scratch::new("hub-git-at-tag");
+    let remote = dir.join("engine");
+    std::fs::create_dir_all(&remote).expect("folder");
+    git(&remote, &["init", "--quiet"]);
+    std::fs::write(remote.join("Cargo.lock"), "first").expect("write");
+    git(&remote, &["add", "Cargo.lock"]);
+    git(&remote, &["commit", "--quiet", "-m", "one"]);
+    git(&remote, &["tag", "v1.0.0"]);
+    std::fs::write(remote.join("Cargo.lock"), "second").expect("write");
+    git(&remote, &["commit", "--quiet", "-am", "two"]);
+    git(&remote, &["tag", "v1.0.1"]);
+    let url = format!("file://{}", remote.display());
+    let git_program = Path::new(GIT);
+
+    let scratch = dir.join("fetch");
+    let read = file_at_tag(git_program, &url, "v1.0.0", "Cargo.lock", &scratch);
+    assert_eq!(read.as_deref(), Ok("first"));
+    assert!(!scratch.exists());
+    let read = file_at_tag(git_program, &url, "v1.0.1", "Cargo.lock", &scratch);
+    assert_eq!(read.as_deref(), Ok("second"));
+    let missing = file_at_tag(git_program, &url, "v9.9.9", "Cargo.lock", &scratch);
+    assert!(missing.is_err() && !scratch.exists(), "{missing:?}");
+}
+
+#[test]
+fn a_committed_file_is_tracked_and_an_ignored_and_a_new_one_are_not() {
+    let dir = Scratch::new("hub-git-tracked");
+    git(&dir, &["init", "--quiet"]);
+    std::fs::write(dir.join("Cargo.toml"), "[workspace]\n").expect("write");
+    std::fs::write(dir.join(".gitignore"), "Cargo.lock\n").expect("write");
+    git(&dir, &["add", "Cargo.toml", ".gitignore"]);
+    git(&dir, &["commit", "--quiet", "-m", "one"]);
+    std::fs::write(dir.join("Cargo.lock"), "lock").expect("write");
+    std::fs::write(dir.join("new.txt"), "new").expect("write");
+    let git_program = Path::new(GIT);
+    assert!(is_tracked(git_program, &dir, "Cargo.toml"));
+    assert!(!is_tracked(git_program, &dir, "Cargo.lock"));
+    assert!(!is_tracked(git_program, &dir, "new.txt"));
+}

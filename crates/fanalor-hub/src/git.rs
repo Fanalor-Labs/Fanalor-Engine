@@ -5,11 +5,13 @@
 //! credentials and proxy settings are the user's own, and the Hub needs no
 //! HTTP client.
 
+mod at_tag;
 mod tags;
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+pub use at_tag::{file_at_tag, is_tracked, FETCH_LIMIT};
 pub use tags::{parse_ls_remote, Version};
 
 use crate::process::{command, output_text, output_within};
