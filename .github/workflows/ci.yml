@@ -446,10 +446,12 @@ jobs:
   # tag, and each builds, tests and lints clean as its own CI would run it;
   # the 2D one packages with `cargo xtask dist` (plain `release`, as the
   # web tests build) and its scenes migrate clean; the 3D one's editor
-  # opens the game, plays it and stops under Xvfb (its editor/tests/play.rs).
-  # One target folder for both: the engine is the same path for each. The
-  # 3D game is generated after the 2D one is built, so nothing of its is
-  # older than the 2D's artifacts of the same name (editor/, xtask/, mcp/).
+  # opens the game, plays it and stops under Xvfb, and rebuilds and loads a
+  # game `cargo build --workspace` left (its editor/tests/play.rs, one test
+  # at a time: each builds what it needs). One target folder for both: the
+  # engine is the same path for each, and each game's members are named
+  # after it (ci-standalone-editor, ci-standalone-3d-editor, …), so neither
+  # game's build disturbs the other's.
   standalone:
     name: A game in a repository of its own
     runs-on: ubuntu-latest
@@ -487,7 +489,7 @@ jobs:
           cargo test --workspace
           cargo clippy --workspace --all-targets -- -D warnings
           cargo xtask migrate --check
-          xvfb-run -a cargo test -p ci-standalone-3d-editor --test play -- --ignored
+          xvfb-run -a cargo test -p ci-standalone-3d-editor --test play -- --ignored --test-threads=1
 
   # Stage 148's gate
   # (docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md),
