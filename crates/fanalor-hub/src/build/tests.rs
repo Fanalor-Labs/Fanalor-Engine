@@ -166,6 +166,7 @@ fn metadata_counts_3_crates_to_build_and_4_local_packages_leaving_the_dev_depend
     assert_eq!(metadata.total, 3);
     // This editor takes no `fanalor-editor`: built because it is launched.
     assert_eq!(metadata.packages, ["my-game", "my-game-editor"]);
+    assert!(metadata.editor_apart);
     assert_eq!(
         metadata.local_names(),
         ["dep", "devonly", "my-game", "my-game-editor"]
@@ -236,6 +237,7 @@ fn a_184_project_builds_its_game_and_1_editor_as_its_hot_reload_does_not_its_mcp
     });
     let metadata = from_json(&json, "my-game", "my-game-editor").expect("reads");
     assert_eq!(metadata.packages, ["my-game", "my-game-editor"]);
+    assert!(!metadata.editor_apart);
     assert_eq!(metadata.total, 2);
 }
 

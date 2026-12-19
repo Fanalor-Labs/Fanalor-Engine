@@ -115,7 +115,24 @@ pub fn read_metadata(
     reporter.run(plan.cargo(cargo, &args), |line| json.push_str(line))?;
     let json: serde_json::Value =
         serde_json::from_str(&json).map_err(|e| format!("cannot read cargo metadata: {e}"))?;
-    metadata::from_json(&json, &plan.game, &plan.editor)
+    let metadata = metadata::from_json(&json, &plan.game, &plan.editor)?;
+    if metadata.editor_apart {
+        let said = format!(
+            "{} takes no {}: it is built too, but its hot reload will build a different set ({}), which may resolve other features",
+            plan.editor,
+            metadata::EDITOR_CRATE,
+            metadata
+                .packages
+                .iter()
+                .filter(|p| **p != plan.editor)
+                .cloned()
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        log::warn!("{}: {said}", plan.project.display());
+        reporter.line(said);
+    }
+    Ok(metadata)
 }
 
 /// Before anything of the project compiles into a shared build folder:

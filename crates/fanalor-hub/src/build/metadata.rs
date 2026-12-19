@@ -32,6 +32,10 @@ pub struct Metadata {
     /// editor's hot reload builds ([`reload_set`]), so both resolve the
     /// same features and the stamp takes the reloaded game.
     pub packages: Vec<String>,
+    /// Whether the launched editor is in `packages` only because the Hub
+    /// added it: it takes no `fanalor-editor`, so its hot reload builds
+    /// the set without it, which may resolve other features.
+    pub editor_apart: bool,
     /// How many crates building `packages` compiles: them and every crate
     /// they need to build and run, not their tests' crates.
     pub total: usize,
@@ -131,6 +135,9 @@ pub fn from_json(json: &Value, game: &str, editor: &str) -> Result<Metadata, Str
         }
     }
     let roots = reload_set(packages, &members, game, editor);
+    let editor_apart = !reload_set(packages, &members, game, game)
+        .iter()
+        .any(|name| name == editor);
     let mut stack: Vec<&str> = Vec::new();
     for root in &roots {
         let id = members
@@ -171,6 +178,7 @@ pub fn from_json(json: &Value, game: &str, editor: &str) -> Result<Metadata, Str
     Ok(Metadata {
         local,
         packages: roots,
+        editor_apart,
         total: seen.len(),
     })
 }
