@@ -2,12 +2,14 @@
 //! `.atlas.ron`, by the packer the editor uses too
 //! (`fanalor_assets::packer`).
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 use fanalor_assets::packer::{default_atlas_path, pack_folder, PackOptions};
 
+use super::Workspace;
+
 /// Parses the arguments after `pack-atlas` and packs.
-pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
+pub fn run(mut args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<(), String> {
     let mut folder = None;
     let mut out = None;
     let mut root = None;
@@ -33,7 +35,12 @@ pub fn run(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(
         return Err(format!("{} is not a folder", folder.display()));
     }
     let atlas = out.unwrap_or_else(|| default_atlas_path(&folder));
-    let root = root.unwrap_or_else(|| workspace.join("assets"));
+    let root = match root {
+        Some(root) => root,
+        None => workspace.asset_root().map_err(|e| {
+            format!("no asset root to write the texture hint against ({e}); pass --root")
+        })?,
+    };
 
     let report = pack_folder(&folder, &atlas, Some(&root), &options).map_err(|e| e.to_string())?;
     println!(

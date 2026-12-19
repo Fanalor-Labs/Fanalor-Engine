@@ -11,23 +11,28 @@ mod packaging;
 mod profile;
 mod server;
 pub(crate) mod web;
+mod workspace;
 
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::process::ExitCode;
 
-use fanalor_player::{MANIFEST_FILE, PACK_FILE};
+use fanalor_player::PACK_FILE;
+
+pub use workspace::Workspace;
 
 /// The game tasks' lines of a usage text, under its `Tasks:`.
 pub const USAGE: &str = "  dist [--web] [--manifest FILE] [--out DIR]
         Build the player with the `dist` profile (release, fat LTO, one
         codegen unit) and package it with its assets and manifest into
-        DIR/<name> (default: build.ron, dist/). With --web,
+        DIR/<name> (default: the workspace's build.ron, dist/). With --web,
         build it for the browser into DIR/<name>-web: the page, the wasm
         and the pack, for any static server. A game whose manifest names
         its server (`game: (package: …, server: BIN)`) ships it too, either
         way, natively into DIR/<name>-server with its assets
   pack [--manifest FILE] [--out FILE]
         Write the manifest and its assets as the one file a web build
-        fetches (default: build.ron, dist/<name>-web/game.pak)
+        fetches (default: the workspace's build.ron,
+        dist/<name>-web/game.pak)
   pack-atlas FOLDER [--out FILE.atlas.ron] [--padding N] [--extrude N]
              [--trim] [--max-size N] [--root DIR]
         Pack every PNG under FOLDER into one sheet and the .atlas.ron
@@ -36,22 +41,46 @@ pub const USAGE: &str = "  dist [--web] [--manifest FILE] [--out DIR]
         a re-pack. Padding defaults to 2, extrusion to 1, the largest
         sheet to 4096; --trim cuts transparent borders off. --root is
         the asset root the texture hint is written against (default:
-        assets/)
+        the build manifest's)
   migrate [FOLDER]... [--check]
         Rewrite every scene, prefab and clip under each FOLDER (default:
-        the asset root of each build.ron in the workspace) as the engine
+        the asset root of each build.ron in the workspace — at its
+        root, beside its build manifest, in games/*) as the engine
         reads and writes it: the current format, renamed components under
         their new names, as an editor save writes them (leading comments
         kept, any other dropped). With --check, write nothing, list what is
         out of date — an older version, or a file not as a save writes it —
         and fail if anything is";
 
-/// Runs the game task `task` with the arguments after it, in the
-/// workspace at `workspace`; `None` for a task that is not one of these.
+/// A game repository's `cargo xtask`: the task this process's command line
+/// names, run in `workspace`, its error printed; the usage for none,
+/// `-h` or `--help`.
+pub fn main(workspace: &Workspace) -> ExitCode {
+    let mut args = std::env::args().skip(1);
+    let usage = format!("Usage: cargo xtask <TASK>\n\nTasks:\n{USAGE}");
+    let result = match args.next().as_deref() {
+        Some("-h" | "--help") | None => {
+            println!("{usage}");
+            return ExitCode::SUCCESS;
+        }
+        Some(task) => run(task, args, workspace)
+            .unwrap_or_else(|| Err(format!("unknown task `{task}`\n\n{usage}"))),
+    };
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// Runs the game task `task` with the arguments after it, in `workspace`;
+/// `None` for a task that is not one of these.
 pub fn run(
     task: &str,
     args: impl Iterator<Item = String>,
-    workspace: &Path,
+    workspace: &Workspace,
 ) -> Option<Result<(), String>> {
     Some(match task {
         "dist" => dist_command(args, workspace),
@@ -62,9 +91,12 @@ pub fn run(
     })
 }
 
-fn dist_command(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
-    let mut manifest = workspace.join(MANIFEST_FILE);
-    let mut out = workspace.join("dist");
+fn dist_command(
+    mut args: impl Iterator<Item = String>,
+    workspace: &Workspace,
+) -> Result<(), String> {
+    let mut manifest = workspace.manifest().to_path_buf();
+    let mut out = workspace.root().join("dist");
     let mut for_web = false;
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("`{arg}` needs a value"));
@@ -75,11 +107,14 @@ fn dist_command(mut args: impl Iterator<Item = String>, workspace: &Path) -> Res
             other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
         }
     }
-    packaging::plan(&manifest, &out, for_web)?.run(workspace)
+    packaging::plan(&manifest, &out, for_web)?.run(workspace.root())
 }
 
-fn pack_command(mut args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
-    let mut manifest = workspace.join(MANIFEST_FILE);
+fn pack_command(
+    mut args: impl Iterator<Item = String>,
+    workspace: &Workspace,
+) -> Result<(), String> {
+    let mut manifest = workspace.manifest().to_path_buf();
     let mut out = None;
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("`{arg}` needs a value"));
@@ -89,7 +124,7 @@ fn pack_command(mut args: impl Iterator<Item = String>, workspace: &Path) -> Res
             other => return Err(format!("unknown option `{other}`\n\n{USAGE}")),
         }
     }
-    let dist = workspace.join("dist");
+    let dist = workspace.root().join("dist");
     let plan = dist::plan(&manifest, &dist)?;
     let out = out.unwrap_or_else(|| {
         dist.join(format!("{}-web", plan.manifest.file_name()))

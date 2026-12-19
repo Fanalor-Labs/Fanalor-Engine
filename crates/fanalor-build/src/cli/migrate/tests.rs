@@ -210,3 +210,36 @@ fn an_old_name_in_a_current_file_is_reported_with_file_and_entity() {
     assert!(stale::stale_names(&path, &ik(2, "TwoBoneIk"), &registry).is_empty());
     assert!(stale::stale_names(&path, &ik(3, "TwoBoneIk2D"), &registry).is_empty());
 }
+
+#[test]
+fn a_game_repository_s_assets_are_found_beside_its_manifest() {
+    // A game in a repository of its own: no build.ron at the root, the
+    // game's in `game/`, which the workspace names as its manifest.
+    let dir = fanalor_testkit::Scratch::new("fanalor-build-migrate-roots");
+    std::fs::create_dir_all(dir.join("game/assets")).expect("assets");
+    std::fs::write(
+        dir.join("game/build.ron"),
+        r#"(version: 1, name: "G", game: (package: "g"))"#,
+    )
+    .expect("manifest");
+    let game = Workspace::new(dir.to_path_buf()).with_manifest(dir.join("game/build.ron"));
+    let roots = asset_roots(&game).expect("found");
+    assert_eq!(roots.len(), 1, "{roots:?}");
+    assert!(roots[0].ends_with("game/assets"), "{roots:?}");
+    // Without the manifest named, there is no build.ron to read.
+    assert!(asset_roots(&Workspace::new(dir.to_path_buf())).is_err());
+}
+
+#[test]
+fn the_engine_s_assets_and_its_games_are_all_found() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .canonicalize()
+        .expect("the workspace");
+    let roots = asset_roots(&Workspace::new(root.clone())).expect("found");
+    assert!(roots.contains(&root.join("assets")), "{roots:?}");
+    assert!(
+        roots.contains(&root.join("games/courtyard/assets")),
+        "{roots:?}"
+    );
+}

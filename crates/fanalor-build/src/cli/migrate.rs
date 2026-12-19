@@ -28,6 +28,8 @@ use fanalor_ecs::World;
 use fanalor_player::{Manifest, MANIFEST_FILE};
 use fanalor_scene::format::{from_scene_file, parse, to_scene_file, to_text};
 use fanalor_scene::{AnimationClip, ComponentRegistry};
+
+use super::Workspace;
 use serde::de::IgnoredAny;
 use serde::Deserialize;
 
@@ -52,7 +54,7 @@ pub struct Outdated {
 }
 
 /// Runs the task: `migrate [FOLDER]... [--check]`.
-pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), String> {
+pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<(), String> {
     let mut folders = Vec::new();
     let mut check = false;
     for arg in args {
@@ -85,7 +87,7 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
         }
     }
     let shown = |path: &Path| {
-        path.strip_prefix(workspace)
+        path.strip_prefix(workspace.root())
             .unwrap_or(path)
             .display()
             .to_string()
@@ -128,8 +130,10 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Path) -> Result<(), S
 }
 
 /// The asset root of every build manifest in the workspace: `build.ron`
-/// and `*.build.ron` at the root, and each game's `build.ron`.
-fn asset_roots(workspace: &Path) -> Result<Vec<PathBuf>, String> {
+/// and `*.build.ron` at the root and beside the workspace's own manifest
+/// (`game/` in a game's repository), and each `games/*` game's.
+fn asset_roots(workspace: &Workspace) -> Result<Vec<PathBuf>, String> {
+    let root = workspace.root();
     let mut manifests = Vec::new();
     let mut manifests_in = |dir: &Path| {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -142,17 +146,21 @@ fn asset_roots(workspace: &Path) -> Result<Vec<PathBuf>, String> {
             }
         }
     };
-    manifests_in(workspace);
-    if let Ok(games) = std::fs::read_dir(workspace.join("games")) {
+    manifests_in(root);
+    if let Some(beside) = workspace.manifest().parent().filter(|dir| *dir != root) {
+        manifests_in(beside);
+    }
+    if let Ok(games) = std::fs::read_dir(root.join("games")) {
         for game in games.flatten() {
             manifests_in(&game.path());
         }
     }
     manifests.sort();
+    manifests.dedup();
     let mut roots: Vec<PathBuf> = Vec::new();
     for manifest in manifests {
         let read = Manifest::load(&manifest).map_err(|e| format!("{}: {e}", manifest.display()))?;
-        let dir = manifest.parent().unwrap_or(workspace);
+        let dir = manifest.parent().unwrap_or(root);
         let root = read.asset_root(dir);
         let root = root.canonicalize().unwrap_or(root);
         if !roots.contains(&root) {

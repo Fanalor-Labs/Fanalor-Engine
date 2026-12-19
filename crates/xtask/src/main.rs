@@ -16,6 +16,7 @@ mod web_size;
 use std::path::PathBuf;
 use std::process::ExitCode;
 
+use fanalor_build::cli::Workspace;
 use fanalor_build::new_game;
 
 /// The engine repository's own tasks' lines of the usage, after the game
@@ -113,7 +114,7 @@ fn main() -> ExitCode {
             println!("{}", usage());
             return ExitCode::SUCCESS;
         }
-        Some(other) => fanalor_build::cli::run(other, args, &workspace_root())
+        Some(other) => fanalor_build::cli::run(other, args, &Workspace::new(workspace_root()))
             .unwrap_or_else(|| Err(format!("unknown task `{other}`\n\n{}", usage()))),
     };
     match result {
