@@ -487,7 +487,7 @@ jobs:
           cargo test --workspace
           cargo clippy --workspace --all-targets -- -D warnings
           cargo xtask migrate --check
-          xvfb-run -a cargo test -p editor --test play -- --ignored
+          xvfb-run -a cargo test -p ci-standalone-3d-editor --test play -- --ignored
 
   # Stage 148's gate
   # (docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md),

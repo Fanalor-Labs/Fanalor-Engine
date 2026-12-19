@@ -130,11 +130,11 @@ mod tests {
                 {"name": "my-game", "manifest_path": "/g/game/Cargo.toml", "dependencies": [
                     {"name": "fanalor-core", "kind": null},
                 ]},
-                {"name": "editor", "manifest_path": "/g/editor/Cargo.toml", "dependencies": [
+                {"name": "my-game-editor", "manifest_path": "/g/editor/Cargo.toml", "dependencies": [
                     {"name": "fanalor-editor", "kind": null},
                     {"name": "fanalor-bridge", "kind": "dev"},
                 ]},
-                {"name": "mcp", "manifest_path": "/g/mcp/Cargo.toml", "dependencies": [
+                {"name": "my-game-mcp", "manifest_path": "/g/mcp/Cargo.toml", "dependencies": [
                     {"name": "fanalor-mcp", "kind": null},
                     {"name": "fanalor-editor", "kind": "dev"},
                 ]},
@@ -143,11 +143,17 @@ mod tests {
         let source = from_metadata(&metadata, "my-game", Path::new("/g")).expect("found");
         assert_eq!(
             source.build[..5],
-            ["build", "--package", "my-game", "--package", "editor"],
+            [
+                "build",
+                "--package",
+                "my-game",
+                "--package",
+                "my-game-editor"
+            ],
             "{source:?}"
         );
         assert!(
-            !source.build.iter().any(|a| a == "mcp"),
+            !source.build.iter().any(|a| a == "my-game-mcp"),
             "a dev-dependency builds no editor"
         );
     }

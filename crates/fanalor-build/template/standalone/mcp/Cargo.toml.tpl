@@ -1,5 +1,5 @@
 [package]
-name = "mcp"
+name = "{{package}}-mcp"
 description = "{{title}}'s MCP server: the game's scenes, assets, runs and editor, for an AI client."
 version.workspace = true
 edition.workspace = true

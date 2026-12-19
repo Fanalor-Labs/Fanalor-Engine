@@ -1,5 +1,5 @@
 [package]
-name = "xtask"
+name = "{{package}}-xtask"
 description = "{{title}}'s build tasks: `cargo xtask dist` packages the game."
 version.workspace = true
 edition.workspace = true

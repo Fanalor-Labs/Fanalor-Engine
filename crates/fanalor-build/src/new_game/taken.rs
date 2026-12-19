@@ -175,19 +175,14 @@ impl Taken {
     }
 
     /// What a standalone game's workspace takes ([`super::standalone`]):
-    /// what any workspace takes, its members beside the game (`editor`,
-    /// `xtask`, `mcp`, each a package and a binary), and the packages of
-    /// the engine's `Cargo.lock` the workspace will depend on
+    /// what any workspace takes and the packages of the engine's
+    /// `Cargo.lock` the workspace will depend on
     /// ([`manifest::locked_engine_dependencies`]), as this library was
-    /// built.
+    /// built. Its members beside the game are named after it
+    /// ([`super::standalone::member_package`]), so no name of a game's
+    /// is one of theirs.
     pub fn standalone() -> Self {
         let mut taken = Self::always();
-        for member in super::standalone::MEMBERS {
-            taken.add(
-                member,
-                format!("the workspace's package and binary `{member}` ({member}/)"),
-            );
-        }
         let locked = manifest::locked_engine_dependencies(super::standalone::ENGINE_LOCK)
             .expect("the engine's Cargo.lock is TOML (cargo wrote it)");
         for name in locked {

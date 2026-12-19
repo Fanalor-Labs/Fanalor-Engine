@@ -1,19 +1,20 @@
 # CLAUDE.md
 
 {{title}}: a game on the Fanalor engine (Rust, `wgpu` + `winit`), the
-engine a dependency pinned in the root `Cargo.toml` ({{engine_pin}}). README.md has the layout and the commands.
+engine a dependency pinned in the root `Cargo.toml` ({{engine_pin}}).
+README.md has the layout and the commands.
 
 ## Commands
 
 ```sh
-cargo run -p {{package}}                                   # play
-cargo build -p editor -p {{package}}                       # editor + game, built together
-cargo run -p editor -- --game game/build.ron scenes/main.ron
+cargo run -p {{package}}                                  # play
+cargo build -p {{package}}-editor -p {{package}}          # editor + game, built together
+cargo run -p {{package}}-editor -- --game game/build.ron scenes/main.ron
 cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings      # must be clean
+cargo clippy --workspace --all-targets -- -D warnings     # must be clean
 cargo fmt --all
-cargo xtask dist [--web]                                   # package into dist/
-cargo xtask migrate [--check]                              # scenes, prefabs, clips to the current format
+cargo xtask dist [--web]                                  # package into dist/
+cargo xtask migrate [--check]                             # scenes, prefabs, clips to the current format
 ```
 
 The editor and the game have infinite event loops: launch them detached,

@@ -31,15 +31,20 @@ cargo clippy --workspace --all-targets -- -D warnings
 ## Edit
 
 ```sh
-cargo build -p editor -p {{package}}          # the editor and the game, built together
-cargo run -p editor -- --game game/build.ron scenes/main.ron
+cargo build -p {{package}}-editor -p {{package}}   # the editor and the game, together
+cargo run -p {{package}}-editor -- --game game/build.ron scenes/main.ron
 ```
 
 Build both in **one** command: the editor loads the game's library only
 when they were built together (its stamp names what differs otherwise).
 Play runs the game; saving a change to `game/src/` rebuilds it and swaps it
-in while it plays. `xvfb-run -a cargo test -p editor --test play --
---ignored` checks the editor plays the game, under a display.
+in while it plays. `xvfb-run -a cargo test -p {{package}}-editor --test
+play -- --ignored` checks the editor plays the game, under a display.
+
+Each member is named after the game (`{{package}}-editor`,
+`{{package}}-xtask`, `{{package}}-mcp`), so two games never build a
+package of the same name: their builds can share a cache, and one game's
+running editor never holds another's executable.
 
 ## Package
 
@@ -51,10 +56,11 @@ cargo xtask migrate --check   # every scene, prefab and clip current
 
 ## An AI in the editor
 
-`.mcp.json` starts the MCP server on the game (`cargo run -q -p mcp --
---project game`): it reads and edits scenes, runs them headless and looks
-at them, builds and tests; with the editor started with `--bridge`, it
-drives the editor too. Build it once first (`cargo build -p mcp`).
+`.mcp.json` starts the MCP server on the game (`cargo run -q -p
+{{package}}-mcp -- --project game`): it reads and edits scenes, runs them
+headless and looks at them, builds and tests; with the editor started
+with `--bridge`, it drives the editor too. Build it once first
+(`cargo build -p {{package}}-mcp`).
 
 ## Upgrading the engine
 

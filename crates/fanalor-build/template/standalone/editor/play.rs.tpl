@@ -7,7 +7,7 @@
 //! Launches the editor, so it needs a display and a GPU adapter; ignored
 //! by default. Under Xvfb with a software Vulkan driver (Mesa's lavapipe):
 //!
-//!   xvfb-run -a cargo test -p editor --test play -- --ignored
+//!   xvfb-run -a cargo test -p {{package}}-editor --test play -- --ignored
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Process, Stdio};
@@ -46,14 +46,17 @@ impl Drop for Editor {
     }
 }
 
-/// `cargo build -p editor -p {{package}}`: the game's library beside the
-/// editor's executable, built with it, as the editor's stamp asks.
+/// `cargo build -p {{package}}-editor -p {{package}}`: the game's library
+/// beside the editor's executable, built with it, as the editor's stamp
+/// asks.
 fn build_together() {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut build = Process::new(cargo);
     build
         .current_dir(root())
-        .args(["build", "--package", "editor", "--package", "{{package}}"]);
+        .args(["build", "--package"])
+        .arg("{{package}}-editor")
+        .args(["--package", "{{package}}"]);
     if !cfg!(debug_assertions) {
         build.arg("--release");
     }
@@ -70,7 +73,7 @@ fn launch() -> (Editor, BridgeClient) {
     let log = std::env::temp_dir().join(format!("{{package}}-editor-{port}.log"));
     let stderr = std::fs::File::create(&log).expect("the log file");
     let manifest = root().join("game").join("build.ron");
-    let child = Process::new(env!("CARGO_BIN_EXE_editor"))
+    let child = Process::new(env!("CARGO_BIN_EXE_{{package}}-editor"))
         .arg("--game")
         .arg(&manifest)
         .args(["scenes/main.ron", "--bridge", &port.to_string()])

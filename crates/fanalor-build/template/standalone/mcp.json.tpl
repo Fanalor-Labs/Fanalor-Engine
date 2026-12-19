@@ -2,7 +2,7 @@
   "mcpServers": {
     "fanalor": {
       "command": "cargo",
-      "args": ["run", "-q", "-p", "mcp", "--", "--project", "game"]
+      "args": ["run", "-q", "-p", "{{package}}-mcp", "--", "--project", "game"]
     }
   }
 }

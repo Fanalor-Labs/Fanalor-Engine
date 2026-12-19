@@ -92,7 +92,22 @@ fn a_standalone_game_is_a_workspace_with_every_file_filled_in() {
             &std::fs::read_to_string(dir.join(".mcp.json")).expect(".mcp.json"),
         )
         .expect("JSON");
-        assert_eq!(mcp["mcpServers"]["fanalor"]["args"][3], "mcp");
+        assert_eq!(mcp["mcpServers"]["fanalor"]["args"][3], "my-game-mcp");
+        // Every member named after the game: no two games' workspaces
+        // share a package name (a shared build directory, a running
+        // editor's executable on Windows).
+        for member in MEMBERS {
+            let manifest = std::fs::read_to_string(dir.join(member).join("Cargo.toml"))
+                .expect("the member's manifest");
+            let manifest: toml_edit::DocumentMut = manifest.parse().expect("TOML");
+            assert_eq!(
+                manifest["package"]["name"].as_str(),
+                Some(format!("my-game-{member}").as_str())
+            );
+        }
+        let config =
+            std::fs::read_to_string(dir.join(".cargo/config.toml")).expect(".cargo/config.toml");
+        assert!(config.contains("xtask = \"run --quiet --package my-game-xtask --\""));
         // The editor's test walks the player by the action the dimension's
         // template moves it with, and reads the transform it has.
         let play = std::fs::read_to_string(dir.join("editor/tests/play.rs")).expect("play.rs");
@@ -101,6 +116,15 @@ fn a_standalone_game_is_a_workspace_with_every_file_filled_in() {
             Dimension::D3 => ("\"move_up\"", "Transform3D::NAME"),
         };
         assert!(play.contains(walk) && play.contains(transform), "{play}");
+        assert!(play.contains("env!(\"CARGO_BIN_EXE_my-game-editor\")"));
+        for doc in ["README.md", "CLAUDE.md"] {
+            let text = std::fs::read_to_string(dir.join(doc)).expect(doc);
+            assert!(
+                text.contains("cargo build -p my-game-editor -p my-game"),
+                "{doc}"
+            );
+            assert!(!text.contains("-p editor"), "{doc}");
+        }
         assert!(
             create(
                 &dir,
@@ -182,9 +206,11 @@ fn it_packages_and_migrates_as_it_is() {
 fn a_name_the_workspace_takes_is_refused_before_anything_is_written() {
     let scratch = fanalor_testkit::Scratch::new("fanalor-build-standalone-taken");
     for (name, says) in [
-        ("editor", "the workspace's package and binary `editor`"),
-        ("xtask", "the workspace's package and binary `xtask`"),
-        ("mcp", "the workspace's package and binary `mcp`"),
+        (
+            "fanalor",
+            "`fanalor`'s editor would be the package `fanalor-editor`: \
+             `fanalor-editor` is taken by the engine's dependency `fanalor-editor`",
+        ),
         ("fanalor-core", "the engine's dependency `fanalor-core`"),
         ("wgpu", "the engine's dependency `wgpu`"),
         ("serde", "serde"),
@@ -196,6 +222,11 @@ fn a_name_the_workspace_takes_is_refused_before_anything_is_written() {
         assert!(refused.contains(says), "{name}: {refused}");
         assert!(!dir.exists(), "{name}: nothing written");
     }
-    // The engine's sample games are no dependency of a standalone game.
-    assert!(Taken::standalone().refuses("platformer").is_ok());
+    // The engine's sample games are no dependency of a standalone game,
+    // and its members are named after the game: `editor` makes
+    // `editor-editor`.
+    for name in ["platformer", "editor", "xtask", "mcp"] {
+        let names = Names::new(name, None).expect("a name");
+        assert_eq!(refuses(&names, Dimension::D2), Ok(()), "{name}");
+    }
 }

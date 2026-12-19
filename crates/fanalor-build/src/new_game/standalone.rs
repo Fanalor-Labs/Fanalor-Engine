@@ -9,10 +9,11 @@
 //!                       third-party ones at the engine's versions, its profiles
 //!   Cargo.lock          the engine's, so the game starts on its versions
 //!   game/               the game, as `games/<name>` in the engine's workspace
-//!   editor/             the engine's editor, built here: the stamp accepts
-//!                       a library built in the editor's own workspace only
-//!   xtask/              `cargo xtask` dist, pack, pack-atlas, migrate
-//!   mcp/                the MCP server `.mcp.json` names
+//!   editor/             `<name>-editor`, the engine's editor built here: the
+//!                       stamp accepts a library built in its own workspace only
+//!   xtask/              `<name>-xtask`: `cargo xtask` dist, pack, pack-atlas,
+//!                       migrate
+//!   mcp/                `<name>-mcp`, the MCP server `.mcp.json` names
 //!   .cargo/config.toml  the xtask alias; git fetches with the system's git
 //!   .github/workflows/ci.yml, README.md, CLAUDE.md, .gitignore
 //! ```
@@ -125,16 +126,49 @@ const GAME_DIR: &str = "game";
 /// engine's crates from their tag or path on the first build.
 pub(super) const ENGINE_LOCK: &str = include_str!("../../../../Cargo.lock");
 
-/// The workspace's members beside the game: packages and binaries a game
-/// of the same name would clash with.
+/// The workspace's members beside the game, each its folder and the
+/// suffix of its package: `editor/` is `<game>-editor` ([`member_package`]).
+///
+/// Named after the game so that no two games' workspaces have a package of
+/// the same name: cargo keys a member's build files by its name and its
+/// path in the workspace, so a build directory shared between projects
+/// (`build.build-dir`) would rebuild same-named members back and forth, and
+/// on Windows a running editor's executable, hard-linked from that
+/// directory, would keep another project's `editor` from being linked.
 pub const MEMBERS: [&str; 3] = ["editor", "xtask", "mcp"];
+
+/// The package (and binary) of `member`, one of [`MEMBERS`], in the game
+/// `names` describes: `my-game` and `editor` give `my-game-editor`.
+pub fn member_package(names: &Names, member: &str) -> String {
+    format!("{}-{member}", names.package)
+}
+
+/// Whether `create` would refuse the game `names` describes for its name:
+/// a name the workspace's dependencies take ([`Taken::standalone`]), one
+/// whose member packages ([`member_package`]) one of them takes —
+/// `fanalor` would make its editor `fanalor-editor` — or one whose type the
+/// dimension's template code uses. The error says what takes it. For a
+/// project manager to check a name before it asks for a folder.
+pub fn refuses(names: &Names, dimension: Dimension) -> Result<(), String> {
+    let taken = Taken::standalone();
+    taken.refuses(&names.package)?;
+    for member in MEMBERS {
+        let package = member_package(names, member);
+        taken.refuses(&package).map_err(|e| {
+            format!(
+                "`{}`'s {member} would be the package `{package}`: {e}",
+                names.package
+            )
+        })?;
+    }
+    dimension.refuses(names)
+}
 
 /// Writes the game `names` describes, from `dimension`'s defaults, as a
 /// workspace of its own at `dir`, taking the engine from `engine`.
-/// Refuses, writing nothing, a folder that is there already, a name the
-/// workspace's members or dependencies take ([`Taken::standalone`]), a
-/// name whose type the template's code uses, and an engine path with no
-/// engine crate where the workspace needs one.
+/// Refuses, writing nothing, a folder that is there already, a name
+/// [`refuses`] refuses, and an engine path with no engine crate where the
+/// workspace needs one.
 pub fn create(
     dir: &Path,
     names: &Names,
@@ -144,8 +178,7 @@ pub fn create(
     if dir.exists() {
         return Err(format!("{} is there already", dir.display()));
     }
-    Taken::standalone().refuses(&names.package)?;
-    dimension.refuses(names)?;
+    refuses(names, dimension)?;
     let root = manifest::root(&manifests(dimension), engine)?;
     let owned = placeholders(dimension, engine);
     let extra: Vec<(&str, &str)> = owned.iter().map(|(k, v)| (*k, v.as_str())).collect();
@@ -205,7 +238,7 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
 pub fn next_steps(dir: &Path, names: &Names) -> String {
     let package = &names.package;
     format!(
-        "made {}\n\n  cd {}\n  cargo run -p {package}\n  cargo build -p editor -p {package}\n  cargo run -p editor -- --game game/build.ron scenes/main.ron\n  cargo xtask dist",
+        "made {}\n\n  cd {}\n  cargo run -p {package}\n  cargo build -p {package}-editor -p {package}\n  cargo run -p {package}-editor -- --game game/build.ron scenes/main.ron\n  cargo xtask dist",
         dir.display(),
         dir.display()
     )
