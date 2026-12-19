@@ -312,18 +312,36 @@ fn git(folder: &Path, args: &[&str]) {
     assert!(status.success(), "git {args:?}");
 }
 
+/// This checkout's committed files as a repository of their own at
+/// `engine`, one commit: a clone would carry a shallow checkout's
+/// missing history, which cargo cannot fetch from.
+fn copy_of_head(engine: &Path) {
+    std::fs::create_dir_all(engine).expect("the engine's folder");
+    let mut archive = std::process::Command::new("git")
+        .args(["archive", "--format=tar", "HEAD"])
+        .current_dir(engine_root())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .expect("git archive runs");
+    let tar = archive.stdout.take().expect("its output");
+    let status = std::process::Command::new("tar")
+        .arg("-x")
+        .current_dir(engine)
+        .stdin(tar)
+        .status()
+        .expect("tar runs");
+    assert!(status.success() && archive.wait().expect("git archive ends").success());
+    git(engine, &["init", "--quiet"]);
+    git(engine, &["add", "--all"]);
+    git(engine, &["commit", "--quiet", "-m", "the engine"]);
+}
+
 #[test]
 #[ignore = "builds the engine's editor three times: an hour, and this checkout committed"]
 fn two_projects_on_a_git_engine_share_its_build_and_1_upgrades_between_2_local_tags() {
     let dir = Scratch::new("hub-measure");
     let engine = dir.join("engine");
-    let status = std::process::Command::new("git")
-        .args(["clone", "--quiet"])
-        .arg(engine_root())
-        .arg(&engine)
-        .status()
-        .expect("git runs");
-    assert!(status.success());
+    copy_of_head(&engine);
     let first = format!("v{}", env!("CARGO_PKG_VERSION"));
     let second = format!("{first}-trial.1");
     git(&engine, &["tag", &first]);
