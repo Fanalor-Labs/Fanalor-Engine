@@ -76,6 +76,9 @@ fn apply(editor: &mut Editor, frame: &mut UiFrame<'_>, command: &Command) -> Res
             "game": {
                 "loaded": editor.game.loaded().map(|path| path.display().to_string()),
                 "problem": editor.game.problem(),
+                // A build of it running or asked for: what was refused may
+                // yet load (the start-up rebuild, a change to its sources).
+                "building": editor.game.reload.pending(),
             },
         })),
         Command::Read => read::entities(frame.world, &editor.registry),
