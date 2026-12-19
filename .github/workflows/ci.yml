@@ -499,6 +499,16 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings
           cargo xtask migrate --check
           xvfb-run -a cargo test -p ci-standalone-3d-editor --test play -- --ignored --test-threads=1
+      # Fanalor Hub over the same template (stage 185,
+      # docs/decisions/185-the-project-manager.md): a 3D project made by the
+      # Hub's library on this checkout by path, built with its progress,
+      # its editor opened with its bridge, and a change to the game
+      # hot-reloaded without the engine compiled again. Not the measuring
+      # test beside it, which builds the engine three times.
+      - name: Fanalor Hub end to end
+        run: >-
+          xvfb-run -a cargo test -p fanalor-hub --test end_to_end --
+          --ignored --test-threads=1 a_3d_project_on_a_path_engine
 
   # Stage 148's gate
   # (docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md),
