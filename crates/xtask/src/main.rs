@@ -17,12 +17,12 @@ use std::path::PathBuf;
 use std::process::ExitCode;
 
 use fanalor_build::cli::Workspace;
-use fanalor_build::new_game;
+use fanalor_build::new_game::{self, standalone};
 
 /// The engine repository's own tasks' lines of the usage, after the game
 /// tasks' ([`fanalor_build::cli::USAGE`]).
 const ENGINE_TASKS: &str = "\
-  new-game NAME [--title TITLE] [--3d]
+  new-game NAME [--title TITLE] [--3d] [--standalone DIR [--engine-path ENGINE]]
         Make games/NAME: a game crate the editor loads and plays, with its
         build.ron, a first scene and a test that loads it as the editor
         does. With --3d, the first scene is 3D: a character walked where a
@@ -32,7 +32,11 @@ const ENGINE_TASKS: &str = "\
         the workspace uses — a package, a library, a binary, a package in
         Cargo.lock, a dependency the template gives every game — and one
         cargo forbids a binary (deps, build, …) or Windows a folder (con,
-        nul, …)
+        nul, …). With --standalone, make DIR instead: a workspace of its
+        own for a game in a repository of its own — game/, the editor
+        built beside it, its xtask and MCP server, a README, CLAUDE.md and
+        CI — taking the engine by this release's git tag (v<version>), or
+        with --engine-path by the path of the engine's checkout ENGINE
   guide
         Run the user guide's checked commands (docs/guide), in order, as
         someone following it from a clean checkout would
@@ -130,10 +134,23 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     let mut name = None;
     let mut title = None;
     let mut dimension = new_game::Dimension::D2;
+    let mut standalone = None;
+    let mut engine_path = None;
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--title" => title = Some(args.next().ok_or("`--title` needs a value")?),
             "--3d" => dimension = new_game::Dimension::D3,
+            "--standalone" => {
+                standalone = Some(PathBuf::from(
+                    args.next().ok_or("`--standalone` needs a folder")?,
+                ))
+            }
+            "--engine-path" => {
+                engine_path = Some(PathBuf::from(
+                    args.next()
+                        .ok_or("`--engine-path` needs the engine's folder")?,
+                ))
+            }
             other if other.starts_with("--") => {
                 return Err(format!("unknown option `{other}`\n\n{}", usage()))
             }
@@ -143,6 +160,28 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     }
     let name = name.ok_or(format!("new-game needs a name\n\n{}", usage()))?;
     let names = new_game::Names::new(&name, title.as_deref())?;
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    if let Some(dir) = standalone {
+        let engine = match engine_path {
+            // Absolute, so the workspace builds wherever it is moved to.
+            Some(path) => standalone::Engine::Path(
+                path.canonicalize()
+                    .map_err(|e| format!("--engine-path {}: {e}", path.display()))?,
+            ),
+            None => standalone::Engine::release(),
+        };
+        let dir = standalone::create(&dir, &names, dimension, &engine)?;
+        // Best effort, as below.
+        let _ = std::process::Command::new(cargo)
+            .args(["fmt", "--all"])
+            .current_dir(&dir)
+            .status();
+        println!("{}", standalone::next_steps(&dir, &names));
+        return Ok(());
+    }
+    if engine_path.is_some() {
+        return Err("`--engine-path` is for a `--standalone` game: a game in this workspace takes the engine from it".into());
+    }
     let workspace = workspace_root();
     new_game::free_folder(&workspace, &names)?;
     // Read before anything is written: a name the workspace uses breaks it.
@@ -152,7 +191,6 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     }
     let dir = new_game::create(&workspace, &names, dimension, &taken)?;
     // Best effort: a template filled in with a long name may want rewrapping.
-    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let _ = std::process::Command::new(cargo)
         .args(["fmt", "--package", &names.package])
         .current_dir(&dir)

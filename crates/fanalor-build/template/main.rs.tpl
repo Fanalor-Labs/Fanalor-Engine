@@ -1,7 +1,7 @@
 //! {{title}} as a build: its first scene, its game, a window.
 //!
 //! `cargo run -p {{package}}` runs it; `cargo xtask dist --manifest
-//! games/{{package}}/build.ron` packages it, and `--web` for a browser.
+//! {{game_dir}}/build.ron` packages it, and `--web` for a browser.
 
 // A packaged build is double-clicked: no console behind the game in
 // release, and the log in `log.txt` beside it. Debug builds keep the

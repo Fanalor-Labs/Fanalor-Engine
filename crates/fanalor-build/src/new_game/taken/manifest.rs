@@ -54,6 +54,23 @@ fn collect(table: &dyn TableLike, names: &mut Vec<String>) {
 /// Every package a `Cargo.lock` pins, by its `[[package]]` name, in its
 /// order; a name pinned at two versions twice.
 pub(in crate::new_game) fn locked_packages(lock: &str) -> Result<Vec<String>, String> {
+    Ok(locked(lock)?.into_iter().map(|(name, _)| name).collect())
+}
+
+/// The packages of the engine's `Cargo.lock` a game depending on the
+/// engine has too: every one from a registry or a repository, and the
+/// engine's own crates (`fanalor-*`) — not its sample games and tools,
+/// which a lockfile lists like any path package, without a source.
+pub(in crate::new_game) fn locked_engine_dependencies(lock: &str) -> Result<Vec<String>, String> {
+    Ok(locked(lock)?
+        .into_iter()
+        .filter(|(name, sourced)| *sourced || name.starts_with("fanalor-"))
+        .map(|(name, _)| name)
+        .collect())
+}
+
+/// Each `[[package]]`'s name, and whether it names a source.
+fn locked(lock: &str) -> Result<Vec<(String, bool)>, String> {
     let document: DocumentMut = lock.parse().map_err(|e| format!("{e}"))?;
     let Some(packages) = document.get("package") else {
         return Ok(Vec::new());
@@ -64,11 +81,12 @@ pub(in crate::new_game) fn locked_packages(lock: &str) -> Result<Vec<String>, St
     packages
         .iter()
         .map(|package| {
-            package
+            let name = package
                 .get("name")
                 .and_then(Item::as_str)
                 .map(str::to_owned)
-                .ok_or_else(|| "a `[[package]]` with no name".to_owned())
+                .ok_or_else(|| "a `[[package]]` with no name".to_owned())?;
+            Ok((name, package.get("source").is_some()))
         })
         .collect()
 }

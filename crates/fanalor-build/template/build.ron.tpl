@@ -1,4 +1,4 @@
-// {{title}}: what `cargo xtask dist --manifest games/{{package}}/build.ron`
+// {{title}}: what `cargo xtask dist --manifest {{game_dir}}/build.ron`
 // packages, and what the editor opens with `--game` this file.
 (
     version: 1,

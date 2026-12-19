@@ -1,14 +1,17 @@
 //! `cargo xtask new-game <name>`: a game crate in this workspace's
-//! `games/`, ready to play, to open in the editor, and to package.
+//! `games/`, ready to play, to open in the editor, and to package — or,
+//! with `--standalone`, a workspace of its own ([`standalone`]).
 //!
-//! In this workspace, not a project of its own: a game and the editor that
-//! plays it must be built from one workspace — cargo hashes a path
-//! dependency by its path from the workspace's root, and the engine's
-//! types with it — or the editor's stamp refuses the game's library
-//! (`fanalor_core::game::stamp`). `games/*` is a member glob, so the new
-//! crate builds at once.
+//! A game and the editor that plays it must be built from one workspace —
+//! cargo hashes a path dependency by its path from the workspace's root,
+//! and the engine's types with it — or the editor's stamp refuses the
+//! game's library (`fanalor_core::game::stamp`). In the engine's
+//! workspace, `games/*` is a member glob, so the new crate builds at once
+//! beside the editor; a standalone one builds the editor in its own.
 
+mod engine_assets;
 mod reserved;
+pub mod standalone;
 mod taken;
 
 use std::path::{Path, PathBuf};
@@ -191,7 +194,14 @@ impl Names {
         })
     }
 
-    fn fill(&self, template: &str) -> String {
+    /// `template` with the names in, and each of `extra`'s placeholders
+    /// (`{{game_dir}}`, …) replaced by its text first.
+    fn fill(&self, template: &str, extra: &[(&str, &str)]) -> String {
+        let template = extra
+            .iter()
+            .fold(template.to_owned(), |text, (placeholder, value)| {
+                text.replace(placeholder, value)
+            });
         template
             .replace("{{package}}", &self.package)
             .replace("{{crate}}", &self.krate)
@@ -206,8 +216,7 @@ fn escape(title: &str) -> String {
 }
 
 /// Writes the game `names` describes into `workspace/games/<package>`, from
-/// `dimension`'s defaults, with the engine's starting assets copied from
-/// `workspace/assets`. Refuses, before writing anything, a name `taken`
+/// `dimension`'s defaults, with the engine's starting assets. Refuses, before writing anything, a name `taken`
 /// holds ([`Taken::read`]), rather than writing a game that breaks the
 /// workspace; a name whose type the template's code already uses, rather
 /// than writing a game that does not compile; and a folder that is there
@@ -221,17 +230,25 @@ pub fn create(
     let dir = free_folder(workspace, names)?;
     taken.refuses(&names.package)?;
     dimension.refuses(names)?;
+    let game_dir = format!("games/{}", names.package);
     for (path, template) in dimension.files() {
-        write(&dir.join(path), &names.fill(template))?;
+        write(
+            &dir.join(path),
+            &names.fill(template, &[("{{game_dir}}", &game_dir)]),
+        )?;
     }
-    let assets = workspace.join("assets");
-    for path in dimension.copied() {
-        let to = dir.join("assets").join(path);
-        create_parent(&to)?;
-        std::fs::copy(assets.join(path), &to)
-            .map_err(|e| format!("cannot copy {path} from {}: {e}", assets.display()))?;
-    }
+    copy_assets(&dir, dimension)?;
     Ok(dir)
+}
+
+/// Writes the engine's assets `dimension` starts with into `game/assets`.
+fn copy_assets(game: &Path, dimension: Dimension) -> Result<(), String> {
+    for path in dimension.copied() {
+        let bytes = engine_assets::bytes(path)
+            .ok_or_else(|| format!("the engine's {path} is not built into the template"))?;
+        write_bytes(&game.join("assets").join(path), bytes)?;
+    }
+    Ok(())
 }
 
 /// Where the game `names` describes goes, `workspace/games/<package>`,
@@ -255,8 +272,12 @@ fn create_parent(path: &Path) -> Result<(), String> {
 }
 
 fn write(path: &Path, text: &str) -> Result<(), String> {
+    write_bytes(path, text.as_bytes())
+}
+
+fn write_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
     create_parent(path)?;
-    std::fs::write(path, text).map_err(|e| format!("cannot write {}: {e}", path.display()))
+    std::fs::write(path, bytes).map_err(|e| format!("cannot write {}: {e}", path.display()))
 }
 
 /// What to do next, for the terminal.

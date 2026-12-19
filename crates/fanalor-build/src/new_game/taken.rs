@@ -88,6 +88,10 @@ enum RustName {
     BuiltIn,
 }
 
+/// The engine's lockfile, as this library was built: the packages a
+/// standalone game's workspace depends on.
+const ENGINE_LOCK: &str = include_str!("../../../../Cargo.lock");
+
 /// The target kinds whose name a game's library or binary would share an
 /// output with. Tests, benches, examples and build scripts are built apart
 /// per package.
@@ -172,6 +176,29 @@ impl Taken {
             }
             Err(error) => Err(format!("cannot read {}: {error}", lock.display())),
         }
+    }
+
+    /// What a standalone game's workspace takes ([`super::standalone`]):
+    /// what any workspace takes, its members beside the game (`editor`,
+    /// `xtask`, `mcp`, each a package and a binary), and the packages of
+    /// the engine's `Cargo.lock` the workspace will depend on
+    /// ([`manifest::locked_engine_dependencies`]), as this library was
+    /// built.
+    pub fn standalone() -> Self {
+        let mut taken = Self::always();
+        for member in super::standalone::MEMBERS {
+            taken.add(
+                member,
+                format!("the workspace's package and binary `{member}` ({member}/)"),
+            );
+        }
+        let locked = manifest::locked_engine_dependencies(ENGINE_LOCK)
+            .expect("the engine's Cargo.lock is TOML (cargo wrote it)");
+        for name in locked {
+            let what = format!("the engine's dependency `{name}` (its Cargo.lock)");
+            taken.add(&name, what);
+        }
+        taken
     }
 
     /// These names, and those of the packages and their libraries and
