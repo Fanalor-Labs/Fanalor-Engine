@@ -5,15 +5,16 @@ name: Fanalor Hub release
 # and attached to the GitHub release it was published with. Run by hand
 # (`workflow_dispatch`), it builds the same archives and keeps them as the
 # run's artifacts only: a dry run that attaches nothing to any release.
+# Building needs no write: only the `attach` job, which runs for a release
+# alone, may write to the repository.
 
 on:
   release:
     types: [published]
   workflow_dispatch:
 
-# Attaching files to a release is the only write.
 permissions:
-  contents: write
+  contents: read
 
 env:
   CARGO_TERM_COLOR: always
@@ -24,13 +25,18 @@ jobs:
   hub:
     name: Fanalor Hub (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
             platform: windows-x86_64
-          - os: ubuntu-latest
+          # The oldest runner: the binary needs the glibc it was linked
+          # against or newer (2.35, Ubuntu 22.04's), docs/guide/00-hub.md.
+          - os: ubuntu-22.04
             platform: linux-x86_64
     steps:
       - uses: actions/checkout@v4
@@ -76,18 +82,31 @@ jobs:
           tar -czf "$ARCHIVE.tar.gz" "$ARCHIVE"
           echo "FILE=$ARCHIVE.tar.gz" >> "$GITHUB_ENV"
 
-      - name: Attach to the release
-        if: github.event_name == 'release'
-        shell: bash
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          TAG: ${{ github.event.release.tag_name }}
-        run: gh release upload "$TAG" "$FILE" --clobber --repo "$GITHUB_REPOSITORY"
-
-      - name: Keep the dry run's archive
-        if: github.event_name != 'release'
+      - name: Keep the archive
         uses: actions/upload-artifact@v4
         with:
           name: ${{ env.ARCHIVE }}
           path: ${{ env.FILE }}
           retention-days: 7
+
+  # A release's archives, attached to it: the workflow's only write.
+  attach:
+    name: Attach to the release
+    if: github.event_name == 'release'
+    needs: hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fanalor-hub-*
+          path: archives
+          merge-multiple: true
+
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" archives/* --clobber --repo "$GITHUB_REPOSITORY"
