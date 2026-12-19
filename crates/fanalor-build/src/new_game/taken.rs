@@ -251,9 +251,9 @@ impl Taken {
         &self.warnings
     }
 
-    /// Refuses `package` if Rust takes its name or anything here uses it,
-    /// saying what does.
-    pub(super) fn refuses(&self, package: &str) -> Result<(), String> {
+    /// Refuses `package` if Rust takes its name, anything here uses it or
+    /// it starts with `fanalor-` (the engine's crates' prefix), saying why.
+    pub fn refuses(&self, package: &str) -> Result<(), String> {
         let krate = fold(package);
         let library = "the game's binary and tests cannot name its library";
         match self.rust.get(&krate) {
@@ -274,15 +274,23 @@ impl Taken {
             }
             None => {}
         }
-        match self.by.get(&krate) {
-            None => Ok(()),
-            Some(users) => Err(format!(
+        if let Some(users) = self.by.get(&krate) {
+            return Err(format!(
                 "`{package}` is taken by {}; a game of that name would clash with it in the workspace's build, so choose another",
                 listed(users)
-            )),
+            ));
         }
+        if krate.starts_with(ENGINE_PREFIX) {
+            return Err(format!(
+                "`{package}` starts with `fanalor-`, which names the engine's crates: a game of that name would read as one of them, and the next release may add it; choose another name"
+            ));
+        }
+        Ok(())
     }
 }
+
+/// The engine's crates' prefix, folded ([`fold`]): `fanalor-`.
+const ENGINE_PREFIX: &str = "fanalor_";
 
 /// `a`, `a and b`, `a, b and c`.
 fn listed(items: &[String]) -> String {

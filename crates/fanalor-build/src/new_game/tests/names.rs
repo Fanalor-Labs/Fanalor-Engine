@@ -125,3 +125,43 @@ fn a_name_whose_type_the_template_uses_is_refused_in_that_dimension() {
     )
     .is_ok());
 }
+
+#[test]
+fn a_title_a_template_cannot_hold_is_refused() {
+    for bad in [
+        "Two\nLines",
+        "Tab\there",
+        "Bell\u{7}",
+        "{{package}}",
+        "Braces }} here",
+        "",
+        "   ",
+    ] {
+        assert!(Names::new("ok", Some(bad)).is_err(), "{bad:?}");
+    }
+    for good in ["Space \"Trader\"", "Café: the {game}", "Ünïcödé — ok"] {
+        assert_eq!(
+            Names::new("ok", Some(good)).expect(good).title,
+            good,
+            "{good:?}"
+        );
+    }
+}
+
+#[test]
+fn the_engine_s_prefix_is_no_game_s() {
+    for name in ["fanalor-quest", "fanalor-2"] {
+        let refused = Taken::always().refuses(name).expect_err(name);
+        assert!(refused.contains("starts with `fanalor-`"), "{refused}");
+        let names = Names::new(name, None).expect("well formed");
+        let standalone = super::super::standalone::refuses(&names, Dimension::D2).expect_err(name);
+        assert!(
+            standalone.contains("starts with `fanalor-`"),
+            "{standalone}"
+        );
+    }
+    // Only the prefix: a name that merely contains it is a game's.
+    for name in ["fanalorquest", "my-fanalor-game"] {
+        assert_eq!(Taken::always().refuses(name), Ok(()), "{name}");
+    }
+}

@@ -13,6 +13,7 @@ mod engine_assets;
 mod reserved;
 pub mod standalone;
 mod taken;
+mod title;
 
 use std::path::{Path, PathBuf};
 
@@ -166,6 +167,9 @@ impl Names {
             return Err(format!(
                 "`{package}` is not a game name: lowercase letters, digits and single dashes, starting with a letter"
             ));
+        }
+        if let Some(title) = title {
+            title::refuses(title)?;
         }
         let words: Vec<&str> = package.split('-').collect();
         let capital = |word: &str| {
