@@ -26,7 +26,7 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
             ui.label(format!("At {}. Move it to:", form.from));
             version(&mut form.tag, &offered, ui);
             again = versions_note(versions, ui);
-            ui.label("Its Cargo.toml's fanalor-* tags are rewritten, then cargo update, cargo xtask migrate and a build run.");
+            ui.label("Its Cargo.toml's fanalor-* tags are rewritten and its Cargo.lock takes the engine's, then cargo xtask migrate and a build run.");
             if form.in_git {
                 ui.label("A project with uncommitted changes is refused, so git can undo it.");
             } else {
