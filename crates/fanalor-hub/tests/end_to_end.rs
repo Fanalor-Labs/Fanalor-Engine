@@ -18,6 +18,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use fanalor_bridge::{BridgeClient, Command};
+use fanalor_hub::build::metadata::from_json;
 use fanalor_hub::build::owners::{units, Units};
 use fanalor_hub::build::{run, BuildPlan};
 use fanalor_hub::engine::EngineSource;
@@ -25,7 +26,7 @@ use fanalor_hub::generator::{Dimension, EngineTemplate, NewProject};
 use fanalor_hub::hub::Hub;
 use fanalor_hub::jobs::{Finished, Job};
 use fanalor_hub::paths::HubPaths;
-use fanalor_hub::projects::layout;
+use fanalor_hub::projects::{layout, Layout};
 use fanalor_hub::toolchain::Toolchain;
 use fanalor_testkit::Scratch;
 use serde_json::Value;
@@ -167,6 +168,21 @@ fn reload_packages(log: &str) -> Vec<String> {
     packages
 }
 
+/// The members the Hub builds for the project at `folder`, from `cargo
+/// metadata` as its build reads them.
+fn hub_set(folder: &Path, layout: &Layout) -> Vec<String> {
+    let output = std::process::Command::new(cargo())
+        .args(["metadata", "--format-version", "1"])
+        .current_dir(folder)
+        .output()
+        .expect("cargo metadata runs");
+    assert!(output.status.success());
+    let json: Value = serde_json::from_slice(&output.stdout).expect("its JSON");
+    from_json(&json, &layout.game_package, &layout.editor_package)
+        .expect("the project's metadata")
+        .packages
+}
+
 /// Appends a comment to the game's `lib.rs`: a change its editor rebuilds.
 fn touch_game(project: &Path) {
     let lib = project.join("game/src/lib.rs");
@@ -190,7 +206,6 @@ fn a_3d_project_on_a_path_engine_is_made_built_opened_and_hot_reloaded() {
     let folder = request.folder();
     let started = Instant::now();
     hub.create(request).expect("made");
-    assert!(folder.join("editor/Cargo.toml").is_file(), "184's template");
     let (shown, finished) = finish(&mut hub, &folder, BUILD);
     eprintln!(
         "measure: clean build on a path engine {:?}",
@@ -245,10 +260,9 @@ fn a_3d_project_on_a_path_engine_is_made_built_opened_and_hot_reloaded() {
         "the engine was compiled again"
     );
     // The set the Hub built is the set the editor rebuilt.
-    assert_eq!(
-        reload_packages(&read(&log)),
-        ["hub-trial", "hub-trial-editor"]
-    );
+    let rebuilt = reload_packages(&read(&log));
+    assert_eq!(rebuilt, ["hub-trial", "hub-trial-editor"]);
+    assert_eq!(hub_set(&folder, &layout), rebuilt);
 
     drop(client);
     drop(_stop);
