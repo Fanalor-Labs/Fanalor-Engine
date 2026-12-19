@@ -1,7 +1,7 @@
 //! Moving a project to another engine version: every `fanalor-*` tag
-//! rewritten, `cargo update`, the project's own `cargo xtask migrate`,
-//! and a build — what the guide's "Upgrading the engine" says to do by
-//! hand (stage 184).
+//! rewritten, the engine's `Cargo.lock` for it taken ([`relock`]), the
+//! project's own `cargo xtask migrate`, and a build — what stage 184's
+//! decision says an upgrade is.
 //!
 //! It must always be possible to go back. In git, an upgrade is refused
 //! on uncommitted changes, and `git checkout` undoes it. Outside git — the
@@ -10,6 +10,7 @@
 //! undo what was done up to the step that failed.
 
 pub mod backup;
+pub mod relock;
 
 use std::path::{Path, PathBuf};
 
@@ -21,6 +22,7 @@ use crate::paths::HubPaths;
 use crate::projects::{layout, now};
 use crate::toolchain::Toolchain;
 use backup::Backup;
+use relock::{relock, Relock};
 
 /// One upgrade.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,12 +135,19 @@ impl Upgrade {
         *reached = Reached::Manifests;
 
         let layout = layout::read(&self.project).map_err(|e| e.to_string())?;
+        let engine::EngineSource::Git { url, .. } = &layout.engine else {
+            return Err("its engine is a path, which has no tag to move".to_owned());
+        };
+        reporter.step(format!("Taking the engine's Cargo.lock of {}", self.tag));
+        match relock(&self.project, url, &self.tag)? {
+            Relock::Reseeded => {}
+            Relock::Left(why) => {
+                log::info!("{}: {why}", self.project.display());
+                reporter.line(&why);
+            }
+        }
         let plan = BuildPlan::new(&self.project, &layout, paths);
         let cargo = &toolchain.cargo;
-        reporter.step("cargo update");
-        reporter.run(plan.cargo(cargo, &["update".to_owned()]), |l| {
-            reporter.line(l)
-        })?;
         // The xtask that migrates is the project's own, compiled into the
         // new version's folder once it is handed back.
         build::run_with(reporter, cargo, &plan, |_| {
