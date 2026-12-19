@@ -58,10 +58,19 @@ started.
 ## A new project
 
 **New project…** asks for a name, 2D or 3D, the folder to make it in and
-the engine version, the Hub's own by default. The project it writes is
-the one `cargo xtask new-game --standalone` writes: a workspace with the
-game crate, an editor crate of its own, the project's MCP server and its
-CI, the engine named by tag. The Hub lists it and starts building its
+the engine version, the Hub's own by default. The name is the game's
+package name: lowercase letters, digits and single dashes (`my-game`);
+a name the engine's own crates take is refused with what takes it. The
+project it writes is the one `cargo xtask new-game --standalone` writes
+([chapter 1](01-install.md)): a workspace of its own in
+`<folder>/<name>/` with `game/`, its editor `<name>-editor`, its tasks
+`<name>-xtask` (`cargo xtask dist`, `migrate`) and its MCP server
+`<name>-mcp`, its README, CLAUDE.md and CI, the engine named by its git
+tag. On the Hub's own version its `Cargo.lock` is the engine's, so it
+starts on the crate versions the release was tested with; on another,
+cargo resolves them on the first build. An engine checkout can be named
+by its folder instead (**path**), for engine work; the project must be
+made outside it. The Hub lists the project and starts building its
 editor at once, so the first **Open** is quick.
 
 ## Opening a project
@@ -70,7 +79,11 @@ editor at once, so the first **Open** is quick.
 the editor on `game/build.ron`. The panel at the bottom shows the build
 as it goes, *N of M crates*; a build that fails shows the compiler's
 errors with **Copy errors**, and the Hub never starts an editor older
-than your code. The editor runs on its own: closing the Hub leaves it
+than your code. The Hub builds exactly what the editor's hot reload
+builds — the game and its editor — in the same folders, so a change to
+the game, saved while the editor is open, is compiled and swapped in
+without the engine compiled again. The editor runs on its own: closing
+the Hub leaves it
 open, and its output goes to `logs/<project>-<id>.log` in the Hub's
 folder (`<id>` tells apart two projects of one name). **Cancel** stops
 the build and every compiler it started.
@@ -105,9 +118,14 @@ project's editor to be closed and its build to end. It:
    into `.fanalor/upgrade-backups/<date>-from-<version>/` in the project;
 2. changes every `fanalor-*` tag in the project's `Cargo.toml`, leaving
    the rest of the file as it was, comments included;
-3. runs `cargo update`, then the project's `cargo xtask migrate`, which
-   brings its scenes and prefabs to the new format;
-4. builds the editor on the new version.
+3. takes the engine's `Cargo.lock` for the new version when it is the
+   Hub's own (keeping the crates the project added itself); for another
+   version it keeps the project's lock and says so, and the build
+   re-locks only the engine's crates — never `cargo update`, which would
+   move every crate past what the release was tested with;
+4. runs the project's `cargo xtask migrate`, which brings its scenes and
+   prefabs to the new format;
+5. builds the editor on the new version.
 
 When a step fails the panel shows the failure and how to go back from
 the step it reached: `git checkout -- Cargo.toml Cargo.lock` after the
