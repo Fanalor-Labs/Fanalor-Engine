@@ -99,18 +99,15 @@ impl BuildPlan {
         }
     }
 
-    /// The members this build compiles.
-    pub fn packages(&self) -> [&str; 2] {
-        [&self.editor, &self.game]
-    }
-
-    /// `cargo`'s arguments.
-    pub fn args(&self) -> Vec<String> {
+    /// `cargo`'s arguments for a build of `packages` — the members
+    /// [`Metadata::packages`](metadata::Metadata::packages) names, the set
+    /// the editor's hot reload builds.
+    pub fn args(&self, packages: &[String]) -> Vec<String> {
         let mut args: Vec<String> = ["build", "--message-format", "json", "--color", "never"]
             .map(str::to_owned)
             .into();
-        for package in self.packages() {
-            args.extend(["--package".to_owned(), package.to_owned()]);
+        for package in packages {
+            args.extend(["--package".to_owned(), package.clone()]);
         }
         args
     }

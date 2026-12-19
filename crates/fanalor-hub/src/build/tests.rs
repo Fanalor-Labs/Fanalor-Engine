@@ -83,8 +83,9 @@ fn a_path_engine_builds_alone_in_its_1_target() {
 fn the_command_builds_the_editor_and_the_game_together_as_json() {
     let hub = HubPaths::at("/data/fanalor");
     let plan = BuildPlan::new(Path::new("/p/a"), &layout(tagged("v0.6.0")), &hub);
+    let packages = ["my-game-editor".to_owned(), "my-game".to_owned()];
     assert_eq!(
-        plan.args(),
+        plan.args(&packages),
         [
             "build",
             "--message-format",
@@ -97,7 +98,7 @@ fn the_command_builds_the_editor_and_the_game_together_as_json() {
             "my-game",
         ]
     );
-    let command = plan.cargo(Path::new("cargo"), &plan.args());
+    let command = plan.cargo(Path::new("cargo"), &plan.args(&packages));
     assert_eq!(command.get_current_dir(), Some(Path::new("/p/a")));
     let envs: Vec<_> = command.get_envs().collect();
     assert_eq!(envs.len(), 2);
@@ -161,8 +162,10 @@ fn a_total_too_small_grows_to_what_was_done() {
 #[test]
 fn metadata_counts_3_crates_to_build_and_4_local_packages_leaving_the_dev_dependency_out() {
     let json: serde_json::Value = serde_json::from_str(METADATA).expect("json");
-    let metadata = from_json(&json, &["my-game-editor", "my-game"]).expect("reads");
+    let metadata = from_json(&json, "my-game", "my-game-editor").expect("reads");
     assert_eq!(metadata.total, 3);
+    // This editor takes no `fanalor-editor`: built because it is launched.
+    assert_eq!(metadata.packages, ["my-game", "my-game-editor"]);
     assert_eq!(
         metadata.local_names(),
         ["dep", "devonly", "my-game", "my-game-editor"]
@@ -172,7 +175,68 @@ fn metadata_counts_3_crates_to_build_and_4_local_packages_leaving_the_dev_depend
         metadata.local_name("path+file:///work/my-game/game#my-game@0.1.0"),
         Some("my-game")
     );
-    assert!(from_json(&json, &["not-a-member"]).is_err());
+    assert!(from_json(&json, "not-a-member", "my-game-editor").is_err());
+}
+
+#[test]
+fn a_184_project_builds_its_game_and_1_editor_as_its_hot_reload_does_not_its_mcp_or_xtask() {
+    let member = |name: &str, folder: &str, deps: serde_json::Value| {
+        serde_json::json!({
+            "name": name, "version": "0.1.0", "source": null,
+            "id": format!("path+file:///w/{folder}#{name}@0.1.0"),
+            "dependencies": deps,
+        })
+    };
+    let dep = |name: &str, kind: Option<&str>| serde_json::json!({"name": name, "kind": kind});
+    let members = [
+        member(
+            "my-game",
+            "game",
+            serde_json::json!([dep("fanalor-core", None)]),
+        ),
+        member(
+            "my-game-editor",
+            "editor",
+            serde_json::json!([
+                dep("fanalor-editor", None),
+                dep("fanalor-bridge", Some("dev"))
+            ]),
+        ),
+        member(
+            "my-game-xtask",
+            "xtask",
+            serde_json::json!([dep("fanalor-build", None)]),
+        ),
+        member(
+            "my-game-mcp",
+            "mcp",
+            serde_json::json!([dep("fanalor-mcp", None), dep("fanalor-editor", Some("dev"))]),
+        ),
+    ];
+    let engine_editor = serde_json::json!({
+        "name": "fanalor-editor", "version": "0.6.0",
+        "source": "git+https://e?tag=v0.6.0#abc",
+        "id": "git+https://e?tag=v0.6.0#fanalor-editor@0.6.0",
+        "dependencies": [],
+    });
+    let ids: Vec<String> = members
+        .iter()
+        .map(|m| m["id"].as_str().expect("id").to_owned())
+        .collect();
+    let mut packages = members.to_vec();
+    packages.push(engine_editor);
+    let nodes: Vec<_> = packages
+        .iter()
+        .map(|p| serde_json::json!({"id": p["id"], "deps": []}))
+        .collect();
+    let json = serde_json::json!({
+        "packages": packages,
+        "workspace_members": ids,
+        "resolve": {"nodes": nodes},
+    });
+    let metadata = from_json(&json, "my-game", "my-game-editor").expect("reads");
+    assert_eq!(metadata.packages, ["my-game", "my-game-editor"]);
+    assert_eq!(metadata.total, 2);
 }
 
 #[test]

@@ -28,8 +28,12 @@ pub struct Metadata {
     /// what another project's build in a shared folder can be mistaken
     /// for.
     pub local: Vec<Local>,
-    /// How many crates building `roots` compiles: the roots and every
-    /// crate they need to build and run, not their tests' crates.
+    /// The members the build names with `--package`, sorted: the set the
+    /// editor's hot reload builds ([`reload_set`]), so both resolve the
+    /// same features and the stamp takes the reloaded game.
+    pub packages: Vec<String>,
+    /// How many crates building `packages` compiles: them and every crate
+    /// they need to build and run, not their tests' crates.
     pub total: usize,
 }
 
@@ -64,10 +68,43 @@ pub fn host_triple(version_output: &str) -> Option<String> {
         .map(|host| host.trim().to_owned())
 }
 
+/// The engine's editor crate: a member depending on it builds an editor.
+pub const EDITOR_CRATE: &str = "fanalor-editor";
+
+/// The members the editor's hot reload builds with the game `game`
+/// (`fanalor-editor/src/game/source.rs`, `editors`): the game, and every
+/// member that is the editor crate or depends on it as a normal
+/// dependency — in 184's template, `<game>-editor` and not `<game>-mcp`,
+/// whose dependency on it is a dev one. `editor`, the member the Hub
+/// launches, is added when it is not among them (a project whose editor
+/// does not take the engine's: only the tests' toy one). Sorted.
+pub fn reload_set(packages: &[Value], members: &[&str], game: &str, editor: &str) -> Vec<String> {
+    let mut set: Vec<String> = packages
+        .iter()
+        .filter(|p| p["id"].as_str().is_some_and(|id| members.contains(&id)))
+        .filter(|p| {
+            p["name"].as_str() == Some(game)
+                || p["name"].as_str() == Some(EDITOR_CRATE)
+                || p["dependencies"].as_array().is_some_and(|dependencies| {
+                    dependencies
+                        .iter()
+                        .any(|d| d["name"].as_str() == Some(EDITOR_CRATE) && d["kind"].is_null())
+                })
+        })
+        .filter_map(|p| p["name"].as_str().map(str::to_owned))
+        .collect();
+    if !set.iter().any(|name| name == editor) {
+        set.push(editor.to_owned());
+    }
+    set.sort();
+    set.dedup();
+    set
+}
+
 /// [`Metadata`] from `cargo metadata --format-version 1
-/// --filter-platform <host>`'s JSON, for a build of the members named
-/// `roots`.
-pub fn from_json(json: &Value, roots: &[&str]) -> Result<Metadata, String> {
+/// --filter-platform <host>`'s JSON, for a build of the game `game` with
+/// the editor `editor` ([`reload_set`]).
+pub fn from_json(json: &Value, game: &str, editor: &str) -> Result<Metadata, String> {
     let packages = json["packages"]
         .as_array()
         .ok_or("cargo metadata lists no packages")?;
@@ -88,11 +125,17 @@ pub fn from_json(json: &Value, roots: &[&str]) -> Result<Metadata, String> {
         .filter_map(|node| Some((node["id"].as_str()?, node)))
         .collect();
 
+    for root in [game, editor] {
+        if !members.iter().any(|id| name_of.get(id) == Some(&root)) {
+            return Err(format!("no member {root} in this workspace"));
+        }
+    }
+    let roots = reload_set(packages, &members, game, editor);
     let mut stack: Vec<&str> = Vec::new();
-    for root in roots {
+    for root in &roots {
         let id = members
             .iter()
-            .find(|id| name_of.get(*id) == Some(root))
+            .find(|id| name_of.get(*id) == Some(&root.as_str()))
             .ok_or_else(|| format!("no member {root} in this workspace"))?;
         stack.push(id);
     }
@@ -127,6 +170,7 @@ pub fn from_json(json: &Value, roots: &[&str]) -> Result<Metadata, String> {
     local.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
     Ok(Metadata {
         local,
+        packages: roots,
         total: seen.len(),
     })
 }

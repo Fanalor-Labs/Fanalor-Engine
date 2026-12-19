@@ -115,7 +115,7 @@ pub fn read_metadata(
     reporter.run(plan.cargo(cargo, &args), |line| json.push_str(line))?;
     let json: serde_json::Value =
         serde_json::from_str(&json).map_err(|e| format!("cannot read cargo metadata: {e}"))?;
-    metadata::from_json(&json, &plan.packages())
+    metadata::from_json(&json, &plan.game, &plan.editor)
 }
 
 /// Before anything of the project compiles into a shared build folder:
@@ -205,7 +205,7 @@ pub fn compile(
     let mut progress = Progress::new(metadata.total);
     let total = progress.total();
     reporter.send(JobEvent::Progress { done: 0, total });
-    let built = reporter.run(plan.cargo(cargo, &plan.args()), |line| {
+    let built = reporter.run(plan.cargo(cargo, &plan.args(&metadata.packages)), |line| {
         let Some(message) = parse_line(line) else {
             reporter.line(line);
             return;
