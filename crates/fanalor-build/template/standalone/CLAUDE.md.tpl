@@ -1,8 +1,7 @@
 # CLAUDE.md
 
 {{title}}: a game on the Fanalor engine (Rust, `wgpu` + `winit`), the
-engine taken as a git dependency pinned in the root `Cargo.toml`
-({{engine_pin}}). README.md has the layout and the commands.
+engine a dependency pinned in the root `Cargo.toml` ({{engine_pin}}). README.md has the layout and the commands.
 
 ## Commands
 
