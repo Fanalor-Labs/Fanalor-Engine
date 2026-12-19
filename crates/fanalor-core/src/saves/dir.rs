@@ -79,7 +79,7 @@ pub fn resolve(
 /// `%APPDATA%`, `~/Library/Application Support`, `$XDG_DATA_HOME` or
 /// `~/.local/share` — or `None` when the environment names no home. The
 /// folder [`saves_dir`] puts a game's own in, and the one the project
-/// manager keeps its list and its builds under (stage 185). Unlike
+/// manager keeps its list under (stage 185). Unlike
 /// [`saves_dir`], [`SAVE_DIR_ENV`] does not move it.
 pub fn data_dir() -> Option<PathBuf> {
     data_dir_of(Platform::current(), |key| std::env::var_os(key))
@@ -99,6 +99,32 @@ pub fn data_dir_of(platform: Platform, env: impl Fn(&str) -> Option<OsString>) -
         Platform::MacOs => absolute("HOME").map(|home| home.join("Library/Application Support")),
         Platform::Unix => absolute("XDG_DATA_HOME")
             .or_else(|| absolute("HOME").map(|home| home.join(".local/share"))),
+    }
+}
+
+/// The per-user folder for files that can be made again — `%LOCALAPPDATA%`,
+/// `~/Library/Caches`, `$XDG_CACHE_HOME` or `~/.cache` — or `None` when the
+/// environment names no home, and on the web, which has none. Local to the
+/// machine: on Windows a roaming profile does not copy it from one machine
+/// to the next. Where the project manager keeps its builds (stage 185).
+pub fn cache_dir() -> Option<PathBuf> {
+    cache_dir_of(Platform::current(), |key| std::env::var_os(key))
+}
+
+/// [`cache_dir`]'s rules, with the platform and environment passed in.
+pub fn cache_dir_of(platform: Platform, env: impl Fn(&str) -> Option<OsString>) -> Option<PathBuf> {
+    let absolute = |key: &str| {
+        env(key)
+            .map(PathBuf::from)
+            .filter(|path| path.is_absolute())
+    };
+    match platform {
+        Platform::Web => None,
+        Platform::Windows => absolute("LOCALAPPDATA"),
+        Platform::MacOs => absolute("HOME").map(|home| home.join("Library/Caches")),
+        Platform::Unix => {
+            absolute("XDG_CACHE_HOME").or_else(|| absolute("HOME").map(|home| home.join(".cache")))
+        }
     }
 }
 
@@ -237,6 +263,38 @@ mod tests {
             Some(PathBuf::from(&home).join(".local/share"))
         );
         assert_eq!(data_dir_of(Platform::Unix, env(&[])), None);
+    }
+
+    #[test]
+    fn the_cache_dir_is_local_on_each_of_4_platforms() {
+        let (local, home, xdg) = (root("/l"), root("/home/p"), root("/x"));
+        let pairs = [
+            ("LOCALAPPDATA", local.as_str()),
+            ("APPDATA", "/roaming"),
+            ("HOME", home.as_str()),
+        ];
+        assert_eq!(
+            cache_dir_of(Platform::Windows, env(&pairs)),
+            Some(PathBuf::from(&local))
+        );
+        assert_eq!(
+            cache_dir_of(Platform::MacOs, env(&pairs)),
+            Some(PathBuf::from(&home).join("Library/Caches"))
+        );
+        assert_eq!(
+            cache_dir_of(Platform::Unix, env(&pairs)),
+            Some(PathBuf::from(&home).join(".cache"))
+        );
+        let with_xdg = [("XDG_CACHE_HOME", xdg.as_str()), ("HOME", home.as_str())];
+        assert_eq!(
+            cache_dir_of(Platform::Unix, env(&with_xdg)),
+            Some(PathBuf::from(&xdg))
+        );
+        assert_eq!(cache_dir_of(Platform::Web, env(&pairs)), None);
+        assert_eq!(
+            cache_dir_of(Platform::Unix, env(&[("XDG_CACHE_HOME", "rel")])),
+            None
+        );
     }
 
     #[test]
