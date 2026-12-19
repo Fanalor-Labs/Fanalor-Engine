@@ -12,8 +12,10 @@ Hub is the way in that needs neither.
 Every GitHub release has the Hub attached, for Windows and Linux:
 `fanalor-hub-vX.Y.Z-windows-x86_64.zip` and
 `fanalor-hub-vX.Y.Z-linux-x86_64.tar.gz`. Unpack it anywhere and run
-`fanalor-hub`. On Windows it opens no console and writes its log to
-`log.txt` beside the executable.
+`fanalor-hub`. The released Hub writes its log to `log.txt` beside the
+executable, on both platforms; on Windows it opens no console either.
+The Linux build runs on glibc 2.35 or newer: Ubuntu 22.04, Debian 12,
+Fedora 36 and later.
 
 From the engine's repository it runs as any other binary:
 
@@ -40,8 +42,18 @@ list: the Hub never deletes a folder.
 
 The list lives in the Hub's own folder, in the per-user data folder
 (`%APPDATA%\fanalor` on Windows, `~/.local/share/fanalor` on Linux,
-`~/Library/Application Support/fanalor` on macOS). `FANALOR_HUB_DIR`, an
-absolute path, moves it: a second Hub for tests, or one on a USB stick.
+`~/Library/Application Support/fanalor` on macOS), with the editors'
+logs. Its builds, gigabytes that can always be made again, go to the
+per-user cache folder instead (`%LOCALAPPDATA%\fanalor`, `~/.cache/fanalor`
+or `$XDG_CACHE_HOME/fanalor`, `~/Library/Caches/fanalor`), which a roaming
+Windows profile does not copy. `FANALOR_HUB_DIR`, an absolute path, moves
+both into one folder: a second Hub for tests, or one on a USB stick.
+
+Two Hubs may run at once: each saves the list by reading it again and
+adding its own changes, so neither loses the other's. A list written by
+a newer Hub is shown read-only and never overwritten; a list that cannot
+be read is set aside as `projects.ron.unreadable-<time>` and a new one
+started.
 
 ## A new project
 
@@ -59,14 +71,19 @@ the editor on `game/build.ron`. The panel at the bottom shows the build
 as it goes, *N of M crates*; a build that fails shows the compiler's
 errors with **Copy errors**, and the Hub never starts an editor older
 than your code. The editor runs on its own: closing the Hub leaves it
-open, and its output goes to `logs/<project>.log` in the Hub's folder.
+open, and its output goes to `logs/<project>-<id>.log` in the Hub's
+folder (`<id>` tells apart two projects of one name). **Cancel** stops
+the build and every compiler it started.
 
 The first project on an engine version compiles the engine, which takes
 minutes. Every project on that version shares that work, in
-`build/<version>/` in the Hub's folder: a second project on the same
+`build/<version>/` in the cache folder: a second project on the same
 version compiles only its own crates, and opening a project that did not
 change takes seconds. A project on a `path` engine builds alone, in its
-own `target/`.
+own `target/`. The Hub notes which project each crate there was built
+for; a crate another project's build — or its editor's hot reload —
+left there is compiled again rather than used, so two projects whose
+crates share a name never get each other's code.
 
 **Add existing…** lists a project that is on disk already, made on
 another machine or cloned. A folder that is not a standalone project is
@@ -76,20 +93,27 @@ refused with the reason: no engine in its `Cargo.toml`, no
 ## Upgrading the engine
 
 **Upgrade engine…** offers the engine's released versions, read from its
-repository with `git ls-remote`; offline, the Hub's own version is
-offered and any other can be typed. The upgrade:
+repository with `git ls-remote` (given up after 20 seconds, never asking
+for a password); offline, the Hub's own version is offered, any other
+can be typed, and **Ask again** retries. An upgrade waits for the
+project's editor to be closed and its build to end. It:
 
 1. refuses a project with uncommitted changes, so it can always be
-   undone: commit or stash them first;
+   undone: commit or stash them first. A project in no git repository
+   is upgraded only once you confirm it, and its `Cargo.toml`,
+   `Cargo.lock` and every file the migration changes are copied first
+   into `.fanalor/upgrade-backups/<date>-from-<version>/` in the project;
 2. changes every `fanalor-*` tag in the project's `Cargo.toml`, leaving
    the rest of the file as it was, comments included;
 3. runs `cargo update`, then the project's `cargo xtask migrate`, which
    brings its scenes and prefabs to the new format;
 4. builds the editor on the new version.
 
-When a step fails the panel shows the failure and how to go back:
-`git checkout -- .` in the project's folder. A project on a `path`
-engine has no tag to move; edit the path instead.
+When a step fails the panel shows the failure and how to go back from
+the step it reached: `git checkout -- Cargo.toml Cargo.lock` after the
+tag moved, `git checkout -- .` after the migration — or, with no git,
+copying the backup's files back. A project on a `path` engine has no tag
+to move; edit the path instead.
 
 ## Checked
 
