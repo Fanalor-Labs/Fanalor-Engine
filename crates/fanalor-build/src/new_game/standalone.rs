@@ -253,8 +253,8 @@ fn manifests(dimension: Dimension) -> Vec<&'static str> {
 /// names.
 fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, String)> {
     let (walk, transform) = match dimension {
-        Dimension::D2 => ("move_right", "Transform2D"),
-        Dimension::D3 => ("move_up", "Transform3D"),
+        Dimension::D2 => ("move_right", fanalor_scene::Transform2D::NAME),
+        Dimension::D3 => ("move_up", fanalor_scene::Transform3D::NAME),
     };
     let (kind, pin, step) = match engine {
         Engine::Git { tag, .. } => (
