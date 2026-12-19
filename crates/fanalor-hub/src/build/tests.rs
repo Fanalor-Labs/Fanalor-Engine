@@ -1,0 +1,211 @@
+//! The build command and its progress, from cargo streams recorded on a
+//! small workspace shaped as a project: an editor binary and a game
+//! library sharing a dependency with a build script, and a dev-dependency
+//! no build compiles (paths rewritten to `/work/my-game`).
+
+use std::path::{Path, PathBuf};
+
+use super::metadata::{from_json, host_triple};
+use super::owners::Owners;
+use super::*;
+use crate::engine::EngineSource;
+
+const BUILT: &str = include_str!("tests/built.jsonl");
+const FRESH: &str = include_str!("tests/fresh.jsonl");
+const FAILED: &str = include_str!("tests/failed.jsonl");
+const METADATA: &str = include_str!("tests/metadata.json");
+
+fn progress_of(stream: &str, total: usize) -> Progress {
+    let mut progress = Progress::new(total);
+    for line in stream.lines() {
+        progress.feed(&parse_line(line).expect("a JSON line"));
+    }
+    progress
+}
+
+fn layout(engine: EngineSource) -> Layout {
+    Layout {
+        engine,
+        name: "My Game".to_owned(),
+        game_package: "my-game".to_owned(),
+        editor_package: "my-game-editor".to_owned(),
+        manifest: PathBuf::from("/work/my-game/game/build.ron"),
+    }
+}
+
+fn tagged(tag: &str) -> EngineSource {
+    EngineSource::Git {
+        url: "https://e".to_owned(),
+        tag: tag.to_owned(),
+    }
+}
+
+#[test]
+fn two_projects_on_1_version_share_its_build_folder_but_not_their_targets() {
+    let hub = HubPaths::at("/data/fanalor");
+    let a = BuildPlan::new(Path::new("/p/a"), &layout(tagged("v0.6.0")), &hub);
+    let b = BuildPlan::new(Path::new("/p/b"), &layout(tagged("v0.6.0")), &hub);
+    let other = BuildPlan::new(Path::new("/p/c"), &layout(tagged("v0.6.1")), &hub);
+    assert_eq!(a.folders.build, Path::new("/data/fanalor/build/v0.6.0"));
+    assert_eq!(a.folders.build, b.folders.build);
+    assert_ne!(a.folders.build, other.folders.build);
+    assert_eq!(a.folders.target, Path::new("/p/a/target"));
+    assert_ne!(a.folders.target, b.folders.target);
+    assert!(a.folders.shared);
+
+    let env: Vec<(&str, &Path)> = a.folders.env().to_vec();
+    assert_eq!(
+        env,
+        [
+            ("CARGO_TARGET_DIR", Path::new("/p/a/target")),
+            (
+                "CARGO_BUILD_BUILD_DIR",
+                Path::new("/data/fanalor/build/v0.6.0")
+            ),
+        ]
+    );
+}
+
+#[test]
+fn a_path_engine_builds_alone_in_its_1_target() {
+    let hub = HubPaths::at("/data/fanalor");
+    let plan = BuildPlan::new(
+        Path::new("/p/a"),
+        &layout(EngineSource::Path(PathBuf::from("/engine"))),
+        &hub,
+    );
+    assert_eq!(plan.folders.build, Path::new("/p/a/target"));
+    assert_eq!(plan.folders.target, plan.folders.build);
+    assert!(!plan.folders.shared);
+}
+
+#[test]
+fn the_command_builds_the_editor_and_the_game_together_as_json() {
+    let hub = HubPaths::at("/data/fanalor");
+    let plan = BuildPlan::new(Path::new("/p/a"), &layout(tagged("v0.6.0")), &hub);
+    assert_eq!(
+        plan.args(),
+        [
+            "build",
+            "--message-format",
+            "json",
+            "--color",
+            "never",
+            "--package",
+            "my-game-editor",
+            "--package",
+            "my-game",
+        ]
+    );
+    let command = plan.cargo(Path::new("cargo"), &plan.args());
+    assert_eq!(command.get_current_dir(), Some(Path::new("/p/a")));
+    let envs: Vec<_> = command.get_envs().collect();
+    assert_eq!(envs.len(), 2);
+}
+
+#[test]
+fn a_recorded_build_counts_3_crates_of_3_and_finds_the_editor() {
+    let progress = progress_of(BUILT, 3);
+    assert_eq!((progress.done(), progress.total()), (3, 3));
+    assert_eq!(progress.finished(), Some(true));
+    assert_eq!(progress.errors().len(), 0);
+    assert_eq!(progress.warnings(), 1, "the game's unused variable");
+    assert_eq!(
+        progress.executable("my-game-editor"),
+        Some(Path::new("/work/my-game/target/debug/my-game-editor"))
+    );
+}
+
+#[test]
+fn a_fresh_build_counts_its_3_crates_done_at_once() {
+    let progress = progress_of(FRESH, 3);
+    assert_eq!(progress.done(), 3);
+    assert!(progress.executable("my-game-editor").is_some());
+}
+
+#[test]
+fn a_failed_build_has_1_readable_error_and_launches_no_editor_it_linked() {
+    let progress = progress_of(FAILED, 3);
+    assert_eq!(progress.finished(), Some(false));
+    assert_eq!(progress.errors().len(), 1);
+    let error = &progress.errors()[0];
+    assert!(
+        error.starts_with("error[E0308]: mismatched types"),
+        "{error}"
+    );
+    assert!(error.contains("game/src/lib.rs:1"), "{error}");
+    assert_eq!(progress.done(), 2, "dep and the editor, not the game");
+    // The editor linked before the game failed: its binary is on disk, and
+    // still not handed on, since the game it would load is not this build's.
+    assert!(progress.executable("my-game-editor").is_some());
+    let failed = Err("cargo failed (exit status: 101)".to_owned());
+    let refused = run::outcome(failed, &progress, "my-game-editor").expect_err("no editor");
+    assert!(
+        refused.starts_with("the build failed with 1 error"),
+        "{refused}"
+    );
+
+    let built = progress_of(BUILT, 3);
+    assert_eq!(
+        run::outcome(Ok(()), &built, "my-game-editor"),
+        Ok(PathBuf::from("/work/my-game/target/debug/my-game-editor"))
+    );
+    assert!(run::outcome(Ok(()), &built, "another-editor").is_err());
+}
+
+#[test]
+fn a_total_too_small_grows_to_what_was_done() {
+    assert_eq!(progress_of(BUILT, 1).total(), 3);
+}
+
+#[test]
+fn metadata_counts_3_crates_to_build_and_4_members_leaving_the_dev_dependency_out() {
+    let json: serde_json::Value = serde_json::from_str(METADATA).expect("json");
+    let metadata = from_json(&json, &["my-game-editor", "my-game"]).expect("reads");
+    assert_eq!(metadata.total, 3);
+    let mut members = metadata.members.clone();
+    members.sort();
+    assert_eq!(members, ["dep", "devonly", "my-game", "my-game-editor"]);
+    assert!(from_json(&json, &["not-a-member"]).is_err());
+}
+
+#[test]
+fn the_host_is_read_from_cargos_5th_line() {
+    let version = "cargo 1.100.0 (3acc79c0c 2026-11-05)\nrelease: 1.100.0\ncommit-hash: 3acc\ncommit-date: 2026-11-05\nhost: x86_64-unknown-linux-gnu\nlibgit2: 1.9.1\n";
+    assert_eq!(
+        host_triple(version).as_deref(),
+        Some("x86_64-unknown-linux-gnu")
+    );
+    assert_eq!(host_triple("cargo 1.0"), None);
+}
+
+#[test]
+fn a_member_another_project_built_is_cleaned_once_then_owned() {
+    let dir = fanalor_testkit::Scratch::new("hub-owners");
+    let build = dir.join("build");
+    let names = ["my-game-editor".to_owned(), "xtask".to_owned()];
+    let (a, b) = (dir.join("a"), dir.join("b"));
+
+    // A folder never built in hands nothing over.
+    let mut owners = Owners::load(&build);
+    assert_eq!(owners.foreign(&names, &a).len(), 0);
+    owners.claim(&names, &a);
+    owners.save().expect("saved");
+
+    let mut owners = Owners::load(&build);
+    assert_eq!(owners.foreign(&names, &a).len(), 0);
+    assert_eq!(owners.foreign(&names, &b), names);
+    owners.claim(&names[1..], &b);
+    owners.save().expect("saved");
+    let owners = Owners::load(&build);
+    assert_eq!(owners.foreign(&names, &a), ["xtask"]);
+}
+
+#[test]
+fn a_build_folder_with_no_record_hands_over_all_2_members() {
+    let dir = fanalor_testkit::Scratch::new("hub-owners-unknown");
+    let build = dir.join("build");
+    std::fs::create_dir_all(&build).expect("a folder something built in");
+    let names = ["editor".to_owned(), "game".to_owned()];
+    assert_eq!(Owners::load(&build).foreign(&names, &dir.join("a")), names);
+}
