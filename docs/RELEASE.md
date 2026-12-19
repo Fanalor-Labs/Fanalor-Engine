@@ -179,6 +179,15 @@ verifies.
   (`…/blob/vX.Y.Z/changelog/<major>.x/<major>.<minor>/X.Y.Z.md`; notes
   up to 0.5.1 link `blob/vX.Y.Z/CHANGELOG.md#…`, which the tag keeps). A
   release that breaks APIs where semver says it may not says so.
+- **Fanalor Hub attached**: publishing the release runs
+  `.github/workflows/hub-release.yml`, which builds `fanalor-hub` with the
+  `dist` profile on Windows and Linux and attaches
+  `fanalor-hub-vX.Y.Z-windows-x86_64.zip` and
+  `fanalor-hub-vX.Y.Z-linux-x86_64.tar.gz` (stage 185). See both on the
+  release once it is green; a failed run is run again from its page, the
+  upload replaces what is there. Before a release, the workflow run by
+  hand (`workflow_dispatch`) builds the same archives without attaching
+  them: a dry run.
 - **The site deployed**: the Pages workflow ran on the merge; open
   fanalor.dev/Fanalor-Engine and `/es/` and see the new version in the
   footer and on the home page.

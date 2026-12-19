@@ -59,6 +59,7 @@ tick them when it passes. The rest are by hand.
 - [ ] `main`'s CI green on the commit, bench included (a fix that had to follow the merge, as #193 for 0.5.0, makes its merge the commit)
 - [ ] Tag `vX.Y.Z` on that commit, pushed
 - [ ] GitHub release `Fanalor X.Y.Z` on the tag: short notes **in Spanish**, as since 0.5.1 (a paragraph, then **Novedades**), the release's changelog file linked at the tag; a release that breaks APIs semver says it may not says so
+- [ ] Fanalor Hub attached to the release by `hub-release.yml`: the Windows `.zip` and the Linux `.tar.gz`, its run green
 - [ ] The site deployed: fanalor.dev/Fanalor-Engine and `/es/` show X.Y.Z
 
 ## After the release
