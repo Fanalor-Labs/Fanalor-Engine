@@ -233,39 +233,52 @@ its physics.
 
 A game in `games/` lives in the engine's repository. A game you keep in a
 repository of its own — private, on its own history, taking the engine
-by a release — is made with `--standalone` and a folder outside the
-engine:
+by a release — is made with `--standalone` and a folder beside the
+engine (one inside the engine's repository is refused):
 
 ```sh
-cargo xtask new-game my-game --standalone ../my-game        # --3d for 3D
+cargo xtask new-game my-game --standalone ../my-game --engine-path .   # --3d for 3D
 cd ../my-game && git init
 ```
+
+Without `--engine-path`, the game takes the engine from its repository at
+this release's tag (`tag = "v0.6.0"`), the form a game ships with. Until
+0.6.0 is tagged that tag does not resolve, so the command above takes the
+engine from this checkout by its path instead; stage 186's release adds a
+check that the plain form builds from the published tag.
 
 The folder is a workspace of its own: `game/` (the game above, its
 manifest `game/build.ron`), `editor/` (the engine's editor, built here),
 `xtask/` (`cargo xtask dist`, `dist --web`, `pack`, `pack-atlas`,
 `migrate`), `mcp/` with its `.mcp.json`, a README, a `CLAUDE.md` and a CI
 workflow. Its root `Cargo.toml` takes every `fanalor-*` crate from the
-engine's repository at this release's tag (`tag = "v0.6.0"`), and the
-third-party crates, profiles and `Cargo.lock` the engine was tested with.
+engine, and the third-party crates, profiles and `Cargo.lock` the engine
+was tested with.
 
 ```sh
 cargo run -p my-game                                        # play it
-cargo build -p my-game-editor -p my-game                    # the editor and the game, together
+cargo build                                                 # the game and its editor, together
 cargo run -p my-game-editor -- --game game/build.ron scenes/main.ron
 cargo xtask dist                                            # dist/My Game/
 ```
 
 The editor is built in the game's workspace because it loads the game's
 library, and the two must be one build: built apart, every engine type
-differs and the editor refuses the library, saying why. Build them in one
-command, as above. The editor's title names the engine's version. Each
-member is named after the game (`my-game-editor`, `my-game-xtask`,
+differs and the editor refuses the library, saying why. A plain `cargo
+build` (or `test`, or `run`) is the pair — the root manifest's
+`default-members` — and the editor's title names the engine's version.
+Each member is named after the game (`my-game-editor`, `my-game-xtask`,
 `my-game-mcp`), so two games never build a package of the same name.
 
-To work on the engine and the game at once, `--engine-path <engine>` takes
-the engine from a checkout instead (`path = "<engine>/crates/…"`); an
-edit there is in the game's next build.
+`cargo build --workspace` builds the tools too, and they turn on engine
+features the editor is built without: the game's library it leaves is not
+the editor's build. The editor then builds the game with itself when it
+opens it — a minute, once — so build the pair before playing, not the
+workspace.
+
+With `--engine-path <engine>`, every `fanalor-*` crate is taken from that
+checkout by its path (`path = "<engine>/crates/…"`): an edit to the engine
+is in the game's next build, for working on both at once.
 
 ### Upgrading the engine
 
@@ -273,18 +286,19 @@ When the game needs something the engine lacks, it is added to the
 engine and released; the game then moves to that release:
 
 1. In the root `Cargo.toml`, change the `tag` on every `fanalor-*` line
-   to the new one (`tag = "v0.7.0"`) — they move together.
-2. `cargo update`.
-3. `cargo xtask migrate` — the scenes, prefabs and clips to the new
+   to the new one (`tag = "v0.7.0"`) — they move together. (With
+   `--engine-path`, check the release out in the engine's checkout
+   instead.)
+2. `cargo xtask migrate` — the scenes, prefabs and clips to the new
    format (`--check` says whether any need it).
-4. `cargo build --workspace`; what it stops at, the release's notes say
-   how to change (each **Breaking** entry, and a "Migrating from" section
-   when a release breaks much), listed in the engine's `CHANGELOG.md`.
-5. `cargo test --workspace`, and play it in the editor.
+3. `cargo build`; what it stops at, the release's notes say how to change
+   (each **Breaking** entry, and a "Migrating from" section when a release
+   breaks much), listed in the engine's `CHANGELOG.md`.
+4. `cargo test`, and play it in the editor.
 
-A private engine repository is fetched with the machine's own git
-(`.cargo/config.toml`), so its credentials apply; the game's CI needs a
-key to it too.
+Not `cargo update`: moving the tag re-locks the engine's crates alone,
+while `cargo update` moves every crate the game uses to the newest its
+manifests allow, past the versions the release was tested with.
 
 ## Coming from 0.4
 
