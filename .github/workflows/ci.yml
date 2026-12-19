@@ -353,6 +353,15 @@ jobs:
           FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
         run: cargo test -p courtyard --test screenshot --test tv --test witness --no-fail-fast -- --nocapture
 
+      # Fanalor Hub's window with two projects, one missing, drawn through
+      # the engine's egui backend (stage 185, crates/fanalor-hub/tests/window.rs).
+      - name: The Hub's window on lavapipe
+        if: runner.os == 'Linux'
+        env:
+          FANALOR_REQUIRE_GPU: "1"
+          FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
+        run: cargo test -p fanalor-hub --test window -- --nocapture
+
       - name: The failed GPU tests' shots and reports
         if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
