@@ -8,9 +8,9 @@ README.md has the layout and the commands.
 
 ```sh
 cargo run -p {{package}}                                  # play
-cargo build -p {{package}}-editor -p {{package}}          # editor + game, built together
+cargo build                                               # game + editor, built together
 cargo run -p {{package}}-editor -- --game game/build.ron scenes/main.ron
-cargo test --workspace
+cargo test                                                # game + editor (default-members)
 cargo clippy --workspace --all-targets -- -D warnings     # must be clean
 cargo fmt --all
 cargo xtask dist [--web]                                  # package into dist/
@@ -20,7 +20,9 @@ cargo xtask migrate [--check]                             # scenes, prefabs, cli
 The editor and the game have infinite event loops: launch them detached,
 read the log, kill them; never in the foreground. Build the editor and the
 game in **one** `cargo build`: the editor refuses a library built apart
-(its stamp).
+(its stamp). Never `--workspace` before playing: the tools (xtask, mcp)
+turn on engine features the editor is built without, and the editor then
+has to rebuild the game when it opens it.
 
 ## Rules this game keeps from the engine
 
@@ -41,6 +43,7 @@ game in **one** `cargo build`: the editor refuses a library built apart
 Its documentation is in its repository ({{engine_url}}): `docs/guide/`, the
 API docs (`cargo doc --open -p fanalor-core`), the changelog. When the game
 needs something the engine lacks, it is added in the engine, released
-under a new tag, and this game moves its pin: change {{engine_pin}} on every
-`fanalor-*` line of the root `Cargo.toml`, `cargo update`, `cargo xtask
-migrate`, build, and follow the changelog's "Migrating from".
+under a new tag, and this game moves to it: {{engine_move}}; then `cargo
+xtask migrate`, build, and follow the changelog's "Migrating from". Never
+`cargo update` for it: it moves every crate past the versions the release
+was tested with.

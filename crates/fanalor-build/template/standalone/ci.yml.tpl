@@ -1,9 +1,10 @@
-# The game's checks, on every push and pull request: formatted, lint-clean,
+# The game's checks, on every push to main and every pull request: formatted, lint-clean,
 # its tests passing, its scenes in the engine's current format.
 name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
 
 env:

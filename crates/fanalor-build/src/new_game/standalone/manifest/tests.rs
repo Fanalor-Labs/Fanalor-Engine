@@ -59,15 +59,21 @@ fn the_git_form_names_this_release_s_tag_on_every_engine_crate() {
             assert_eq!(dependency["tag"].as_str(), Some(tag.as_str()), "{name}");
         }
         assert!(tag.starts_with("v0."), "{tag}");
-        assert_eq!(
-            document["workspace"]["members"]
-                .as_array()
-                .map(|members| members
+        let strings = |key: &str| {
+            document["workspace"][key].as_array().map(|members| {
+                members
                     .iter()
                     .filter_map(|m| m.as_str())
-                    .collect::<Vec<_>>()),
+                    .collect::<Vec<_>>()
+            })
+        };
+        assert_eq!(
+            strings("members"),
             Some(vec!["game", "editor", "xtask", "mcp"])
         );
+        // A plain `cargo build` is the pair the editor's stamp accepts: the
+        // tools turn on engine features the editor is built without.
+        assert_eq!(strings("default-members"), Some(vec!["game", "editor"]));
         assert_eq!(
             document["workspace"]["package"]["edition"].as_str(),
             Some(root.edition.as_str())

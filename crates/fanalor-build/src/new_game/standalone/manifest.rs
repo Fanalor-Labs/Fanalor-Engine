@@ -116,7 +116,7 @@ fn engine_crate(engine: &Engine, name: &str) -> Result<String, String> {
                     dir.join("Cargo.toml").display()
                 ));
             }
-            let path = dir.to_string_lossy().replace('\\', "/");
+            let path = super::folder::toml_path(&dir);
             table.insert("path", Value::from(path));
         }
     }

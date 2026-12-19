@@ -24,14 +24,21 @@ On Linux, the engine needs ALSA and udev's headers
 
 ```sh
 cargo run -p {{package}}                     # play it
-cargo test --workspace                       # its tests, as CI runs them
-cargo clippy --workspace --all-targets -- -D warnings
+cargo test                                   # the game's tests and its editor's
+cargo clippy --workspace --all-targets -- -D warnings   # the tools too, as CI
 ```
+
+Without `-p`, `cargo build`, `test` and `run` work on the game and its
+editor (the root manifest's `default-members`). `--workspace` adds the
+tools — `{{package}}-xtask`, `{{package}}-mcp` — which turn on engine
+features the editor is built without, so the game's library it leaves
+is not the editor's build; the editor rebuilds the game with itself when
+it opens it, once. To edit, build the pair, not the workspace.
 
 ## Edit
 
 ```sh
-cargo build -p {{package}}-editor -p {{package}}   # the editor and the game, together
+cargo build                                  # the game and its editor, together
 cargo run -p {{package}}-editor -- --game game/build.ron scenes/main.ron
 ```
 
@@ -39,7 +46,8 @@ Build both in **one** command: the editor loads the game's library only
 when they were built together (its stamp names what differs otherwise).
 Play runs the game; saving a change to `game/src/` rebuilds it and swaps it
 in while it plays. `xvfb-run -a cargo test -p {{package}}-editor --test
-play -- --ignored` checks the editor plays the game, under a display.
+play -- --ignored --test-threads=1` checks the editor plays the game, and
+rebuilds one the tools built, under a display.
 
 Each member is named after the game (`{{package}}-editor`,
 `{{package}}-xtask`, `{{package}}-mcp`), so two games never build a
@@ -64,13 +72,14 @@ with `--bridge`, it drives the editor too. Build it once first
 
 ## Upgrading the engine
 
-1. In the root `Cargo.toml`, change {{engine_pin}} on every `fanalor-*`
-   line to the new release's (`tag = "v0.7.0"`): they move together.
-2. `cargo update` — the engine and every crate to the newest its
-   manifests allow.
-3. `cargo xtask migrate` — scenes, prefabs and clips to the new format.
-4. `cargo build --workspace`, and follow the engine changelog's
-   "Migrating from" section for what the compiler stops at.
-5. `cargo test --workspace`, and play it in the editor.
+1. {{engine_move}}.
+2. `cargo xtask migrate` — scenes, prefabs and clips to the new format.
+3. `cargo build`, and follow the engine changelog's "Migrating from"
+   section for what the compiler stops at.
+4. `cargo test`, and play it in the editor.
+
+Not `cargo update`: moving the pin re-locks the engine's crates alone,
+while `cargo update` moves every crate to the newest its manifests allow,
+past the versions the release was tested with.
 
 The editor's title says which engine it is (`Fanalor Editor {{engine_version}}`).

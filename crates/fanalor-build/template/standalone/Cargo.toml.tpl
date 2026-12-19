@@ -3,12 +3,18 @@
 # build (the editor's stamp refuses a library built anywhere else).
 #
 # The engine is every `fanalor-*` line below, all at one {{engine_kind}}. To
-# upgrade it: change {{engine_pin}} on each of them, then `cargo update`,
-# `cargo xtask migrate`, build, and follow the changelog's "Migrating from"
-# (README.md, "Upgrading the engine").
+# upgrade it: {{engine_move}};
+# then `cargo xtask migrate`, build, and follow the changelog's "Migrating
+# from" (README.md, "Upgrading the engine"). Not `cargo update`: it moves
+# every crate past the versions the release was tested with.
 [workspace]
 resolver = "2"
 members = ["game", "editor", "xtask", "mcp"]
+# A plain `cargo build`, `test` or `run` builds the game and its editor
+# together, as the editor's stamp asks. `--workspace` builds the tools too
+# (xtask, mcp), which turn on engine features the editor is built without;
+# the editor then rebuilds the game with itself when it opens it.
+default-members = ["game", "editor"]
 
 [workspace.package]
 version = "0.1.0"

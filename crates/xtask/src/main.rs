@@ -164,20 +164,13 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
     let names = new_game::Names::new(&name, title.as_deref())?;
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     if let Some(dir) = standalone {
-        let engine = match engine_path {
-            // Absolute, so the workspace builds wherever it is moved to.
-            Some(path) => standalone::Engine::Path(
-                path.canonicalize()
-                    .map_err(|e| format!("--engine-path {}: {e}", path.display()))?,
-            ),
-            None => standalone::Engine::release(),
-        };
+        // Not inside this repository, whichever engine it takes: under
+        // games/* it would be this workspace's member.
+        standalone::outside(&dir, &workspace_root())?;
+        // `create` makes the path absolute (never `\\?\`-prefixed, as
+        // `canonicalize` makes one on Windows), and formats what it writes.
+        let engine = engine_path.map_or_else(standalone::Engine::release, standalone::Engine::Path);
         let dir = standalone::create(&dir, &names, dimension, &engine)?;
-        // Best effort, as below.
-        let _ = std::process::Command::new(cargo)
-            .args(["fmt", "--all"])
-            .current_dir(&dir)
-            .status();
         println!("{}", standalone::next_steps(&dir, &names));
         return Ok(());
     }

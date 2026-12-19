@@ -2,12 +2,15 @@
 //! game and the editor built together, the editor started on
 //! `game/build.ron` with its bridge, the game's library loaded (its stamp
 //! accepted), Play, `{{walk}}` held, the player walked by the game's own
-//! code, Stop, and the scene back where it was.
+//! code, Stop, and the scene back where it was. And a game built with the
+//! whole workspace — whose tools turn on engine features the editor is
+//! built without — is rebuilt by the editor with itself, and loaded.
 //!
 //! Launches the editor, so it needs a display and a GPU adapter; ignored
-//! by default. Under Xvfb with a software Vulkan driver (Mesa's lavapipe):
+//! by default. Under Xvfb with a software Vulkan driver (Mesa's lavapipe),
+//! one at a time (each builds what it needs):
 //!
-//!   xvfb-run -a cargo test -p {{package}}-editor --test play -- --ignored
+//!   xvfb-run -a cargo test -p {{package}}-editor --test play -- --ignored --test-threads=1
 
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command as Process, Stdio};
@@ -18,6 +21,10 @@ use fanalor_scene::{{transform}};
 use serde_json::Value;
 
 const WAIT: Duration = Duration::from_secs(120);
+
+/// How long the editor may take to rebuild the game with itself: the game
+/// crate compiled again against the editor's build of the engine.
+const REBUILD: Duration = Duration::from_secs(900);
 
 /// The workspace's root: this crate is `editor/`, beside `game/`.
 fn root() -> PathBuf {
@@ -46,22 +53,31 @@ impl Drop for Editor {
     }
 }
 
-/// `cargo build -p {{package}}-editor -p {{package}}`: the game's library
-/// beside the editor's executable, built with it, as the editor's stamp
-/// asks.
-fn build_together() {
+/// `cargo build <args>` in the workspace, in this test's profile.
+fn cargo_build(args: &[&str]) {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut build = Process::new(cargo);
-    build
-        .current_dir(root())
-        .args(["build", "--package"])
-        .arg("{{package}}-editor")
-        .args(["--package", "{{package}}"]);
+    build.current_dir(root()).arg("build").args(args);
     if !cfg!(debug_assertions) {
         build.arg("--release");
     }
     let status = build.status().expect("cargo runs");
-    assert!(status.success(), "the editor and the game build: {status}");
+    assert!(status.success(), "cargo build {args:?}: {status}");
+}
+
+/// `cargo build -p {{package}}-editor -p {{package}}`: the game's library
+/// beside the editor's executable, built with it, as the editor's stamp
+/// asks.
+fn build_together() {
+    cargo_build(&["--package", "{{package}}-editor", "--package", "{{package}}"]);
+}
+
+/// `cargo build --workspace`, then the editor alone: the game's library
+/// is the workspace's build — the tools' engine features on — and the
+/// editor's executable is not.
+fn build_apart() {
+    cargo_build(&["--workspace"]);
+    cargo_build(&["--package", "{{package}}-editor"]);
 }
 
 /// Starts the editor on the game's first scene and waits for its bridge.
@@ -113,6 +129,17 @@ fn wait_until(
     what: &str,
     ready: impl Fn(&Value) -> bool,
 ) -> Value {
+    wait_within(client, editor, what, WAIT, ready)
+}
+
+/// [`wait_until`], giving it `within`.
+fn wait_within(
+    client: &mut BridgeClient,
+    editor: &Editor,
+    what: &str,
+    within: Duration,
+    ready: impl Fn(&Value) -> bool,
+) -> Value {
     let start = Instant::now();
     loop {
         let status = call(client, editor, Command::Status);
@@ -120,7 +147,7 @@ fn wait_until(
             return status;
         }
         assert!(
-            start.elapsed() < WAIT,
+            start.elapsed() < within,
             "{what}, never: {status}\n{}",
             editor.log()
         );
@@ -223,5 +250,34 @@ fn the_editor_plays_the_game_and_stops() {
     assert!(
         distance(&back, &at_rest) < 1e-4,
         "Stop puts the scene back: {back:?}, not {at_rest:?}"
+    );
+}
+
+#[test]
+#[ignore = "launches the editor: needs a display and a GPU adapter"]
+fn the_editor_rebuilds_a_game_the_tools_built() {
+    build_apart();
+    let (editor, mut client) = launch();
+    // Its stamp refuses the workspace's library; the editor builds the game
+    // with itself, once, and loads that.
+    let status = wait_within(
+        &mut client,
+        &editor,
+        "the game rebuilt and loaded",
+        REBUILD,
+        |status| {
+            let game = &status["game"];
+            !game["loaded"].is_null() || (!game["problem"].is_null() && game["building"] == false)
+        },
+    );
+    assert!(
+        !status["game"]["loaded"].is_null() && status["game"]["problem"].is_null(),
+        "the editor did not load the game it rebuilt: {status}\n{}",
+        editor.log()
+    );
+    assert!(
+        editor.log().contains("building the game with this editor"),
+        "the workspace's library was loaded as it was, not rebuilt:\n{}",
+        editor.log()
     );
 }

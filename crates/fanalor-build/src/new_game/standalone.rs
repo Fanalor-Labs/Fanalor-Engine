@@ -23,9 +23,16 @@
 //! game's library is built with it. A library function ([`create`]), so a
 //! project manager makes the same workspace as `cargo xtask new-game`.
 
+mod folder;
+mod format;
+mod lock;
 mod manifest;
 
 use std::path::{Path, PathBuf};
+
+pub use folder::{absolute, outside};
+pub use lock::reseed_lock;
+pub(super) use lock::ENGINE_LOCK;
 
 use super::{copy_assets, write, Dimension, Names, Taken};
 
@@ -50,9 +57,23 @@ impl Engine {
     pub fn release() -> Self {
         Self::Git {
             url: env!("CARGO_PKG_REPOSITORY").to_owned(),
-            tag: format!("v{}", env!("CARGO_PKG_VERSION")),
+            tag: release_tag(),
         }
     }
+
+    /// This engine with a path made absolute ([`absolute`]), so the
+    /// workspace builds from wherever it is opened.
+    fn absolute(&self) -> Result<Self, String> {
+        Ok(match self {
+            Self::Git { .. } => self.clone(),
+            Self::Path(root) => Self::Path(absolute(root)?),
+        })
+    }
+}
+
+/// The tag this release of the engine is published under: `v<version>`.
+fn release_tag() -> String {
+    format!("v{}", env!("CARGO_PKG_VERSION"))
 }
 
 /// The workspace's own files, beside the game, and where each goes. The
@@ -120,12 +141,6 @@ const GAME_README: &str = include_str!("../../template/standalone/game-README.md
 /// `dist` is given.
 const GAME_DIR: &str = "game";
 
-/// The engine's lockfile, as this library was built: a standalone game's
-/// first `Cargo.lock`, so it starts on the versions the engine was tested
-/// with — cargo drops what the game does not use and resolves the
-/// engine's crates from their tag or path on the first build.
-pub(super) const ENGINE_LOCK: &str = include_str!("../../../../Cargo.lock");
-
 /// The workspace's members beside the game, each its folder and the
 /// suffix of its package: `editor/` is `<game>-editor` ([`member_package`]).
 ///
@@ -165,8 +180,12 @@ pub fn refuses(names: &Names, dimension: Dimension) -> Result<(), String> {
 }
 
 /// Writes the game `names` describes, from `dimension`'s defaults, as a
-/// workspace of its own at `dir`, taking the engine from `engine`.
-/// Refuses, writing nothing, a folder that is there already, a name
+/// workspace of its own at `dir`, taking the engine from `engine` (a
+/// relative path made absolute), and formats its Rust as `cargo fmt`
+/// would (best effort, logged). Its `Cargo.lock` is the engine's: this
+/// release's, or a checkout's own; for another tag none is written, and
+/// cargo resolves afresh (logged). Refuses, writing nothing, a folder that
+/// is there already or inside the engine's checkout ([`outside`]), a name
 /// [`refuses`] refuses, and an engine path with no engine crate where the
 /// workspace needs one.
 pub fn create(
@@ -178,15 +197,30 @@ pub fn create(
     if dir.exists() {
         return Err(format!("{} is there already", dir.display()));
     }
+    let engine = &engine.absolute()?;
+    if let Engine::Path(root) = engine {
+        outside(dir, root)?;
+    }
     refuses(names, dimension)?;
     let root = manifest::root(&manifests(dimension), engine)?;
+    let engine_lock = lock::of(engine)?;
     let owned = placeholders(dimension, engine);
     let extra: Vec<(&str, &str)> = owned.iter().map(|(k, v)| (*k, v.as_str())).collect();
 
     write(&dir.join("Cargo.toml"), &names.fill(&root.text, &extra))?;
-    write(&dir.join("Cargo.lock"), ENGINE_LOCK)?;
+    match engine_lock {
+        Some(lock) => write(&dir.join("Cargo.lock"), &lock)?,
+        None => log::warn!(
+            "no Cargo.lock for {}: this build of fanalor-build carries {}'s; cargo resolves the game's dependencies afresh",
+            dir.display(),
+            release_tag()
+        ),
+    }
+    let mut rust = Vec::new();
     for (path, template) in WORKSPACE {
-        write(&dir.join(path), &names.fill(template, &extra))?;
+        let file = dir.join(path);
+        write(&file, &names.fill(template, &extra))?;
+        rust.extend(Some(file).filter(|f| format::is_rust(f)));
     }
     let game = dir.join(GAME_DIR);
     for (path, template) in dimension.files() {
@@ -195,9 +229,12 @@ pub fn create(
         } else {
             template
         };
-        write(&game.join(path), &names.fill(template, &extra))?;
+        let file = game.join(path);
+        write(&file, &names.fill(template, &extra))?;
+        rust.extend(Some(file).filter(|f| format::is_rust(f)));
     }
     copy_assets(&game, dimension)?;
+    format::files(&rust, &root.edition);
     Ok(dir.to_path_buf())
 }
 
@@ -219,9 +256,22 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
         Dimension::D2 => ("move_right", "Transform2D"),
         Dimension::D3 => ("move_up", "Transform3D"),
     };
-    let (kind, pin) = match engine {
-        Engine::Git { tag, .. } => ("tag", format!("`tag = \"{tag}\"`")),
-        Engine::Path(_) => ("path", "the engine's `path`".to_owned()),
+    let (kind, pin, step) = match engine {
+        Engine::Git { tag, .. } => (
+            "tag",
+            format!("`tag = \"{tag}\"`"),
+            format!(
+                "In the root `Cargo.toml`, change `tag = \"{tag}\"` on every `fanalor-*` line to the new release's (`tag = \"v0.7.0\"`): they move together"
+            ),
+        ),
+        Engine::Path(root) => (
+            "path",
+            "the engine's `path`".to_owned(),
+            format!(
+                "Check the new release out in the engine's checkout (`git checkout v0.7.0` in `{}`): every `fanalor-*` line of the root `Cargo.toml` names its crate there by its path",
+                folder::toml_path(root)
+            ),
+        ),
     };
     vec![
         ("{{game_dir}}", GAME_DIR.to_owned()),
@@ -229,6 +279,7 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
         ("{{transform}}", transform.to_owned()),
         ("{{engine_kind}}", kind.to_owned()),
         ("{{engine_pin}}", pin),
+        ("{{engine_move}}", step),
         ("{{engine_url}}", env!("CARGO_PKG_REPOSITORY").to_owned()),
         ("{{engine_version}}", env!("CARGO_PKG_VERSION").to_owned()),
     ]

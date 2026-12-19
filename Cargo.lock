@@ -1144,6 +1144,7 @@ dependencies = [
  "fanalor-player",
  "fanalor-scene",
  "fanalor-testkit",
+ "log",
  "ron",
  "serde",
  "serde_json",

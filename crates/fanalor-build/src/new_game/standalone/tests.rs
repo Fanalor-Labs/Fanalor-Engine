@@ -120,10 +120,21 @@ fn a_standalone_game_is_a_workspace_with_every_file_filled_in() {
         for doc in ["README.md", "CLAUDE.md"] {
             let text = std::fs::read_to_string(dir.join(doc)).expect(doc);
             assert!(
-                text.contains("cargo build -p my-game-editor -p my-game"),
+                text.contains("cargo run -p my-game-editor -- --game game/build.ron"),
                 "{doc}"
             );
             assert!(!text.contains("-p editor"), "{doc}");
+            // Never the workspace before playing (its tools' features make
+            // a library the editor refuses), never `cargo update` to
+            // upgrade (it drops the release's lock).
+            for line in text.lines().map(str::trim_start) {
+                assert!(
+                    !line.starts_with("cargo build --workspace"),
+                    "{doc}: {line}"
+                );
+                assert!(!line.starts_with("cargo update"), "{doc}: {line}");
+                assert!(!line.contains("`cargo update` —"), "{doc}: {line}");
+            }
         }
         assert!(
             create(
@@ -146,6 +157,21 @@ fn the_game_is_the_in_workspace_game_but_for_its_paths() {
         let names = Names::new("my-game", None).expect("a name");
         let twin = create_in_workspace(&workspace, &names, dimension, &WorkspaceTaken::always())
             .expect("made");
+        // Formatted as `new-game` formats it after writing it; a standalone
+        // game is formatted as it is written.
+        let rust: Vec<PathBuf> = files(&twin)
+            .iter()
+            .map(|path| twin.join(path))
+            .filter(|path| super::format::is_rust(path))
+            .collect();
+        let manifest: toml_edit::DocumentMut = std::fs::read_to_string(dir.join("Cargo.toml"))
+            .expect("the root manifest")
+            .parse()
+            .expect("TOML");
+        let edition = manifest["workspace"]["package"]["edition"]
+            .as_str()
+            .expect("an edition");
+        super::format::files(&rust, edition);
         let game = dir.join("game");
         let mut differ = Vec::new();
         for path in files(&twin) {
@@ -229,4 +255,66 @@ fn a_name_the_workspace_takes_is_refused_before_anything_is_written() {
         let names = Names::new(name, None).expect("a name");
         assert_eq!(refuses(&names, Dimension::D2), Ok(()), "{name}");
     }
+}
+
+/// The edition the workspace at `dir` gives its members.
+fn edition_of(dir: &Path) -> String {
+    let manifest: toml_edit::DocumentMut = std::fs::read_to_string(dir.join("Cargo.toml"))
+        .expect("the root manifest")
+        .parse()
+        .expect("TOML");
+    manifest["workspace"]["package"]["edition"]
+        .as_str()
+        .expect("an edition")
+        .to_owned()
+}
+
+#[test]
+fn a_long_name_is_written_as_cargo_fmt_leaves_it() {
+    // The game's CI starts with `cargo fmt --check`; nothing formats the
+    // files after a project manager calls `create`.
+    for dimension in [Dimension::D2, Dimension::D3] {
+        let (_scratch, dir) = made(dimension, "the-incredibly-long-named-adventure-of-sky");
+        let rust: Vec<PathBuf> = files(&dir)
+            .iter()
+            .map(|path| dir.join(path))
+            .filter(|path| super::format::is_rust(path))
+            .collect();
+        assert!(rust.len() >= 6, "{rust:?}");
+        let check = std::process::Command::new("rustfmt")
+            .args(["--check", "--edition", &edition_of(&dir)])
+            .args(&rust)
+            .output()
+            .expect("rustfmt runs (CI's check job installs it)");
+        assert!(
+            check.status.success(),
+            "not formatted:\n{}",
+            String::from_utf8_lossy(&check.stdout)
+        );
+    }
+}
+
+#[test]
+fn an_engine_path_is_made_absolute_and_a_game_inside_it_refused() {
+    let names = Names::new("my-game", None).expect("a name");
+    // Tests run in the crate's folder: the engine is two up.
+    let relative = Engine::Path(PathBuf::from("../.."));
+    let scratch = fanalor_testkit::Scratch::new("fanalor-build-standalone-path");
+    let dir = create(&scratch.join("game-repo"), &names, Dimension::D2, &relative).expect("made");
+    let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).expect("the manifest");
+    let engine_root = absolute(Path::new("../..")).expect("placed");
+    let core = super::folder::toml_path(&engine_root.join("crates/fanalor-core"));
+    assert!(
+        manifest.contains(&format!("fanalor-core = {{ path = \"{core}\" }}")),
+        "{manifest}"
+    );
+    assert!(!manifest.contains(".."), "{manifest}");
+
+    let inside = engine_root.join("games").join("my-standalone-game");
+    let refused = create(&inside, &names, Dimension::D2, &relative).expect_err("inside");
+    assert!(
+        refused.contains("inside the engine's repository"),
+        "{refused}"
+    );
+    assert!(!inside.exists(), "nothing written");
 }
