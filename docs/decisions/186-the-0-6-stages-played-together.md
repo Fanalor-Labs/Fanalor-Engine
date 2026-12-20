@@ -110,9 +110,10 @@ test each; what is larger than a fix is below and in
     Hub (which passes `--game` alone) showed the demo, even a 3D one.
     The demo is the engine's own: never for a game.
   - *A standalone game's upgrade step named `v0.7.0`*, written into the
-    template: a game made by 0.7 or later would be told to move to the
-    release it has, or an older one. It names the release after the one
-    that made the game.
+    template: a game pinned to 0.7 or later (any tag the Hub offers)
+    would be told to move to the release it has, or an older one, and a
+    Hub upgrade rewrites the pins, not that text. The step names no
+    release (`tag = "vX.Y.Z"`).
 - **Measured, not changed.** `cargo xtask bench` against 0.5.3, both on this
   machine one after the other: `v0.5.3` (its `--release` build, the only
   profile it has) saved, then 0.6 (the `bench` profile, thin LTO and one

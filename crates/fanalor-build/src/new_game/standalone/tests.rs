@@ -319,18 +319,50 @@ fn an_engine_path_is_made_absolute_and_a_game_inside_it_refused() {
     assert!(!inside.exists(), "nothing written");
 }
 
-/// The release after the one running, `MAJOR.MINOR+1.0`, worked out
-/// apart from the code under test.
-fn the_next_release() -> String {
-    let mut parts = env!("CARGO_PKG_VERSION").split('.');
-    let major = parts.next().expect("a major");
-    let minor: u32 = parts.next().expect("a minor").parse().expect("a number");
-    format!("v{major}.{}.0", minor + 1)
+/// The upgrade step `placeholders` writes for `engine`.
+fn upgrade_step(engine: &Engine) -> String {
+    placeholders(Dimension::D2, engine)
+        .into_iter()
+        .find(|(key, _)| *key == "{{engine_move}}")
+        .map(|(_, step)| step)
+        .expect("an upgrade step")
+}
+
+/// Whether `text` names a concrete release: `v` and a digit.
+fn names_a_release(text: &str) -> bool {
+    text.as_bytes()
+        .windows(2)
+        .any(|pair| pair[0] == b'v' && pair[1].is_ascii_digit())
 }
 
 #[test]
-fn the_upgrade_step_names_the_release_after_this_one() {
-    let next = the_next_release();
+fn the_upgrade_step_names_no_release_that_can_go_stale() {
+    // A game is pinned to any tag (Fanalor Hub offers them all) and moved
+    // later by rewriting the pins, not the comments: a release named in
+    // the step would be wrong for one of them, so it names none.
+    for engine in [
+        Engine::Git {
+            url: "https://example.com/fanalor".to_owned(),
+            tag: "v0.9.2".to_owned(),
+        },
+        Engine::Git {
+            url: "https://example.com/fanalor".to_owned(),
+            tag: "v1.2.0-rc.1".to_owned(),
+        },
+        Engine::release(),
+        Engine::Path(PathBuf::from("/engine")),
+    ] {
+        let step = upgrade_step(&engine);
+        assert!(step.contains("vX.Y.Z"), "{engine:?}: {step}");
+        assert!(
+            !names_a_release(&step),
+            "{engine:?} names a release: {step}"
+        );
+    }
+}
+
+#[test]
+fn a_made_game_s_upgrade_step_names_no_release() {
     let names = Names::new("my-game", None).expect("a name");
     let scratch = fanalor_testkit::Scratch::new("fanalor-build-standalone-next");
     for (folder, engine) in [
@@ -338,11 +370,11 @@ fn the_upgrade_step_names_the_release_after_this_one() {
         ("by-path", Engine::Path(PathBuf::from("../.."))),
     ] {
         let dir = create(&scratch.join(folder), &names, Dimension::D2, &engine).expect("made");
-        for file in ["Cargo.toml", "README.md"] {
+        for file in ["Cargo.toml", "README.md", "CLAUDE.md"] {
             let text = std::fs::read_to_string(dir.join(file)).expect("written");
             assert!(
-                text.contains(&next),
-                "{folder}'s {file} does not name {next}:\n{text}"
+                text.contains("vX.Y.Z"),
+                "{folder}'s {file} has no upgrade step:\n{text}"
             );
         }
     }

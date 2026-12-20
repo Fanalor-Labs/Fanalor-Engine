@@ -12,7 +12,9 @@
   project — it showed its three 2D checker sprites wherever the asset
   root had `sprites/checker.png`, which every game `new-game` makes
   copies; a game now opens on an empty scene in its own view.
-- **A standalone game's upgrade step names the next release.** The
-  `Cargo.toml`, README and `CLAUDE.md` that `new-game --standalone` (and
-  Fanalor Hub's New project) write gave `v0.7.0` as the release to move
-  to, whatever release made the game; they name the release after it.
+- **A standalone game's upgrade step names no release that can go
+  stale.** The `Cargo.toml`, README and `CLAUDE.md` that `new-game
+  --standalone` (and Fanalor Hub's New project) write gave `v0.7.0` as
+  the release to move to, whatever tag the game was pinned to; the step
+  now reads `tag = "vX.Y.Z"` (and `git checkout vX.Y.Z` for an engine
+  checkout), true on any tag and after any upgrade.
