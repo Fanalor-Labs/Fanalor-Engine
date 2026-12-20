@@ -40,7 +40,7 @@
     "codeRepository": "https://github.com/Fanalor-Labs/Fanalor-Engine",
     "programmingLanguage": "Rust",
     "runtimePlatform": "wgpu",
-    "version": "0.5.3",
+    "version": "0.6.0",
     "license": "https://opensource.org/licenses/MIT",
     "isAccessibleForFree": true,
     "inLanguage": "es-ES",
@@ -73,7 +73,7 @@
   <main id="content">
     <section class="hero">
       <div class="wrap">
-        <p class="kicker"><span class="dot" aria-hidden="true"></span> Versión 0.5.3 · MIT · Rust · wgpu</p>
+        <p class="kicker"><span class="dot" aria-hidden="true"></span> Versión 0.6.0 · MIT · Rust · wgpu</p>
         <div class="hero-lockup">
           <img class="hero-logo" src="../assets/logo.png" alt="" width="153" height="208">
           <h1>Fanalor</h1>
@@ -82,7 +82,7 @@
         <div class="cta">
           <a class="btn primary" href="https://github.com/Fanalor-Labs/Fanalor-Engine">Repositorio en GitHub</a>
           <a class="btn" href="guide.html">Leer la guía</a>
-          <a class="btn" href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Versión 0.5.3</a>
+          <a class="btn" href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/latest">Versión 0.6.0</a>
         </div>
         <p class="statusbar">2D en orden del pintor · 3D con prueba de profundidad a su lado · un solo mundo</p>
       </div>
@@ -92,7 +92,7 @@
       <div class="wrap">
         <div class="section-head">
           <p class="kicker">01</p>
-          <h2 id="features-title">Qué incluye la 0.5</h2>
+          <h2 id="features-title">Qué incluye la 0.6</h2>
         </div>
         <ul class="features">
           <li>
@@ -108,35 +108,50 @@
           <li>
             <span class="idx">03</span>
             <h3>Modelos glTF</h3>
-            <p>Suelta un <code>.gltf</code> o un <code>.glb</code> en el editor: es un prefab que sigue a su archivo. Sus animaciones se reproducen como clips y su piel se dobla en la GPU, en WebGPU y en WebGL2.</p>
+            <p>Suelta un <code>.gltf</code> o un <code>.glb</code> en el editor: es un prefab que sigue a su archivo, y sus nodos llamados <code>-col</code> o <code>UCX_</code> son sus colisionadores. Sus animaciones se reproducen como clips y su piel se dobla en la GPU, en WebGPU y en WebGL2.</p>
           </li>
           <li>
             <span class="idx">04</span>
-            <h3>Física en las dos dimensiones</h3>
-            <p>Cuerpos 2D y 3D, compuestos, sensores y articulaciones que se rompen, personajes que suben escalones y empujan cajas, y una cámara en tercera persona sobre un brazo, todo a paso fijo y dibujado con suavidad entre pasos.</p>
+            <h3>Animación que responde</h3>
+            <p>Un clip lanza eventos con nombre y sonidos mientras se reproduce, así que un paseo pone sus propios pasos. Una extremidad 3D alcanza un objetivo con dos huesos y un polo, una cabeza se gira para mirar y un personaje cae como un ragdoll y vuelve a su clip.</p>
           </li>
           <li>
             <span class="idx">05</span>
-            <h3>Editor con recarga en caliente</h3>
-            <p>Una vista 2D y una vista 3D con selección y gizmos. El editor carga un crate de juego y lo ejecuta; al guardar un cambio en el Rust del juego, recompila y sustituye el código mientras la escena sigue en marcha.</p>
+            <h3>Física en las dos dimensiones</h3>
+            <p>Cuerpos 2D y 3D, compuestos, sensores y articulaciones que se rompen, personajes que suben escalones y empujan cajas, ragdolls y una cámara en tercera persona sobre un brazo, todo a paso fijo y dibujado con suavidad entre pasos.</p>
           </li>
           <li>
             <span class="idx">06</span>
+            <h3>Clics e interfaz en el mundo</h3>
+            <p>El juego sabe sobre qué objeto 3D está el ratón o un dedo, cuál se pulsa y cuál recibe un clic. Un panel de interfaz se alza en el mundo 3D, y sus botones, deslizadores, listas y campos de texto se pulsan igual que los del HUD.</p>
+          </li>
+          <li>
+            <span class="idx">07</span>
+            <h3>Editor con recarga en caliente</h3>
+            <p>Una vista 2D y una vista 3D con selección, gizmos y ajuste a superficies, suelos y vértices; la variante de un modelo, un prefab editado donde está y una miniatura de cada recurso. Guarda un cambio en el Rust del juego y se recompila y se sustituye con la escena en marcha.</p>
+          </li>
+          <li>
+            <span class="idx">08</span>
+            <h3>Un juego en su propio repositorio, y Fanalor Hub</h3>
+            <p>Un juego puede vivir en un repositorio propio y tomar el motor de una versión publicada. Fanalor Hub, incluido en cada versión para Windows y Linux, crea, abre y actualiza esos proyectos sin escribir ningún comando <code>cargo</code>.</p>
+          </li>
+          <li>
+            <span class="idx">09</span>
             <h3>Exportación nativa y web</h3>
             <p><code>cargo xtask dist</code> genera una compilación de escritorio. <code>cargo xtask dist --web</code> genera una página estática: WebGPU donde el navegador lo tiene, WebGL2 donde no, con el 3D incluido.</p>
           </li>
           <li>
-            <span class="idx">07</span>
+            <span class="idx">10</span>
             <h3>Multijugador por UDP y WebSocket</h3>
             <p>Los juegos nativos hablan UDP; los del navegador, WebSocket. Instantáneas y deltas, predicción, gestión de interés, pruebas de impacto con compensación de latencia en 2D y 3D, sala y descubrimiento en la LAN.</p>
           </li>
           <li>
-            <span class="idx">08</span>
+            <span class="idx">11</span>
             <h3>Un núcleo propio</h3>
-            <p>Sin framework de motor, sin ECS de terceros y sin crate de grafo de escena. El mundo, el bucle, los renderizadores y los solvers de física están escritos en este repositorio.</p>
+            <p>Sin framework de motor, sin ECS de terceros y sin crate de grafo de escena. El mundo, el bucle, los renderizadores, los solvers de física y la cinemática inversa están escritos en este repositorio.</p>
           </li>
           <li>
-            <span class="idx">09</span>
+            <span class="idx">12</span>
             <h3>Licencia MIT</h3>
             <p>Úsalo, cámbialo y publica un juego. El motor y los juegos de ejemplo llevan licencia MIT.</p>
           </li>
@@ -175,7 +190,7 @@
           <li>
             <p class="kicker">Courtyard</p>
             <h3>3D, en tercera persona</h3>
-            <p>El ejemplo 3D, en solitario. Un cuerpo de personaje empuja cajas y abre una puerta con bisagra, bajo un sol que proyecta sombras y un cielo HDR. Con teclado y ratón; los controles táctiles se han probado en un móvil Android, aún no en un iPhone.</p>
+            <p>El ejemplo 3D, en solitario. Un cuerpo de personaje empuja cajas, abre una puerta con bisagra desde un panel junto a ella y enciende una tele con un clic, con los pies en el suelo, bajo un sol que proyecta sombras y un cielo HDR. Con teclado y ratón; los controles táctiles se han probado en un móvil Android, aún no en un iPhone.</p>
             <p class="keys">WASD o flechas · Mayús corre · clic para mirar con el ratón</p>
             <a class="btn" href="courtyard.html">Jugar</a>
           </li>
@@ -203,13 +218,13 @@
           <li>
             <a href="changelog.html">
               <h3>Registro de cambios</h3>
-              <p>Qué publicaron la 0.5.3, la 0.5.2, la 0.5.1, la 0.5, la 0.4, la 0.3 y la 0.1, y la etiqueta de cada versión.</p>
+              <p>Qué publicaron la 0.6.0, la 0.5.3, la 0.5.2, la 0.5.1, la 0.5, la 0.4, la 0.3 y la 0.1, y la etiqueta de cada versión.</p>
             </a>
           </li>
           <li>
             <a href="roadmap.html">
               <h3>Hoja de ruta</h3>
-              <p>La 0.5 añadió el 3D junto al 2D, la 0.5.1 saldó su deuda, la 0.5.2 corrigió lo que encontró una primera prueba en un móvil y la 0.5.3 recupera una GPU perdida. Después, en la 0.6, la animación y el editor 3D.</p>
+              <p>La 0.5 añadió el 3D junto al 2D y sus parches saldaron su deuda. La 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D que se ajusta a lo que dibuja y Fanalor Hub. Después, en la 0.7, la calidad visual.</p>
             </a>
           </li>
           <li>
@@ -224,7 +239,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.5.3 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.6.0 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>

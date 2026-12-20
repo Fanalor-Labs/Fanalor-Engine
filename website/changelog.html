@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Changelog — Fanalor Engine</title>
-  <meta name="description" content="What shipped in Fanalor 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="description" content="What shipped in Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Changelog — Fanalor Engine">
-  <meta property="og:description" content="What shipped in Fanalor 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta property="og:description" content="What shipped in Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog — Fanalor Engine">
-  <meta name="twitter:description" content="What shipped in Fanalor 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="twitter:description" content="What shipped in Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,19 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.0">0.6.0</a> — 2026-12-20</h2>
+          <p>Animation and interaction, in stages 173 to 186. A character’s limbs reach and its head looks, it falls as a ragdoll, and its clips say when a foot lands; a game learns which 3D object is clicked and shows UI in the world; the 3D editor snaps, edits 3D prefabs and shows thumbnails; and a game can live in a repository of its own, with Fanalor Hub to manage it. It breaks APIs, as a minor version before 1.0 may: the notes mark each break and have a “Migrating from 0.5” section. From 0.6.0 on, a patch keeps the API. Scene files are version 3; <code>cargo xtask migrate</code> updates a project, and older files still load. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.0.md">Full notes</a>.</p>
+          <ul>
+            <li><strong>Events on clips.</strong> A clip fires named events and sounds as it plays, once each time its clock passes them, at any frame rate, blended or not; the Timeline has an events lane, and a model’s clips keep theirs in its import settings. Courtyard’s footsteps come from its walk and run.</li>
+            <li><strong>IK and ragdolls.</strong> A 3D limb reaches a target by two bones and a pole, and a head turns to look within a limit, after the clips and a new <code>late_update</code> turn. A character falls as a ragdoll and its clips pose it again once it is switched off; the editor makes one from a skeleton with one button. Courtyard’s players stand on the ground, look at each other and fall when tagged.</li>
+            <li><strong>Clicks and UI in the world.</strong> A <code>Pickable</code> 3D collider tells the game when the mouse or a finger enters it, presses it and clicks it. A UI panel stands in the 3D world, drawn into a texture of its own only when it changes, and is pressed through the pointer’s ray as the HUD is. Courtyard’s TV switches on with a click, and a panel opens its door.</li>
+            <li><strong>Colliders by name.</strong> A model’s nodes collide by their names: Godot’s <code>-col</code> suffixes and Unreal’s <code>UCX_</code> prefixes. Courtyard’s level collides by its own meshes.</li>
+            <li><strong>The 3D editor.</strong> Snapping to a surface, onto the floor and vertex to vertex; a model’s variant to add components to; a prefab edited where it stands in its scene; and thumbnails of scenes, prefabs, models, materials, skies, sounds and fonts, kept on disk.</li>
+            <li><strong>A game of its own.</strong> <code>cargo xtask new-game --standalone</code> writes a game’s own workspace, with its editor, its tasks and its CI, taking the engine by its release tag. Fanalor Hub, attached to the release for Windows and Linux, makes, opens and upgrades such projects.</li>
+            <li><strong>The API.</strong> The 0.4 names are gone, the other 2D types with a 3D twin carry <code>2D</code>, settings and error types are <code>#[non_exhaustive]</code> with constructors and <code>with_…</code> setters, and CI checks that a patch keeps the API. The HUD size is part of the options file.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.5.3">0.5.3</a> — 2026-12-14</h2>
           <p>Fixes and small additions after 0.5.2, with no new stage: a lost GPU comes back, a game sets the size of its HUD, and a thumb on a virtual stick leaves the buttons alone. No API breaks: every change to the engine’s API is an addition. Scene files are unchanged. Courtyard’s lobby on a phone and the touch fix are not yet tried on a real phone. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.5/0.5.3.md">Full notes</a>.</p>
@@ -141,7 +154,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.5.3 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.6.0 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
