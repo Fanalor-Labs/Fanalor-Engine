@@ -205,12 +205,15 @@ mod tests {
     }
 
     #[test]
-    fn a_game_made_from_the_template_opens_on_no_demo() {
-        // `new-game` copies the engine's sprites, the checker among them:
-        // breakout is such a game, opened with `--game` and no scene.
-        let game =
-            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../games/breakout/assets");
-        assert!(game.join(CHECKER).is_file(), "the template's checker");
-        assert!(!shows_demo(&game, true), "the engine's demo greets a game");
+    fn a_game_shows_no_demo_even_with_the_checker() {
+        // `new-game` copies the engine's sprites, the checker among them;
+        // `main` passes whether `--game` was given (the bridge suite
+        // `place3d` pins that wiring).
+        let project = fanalor_testkit::Scratch::new("fanalor-editor-demo-game");
+        let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        std::fs::create_dir_all(project.join("sprites")).expect("sprites");
+        std::fs::copy(engine.join(CHECKER), project.join(CHECKER)).expect("the checker");
+        assert!(shows_demo(&project, false), "no game: the demo");
+        assert!(!shows_demo(&project, true), "a game: an empty scene");
     }
 }
