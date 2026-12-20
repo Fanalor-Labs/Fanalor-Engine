@@ -243,8 +243,8 @@ it is read.
 
 The 0.6 renames (stage 173b), Rust only, with no alias — 0.6.0 breaks
 API by design, and the `**Breaking**` entries of
-`changelog/unreleased/173b-api-policy.md` (0.6.0's changelog once
-released) name each:
+0.6.0's changelog (`changelog/0.x/0.6/0.6.0.md`, under Changed) name
+each:
 
 | 0.5 | 0.6 |
 | --- | --- |
@@ -1245,6 +1245,11 @@ pointer's ray; a click is sent to the server (a `DoorCommand` on the
 reliable ordered channel), which moves the hinge spring's rest to 90° or
 0° and puts a motor on the hinge until the door is there, then takes it
 off: the spring holds the door, and a door shoved swings back.
+
+**Built (stage 186, 0.6)**, decision 186: the camera turns by the mouse
+only while a click holds the cursor (`look::turn_by_mouse`), as the 3D
+template does, so a free mouse aims at the TV and the door's panel; the
+pad and a finger on the right half look as before.
 
 ## WebGL2 is the floor
 
