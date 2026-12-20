@@ -16,7 +16,7 @@ On demand (do not preload every task):
 
 3D is a second subsystem **beside** 2D in the same engine and the same
 `World` — Godot's shape (docs/decisions/3d-overview.md, "3D: a parallel subsystem";
-built in 0.5, each stage's detail in the decision its table names). The
+built in 0.5, grown in 0.6, each stage's detail in the decision its table names). The
 user decided it; do not reopen it.
 
 - **Shared** (one of each): the ECS and `World`, `SceneId`/`Name`/`Parent`,
@@ -67,7 +67,10 @@ cargo run -p fanalor-editor -- --game platformer.build.ron    # the editor playi
 cargo test -p platformer --test hot_reload -- --ignored     # hot reload end to end (slow)
 cargo xtask dist                                            # package build.ron into dist/
 cargo xtask dist --web                                      # the same for the browser (docs/WEB.md)
-cargo xtask new-game my-game                                # a game crate in games/ (docs/decisions/d110-a-new-game-is-a-crate-in-the-engines-workspace.md, stage 78)
+cargo xtask new-game my-game [--3d]                         # a game crate in games/ (docs/decisions/d110-a-new-game-is-a-crate-in-the-engines-workspace.md, stage 78)
+cargo xtask new-game my-game --standalone ../my-game [--3d] [--engine-path .]  # a game in a repository of its own, the engine by tag (stage 184)
+cargo run -p fanalor-hub                                    # Fanalor Hub: create, open, upgrade standalone projects (stage 185)
+cargo run -p courtyard                                      # the 3D sample: third person, click for mouse look
 cargo xtask guide                                           # run docs/guide's <!-- ci --> blocks, as CI does
 cargo xtask pack-atlas <folder>                             # PNGs into one sheet + .atlas.ron (stage 95)
 cargo xtask bench [--compare FILE]                          # benchmarks, bench profile (thin LTO); regression check (stage 107)
@@ -106,18 +109,22 @@ crates/
   fanalor-net/        datagram transports, connections       — owns tungstenite
   fanalor-gltf/       glTF bytes into model data             — owns gltf+bevy_mikktspace
   fanalor-replication/  snapshots/deltas, interpolation, prediction
-  fanalor-editor/     the editor binary
+  fanalor-editor/     the editor: a library (`fanalor_editor::main`) + its binary
   fanalor-player/     the player binary: runs a scene, no editor linked
+  fanalor-build/      a game's build tasks (dist, migrate, pack-atlas) and the new-game templates
+  fanalor-hub/        Fanalor Hub: the window that creates, opens and upgrades a game's own project
   fanalor-server/     the dedicated-server binary + the library a game's server uses
   fanalor-bench/      benchmarks of the hot paths, the regression comparer
-  xtask/             repo tasks (`cargo xtask dist`), not shipped
+  xtask/             repo tasks (`cargo xtask dist`), not shipped; game tasks come from fanalor-build
 games/
   platformer/        sample game crate: a library the editor loads, a binary that ships
-                     (`cargo xtask new-game` makes more, from crates/xtask/template/)
+                     (`cargo xtask new-game` makes more, from crates/fanalor-build/template/)
   breakout/, dodge/  two more sample games (physics events; timers, tweens, sensors)
   arena/             networked sample: client binary + `arena-server`, native and web
+  courtyard/         3D sample: third person, ragdolls, world UI, hosted + `courtyard-server`
 docs/                ARCHITECTURE.md (+ decisions/, api-notes/), CONVENTIONS.md, MCP.md, WEB.md,
-                     RELEASE.md (+ release-check.ron, the check's data),
+                     RELEASE.md (+ release-check.ron, the check's data; the release also
+                     attaches Fanalor Hub via .github/workflows/hub-release.yml),
                      guide/ (the user guide; its <!-- ci --> blocks run in CI)
 ```
 
