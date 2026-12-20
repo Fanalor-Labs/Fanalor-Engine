@@ -156,6 +156,11 @@ likely to meet.
   wasm has a size budget, and `wasm-opt` is not run; CI's Mesa comes
   from the kisak-mesa PPA until the runner image ships 26.3 or later,
   when the PPA goes and the version check stays.
+  The web test `pointerlock.mjs` failed once on WebGPU beside a second
+  Chromium and passed alone three times (decision 186): load-dependent.
+- **Fanalor Hub** (decisions 185, 186): Open starts the editor on an
+  empty scene (above); the Hub is an `App` and opens an audio stream and
+  reads an input map, sorting layers and render settings it never uses.
 
 ## Open questions for the user
 

@@ -145,13 +145,10 @@ test each; what is larger than a fix is below and in
   and no scene, so the editor shows an empty scene in the game's view
   rather than its first scene; the game names that scene in its code
   (`FIRST_SCENE`), not in `build.ron`, so neither the Hub nor the editor
-  can read it (stage 172's Not yet, now met on every Open). The Hub is
-  an `App`: it opens an audio stream and reads an input map, sorting
-  layers and render settings from whatever asset root it finds, none of
-  which it uses (logged at start). The Hub's crate count is cargo's
-  estimate until the build ends (*33 of 338* became *321 of 321*). The editor logs egui's
-  "widget rect changed id between passes" around play, stop and the
-  prefab bar (decision 162). A listen server's client still names the
+  can read it (stage 172's Not yet, now met on every Open). The Hub's
+  crate count is cargo's estimate until the build ends (*33 of 338*
+  became *321 of 321*). The editor logs egui's "widget rect changed id
+  between passes" around play, stop and the prefab bar (decision 162). A listen server's client still names the
   host "the server" (decision 169). `cargo xtask guide` leaves the
   guide's `games/my-game` and `games/my-3d-game` and their `Cargo.lock`
   lines behind, as a reader following it would. Two things the
@@ -170,4 +167,12 @@ test each; what is larger than a fix is below and in
     interactive panel's control take it from the zone, as 170a lets a
     HUD control, reverses 179b's pinned test and is the user's call.
   - The Hub opening a project on its first scene (above).
+  - *The Hub starts a game's subsystems it never uses.* It is an `App`,
+    so it opens an audio stream and reads an input map, sorting layers
+    and render settings from whatever asset root it finds (the engine's
+    when started in a checkout), and logs each at start.
+  - *`pointerlock.mjs` failed once on WebGPU* ("the game did not read
+    the lock back") while a second Chromium ran beside it on the machine,
+    and passed three times alone: it depends on the machine's load, and
+    why was not found.
   - The rest of 0.6's are in each decision's **Not yet** (173a–185).
