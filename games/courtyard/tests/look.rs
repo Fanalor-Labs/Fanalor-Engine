@@ -35,3 +35,71 @@ fn a_click_holds_the_cursor_and_escape_lets_it_go() {
     assert_eq!(session.window().cursor_grab(), CursorGrab::None);
     assert!(session.window().cursor_visible(), "shown again");
 }
+
+/// The camera rig's turn, as yaw and pitch.
+fn aim(session: &fanalor_core::Headless) -> (f32, f32) {
+    let (_, rig) = session
+        .world()
+        .query::<fanalor_scene::CameraFollow3D>()
+        .next()
+        .expect("the camera's rig");
+    (rig.yaw(), rig.pitch())
+}
+
+/// Pushes the mouse right and down for `frames` frames.
+fn push_mouse(session: &mut fanalor_core::Headless, frames: u32) {
+    for _ in 0..frames {
+        session
+            .input_mut()
+            .on_mouse_motion(fanalor_render::glam::Vec2::new(12.0, 4.0));
+        session.step(1, session::FRAME);
+    }
+}
+
+/// A free cursor aims at what a click lands on — the TV, a button on the
+/// door's panel — so the mouse turns the camera only while a click holds
+/// the cursor (decision 159's rule, which the template keeps): moved free,
+/// before the first click and after Escape, the camera stays where it
+/// looks. Found playing the courtyard natively and in Chromium (stage 186):
+/// the mouse swung the camera on its way to the panel.
+#[test]
+fn the_mouse_turns_the_camera_only_while_a_click_holds_the_cursor() {
+    let mut session = session::open(session::app(), 640, 360);
+    // The rig's first frames take its aim.
+    session.step(10, session::FRAME);
+    let start = aim(&session);
+    push_mouse(&mut session, 20);
+    let free = aim(&session);
+    assert!(
+        (free.0 - start.0).abs() < 1e-4 && (free.1 - start.1).abs() < 1e-4,
+        "a free cursor turned the camera from {start:?} to {free:?}"
+    );
+
+    session.input_mut().on_mouse_button(MouseButton::Left, true);
+    session.step(1, session::FRAME);
+    session
+        .input_mut()
+        .on_mouse_button(MouseButton::Left, false);
+    session.step(1, session::FRAME);
+    assert_eq!(session.window().cursor_grab(), CursorGrab::Locked);
+    let held = aim(&session);
+    push_mouse(&mut session, 20);
+    let turned = aim(&session);
+    // Right and down, as the right stick pushed right and down turns it.
+    assert!(
+        turned.0 < held.0 - 0.1 && turned.1 < held.1,
+        "a held cursor turned the camera from {held:?} to {turned:?}"
+    );
+
+    session.input_mut().on_key(KeyCode::Escape, true, false);
+    session.step(1, session::FRAME);
+    session.input_mut().on_key(KeyCode::Escape, false, false);
+    session.step(1, session::FRAME);
+    let let_go = aim(&session);
+    push_mouse(&mut session, 20);
+    let after = aim(&session);
+    assert!(
+        (after.0 - let_go.0).abs() < 1e-4 && (after.1 - let_go.1).abs() < 1e-4,
+        "after Escape the camera turned from {let_go:?} to {after:?}"
+    );
+}

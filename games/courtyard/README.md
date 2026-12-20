@@ -29,9 +29,9 @@ What shows what:
   (`src/walk.rs`); its push force shoves the crates (`RigidBody3D`s) and
   swings the door, a hinge `Joint3D` with a limit and a rest spring. The
   camera is `CameraFollow3D`'s third person on a spring arm, turned by the
-  mouse (`src/look.rs` grabs the cursor), the right stick or a finger
-  dragged on the right half of a touch screen, and carries the
-  `AudioListener`.
+  mouse while a click holds the cursor (`src/look.rs`; a free cursor aims
+  at the TV or the door's panel), the right stick or a finger dragged on
+  the right half of a touch screen, and carries the `AudioListener`.
 - **On a phone** (`assets/default.input.ron`): a thumb slid in the
   bottom-left corner walks — the further, the faster, a full push runs —
   a finger dragged on the right half looks, and a button low in that

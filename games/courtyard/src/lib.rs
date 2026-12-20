@@ -217,6 +217,7 @@ impl Game for Courtyard {
             remote::hold_remote_bodies(tick.world);
         }
         look::grab_cursor(tick);
+        look::turn_by_mouse(tick);
         // A client draws the gems as the server turns them.
         if decides(tick) {
             gems::spin(tick.world, tick.delta);
