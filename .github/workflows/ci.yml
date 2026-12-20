@@ -353,6 +353,15 @@ jobs:
           FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
         run: cargo test -p courtyard --test screenshot --test tv --test witness --no-fail-fast -- --nocapture
 
+      # Fanalor Hub's window with two projects, one missing, drawn through
+      # the engine's egui backend (stage 185, crates/fanalor-hub/tests/window.rs).
+      - name: The Hub's window on lavapipe
+        if: runner.os == 'Linux'
+        env:
+          FANALOR_REQUIRE_GPU: "1"
+          FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
+        run: cargo test -p fanalor-hub --test window -- --nocapture
+
       - name: The failed GPU tests' shots and reports
         if: failure() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
@@ -455,6 +464,9 @@ jobs:
   standalone:
     name: A game in a repository of its own
     runs-on: ubuntu-latest
+    # Three builds of the engine's editor (two by path, one by the Hub on a
+    # tag) and a release one: well under this, a hang well over it.
+    timeout-minutes: 150
     env:
       CARGO_TARGET_DIR: ${{ github.workspace }}/../standalone-target
     steps:
@@ -490,6 +502,28 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings
           cargo xtask migrate --check
           xvfb-run -a cargo test -p ci-standalone-3d-editor --test play -- --ignored --test-threads=1
+      # The Hub builds the engine a third time, in its own cache: the
+      # outputs the games above are done with go first, and the disk is
+      # shown before and after.
+      - name: Room for the Hub's build
+        run: |
+          rm -rf ../standalone-target/release ../standalone-2d/dist
+          df -h
+      # Fanalor Hub over the same template (stage 185,
+      # docs/decisions/185-the-project-manager.md): a 3D project made by the
+      # Hub's library on a `file://` copy of this checkout's HEAD with a
+      # release tag, built with its progress into the tag's shared build
+      # folder, its editor opened with its bridge, and a change to the game
+      # hot-reloaded — the set the Hub built — without the engine compiled
+      # again. Not the measuring test beside it, which builds the engine
+      # three times.
+      - name: Fanalor Hub end to end
+        run: >-
+          xvfb-run -a cargo test -p fanalor-hub --test end_to_end --
+          --ignored --test-threads=1 a_3d_project_on_a_git_tag
+      - name: Disk after the Hub
+        if: always()
+        run: df -h
 
   # Stage 148's gate
   # (docs/decisions/148-3d-bodies-step-through-parrys-manifolds-and-our.md),

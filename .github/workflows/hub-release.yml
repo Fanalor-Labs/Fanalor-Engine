@@ -1,0 +1,112 @@
+name: Fanalor Hub release
+
+# Fanalor Hub, the project manager (stage 185,
+# docs/decisions/185-the-project-manager.md), built for Windows and Linux
+# and attached to the GitHub release it was published with. Run by hand
+# (`workflow_dispatch`), it builds the same archives and keeps them as the
+# run's artifacts only: a dry run that attaches nothing to any release.
+# Building needs no write: only the `attach` job, which runs for a release
+# alone, may write to the repository.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: "0"
+  CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_LINKER: rust-lld.exe
+
+jobs:
+  hub:
+    name: Fanalor Hub (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            platform: windows-x86_64
+          # The oldest runner: the binary needs the glibc it was linked
+          # against or newer (2.35, Ubuntu 22.04's), docs/guide/00-hub.md.
+          - os: ubuntu-22.04
+            platform: linux-x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The release's tag; a dry run builds the branch it was run on.
+          ref: ${{ github.event_name == 'release' && github.event.release.tag_name || github.ref }}
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      # `cpal` links ALSA and `gilrs` udev, found through pkg-config.
+      - name: ALSA and udev headers
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev libudev-dev pkg-config
+
+      # `windowed`: no console window on Windows, the log in log.txt beside
+      # the executable. `dist`: the shipped profile, fat LTO.
+      - name: Build
+        run: cargo build -p fanalor-hub --profile dist --features windowed
+
+      # The archive is named for the tag, or for the run on a dry run.
+      - name: Name the archive
+        shell: bash
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version="${TAG:-dry-run-${GITHUB_RUN_NUMBER}}"
+          echo "ARCHIVE=fanalor-hub-${version}-${{ matrix.platform }}" >> "$GITHUB_ENV"
+
+      - name: Pack (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path "$env:ARCHIVE" | Out-Null
+          Copy-Item target/dist/fanalor-hub.exe, LICENSE -Destination "$env:ARCHIVE"
+          Compress-Archive -Path "$env:ARCHIVE" -DestinationPath "$env:ARCHIVE.zip"
+          "FILE=$env:ARCHIVE.zip" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Pack (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          mkdir "$ARCHIVE"
+          cp target/dist/fanalor-hub LICENSE "$ARCHIVE/"
+          tar -czf "$ARCHIVE.tar.gz" "$ARCHIVE"
+          echo "FILE=$ARCHIVE.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Keep the archive
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.ARCHIVE }}
+          path: ${{ env.FILE }}
+          retention-days: 7
+
+  # A release's archives, attached to it: the workflow's only write.
+  attach:
+    name: Attach to the release
+    if: github.event_name == 'release'
+    needs: hub
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: fanalor-hub-*
+          path: archives
+          merge-multiple: true
+
+      - name: Attach
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: gh release upload "$TAG" archives/* --clobber --repo "$GITHUB_REPOSITORY"

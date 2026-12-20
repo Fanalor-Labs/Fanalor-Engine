@@ -150,3 +150,27 @@ fn a_checkout_s_lock_is_its_own() {
         Some(ENGINE_LOCK.to_owned())
     );
 }
+
+#[test]
+fn a_lock_read_elsewhere_reseeds_a_project_pinned_to_its_tag_and_nothing_else() {
+    let scratch = fanalor_testkit::Scratch::new("fanalor-build-reseed-from");
+    let dir = scratch.join("game-repo");
+    let names = Names::new("my-game", None).expect("a name");
+    let next = Engine::Git {
+        url: env!("CARGO_PKG_REPOSITORY").to_owned(),
+        tag: "v99.0.0".to_owned(),
+    };
+    create(&dir, &names, Dimension::D2, &next).expect("made");
+    let own = "version = 4\n\n[[package]]\nname = \"my-own-crate\"\nversion = \"1.0.0\"\n";
+    std::fs::write(dir.join("Cargo.lock"), own).expect("write");
+    let fetched = "version = 4\n\n[[package]]\nname = \"wgpu-types\"\nversion = \"31.0.0\"\n";
+
+    reseed_lock_from(&dir, &next, fetched).expect("reseeded");
+    let versions = packages(&std::fs::read_to_string(dir.join("Cargo.lock")).expect("the lock"));
+    assert!(versions.contains(&("wgpu-types".to_owned(), "31.0.0".to_owned())));
+    assert!(versions.contains(&("my-own-crate".to_owned(), "1.0.0".to_owned())));
+
+    let refused =
+        reseed_lock_from(&dir, &Engine::release(), fetched).expect_err("pinned elsewhere");
+    assert!(refused.contains("move every `fanalor-*` pin"), "{refused}");
+}

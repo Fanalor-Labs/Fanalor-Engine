@@ -2,6 +2,9 @@
 
 From a clean machine to a game in a browser. Read in order the first time; each chapter stands alone after that.
 
+0. [Starting with Fanalor Hub](00-hub.md) — the project manager: a project
+   of your own pinned to an engine version, made, opened, upgraded, with
+   no `cargo` typed.
 1. [Install](01-install.md) — the toolchain, the system packages, the editor.
 2. [A first scene](02-first-scene.md) — sprites, the inspector, saving, playing;
    editing many at once, search, prefabs and variants, atlases, tilemaps,

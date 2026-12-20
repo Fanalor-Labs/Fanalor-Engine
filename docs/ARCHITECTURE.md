@@ -85,7 +85,9 @@ Crates the diagram leaves out sit beside the path it draws:
 `fanalor-jobs` and `fanalor-profile` under whatever schedules or times work,
 `fanalor-nav` and `fanalor-replication` (over `fanalor-net`) beside the
 physics crates under `fanalor-core`, `fanalor-bridge` and `fanalor-mcp` on
-the editor's tool side, `fanalor-bench` timing the hot paths from above.
+the editor's tool side, `fanalor-bench` timing the hot paths from above,
+`fanalor-hub` over `fanalor-core` and `fanalor-player`'s manifest, starting
+the editor as a program rather than linking it.
 
 `fanalor-assets` points into `fanalor-audio` for the same reason it points into
 `fanalor-render`: what it caches is a decoded `Clip`, and the crate that knows
@@ -125,6 +127,7 @@ version bump is a one-line change.
 | `fanalor-player` | Player binary: a scene, a window, no editor | `main`, `args::Args`, `scene::load` |
 | `fanalor-replication` | The server's world sent to its clients: snapshots and deltas within a per-client budget, interpolation of remote entities, prediction of the owned one, the view time lag compensation rewinds to | `ReplicationServer`, `ReplicationClient`, `ReplicationConfig`, `Timeline`, `Prediction`, `NetOwner`, `LagCompensation`, `ViewTime` |
 | `fanalor-server` | A dedicated server: a scene headless at a fixed tick, hosted over UDP and WebSockets; a library a game's own server binary is built on | `Server`, `ServerOptions`, `Pacer` |
+| `fanalor-hub` | Fanalor Hub, the project manager: a list of standalone projects, each made from 184's template, built with its editor in a build folder shared per engine version, opened in its editor, upgraded to another engine tag. Shipped on each GitHub release | `Hub`, `HubWindow`, `ProjectList`, `EngineSource`, `BuildPlan`, `Job`, `Generator` |
 | `fanalor-bench` | The hot paths timed headless, written as JSON, and the comparer that fails a run past each benchmark's threshold; run through `cargo xtask bench`. Never shipped | `harness::measure`, `compare::compare`, `suite`, `report`, `noise` |
 | `fanalor-testkit` | Headless GPU scaffolding for tests. `publish = false`, and only ever a `[dev-dependencies]` entry | `headless_device`, `read_texture`, `read_buffer`, `scratch_root`, `write_png` |
 
@@ -419,6 +422,7 @@ its line here, in order.
 - [A model gets a variant, and a prefab is edited in its scene (stage 182)](decisions/182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md)
 - [A thumbnail is drawn per kind and kept on disk (stage 183)](decisions/183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md)
 - [A game in a repository of its own (stage 184)](decisions/184-a-game-in-a-repository-of-its-own.md)
+- [The project manager: Fanalor Hub builds each project's editor, shared per engine version (stage 185)](decisions/185-the-project-manager.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

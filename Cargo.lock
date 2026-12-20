@@ -1225,6 +1225,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "fanalor-hub"
+version = "0.5.3"
+dependencies = [
+ "fanalor-bridge",
+ "fanalor-build",
+ "fanalor-core",
+ "fanalor-player",
+ "fanalor-render",
+ "fanalor-testkit",
+ "log",
+ "ron",
+ "serde",
+ "serde_json",
+ "toml_edit",
+]
+
+[[package]]
 name = "fanalor-jobs"
 version = "0.5.3"
 dependencies = [

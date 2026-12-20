@@ -1,0 +1,42 @@
+[package]
+name = "fanalor-hub"
+description = "Fanalor Hub: the window that creates, opens and upgrades a game's own project."
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+# A binary; its library is for its tests (docs/decisions/185-the-project-manager.md, "Its API").
+publish = false
+
+# Off for `cargo run`, on for the release workflow's build: no console
+# window, and the log in a file beside the executable instead, as the
+# player's `windowed`.
+[features]
+windowed = []
+
+[dependencies]
+# Stage 184's standalone template (New project) and its lock reseeding
+# (Upgrade): the same code `cargo xtask new-game --standalone` runs.
+fanalor-build.workspace = true
+# The window, egui, and the per-user data folder the list and builds live in.
+fanalor-core.workspace = true
+log.workspace = true
+# A project's `game/build.ron`, read as the player reads it: its name and
+# its game's crate.
+fanalor-player.workspace = true
+# The list of projects, and the build manifest a project's game names.
+ron.workspace = true
+serde.workspace = true
+# `cargo build --message-format json` and `cargo metadata`.
+serde_json.workspace = true
+# A project's root manifest: its engine read, and its tags rewritten on an
+# upgrade with the file's formatting kept.
+toml_edit.workspace = true
+
+[dev-dependencies]
+# The end-to-end test asks the editor it launched for its status.
+fanalor-bridge.workspace = true
+# The window's screenshot test draws the Hub's egui through the engine's
+# backend, headless.
+fanalor-render.workspace = true
+fanalor-testkit.workspace = true

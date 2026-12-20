@@ -31,8 +31,8 @@ mod manifest;
 use std::path::{Path, PathBuf};
 
 pub use folder::{absolute, outside};
-pub use lock::reseed_lock;
 pub(super) use lock::ENGINE_LOCK;
+pub use lock::{reseed_lock, reseed_lock_from};
 
 use super::{copy_assets, write, Dimension, Names, Taken};
 
