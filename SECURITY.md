@@ -29,7 +29,7 @@ releases are not patched.
 | Version | Supported |
 | --- | --- |
 | `main` | yes |
-| latest release (0.5.x) | yes |
+| latest release (0.6.x) | yes |
 | older | no |
 
 ## Scope
@@ -43,7 +43,10 @@ build's pack:
 - scenes, prefabs and project files in RON (`.ron`, `.prefab.ron`,
   `.world.ron`, `.anim.ron`, `.animator.ron`, `.atlas.ron`, input maps,
   locale tables, bus layouts, `build.ron`);
-- images (PNG), fonts, audio (decoded by `symphonia`), WGSL sprite materials;
+- images (PNG), fonts, audio (decoded by `symphonia`), WGSL sprite and
+  surface materials, HDR skies;
+- glTF models (`.gltf`, `.glb`, parsed by `fanalor-gltf`) and their import
+  settings (`.glb.import.ron`, `.gltf.import.ron`);
 - the web pack (`game.pak`) and save-game slots.
 
 A crafted file that panics the player, hangs it, makes it allocate without
@@ -63,6 +66,9 @@ Out of scope:
 - **Game code.** A game crate is native Rust that the editor loads as a
   library and the player links. Running one runs its code, as in any engine.
   Only build and load games you trust.
+- **Fanalor Hub** (`fanalor-hub`) builds a project with `cargo` and starts
+  its editor: opening a project runs its code, as building a game crate
+  does. Open only projects you trust.
 - **The editor bridge and the MCP server** (`fanalor-bridge`, `fanalor-mcp`)
   are local development tools. The bridge listens on `127.0.0.1` only, and
   the MCP server speaks over stdio to the client that started it. Something
