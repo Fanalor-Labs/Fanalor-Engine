@@ -49,6 +49,7 @@ pub fn main() {
             Err(problem) => log::error!("{problem}"),
         }
     }
+    let for_a_game = args.game.is_some();
     // A library named on the command line; otherwise the project's, from
     // `build.ron`, loaded on the first frame either way.
     if let Some(path) = args.game {
@@ -61,9 +62,11 @@ pub fn main() {
         // Something to look at on the first run, before anything has been
         // opened. It names the checker this repository ships, so the texture
         // path — and hot reload over it — is visible without opening a scene.
-        None if shows_demo(&asset_root) => spawn_demo_scene(&mut app),
-        // A game's own project has no checker: three missing textures in
-        // the 2D view would greet a 3D game. An empty scene in its own view.
+        None if shows_demo(&asset_root, for_a_game) => spawn_demo_scene(&mut app),
+        // A game's own project: the engine's checkers are not its scene
+        // (its assets may hold the checker, as `new-game` copies it, and
+        // a 3D game would be greeted by three 2D sprites). An empty scene
+        // in its own view.
         None => editor.dialogs.start_empty(),
     }
     // `--bridge [port]`: let `fanalor-mcp` drive this editor, on this
@@ -132,9 +135,9 @@ impl Args {
 }
 
 /// Whether the editor starts on the demo scene over `asset_root`: only
-/// where the checker it names is.
-fn shows_demo(asset_root: &std::path::Path) -> bool {
-    asset_root.join(CHECKER).is_file()
+/// where the checker it names is, and never for a game (`--game`).
+fn shows_demo(asset_root: &std::path::Path, for_a_game: bool) -> bool {
+    !for_a_game && asset_root.join(CHECKER).is_file()
 }
 
 fn spawn_demo_scene(app: &mut App) {
@@ -193,8 +196,21 @@ mod tests {
     #[test]
     fn the_demo_is_shown_only_where_its_checker_is() {
         let engine = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
-        assert!(shows_demo(&engine), "this repository's assets");
+        assert!(shows_demo(&engine, false), "this repository's assets");
         let game = fanalor_testkit::Scratch::new("fanalor-editor-demo-test");
-        assert!(!shows_demo(&game), "a game's own: an empty scene instead");
+        assert!(
+            !shows_demo(&game, false),
+            "no checker: an empty scene instead"
+        );
+    }
+
+    #[test]
+    fn a_game_made_from_the_template_opens_on_no_demo() {
+        // `new-game` copies the engine's sprites, the checker among them:
+        // breakout is such a game, opened with `--game` and no scene.
+        let game =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../games/breakout/assets");
+        assert!(game.join(CHECKER).is_file(), "the template's checker");
+        assert!(!shows_demo(&game, true), "the engine's demo greets a game");
     }
 }
