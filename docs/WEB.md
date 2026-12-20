@@ -63,7 +63,7 @@ a bucket behind a CDN. What the server should do:
 - **Serve `.wasm` as `application/wasm`.** Every mainstream host does. With
   another type the loader still works, a little slower, and says so in the
   console.
-- **Compress.** The wasm is about 22 MB and about 6.5 MB gzipped; hosts
+- **Compress.** The wasm is about 23 MB and about 7.0 MB gzipped; hosts
   that gzip or brotli on the fly need nothing more. 3D physics (stage 148,
   `parry3d` and `fanalor-physics3d`) took the player from 18 827 822 to
   19 934 717 bytes (+5.9 %), 5 558 117 to 5 913 739 gzipped (`gzip -9`,

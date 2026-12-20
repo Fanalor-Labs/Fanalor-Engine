@@ -21,11 +21,13 @@ test each; what is larger than a fix is below and in
     776, `fanalor-editor` 558, `fanalor-render` 409, `fanalor-physics2d`
     397, `fanalor-assets` 306, `fanalor-audio` 199, `xtask` 180,
     `fanalor-physics3d` 164, `fanalor-net` 132, the courtyard 109, the hub
-    87, `fanalor-build` 85, …). The editor's 14 `--ignored` suites under
-    Xvfb (`bridge`, `netplay`, `particle_preview`, `game_view`,
-    `authoring`, `prefab_mode`, `thumbnails`, `prefab_variant`,
-    `prefab_mode3d`, `view3d`, `gizmo3d`, `place3d`, `ragdoll3d`,
-    `snap3d`: all 19 ignored tests), the platformer's `hot_reload`, and
+    87, `fanalor-build` 85, …; counted before the fixes below added their
+    tests: the courtyard is now 111 and `fanalor-build` 87). The
+    editor's 14 `--ignored` suites under Xvfb (`bridge`, `netplay`,
+    `particle_preview`, `game_view`, `authoring`, `prefab_mode`,
+    `thumbnails`, `prefab_variant`, `prefab_mode3d`, `view3d`,
+    `gizmo3d`, `place3d`, `ragdoll3d`, `snap3d`: all 19 ignored tests,
+    20 with the one stage 186 adds), the platformer's `hot_reload`, and
     the Hub's two end-to-end tests: a 3D project on a git tag (a clean
     build 349 s, the reopen 0.6 s, a hot reload 4.6 s), and two projects
     on a git engine (the second on the same version built in 4.3 s, a
@@ -117,9 +119,9 @@ test each; what is larger than a fix is below and in
 - **Measured, not changed.** `cargo xtask bench` against 0.5.3, both on this
   machine one after the other: `v0.5.3` (its `--release` build, the only
   profile it has) saved, then 0.6 (the `bench` profile, thin LTO and one
-  codegen unit, decision 173b) compared. Of 66 benchmarks, 11 are new in
+  codegen unit, decision 173b) compared. Of 62 benchmarks, 11 are new in
   0.6 (`pick3d`, `mesh_ray`, `ui/panels-20*`, `thumbnails`,
-  `keyframes/events-*`, `ik3d`, `ragdoll3d`); of the 55 measured on both,
+  `keyframes/events-*`, `ik3d`, `ragdoll3d`); of the 51 measured on both,
   none is past its threshold ("no regressions"), 8 are faster past it
   (`lag/record` −41.8 %, `replication3d/encode-diff-postcard` −33.5 %,
   `interest/grid*` −17.5 to −24.3 %, `tilemap/mesh` −22.5 %,
