@@ -27,3 +27,15 @@ pub(crate) fn write_project(folder: &Path, game: &str, engine_line: &str) {
         &format!("[package]\nname = \"{game}-editor\"\nversion = \"0.1.0\"\n"),
     );
 }
+
+/// `folder` as a `file://` URL that TOML and git both read on every
+/// platform: `/` separators, and `file:///C:/…` for a Windows drive. A
+/// URL written with `\` would be read by TOML as escapes (`\U…`, `\n…`).
+pub(crate) fn file_url(folder: &Path) -> String {
+    let path = folder.display().to_string().replace('\\', "/");
+    if path.starts_with('/') {
+        format!("file://{path}")
+    } else {
+        format!("file:///{path}")
+    }
+}

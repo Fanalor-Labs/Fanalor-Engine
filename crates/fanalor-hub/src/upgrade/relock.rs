@@ -139,7 +139,7 @@ mod tests {
         git(&engine, &["add", "Cargo.lock"]);
         git(&engine, &["commit", "--quiet", "-m", "the release"]);
         git(&engine, &["tag", "v99.0.0"]);
-        let url = format!("file://{}", engine.display());
+        let url = crate::fixtures::file_url(&engine);
         project(&dir.join("game"), &url, "v99.0.0");
 
         let scratch = dir.join("fetch");
@@ -160,7 +160,7 @@ mod tests {
     #[test]
     fn a_tag_whose_lock_cannot_be_read_leaves_it_byte_for_byte_and_says_what_that_risks() {
         let dir = Scratch::new("hub-relock-left");
-        let url = format!("file://{}", dir.join("no-such-engine").display());
+        let url = crate::fixtures::file_url(&dir.join("no-such-engine"));
         project(&dir.join("game"), &url, "v0.0.1");
         let relocked = relock(
             &dir.join("game"),

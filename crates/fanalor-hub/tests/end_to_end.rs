@@ -258,7 +258,13 @@ fn tagged_engine(dir: &Path) -> (PathBuf, String, String) {
     copy_of_head(&engine);
     let tag = format!("v{}", env!("CARGO_PKG_VERSION"));
     git(&engine, &["tag", &tag]);
-    let url = format!("file://{}", engine.display());
+    // `/` separators and `file:///C:/…` on Windows: TOML reads `\` as escapes.
+    let path = engine.to_string_lossy().replace('\\', "/");
+    let url = if path.starts_with('/') {
+        format!("file://{path}")
+    } else {
+        format!("file:///{path}")
+    };
     (engine, url, tag)
 }
 
