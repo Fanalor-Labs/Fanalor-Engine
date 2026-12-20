@@ -1,9 +1,10 @@
 # 3D: a parallel subsystem (stage 132+)
 
-**Built in 0.5** (stages 132–161, played together in 162). This is the
-shape 0.5 built. Each part below says which stage built it, and the
-stage's decision holds the detail and its **Not yet** list; what 0.5
-leaves out is under "Not in 0.5" at the end. It replaces the direction
+**Built in 0.5** (stages 132–161, played together in 162), **grown in
+0.6** (stages 173a–183, played together in 186). This is the shape 0.5
+built and 0.6 extended. Each part below says which stage built it, and
+the stage's decision holds the detail and its **Not yet** list; what is
+still left out is under "Not in 0.5" at the end. It replaces the direction
 recorded in "When 3D arrives: one world, two render paths", which it keeps
 and makes concrete; the user's priorities and the shape's reasons are
 "3D is a parallel subsystem in the one world; names come in pairs".
@@ -14,6 +15,18 @@ physical units, gives it physics, mouse look and a third-person camera,
 animates it, puts a 2D HUD and a billboard over it, hears it in 3D, plays
 it with friends over a LAN or a dedicated server and ships it to the web;
 `games/courtyard` shows all of it.
+
+With 0.6 the character's feet stand on the ground and its head turns to
+look (two-bone IK and a look-at, solved after the clips and the new
+`Game::late_update`), its footsteps come from its clips' events, and it
+falls as a ragdoll the editor made from its skeleton; the level collides
+by its own meshes' names (`-col`, `UCX_`, …); a click or a tap on a 3D
+object reaches the game as a pointer event, and a UI panel stands in the
+world and is pressed through the same ray; the editor snaps to surfaces,
+floors and vertices, gives a model a variant to add components to, edits
+a prefab where it stands in its scene and shows every asset as a
+thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
+0.4 names are gone ("Naming").
 
 | Stage | What, and where it is below | Decision |
 | --- | --- | --- |
@@ -1250,14 +1263,14 @@ measured with `gltf` and `parry3d` in it and again at stage 162 (about
 Global illumination (baked or real-time), lightmaps, reflection probes;
 SSAO, SSR, TAA, depth of field, motion blur; spot and point shadows;
 clustered lighting; histogram auto-exposure; terrain rendering and editing;
-LOD and occlusion culling; decals; 3D particles; morph targets; ragdoll
-tooling (3D inverse kinematics was built in 0.6, stage 176; ragdolls'
-simulation in 0.6, stage 177a, and their tooling, 177b); 3D
-navigation meshes (`fanalor-nav` stays a
-2D grid); vehicles; a 3D text label; order-independent transparency;
+LOD and occlusion culling; decals; 3D particles; morph targets; chain
+and full-body IK (a limb of two bones and a look-at are built, stage
+176); a ragdoll blended with its animation, getting up, or replicated
+(decisions 177a, 177b); 3D navigation meshes (`fanalor-nav` stays a 2D
+grid); vehicles; a 3D text label; order-independent transparency;
 pointer input into a render texture's 2D scene on a 3D surface (a UI
-panel is drawn in 0.6, stage 179a, and pressed, 179b); HRTF and Doppler; 2D
-compound colliders; a shader graph; smoothing a predicted character's
+panel in the world is drawn and pressed, stages 179a and 179b); HRTF and
+Doppler; 2D compound colliders; a shader graph; smoothing a predicted character's
 correction, or predicting the server's bodies it touches (a predicted
 player pushing a crate is corrected by up to a tick of its own speed,
 decision 161). Each is a later stage with its own
@@ -1269,7 +1282,7 @@ Planned for 0.5 and not built, each a **Not yet** of its stage:
   decisions 136 and 140).
 - The cursor's position passed to a game playing in the editor's game
   view, so a game that aims at the cursor works there; mouse look does
-  (decisions 151 and 162).
+  (decisions 151 and 162): built in 0.5.1 (decision 167).
 - Touch controls for looking and walking forward, and a jump, in the
   `--3d` template (decision 159): built in 0.5.1 (decision 170b).
 
