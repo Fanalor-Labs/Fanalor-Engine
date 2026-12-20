@@ -256,19 +256,20 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
         Dimension::D2 => ("move_right", fanalor_scene::Transform2D::NAME),
         Dimension::D3 => ("move_up", fanalor_scene::Transform3D::NAME),
     };
+    let next = next_release(env!("CARGO_PKG_VERSION"));
     let (kind, pin, step) = match engine {
         Engine::Git { tag, .. } => (
             "tag",
             format!("`tag = \"{tag}\"`"),
             format!(
-                "In the root `Cargo.toml`, change `tag = \"{tag}\"` on every `fanalor-*` line to the new release's (`tag = \"v0.7.0\"`): they move together"
+                "In the root `Cargo.toml`, change `tag = \"{tag}\"` on every `fanalor-*` line to the new release's (`tag = \"{next}\"`): they move together"
             ),
         ),
         Engine::Path(root) => (
             "path",
             "the engine's `path`".to_owned(),
             format!(
-                "Check the new release out in the engine's checkout (`git checkout v0.7.0` in `{}`): every `fanalor-*` line of the root `Cargo.toml` names its crate there by its path",
+                "Check the new release out in the engine's checkout (`git checkout {next}` in `{}`): every `fanalor-*` line of the root `Cargo.toml` names its crate there by its path",
                 folder::toml_path(root)
             ),
         ),
@@ -283,6 +284,19 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
         ("{{engine_url}}", env!("CARGO_PKG_REPOSITORY").to_owned()),
         ("{{engine_version}}", env!("CARGO_PKG_VERSION").to_owned()),
     ]
+}
+
+/// The release after `version` (`MAJOR.MINOR.PATCH`), as its tag: the
+/// next minor's, `vMAJOR.MINOR+1.0` — the example an upgrade step names,
+/// so a game made by any release is shown one it can move to.
+fn next_release(version: &str) -> String {
+    let mut parts = version.split('.');
+    let major = parts.next().unwrap_or("0");
+    let minor = parts
+        .next()
+        .and_then(|minor| minor.parse::<u32>().ok())
+        .unwrap_or(0);
+    format!("v{major}.{}.0", minor + 1)
 }
 
 /// What to do next, for the terminal.

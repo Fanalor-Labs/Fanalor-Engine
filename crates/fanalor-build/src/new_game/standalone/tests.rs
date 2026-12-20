@@ -318,3 +318,32 @@ fn an_engine_path_is_made_absolute_and_a_game_inside_it_refused() {
     );
     assert!(!inside.exists(), "nothing written");
 }
+
+/// The release after the one running, `MAJOR.MINOR+1.0`, worked out
+/// apart from the code under test.
+fn the_next_release() -> String {
+    let mut parts = env!("CARGO_PKG_VERSION").split('.');
+    let major = parts.next().expect("a major");
+    let minor: u32 = parts.next().expect("a minor").parse().expect("a number");
+    format!("v{major}.{}.0", minor + 1)
+}
+
+#[test]
+fn the_upgrade_step_names_the_release_after_this_one() {
+    let next = the_next_release();
+    let names = Names::new("my-game", None).expect("a name");
+    let scratch = fanalor_testkit::Scratch::new("fanalor-build-standalone-next");
+    for (folder, engine) in [
+        ("by-tag", Engine::release()),
+        ("by-path", Engine::Path(PathBuf::from("../.."))),
+    ] {
+        let dir = create(&scratch.join(folder), &names, Dimension::D2, &engine).expect("made");
+        for file in ["Cargo.toml", "README.md"] {
+            let text = std::fs::read_to_string(dir.join(file)).expect("written");
+            assert!(
+                text.contains(&next),
+                "{folder}'s {file} does not name {next}:\n{text}"
+            );
+        }
+    }
+}
