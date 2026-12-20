@@ -1,10 +1,11 @@
 # 173b — From 0.6, a patch keeps the API
 
-Stage 173b of 0.6 (`docs/superpowers/specs/0.6-animation-and-interaction.md`,
-"Decided with the user" items 1 and 3). 0.6.0 is a minor before 1.0 and
-may break; from it on, a 0.6.x patch may not. This stage makes the rule
-mechanical, finishes the naming review the rule would otherwise freeze,
-and gives the benchmarks the build profile d150 measured.
+Stage 173b of 0.6 (its spec's "Decided with the user" items 1 and 3;
+the spec was deleted at the release, as each one is). 0.6.0 is a minor
+before 1.0 and may break; from it on, a 0.6.x patch may not. This stage
+makes the rule mechanical, finishes the naming review the rule would
+otherwise freeze, and gives the benchmarks the build profile d150
+measured.
 
 ## Why now
 
