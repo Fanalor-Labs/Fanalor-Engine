@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hoja de ruta — Fanalor Engine</title>
-  <meta name="description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D que se ajusta a lo que dibuja y Fanalor Hub. Después: la 0.7 y la 0.8.">
+  <meta name="description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D con ajuste a superficies, suelos y vértices, y Fanalor Hub. Después: la 0.7 y la 0.8.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Hoja de ruta — Fanalor Engine">
-  <meta property="og:description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D que se ajusta a lo que dibuja y Fanalor Hub. Después: la 0.7 y la 0.8.">
+  <meta property="og:description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D con ajuste a superficies, suelos y vértices, y Fanalor Hub. Después: la 0.7 y la 0.8.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hoja de ruta — Fanalor Engine">
-  <meta name="twitter:description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D que se ajusta a lo que dibuja y Fanalor Hub. Después: la 0.7 y la 0.8.">
+  <meta name="twitter:description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D con ajuste a superficies, suelos y vértices, y Fanalor Hub. Después: la 0.7 y la 0.8.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Dónde está</p>
         <h1>Hoja de ruta</h1>
-        <p class="lede">La versión 0.6.0 es la actual: animación e interacción. Un personaje alcanza, mira, cae como un ragdoll y oye sus propios pasos; un juego recibe clics en su mundo 3D y muestra interfaz en él; el editor 3D se ajusta a lo que dibuja, edita prefabs 3D y muestra miniaturas; y un juego puede vivir en su propio repositorio, con Fanalor Hub. Después vienen la 0.7 y la 0.8.</p>
+        <p class="lede">La versión 0.6.0 es la actual: animación e interacción. Un personaje alcanza, mira, cae como un ragdoll y oye sus propios pasos; un juego recibe clics en su mundo 3D y muestra interfaz en él; el editor 3D coloca lo que se mueve sobre superficies, suelos y vértices, edita prefabs 3D y muestra miniaturas; y un juego puede vivir en su propio repositorio, con Fanalor Hub. Después vienen la 0.7 y la 0.8.</p>
       </div>
     </section>
     <article class="section prose">
@@ -94,7 +94,7 @@
         <p>Las etapas 177a y 177b añaden ragdolls. Al activarlo, un personaje cae como cuerpos unidos por conos, giros y bisagras, moviéndose como se le veía moverse, y sus clips vuelven a moverlo cuando se desactiva. El editor crea un ragdoll a partir de un esqueleto con un botón —cajas para la pelvis y el pecho, una esfera para la cabeza, cápsulas para las extremidades—, dibuja sus cuerpos y articulaciones, y edita cada hueso. En Courtyard, un jugador que recibe un toque cae como un ragdoll en todas las pantallas.</p>
         <p>La etapa 178 permite hacer clic en el mundo 3D de un juego: un colisionador <code>Pickable</code> recibe un aviso cuando el ratón o un dedo entra en él, lo pulsa, hace clic y sale, a través de la cámara 3D que hay bajo el puntero, después de que el HUD haya dicho la suya. La tele de Courtyard se enciende y se apaga con un clic o un toque en la pantalla.</p>
         <p>Las etapas 179a y 179b llevan la interfaz al mundo 3D. Un panel se alza sobre una entidad 3D, con su interfaz dispuesta en sus propios puntos y dibujada en una textura propia solo cuando cambia, y se pulsa con el rayo del puntero: botones, deslizadores, listas, zonas con desplazamiento y campos de texto con el teclado. La puerta de Courtyard se abre y se cierra desde un panel junto a la entrada, y es el servidor quien la mueve.</p>
-        <p>La etapa 180 hace que el editor 3D se ajuste a lo que dibuja: al arrastrar, la selección se posa en la superficie que hay bajo el puntero, alineada con su normal si se pide; Fin la deja caer sobre lo que tenga debajo, y V la arrastra por un vértice hasta otro.</p>
+        <p>Con la etapa 180, el editor 3D coloca la selección sobre lo que está dibujado: al arrastrar, se posa en la superficie que hay bajo el puntero, alineada con su normal si se pide; Fin la deja caer sobre lo que tenga debajo, y V la arrastra por un vértice hasta otro.</p>
         <p>Un modelo tiene una variante, un prefab que sigue a su archivo y al que se añaden colisionadores, un ragdoll, cinemática inversa y clics. La etapa 181 dibuja un mundo aparte, junto al que se edita; con él, un prefab se edita donde está, con su escena dibujada alrededor a media intensidad, y cada recurso del explorador muestra una miniatura —escenas, prefabs y modelos dibujados solos, materiales sobre su forma, cielos, la onda de un sonido, las letras de una fuente—, guardada en disco y que solo se vuelve a dibujar cuando cambia un archivo que lee.</p>
         <p>La etapa 184 permite que un juego viva en su propio repositorio. <code>cargo xtask new-game --standalone</code> crea un espacio de trabajo con el juego, su editor, sus tareas de compilación, su servidor MCP, un README y CI, que toma el motor de su repositorio en la etiqueta de la versión y el resto de crates en las versiones con las que se probó el motor; pasar a un motor más reciente es cambiar esa etiqueta.</p>
         <p>La etapa 185 es Fanalor Hub, el gestor de proyectos, con una lista como la de Unity Hub: muestra esos proyectos con su versión del motor, crea uno nuevo, compila uno con su editor —el motor se compila una vez por versión para todos los proyectos— y lo abre, y pasa uno a un motor más reciente, rechazando cambios sin confirmar y explicando cómo deshacerlo. Se incluye en cada versión para Windows y Linux.</p>

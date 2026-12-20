@@ -76,7 +76,7 @@ cargo run -p fanalor-editor</code></pre>
         <pre><code>cargo xtask new-game my-game
 cargo run -p fanalor-editor -- --game games/my-game/build.ron</code></pre>
         <p>El botón Play ejecuta el juego. Guardar un cambio bajo su <code>src/</code> lo recompila y sustituye el código. <code>cargo xtask dist --manifest games/my-game/build.ron</code> lo empaqueta, y el mismo comando con <code>--web</code> escribe la compilación para el navegador. Las compilaciones web necesitan el target <code>wasm32-unknown-unknown</code> y una CLI de <code>wasm-bindgen</code> que coincida con el crate de <code>Cargo.lock</code>. El capítulo 7 tiene los comandos exactos.</p>
-        <p>Un juego que guardes en un repositorio propio, que toma el motor de una versión publicada, se crea con <code>cargo xtask new-game mi-juego --standalone ../mi-juego</code>. Fanalor Hub, incluido en cada versión para Windows y Linux, crea un proyecto así, lo compila, lo abre en su editor y lo pasa a un motor más reciente, sin escribir ningún <code>cargo</code>. Los capítulos 0 y 3 explican ambas cosas.</p>
+        <p>Un juego en un repositorio propio, que toma el motor de una versión publicada, se crea con <code>cargo xtask new-game mi-juego --standalone ../mi-juego</code>. Fanalor Hub, incluido en cada versión para Windows y Linux, crea un proyecto así, lo compila, lo abre en su editor y lo pasa a un motor más reciente, sin escribir ningún <code>cargo</code>. Los capítulos 0 y 3 explican ambas cosas.</p>
         <h2>Capítulos</h2>
         <ol class="chapters" start="0">
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/00-hub.md">Empezar con Fanalor Hub</a> — el gestor de proyectos: un proyecto propio, creado, abierto y actualizado.</li>

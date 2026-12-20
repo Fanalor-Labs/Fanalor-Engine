@@ -76,7 +76,7 @@ cargo run -p fanalor-editor</code></pre>
         <pre><code>cargo xtask new-game my-game
 cargo run -p fanalor-editor -- --game games/my-game/build.ron</code></pre>
         <p>Play runs the game. Saving a change under its <code>src/</code> rebuilds it and swaps the new code in. <code>cargo xtask dist --manifest games/my-game/build.ron</code> packages it, and the same command with <code>--web</code> writes the browser build. Web builds need the <code>wasm32-unknown-unknown</code> target and a <code>wasm-bindgen</code> CLI that matches the crate in <code>Cargo.lock</code>. Chapter 7 has the exact commands.</p>
-        <p>A game you keep in a repository of its own, taking the engine by a release, is made with <code>cargo xtask new-game my-game --standalone ../my-game</code>. Fanalor Hub, attached to each release for Windows and Linux, makes such a project, builds it and opens it in its editor, and moves it to a newer engine, with no <code>cargo</code> typed. Chapters 0 and 3 have both.</p>
+        <p>A game in a repository of its own, taking the engine by a release, is made with <code>cargo xtask new-game my-game --standalone ../my-game</code>. Fanalor Hub, attached to each release for Windows and Linux, makes such a project, builds it and opens it in its editor, and moves it to a newer engine, with no <code>cargo</code> typed. Chapters 0 and 3 have both.</p>
         <h2>Chapters</h2>
         <ol class="chapters" start="0">
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/00-hub.md">Starting with Fanalor Hub</a> — the project manager: a project of your own, made, opened and upgraded.</li>
