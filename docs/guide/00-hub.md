@@ -76,7 +76,10 @@ editor at once, so the first **Open** is quick.
 ## Opening a project
 
 **Open** builds the project's editor together with its game, then starts
-the editor on `game/build.ron`. The panel at the bottom shows the build
+the editor on `game/build.ron`. The editor opens on an empty scene in the
+game's view, not on the game's first scene, which the game names in its
+code (`FIRST_SCENE`); double-click `scenes/main.ron` in the Assets panel (or
+**Scene ▸ Open…**, Ctrl+O) to edit it. The panel at the bottom shows the build
 as it goes, *N of M crates*; a build that fails shows the compiler's
 errors with **Copy errors**, and the Hub never starts an editor older
 than your code. The Hub builds exactly what the editor's hot reload

@@ -96,11 +96,19 @@ pub fn launch_on(assets: &Path, scene: Option<&str>) -> (Editor, BridgeClient) {
 
 /// [`launch_on`], logging by the `RUST_LOG` filter `log`.
 pub fn launch_logging(assets: &Path, scene: Option<&str>, log: &str) -> (Editor, BridgeClient) {
+    let scene: Vec<&str> = scene.into_iter().collect();
+    launch_with(assets, &scene, log)
+}
+
+/// Starts the editor on the project with `args` before `--bridge` (a
+/// scene, `--game <manifest>`), logging by the `RUST_LOG` filter `log`,
+/// and waits for its bridge as [`launch`] does.
+pub fn launch_with(assets: &Path, args: &[&str], log: &str) -> (Editor, BridgeClient) {
     let port = free_port();
     let log_file = assets.with_file_name("editor.log");
     let stderr = std::fs::File::create(&log_file).expect("the log file");
     let port_arg = port.to_string();
-    let args = scene.into_iter().chain(["--bridge", port_arg.as_str()]);
+    let args = args.iter().copied().chain(["--bridge", port_arg.as_str()]);
     let child = Process::new(env!("CARGO_BIN_EXE_fanalor-editor"))
         .args(args)
         .env("FANALOR_ASSET_ROOT", assets)

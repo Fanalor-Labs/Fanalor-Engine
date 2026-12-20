@@ -14,7 +14,7 @@ mod common;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use common::{call, launch, launch_on, project_with, wait_for, WAIT};
+use common::{call, launch, launch_on, launch_with, project_with, wait_for, WAIT};
 use fanalor_bridge::{BridgeClient, Command, DragPoint};
 use fanalor_testkit::Scratch;
 use serde_json::Value;
@@ -96,6 +96,37 @@ fn a_3d_project_started_on_no_scene_opens_an_empty_one_in_3d() {
         status["entities"],
         0,
         "no 2D demo in a project without its texture: {status}\n{}",
+        editor.log()
+    );
+}
+
+/// A game's project opened with `--game` and no scene — as Fanalor Hub
+/// opens every project — whose assets hold the checker the engine's demo
+/// names, as every game `new-game` makes does: an empty scene, not the
+/// demo's three sprites (stage 186).
+#[test]
+#[ignore = "launches the editor: needs a display and a GPU adapter"]
+fn a_game_opened_with_no_scene_shows_no_demo_though_it_has_the_checker() {
+    let (project, assets) = project("place3d-game-no-demo");
+    let checker = "sprites/checker.png";
+    let engine = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    std::fs::create_dir_all(assets.join("sprites")).expect("sprites");
+    std::fs::copy(engine.join(checker), assets.join(checker)).expect("the checker");
+    let manifest = project.join("game.build.ron");
+    std::fs::write(
+        &manifest,
+        r#"(version: 1, name: "Demo Test", assets: "assets")"#,
+    )
+    .expect("the manifest");
+    let manifest = manifest.to_string_lossy().into_owned();
+    let filter = std::env::var("RUST_LOG").unwrap_or_else(|_| "info".to_owned());
+    let (editor, mut client) = launch_with(&assets, &["--game", &manifest], &filter);
+    let status = status_until(&mut client, |s| !s["view"].is_null());
+    assert_eq!(status["scene"], Value::Null, "{status}");
+    assert_eq!(
+        status["entities"],
+        0,
+        "the engine's demo greeted a game: {status}\n{}",
         editor.log()
     );
 }

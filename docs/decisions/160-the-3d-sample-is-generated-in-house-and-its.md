@@ -56,6 +56,10 @@ its movement is written for that server from the start.
   turned by look actions bound to `MouseMotion` and the right stick
   (151); `src/look.rs` grabs and hides the cursor on a click and lets it
   go on Escape (and the window lets it go on focus loss).
+  *Amended by 186:* the mouse is no longer on the look actions; it has
+  its own `mouse_look_*`, which `src/look.rs` reads only while the
+  cursor is held, so a free cursor can aim at the TV and the door's
+  panel.
 - **The look**: a directional sun with 2048² cascaded shadows, an HDR
   panorama sky lighting the ambient (`Environment3D` `FromSky`), 4× MSAA,
   pose interpolation on (150).

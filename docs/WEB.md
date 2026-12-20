@@ -63,7 +63,7 @@ a bucket behind a CDN. What the server should do:
 - **Serve `.wasm` as `application/wasm`.** Every mainstream host does. With
   another type the loader still works, a little slower, and says so in the
   console.
-- **Compress.** The wasm is about 22 MB and about 6.5 MB gzipped; hosts
+- **Compress.** The wasm is about 23 MB and about 7.0 MB gzipped; hosts
   that gzip or brotli on the fly need nothing more. 3D physics (stage 148,
   `parry3d` and `fanalor-physics3d`) took the player from 18 827 822 to
   19 934 717 bytes (+5.9 %), 5 558 117 to 5 913 739 gzipped (`gzip -9`,
@@ -80,7 +80,12 @@ a bucket behind a CDN. What the server should do:
   the platformer 22 658 665 (6 706 593, +0.1 % and +0.2 %); at 0.5.3,
   with the device's recovery and the HUD's size, they held within 0.1 %:
   the courtyard 22 638 699 (6 720 670) and the platformer 22 660 860
-  (6 704 968). Those are `--release` builds; since d154
+  (6 704 968). 0.6 (clip events, 3D IK, ragdolls, picking, world UI;
+  stage 186) took the courtyard to 23 420 728 (6 968 282, +3.5 % and
+  +3.7 %) and the platformer to 23 422 397 (6 950 195, +3.4 % and
+  +3.7 %); the arena was 23 309 836 (6 938 142) and the sandbox player
+  22 885 820 (6 831 171), its CI budget's check reading 6 820 428 of
+  6 863 507. Those are `--release` builds; since d154
   `dist` builds with its own profile (fat LTO, one codegen unit), which
   took dodge from 22 177 288 to 18 813 343 bytes (−15.2 %) and 6 566 170
   to 6 084 450 gzipped (−7.3 %), for a link of a couple of minutes per
