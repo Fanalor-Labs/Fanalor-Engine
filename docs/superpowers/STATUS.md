@@ -120,8 +120,10 @@ likely to meet.
 - **The editor's game view** (decision 167): a finger is still read in
   the window's pixels; paused or on the scene view `Input::screen` is the
   window's size; a game's saves go to the editor's folder. Started with
-  `--game` and no scene, the editor opens an empty 2D scene, even for a
-  3D game (decision 172).
+  `--game` and no scene, the editor opens an empty scene, not the game's
+  first scene (decision 172), and Fanalor Hub opens every project so
+  (decision 186: the game names its first scene in code, not in
+  `build.ron`).
 - **Names** (decision 169): a client calls a listen server's own player
   "the server", seen again in stage 172's logs; a peer's name is a
   number, not its lobby name.
@@ -133,6 +135,10 @@ likely to meet.
   (`set_ime_allowed` does nothing there), so a phone joins by `?join=`
   and presses the room's buttons; the 2D template's camera does not
   follow and its floor ends; no short hop, buffered jump or coyote time.
+  A finger cannot press a world panel (`UiPanel3D`) inside a touch zone:
+  the zone takes it (decision 179b), so the courtyard's door panel is
+  pressed by touch only in the screen's free top-left quarter
+  (decision 186).
 - **Conventions** (decision d157): one concept per file, names, the
   dimension suffixes, the error shape and comments that explain why are
   a reviewer's; `print` and `unwrap` are read line by line, not as
@@ -150,6 +156,11 @@ likely to meet.
   wasm has a size budget, and `wasm-opt` is not run; CI's Mesa comes
   from the kisak-mesa PPA until the runner image ships 26.3 or later,
   when the PPA goes and the version check stays.
+  The web test `pointerlock.mjs` failed once on WebGPU beside a second
+  Chromium and passed alone three times (decision 186): load-dependent.
+- **Fanalor Hub** (decisions 185, 186): Open starts the editor on an
+  empty scene (above); the Hub is an `App` and opens an audio stream and
+  reads an input map, sorting layers and render settings it never uses.
 
 ## Open questions for the user
 

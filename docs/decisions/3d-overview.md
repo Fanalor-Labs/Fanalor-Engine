@@ -78,6 +78,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 181 (0.6) | A world drawn alone or merged into the 3D view ("The editor in 3D") | [A world is drawn on its own, for previews and context](181-a-world-is-drawn-on-its-own-for-previews-and-context.md) |
 | 182 (0.6) | A model's variant; a prefab edited in context ("The editor in 3D", "Models: glTF") | [A model gets a variant, and a prefab is edited in its scene](182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md) |
 | 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
+| 186 (0.6) | Everything in 0.6, played together; the courtyard's mouse look only while the cursor is held ("The sample") | [The 0.6 stages played together](186-the-0-6-stages-played-together.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 

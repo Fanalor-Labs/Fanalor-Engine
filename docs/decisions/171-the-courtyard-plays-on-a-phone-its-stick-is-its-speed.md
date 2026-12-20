@@ -25,6 +25,12 @@ on a touch's down, which a browser does not allow (below).
     its game reads only while a click holds the cursor, and puts the
     drag on the rig's; the courtyard's rig reads the mouse too, so both
     share its actions.)
+    *Amended by 186:* a free mouse turned the courtyard's camera, so the
+    TV and the door's panel (stages 178, 179b) could not be aimed at.
+    The courtyard now does as the template: the mouse is on its own
+    `mouse_look_*` actions, read only while a click holds the cursor
+    (`look::turn_by_mouse`, turning the rigs with look actions), and
+    `look_*` keep the right stick and the drag.
   - `tag` gains a button low in that half,
     `Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)` —
     900..1140 × 330..540 px on 1200 × 600 — the template's jump button's

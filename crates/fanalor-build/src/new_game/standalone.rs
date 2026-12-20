@@ -256,19 +256,20 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
         Dimension::D2 => ("move_right", fanalor_scene::Transform2D::NAME),
         Dimension::D3 => ("move_up", fanalor_scene::Transform3D::NAME),
     };
+    // The step names no release: the game is pinned to whatever tag it
+    // was made on (Fanalor Hub offers any) and moved later by rewriting
+    // the pins, not this text, so a release named here would go stale.
     let (kind, pin, step) = match engine {
         Engine::Git { tag, .. } => (
             "tag",
             format!("`tag = \"{tag}\"`"),
-            format!(
-                "In the root `Cargo.toml`, change `tag = \"{tag}\"` on every `fanalor-*` line to the new release's (`tag = \"v0.7.0\"`): they move together"
-            ),
+            "In the root `Cargo.toml`, change the `tag` on every `fanalor-*` line to the new release's (`tag = \"vX.Y.Z\"`): they move together".to_owned(),
         ),
         Engine::Path(root) => (
             "path",
             "the engine's `path`".to_owned(),
             format!(
-                "Check the new release out in the engine's checkout (`git checkout v0.7.0` in `{}`): every `fanalor-*` line of the root `Cargo.toml` names its crate there by its path",
+                "Check the new release out in the engine's checkout (`git checkout vX.Y.Z` in `{}`): every `fanalor-*` line of the root `Cargo.toml` names its crate there by its path",
                 folder::toml_path(root)
             ),
         ),

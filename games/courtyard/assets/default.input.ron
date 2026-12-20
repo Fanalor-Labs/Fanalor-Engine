@@ -19,15 +19,22 @@
         // a touch screen a button low in the right half, whose finger does
         // not also look — the button is the smaller zone (stage 170a).
         "tag": (bindings: [Key(KeyE), Pad(West), Pad(RightTrigger), Touch(Area(left: 75, top: 55, width: 20, height: 35), Hold)]),
-        // Turning the camera: the mouse's raw motion (once a click holds the
-        // cursor) beside the right stick, one rate for both (stage 151); on
-        // a touch screen a finger dragged on the right half, in the stick's
-        // unit — at `scale` 1.0 a drag of the screen's shorter side in a
-        // second is the stick pushed fully.
-        "look_left": (bindings: [MouseMotion(axis: X, direction: Negative, scale: 0.0025), PadAxis(RightStickX, Negative), TouchDrag(zone: RightHalf, axis: X, direction: Negative, scale: 1.0)]),
-        "look_right": (bindings: [MouseMotion(axis: X, direction: Positive, scale: 0.0025), PadAxis(RightStickX, Positive), TouchDrag(zone: RightHalf, axis: X, direction: Positive, scale: 1.0)]),
-        "look_up": (bindings: [MouseMotion(axis: Y, direction: Positive, scale: 0.0025), PadAxis(RightStickY, Positive), TouchDrag(zone: RightHalf, axis: Y, direction: Positive, scale: 1.0)]),
-        "look_down": (bindings: [MouseMotion(axis: Y, direction: Negative, scale: 0.0025), PadAxis(RightStickY, Negative), TouchDrag(zone: RightHalf, axis: Y, direction: Negative, scale: 1.0)]),
+        // Turning the camera: the right stick, the rig's own actions, which
+        // it reads every frame; on a touch screen a finger dragged on the
+        // right half, in the stick's unit — at `scale` 1.0 a drag of the
+        // screen's shorter side in a second is the stick pushed fully.
+        "look_left": (bindings: [PadAxis(RightStickX, Negative), TouchDrag(zone: RightHalf, axis: X, direction: Negative, scale: 1.0)]),
+        "look_right": (bindings: [PadAxis(RightStickX, Positive), TouchDrag(zone: RightHalf, axis: X, direction: Positive, scale: 1.0)]),
+        "look_up": (bindings: [PadAxis(RightStickY, Positive), TouchDrag(zone: RightHalf, axis: Y, direction: Positive, scale: 1.0)]),
+        "look_down": (bindings: [PadAxis(RightStickY, Negative), TouchDrag(zone: RightHalf, axis: Y, direction: Negative, scale: 1.0)]),
+        // The mouse's raw motion, one rate with the stick (stage 151): read by
+        // the game, and only while a click holds the cursor (`src/look.rs`),
+        // so a free cursor aims at the TV or the door's panel without
+        // turning the camera — no rig names these (stage 186).
+        "mouse_look_left": (bindings: [MouseMotion(axis: X, direction: Negative, scale: 0.0025)]),
+        "mouse_look_right": (bindings: [MouseMotion(axis: X, direction: Positive, scale: 0.0025)]),
+        "mouse_look_up": (bindings: [MouseMotion(axis: Y, direction: Positive, scale: 0.0025)]),
+        "mouse_look_down": (bindings: [MouseMotion(axis: Y, direction: Negative, scale: 0.0025)]),
         // The lobby screen's buttons focus and press with these. Accept is
         // not Space, which a game is likely to want for itself.
         "ui_up": (bindings: [Key(ArrowUp), Pad(DPadUp)]),
