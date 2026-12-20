@@ -7,18 +7,20 @@ From a clean machine to a game in a browser. Read in order the first time; each 
    no `cargo` typed.
 1. [Install](01-install.md) — the toolchain, the system packages, the editor.
 2. [A first scene](02-first-scene.md) — sprites, the inspector, saving, playing;
-   editing many at once, search, prefabs and variants, atlases, tilemaps,
-   cameras that follow, frame a group, shake and turn.
+   editing many at once, search, the asset browser's thumbnails, prefabs
+   and variants, atlases, tilemaps, cameras that follow, frame a group,
+   shake and turn.
 3. [A first game](03-first-game.md) — a game crate: components, turns, hot
    reload; a 3D game from `--3d`; a game in a repository of its own and
    upgrading its engine; coming from 0.4 (the renames,
-   `cargo xtask migrate`).
+   `cargo xtask migrate`) and from 0.5.
 4. [Physics](04-physics.md) — bodies, colliders, contacts, characters that push
    and climb, tile shapes, joints that spring and break, paths around walls;
    in 3D, bodies and compounds, models with colliders, sleeping, characters,
    queries, fast bodies and joints; smooth motion between ticks, in both.
-5. [UI](05-ui.md) — the HUD, controls, the window, mouse look and the
-   cursor, an options screen, text in other languages, rich text, touch.
+5. [UI](05-ui.md) — the HUD, UI panels in the 3D world and pressing
+   them, controls, the window, mouse look and the cursor, an options
+   screen, text in other languages, rich text, touch.
 6. [Audio](06-audio.md) — sources, 3D sound, one-shots at an entity, buses,
    streamed music, effects.
 7. [Export](07-export.md) — a native build and a web build, 2D or 3D, and a
@@ -28,7 +30,7 @@ From a clean machine to a game in a browser. Read in order the first time; each 
    the editor's network play.
 9. [Effects and animation](09-effects-and-animation.md) — particles, lines and
    trails, state machines and crossfades, blend trees, layers, recording keys,
-   3D properties, bones, skinned sprites.
+   events on clips, 3D properties, bones, skinned sprites.
 10. [Big worlds](10-big-worlds.md) — regions streamed around the player, loading screens.
 11. [Lights, post-processing and materials](11-lights-and-materials.md) — the
     ambient, point and spot lights, shadows, normal maps, light layers,
@@ -38,11 +40,14 @@ From a clean machine to a game in a browser. Read in order the first time; each 
 13. [3D](13-3d.md) — the 3D world's coordinates, `Transform3D`, parenting in
     two dimensions, cameras and meshes, surface materials standard and
     custom, lights, light units and exposure, shadows, skies and image-based
-    light, one frame of both worlds, 2D inside 3D, the editor's 3D view,
-    a third-person camera, and the courtyard sample.
+    light, one frame of both worlds, 2D inside 3D and clicks in the world,
+    the editor's 3D view with snapping and a ragdoll from its skeleton, a
+    third-person camera, and the courtyard sample.
 14. [Models](14-models.md) — glTF files: naming a model's parts, what is read
-    and what is refused, instances that follow their file, import settings,
-    a model's animations, skinned characters.
+    and what is refused, instances that follow their file, a model's
+    variant and a prefab edited where it stands, import settings and
+    colliders by name, a model's animations, skinned characters, reaching
+    and looking (IK), falling as a ragdoll.
 
 Five sample games sit beside the engine in `games/`: `platformer`
 (a walker, coins, crates to push, a goal), `breakout` (physics and

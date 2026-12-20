@@ -8,29 +8,31 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.5.3 — 3D beside 2D.** It has an editor, a player, native and
-> web export, multiplayer over UDP and WebSocket, and games written as Rust
-> crates the editor hot reloads. 0.5 adds 3D as a parallel subsystem in the
-> same engine and the same `World`: its own transform, cameras and
-> depth-tested pass with PBR materials, lights, cascaded shadows and
-> image-based light; its own physics with characters and joints; glTF
-> models with their animations and skins; the editor's 3D view; mouse look,
-> 3D sound and 3D networking; 2D sprites, scenes and HUDs in the 3D world;
-> `cargo xtask new-game --3d` and the networked 3D sample `courtyard`. 2D
-> draws as it did, its types now named for their dimension (`Transform2D`,
-> …; `cargo xtask migrate` updates a project). 0.5.1 pays 0.5's debt: a
-> lost GPU device stops the drawing instead of panicking, a headless server
-> builds mesh colliders, the editor's game view is the game's screen, and
-> the templates and `courtyard` play by touch. 0.5.2 fixes what a first
-> test on a real phone found: the site's games fit a phone and go
-> fullscreen, the UI shrinks on a small screen, breakout's bricks break
-> when hit and the courtyard's footsteps are heard. These fixes and the
-> site's touch play were tried on an Android phone after the release and
-> work; an iPhone is not yet tried. 0.5.3 makes a lost GPU device again so
-> the game draws on, lets a game set its HUD's size, keeps a finger on a
-> touch zone off the UI and lays the courtyard's lobby out for a phone
-> (the last two not yet tried on a real phone). See
-> [CHANGELOG.md](CHANGELOG.md), which lists each release's notes.
+> **Status: 0.6.0 — animation and interaction.** It has an editor, a
+> player, native and web export, multiplayer over UDP and WebSocket, and
+> games written as Rust crates the editor hot reloads. 0.5 added 3D as a
+> parallel subsystem in the same engine and the same `World`: its own
+> transform, cameras and depth-tested pass with PBR materials, lights,
+> cascaded shadows and image-based light; its own physics with characters
+> and joints; glTF models with their animations and skins; the editor's 3D
+> view; mouse look, 3D sound and 3D networking; 2D sprites, scenes and
+> HUDs in the 3D world; `cargo xtask new-game --3d` and the networked 3D
+> sample `courtyard`. 0.5.1–0.5.3 paid its debt and fixed what a first
+> test on a real phone found. 0.6 makes a character react and the world
+> answer: a clip fires named events and sounds as it plays, a 3D limb
+> reaches a target by two bones and a pole and a head turns to look, and a
+> character falls as a ragdoll the editor makes from its skeleton; a game
+> is told which 3D object the mouse or a finger is over and clicks, and a
+> UI panel stands in the 3D world and is pressed like the HUD; a model
+> collides by its node names (`-col`, `UCX_`, …). The 3D editor snaps to
+> surfaces, floors and vertices, gives a model a variant, edits a prefab
+> where it stands in its scene and shows every asset as a thumbnail kept
+> on disk. A game can live in a repository of its own, taking the engine
+> by a release tag, and Fanalor Hub, attached to each release, makes,
+> opens and upgrades such projects. 0.6 removes 0.4's names and reviews
+> the public API; from 0.6.0 on, a patch keeps it. See
+> [CHANGELOG.md](CHANGELOG.md), which lists each release's notes; 0.6.0's
+> has "Migrating from 0.5".
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -309,12 +311,14 @@ Fanalor-Engine/
 │   ├── fanalor-bridge/    # commands to a running editor over a loopback socket
 │   ├── fanalor-mcp/       # binary: the MCP server, a project's tools for an AI
 │   ├── fanalor-core/      # platform layer: event loop, window  (owns winit)
-│   ├── fanalor-editor/    # binary: the editor and its panels
+│   ├── fanalor-editor/    # the editor and its panels: a library, and the binary that calls it
 │   ├── fanalor-player/    # binary: runs a scene, or the build beside it
 │   ├── fanalor-server/    # binary: a scene headless at a fixed tick, hosted for clients
+│   ├── fanalor-build/     # a game's tasks (dist, pack, pack-atlas, migrate) and new-game
+│   ├── fanalor-hub/       # binary: Fanalor Hub, the project manager, on each release
 │   ├── fanalor-bench/     # benchmarks of the hot paths and the regression check
 │   ├── fanalor-testkit/   # headless GPU scaffolding for the integration tests
-│   └── xtask/            # `cargo xtask …`: dist, new-game, pack-atlas, bench, guide, migrate, release-check
+│   └── xtask/            # `cargo xtask …`: fanalor-build's tasks, bench, guide, conventions, changelog, release-check
 ├── website/              # the project site (fanalor.dev/Fanalor-Engine), English and Spanish
 ├── games/
 │   ├── platformer/       # sample game crate: the editor loads it, its binary ships it
@@ -385,12 +389,23 @@ every pull request (d157), which renamed the sample platformer's package
 `platformer`. The lobby on a phone and the finger fix are not yet tried
 on a real phone.
 
+**Version 0.6.0 is animation and interaction** (stages 173–186): the
+0.4 names removed and the HUD size folded into `Settings` (173a); the
+public API reviewed so that a 0.6.x patch keeps it, checked in CI (173b);
+a model's collision meshes by their names (174); events on clips (175);
+two-bone IK and a look-at in 3D, with `Game::late_update` (176); ragdolls
+simulated (177a) and made from a skin in the editor (177b); clicks on 3D
+surfaces (178); UI panels in the 3D world, drawn (179a) and pressed
+(179b); 3D snapping to what is drawn (180); a world drawn on its own
+(181); a model's variant and, through that world, a prefab edited in
+its scene (182); every asset's thumbnail, drawn through it too (183); a game
+in a repository of its own (184) and Fanalor Hub, the project manager
+(185); then everything played together (186). Scene files are version 3
+(`cargo xtask migrate`), and the release's notes have "Migrating from
+0.5".
+
 **What comes next** is planned, not built; each release gets a spec of its
-own, after a look at Godot, Unity, Unreal and Bevy. **0.6** is cleanup,
-animation, the 3D editor and 2.5D interaction: 0.4's deprecated aliases
-removed and the public API reviewed; inverse kinematics, ragdolls and
-events on clips; 3D snapping, 3D prefab editing and asset thumbnails;
-clicks on 3D surfaces and world-space UI.
+own, after a look at Godot, Unity, Unreal and Bevy.
 **0.7** is visual quality: post-processing (bloom, ambient occlusion, tone
 mapping), decals and 3D particles. **0.8** is big worlds: a 3D navigation
 mesh, LOD, occlusion culling and terrain.

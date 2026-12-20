@@ -327,10 +327,11 @@ kept the old names as deprecated aliases, warning with the new one; 0.6
 removed them, so code still on a 0.4 name no longer compiles — the
 compiler's "cannot find" is the line to rename, to the name above.
 
-Scene files are version 2: the same file with the components under their
-new names. A 0.4 scene, prefab or clip still loads — renamed as it is read,
-overrides included — and the editor says in the Console that its next save
-writes version 2. To rewrite a whole project at once:
+0.5's scene files were version 2: the same file with the components
+under their new names (0.6's are version 3, below). A 0.4 scene, prefab
+or clip still loads — renamed as it is read, overrides included — and the
+editor says in the Console that its next save writes the current version.
+To rewrite a whole project at once:
 
 ```sh
 cargo xtask migrate              # every build.ron's asset root
@@ -339,12 +340,12 @@ cargo xtask migrate --check      # list what is out of date, change nothing
 ```
 
 A file is rewritten as an editor save writes it: its leading comments are
-kept, any comment inside it is dropped, and `--check` lists a version 2
+kept, any comment inside it is dropped, and `--check` lists a current
 file written by hand that a save would write differently, too. A
 component the engine does not know — a game's own — is written back as it
 was. The engine keeps a few 0.4 files among its tests; migrated in a copy,
-they come out as version 2 under the new names, and `--check` is then
-clean:
+they come out as the current version under the new names, and
+`--check` is then clean:
 
 <!-- ci -->
 ```sh
@@ -358,6 +359,30 @@ grep -q '"Sprite2D"' target/guide-0.4/scene.ron
 
 Clip properties follow (`Translation2D`, `Rotation2D`, `Scale2D`,
 `PointLight2DColor`/`Intensity`/`Radius`); the old names still read.
+
+## Coming from 0.5
+
+0.6 breaks the API once more, as a minor before 1.0 may, and from 0.6.0
+on a patch keeps it. The 0.6.0 release's notes, listed in
+[CHANGELOG.md](../../CHANGELOG.md), have a "Migrating from 0.5" section
+with every edit, before and after; in short:
+
+- Rebuild the game's library with the editor (`cargo build -p
+  fanalor-editor -p my-game`): the editor refuses one built for 0.5.
+- `cargo xtask migrate`: scene files are version 3, `TwoBoneIk` read as
+  `TwoBoneIk2D`.
+- The 0.4 names above no longer compile, and the other 2D types whose 3D
+  twin exists carry `2D` too: `JointKind2D`, `ContactPoint2D`,
+  `Touching2D`, `Shot2D`, `TwoBoneIk2D`, and the `query2d` module.
+- Settings, options, config and error types are `#[non_exhaustive]`:
+  build them from a constructor or `Default` (`WindowConfig::new("My
+  Game")`, `PlayParams::new().with_volume(0.5)`,
+  `NetConfig::default().with_protocol(PROTOCOL)`), and give a `match` on
+  an engine error a `_` arm.
+- The HUD size is `Settings::ui_scale`; `UiSettings` is gone.
+- A model whose node names end in `-col` or start with `UCX_` (chapter
+  14, "Colliders by name") now collides by them; `collision_names: false`
+  in its import settings keeps it as it was.
 
 ## Test it
 

@@ -76,22 +76,24 @@ cargo run -p fanalor-editor</code></pre>
         <pre><code>cargo xtask new-game my-game
 cargo run -p fanalor-editor -- --game games/my-game/build.ron</code></pre>
         <p>Play runs the game. Saving a change under its <code>src/</code> rebuilds it and swaps the new code in. <code>cargo xtask dist --manifest games/my-game/build.ron</code> packages it, and the same command with <code>--web</code> writes the browser build. Web builds need the <code>wasm32-unknown-unknown</code> target and a <code>wasm-bindgen</code> CLI that matches the crate in <code>Cargo.lock</code>. Chapter 7 has the exact commands.</p>
+        <p>A game in a repository of its own, taking the engine by a release, is made with <code>cargo xtask new-game my-game --standalone ../my-game</code>. Fanalor Hub, attached to each release for Windows and Linux, makes such a project, builds it and opens it in its editor, and moves it to a newer engine, with no <code>cargo</code> typed. Chapters 0 and 3 have both.</p>
         <h2>Chapters</h2>
-        <ol class="chapters">
+        <ol class="chapters" start="0">
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/00-hub.md">Starting with Fanalor Hub</a> — the project manager: a project of your own, made, opened and upgraded.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/01-install.md">Install</a> — toolchain, system packages, the editor.</li>
-          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/02-first-scene.md">A first scene</a> — sprites, the inspector, prefabs and variants, tilemaps, cameras.</li>
-          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/03-first-game.md">A first game</a> — a game crate, components, turns, hot reload.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/02-first-scene.md">A first scene</a> — sprites, the inspector, the asset browser’s thumbnails, prefabs and variants, tilemaps, cameras.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/03-first-game.md">A first game</a> — a game crate, components, turns, hot reload, a game in a repository of its own, moving a game from an earlier version.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/04-physics.md">Physics</a> — bodies, characters that push, joints that spring and break.</li>
-          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/05-ui.md">UI</a> — HUD, options, text, touch.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/05-ui.md">UI</a> — HUD, UI panels in the 3D world, options, text, touch.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/06-audio.md">Audio</a> — sources, buses, streamed music.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/07-export.md">Export</a> — a native build and a web build.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/08-networking.md">Networking</a> — replication, a lobby, LAN discovery.</li>
-          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/09-effects-and-animation.md">Effects and animation</a> — particles, blend trees, bones.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/09-effects-and-animation.md">Effects and animation</a> — particles, blend trees, events on clips, bones.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/10-big-worlds.md">Big worlds</a> — regions streamed around the player.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/11-lights-and-materials.md">Lights, post-processing and materials</a> — lights and shadows, bloom, WGSL sprite materials.</li>
           <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/12-ai-tools.md">Working with an AI client</a> — the MCP server, on files and in the editor.</li>
-          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> — the 3D world’s coordinates and transforms, cameras and meshes, standard and custom surface materials, lights and exposure, shadows, skies and image-based light, one frame of both worlds, 2D inside 3D, the editor’s 3D view, a third-person camera, and the courtyard sample.</li>
-          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/14-models.md">Models</a> — glTF files: naming a model’s parts, what is read and what is refused, instances that follow their file, import settings, a model’s animations, skinned characters.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> — the 3D world’s coordinates and transforms, cameras and meshes, standard and custom surface materials, lights and exposure, shadows, skies and image-based light, one frame of both worlds, 2D inside 3D, clicks in the world, the editor’s 3D view with snapping and ragdolls, a third-person camera, and the courtyard sample.</li>
+          <li><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/14-models.md">Models</a> — glTF files: naming a model’s parts, what is read and what is refused, instances that follow their file, a model’s variant and a prefab edited where it stands, import settings and colliders by name, a model’s animations, skinned characters, IK and ragdolls.</li>
         </ol>
         <p>Five sample games sit beside the engine: <a href="platformer.html">platformer</a>, <a href="breakout.html">breakout</a>, <a href="dodge.html">dodge</a>, the networked <a href="play.html#arena">arena</a>, and <a href="courtyard.html">courtyard</a>, the 3D one. To start a 3D game of your own, <code>cargo xtask new-game my-game --3d</code>.</p>
       </div>
@@ -99,7 +101,7 @@ cargo run -p fanalor-editor -- --game games/my-game/build.ron</code></pre>
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.5.3 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.6.0 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
