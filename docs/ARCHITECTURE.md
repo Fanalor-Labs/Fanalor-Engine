@@ -89,7 +89,8 @@ the editor's tool side, `fanalor-bench` timing the hot paths from above,
 `fanalor-build` (a game's packaging tasks and `new-game`'s template, over
 `fanalor-scene`, `fanalor-assets` and `fanalor-player`'s manifest) under
 both `xtask`s — the engine's and a standalone game's — and `fanalor-hub`
-over `fanalor-core` and `fanalor-build`, starting the editor as a program
+over `fanalor-core`, `fanalor-build` and `fanalor-player` (a project's
+`build.ron`, read as the player reads it), starting the editor as a program
 rather than linking it. `fanalor-editor` is a library since 0.6 (stage
 184): its binary, and a standalone game's `<name>-editor`, call
 `fanalor_editor::main`.
@@ -212,11 +213,11 @@ whole design is [3D: a parallel subsystem](decisions/3d-overview.md).
 
 Built in 0.5: stages 132–162, each with its decision below; 0.5.1 paid
 its debt in stages 164–172, each with its decision but 168 (the editor's
-leftovers). 0.6 (stages 173a–186) grew it without a new crate: a model's
-collision meshes by name, 3D IK and ragdolls, clicks on 3D surfaces and UI
-panels in the 3D world, and in the editor 3D snapping, a model's variant,
-a prefab edited in its scene and asset thumbnails, drawn through worlds
-of their own.
+leftovers). 0.6 (stages 173a–186) grew it without a new 3D crate: a
+model's collision meshes by name, 3D IK and ragdolls, clicks on 3D
+surfaces and UI panels in the 3D world, and in the editor 3D snapping, a
+model's variant (a prefab file), and a prefab edited in its scene and
+asset thumbnails, both drawn through worlds of their own.
 
 ## Index
 

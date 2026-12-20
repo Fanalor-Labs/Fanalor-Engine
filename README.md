@@ -397,10 +397,10 @@ two-bone IK and a look-at in 3D, with `Game::late_update` (176); ragdolls
 simulated (177a) and made from a skin in the editor (177b); clicks on 3D
 surfaces (178); UI panels in the 3D world, drawn (179a) and pressed
 (179b); 3D snapping to what is drawn (180); a world drawn on its own
-(181), through which a model gets a variant and a prefab is edited in its
-scene (182) and every asset gets a thumbnail (183); a game in a
-repository of its own (184) and Fanalor Hub, the project manager (185);
-then everything played together (186). Scene files are version 3
+(181); a model's variant and, through that world, a prefab edited in
+its scene (182); every asset's thumbnail, drawn through it too (183); a game
+in a repository of its own (184) and Fanalor Hub, the project manager
+(185); then everything played together (186). Scene files are version 3
 (`cargo xtask migrate`), and the release's notes have "Migrating from
 0.5".
 
