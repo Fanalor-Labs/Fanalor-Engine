@@ -49,18 +49,20 @@ pub fn turn_by_mouse(tick: &mut Tick<'_>) {
     turn_rigs(tick.world, rate, tick.delta);
 }
 
-/// Turns every `CameraFollow3D` by the mouse look's `rate` (left and up
-/// above zero) for `delta` seconds, at the rig's own look speed — what the
-/// inspector tunes for the stick tunes the mouse too. Not a rig before its
-/// first frame, which takes its aim from where the camera was put: turned
-/// before it, it would start from looking down -z.
+/// Turns each `CameraFollow3D` with look actions — what the stick and a
+/// finger turn; not a rig the scene aims at a prop with none — by the
+/// mouse look's `rate` (left and up above zero) for `delta` seconds, at
+/// the rig's own look speed: what the inspector tunes for the stick tunes
+/// the mouse too. Not a rig before its first frame, which takes its aim
+/// from where the camera was put: turned before it, it would start from
+/// looking down -z.
 fn turn_rigs(world: &mut World, rate: Vec2, delta: f32) {
     if rate == Vec2::ZERO || !delta.is_finite() {
         return;
     }
     for (_, rig) in world.query_mut::<CameraFollow3D>() {
         let aimed = rig.state != Follow3DState::default();
-        if aimed && rig.look_speed.is_finite() {
+        if rig.look.is_some() && aimed && rig.look_speed.is_finite() {
             let turn = rate * rig.look_speed * delta;
             rig.turn(turn.x, turn.y);
         }

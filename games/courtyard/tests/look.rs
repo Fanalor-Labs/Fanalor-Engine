@@ -103,3 +103,62 @@ fn the_mouse_turns_the_camera_only_while_a_click_holds_the_cursor() {
         "after Escape the camera turned from {let_go:?} to {after:?}"
     );
 }
+
+/// A rig's turn, as yaw and pitch.
+fn aim_of(session: &fanalor_core::Headless, rig: fanalor_ecs::Entity) -> (f32, f32) {
+    let rig = session
+        .world()
+        .get::<fanalor_scene::CameraFollow3D>(rig)
+        .expect("a rig");
+    (rig.yaw(), rig.pitch())
+}
+
+/// The mouse turns what the stick turns: a rig with look actions. A
+/// second rig the scene points at a prop with none (a security camera, a
+/// cut-scene's) keeps its aim while the held mouse turns the player's.
+#[test]
+fn the_mouse_turns_only_a_rig_that_looks() {
+    let mut session = session::open(session::app(), 640, 360);
+    let world = session.world_mut();
+    let prop = session::named(world, courtyard::door::PANEL);
+    let prop_id = *world
+        .get::<fanalor_scene::SceneId>(prop)
+        .expect("the panel is in the scene");
+    let watcher = world.spawn();
+    world.insert(
+        watcher,
+        fanalor_scene::Transform3D::from_translation(fanalor_render::glam::Vec3::new(
+            0.0, 3.0, 6.0,
+        )),
+    );
+    world.insert(
+        watcher,
+        fanalor_scene::CameraFollow3D {
+            target: Some(prop_id),
+            look: None,
+            ..fanalor_scene::CameraFollow3D::default()
+        },
+    );
+    let camera = session::named(session.world(), "Camera");
+    session.step(10, session::FRAME);
+    session.input_mut().on_mouse_button(MouseButton::Left, true);
+    session.step(1, session::FRAME);
+    session
+        .input_mut()
+        .on_mouse_button(MouseButton::Left, false);
+    session.step(1, session::FRAME);
+    assert_eq!(session.window().cursor_grab(), CursorGrab::Locked);
+
+    let (player_before, watcher_before) = (aim_of(&session, camera), aim_of(&session, watcher));
+    push_mouse(&mut session, 20);
+    let (player_after, watcher_after) = (aim_of(&session, camera), aim_of(&session, watcher));
+    assert!(
+        player_after.0 < player_before.0 - 0.1,
+        "the player's rig turned from {player_before:?} to {player_after:?}"
+    );
+    assert!(
+        (watcher_after.0 - watcher_before.0).abs() < 1e-4
+            && (watcher_after.1 - watcher_before.1).abs() < 1e-4,
+        "a rig with no look actions turned from {watcher_before:?} to {watcher_after:?}"
+    );
+}
