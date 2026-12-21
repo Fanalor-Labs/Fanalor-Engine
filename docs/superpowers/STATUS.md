@@ -217,6 +217,20 @@ and `UiSettings` is folded into `Settings` (173a).
   an `App` and opens an audio stream and reads an input map, sorting
   layers and render settings it never uses; its crate count is cargo's
   estimate until the build ends.
+- **Fanalor Hub, by its first user** (Windows, 2026-12-21, New project
+  for the game Feudo), to fix first in 0.6.1:
+  - **The folder is typed by hand.** "In folder" wants the usual system
+    folder picker (a Browse… button beside the field; `rfd` or the
+    platform dialog, behind `fanalor-core` if it needs the window).
+  - **"A local engine checkout (engine work)" is not understood.** Say
+    what it is for: off, the project takes the engine by the release's
+    git tag (what a game wants); on, it builds against an engine folder on
+    this machine, for someone changing the engine itself. A line of help
+    under it, or the box moved under an "Advanced" fold.
+  - **"Project name" refuses `Feudo`** (lowercase, digits and dashes
+    only), which the form does not say until Create. Take a title as
+    typed ("Feudo") and show the package name made from it (`feudo`),
+    as `new-game --title` already does.
 - **Seen in 186, older**: the editor logs egui's "widget rect changed
   id between passes" around play, stop and the prefab bar (decision
   162); `cargo xtask guide` leaves the guide's `games/my-game` and
