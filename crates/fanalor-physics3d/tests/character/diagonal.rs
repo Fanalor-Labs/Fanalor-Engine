@@ -95,3 +95,63 @@ fn no_walk_on_or_across_a_box_floors_diagonal_falls_through() {
         &fell[..fell.len().min(5)]
     );
 }
+
+/// The corners of a box of `half` extents.
+fn corners(half: Vec3) -> Vec<Vec3> {
+    (0..8)
+        .map(|i| {
+            half * Vec3::new(
+                if i & 1 == 0 { -1.0 } else { 1.0 },
+                if i & 2 == 0 { -1.0 } else { 1.0 },
+                if i & 4 == 0 { -1.0 } else { 1.0 },
+            )
+        })
+        .collect()
+}
+
+#[test]
+fn a_hull_with_no_skin_walking_a_hull_floors_diagonal_stays_on_it() {
+    // No margin to measure from: the overlap is the whole shapes'.
+    let size = Vec3::new(32.0, 1.0, 32.0);
+    let diagonal = Vec3::new(size.x, 0.0, -size.z).normalize();
+    let across = Vec3::new(size.x, 0.0, size.z).normalize();
+    let mut fell = Vec::new();
+    for i in 0..60 {
+        let along = (i as f32 / 60.0 - 0.5) * 0.6 * size.x;
+        let start = diagonal * along + Vec3::Y * 0.905;
+        for way in [diagonal, -diagonal, across] {
+            let mut scene = Scene::new();
+            let floor = scene.spawn(Transform3D {
+                scale: size,
+                ..Transform3D::from_translation(Vec3::new(0.0, -size.y / 2.0, 0.0))
+            });
+            scene.world.insert(
+                floor,
+                Collider3D::new(ColliderShape3D::ConvexHull {
+                    points: corners(Vec3::splat(0.5)),
+                }),
+            );
+            let player = walker(
+                &mut scene,
+                start,
+                ColliderShape3D::ConvexHull {
+                    points: corners(Vec3::new(0.3, 0.9, 0.3)),
+                },
+            );
+            if let Some(body) = scene.world.get_mut::<CharacterBody3D>(player) {
+                body.skin = 0.0;
+            }
+            scene.step();
+            let lowest = walk(&mut scene, player, way);
+            if lowest < 0.85 {
+                fell.push((start, way, lowest));
+            }
+        }
+    }
+    assert!(
+        fell.is_empty(),
+        "{} fell: {:?}",
+        fell.len(),
+        &fell[..fell.len().min(5)]
+    );
+}

@@ -18,10 +18,20 @@
 //! the margin, far from the degenerate start. Jolt and Bullet keep a convex
 //! radius for the same reason. A ball against a convex piece is parry's
 //! exact projection already, and a shape with no margin is measured whole.
+//!
+//! That leaves EPA for a shape with no margin — a hull with no skin on a
+//! hull floor falls the same way — and for an overlap deeper than one. So
+//! an overlap is measured both ways round, the piece against the shape as
+//! well, and the shallower kept: EPA's answer is a face of the shapes'
+//! difference, a push that does separate them, so the true depth is no
+//! deeper than either, and the degenerate start of one order is not the
+//! other's — swapped, #245's pose answers the top.
 
 use parry3d::math::Pose;
 use parry3d::query::{self, Contact};
 use parry3d::shape::Shape;
+
+use super::TOUCH;
 
 /// The contact of `shape` at `at` with `other` at `pose`, within
 /// `prediction` — parry's [`query::contact`], world-space, with `dist`
@@ -38,20 +48,44 @@ pub(super) fn contact(
 ) -> Option<Contact> {
     let contact = match core(shape) {
         Some((core, margin)) => {
-            let mut contact = query::contact(at, core, pose, other, prediction + margin)
-                .ok()
-                .flatten()?;
+            let mut contact = measured(at, core, pose, other, prediction + margin)?;
             // From the core's surface out to the shape's: the same normal,
             // the gap a margin less.
             contact.point1 += contact.normal1 * margin;
             contact.dist -= margin;
             contact
         }
-        None => query::contact(at, shape, pose, other, prediction)
-            .ok()
-            .flatten()?,
+        None => measured(at, shape, pose, other, prediction)?,
     };
     (contact.dist <= prediction).then_some(contact)
+}
+
+/// parry's [`query::contact`] of `shape` at `at` with `other` at `pose`,
+/// an overlap deeper than a touch measured both ways round and the
+/// shallower kept.
+fn measured(
+    at: &Pose,
+    shape: &dyn Shape,
+    pose: &Pose,
+    other: &dyn Shape,
+    prediction: f32,
+) -> Option<Contact> {
+    let contact = query::contact(at, shape, pose, other, prediction)
+        .ok()
+        .flatten()?;
+    if contact.dist >= -TOUCH {
+        return Some(contact);
+    }
+    // World-space both ways: flipped, the points, normals and parts are
+    // the shape's first again.
+    let swapped = query::contact(pose, other, at, shape, prediction)
+        .ok()
+        .flatten()
+        .map(Contact::flipped);
+    Some(match swapped {
+        Some(swapped) if swapped.dist > contact.dist => swapped,
+        _ => contact,
+    })
 }
 
 /// The shape `shape` is a margin around, and the margin; `None` for a ball,
@@ -92,19 +126,26 @@ mod tests {
         // (z = -x · 50/65), 60 µm into the floor.
         let capsule = Capsule::new_y(0.55, 0.36);
         let at = Pose::from_translation(Vec3::new(-4.923169, 0.90993947, 3.787051));
+        // parry 0.31.1's `contact` of the whole capsule with the box
+        // answers the far face here: dist -2.82, normal1 +y.
         let (box_, pose) = floor();
-        // parry whole: the far face, the whole height deep.
-        let whole = query::contact(&at, &capsule, &pose, &box_, 1e-4)
-            .expect("supported")
-            .expect("overlapping");
-        assert!(whole.dist < -2.0, "parry fixed? {whole:?}");
         let contact = contact(&at, &capsule, &pose, &box_, 1e-4).expect("overlapping");
+        assert_on_top(&contact);
+        // The whole capsule, measured both ways round, as a shape with no
+        // margin is.
+        let whole = measured(&at, &capsule, &pose, &box_, 1e-4).expect("overlapping");
+        assert_on_top(&whole);
+    }
+
+    /// 60 µm into the floor's top, pushed straight up out of it.
+    fn assert_on_top(contact: &Contact) {
         assert!((contact.dist + 6.05e-5).abs() < 1e-5, "{contact:?}");
         assert!(
             (contact.normal1 - Vec3::NEG_Y).length() < 1e-4,
             "{contact:?}"
         );
         assert!(contact.point2.y.abs() < 1e-5, "on the top: {contact:?}");
+        assert!(contact.point1.y.abs() < 1e-4, "the capsule's: {contact:?}");
     }
 
     #[test]
