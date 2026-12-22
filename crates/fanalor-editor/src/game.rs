@@ -224,7 +224,6 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
     frame.prefabs.use_registry(frame.registry);
     if playing {
         frame.reload_game(Some(library.new_game()));
-        crate::netplay::swap_game(editor, &library);
     }
     editor.game.problem = None;
     editor.game.reload.took();
@@ -232,6 +231,8 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
     if let Some(old) = editor.game.library.replace(library) {
         editor.game.retired.retire(old, old_bytes);
     }
+    // Network play starts again on the new game, server and clients.
+    crate::netplay::restart(editor, frame);
     true
 }
 

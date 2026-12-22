@@ -21,7 +21,6 @@
 
 use std::time::Duration;
 
-use fanalor_core::game::library::GameLibrary;
 use fanalor_core::net::{
     Conditioned, LinkConditions, LinkControl, MemoryNetwork, NetConfig, PeerId,
 };
@@ -56,6 +55,8 @@ struct Session {
     links: Vec<LinkControl>,
     /// The server's clock at the last step, which the clients follow.
     clock: Duration,
+    /// Started again for a game rebuilt mid-play ([`restart`]).
+    restarted: bool,
 }
 
 impl NetPlay {
@@ -67,6 +68,11 @@ impl NetPlay {
     /// Whether a session with clients is running.
     pub(crate) fn is_running(&self) -> bool {
         self.session.is_some()
+    }
+
+    /// Whether the session running was started again for a rebuilt game.
+    pub(crate) fn restarted(&self) -> bool {
+        self.session.as_ref().is_some_and(|s| s.restarted)
     }
 }
 
@@ -132,6 +138,7 @@ pub(crate) fn begin(editor: &mut Editor, frame: &mut UiFrame<'_>) {
         clients,
         links,
         clock: frame.net.now(),
+        restarted: false,
     });
 }
 
@@ -162,18 +169,21 @@ pub(crate) fn end(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     }
 }
 
-/// Swaps every client's game for a fresh one from `library`, each keeping
-/// its world, as the host's was: a rebuilt game runs on the clients too,
-/// not only on the host. A client whose world will not read through the
-/// new components keeps the old code, and says so.
-pub(crate) fn swap_game(editor: &mut Editor, library: &GameLibrary) {
-    let Some(session) = editor.netplay.session.as_mut() else {
+/// Ends the session running and starts it again, as at Play: the server's
+/// replication and every client made anew from the editor's registry and
+/// game as they are now, the clients joining with the scene as it is.
+/// What a game swapped in mid-play needs — a client still running the old
+/// code, or a replication schema numbering the old registry's entries,
+/// would no longer agree with the host. Nothing when no session runs.
+pub(crate) fn restart(editor: &mut Editor, frame: &mut UiFrame<'_>) {
+    if !editor.netplay.is_running() {
         return;
-    };
-    for (n, client) in session.clients.iter_mut().enumerate() {
-        if let Err(error) = client.swap_game(library) {
-            log::warn!("network play: client {} keeps the old game: {error}", n + 1);
-        }
+    }
+    end(editor, frame);
+    begin(editor, frame);
+    if let Some(session) = editor.netplay.session.as_mut() {
+        session.restarted = true;
+        log::info!("network play: started again on the rebuilt game");
     }
 }
 
