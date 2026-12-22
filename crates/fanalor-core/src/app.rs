@@ -173,9 +173,6 @@ pub struct App {
     /// The game's late tick, run after the frame's pose blend and before 3D
     /// IK and the camera rigs.
     late_update: Option<TickFn>,
-    /// The game's own code, run after the hooks above in each turn: one
-    /// handed to `with_game`, or the one an editor's Play put in.
-    game: Option<crate::game::Running>,
     /// Collision events and broken joints the per-frame tick has not been
     /// handed yet.
     pending_physics: pending_physics::PendingPhysics,
@@ -349,4 +346,13 @@ pub struct App {
     /// When the next frame that draws nothing is due; see `app/pacer.rs`.
     #[cfg(not(target_arch = "wasm32"))]
     pacer: pacer::Pacer,
+    /// The game's own code, run after the tick hooks in each turn: one
+    /// handed to `with_game`, or the one an editor's Play put in.
+    ///
+    /// **The last field, so dropped last**: a game from a library keeps the
+    /// library loaded while it lives, and the world's storages, the side
+    /// worlds, the prefab store's registry and the replication's component
+    /// names may all hold the library's code. Dropped first, a closed
+    /// library's last game would unload it under them.
+    game: Option<crate::game::Running>,
 }
