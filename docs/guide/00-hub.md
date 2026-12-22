@@ -34,7 +34,7 @@ after the Hub started is found by its next start.
 ## The list
 
 Each row is a project: its name, its folder, the engine version it is
-pinned to (`v0.6.0`, or `path` for a project on an engine checkout of
+pinned to (`v0.6.1`, or `path` for a project on an engine checkout of
 your own) and when it was last opened. A project whose folder is gone,
 moved, renamed or deleted, is shown as **missing**, with **Remove from
 list** as its only action. Removing a project only takes it off the

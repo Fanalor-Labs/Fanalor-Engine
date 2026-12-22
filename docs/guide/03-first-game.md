@@ -242,10 +242,10 @@ cd ../my-game && git init
 ```
 
 Without `--engine-path`, the game takes the engine from its repository at
-this release's tag (`tag = "v0.6.0"`), the form a game ships with. Until
-0.6.0 is tagged that tag does not resolve, so the command above takes the
-engine from this checkout by its path instead; stage 186's release adds a
-check that the plain form builds from the published tag.
+the tag of the release this checkout is (`tag = "v0.6.1"`), the form a
+game ships with, and Fanalor Hub's. The command above takes the engine
+from this checkout by its path instead, as engine work does: it builds
+before a release's tag is published, and with the checkout's own changes.
 
 The folder is a workspace of its own: `game/` (the game above, its
 manifest `game/build.ron`), `editor/` (the engine's editor, built here),
