@@ -4,10 +4,14 @@
 //!
 //! Each was loaded from a copy beside the library
 //! (`fanalor_core::game::library`), and a copy stays as long as its
-//! library is mapped. On Linux a debug game's library carries its debug
-//! information (the platformer's is ~180 MB, ~6 MB of it code and data);
-//! Windows (a `.pdb`) and macOS (the object files, or a `.dSYM`) keep it
-//! outside the library, so their copies are a few megabytes.
+//! library is mapped. Once the editor has exited, the next load of a game
+//! into that folder — by the editor opened again, or any other — removes
+//! them, as `cargo clean` does. On Linux a debug game's library carries its
+//! debug information (the platformer's is ~180 MB, ~6 MB of it code and
+//! data); Windows (a `.pdb`) and macOS (the object files, or a `.dSYM`)
+//! keep it outside the library, so their copies are a few megabytes. The
+//! sizes are the files': on a file system that shares the copies' blocks
+//! with the library (btrfs, XFS), the disk holds less.
 
 use fanalor_core::game::library::GameLibrary;
 
@@ -51,9 +55,10 @@ impl Retired {
     pub(crate) fn said(&self) -> Option<String> {
         (self.count > 0).then(|| {
             format!(
-                "{} replaced game{} kept loaded, {} on disk: restarting the editor frees it",
+                "{} game librar{} done with, kept loaded: up to {} on disk until the editor is \
+                 restarted and loads its game again",
                 self.count,
-                if self.count == 1 { "" } else { "s" },
+                if self.count == 1 { "y" } else { "ies" },
                 size(self.bytes)
             )
         })
@@ -91,7 +96,7 @@ mod tests {
         retired.add(179 * 1024 * 1024);
         let said = retired.said().expect("one retired");
         assert!(
-            said.starts_with("1 replaced game kept loaded, 179 MB"),
+            said.starts_with("1 game library done with, kept loaded: up to 179 MB"),
             "{said}"
         );
         assert_eq!(retired.notice(), None, "far below the threshold");
@@ -100,10 +105,10 @@ mod tests {
             retired.add(179 * 1024 * 1024);
         }
         let notice = retired.notice().expect("past 2 GiB");
-        assert!(notice.contains("12 replaced games"), "{notice}");
+        assert!(notice.contains("12 game libraries"), "{notice}");
         assert!(notice.contains("2.1 GB"), "{notice}");
         assert!(
-            notice.ends_with("restarting the editor frees it"),
+            notice.ends_with("restarted and loads its game again"),
             "{notice}"
         );
     }

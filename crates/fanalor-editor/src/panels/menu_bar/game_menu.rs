@@ -36,8 +36,9 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
         }
         if let Some(retired) = editor.game.retired.said() {
             ui.label(egui::RichText::new(retired).weak()).on_hover_text(
-                "a replaced game stays loaded, and the copy it was loaded from on disk, \
-                 until the editor exits: code of it may still be running",
+                "a game library replaced, unloaded or refused stays loaded until the editor \
+                 exits — code of it may still be running — and the copy it was loaded from \
+                 stays on disk until a game is loaded into its folder after that",
             );
         }
         ui.separator();
