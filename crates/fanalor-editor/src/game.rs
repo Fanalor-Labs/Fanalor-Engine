@@ -22,10 +22,10 @@
 //! from places no swap can find them all in — a side world drawn around a
 //! prefab, a network play client's world, a scene read in flight on a
 //! worker, a replication server's component names — and unloading under
-//! any of them is a crash (#246). The cost is a copy of the library in the
-//! temporary folder per load, mapped but not read again, which the next
-//! editor removes. `close` is `unsafe` and this crate forbids `unsafe`,
-//! so the rule cannot be broken by accident.
+//! any of them is a crash (#246). The cost is the copy each was loaded
+//! from, kept beside the library until the editor exits (`retired.rs`).
+//! `close` is `unsafe` and this crate forbids `unsafe`, so the rule cannot
+//! be broken by accident.
 
 use std::path::PathBuf;
 
@@ -39,6 +39,7 @@ use crate::selection::Selection;
 
 mod project;
 pub(crate) mod reload;
+mod retired;
 mod source;
 mod target;
 
@@ -53,6 +54,11 @@ pub(crate) fn project_assets(manifest: &std::path::Path) -> Result<PathBuf, Stri
 #[derive(Default)]
 pub(crate) struct GameHost {
     library: Option<GameLibrary>,
+    /// The size of the copy `library` was loaded from, as its file was
+    /// when it was installed.
+    library_bytes: u64,
+    /// The libraries done with, kept loaded.
+    pub(crate) retired: retired::Retired,
     /// Asked for with `--game`; otherwise the project's is looked up.
     asked: Option<PathBuf>,
     /// Why the last load did not happen, for the menu to say.
@@ -188,6 +194,8 @@ pub(crate) fn open_and_install(
 /// the old game still in place and running, when the scene does not read
 /// with the new one's components.
 fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -> bool {
+    // Its copy is the file as it was a moment ago, when it was opened.
+    let bytes = std::fs::metadata(library.path()).map_or(0, |m| m.len());
     let mut registry = ComponentRegistry::with_defaults();
     library.register(&mut registry);
     let playing = editor.play.state() != PlayState::Editing;
@@ -206,7 +214,7 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
         if playing {
             frame.reload_game(editor.game.new_game());
         }
-        retire(library);
+        editor.game.retired.retire(library, bytes);
         return false;
     }
     *frame.registry = ComponentRegistry::with_defaults();
@@ -220,21 +228,11 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
     }
     editor.game.problem = None;
     editor.game.reload.took();
+    let old_bytes = std::mem::replace(&mut editor.game.library_bytes, bytes);
     if let Some(old) = editor.game.library.replace(library) {
-        retire(old);
+        editor.game.retired.retire(old, old_bytes);
     }
     true
-}
-
-/// Lets go of `library` without unloading it: it stays mapped until the
-/// editor exits, so nothing still holding its code can reach unmapped
-/// pages (see the module's comment).
-fn retire(library: GameLibrary) {
-    log::info!(
-        "{} is no longer the game; kept loaded until the editor exits",
-        library.path().display()
-    );
-    drop(library);
 }
 
 /// Unloads the game, if one is loaded, leaving its components in the scene
@@ -250,7 +248,8 @@ pub(crate) fn unload(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     *frame.registry = ComponentRegistry::with_defaults();
     frame.prefabs.use_registry(frame.registry);
     if let Some(library) = editor.game.library.take() {
-        retire(library);
+        let bytes = std::mem::take(&mut editor.game.library_bytes);
+        editor.game.retired.retire(library, bytes);
     }
 }
 

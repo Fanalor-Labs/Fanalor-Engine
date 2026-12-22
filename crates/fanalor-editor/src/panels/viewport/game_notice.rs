@@ -1,6 +1,7 @@
 //! Why the game's last rebuild did not replace the running one, said over
 //! the scene: where the person looks after saving a change, not only in
-//! the Game menu (#244).
+//! the Game menu (#244). Failing that, how much disk the games replaced
+//! hold until a restart, once that is a lot.
 
 use fanalor_core::egui::{self, Ui};
 
@@ -21,13 +22,18 @@ const MARGIN: f32 = 6.0;
 /// The last rebuild's failure along the top left of the view, wrapped
 /// short of the corner the view's own readouts use, the whole reason on
 /// hover and in the Game menu. Nothing while a build runs — it may yet
-/// take — or once one has.
+/// take. With no failure, what replaced games hold on disk, once past
+/// the editor's threshold for saying so.
 pub(super) fn show(editor: &Editor, ui: &mut Ui, scene: &egui::Response) {
     if editor.game.reload.building() {
         return;
     }
-    let Some(failure) = editor.game.reload.failure() else {
-        return;
+    let failure = editor.game.reload.failure();
+    let retired = editor.game.retired.notice();
+    let (text, color) = match (failure, &retired) {
+        (Some(failure), _) => (failure.headline, egui::Color32::LIGHT_RED),
+        (None, Some(retired)) => (retired.as_str(), egui::Color32::LIGHT_YELLOW),
+        (None, None) => return,
     };
     let Some(area) = area(scene.rect) else {
         return;
@@ -37,16 +43,20 @@ pub(super) fn show(editor: &Editor, ui: &mut Ui, scene: &egui::Response) {
             .max_rect(area)
             .layout(egui::Layout::top_down(egui::Align::Min)),
         |ui| {
-            ui.add(
+            let notice = ui.add(
                 egui::Label::new(
-                    egui::RichText::new(failure.headline)
-                        .color(egui::Color32::LIGHT_RED)
+                    egui::RichText::new(text)
+                        .color(color)
                         .background_color(egui::Color32::from_black_alpha(160)),
                 )
                 .wrap()
                 .selectable(false),
-            )
-            .on_hover_text(failure.details.clone());
+            );
+            if let Some(failure) = failure {
+                notice.on_hover_ui(|ui| {
+                    ui.label(&failure.details);
+                });
+            }
         },
     );
 }
