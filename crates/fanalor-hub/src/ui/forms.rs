@@ -2,6 +2,8 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::generator::{check_title, Dimension, Generator};
+
 /// The form open over the list.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub enum Dialog {
@@ -19,7 +21,8 @@ pub enum Dialog {
 /// The New project form.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct NewForm {
-    /// The game's package name.
+    /// The game's name as typed, its title (`Mi Juego`); its package name
+    /// is made from it ([`NewForm::package`]).
     pub name: String,
     /// 3D defaults rather than 2D.
     pub three_d: bool,
@@ -33,6 +36,10 @@ pub struct NewForm {
     pub engine_path: String,
     /// Why the last Create was refused.
     pub error: Option<String>,
+    /// The name and kind last checked, and what the check said: the
+    /// template's check reads the engine's lock, so it runs when they
+    /// change, not every frame.
+    checked: Option<(String, bool, Result<String, String>)>,
 }
 
 impl NewForm {
@@ -46,7 +53,32 @@ impl NewForm {
             local_engine: false,
             engine_path: String::new(),
             error: None,
+            checked: None,
         }
+    }
+
+    /// The defaults the project starts from.
+    pub fn dimension(&self) -> Dimension {
+        if self.three_d {
+            Dimension::D3
+        } else {
+            Dimension::D2
+        }
+    }
+
+    /// The package name the typed name makes (`feudo` for `Feudo`), or
+    /// exactly why it cannot be one, as `generator` says
+    /// ([`check_title`]). Checked again only when the name or the kind
+    /// changed.
+    pub fn package(&mut self, generator: &dyn Generator) -> Result<String, String> {
+        let current =
+            |(name, three_d, _): &(String, bool, _)| *name == self.name && *three_d == self.three_d;
+        if let Some(checked) = self.checked.as_ref().filter(|c| current(c)) {
+            return checked.2.clone();
+        }
+        let result = check_title(generator, &self.name, self.dimension());
+        self.checked = Some((self.name.clone(), self.three_d, result.clone()));
+        result
     }
 }
 

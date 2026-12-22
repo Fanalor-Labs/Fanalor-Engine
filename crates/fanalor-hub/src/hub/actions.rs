@@ -99,8 +99,7 @@ impl Hub {
         if folder.exists() {
             return Err(format!("{} is there already", folder.display()));
         }
-        self.generator
-            .check_name(&request.name, request.dimension)?;
+        self.generator.check_request(&request)?;
         let folders = BuildFolders::for_project(&folder, &request.engine, &self.paths);
         let (generator, paths) = (Arc::clone(&self.generator), self.paths.clone());
         let work: Work = Box::new(move |reporter| {

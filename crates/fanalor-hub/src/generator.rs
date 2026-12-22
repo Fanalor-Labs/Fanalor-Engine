@@ -6,7 +6,11 @@
 //! see only [`Generator`], so a test gives them a stand-in, and wiring a
 //! change of 184's API touches this file alone.
 
+mod package_name;
+
 use std::path::{Path, PathBuf};
+
+pub use package_name::{check_title, given_title, package_name};
 
 use fanalor_build::new_game::standalone::{self, Engine};
 use fanalor_build::new_game::Names;
@@ -28,6 +32,9 @@ pub enum Dimension {
 pub struct NewProject {
     /// The game's package name, which names its folder: `my-game`.
     pub name: String,
+    /// What its window and build are called, as typed (`Mi Juego`): `new-game
+    /// --title`. `None` makes it from the name, as `new-game` does (`My Game`).
+    pub title: Option<String>,
     /// Its defaults.
     pub dimension: Dimension,
     /// The folder it is made in.
@@ -50,6 +57,13 @@ pub trait Generator: Send + Sync {
     /// reason.
     fn check_name(&self, name: &str, dimension: Dimension) -> Result<(), String>;
 
+    /// Whether `request`'s names — its package and its title — are ones
+    /// the template takes, with the reason when not. By default only the
+    /// package, by [`Generator::check_name`].
+    fn check_request(&self, request: &NewProject) -> Result<(), String> {
+        self.check_name(&request.name, request.dimension)
+    }
+
     /// Writes `request`'s project into [`NewProject::folder`], which must
     /// not exist; the folder made.
     fn generate(&self, request: &NewProject) -> Result<PathBuf, String>;
@@ -69,8 +83,13 @@ impl Generator for EngineTemplate {
         standalone::refuses(&names, template_dimension(dimension))
     }
 
+    fn check_request(&self, request: &NewProject) -> Result<(), String> {
+        let names = Names::new(&request.name, request.title.as_deref())?;
+        standalone::refuses(&names, template_dimension(request.dimension))
+    }
+
     fn generate(&self, request: &NewProject) -> Result<PathBuf, String> {
-        let names = Names::new(&request.name, None)?;
+        let names = Names::new(&request.name, request.title.as_deref())?;
         let engine = match &request.engine {
             EngineSource::Git { url, tag } => Engine::Git {
                 url: url.clone(),
@@ -110,7 +129,7 @@ pub fn create(
     if folder.exists() {
         return Err(format!("{} is there already", folder.display()));
     }
-    generator.check_name(&request.name, request.dimension)?;
+    generator.check_request(request)?;
     match generator.generate(request) {
         Ok(written) => {
             made(&written);
@@ -164,6 +183,7 @@ mod tests {
         let dir = Scratch::new("hub-generator-half-written");
         let request = NewProject {
             name: "my-game".to_owned(),
+            title: None,
             dimension: Dimension::D2,
             parent: dir.path().to_owned(),
             engine: EngineSource::Path(dir.path().join("engine")),

@@ -44,6 +44,48 @@ in `log.txt` beside the executable, as the player's `windowed` does.
 | `lock` | an advisory file lock (`std::fs::File::lock`) between Hubs |
 | `upgrade`, `launch`, `generator` | an upgrade's steps, its lock and its backup; the editor started detached; 184's template behind a trait (`EngineTemplate` calls `fanalor_build::new_game::standalone`) |
 | `hub`, `ui` | the state and its actions, queued a build folder at a time; the window |
+| `picker` | Browse…: the platform's folder dialog on a thread of its own, its answer taken on a later frame (0.6.1) |
+
+## Names and folders, by the first user (0.6.1)
+
+The first user, on Windows, typed `Feudo` and was refused (package names
+only) without being told why until Create, typed the folder by hand, and
+could not tell what "a local engine checkout" was for. So:
+
+- **The name is a title.** The form takes the name as typed and makes
+  the package from it (`generator::package_name`: lower case, Latin
+  accents off, whitespace and `_` a dash, other characters dropped, one
+  dash at a time), shown under the field as `package: feudo`. Whether the
+  package and the title are ones the template takes is the template's
+  own check (`Generator::check_request`, `fanalor_build`'s `Names::new`
+  and `standalone::refuses`), run when the name or the kind changes, its
+  reason shown under the field, Create off until it passes. The title
+  goes to the template as `new-game --title` does; a name typed as the
+  package itself (`my-game`) gives none, so the title is `My Game` as
+  before.
+- **Browse…** beside every folder field opens `rfd`'s folder dialog
+  (docs/api-notes/rfd.md) on a thread, polled once a frame, one dialog at
+  a time; a folder chosen for a form closed meanwhile is dropped. Linux
+  takes rfd's `xdg-portal` backend alone — libdbus opened at run time,
+  `zenity` behind it — so the Linux build gains no system library; GTK
+  would. rfd answers "no dialog" and "cancelled" alike, so an answer with
+  no folder within 300 ms counts as no dialog, said under the field.
+  The dialog is not parented to the window: a parent needs the window's
+  raw handle, which only `fanalor-core` holds and its `UiFrame` does not
+  hand out, and a new field there would change a published API in a
+  patch. It opens in front of the Hub all the same.
+- **The engine checkout is under Advanced**, folded unless it is on,
+  with a line saying it is for changing the engine itself, not for a
+  game.
+
+Tests: `titles_make_6_package_names`,
+`feudo_is_taken_and_5_titles_are_refused_each_with_its_reason`,
+`no_folder_within_300_ms_is_no_dialog_and_after_it_a_cancel`, and
+`tests/forms.rs`, which lays the forms out with egui alone and clicks
+them: `the_title_feudo_makes_the_package_feudo_and_create_takes_it`,
+`a_name_that_makes_no_package_says_why_beside_it_and_create_does_nothing`,
+`the_engine_checkout_is_folded_under_advanced_with_what_it_is_for`,
+`browse_fills_the_folder_on_a_later_frame_and_says_when_no_dialog_opened`.
 
 ## The list
 
@@ -424,7 +466,6 @@ new tag is a new folder, plus compiling the project's xtask for
 
 ## Not yet
 
-- A native folder picker: folders are typed or pasted.
 - Old build folders are never cleaned: a version no listed project uses
   keeps its `build/<V>/` until deleted by hand.
 - A New project on a version other than the Hub's own is written from

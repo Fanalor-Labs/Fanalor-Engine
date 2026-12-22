@@ -211,26 +211,15 @@ and `UiSettings` is folded into `Settings` (173a).
   cache's 64 MB cap; one view per kind.
 - **A game of its own** (184): upgrading is the tag edited by hand (or
   the Hub); no Windows or web CI job for a standalone game.
-- **Fanalor Hub** (decisions 185, 186): no native folder picker; old
-  build folders are never cleaned; no prebuilt engine download; no macOS
+- **Fanalor Hub** (decisions 185, 186): old build folders are never
+  cleaned; no prebuilt engine download; no macOS
   archive. Open starts the editor on an empty scene (above); the Hub is
   an `App` and opens an audio stream and reads an input map, sorting
   layers and render settings it never uses; its crate count is cargo's
   estimate until the build ends.
-- **Fanalor Hub, by its first user** (Windows, 2026-12-21, New project
-  for the game Feudo), to fix first in 0.6.1:
-  - **The folder is typed by hand.** "In folder" wants the usual system
-    folder picker (a Browse… button beside the field; `rfd` or the
-    platform dialog, behind `fanalor-core` if it needs the window).
-  - **"A local engine checkout (engine work)" is not understood.** Say
-    what it is for: off, the project takes the engine by the release's
-    git tag (what a game wants); on, it builds against an engine folder on
-    this machine, for someone changing the engine itself. A line of help
-    under it, or the box moved under an "Advanced" fold.
-  - **"Project name" refuses `Feudo`** (lowercase, digits and dashes
-    only), which the form does not say until Create. Take a title as
-    typed ("Feudo") and show the package name made from it (`feudo`),
-    as `new-game --title` already does.
+- **Fanalor Hub, by its first user** (Windows, 2026-12-21): the folder
+  typed by hand, the engine checkout not understood and `Feudo` refused
+  are fixed for 0.6.1 (decision 185, "Names and folders").
 - **Seen in 186, older**: the editor logs egui's "widget rect changed
   id between passes" around play, stop and the prefab bar (decision
   162); `cargo xtask guide` leaves the guide's `games/my-game` and

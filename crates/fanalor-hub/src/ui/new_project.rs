@@ -1,14 +1,19 @@
-//! The New project form: name, 2D or 3D, parent folder, engine version.
+//! The New project form: name, 2D or 3D, parent folder, engine version,
+//! and under Advanced an engine checkout in its place.
 
 use std::path::PathBuf;
 
 use fanalor_core::egui::{self, Ui};
 
+use super::browse::{folder_field, Browsing, FolderField};
 use super::forms::{Dialog, NewForm};
 use super::{HubWindow, PROBLEM};
 use crate::engine::EngineSource;
-use crate::generator::{Dimension, NewProject};
+use crate::generator::{given_title, Generator, NewProject};
 use crate::hub::{own_tag, Versions, ENGINE_REPOSITORY};
+
+/// What the engine checkout is for, under its box.
+const LOCAL_ENGINE_HELP: &str = "For changing the engine itself: the project builds against the engine's source in a folder on this machine instead of a released version. Leave it off to make a game.";
 
 pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     let Dialog::New(form) = &mut window.dialog else {
@@ -16,25 +21,36 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     };
     let offered = window.hub.versions().offered(&own_tag());
     let mut open = true;
-    let mut create = false;
-    let mut again = false;
+    let mut pressed = Pressed::default();
     let versions = window.hub.versions();
+    let generator = window.hub.generator();
+    let browsing = &window.browsing;
     egui::Window::new("New project")
         .open(&mut open)
         .collapsible(false)
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ui.ctx(), |ui| {
-            create = fields(form, &offered, ui);
+            pressed = fields(form, generator, browsing, &offered, ui);
             if !form.local_engine {
-                again = versions_note(versions, ui);
+                pressed.again = versions_note(versions, ui);
             }
         });
-    if again {
+    let request = match pressed.create.then(|| request(form, generator)) {
+        Some(Ok(request)) => Some(request),
+        Some(Err(why)) => {
+            form.error = Some(why);
+            None
+        }
+        None => None,
+    };
+    if pressed.again {
         window.hub.fetch_versions(None);
     }
-    if create {
-        let request = request(form);
+    if let Some(field) = pressed.browse {
+        window.browse(field);
+    }
+    if let Some(request) = request {
         match window.hub.create(request) {
             Ok(()) => window.dialog = Dialog::None,
             Err(e) => form_error(&mut window.dialog, e),
@@ -44,20 +60,49 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     }
 }
 
+/// The form's buttons pressed this frame.
+#[derive(Default)]
+struct Pressed {
+    create: bool,
+    again: bool,
+    browse: Option<FolderField>,
+}
+
 fn form_error(dialog: &mut Dialog, error: String) {
     if let Dialog::New(form) = dialog {
         form.error = Some(error);
     }
 }
 
-/// The form's fields; whether Create was pressed.
-fn fields(form: &mut NewForm, offered: &[String], ui: &mut Ui) -> bool {
+/// The form's fields; the buttons pressed.
+fn fields(
+    form: &mut NewForm,
+    generator: &dyn Generator,
+    browsing: &Browsing,
+    offered: &[String],
+    ui: &mut Ui,
+) -> Pressed {
+    let mut pressed = Pressed::default();
+    let package = form.package(generator);
     egui::Grid::new("hub-new")
         .num_columns(2)
         .spacing([12.0, 8.0])
         .show(ui, |ui| {
-            ui.label("Project name");
-            ui.add(egui::TextEdit::singleline(&mut form.name).hint_text("my-game"));
+            ui.label("Name");
+            ui.vertical(|ui| {
+                ui.add(egui::TextEdit::singleline(&mut form.name).hint_text("My Game"));
+                match &package {
+                    Ok(package) => {
+                        ui.weak(format!("package: {package}"));
+                    }
+                    Err(why) if !form.name.is_empty() => {
+                        ui.colored_label(PROBLEM, why);
+                    }
+                    Err(_) => {
+                        ui.weak("a title, in your own words");
+                    }
+                }
+            });
             ui.end_row();
             ui.label("Kind");
             ui.horizontal(|ui| {
@@ -66,33 +111,43 @@ fn fields(form: &mut NewForm, offered: &[String], ui: &mut Ui) -> bool {
             });
             ui.end_row();
             ui.label("In folder");
-            ui.text_edit_singleline(&mut form.parent);
+            if folder_field(browsing, FolderField::NewParent, &mut form.parent, "", ui) {
+                pressed.browse = Some(FolderField::NewParent);
+            }
             ui.end_row();
             ui.label("Engine");
-            ui.vertical(|ui| {
-                ui.add_enabled_ui(!form.local_engine, |ui| version(&mut form.tag, offered, ui));
-                ui.checkbox(
-                    &mut form.local_engine,
-                    "A local engine checkout (engine work)",
-                );
-                if form.local_engine {
-                    ui.add(
-                        egui::TextEdit::singleline(&mut form.engine_path)
-                            .hint_text("the engine repository's folder"),
-                    );
-                }
-            });
+            ui.add_enabled_ui(!form.local_engine, |ui| version(&mut form.tag, offered, ui));
             ui.end_row();
         });
-    if !form.name.is_empty() {
-        let folder = PathBuf::from(&form.parent).join(&form.name);
+    egui::CollapsingHeader::new("Advanced")
+        .id_salt("hub-new-advanced")
+        .default_open(form.local_engine)
+        .show(ui, |ui| {
+            ui.checkbox(
+                &mut form.local_engine,
+                "Use a local engine checkout instead (engine work)",
+            )
+            .on_hover_text(LOCAL_ENGINE_HELP);
+            ui.weak(LOCAL_ENGINE_HELP);
+            if form.local_engine {
+                let field = FolderField::NewEngine;
+                let hint = "the engine repository's folder";
+                if folder_field(browsing, field, &mut form.engine_path, hint, ui) {
+                    pressed.browse = Some(field);
+                }
+            }
+        });
+    if let Ok(package) = &package {
+        let folder = PathBuf::from(form.parent.trim()).join(package);
         ui.weak(format!("Made in {}", folder.display()));
     }
     if let Some(error) = &form.error {
         ui.colored_label(PROBLEM, error);
     }
-    ui.add_enabled(!form.name.trim().is_empty(), egui::Button::new("Create"))
-        .clicked()
+    pressed.create = ui
+        .add_enabled(package.is_ok(), egui::Button::new("Create"))
+        .clicked();
+    pressed
 }
 
 /// What is known of the engine's versions, under a version field: being
@@ -132,14 +187,13 @@ pub(super) fn version(tag: &mut String, offered: &[String], ui: &mut Ui) {
     });
 }
 
-fn request(form: &NewForm) -> NewProject {
-    NewProject {
-        name: form.name.trim().to_owned(),
-        dimension: if form.three_d {
-            Dimension::D3
-        } else {
-            Dimension::D2
-        },
+/// The project the form asks for; why not, when its name cannot be one.
+pub(super) fn request(form: &mut NewForm, generator: &dyn Generator) -> Result<NewProject, String> {
+    let name = form.package(generator)?;
+    Ok(NewProject {
+        title: given_title(&form.name, &name),
+        name,
+        dimension: form.dimension(),
         parent: PathBuf::from(form.parent.trim()),
         engine: if form.local_engine {
             EngineSource::Path(PathBuf::from(form.engine_path.trim()))
@@ -149,5 +203,5 @@ fn request(form: &NewForm) -> NewProject {
                 tag: form.tag.trim().to_owned(),
             }
         },
-    }
+    })
 }

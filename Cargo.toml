@@ -121,6 +121,12 @@ egui = "0.35.0"
 egui-winit = { version = "0.35.0", default-features = false }
 epaint = { version = "0.35.0", default-features = false, features = ["bytemuck"] }
 pollster = "1.0.1"
+# Fanalor Hub's native folder picker (Browse…). Without its defaults, which
+# would add `wayland` (libwayland-client linked at build time): only
+# `xdg-portal`, whose libdbus is opened at run time (zenity when there is
+# no portal), so the Linux build needs no system library. Windows' and
+# macOS's backends are their own dialogs.
+rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] }
 log = "0.4.33"
 notify-debouncer-full = "0.7"
 env_logger = "0.11.11"

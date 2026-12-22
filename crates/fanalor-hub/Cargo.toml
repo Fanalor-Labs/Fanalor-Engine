@@ -21,6 +21,9 @@ fanalor-build.workspace = true
 # The window, egui, and the per-user data folder the list and builds live in.
 fanalor-core.workspace = true
 log.workspace = true
+# Browse…: the platform's folder dialog, awaited on a thread of its own.
+pollster.workspace = true
+rfd.workspace = true
 # A project's `game/build.ron`, read as the player reads it: its name and
 # its game's crate.
 fanalor-player.workspace = true

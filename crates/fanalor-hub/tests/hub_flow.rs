@@ -79,6 +79,7 @@ fn a_made_project_is_listed_built_and_opened_with_1_game_within_5_minutes() {
     hub.editor_args = vec!["--marker".to_owned()];
     let request = NewProject {
         name: "Toy One".to_owned(),
+        title: None,
         dimension: Dimension::D3,
         parent: root.to_path_buf(),
         engine: EngineSource::Git {
@@ -152,6 +153,7 @@ fn a_folder_that_is_no_project_and_a_bad_name_are_refused_writing_0_files() {
     assert!(refused.contains("Cargo.toml"), "{refused}");
     let request = NewProject {
         name: "bad/name".to_owned(),
+        title: None,
         dimension: Dimension::D2,
         parent: root.to_path_buf(),
         engine: EngineSource::Path(root.join("engine")),
@@ -162,6 +164,7 @@ fn a_folder_that_is_no_project_and_a_bad_name_are_refused_writing_0_files() {
     assert!(refused.contains("letters"), "{refused}");
     let request = NewProject {
         name: "empty".to_owned(),
+        title: None,
         dimension: Dimension::D2,
         parent: root.to_path_buf(),
         engine: EngineSource::Path(root.join("engine")),
@@ -172,6 +175,7 @@ fn a_folder_that_is_no_project_and_a_bad_name_are_refused_writing_0_files() {
     let engine = root.join("engine");
     let request = NewProject {
         name: "inside".to_owned(),
+        title: None,
         dimension: Dimension::D2,
         parent: engine.join("games"),
         engine: EngineSource::Path(engine.clone()),
