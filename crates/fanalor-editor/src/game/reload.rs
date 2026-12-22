@@ -84,10 +84,18 @@ impl Reload {
         self.failure.as_ref()
     }
 
-    /// A build that made a library the scene would not read with: `problem`
-    /// says why.
+    /// A library — rebuilt, or loaded again from the Game menu — the
+    /// scene would not read with: `problem` says why.
     pub(super) fn not_loaded(&mut self, problem: String) {
         self.failure = Some(Failure::not_loaded(problem));
+    }
+
+    /// A library held for a network session that does not end: `details`
+    /// says what it waits for. Cleared when it is swapped in ([`took`]).
+    ///
+    /// [`took`]: Self::took
+    pub(super) fn waiting(&mut self, details: String) {
+        self.failure = Some(Failure::waiting(details));
     }
 
     /// A game was swapped in — rebuilt, or loaded again from the Game

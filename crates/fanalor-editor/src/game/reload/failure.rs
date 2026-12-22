@@ -33,6 +33,15 @@ impl Failure {
         }
     }
 
+    /// A library held until the network session ends, which has not:
+    /// `details` is why it may not.
+    pub(super) fn waiting(details: String) -> Self {
+        Self {
+            headline: "The rebuilt game waits for the network session to end",
+            details,
+        }
+    }
+
     /// A library the build made that its stamp refused.
     ///
     /// The build uses this editor's packages, profile and target folder,

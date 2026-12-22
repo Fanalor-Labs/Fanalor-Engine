@@ -40,6 +40,8 @@ use crate::selection::Selection;
 mod project;
 pub(crate) mod reload;
 mod retired;
+mod waiting;
+pub(crate) use waiting::finish as finish_waiting;
 mod source;
 mod target;
 
@@ -60,7 +62,7 @@ pub(crate) struct GameHost {
     /// The libraries done with, kept loaded.
     pub(crate) retired: retired::Retired,
     /// A library to swap in once network play's session has ended.
-    waiting: Option<Waiting>,
+    waiting: Option<waiting::Waiting>,
     /// Asked for with `--game`; otherwise the project's is looked up.
     asked: Option<PathBuf>,
     /// Why the last load did not happen, for the menu to say.
@@ -121,15 +123,6 @@ impl GameHost {
             named: Some(named),
         }))
     }
-}
-
-/// A library held back while network play's session ends ([`install`]).
-struct Waiting {
-    library: GameLibrary,
-    /// Its copy's size, as at [`install`].
-    bytes: u64,
-    /// The clients of the session ended for it, to start again.
-    clients: Option<usize>,
 }
 
 /// A library to load, and the crate it comes from when that is known.
@@ -200,54 +193,17 @@ pub(crate) fn open_and_install(
 }
 
 /// Puts `library` in place of the loaded game's ([`swap_in`]), or, while
-/// network play runs, ends its session and holds `library` until the
-/// session is gone ([`finish_waiting`]): the old game hears each peer
-/// leave and takes its player away while it still knows whose is whose —
-/// `NetOwner` is not part of a scene, so the swap would drop it and leave
-/// every player orphaned beside the ones the new session makes. `true`
-/// when it is held.
+/// network play runs, holds it until the session has ended
+/// (`game/waiting.rs`). `false` when it was refused, the old game in
+/// place; `true` when it is in place or held.
 fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -> bool {
     // Its copy is the file as it was a moment ago, when it was opened.
     let bytes = std::fs::metadata(library.path()).map_or(0, |m| m.len());
     if !editor.netplay.is_running() && editor.game.waiting.is_none() {
         return swap_in(editor, frame, library, bytes);
     }
-    let ended = crate::netplay::end(editor, frame);
-    let mut clients = ended;
-    if let Some(earlier) = editor.game.waiting.take() {
-        clients = clients.or(earlier.clients);
-        editor.game.retired.retire(earlier.library, earlier.bytes);
-    }
-    if ended.is_some() {
-        log::info!("network play: ending the session to swap the rebuilt game in");
-    }
-    editor.game.waiting = Some(Waiting {
-        library,
-        bytes,
-        clients,
-    });
+    waiting::hold(editor, frame, library, bytes);
     true
-}
-
-/// Once a frame: swaps in the library [`install`] held, once network
-/// play's session is gone, and starts the session again if Play still
-/// runs — with the old game, when the new one would not read the scene.
-pub(crate) fn finish_waiting(editor: &mut Editor, frame: &mut UiFrame<'_>) {
-    if frame.net.is_active() {
-        return;
-    }
-    let Some(waiting) = editor.game.waiting.take() else {
-        return;
-    };
-    if !swap_in(editor, frame, waiting.library, waiting.bytes) {
-        let problem = editor.game.problem.clone().unwrap_or_default();
-        editor.game.reload.not_loaded(problem);
-    }
-    if let Some(clients) = waiting.clients {
-        if editor.play.state() != PlayState::Editing {
-            crate::netplay::begin_again(editor, frame, clients);
-        }
-    }
 }
 
 /// Puts `library` in place of the loaded game's, the world read across
@@ -311,7 +267,7 @@ pub(crate) fn unload(editor: &mut Editor, frame: &mut UiFrame<'_>) {
         editor.game.retired.retire(library, bytes);
     }
     if let Some(waiting) = editor.game.waiting.take() {
-        editor.game.retired.retire(waiting.library, waiting.bytes);
+        waiting.retire(&mut editor.game.retired);
     }
 }
 
