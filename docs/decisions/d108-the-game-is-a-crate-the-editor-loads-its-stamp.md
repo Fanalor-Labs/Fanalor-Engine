@@ -56,7 +56,8 @@ shipped build links it statically. `games/platformer` is the first: a
   `World::clear` — every entity and every storage, since a storage runs
   the code of the crate that created it — reading it back through the
   engine's (the game's components kept as unknowns), resetting both
-  registries, and only then closing. Loading is the same rebuild the other
+  registries — and, since 0.6.1, never closing it while it runs: a
+  superseded library stays loaded (d109, #246). Loading is the same rebuild the other
   way, and a scene the game's types refuse is read back as it was.
 - **Where the game is**: `build.ron`'s `game.package`, its library beside
   the editor's executable — where the one `cargo build` puts both — or

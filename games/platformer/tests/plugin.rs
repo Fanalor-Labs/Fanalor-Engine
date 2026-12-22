@@ -69,6 +69,80 @@ fn a_reloaded_library_s_registry_is_told_from_the_old_one_s() {
     );
 }
 
+/// A variant of the coin prefab, holding the game's own `Coin`: reading
+/// it, the prefab store spawns its instance of the coin through the
+/// store's copy of the registry, so through the game's functions.
+const BIG_COIN: &str = r#"(
+    version: 3,
+    entities: [
+        (
+            id: "01a1f5b1-726a-7791-a142-4a5ac78260aa",
+            components: {
+                "Coin": (value:5),
+                "Name": "big coin",
+                "PrefabInstance": (source:Path("prefabs/coin.ron")),
+                "PrefabPart": (record:"01a1f5b1-726a-7791-a142-4a5ac7826038"),
+                "Transform2D": (translation:(0.0,0.0),rotation:0.0,scale:(0.8,0.8)),
+            },
+        ),
+    ],
+)"#;
+
+/// An asset root of its own holding the coin prefab and [`BIG_COIN`].
+fn coin_assets() -> std::path::PathBuf {
+    let nanos = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    let root = std::env::temp_dir().join(format!("fanalor-plugin-{}-{nanos}", std::process::id()));
+    let prefabs = root.join("prefabs");
+    std::fs::create_dir_all(&prefabs).expect("a scratch folder");
+    let coin = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/prefabs/coin.ron");
+    std::fs::copy(coin, prefabs.join("coin.ron")).expect("the coin prefab");
+    std::fs::write(prefabs.join("big_coin.ron"), BIG_COIN).expect("the variant");
+    root
+}
+
+/// The same library swapped in twice through the headless swap, the first
+/// closed, then a prefab holding the game's component read for the first
+/// time: the store reads it through the second library's functions, never
+/// the first's (#246).
+#[test]
+fn a_game_prefab_read_after_a_reload_reads_through_the_new_library() {
+    let root = coin_assets();
+    let first = built_library();
+    let app = App::default()
+        .with_asset_root(root.clone())
+        .with_game(first.new_game());
+    let mut session = Headless::new(app);
+    let at = fanalor_scene::Transform2D::default();
+    session
+        .spawn(&AssetPath::new("prefabs/coin.ron").expect("a path"), &at)
+        .expect("the coin spawns through the first library");
+
+    let second = built_library();
+    session
+        .swap_game(&second)
+        .expect("the world reads through the second library");
+    // SAFETY: the swap rebuilt the world, the registry and the prefab
+    // store's copy of it through the second library, and dropped the
+    // first's game.
+    unsafe { first.close() };
+
+    let big = session
+        .spawn(
+            &AssetPath::new("prefabs/big_coin.ron").expect("a path"),
+            &at,
+        )
+        .expect("the variant reads");
+    let id = *session
+        .world()
+        .get::<fanalor_scene::SceneId>(big.entities[0])
+        .expect("spawned with an id");
+    let ron = session.entity_ron(id).expect("a record");
+    assert!(ron.contains("Coin"), "{ron}");
+    let _ = std::fs::remove_dir_all(root);
+}
+
 #[test]
 fn the_game_from_the_library_takes_a_coin() {
     let library = built_library();

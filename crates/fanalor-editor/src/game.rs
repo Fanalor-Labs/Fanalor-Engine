@@ -11,11 +11,21 @@
 //! its sources rebuilds it, and the new library replaces the old one —
 //! mid-play too — with the world carried across through the registries.
 //!
-//! Unloading is the same in reverse, with one rule on top: nothing the
-//! library made may outlive it. The scene is written out through the
-//! game's registry and read back through the engine's, which leaves the
-//! world with no storage the game's code created, the registries are reset,
-//! and only then is the library closed.
+//! Unloading is the same in reverse: the scene is written out through the
+//! game's registry and read back through the engine's, and the registries
+//! are reset.
+//!
+//! **A library the editor loaded is never unloaded while it runs.** One
+//! that is replaced, unloaded or fails to install is retired: dropped
+//! without [`GameLibrary::close`], which keeps it mapped until the process
+//! ends ([`fanalor_core::game::library`]). Its code may still be reached
+//! from places no swap can find them all in — a side world drawn around a
+//! prefab, a network play client's world, a scene read in flight on a
+//! worker, a replication server's component names — and unloading under
+//! any of them is a crash (#246). The cost is a copy of the library in the
+//! temporary folder per load, mapped but not read again, which the next
+//! editor removes. `close` is `unsafe` and this crate forbids `unsafe`,
+//! so the rule cannot be broken by accident.
 
 use std::path::PathBuf;
 
@@ -173,7 +183,7 @@ pub(crate) fn open_and_install(
 }
 
 /// Puts `library` in place of the loaded game's, the world read across
-/// from one's components to the other's, and closes the old one. A play
+/// from one's components to the other's, and retires the old one. A play
 /// session goes on with a fresh game from the new library. `false`, with
 /// the old game still in place and running, when the scene does not read
 /// with the new one's components.
@@ -196,26 +206,35 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
         if playing {
             frame.reload_game(editor.game.new_game());
         }
-        // SAFETY: the swap was undone; nothing of the new library's is left.
-        unsafe { library.close() };
+        retire(library);
         return false;
     }
     *frame.registry = ComponentRegistry::with_defaults();
     library.register(frame.registry);
-    // The prefab store's copy of the registry holds the old library's
-    // functions: renewed before that library is closed below.
+    // The prefab store reads instances through the new components from
+    // now on, not from its next use.
     frame.prefabs.use_registry(frame.registry);
     if playing {
         frame.reload_game(Some(library.new_game()));
+        crate::netplay::swap_game(editor, &library);
     }
     editor.game.problem = None;
+    editor.game.reload.took();
     if let Some(old) = editor.game.library.replace(library) {
-        // SAFETY: the world, both registries and the prefab store's copy
-        // were rebuilt through the new library; the old game was dropped by
-        // `reload_game` above.
-        unsafe { old.close() };
+        retire(old);
     }
     true
+}
+
+/// Lets go of `library` without unloading it: it stays mapped until the
+/// editor exits, so nothing still holding its code can reach unmapped
+/// pages (see the module's comment).
+fn retire(library: GameLibrary) {
+    log::info!(
+        "{} is no longer the game; kept loaded until the editor exits",
+        library.path().display()
+    );
+    drop(library);
 }
 
 /// Unloads the game, if one is loaded, leaving its components in the scene
@@ -231,11 +250,7 @@ pub(crate) fn unload(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     *frame.registry = ComponentRegistry::with_defaults();
     frame.prefabs.use_registry(frame.registry);
     if let Some(library) = editor.game.library.take() {
-        // SAFETY: the world was rebuilt through the engine's registry, so no
-        // storage the library created is left in it; both registries and
-        // the prefab store's copy are the engine's again; the play session
-        // that ran its game is over, and the game was dropped with it.
-        unsafe { library.close() };
+        retire(library);
     }
 }
 

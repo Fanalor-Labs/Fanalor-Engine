@@ -21,6 +21,7 @@
 
 use std::time::Duration;
 
+use fanalor_core::game::library::GameLibrary;
 use fanalor_core::net::{
     Conditioned, LinkConditions, LinkControl, MemoryNetwork, NetConfig, PeerId,
 };
@@ -158,6 +159,21 @@ pub(crate) fn step(editor: &mut Editor, frame: &mut UiFrame<'_>) {
 pub(crate) fn end(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     if editor.netplay.session.take().is_some() {
         frame.net.stop();
+    }
+}
+
+/// Swaps every client's game for a fresh one from `library`, each keeping
+/// its world, as the host's was: a rebuilt game runs on the clients too,
+/// not only on the host. A client whose world will not read through the
+/// new components keeps the old code, and says so.
+pub(crate) fn swap_game(editor: &mut Editor, library: &GameLibrary) {
+    let Some(session) = editor.netplay.session.as_mut() else {
+        return;
+    };
+    for (n, client) in session.clients.iter_mut().enumerate() {
+        if let Err(error) = client.swap_game(library) {
+            log::warn!("network play: client {} keeps the old game: {error}", n + 1);
+        }
     }
 }
 

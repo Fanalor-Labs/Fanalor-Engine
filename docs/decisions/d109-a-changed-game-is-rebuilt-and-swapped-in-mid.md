@@ -12,7 +12,7 @@ one more, so the last edit is the one built.
 - **The swap is the scene's own round trip** (`game::swap::rebuild`): the
   world written out through the old library's registry, cleared — entities
   and storages — and read back through the new one's, then the old library
-  closed. What survives is what a scene file keeps: every entity with a
+  retired: kept loaded, never closed, while the editor runs (below). What survives is what a scene file keeps: every entity with a
   `SceneId` and its registered components, a body's velocity included.
   The play session goes on with a fresh game from the new library, whose
   `start` runs again. Fyrox reloads the same way, by serializing its scene
@@ -30,9 +30,27 @@ one more, so the last edit is the one built.
   the result. `--lib` builds their libraries and no executable: the
   running editor's is never relinked, which Windows refuses while it runs
   (#244); cargo refuses `--lib` only when no package named has a library.
-  An engine or editor edit gives a library the stamp refuses
-  (`Mismatch::Types`): the editor keeps the old code and asks to be
-  closed and opened again.
+  A library the stamp refuses after such a build was built from what this
+  editor no longer is — the engine types the game shares with it moved
+  (other features or versions resolved, a listed type's layout changed),
+  another engine version or toolchain was picked up — so the editor keeps
+  the old code and asks to be closed and opened again. An edit to the
+  editor's own sources alone never reaches the game's library, and an
+  engine edit inside function bodies is accepted.
+- **A superseded library is never unloaded while the editor runs.** The
+  editor drops it without `close` (it stays mapped until the process
+  ends) and forbids `unsafe`, so it cannot call `close` at all. Its code
+  may still be reached from where no swap finds it — a side world drawn
+  around a prefab, a network play client, a scene read in flight on a
+  worker, a replication server's component names — and unloading under
+  any of them crashed (#246). What it costs: one copy of the library per
+  load in the temporary folder (a debug game's is ~180 MB), mapped but
+  not read again, removed by the next editor; pages it relocated at load
+  stay resident. The swap still renews what it can reach, so nothing runs
+  the old code: the prefab store's copy of the registry, and each network
+  play client's game, swapped like the host's. A replication session's
+  component list is the one it started with; a reload that changes which
+  components replicate needs a Stop and Play.
 - **The game lives in the editor's workspace.** Found by the scratch-crate
   test: built from a workspace of its own, a game's engine crates came out
   with every flag the editor's had and other `-C metadata` — cargo hashes a
