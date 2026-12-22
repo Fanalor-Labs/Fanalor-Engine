@@ -10,8 +10,12 @@
   refused `Feudo` (package names only) and said so only at Create. The
   name is now the game's title, in your own words (`Feudo`, `Mi Juego`),
   and the package name is made from it and shown under the field
-  (`package: feudo`); a name that cannot make one says why there, and
-  Create waits until it can.
+  (`package: feudo`); a name that cannot make one — one with no Latin
+  letter, say — or whose folder is there already says why there, and
+  Create waits until it can. A package can also be typed under Advanced.
+- **A new game's title is written as typed in its README and comments**:
+  `new-game --title 'Feudo "II"'` (and the Hub) wrote `Feudo \"II\"`
+  there; the title is now escaped only inside string literals.
 - **Fanalor Hub explains the engine checkout**: "A local engine checkout
   (engine work)" is now under an Advanced fold in "New project", with a
   line saying it is for changing the engine itself — the project builds

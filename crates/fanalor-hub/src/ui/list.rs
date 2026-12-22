@@ -70,7 +70,7 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
                 Err(_) => (String::new(), None),
             };
             window.hub.fetch_versions(url.as_deref());
-            window.dialog = Dialog::Upgrade(UpgradeForm {
+            window.open_form(Dialog::Upgrade(UpgradeForm {
                 in_git: crate::git::repository_of(&folder).is_some(),
                 project: folder,
                 name: row.project.name.clone(),
@@ -79,7 +79,7 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
                 url,
                 without_git: false,
                 error: None,
-            });
+            }));
         }
     }
 }

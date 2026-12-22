@@ -3,23 +3,34 @@
 //! then follow is the template's ([`Generator::check_request`]), not this
 //! file's.
 
+use unicode_normalization::char::is_combining_mark;
+use unicode_normalization::UnicodeNormalization;
+
 use super::{Dimension, Generator, NewProject};
 
-/// The package name `title` makes: lower case, accents taken off (`é` is
-/// `e`, `ß` is `ss`), whitespace and `_` a dash, any other character a
-/// package cannot hold dropped, runs of dashes one, none at either end.
-/// Empty when nothing in `title` is a letter or digit it can use.
+/// The package name `title` makes: its compatibility decomposition (NFKD:
+/// `ﬁ` is `fi`, `Ⓐ` is `A`, a full-width `１` is `1`, `é` is `e` and an
+/// accent), accents dropped, lower case; a Latin letter that does not
+/// decompose (`æ`, `ø`, `ß`, `ł`, …) spelt in a–z; every other letter
+/// (Cyrillic, Greek, kana, …) dropped; an apostrophe dropped (`Tom's` is
+/// `toms`); any other character — a space, `_`, `.`, `:`, a dash — a
+/// dash; runs of dashes one, none at either end. Empty when nothing in
+/// `title` is a Latin letter or a digit.
 pub fn package_name(title: &str) -> String {
     let mut package = String::with_capacity(title.len());
-    for c in title.chars().flat_map(char::to_lowercase) {
-        if c.is_whitespace() || c == '_' || c == '-' {
-            if !package.is_empty() && !package.ends_with('-') {
-                package.push('-');
-            }
-        } else if c.is_ascii_lowercase() || c.is_ascii_digit() {
+    let lowered = title
+        .nfkd()
+        .filter(|c| !is_combining_mark(*c))
+        .flat_map(char::to_lowercase);
+    for c in lowered {
+        if c.is_ascii_lowercase() || c.is_ascii_digit() {
             package.push(c);
         } else if let Some(plain) = unaccented(c) {
             package.push_str(plain);
+        } else if c.is_alphanumeric() || is_apostrophe(c) {
+            // A letter a package cannot spell, or a word's apostrophe.
+        } else if !package.is_empty() && !package.ends_with('-') {
+            package.push('-');
         }
     }
     let trimmed = package.trim_end_matches('-').len();
@@ -36,21 +47,24 @@ pub fn given_title(title: &str, package: &str) -> Option<String> {
     (title != package).then(|| title.to_owned())
 }
 
-/// The package `title` makes for a `dimension` game, or exactly why it
-/// cannot be one: nothing typed, nothing usable in it, or what the
-/// template refuses in the package or the title (`generator`'s reason).
+/// The package for a `dimension` game titled `title` — `typed` when the
+/// user typed one, else the one `title` makes — or exactly why it cannot
+/// be one: nothing typed, no Latin letter or digit in the title, or what
+/// the template refuses in the package or the title (`generator`'s
+/// reason).
 pub fn check_title(
     generator: &dyn Generator,
     title: &str,
+    typed: Option<&str>,
     dimension: Dimension,
 ) -> Result<String, String> {
     if title.trim().is_empty() {
         return Err("type the game's name".to_owned());
     }
-    let package = package_name(title);
+    let package = typed.map_or_else(|| package_name(title), |p| p.trim().to_owned());
     if package.is_empty() {
         return Err(format!(
-            "{:?} has no letter or digit to make a package name of",
+            "{:?} has no Latin letter (a–z) or digit to make a package name of: type one in Package, under Advanced",
             title.trim()
         ));
     }
@@ -61,42 +75,40 @@ pub fn check_title(
         parent: std::path::PathBuf::new(),
         engine: crate::engine::EngineSource::Path(std::path::PathBuf::new()),
     };
-    generator.check_request(&request)?;
+    generator
+        .check_request(&request)
+        .map_err(|why| match typed {
+            Some(_) => why,
+            None => format!(
+                "{why} (`{}` is made from the name: type another in Package, under Advanced)",
+                request.name
+            ),
+        })?;
     Ok(request.name)
 }
 
-/// `c`, a lower-case letter, without its accent: the Latin letters a
-/// title in a European language is written with.
+/// An apostrophe inside a word: `'`, `’`, `ʼ`.
+fn is_apostrophe(c: char) -> bool {
+    matches!(c, '\'' | '\u{2019}' | '\u{02BC}')
+}
+
+/// `c`, a lower-case Latin letter NFKD leaves whole, in a–z.
 fn unaccented(c: char) -> Option<&'static str> {
-    const TABLE: &[(&str, &str)] = &[
-        ("àáâãäåāăą", "a"),
-        ("æ", "ae"),
-        ("çćĉċč", "c"),
-        ("ďđð", "d"),
-        ("èéêëēĕėęě", "e"),
-        ("ĝğġģ", "g"),
-        ("ĥħ", "h"),
-        ("ìíîïĩīĭįı", "i"),
-        ("ĵ", "j"),
-        ("ķ", "k"),
-        ("ĺļľŀł", "l"),
-        ("ñńņňŉ", "n"),
-        ("òóôõöøōŏő", "o"),
-        ("œ", "oe"),
-        ("ŕŗř", "r"),
-        ("śŝşš", "s"),
-        ("ß", "ss"),
-        ("ţťŧ", "t"),
-        ("þ", "th"),
-        ("ùúûüũūŭůűų", "u"),
-        ("ŵ", "w"),
-        ("ýÿŷ", "y"),
-        ("źżž", "z"),
-    ];
-    TABLE
-        .iter()
-        .find(|(accented, _)| accented.contains(c))
-        .map(|(_, plain)| *plain)
+    Some(match c {
+        'æ' => "ae",
+        'œ' => "oe",
+        'ø' => "o",
+        'ß' => "ss",
+        'đ' | 'ð' => "d",
+        'ł' => "l",
+        'þ' => "th",
+        'ı' => "i",
+        'ŋ' => "ng",
+        'ħ' => "h",
+        'ŧ' => "t",
+        'ĸ' => "k",
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
@@ -105,19 +117,32 @@ mod tests {
     use crate::generator::EngineTemplate;
 
     #[test]
-    fn titles_make_6_package_names() {
+    fn titles_make_20_package_names() {
         let cases = [
             ("Feudo", "feudo"),
             ("Mi Juego", "mi-juego"),
             ("  Él_Niño -- Größe  ", "el-nino-grosse"),
             ("Tom's Game!", "toms-game"),
+            ("Tom’s Game", "toms-game"),
             ("my-game", "my-game"),
             ("Ça va, Œuvre", "ca-va-oeuvre"),
+            ("Ørsted Łódź Þing", "orsted-lodz-thing"),
+            ("ﬁnal ﬂight", "final-flight"),
+            ("ǅemal", "dzemal"),
+            ("Ĳssel", "ijssel"),
+            ("Ⓐbc", "abc"),
+            ("１２３ abc", "123-abc"),
+            ("Feudo.Rey", "feudo-rey"),
+            ("Feudo:Rey", "feudo-rey"),
+            ("A–B", "a-b"),
+            ("Игра 2", "2"),
+            ("Игра", ""),
+            ("ゲーム", ""),
+            ("Ἀθήνα", ""),
         ];
         for (title, package) in cases {
             assert_eq!(package_name(title), package, "{title:?}");
         }
-        assert_eq!(package_name("¿¡!?"), "", "nothing usable");
     }
 
     #[test]
@@ -130,18 +155,18 @@ mod tests {
     }
 
     #[test]
-    fn feudo_is_taken_and_5_titles_are_refused_each_with_its_reason() {
+    fn feudo_is_taken_and_7_titles_are_refused_each_with_its_reason() {
         let template = EngineTemplate;
-        assert_eq!(
-            check_title(&template, "Feudo", Dimension::D2),
-            Ok("feudo".to_owned())
-        );
-        let refused = |title: &str| check_title(&template, title, Dimension::D2).expect_err(title);
+        let check = |title: &str| check_title(&template, title, None, Dimension::D2);
+        assert_eq!(check("Feudo"), Ok("feudo".to_owned()));
+        let refused = |title: &str| check(title).expect_err(title);
         assert_eq!(refused("   "), "type the game's name");
-        assert_eq!(
-            refused("¿?"),
-            "\"¿?\" has no letter or digit to make a package name of"
-        );
+        for title in ["Игра", "ゲーム", "¿?"] {
+            assert_eq!(
+                refused(title),
+                format!("{title:?} has no Latin letter (a–z) or digit to make a package name of: type one in Package, under Advanced"),
+            );
+        }
         assert!(
             refused("2048 Remake").contains("starting with a letter"),
             "the template's own rule: {}",
@@ -157,5 +182,24 @@ mod tests {
             "the template's title rule: {}",
             refused("A {{game}}")
         );
+    }
+
+    #[test]
+    fn a_typed_package_keeps_a_title_no_package_can_be_made_of() {
+        let template = EngineTemplate;
+        assert_eq!(
+            check_title(&template, "Игра", Some(" igra "), Dimension::D2),
+            Ok("igra".to_owned())
+        );
+        let made = check_title(&template, "Игра 2", None, Dimension::D2)
+            .expect_err("a package starting with a digit");
+        assert!(
+            made.contains("starting with a letter") && made.contains("`2` is made from the name"),
+            "{made}"
+        );
+        let typed = check_title(&template, "Игра 2", Some("2"), Dimension::D2)
+            .expect_err("a package starting with a digit");
+        assert!(typed.contains("starting with a letter"), "{typed}");
+        assert!(!typed.contains("made from the name"), "{typed}");
     }
 }

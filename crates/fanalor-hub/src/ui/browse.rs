@@ -1,7 +1,8 @@
 //! The forms' Browse… buttons: one folder dialog at a time
 //! ([`crate::picker`]), its folder written into the field it was opened
-//! for on the frame its answer comes, while that field's form is still
-//! open.
+//! for on the frame its answer comes, while the form it was opened from is
+//! still open: one closed or opened anew meanwhile
+//! ([`HubWindow::open_form`]) is not filled by it.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -53,8 +54,17 @@ impl FolderField {
 /// last one could not do.
 pub(super) struct Browsing {
     picker: Arc<dyn FolderPicker>,
-    open: Option<(FolderField, Picking)>,
+    open: Option<OpenPick>,
     note: Option<(FolderField, String)>,
+}
+
+/// The dialog open.
+struct OpenPick {
+    field: FolderField,
+    picking: Picking,
+    /// Whether its form was closed or another opened since: its answer
+    /// goes nowhere.
+    orphaned: bool,
 }
 
 impl Browsing {
@@ -68,6 +78,17 @@ impl Browsing {
 }
 
 impl HubWindow {
+    /// Opens `form` over the list (or closes the one open, with
+    /// [`Dialog::None`]): what a folder dialog said of the last one is
+    /// forgotten, and a dialog still open fills nothing when it answers.
+    pub fn open_form(&mut self, form: Dialog) {
+        self.dialog = form;
+        self.browsing.note = None;
+        if let Some(open) = &mut self.browsing.open {
+            open.orphaned = true;
+        }
+    }
+
     /// Opens the folder dialog for `field`, starting in the folder it
     /// holds when that is one; nothing while a dialog is open already.
     /// Its answer is taken on a later frame ([`HubWindow::show`]).
@@ -81,14 +102,20 @@ impl HubWindow {
             .filter(|folder| folder.is_dir());
         self.browsing.note = None;
         match Picking::start(&self.browsing.picker, field.title(), start) {
-            Ok(picking) => self.browsing.open = Some((field, picking)),
+            Ok(picking) => {
+                self.browsing.open = Some(OpenPick {
+                    field,
+                    picking,
+                    orphaned: false,
+                });
+            }
             Err(picked) => self.picked(field, picked),
         }
     }
 
     /// The field whose folder dialog is open.
     pub fn browsing(&self) -> Option<FolderField> {
-        self.browsing.open.as_ref().map(|(field, _)| *field)
+        self.browsing.open.as_ref().map(|open| open.field)
     }
 
     /// Why `field`'s last dialog gave no folder, when it could not open.
@@ -102,14 +129,18 @@ impl HubWindow {
     /// Takes the open dialog's answer when there is one; while there is
     /// none, has `ctx` draw again soon to look.
     pub(super) fn take_picked(&mut self, ctx: &egui::Context) {
-        let Some((field, picking)) = &self.browsing.open else {
+        let Some(open) = &self.browsing.open else {
             return;
         };
-        let field = *field;
-        match picking.poll() {
+        let (field, orphaned) = (open.field, open.orphaned);
+        match open.picking.poll() {
             Some(picked) => {
                 self.browsing.open = None;
-                self.picked(field, picked);
+                if orphaned {
+                    log::info!("a folder dialog answered for a form closed meanwhile: {picked:?}");
+                } else {
+                    self.picked(field, picked);
+                }
             }
             None => ctx.request_repaint_after(LOOK_AGAIN),
         }
@@ -120,7 +151,7 @@ impl HubWindow {
             Picked::Chosen(folder) => match field.text(&mut self.dialog) {
                 Some(text) => *text = shown(&folder),
                 None => log::info!(
-                    "{} was chosen for a form closed meanwhile",
+                    "{} was chosen for a field its form does not have",
                     folder.display()
                 ),
             },
@@ -155,7 +186,7 @@ pub(super) fn folder_field(
                     .hint_text(hint)
                     .desired_width(320.0),
             );
-            let open = browsing.open.as_ref().map(|(f, _)| *f);
+            let open = browsing.open.as_ref().map(|open| open.field);
             let button = ui.add_enabled(open.is_none(), egui::Button::new("Browse…"));
             pressed = button
                 .on_disabled_hover_text("a folder dialog is open")
