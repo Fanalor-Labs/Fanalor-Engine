@@ -26,6 +26,11 @@ impl Headless {
         }
         drop(old);
         self.app.registry = registry;
+        // The prefab store's copy holds the old game's functions: renewed
+        // now, so the old library may be closed once this returns.
+        if let Some(prefabs) = self.app.prefabs.as_mut() {
+            prefabs.use_registry(&self.app.registry);
+        }
         self.app.game = Some(crate::game::Running::new(library.new_game()));
         // Contacts, sleep and pending events all name entities the rebuild
         // replaced; every handle is resolved again for the new ones.

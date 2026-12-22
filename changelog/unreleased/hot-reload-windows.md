@@ -11,3 +11,10 @@
   the top of the viewport now says so, with the whole reason on hover.
   When the engine's or the editor's own code changed since the editor
   started, it says to close the editor and open it again (#244).
+- **Play after a hot reload no longer crashes the editor.** Each load of
+  a game's library counted the component registry's stamps from zero
+  again, so the reloaded game's registry looked unchanged and the prefab
+  store kept a copy whose functions were in the unloaded library: a
+  prefab it read after that crashed the editor. A registry now
+  takes its stamps from the editor's own counter, and the store's copy is
+  renewed before the old library is closed (#246).

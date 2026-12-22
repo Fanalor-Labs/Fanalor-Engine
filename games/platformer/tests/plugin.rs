@@ -44,6 +44,31 @@ fn the_library_is_accepted_and_registers_the_games_components() {
     }
 }
 
+/// Two loads of one library register the same components under stamps
+/// of their own: the stamp is what the prefab store renews its copy of the
+/// registry by, and a copy kept past a reload calls into the unloaded
+/// library (#246). Each load is a fresh copy of the library, with fresh
+/// copies of the engine's statics linked into it.
+#[test]
+fn a_reloaded_library_s_registry_is_told_from_the_old_one_s() {
+    let first = built_library();
+    let second = built_library();
+    let mut before = ComponentRegistry::with_defaults();
+    first.register(&mut before);
+    let mut after = ComponentRegistry::with_defaults();
+    second.register(&mut after);
+
+    assert!(
+        before.names().eq(after.names()),
+        "the same components, by name"
+    );
+    assert_ne!(
+        before.stamp(),
+        after.stamp(),
+        "a store holding the first would keep it"
+    );
+}
+
 #[test]
 fn the_game_from_the_library_takes_a_coin() {
     let library = built_library();

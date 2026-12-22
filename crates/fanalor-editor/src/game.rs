@@ -202,13 +202,17 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
     }
     *frame.registry = ComponentRegistry::with_defaults();
     library.register(frame.registry);
+    // The prefab store's copy of the registry holds the old library's
+    // functions: renewed before that library is closed below.
+    frame.prefabs.use_registry(frame.registry);
     if playing {
         frame.reload_game(Some(library.new_game()));
     }
     editor.game.problem = None;
     if let Some(old) = editor.game.library.replace(library) {
-        // SAFETY: the world and both registries were rebuilt through the new
-        // library; the old game was dropped by `reload_game` above.
+        // SAFETY: the world, both registries and the prefab store's copy
+        // were rebuilt through the new library; the old game was dropped by
+        // `reload_game` above.
         unsafe { old.close() };
     }
     true
@@ -225,11 +229,12 @@ pub(crate) fn unload(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     editor.game.reload.stop();
     swap_registry(editor, frame, ComponentRegistry::with_defaults());
     *frame.registry = ComponentRegistry::with_defaults();
+    frame.prefabs.use_registry(frame.registry);
     if let Some(library) = editor.game.library.take() {
         // SAFETY: the world was rebuilt through the engine's registry, so no
-        // storage the library created is left in it; both registries are the
-        // engine's again; the play session that ran its game is over, and
-        // the game was dropped with it.
+        // storage the library created is left in it; both registries and
+        // the prefab store's copy are the engine's again; the play session
+        // that ran its game is over, and the game was dropped with it.
         unsafe { library.close() };
     }
 }

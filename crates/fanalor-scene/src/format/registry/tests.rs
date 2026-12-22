@@ -219,6 +219,28 @@ fn a_game_type_without_a_default_still_registers() {
     assert!(registry.template("Coin").is_none());
 }
 
+/// A game's library runs `register` from a copy of this crate of its own,
+/// whose counter starts again at every load (#246): the stamp a change
+/// gives comes from the counter the registry was made with, so another
+/// copy's never repeats this one's.
+#[test]
+fn a_registry_is_stamped_from_the_counter_it_was_made_with() {
+    #[derive(serde::Serialize, serde::Deserialize)]
+    struct Coin(u32);
+    // Another copy's counter, far from this one's.
+    static ELSEWHERE: AtomicU64 = AtomicU64::new(1 << 40);
+    let mut made_elsewhere = ComponentRegistry::new();
+    made_elsewhere.stamps = &ELSEWHERE;
+    made_elsewhere.register::<Coin>("Coin");
+    assert_eq!(made_elsewhere.stamp(), 1 << 40);
+
+    // A clone keeps the stamp and the counter; a change to it draws anew.
+    let mut copy = made_elsewhere.clone();
+    assert_eq!(copy.stamp(), made_elsewhere.stamp());
+    copy.register::<Transform2D>(Transform2D::NAME);
+    assert_eq!(copy.stamp(), (1 << 40) + 1);
+}
+
 #[test]
 fn every_built_in_round_trips_through_a_tree() {
     // The tree replays the type's own calls, so what it loads back is the

@@ -7,6 +7,8 @@
 //! captures functions that already know `T`, and saving then walks the registry
 //! rather than the storages.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use fanalor_ecs::{Entity, World};
 use ron::value::RawValue;
 use serde::de::DeserializeOwned;
@@ -43,14 +45,22 @@ pub struct ComponentRegistry {
     /// Which registration this is: new for every registry and every change
     /// to one, kept by a clone — so a holder of a copy can tell it is stale.
     stamp: u64,
+    /// The counter every stamp of this registry is drawn from: the one of
+    /// the code that made it, whichever code changes it after.
+    ///
+    /// A game's library links a copy of this crate of its own, whose
+    /// counter starts again at every load, and its `register` calls run
+    /// that copy's code. Drawn from there, two loads of one game
+    /// registering the same components into the editor's registry gave
+    /// it the same stamp, and a store holding a copy made through the
+    /// first load kept it past the unload, calling into code no longer
+    /// there (#246). The editor's registry counts on the editor's counter.
+    stamps: &'static AtomicU64,
 }
 
-/// The stamps handed out so far.
-static STAMPS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-
-fn next_stamp() -> u64 {
-    STAMPS.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
-}
+/// The stamps this copy of the crate has handed out: those of every
+/// registry made here.
+static STAMPS: AtomicU64 = AtomicU64::new(0);
 
 impl ComponentRegistry {
     /// An empty registry, with no component registered.
@@ -59,8 +69,14 @@ impl ComponentRegistry {
             entries: Vec::new(),
             refused: Vec::new(),
             discarded: None,
-            stamp: next_stamp(),
+            stamp: STAMPS.fetch_add(1, Ordering::Relaxed),
+            stamps: &STAMPS,
         }
+    }
+
+    /// A new stamp, from the counter this registry was made with.
+    fn restamp(&mut self) {
+        self.stamp = self.stamps.fetch_add(1, Ordering::Relaxed);
     }
 
     /// The same for a registry and its clones until either changes: what
@@ -84,7 +100,7 @@ impl ComponentRegistry {
     where
         T: Serialize + DeserializeOwned + 'static,
     {
-        self.stamp = next_stamp();
+        self.restamp();
         let entry = Entry {
             name,
             save: |world, entity| {
