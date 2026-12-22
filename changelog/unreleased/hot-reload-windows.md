@@ -25,9 +25,19 @@
   replication server could still hold the old library's code when a
   reload unloaded it, and crash on their next use. The editor now never
   unloads a game library while it runs: one replaced or unloaded stays
-  loaded until the editor exits, at the cost of a copy of it in the
-  temporary folder per load, removed by the next editor. Network play
-  clients run the rebuilt game too, as the host does (#246).
+  loaded until the editor exits. A network play session running when a
+  rebuilt game is swapped in is ended and started again on the new game,
+  its clients joining anew, and the Network window says so (#246).
+- **What a reload keeps on disk is said, and freed sooner.** Each load of
+  a game is made from a copy of its library, kept while it is loaded. The
+  copies now go in a `fanalor-games` folder beside the library, in the
+  build's target folder, rather than the temporary folder, which may be
+  held in memory; the Game menu says how much the replaced games hold
+  and that a restart frees it, and past 2 GB so does a line over the
+  scene. On Linux a debug game's copy holds its debug information
+  (about 180 MB for the platformer); on Windows and macOS it is a few
+  megabytes. An editor or test loading a game removes the copies of those
+  no longer running, and no longer those of one still running (#246).
 - **An app drops its game last**, so a game library closed by a host of
   its own (`GameLibrary::close`) is not unloaded under the world's
   storages when the app goes (#246).

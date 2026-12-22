@@ -88,13 +88,28 @@ const BIG_COIN: &str = r#"(
     ],
 )"#;
 
+/// A folder of its own under the temporary folder, removed when this
+/// drops — a failed assertion included. By hand rather than
+/// `fanalor_testkit::scratch_root`: this crate has no dev-dependencies, so
+/// the library a test loads is built with the engine features it is
+/// (`Cargo.toml`).
+struct Scratch(std::path::PathBuf);
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
 /// An asset root of its own holding the coin prefab and [`BIG_COIN`].
-fn coin_assets() -> std::path::PathBuf {
+fn coin_assets() -> Scratch {
     let nanos = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_nanos());
-    let root = std::env::temp_dir().join(format!("fanalor-plugin-{}-{nanos}", std::process::id()));
-    let prefabs = root.join("prefabs");
+    let root = Scratch(
+        std::env::temp_dir().join(format!("fanalor-plugin-{}-{nanos}", std::process::id())),
+    );
+    let prefabs = root.0.join("prefabs");
     std::fs::create_dir_all(&prefabs).expect("a scratch folder");
     let coin = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/prefabs/coin.ron");
     std::fs::copy(coin, prefabs.join("coin.ron")).expect("the coin prefab");
@@ -111,7 +126,7 @@ fn a_game_prefab_read_after_a_reload_reads_through_the_new_library() {
     let root = coin_assets();
     let first = built_library();
     let app = App::default()
-        .with_asset_root(root.clone())
+        .with_asset_root(root.0.clone())
         .with_game(first.new_game());
     let mut session = Headless::new(app);
     let at = fanalor_scene::Transform2D::default();
@@ -140,7 +155,6 @@ fn a_game_prefab_read_after_a_reload_reads_through_the_new_library() {
         .expect("spawned with an id");
     let ron = session.entity_ron(id).expect("a record");
     assert!(ron.contains("Coin"), "{ron}");
-    let _ = std::fs::remove_dir_all(root);
 }
 
 #[test]

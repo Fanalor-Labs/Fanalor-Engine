@@ -43,14 +43,36 @@ one more, so the last edit is the one built.
   may still be reached from where no swap finds it — a side world drawn
   around a prefab, a network play client, a scene read in flight on a
   worker, a replication server's component names — and unloading under
-  any of them crashed (#246). What it costs: one copy of the library per
-  load in the temporary folder (a debug game's is ~180 MB), mapped but
-  not read again, removed by the next editor; pages it relocated at load
-  stay resident. The swap still renews what it can reach, so nothing runs
-  the old code: the prefab store's copy of the registry, and each network
-  play client's game, swapped like the host's. A replication session's
-  component list is the one it started with; a reload that changes which
-  components replicate needs a Stop and Play.
+  any of them crashed (#246). What the swap reaches it still renews: the
+  prefab store's copy of the registry, and a network play session, which
+  is ended and started again on the new game — the server's replication
+  rebuilt from the new registry, every client made anew with the scene
+  as it is — and the Network window says so. A client keeping the old
+  game would run the old code, and a replication session numbers the
+  components of the registry it started with.
+- **What a kept library costs**: the copy it was loaded from, mapped and
+  not read again, until the editor exits; the pages relocated at load
+  stay resident. The copies go in `fanalor-games/` beside the library
+  (`<target>/<profile>/` for the editor's own builds), not the temporary
+  folder: the build's disk is sized for build output, where `/tmp` may be
+  memory (tmpfs), `std::fs::copy` shares blocks on file systems that
+  clone (btrfs, XFS, APFS, ReFS), and `cargo clean` takes them. The cost
+  is mostly Linux's: there a debug library carries its debug information
+  (the platformer's is ~180 MB, ~6 MB of it code and data), where Windows
+  (`.pdb`) and macOS (object files, `.dSYM`) keep it beside the library,
+  which is not copied. The editor counts what it has retired, logs it,
+  and the Game menu says what a restart frees; past 2 GiB — a dozen
+  reloads of a Linux debug game the platformer's size, a small share of
+  the gigabytes its target folder holds — so does a line over the scene.
+- **Whose copies are whose.** Every process copying into a folder holds
+  an exclusive lock (`File::try_lock`) on a `<owner>.lock` of its own
+  there for its life and names its copies `<owner>-<n>-<file>`, each made
+  with `create_new`. Before copying, it removes the copies of owners whose
+  lock it can take — gone — or that have no lock file; a running editor's,
+  or a test's, are left alone. The lock is taken under another name and
+  renamed into place, so a sweep never finds it unheld while its owner
+  lives.
+
 - **The game lives in the editor's workspace.** Found by the scratch-crate
   test: built from a workspace of its own, a game's engine crates came out
   with every flag the editor's had and other `-C metadata` — cargo hashes a
@@ -66,6 +88,12 @@ one more, so the last edit is the one built.
 - **A scene the new types cannot read** — a component whose saved value
   the edited type no longer accepts — is read back through the old
   library's, which wrote it; the old game goes on and the menu says why.
+- **Not yet**: `split-debuginfo = "unpacked"` on Linux, which would leave
+  a debug library's debug information in `.dwo` files beside it and its
+  copies a few megabytes, as on Windows and macOS. It changes the dev
+  profile every crate of the workspace, the game and the editor build
+  with, and what debuggers and backtraces read, so it is a decision of
+  its own, not a patch release's.
 
 Rejected: **patching code in place** (hot-patching functions, as
 `hot-lib-reloader` or Live++ do) — the world would keep values of the old

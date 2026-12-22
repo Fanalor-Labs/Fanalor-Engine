@@ -66,10 +66,18 @@ impl Failure {
         };
         Self {
             headline,
-            details: error.to_string(),
+            details: format!("{error}\n\n{AGAIN}"),
         }
     }
 }
+
+/// What opening the editor again means: a fresh build of it and the game
+/// together, which the Hub's Open does and an executable started on its
+/// own does not.
+const AGAIN: &str = "Opened again from the Hub, the editor and the game are built together \
+                     first. Started any other way, build them together first \
+                     (`cargo build -p <editor> -p <game>`): an editor executable started on \
+                     its own is not rebuilt.";
 
 #[cfg(test)]
 mod tests {
@@ -113,6 +121,7 @@ mod tests {
                 "{failure:?}"
             );
             assert!(failure.details.contains("libmy_game.so"), "{failure:?}");
+            assert!(failure.details.contains("from the Hub"), "{failure:?}");
         }
         // Each says which way it differs.
         assert!(refusals[1].headline.contains("engine version"));

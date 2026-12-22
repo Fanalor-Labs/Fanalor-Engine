@@ -132,8 +132,10 @@ Press Play: the editor runs your game. Leave it playing, change a number in
 code in mid-play, the scene carried across. A build error is shown along
 the top of the view, in full in the Game menu, and the last good code keeps
 running. If it says to close the editor and open it again, the game was
-rebuilt against engine code this editor was not built with: do so, and the
-editor and the game are built together again.
+rebuilt against engine code this editor was not built with: close it and
+run the two commands above again, which build the editor and the game
+together before the editor starts. The Hub's Open does the same for a
+project it opens; an editor executable started on its own is not rebuilt.
 
 The editor and the game must be built together (`-p fanalor-editor -p
 my-game`): the editor checks a library was built by the same compiler,
