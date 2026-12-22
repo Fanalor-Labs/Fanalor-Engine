@@ -196,8 +196,7 @@ mod tests {
             }
             phases.push([left / length, right / length]);
         }
-        for foot in 0..2 {
-            let (walk, run) = (phases[0][foot], phases[1][foot]);
+        for (walk, run) in phases[0].into_iter().zip(phases[1]) {
             assert!(
                 (walk - run).abs() < 1e-6,
                 "the same phase in both: {walk}, {run}"
