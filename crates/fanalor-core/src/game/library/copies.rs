@@ -2,12 +2,15 @@
 //! no process uses any more.
 //!
 //! **Where**: a `fanalor-games/` folder beside the library — under cargo's
-//! `<target>/<profile>/` for a game the editor builds. On the build's own
-//! disk, a copy can share the library's blocks where the file system
-//! clones files (`std::fs::copy` reflinks on btrfs and XFS, clones on APFS
-//! and ReFS), it never lands on a `/tmp` held in memory (tmpfs), and
-//! `cargo clean` takes it. Where that folder cannot be made — a library
-//! installed read-only — the temporary folder is used instead.
+//! `<target>/<profile>/` for a game the editor builds — so a copy lands on
+//! the build's own disk, never on a `/tmp` held in memory (tmpfs), and
+//! `cargo clean` takes it (on Windows, not the copies a running editor has
+//! loaded: those are locked until it exits). On Linux `std::fs::copy` goes
+//! through `copy_file_range`, which a file system that clones (btrfs, XFS
+//! with reflinks) may serve by sharing the library's blocks; elsewhere a
+//! copy is a full one. Where a copy cannot be made there — a folder made
+//! by another user, a read-only mount — the temporary folder's
+//! `fanalor-games/` is used instead.
 //!
 //! **Whose**: each process copying into a folder holds an exclusive lock
 //! on a file of its own there, `<owner>.lock`, for as long as it lives,
@@ -17,9 +20,12 @@
 //! process still running: unlinking a running editor's copy would leave
 //! its mapping intact on Linux, but race a copy it is about to load.
 //!
-//! The lock is taken under a name no sweep reads (`<owner>.claiming`) and
-//! only then renamed into place, so a sweep never finds an owner's lock
-//! file unheld while the owner lives.
+//! The lock is taken under a name no sweep reads as a lock
+//! (`<owner>.claiming`) and only then renamed into place, so a sweep never
+//! finds an owner's lock file unheld while the owner lives. A claim that
+//! fails removes its `.claiming` file; one a process left as it died is
+//! removed by a sweep once it is unheld and a minute old, far longer than
+//! a claim takes.
 
 use std::collections::HashSet;
 use std::fs::{File, OpenOptions};
@@ -36,6 +42,10 @@ const LOCK: &str = "lock";
 
 /// The extension a lock file has until it is held.
 const CLAIMING: &str = "claiming";
+
+/// How old an unheld `.claiming` file is before a sweep takes it for one
+/// a dead process left: a claim takes microseconds.
+const CLAIM_LEFT_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
 
 /// Numbers this process's copies.
 static COPIES: AtomicU32 = AtomicU32::new(0);
@@ -57,25 +67,33 @@ fn owner() -> &'static str {
     })
 }
 
-/// The folder a copy of the library at `path` goes in: beside it, made if
-/// it is not there, or the temporary folder's.
-pub(super) fn folder_for(path: &Path) -> io::Result<PathBuf> {
-    if let Some(beside) = path.parent().map(|dir| dir.join(FOLDER)) {
-        if std::fs::create_dir_all(&beside).is_ok() {
-            return Ok(beside);
-        }
-    }
-    let temporary = std::env::temp_dir().join(FOLDER);
-    std::fs::create_dir_all(&temporary)?;
-    Ok(temporary)
+/// The folder beside the library at `path` its copies go in first.
+pub(super) fn beside(path: &Path) -> Option<PathBuf> {
+    path.parent().map(|dir| dir.join(FOLDER))
 }
 
 /// A fresh copy of the library at `path` to load, under a name no other
-/// copy had, after sweeping the folder of copies no process uses.
+/// copy had, after sweeping the folder of copies no process uses: beside
+/// the library, or, when anything there fails, in the temporary folder.
 pub(super) fn copy_to_load(path: &Path) -> io::Result<PathBuf> {
-    let dir = folder_for(path)?;
-    claim(&dir)?;
-    sweep(&dir, owner());
+    if let Some(beside) = beside(path) {
+        match copy_into(&beside, path) {
+            Ok(copy) => return Ok(copy),
+            Err(error) => log::info!(
+                "could not copy the game library into {}: {error}; copying it into the \
+                 temporary folder",
+                beside.display()
+            ),
+        }
+    }
+    copy_into(&std::env::temp_dir().join(FOLDER), path)
+}
+
+/// A fresh copy of the library at `path` in `dir`, made if it is not there.
+fn copy_into(dir: &Path, path: &Path) -> io::Result<PathBuf> {
+    std::fs::create_dir_all(dir)?;
+    claim(dir)?;
+    sweep(dir, owner());
     let name = path
         .file_name()
         .map_or_else(|| "game".into(), |n| n.to_string_lossy().into_owned());
@@ -111,10 +129,13 @@ fn claim(dir: &Path) -> io::Result<()> {
     if held.iter().any(|(at, _)| at == dir) {
         return Ok(());
     }
+    // This process's own name, and claims are one at a time (`HELD`): one
+    // an earlier claim of its own left is opened again, not in the way.
     let claiming = dir.join(format!("{}.{CLAIMING}", owner()));
     let file = OpenOptions::new()
         .write(true)
-        .create_new(true)
+        .create(true)
+        .truncate(true)
         .open(&claiming)?;
     if let Err(e) = file.try_lock() {
         // A file system without locks: the copies are made all the same,
@@ -124,14 +145,21 @@ fn claim(dir: &Path) -> io::Result<()> {
             claiming.display()
         );
     }
-    std::fs::rename(&claiming, dir.join(format!("{}.{LOCK}", owner())))?;
+    if let Err(error) = std::fs::rename(&claiming, dir.join(format!("{}.{LOCK}", owner()))) {
+        // Windows refuses it while another program — a virus scanner, an
+        // indexer — has the new file open.
+        drop(file);
+        let _ = std::fs::remove_file(&claiming);
+        return Err(error);
+    }
     held.push((dir.to_path_buf(), file));
     Ok(())
 }
 
 /// Removes from `dir` the copies of every owner but `own` that is gone:
 /// its lock file can be locked, or it has none. The lock files of the
-/// owners found gone go too.
+/// owners found gone go too, and `.claiming` files left by a claim that
+/// died ([`left_claim`]).
 fn sweep(dir: &Path, own: &str) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -159,7 +187,14 @@ fn sweep(dir: &Path, own: &str) {
         }
     }
     for name in &names {
-        if name.ends_with(&format!(".{LOCK}")) || name.ends_with(&format!(".{CLAIMING}")) {
+        if name.ends_with(&format!(".{CLAIMING}")) {
+            let claiming = dir.join(name);
+            if left_claim(&claiming) {
+                remove(&claiming);
+            }
+            continue;
+        }
+        if name.ends_with(&format!(".{LOCK}")) {
             continue;
         }
         let Some((owner, _)) = name.split_once('-') else {
@@ -173,6 +208,16 @@ fn sweep(dir: &Path, own: &str) {
         drop(file);
         let _ = std::fs::remove_file(lock);
     }
+}
+
+/// Whether `claiming` was left by a claim that died: nobody holds it, and
+/// it is older than any claim under way. One being claimed is held, or
+/// was made a moment ago.
+fn left_claim(claiming: &Path) -> bool {
+    let old = std::fs::metadata(claiming)
+        .and_then(|m| m.modified())
+        .is_ok_and(|at| at.elapsed().is_ok_and(|age| age > CLAIM_LEFT_AFTER));
+    old && File::open(claiming).is_ok_and(|file| file.try_lock().is_ok())
 }
 
 #[cfg(test)]
@@ -199,6 +244,14 @@ mod tests {
         // This one's own, and a lock being claimed.
         touch(&dir.join("pme-0-libgame.so"));
         touch(&dir.join("pnew.claiming"));
+        // A claim that died long ago, and one as old but still held.
+        let a_while_ago = std::time::SystemTime::now() - 2 * CLAIM_LEFT_AFTER;
+        let dead = File::create(dir.join("pdead.claiming")).expect("a claim");
+        dead.set_modified(a_while_ago).expect("aged");
+        drop(dead);
+        let slow = File::create(dir.join("pslow.claiming")).expect("a claim");
+        slow.set_modified(a_while_ago).expect("aged");
+        slow.try_lock().expect("held");
 
         sweep(&dir, "pme");
 
@@ -212,6 +265,9 @@ mod tests {
         assert!(!left("plost-0-libgame.so"), "no lock: no owner");
         assert!(left("pme-0-libgame.so"), "its own");
         assert!(left("pnew.claiming"), "a lock being claimed is not read");
+        assert!(!left("pdead.claiming"), "a claim that died is cleared");
+        assert!(left("pslow.claiming"), "a held claim is not");
+        drop(slow);
 
         // The running one ends: its lock is let go, and its copies are next.
         drop(running);
@@ -241,5 +297,32 @@ mod tests {
         // Another process's sweep keeps them.
         sweep(&folder, "pother");
         assert!(first.exists() && second.exists());
+    }
+
+    #[test]
+    fn a_copy_that_cannot_be_made_beside_the_library_is_made_in_the_temporary_folder() {
+        let dir = fanalor_testkit::scratch_root();
+        let library = dir.join("libgame.so");
+        std::fs::write(&library, b"not really a library").expect("written");
+        // The folder there, and in it something this process's lock file
+        // cannot be renamed onto: the claim fails, as in a folder another
+        // user made or a read-only mount (which root, running this, would
+        // write to all the same).
+        let folder = dir.join(FOLDER);
+        let blocked = folder.join(format!("{}.{LOCK}", owner()));
+        std::fs::create_dir_all(blocked.join("inside")).expect("in the way");
+
+        let copy = copy_to_load(&library).expect("copied all the same");
+
+        let temporary = std::env::temp_dir().join(FOLDER);
+        assert_eq!(copy.parent(), Some(temporary.as_path()));
+        let claiming = folder.join(format!("{}.{CLAIMING}", owner()));
+        assert!(!claiming.exists(), "a failed claim leaves nothing behind");
+        remove(&copy);
+
+        // Out of the way again: the next load claims the folder beside it.
+        std::fs::remove_dir_all(&blocked).expect("cleared");
+        let copy = copy_to_load(&library).expect("copied");
+        assert_eq!(copy.parent(), Some(folder.as_path()));
     }
 }

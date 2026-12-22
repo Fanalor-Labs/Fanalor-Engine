@@ -305,7 +305,7 @@ mod tests {
         let dir = fanalor_testkit::scratch_root();
         let file = dir.join(library_file("fake"));
         std::fs::write(&file, b"not a library").expect("write");
-        let folder = copies::folder_for(&file).expect("a folder for copies");
+        let folder = copies::beside(&file).expect("a folder for copies");
         // The copies, not this process's lock file beside them.
         let copies = || {
             std::fs::read_dir(&folder).map_or(0, |d| {
