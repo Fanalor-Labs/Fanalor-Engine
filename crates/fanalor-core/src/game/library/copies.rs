@@ -9,8 +9,8 @@
 //! through `copy_file_range`, which a file system that clones (btrfs, XFS
 //! with reflinks) may serve by sharing the library's blocks; elsewhere a
 //! copy is a full one. Where a copy cannot be made there — a folder made
-//! by another user, a read-only mount — the temporary folder's
-//! `fanalor-games/` is used instead.
+//! by another user, a read-only mount — a folder of this user's own in
+//! the temporary folder is used instead (`copies/temporary.rs`).
 //!
 //! **Whose**: each process copying into a folder holds an exclusive lock
 //! on a file of its own there, `<owner>.lock`, for as long as it lives,
@@ -33,6 +33,8 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::{Mutex, OnceLock};
+
+mod temporary;
 
 /// The folder copies go in, beside the library.
 const FOLDER: &str = "fanalor-games";
@@ -86,7 +88,7 @@ pub(super) fn copy_to_load(path: &Path) -> io::Result<PathBuf> {
             ),
         }
     }
-    copy_into(&std::env::temp_dir().join(FOLDER), path)
+    copy_into(&temporary::folder()?, path)
 }
 
 /// A fresh copy of the library at `path` in `dir`, made if it is not there.
@@ -314,7 +316,7 @@ mod tests {
 
         let copy = copy_to_load(&library).expect("copied all the same");
 
-        let temporary = std::env::temp_dir().join(FOLDER);
+        let temporary = temporary::folder().expect("this user's temporary folder");
         assert_eq!(copy.parent(), Some(temporary.as_path()));
         let claiming = folder.join(format!("{}.{CLAIMING}", owner()));
         assert!(!claiming.exists(), "a failed claim leaves nothing behind");
