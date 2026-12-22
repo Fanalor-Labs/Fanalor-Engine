@@ -3,7 +3,8 @@
 //! The library is opened from a **copy**: Windows will not let a build
 //! overwrite a library that is loaded, and a dynamic loader asked twice for
 //! one path hands back the first load. A copy per load leaves the build
-//! output free and makes every load a fresh one.
+//! output free and makes every load a fresh one. Where the copies go, and
+//! how the ones no process uses are cleared away, is `copies`.
 //!
 //! What a library made — a game, the storages its components live in, the
 //! functions it registered under their names — runs its code from the
@@ -14,7 +15,6 @@
 
 use std::fmt;
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
 
 use fanalor_scene::ComponentRegistry;
@@ -22,6 +22,8 @@ use fanalor_scene::ComponentRegistry;
 use super::plugin::{HostLog, NewFn, StampFn, NEW_SYMBOL, STAMP_SYMBOL};
 use super::stamp::{Mismatch, Stamp};
 use crate::{Game, Tick};
+
+mod copies;
 
 /// The file name cargo gives `package`'s `cdylib` on this platform:
 /// `libmy_game.so`, `my_game.dll`, `libmy_game.dylib`.
@@ -117,9 +119,6 @@ impl fmt::Display for LoadError {
 
 impl std::error::Error for LoadError {}
 
-/// Numbers the copies one process makes.
-static COPIES: AtomicU32 = AtomicU32::new(0);
-
 impl GameLibrary {
     /// Loads the game library at `path` and checks its stamp against this
     /// build's.
@@ -131,11 +130,14 @@ impl GameLibrary {
         if !path.is_file() {
             return Err(LoadError::Missing(path.to_owned()));
         }
-        let copy = copy_to_load(path)?;
+        let copy = copies::copy_to_load(path).map_err(|error| LoadError::Copy {
+            path: path.to_owned(),
+            error,
+        })?;
         // SAFETY: loading runs the library's initialisers. A cdylib built by
         // cargo from a Rust crate has none beyond the standard library's.
         let library = unsafe { libloading::Library::new(&copy) }.map_err(|error| {
-            remove_copy(&copy);
+            copies::remove(&copy);
             LoadError::Open {
                 path: path.to_owned(),
                 error,
@@ -143,7 +145,7 @@ impl GameLibrary {
         })?;
         let refuse = |library: libloading::Library, error: LoadError| {
             drop(library);
-            remove_copy(&copy);
+            copies::remove(&copy);
             Err(error)
         };
         // SAFETY: the symbol's type is the one `export_game!` declares it
@@ -209,10 +211,13 @@ impl GameLibrary {
     /// # Safety
     ///
     /// Nothing the library made may outlive the unload but the games
-    /// themselves, which keep it loaded until they drop: no registry
-    /// holding its components' functions, no world holding a storage it
-    /// created, no value of one of its types anywhere. The editor rebuilds
-    /// its world and registries without the game before calling this.
+    /// themselves, which keep it loaded until they drop: no registry or
+    /// copy of one holding its components' functions (a prefab store's
+    /// too), no world holding a storage it created (side worlds too), no
+    /// value of one of its types anywhere, no scene read on a worker
+    /// through its functions, no component name it registered held by a
+    /// replication session. The editor never calls this: a library it is
+    /// done with stays loaded until it exits.
     pub unsafe fn close(mut self) {
         self.closing = true;
     }
@@ -232,7 +237,7 @@ impl Drop for GameLibrary {
         match Arc::try_unwrap(library) {
             Ok(library) => {
                 drop(library);
-                remove_copy(&self.copy);
+                copies::remove(&self.copy);
                 log::info!("unloaded the game library {}", self.path.display());
             }
             // A game still holds it, and unloads it when it drops.
@@ -272,54 +277,6 @@ impl Game for Loaded {
     }
 }
 
-/// Where copies are loaded from: a folder of this user's temporary files.
-fn copies_dir() -> PathBuf {
-    std::env::temp_dir().join("fanalor-games")
-}
-
-fn copy_to_load(path: &Path) -> Result<PathBuf, LoadError> {
-    let dir = copies_dir();
-    let failed = |error| LoadError::Copy {
-        path: path.to_owned(),
-        error,
-    };
-    std::fs::create_dir_all(&dir).map_err(failed)?;
-    remove_stale_copies(&dir);
-    let name = path
-        .file_name()
-        .map_or_else(|| "game".into(), |n| n.to_string_lossy().into_owned());
-    let copy = dir.join(format!(
-        "{}-{}-{name}",
-        std::process::id(),
-        COPIES.fetch_add(1, Ordering::Relaxed)
-    ));
-    std::fs::copy(path, &copy).map_err(failed)?;
-    Ok(copy)
-}
-
-/// Removes the copies earlier processes left: a library kept loaded until
-/// its process ended was never unloaded, so its copy was never removed, and
-/// a debug build's library is hundreds of megabytes. One another process
-/// still has loaded is left be where the system refuses, and unlinked where
-/// it allows, which leaves that process's mapping intact.
-fn remove_stale_copies(dir: &Path) {
-    let ours = format!("{}-", std::process::id());
-    let Ok(entries) = std::fs::read_dir(dir) else {
-        return;
-    };
-    for entry in entries.flatten() {
-        if !entry.file_name().to_string_lossy().starts_with(&ours) {
-            remove_copy(&entry.path());
-        }
-    }
-}
-
-fn remove_copy(copy: &Path) {
-    // A copy the loader still holds cannot be removed on Windows; it is a
-    // temporary file and the system clears those.
-    let _ = std::fs::remove_file(copy);
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -348,12 +305,21 @@ mod tests {
         let dir = fanalor_testkit::scratch_root();
         let file = dir.join(library_file("fake"));
         std::fs::write(&file, b"not a library").expect("write");
-        let before = std::fs::read_dir(copies_dir()).map_or(0, |d| d.count());
+        let folder = copies::folder_for(&file).expect("a folder for copies");
+        // The copies, not this process's lock file beside them.
+        let copies = || {
+            std::fs::read_dir(&folder).map_or(0, |d| {
+                d.flatten()
+                    .filter(|e| !e.file_name().to_string_lossy().ends_with(".lock"))
+                    .count()
+            })
+        };
+        let before = copies();
 
         let error = GameLibrary::open(&file).err().expect("refused");
 
         assert!(matches!(error, LoadError::Open { .. }), "{error}");
-        let after = std::fs::read_dir(copies_dir()).map_or(0, |d| d.count());
+        let after = copies();
         assert!(after <= before, "the copy was cleaned up");
     }
 }
