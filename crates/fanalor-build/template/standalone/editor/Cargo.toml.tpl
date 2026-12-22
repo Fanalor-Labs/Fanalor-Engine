@@ -1,6 +1,6 @@
 [package]
 name = "{{package}}-editor"
-description = "{{title}}'s editor: the engine's, built in this workspace with the game."
+description = "{{title_literal}}'s editor: the engine's, built in this workspace with the game."
 version.workspace = true
 edition.workspace = true
 license.workspace = true
