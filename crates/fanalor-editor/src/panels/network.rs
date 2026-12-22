@@ -41,11 +41,8 @@ fn contents(editor: &mut Editor, ui: &mut Ui, frame: &UiFrame<'_>) {
              in the editor. 0 plays offline.",
         );
     });
-    if editor.netplay.restarted() {
-        ui.label(
-            egui::RichText::new("Started again for the rebuilt game: the clients joined anew")
-                .weak(),
-        );
+    if let Some(restarted) = editor.netplay.restarted() {
+        ui.label(egui::RichText::new(restarted).weak());
     }
 
     ui.separator();

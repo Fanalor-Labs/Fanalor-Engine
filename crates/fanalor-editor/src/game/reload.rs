@@ -84,6 +84,12 @@ impl Reload {
         self.failure.as_ref()
     }
 
+    /// A build that made a library the scene would not read with: `problem`
+    /// says why.
+    pub(super) fn not_loaded(&mut self, problem: String) {
+        self.failure = Some(Failure::not_loaded(problem));
+    }
+
     /// A game was swapped in — rebuilt, or loaded again from the Game
     /// menu: what the last build failed at is no longer the case.
     pub(crate) fn took(&mut self) {
@@ -190,7 +196,7 @@ pub(crate) fn poll(editor: &mut Editor, frame: &mut UiFrame<'_>) {
             Ok(library) => {
                 if !super::install(editor, frame, library) {
                     let problem = editor.game.problem.clone().unwrap_or_default();
-                    editor.game.reload.failure = Some(Failure::not_loaded(problem));
+                    editor.game.reload.not_loaded(problem);
                 }
             }
             Err(error) => {

@@ -55,7 +55,10 @@ struct Session {
     links: Vec<LinkControl>,
     /// The server's clock at the last step, which the clients follow.
     clock: Duration,
-    /// Started again for a game rebuilt mid-play ([`restart`]).
+    /// The clients asked for when it started; fewer run when one could
+    /// not load the scene.
+    asked: usize,
+    /// Started again for a game rebuilt mid-play ([`begin_again`]).
     restarted: bool,
 }
 
@@ -70,16 +73,41 @@ impl NetPlay {
         self.session.is_some()
     }
 
-    /// Whether the session running was started again for a rebuilt game.
-    pub(crate) fn restarted(&self) -> bool {
-        self.session.as_ref().is_some_and(|s| s.restarted)
+    /// What to say of a session started again for a rebuilt game: that
+    /// its clients joined anew, or how many of them could.
+    pub(crate) fn restarted(&self) -> Option<String> {
+        let session = self.session.as_ref().filter(|s| s.restarted)?;
+        Some(if session.clients.len() == session.asked {
+            "Started again for the rebuilt game: the clients joined anew".to_owned()
+        } else {
+            format!(
+                "Started again for the rebuilt game: {} of {} clients joined (see the log)",
+                session.clients.len(),
+                session.asked
+            )
+        })
     }
 }
 
 /// Starts the clients asked for, if any, as Play leaves editing: the
 /// editor's world hosts, and each client joins with the scene as it is now.
 pub(crate) fn begin(editor: &mut Editor, frame: &mut UiFrame<'_>) {
-    let wanted = editor.netplay.clients.min(MAX_CLIENTS);
+    start(editor, frame, editor.netplay.clients.min(MAX_CLIENTS));
+}
+
+/// Starts network play again with `asked` clients — the count of the
+/// session [`end`] ended, not the one set for the next Play — once a
+/// rebuilt game is in place (`game.rs`).
+pub(crate) fn begin_again(editor: &mut Editor, frame: &mut UiFrame<'_>, asked: usize) {
+    start(editor, frame, asked);
+    if let Some(session) = editor.netplay.session.as_mut() {
+        session.restarted = true;
+        log::info!("network play: started again on the rebuilt game");
+    }
+}
+
+/// Hosts and starts `wanted` clients.
+fn start(editor: &mut Editor, frame: &mut UiFrame<'_>, wanted: usize) {
     if wanted == 0 {
         return;
     }
@@ -138,6 +166,7 @@ pub(crate) fn begin(editor: &mut Editor, frame: &mut UiFrame<'_>) {
         clients,
         links,
         clock: frame.net.now(),
+        asked: wanted,
         restarted: false,
     });
 }
@@ -162,29 +191,13 @@ pub(crate) fn step(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     }
 }
 
-/// Ends the session: the clients leave, the host stops hosting.
-pub(crate) fn end(editor: &mut Editor, frame: &mut UiFrame<'_>) {
-    if editor.netplay.session.take().is_some() {
-        frame.net.stop();
-    }
-}
-
-/// Ends the session running and starts it again, as at Play: the server's
-/// replication and every client made anew from the editor's registry and
-/// game as they are now, the clients joining with the scene as it is.
-/// What a game swapped in mid-play needs — a client still running the old
-/// code, or a replication schema numbering the old registry's entries,
-/// would no longer agree with the host. Nothing when no session runs.
-pub(crate) fn restart(editor: &mut Editor, frame: &mut UiFrame<'_>) {
-    if !editor.netplay.is_running() {
-        return;
-    }
-    end(editor, frame);
-    begin(editor, frame);
-    if let Some(session) = editor.netplay.session.as_mut() {
-        session.restarted = true;
-        log::info!("network play: started again on the rebuilt game");
-    }
+/// Ends the session: the clients leave, the host stops hosting — its
+/// game hears each leave at the next frame, and the session is gone at
+/// that frame's end. The clients the session was asked for, when one ran.
+pub(crate) fn end(editor: &mut Editor, frame: &mut UiFrame<'_>) -> Option<usize> {
+    let session = editor.netplay.session.take()?;
+    frame.net.stop();
+    Some(session.asked)
 }
 
 /// A change to the settings, each field left out kept.
