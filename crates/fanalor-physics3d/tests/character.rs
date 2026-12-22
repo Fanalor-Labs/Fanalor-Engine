@@ -76,6 +76,8 @@ fn body(scene: &Scene, entity: Entity) -> &CharacterBody3D {
 }
 
 // A crate root's modules sit beside it, so the folder is named.
+#[path = "character/diagonal.rs"]
+mod diagonal;
 #[path = "character/ground.rs"]
 mod ground;
 #[path = "character/push.rs"]
