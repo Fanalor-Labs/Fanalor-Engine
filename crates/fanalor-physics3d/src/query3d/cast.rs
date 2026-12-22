@@ -20,6 +20,8 @@ use super::{gather, QueryFilter};
 use crate::colliders::Placed;
 use crate::{shape, PhysicsWorld3D};
 
+mod rounded;
+
 /// A motion whose part into a surface is less than this share of its
 /// length is parallel to it: rounding in a slide along a surface must not
 /// read as pressing into it.
@@ -207,15 +209,16 @@ fn settled(
     estimate: Vec3,
     dist: f32,
 ) -> Vec3 {
-    if dist < -SETTLE || dist > SETTLE {
+    if !(-SETTLE..=SETTLE).contains(&dist) {
         return estimate;
     }
-    // A capsule is its segment grown by its radius: measured from the
-    // segment, the shapes are a radius apart, wherever GJK is good.
-    if let Some(capsule) = shape.as_capsule() {
-        let reach = capsule.radius + 2.0 * SETTLE;
-        if let Ok(Some(contact)) = query::contact(at, &capsule.segment, pose, other, reach) {
-            if contact.dist > 0.0 {
+    // A rounded shape is its core grown by a margin: measured from the
+    // core, the shapes are a margin apart, where GJK is good once that is
+    // `SETTLE` or more.
+    if let Some((core, margin)) = rounded::core(shape) {
+        let reach = margin + 2.0 * SETTLE;
+        if let Ok(Some(contact)) = query::contact(at, core, pose, other, reach) {
+            if contact.dist >= SETTLE {
                 return (-contact.normal1).try_normalize().unwrap_or(estimate);
             }
         }
@@ -241,7 +244,9 @@ fn piece(
     pose: &Pose,
 ) -> Option<Piece> {
     let length = motion.length();
-    if let Ok(Some(contact)) = query::contact(at, shape, pose, other, TOUCH) {
+    // From the shape's core: EPA on a whole shape a hair inside a box can
+    // answer the box's far face (`rounded`).
+    if let Some(contact) = rounded::contact(at, shape, pose, other, TOUCH) {
         // `normal1` faces from the cast shape to the other: the surface's
         // normal, pushing the shape away, is its reverse.
         let normal = (-contact.normal1).try_normalize()?;
@@ -283,9 +288,9 @@ fn piece(
     // points where the shapes meet are exact.
     let met = Pose::from_parts(at.translation + motion * fraction, at.rotation);
     let normal = settled(shape, &met, other, pose, normal, 0.0);
-    let point = match query::contact(&met, shape, pose, other, 2.0 * TOUCH) {
-        Ok(Some(contact)) => contact.point2,
-        _ => pose * hit.witness2,
+    let point = match rounded::contact(&met, shape, pose, other, 2.0 * TOUCH) {
+        Some(contact) => contact.point2,
+        None => pose * hit.witness2,
     };
     Some(Piece {
         fraction,
