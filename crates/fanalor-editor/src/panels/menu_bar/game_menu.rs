@@ -30,10 +30,10 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 ui.spinner();
                 ui.label("Building…");
             });
-        } else if let Some(errors) = editor.game.reload.failure() {
-            ui.colored_label(egui::Color32::LIGHT_RED, "Build failed: the old code runs")
-                .on_hover_text(errors.to_owned());
-            ui.label(egui::RichText::new(errors).small().monospace());
+        } else if let Some(failure) = editor.game.reload.failure() {
+            ui.colored_label(egui::Color32::LIGHT_RED, failure.headline)
+                .on_hover_text(failure.details.clone());
+            ui.label(egui::RichText::new(&failure.details).small().monospace());
         }
         ui.separator();
         let loaded = editor.game.loaded().is_some();

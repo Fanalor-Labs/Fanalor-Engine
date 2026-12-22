@@ -82,8 +82,16 @@ fn from_metadata(
     // with — or the stamp would refuse the result. The editor is this
     // crate, or in a game's own repository the launcher depending on it
     // (`editor/`, whose `main` is `fanalor_editor::main`).
+    //
+    // Libraries only (`--lib`): every package named still takes part in
+    // resolving features, so the game's library is the one built with
+    // the editor, but no executable is made — the running editor's is
+    // one, and Windows refuses to replace it (#244). Cargo refuses
+    // `--lib` only when none of the packages has a library, and the
+    // game always has one.
     let mut build = vec![
         "build".to_owned(),
+        "--lib".to_owned(),
         "--package".to_owned(),
         package.to_owned(),
     ];
@@ -131,6 +139,9 @@ mod tests {
             .build
             .windows(2)
             .any(|w| w == ["--package", "my-game"]));
+        // Their libraries only: the running editor's executable is left
+        // alone, which Windows will not let a build replace (#244).
+        assert!(source.build.contains(&"--lib".to_owned()), "{source:?}");
     }
 
     #[test]
@@ -152,10 +163,15 @@ mod tests {
         });
         let source =
             from_metadata(&metadata, "my-game", Path::new("/g"), Path::new(EXE)).expect("found");
+        // Both packages, for their features, and only their libraries: the
+        // launcher has none, so nothing of it is built — not the running
+        // editor's executable, which Windows will not let a build replace
+        // (#244).
         assert_eq!(
-            source.build[..5],
+            source.build[..6],
             [
                 "build",
+                "--lib",
                 "--package",
                 "my-game",
                 "--package",
@@ -186,6 +202,7 @@ mod tests {
         let source =
             from_metadata(&metadata, "my-game", Path::new("/g"), Path::new(EXE)).expect("found");
         assert!(!source.build.iter().any(|a| a == "fanalor-editor"));
+        assert!(source.build.contains(&"--lib".to_owned()), "{source:?}");
         assert!(from_metadata(&metadata, "other", Path::new("/g"), Path::new(EXE)).is_err());
     }
 

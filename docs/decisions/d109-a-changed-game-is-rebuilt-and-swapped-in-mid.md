@@ -22,14 +22,17 @@ one more, so the last edit is the one built.
   platformer's count moved from its `Platformer` struct to `CoinCounter
   { taken, total }`, which a save, a play snapshot and a reload all carry;
   `start` sets the total only on a counter that has none.
-- **Built with the editor.** The build is `cargo build -p <game>` plus
-  `-p fanalor-editor` when the editor is in the game's workspace, with the
-  editor's profile: every dependency then resolves the features the
-  running editor was built with, or the stamp would refuse the result.
-  When only the game changed, cargo relinks nothing of the editor; an
-  engine edit relinks it too, and the new library is refused by its stamp
-  — on Windows the relink itself fails, a running executable being locked
-  — and either way the editor says so and keeps the old code.
+- **Built with the editor.** The build is `cargo build --lib -p <game>`
+  plus `-p fanalor-editor` (or the game's editor launcher) when the editor
+  is in the game's workspace, with the editor's profile: every package
+  named takes part in resolving features, so every dependency resolves
+  the ones the running editor was built with, or the stamp would refuse
+  the result. `--lib` builds their libraries and no executable: the
+  running editor's is never relinked, which Windows refuses while it runs
+  (#244); cargo refuses `--lib` only when no package named has a library.
+  An engine or editor edit gives a library the stamp refuses
+  (`Mismatch::Types`): the editor keeps the old code and asks to be
+  closed and opened again.
 - **The game lives in the editor's workspace.** Found by the scratch-crate
   test: built from a workspace of its own, a game's engine crates came out
   with every flag the editor's had and other `-C metadata` — cargo hashes a
@@ -37,8 +40,9 @@ one more, so the last edit is the one built.
   `TypeId`s, and the stamp refused it (`Mismatch::Types`, as it should).
   A game and the editor that plays it share one workspace; the template of
   78 puts the editor in the game's.
-- **A failed build is shown, not hidden**: the Game menu says the old code
-  runs and lists the compiler's errors with where they are
+- **A failed build is shown, not hidden**: a line over the scene and the
+  Game menu say the old code runs — or, for a library the stamp refused,
+  why — the menu lists the compiler's errors with where they are
   (`builder::summary`), and the log has them. Game ▸ Rebuild builds on
   demand.
 - **A scene the new types cannot read** — a component whose saved value
