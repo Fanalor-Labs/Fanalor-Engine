@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Dónde está</p>
         <h1>Hoja de ruta</h1>
-        <p class="lede">La versión 0.6.0 es la actual: animación e interacción. Un personaje alcanza, mira, cae como un ragdoll y oye sus propios pasos; un juego recibe clics en su mundo 3D y muestra interfaz en él; el editor 3D coloca lo que se mueve sobre superficies, suelos y vértices, edita prefabs 3D y muestra miniaturas; y un juego puede vivir en su propio repositorio, con Fanalor Hub. Después vienen la 0.7 y la 0.8.</p>
+        <p class="lede">La versión 0.6.1 es la actual: animación e interacción, con lo que encontró el primer juego en un repositorio propio ya corregido. Un personaje alcanza, mira, cae como un ragdoll y oye sus propios pasos; un juego recibe clics en su mundo 3D y muestra interfaz en él; el editor 3D coloca lo que se mueve sobre superficies, suelos y vértices, edita prefabs 3D y muestra miniaturas; y un juego puede vivir en su propio repositorio, con Fanalor Hub. Después vienen la 0.7 y la 0.8.</p>
       </div>
     </section>
     <article class="section prose">
@@ -99,6 +99,7 @@
         <p>La etapa 184 permite que un juego viva en su propio repositorio. <code>cargo xtask new-game --standalone</code> crea un espacio de trabajo con el juego, su editor, sus tareas de compilación, su servidor MCP, un README y CI, que toma el motor de su repositorio en la etiqueta de la versión y el resto de crates en las versiones con las que se probó el motor; pasar a un motor más reciente es cambiar esa etiqueta.</p>
         <p>La etapa 185 es Fanalor Hub, el gestor de proyectos, con una lista como la de Unity Hub: muestra esos proyectos con su versión del motor, crea uno nuevo, compila uno con su editor —el motor se compila una vez por versión para todos los proyectos— y lo abre, y pasa uno a un motor más reciente, rechazando cambios sin confirmar y explicando cómo deshacerlo. Se incluye en cada versión para Windows y Linux.</p>
         <p>La etapa 186 lo prueba todo junto antes de la versión, y es la versión en sí: los capítulos de la guía para la 0.6, el registro de cambios con una guía para migrar desde la 0.5 y los documentos de diseño que dicen qué se construyó.</p>
+        <p>La 0.6.1 es un parche sin etapa propia, y mantiene la API. Corrige lo que encontró en Windows el primer juego creado con Fanalor Hub en un repositorio propio: la recarga en caliente funciona con el editor abierto y darle a Play tras una recarga ya no lo cuelga, un personaje cápsula que camina por la diagonal de un suelo de caja se queda encima, el formulario de proyecto nuevo del Hub toma el título del juego tal como se escribe y tiene un botón <em>Browse…</em> para cada carpeta, y el CI de un juego nuevo ya no se queda sin disco. La recarga en caliente en Windows aún no se ha probado en una máquina Windows real.</p>
         <h2>Después — la 0.7 y la 0.8</h2>
         <p>Planeado, no construido. Cada versión tiene su propia especificación, escrita tras ver cómo lo hacen Godot, Unity, Unreal y Bevy, y sus etapas empiezan cuando se acuerda.</p>
         <p><strong>La 0.7</strong> es calidad visual: posprocesado (bloom, oclusión ambiental, mapeo de tonos), calcomanías y partículas 3D.</p>
@@ -109,7 +110,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.0 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.6.1 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Changelog — Fanalor Engine</title>
-  <meta name="description" content="What shipped in Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="description" content="What shipped in Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Changelog — Fanalor Engine">
-  <meta property="og:description" content="What shipped in Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta property="og:description" content="What shipped in Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog — Fanalor Engine">
-  <meta name="twitter:description" content="What shipped in Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="twitter:description" content="What shipped in Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,16 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.1">0.6.1</a> — 2026-12-22</h2>
+          <p>Fixes after 0.6.0, with no new stage, from what the first game made in a repository of its own met on Windows: hot reload works while the editor runs and no longer crashes it, a capsule character stays on a box floor, and Fanalor Hub’s new-project form is easier to fill in. No API breaks, and scene files are unchanged. Hot reload on Windows is not yet tried on a real Windows machine. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.1.md">Full notes</a>.</p>
+          <ul>
+            <li><strong>Hot reload.</strong> A rebuild builds only the game’s and the editor’s libraries, so Windows no longer refuses it while the editor runs. Play after a reload no longer crashes the editor: a game’s library stays loaded until the editor exits, so nothing can reach code that is gone. A reload that did not take is said over the scene, with the reason.</li>
+            <li><strong>3D physics.</strong> A capsule character walking along the diagonal of a box or hull floor stays on it, instead of being pushed out through its bottom.</li>
+            <li><strong>Fanalor Hub.</strong> A new project takes the game’s title as you write it (<code>Mi Juego</code>) and shows the package name made from it; every folder has a Browse… button; and the engine checkout option, for changing the engine itself, is under Advanced and says so.</li>
+            <li><strong>A game of its own.</strong> The CI workflow a new game is given no longer runs out of disk on GitHub’s runners. A game made before edits its workflow the same way.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.0">0.6.0</a> — 2026-12-20</h2>
           <p>Animation and interaction, in stages 173 to 186. A character’s limbs reach and its head looks, it falls as a ragdoll, and its clips say when a foot lands; a game learns which 3D object is clicked and shows UI in the world; the 3D editor snaps to surfaces, floors and vertices, edits 3D prefabs and shows thumbnails; and a game can live in a repository of its own, with Fanalor Hub to manage it. It breaks APIs, as a minor version before 1.0 may: the notes mark each break and have a “Migrating from 0.5” section. From 0.6.0 on, a patch keeps the API. Scene files are version 3; <code>cargo xtask migrate</code> updates a project, and older files still load. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.0.md">Full notes</a>.</p>
@@ -154,7 +164,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.0 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.6.1 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
