@@ -57,7 +57,7 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     if upgrade {
         let (project, tag) = (form.project.clone(), form.tag.trim().to_owned());
         match window.hub.upgrade(&project, &tag, form.without_git) {
-            Ok(()) => window.dialog = Dialog::None,
+            Ok(()) => window.open_form(Dialog::None),
             Err(e) => {
                 if let Dialog::Upgrade(form) = &mut window.dialog {
                     form.error = Some(e);
@@ -65,7 +65,7 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
             }
         }
     } else if !open {
-        window.dialog = Dialog::None;
+        window.open_form(Dialog::None);
     }
 }
 

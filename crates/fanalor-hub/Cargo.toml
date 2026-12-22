@@ -21,6 +21,9 @@ fanalor-build.workspace = true
 # The window, egui, and the per-user data folder the list and builds live in.
 fanalor-core.workspace = true
 log.workspace = true
+# Browse…: the platform's folder dialog, awaited on a thread of its own.
+pollster.workspace = true
+rfd.workspace = true
 # A project's `game/build.ron`, read as the player reads it: its name and
 # its game's crate.
 fanalor-player.workspace = true
@@ -32,6 +35,9 @@ serde_json.workspace = true
 # A project's root manifest: its engine read, and its tags rewritten on an
 # upgrade with the file's formatting kept.
 toml_edit.workspace = true
+# A title's package name: compatibility decomposition (`ﬁ` is `fi`, `é`
+# is `e` and its accent), the accents then dropped.
+unicode-normalization.workspace = true
 
 [dev-dependencies]
 # The end-to-end test asks the editor it launched for its status.

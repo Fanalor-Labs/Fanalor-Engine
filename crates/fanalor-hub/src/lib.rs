@@ -22,6 +22,7 @@ pub mod jobs;
 pub mod launch;
 pub mod lock;
 pub mod paths;
+pub mod picker;
 pub mod process;
 pub mod projects;
 pub mod toolchain;

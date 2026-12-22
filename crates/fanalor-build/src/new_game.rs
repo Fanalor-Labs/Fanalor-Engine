@@ -199,7 +199,11 @@ impl Names {
     }
 
     /// `template` with the names in, and each of `extra`'s placeholders
-    /// (`{{game_dir}}`, …) replaced by its text first.
+    /// (`{{game_dir}}`, …) replaced by its text first. The title is
+    /// `{{title_literal}}` inside a Rust, RON or TOML string literal,
+    /// escaped for it, and `{{title}}` as it is everywhere else — comments
+    /// and Markdown — which [`title::refuses`] keeps to one line with no
+    /// placeholder in it.
     fn fill(&self, template: &str, extra: &[(&str, &str)]) -> String {
         let template = extra
             .iter()
@@ -210,7 +214,8 @@ impl Names {
             .replace("{{package}}", &self.package)
             .replace("{{crate}}", &self.krate)
             .replace("{{type}}", &self.type_name)
-            .replace("{{title}}", &escape(&self.title))
+            .replace("{{title_literal}}", &escape(&self.title))
+            .replace("{{title}}", &self.title)
     }
 }
 

@@ -474,3 +474,4 @@ covers two libraries together stays one file named for both.
 - [`gltf` 1.4 and `bevy_mikktspace` 1.0 notes](api-notes/gltf-mikktspace.md)
 - [`glam` 0.33 projection notes](api-notes/glam.md)
 - [`parry3d` 0.31 notes (stages 148–149)](api-notes/parry3d.md)
+- [`rfd` 0.18 notes: Fanalor Hub's folder dialog](api-notes/rfd.md)

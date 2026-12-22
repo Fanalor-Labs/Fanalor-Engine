@@ -1,6 +1,6 @@
 [package]
 name = "{{package}}"
-description = "{{title}}: a Fanalor game."
+description = "{{title_literal}}: a Fanalor game."
 version.workspace = true
 edition.workspace = true
 license.workspace = true

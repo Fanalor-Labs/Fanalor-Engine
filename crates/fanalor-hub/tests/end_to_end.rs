@@ -282,6 +282,7 @@ fn a_3d_project_on_a_git_tag_is_made_built_opened_and_hot_reloaded_in_its_shared
     let mut hub = hub(paths.clone());
     let request = NewProject {
         name: "hub-trial".to_owned(),
+        title: None,
         dimension: Dimension::D3,
         parent: dir.to_path_buf(),
         engine: EngineSource::Git {
@@ -401,6 +402,7 @@ fn two_projects_on_a_git_engine_share_its_build_and_1_upgrades_between_2_local_t
     let make = |hub: &mut Hub, name: &str| {
         let request = NewProject {
             name: name.to_owned(),
+            title: None,
             dimension: Dimension::D3,
             parent: dir.to_path_buf(),
             engine: EngineSource::Git {
