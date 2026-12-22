@@ -29,12 +29,14 @@
   rebuilt game comes is ended first, the old game taking away the
   players of the peers leaving, then the game is swapped in and the
   session started again with as many clients, joining anew; the Network
-  window says so (#246).
+  window says so. While Play is paused the rebuilt game waits for it to
+  resume, as a paused game would not hear its peers leave (#246).
 - **What a reload keeps on disk is said.** Each load of a game is made
   from a copy of its library, kept while it is loaded. The copies now go
   in a `fanalor-games` folder beside the library, in the build's target
   folder, rather than the temporary folder, which may be held in memory
-  (they go there still when the folder beside it cannot be written). The
+  (they go there still when the folder beside it cannot be written, on
+  Unix in a folder only this user may write to). The
   Game menu says how much the libraries the editor is done with hold,
   and past 2 GB so does a line over the scene; they are removed by the
   next load of a game into that folder once the editor has exited, or by
