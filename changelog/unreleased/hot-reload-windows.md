@@ -26,18 +26,22 @@
   reload unloaded it, and crash on their next use. The editor now never
   unloads a game library while it runs: one replaced or unloaded stays
   loaded until the editor exits. A network play session running when a
-  rebuilt game is swapped in is ended and started again on the new game,
-  its clients joining anew, and the Network window says so (#246).
-- **What a reload keeps on disk is said, and freed sooner.** Each load of
-  a game is made from a copy of its library, kept while it is loaded. The
-  copies now go in a `fanalor-games` folder beside the library, in the
-  build's target folder, rather than the temporary folder, which may be
-  held in memory; the Game menu says how much the replaced games hold
-  and that a restart frees it, and past 2 GB so does a line over the
-  scene. On Linux a debug game's copy holds its debug information
-  (about 180 MB for the platformer); on Windows and macOS it is a few
-  megabytes. An editor or test loading a game removes the copies of those
-  no longer running, and no longer those of one still running (#246).
+  rebuilt game comes is ended first, the old game taking away the
+  players of the peers leaving, then the game is swapped in and the
+  session started again with as many clients, joining anew; the Network
+  window says so (#246).
+- **What a reload keeps on disk is said.** Each load of a game is made
+  from a copy of its library, kept while it is loaded. The copies now go
+  in a `fanalor-games` folder beside the library, in the build's target
+  folder, rather than the temporary folder, which may be held in memory
+  (they go there still when the folder beside it cannot be written). The
+  Game menu says how much the libraries the editor is done with hold,
+  and past 2 GB so does a line over the scene; they are removed by the
+  next load of a game into that folder once the editor has exited, or by
+  `cargo clean`. On Linux a debug game's copy holds its debug
+  information (about 180 MB for the platformer); on Windows and macOS it
+  is a few megabytes. Loading a game no longer removes the copies of
+  another editor or test still running (#246).
 - **An app drops its game last**, so a game library closed by a host of
   its own (`GameLibrary::close`) is not unloaded under the world's
   storages when the app goes (#246).

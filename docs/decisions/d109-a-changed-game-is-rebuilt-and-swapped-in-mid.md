@@ -44,34 +44,58 @@ one more, so the last edit is the one built.
   around a prefab, a network play client, a scene read in flight on a
   worker, a replication server's component names — and unloading under
   any of them crashed (#246). What the swap reaches it still renews: the
-  prefab store's copy of the registry, and a network play session, which
-  is ended and started again on the new game — the server's replication
-  rebuilt from the new registry, every client made anew with the scene
-  as it is — and the Network window says so. A client keeping the old
-  game would run the old code, and a replication session numbers the
-  components of the registry it started with.
+  prefab store's copy of the registry, and a network play session.
+- **Network play is ended before the swap, and started again after.** A
+  client keeping the old game would run the old code, and a replication
+  session numbers the components of the registry it started with. The
+  session is ended first and the rebuilt library held: the old game
+  hears every peer leave at the next frame and takes their players away
+  while it still knows whose is whose — `NetOwner` is a session's, not a
+  scene's, so the swap's round trip drops it, and a session ended after
+  the swap left every player orphaned beside the ones the new session
+  made (seen: two players each for the host and its client in the arena,
+  `games/arena/tests/reload_netplay.rs`). Once the session is gone (the
+  goodbye frame's end), the library is swapped in and the session started
+  again with as many clients as it had been asked for, the server's
+  replication built from the new registry, each client anew with the
+  scene as it is; the Network window says so, and how many joined. A
+  game paused at that frame does not hear the leaves: its players stay,
+  without owners.
 - **What a kept library costs**: the copy it was loaded from, mapped and
   not read again, until the editor exits; the pages relocated at load
   stay resident. The copies go in `fanalor-games/` beside the library
   (`<target>/<profile>/` for the editor's own builds), not the temporary
   folder: the build's disk is sized for build output, where `/tmp` may be
-  memory (tmpfs), `std::fs::copy` shares blocks on file systems that
-  clone (btrfs, XFS, APFS, ReFS), and `cargo clean` takes them. The cost
-  is mostly Linux's: there a debug library carries its debug information
-  (the platformer's is ~180 MB, ~6 MB of it code and data), where Windows
-  (`.pdb`) and macOS (object files, `.dSYM`) keep it beside the library,
-  which is not copied. The editor counts what it has retired, logs it,
-  and the Game menu says what a restart frees; past 2 GiB — a dozen
-  reloads of a Linux debug game the platformer's size, a small share of
-  the gigabytes its target folder holds — so does a line over the scene.
+  memory (tmpfs), and `cargo clean` takes them — on Windows, not the ones
+  a running editor has loaded, which stay locked until it exits. On Linux
+  `std::fs::copy` goes through `copy_file_range`, which a file system
+  that clones (btrfs, XFS with reflinks) may serve by sharing blocks;
+  elsewhere, macOS included (`clonefile` wants a destination that is not
+  there yet, and the copy's name is reserved first), a copy is a full
+  one. The cost is mostly Linux's: there a debug library carries its
+  debug information (the platformer's is ~180 MB, ~6 MB of it code and
+  data), where Windows (`.pdb`) and macOS (object files, `.dSYM`) keep it
+  beside the library, which is not copied. The editor counts the
+  libraries it is done with — replaced, unloaded, refused — logs their
+  copies' size (the files', which overstates a cloning file system's
+  use), and the Game menu says it; past 2 GiB — a dozen reloads of a
+  Linux debug game the platformer's size, a small share of the gigabytes
+  its target folder holds — so does a line over the scene. They go once
+  the editor has exited, at the next load of a game into that folder,
+  the editor's own when it is opened again.
 - **Whose copies are whose.** Every process copying into a folder holds
   an exclusive lock (`File::try_lock`) on a `<owner>.lock` of its own
   there for its life and names its copies `<owner>-<n>-<file>`, each made
   with `create_new`. Before copying, it removes the copies of owners whose
   lock it can take — gone — or that have no lock file; a running editor's,
-  or a test's, are left alone. The lock is taken under another name and
-  renamed into place, so a sweep never finds it unheld while its owner
-  lives.
+  or a test's, are left alone. The lock is taken under another name
+  (`.claiming`) and renamed into place, so a sweep never finds it unheld
+  while its owner lives; a claim that fails (Windows refuses the rename
+  while a virus scanner or an indexer has the new file open) removes its
+  `.claiming`, and a sweep removes one a process died with once nobody
+  holds it and it is a minute old. Where anything beside the library
+  fails — a folder another user made, a read-only mount — the copy is
+  made in the temporary folder's `fanalor-games/` instead.
 
 - **The game lives in the editor's workspace.** Found by the scratch-crate
   test: built from a workspace of its own, a game's engine crates came out
@@ -94,6 +118,12 @@ one more, so the last edit is the one built.
   profile every crate of the workspace, the game and the editor build
   with, and what debuggers and backtraces read, so it is a decision of
   its own, not a patch release's.
+- **Not yet**: editors of 0.6.0 and of 0.6.1 sharing the temporary
+  folder's `fanalor-games/` (0.6.1 only falls back to it). 0.6.0 removes
+  every copy not named with its own process id, a running 0.6.1's too,
+  and 0.6.1 takes a 0.6.0 copy, which has no lock file, for one whose
+  owner is gone. Beside a library each version keeps to its own target
+  folder, so only the fallback meets the other.
 
 Rejected: **patching code in place** (hot-patching functions, as
 `hot-lib-reloader` or Live++ do) — the world would keep values of the old
