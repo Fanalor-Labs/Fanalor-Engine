@@ -34,6 +34,11 @@ const NOT_THE_COMPONENT: &[(&str, &str)] = &[
         "crates/fanalor-editor/src/panels/atlas_editor.rs",
         r#"ui.label("Name")"#,
     ),
+    // The Hub's "New project" field for the game's name, its title.
+    (
+        "crates/fanalor-hub/src/ui/new_project.rs",
+        r#"ui.label("Name")"#,
+    ),
     // The lobby screen's part called "Name" (the name field).
     (
         "crates/fanalor-core/src/lobby/screen.rs",

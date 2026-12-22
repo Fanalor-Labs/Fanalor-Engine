@@ -24,7 +24,7 @@
             id: "019fe400-0000-7000-8000-0000000000a3",
             components: {
                 "Name": "Title",
-                "Text": (content:"{{title}}",font:None,size:0.5,pixels_per_em:48,color:(1.0,1.0,1.0,1.0),align:Center,sort_order:2),
+                "Text": (content:"{{title_literal}}",font:None,size:0.5,pixels_per_em:48,color:(1.0,1.0,1.0,1.0),align:Center,sort_order:2),
                 "Transform2D": (translation:(0.0,2.5),rotation:0.0,scale:(1.0,1.0)),
             },
         ),

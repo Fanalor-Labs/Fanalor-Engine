@@ -44,6 +44,80 @@ in `log.txt` beside the executable, as the player's `windowed` does.
 | `lock` | an advisory file lock (`std::fs::File::lock`) between Hubs |
 | `upgrade`, `launch`, `generator` | an upgrade's steps, its lock and its backup; the editor started detached; 184's template behind a trait (`EngineTemplate` calls `fanalor_build::new_game::standalone`) |
 | `hub`, `ui` | the state and its actions, queued a build folder at a time; the window |
+| `picker` | Browse…: the platform's folder dialog on a thread of its own, its answer taken on a later frame (0.6.1) |
+
+## Names and folders, by the first user (0.6.1)
+
+The first user, on Windows, typed `Feudo` and was refused (package names
+only) without being told why until Create, typed the folder by hand, and
+could not tell what "a local engine checkout" was for. So:
+
+- **The name is a title.** The form takes the name as typed and makes
+  the package from it (`generator::package_name`): its NFKD
+  decomposition (`ﬁ` is `fi`, a full-width `１` is `1`) with the accents
+  dropped, lower case; the Latin letters that do not decompose (`æ`,
+  `ø`, `ß`, `ł`, `þ`, …) spelt in a–z by a small table; other letters
+  (Cyrillic, Greek, kana) dropped, not transliterated; an apostrophe
+  dropped; any other character a dash, one at a time. It is shown under
+  the field as `package: feudo`. A title with no Latin letter or digit
+  (`Игра`) makes none, and the form says so: the user types one in
+  **Package**, under Advanced, prefilled from the name, which stops
+  following the name once typed in and follows it again when cleared.
+  Whether the package and the title are ones the template takes is the
+  template's own check (`Generator::check_request`, `fanalor_build`'s
+  `Names::new` and `standalone::refuses`), run when the name, the typed
+  package or the kind changes, its reason shown under the field — a
+  made package's reason says it was made from the name — and a folder
+  already there is said the same way; Create is off until both pass.
+  The title goes to the template as `new-game --title` does; a name
+  typed as the package itself (`my-game`) gives none, so the title is
+  `My Game` as before. The template writes the title escaped only inside
+  string literals (`{{title_literal}}`) and as typed in comments and
+  Markdown (`{{title}}`), so a README reads `# Feudo "II"`.
+- **Browse…** beside every folder field opens `rfd`'s folder dialog
+  (docs/api-notes/rfd.md) on a thread, polled once a frame, one dialog at
+  a time. Its folder fills the field only while the form it was opened
+  from is open: closing that form or opening another (`HubWindow::
+  open_form`) orphans the dialog, whose answer is then dropped, so a form
+  opened anew starts as the user left it, not with a folder chosen for
+  one they closed. Linux takes rfd's `xdg-portal` backend alone —
+  libdbus opened at run time, `zenity` behind it — so the Linux build
+  gains no system library; GTK would. rfd answers "no dialog" and
+  "cancelled" alike. Where no dialog can open — Linux with no session
+  bus and no `zenity` on `PATH`, checked before trying — the Hub says so
+  under the field; otherwise an answer with no folder within 300 ms is
+  said to be a dialog that closed at once and may never have appeared.
+  A portal that fails later, or answers its error code, reads as a
+  cancel and is not said. Opening a form forgets what was said. The
+  dialog is not parented to the window: a parent needs the window's raw
+  handle, which only `fanalor-core` holds and its `UiFrame` does not
+  hand out, and a new field there would change a published API in a
+  patch.
+- **The engine checkout is under Advanced**, folded unless it is on,
+  with a line saying it is for changing the engine itself, not for a
+  game; the fold's title says "local engine on" (or "package typed")
+  so folding it hides nothing that is on.
+
+Tests: `titles_make_20_package_names`,
+`feudo_is_taken_and_7_titles_are_refused_each_with_its_reason`,
+`a_typed_package_keeps_a_title_no_package_can_be_made_of`,
+`no_folder_within_300_ms_may_be_no_dialog_and_after_it_a_cancel`,
+`no_bus_and_no_zenity_is_no_dialog_and_either_1_of_3_is_one`,
+`a_pick_is_answered_on_the_poll_after_its_dialog_answers`;
+`fanalor-build`'s
+`a_quoted_title_is_escaped_in_4_string_literals_and_written_as_is_in_4_texts`;
+`tests/forms.rs`, which lays the New project form out with egui alone
+and clicks and types into it:
+`the_title_feudo_makes_the_package_feudo_and_create_takes_it`,
+`a_name_that_makes_no_package_says_why_beside_it_and_create_does_nothing`,
+`a_package_typed_under_advanced_stops_following_the_name_until_cleared`,
+`a_package_whose_folder_is_there_says_so_beside_the_name_and_create_does_nothing`,
+`the_engine_checkout_is_folded_under_advanced_and_named_on_the_fold_when_on`;
+and `tests/browse.rs`, its dialog a stand-in that answers when the test
+lets it: `browse_fills_the_folder_on_a_later_frame_and_a_cancel_leaves_it`,
+`no_dialog_is_said_under_its_field_until_a_form_is_opened`,
+`a_form_closed_and_opened_anew_while_its_dialog_is_open_is_not_filled`,
+`browse_fills_add_existing_s_folder`.
 
 ## The list
 
@@ -424,7 +498,6 @@ new tag is a new folder, plus compiling the project's xtask for
 
 ## Not yet
 
-- A native folder picker: folders are typed or pasted.
 - Old build folders are never cleaned: a version no listed project uses
   keeps its `build/<V>/` until deleted by hand.
 - A New project on a version other than the Hub's own is written from

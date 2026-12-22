@@ -58,20 +58,36 @@ started.
 ## A new project
 
 **New project…** asks for a name, 2D or 3D, the folder to make it in and
-the engine version, the Hub's own by default. The name is the game's
-package name: lowercase letters, digits and single dashes (`my-game`);
-a name the engine's own crates take is refused with what takes it. The
+the engine version, the Hub's own by default. Type the name in your own
+words (`Feudo`, `Mi Juego`): it is the game's title, its window's and its
+build's, and the Hub makes the package name from it, shown under the
+field (`package: feudo`, `package: mi-juego`): lower case, accents off
+(`Größe` is `grosse`), spaces and other signs as dashes, an apostrophe
+dropped. Letters outside the Latin alphabet (Cyrillic, Greek, Japanese,
+…) are left out, not transliterated, so a name like `Игра` makes no
+package: type one yourself in **Package**, under **Advanced**, and keep
+the name as the title. A package typed there stays as typed; cleared,
+it follows the name again. A package must start with a letter, a name
+the engine's own crates take is refused, and so is one whose folder is
+there already; the reason is shown under the field and **Create** stays
+off until it is fixed.
+**Browse…** beside a folder opens the system's folder dialog; a folder
+can be typed or pasted as well. On Linux the dialog is the desktop's
+file chooser portal (GNOME, KDE or GTK), or `zenity` where there is no
+portal; with neither, the Hub says so under the field. The
 project it writes is the one `cargo xtask new-game --standalone` writes
 ([chapter 1](01-install.md)): a workspace of its own in
-`<folder>/<name>/` with `game/`, its editor `<name>-editor`, its tasks
-`<name>-xtask` (`cargo xtask dist`, `migrate`) and its MCP server
-`<name>-mcp`, its README, CLAUDE.md and CI, the engine named by its git
+`<folder>/<package>/` with `game/`, its editor `<package>-editor`, its
+tasks `<package>-xtask` (`cargo xtask dist`, `migrate`) and its MCP
+server `<package>-mcp`, its README, CLAUDE.md and CI, the engine named by its git
 tag. On the Hub's own version its `Cargo.lock` is the engine's, so it
 starts on the crate versions the release was tested with; on another,
-cargo resolves them on the first build. An engine checkout can be named
-by its folder instead (**path**), for engine work; the project must be
-made outside it. The Hub lists the project and starts building its
-editor at once, so the first **Open** is quick.
+cargo resolves them on the first build. Under **Advanced**, **Use a
+local engine checkout instead** is for changing the engine itself: the
+project builds against the engine's source in a folder on your machine
+(**path**) instead of a released version. Leave it off to make a game.
+The project must be made outside that folder. The Hub lists the
+project and starts building its editor at once, so the first **Open** is quick.
 
 ## Opening a project
 
@@ -105,7 +121,8 @@ builds into the project's own `target/` and compiles the engine there
 once.
 
 **Add existing…** lists a project that is on disk already, made on
-another machine or cloned. A folder that is not a standalone project is
+another machine or cloned; its folder is typed or chosen with
+**Browse…**. A folder that is not a standalone project is
 refused with the reason: no engine in its `Cargo.toml`, no
 `game/build.ron`, no `editor/` crate.
 

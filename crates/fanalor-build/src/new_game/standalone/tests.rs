@@ -379,3 +379,44 @@ fn a_made_game_s_upgrade_step_names_no_release() {
         }
     }
 }
+
+#[test]
+fn a_quoted_title_is_escaped_in_4_string_literals_and_written_as_is_in_4_texts() {
+    let title = r#"Feudo "II" \ x"#;
+    let names = Names::new("feudo", Some(title)).expect("a name");
+    let scratch = fanalor_testkit::Scratch::new("fanalor-build-standalone-title");
+    let dir = create(
+        &scratch.join("game-repo"),
+        &names,
+        Dimension::D2,
+        &Engine::release(),
+    )
+    .expect("made");
+    let read = |file: &str| std::fs::read_to_string(dir.join(file)).expect("written");
+    for (file, first_line) in [
+        ("README.md", format!("# {title}")),
+        ("game/README.md", format!("# {title}: the game")),
+        ("game/src/lib.rs", format!("//! {title}: the game")),
+        ("Cargo.toml", format!("# {title}: the game")),
+    ] {
+        let text = read(file);
+        let line = text.lines().next().unwrap_or_default();
+        assert!(line.starts_with(&first_line), "{file}: {line}");
+    }
+    for (file, description) in [
+        ("game/Cargo.toml", format!("{title}: a Fanalor game.")),
+        ("editor/Cargo.toml", format!("{title}'s editor: ")),
+        ("xtask/Cargo.toml", format!("{title}'s build tasks: ")),
+    ] {
+        let manifest: toml_edit::DocumentMut = read(file).parse().expect("TOML");
+        let read = manifest["package"]["description"]
+            .as_str()
+            .expect("a string");
+        assert!(read.starts_with(&description), "{file}: {read}");
+    }
+    let build = read("game/build.ron");
+    assert!(
+        build.contains(r#"name: "Feudo \"II\" \\ x""#),
+        "build.ron's name, escaped:\n{build}"
+    );
+}

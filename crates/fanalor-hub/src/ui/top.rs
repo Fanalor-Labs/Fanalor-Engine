@@ -22,11 +22,14 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
                 .rows()
                 .first()
                 .map(|row| row.project.folder.as_path());
-            window.dialog = Dialog::New(NewForm::new(&default_parent(recent), &own_tag()));
+            window.open_form(Dialog::New(NewForm::new(
+                &default_parent(recent),
+                &own_tag(),
+            )));
             window.hub.fetch_versions(None);
         }
         if ui.button("Add existing…").clicked() {
-            window.dialog = Dialog::Add(AddForm::default());
+            window.open_form(Dialog::Add(AddForm::default()));
         }
         if ui.button("Refresh").clicked() {
             window.hub.refresh();

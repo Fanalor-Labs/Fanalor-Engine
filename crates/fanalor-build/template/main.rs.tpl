@@ -20,8 +20,8 @@ fn main() {
 
 fn start() -> Result<(), String> {
     let scene = AssetPath::new(FIRST_SCENE).map_err(|e| e.to_string())?;
-    let mut app = App::new(WindowConfig::new("{{title}}"))
-        .with_game_name("{{title}}")
+    let mut app = App::new(WindowConfig::new("{{title_literal}}"))
+        .with_game_name("{{title_literal}}")
         .with_game({{type}});
     app.load_scene(&scene);
     app.with_simulation().run();
