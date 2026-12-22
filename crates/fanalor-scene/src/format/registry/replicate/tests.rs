@@ -204,3 +204,28 @@ fn a_type_replicated_as_its_wire_form_travels_as_it() {
         .apply_lerped_replicated(health, &mut world, b, &[1], &[2], 0.5)
         .is_none());
 }
+
+#[test]
+fn a_handle_of_another_registry_removes_nothing() {
+    let registry = ComponentRegistry::with_defaults();
+    let transform = registry
+        .replicated()
+        .into_iter()
+        .find(|c| c.name == Transform2D::NAME)
+        .expect("replicated");
+    // A registry built since — a game's library rebuilt — holding another
+    // component at the handle's index.
+    let stale = ReplicatedComponent {
+        name: "SomethingRenamed",
+        ..transform
+    };
+    let mut world = World::new();
+    let entity = world.spawn();
+    world.insert(entity, Transform2D::default());
+
+    registry.remove_replicated(stale, &mut world, entity);
+    assert!(world.get::<Transform2D>(entity).is_some(), "not its entry");
+
+    registry.remove_replicated(transform, &mut world, entity);
+    assert!(world.get::<Transform2D>(entity).is_none(), "its own handle");
+}
