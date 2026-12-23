@@ -9,11 +9,21 @@ on:
 
 env:
   CARGO_TERM_COLOR: always
+  # A debug build of the engine with full debug info, incremental, fills the
+  # runner's disk; line numbers are all a failing test's backtrace needs.
+  CARGO_PROFILE_DEV_DEBUG: "0"
+  CARGO_INCREMENTAL: "0"
 
 jobs:
   check:
     runs-on: ubuntu-latest
     steps:
+      # The runner's image holds toolchains the game never uses; the engine's
+      # build needs their room.
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
         with:
