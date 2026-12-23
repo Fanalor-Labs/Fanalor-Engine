@@ -7,6 +7,7 @@ use fanalor_jobs::JobPool;
 use fanalor_render::glam::Affine3A;
 use fanalor_render::render3d::{Aabb3, View3D};
 
+use super::per_world::PerWorld;
 use super::{cull, group, panels, sprites, DrawList3D, Stores3D};
 use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
@@ -135,7 +136,7 @@ impl DrawList3D {
             self.skins.clear();
             // As below: worlds no longer merged are let go.
             if !merged.is_empty() {
-                self.merged_warned
+                self.merged_worlds
                     .retain(|key, _| merged.iter().any(|m| m.key == *key));
             }
             return;
@@ -158,19 +159,20 @@ impl DrawList3D {
         // sprite surfaces' slots, shared by every world gathered.
         self.spare_skins.append(&mut self.skins);
         self.sprite_slots.clear();
-        // What was said about each world, by its place among them: the
+        // What is kept about each world, by its place among them: the
         // list's own, then each merged world's, found by its key.
-        let mut said = std::mem::take(&mut self.said);
-        said.clear();
-        said.push(std::mem::take(&mut self.warned));
-        said.extend(
+        let mut kept = std::mem::take(&mut self.worlds);
+        kept.clear();
+        kept.push(std::mem::take(&mut self.own));
+        kept.extend(
             merged
                 .iter()
-                .map(|m| self.merged_warned.remove(&m.key).unwrap_or_default()),
+                .map(|m| self.merged_worlds.remove(&m.key).unwrap_or_default()),
         );
         let worlds =
             std::iter::once((world, None)).chain(merged.iter().map(|m| (m.world, Some(m))));
-        for (source, ((world, merging), warned)) in worlds.zip(said.iter_mut()).enumerate() {
+        for (source, ((world, merging), state)) in worlds.zip(kept.iter_mut()).enumerate() {
+            let PerWorld { warned, joints } = state;
             warned.sprites.begin();
             let first = self.candidates.len();
             // Where the frame draws them, between ticks when interpolated:
@@ -186,7 +188,7 @@ impl DrawList3D {
                 meshes,
                 (materials, hidden),
                 &mut self.candidates,
-                warned,
+                (warned, joints),
                 (&mut self.skins, &mut self.spare_skins),
             );
             sprites::gather(
@@ -219,19 +221,19 @@ impl DrawList3D {
             }
         }
         cull::cull(&mut self.candidates, view, jobs);
-        cull::report(&self.candidates, &mut said);
+        cull::report(&self.candidates, &mut kept);
         // Kept by key: a rebuild that merges nothing — a camera's shot in
         // the same frame — keeps what was said about the view's merged
         // worlds; one that merges some lets go of the worlds it no longer
         // does.
-        let mut back = said.drain(..);
-        self.warned = back.next().unwrap_or_default();
+        let mut back = kept.drain(..);
+        self.own = back.next().unwrap_or_default();
         if !merged.is_empty() {
-            self.merged_warned.clear();
+            self.merged_worlds.clear();
         }
-        self.merged_warned
+        self.merged_worlds
             .extend(merged.iter().map(|m| m.key).zip(back));
-        self.said = said;
+        self.worlds = kept;
         self.culled = self
             .candidates
             .iter()

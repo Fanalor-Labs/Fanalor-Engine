@@ -74,7 +74,7 @@ fn a_merged_world_is_drawn_among_the_lists_own_tinted_and_marked() {
     assert_eq!(list.entities, vec![near]);
     assert_eq!(list.merged, vec![false]);
     assert!(
-        list.merged_warned.contains_key(&7),
+        list.merged_worlds.contains_key(&7),
         "merging nothing keeps what was said of a merged world"
     );
 }
@@ -102,9 +102,9 @@ fn each_worlds_broken_entities_are_said_apart() {
     let mut list = DrawList3D::default();
     let merged = [Merged3D::new(&side, 7)];
     rebuild(&mut list, &own, &merged, &mut meshes);
-    assert!(list.merged_warned[&7].meshes.contains(&broken));
+    assert!(list.merged_worlds[&7].warned.meshes.contains(&broken));
     assert!(
-        list.warned.meshes.is_empty(),
+        list.own.warned.meshes.is_empty(),
         "the list's own entity of that index is fine"
     );
     assert_eq!(list.merged, vec![false]);
@@ -112,7 +112,7 @@ fn each_worlds_broken_entities_are_said_apart() {
     // The list's own breaking later is said, though the side's was.
     own.insert(fine, Transform3D::from_translation(Vec3::splat(f32::NAN)));
     rebuild(&mut list, &own, &merged, &mut meshes);
-    assert!(list.warned.meshes.contains(&fine));
+    assert!(list.own.warned.meshes.contains(&fine));
 }
 
 #[test]
@@ -127,13 +127,16 @@ fn a_merged_worlds_warnings_outlive_rebuilds_that_merge_nothing() {
     rebuild(&mut list, &own, &merged, &mut meshes);
     // A camera's shot between two of the view's: merges nothing.
     rebuild(&mut list, &own, &[], &mut meshes);
-    assert!(list.merged_warned[&3].meshes.contains(&broken), "kept");
+    assert!(
+        list.merged_worlds[&3].warned.meshes.contains(&broken),
+        "kept"
+    );
     // Another merged world after: the first's are let go, the second's kept.
     let mut other = World::new();
     cube(&mut other, Vec3::new(0.0, 0.0, -3.0), [1.0; 4]);
     rebuild(&mut list, &own, &[Merged3D::new(&other, 4)], &mut meshes);
-    assert!(!list.merged_warned.contains_key(&3));
-    assert!(list.merged_warned.contains_key(&4));
+    assert!(!list.merged_worlds.contains_key(&3));
+    assert!(list.merged_worlds.contains_key(&4));
 }
 
 #[test]

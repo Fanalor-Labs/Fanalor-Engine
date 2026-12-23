@@ -11,9 +11,11 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Affine3A;
 use fanalor_render::render3d::{Aabb3, JointPalette3D, SkinBounds3D};
 
+use super::joints::SkinJoints;
 use crate::hierarchy::WorldTransforms3D;
 use crate::keyframes::target::Children;
-use crate::skin3d::{joint_palette_into, skin_root, Skin3D};
+use crate::skin3d::pose::palette_of_found;
+use crate::skin3d::{skin_root, Skin3D};
 
 /// Skins already warned about, so each is said once: a joint path that
 /// names nothing, per entity and path; a skin refused, per entity.
@@ -28,8 +30,13 @@ pub(super) struct SkinWarnings {
 pub(super) struct Posing<'a> {
     world: &'a World,
     transforms: &'a WorldTransforms3D,
-    /// Every entity's children, made when the world has a skin.
+    /// Whether the world has a skin to pose.
+    skinned: bool,
+    /// Every entity's children, made when a skin's joints are to be
+    /// found again.
     children: Option<Children>,
+    /// The skins' joints found in earlier rebuilds of this world.
+    joints: &'a mut SkinJoints,
     palettes: &'a mut Vec<JointPalette3D>,
     /// Last frame's palettes, posed into again so their storage is kept.
     spare: &'a mut Vec<JointPalette3D>,
@@ -44,16 +51,22 @@ impl<'a> Posing<'a> {
         world: &'a World,
         transforms: &'a WorldTransforms3D,
         (palettes, spare): (&'a mut Vec<JointPalette3D>, &'a mut Vec<JointPalette3D>),
-        warned: &'a mut SkinWarnings,
+        (warned, joints): (&'a mut SkinWarnings, &'a mut SkinJoints),
     ) -> Self {
-        let children = world
+        let skinned = world
             .components::<Skin3D>()
-            .filter(|skins| !skins.is_empty())
-            .map(|_| Children::of(world));
+            .is_some_and(|skins| !skins.is_empty());
+        if skinned {
+            joints.begin(world);
+        } else {
+            joints.clear();
+        }
         Self {
             world,
             transforms,
-            children,
+            skinned,
+            children: None,
+            joints,
             palettes,
             spare,
             warned,
@@ -71,7 +84,7 @@ impl<'a> Posing<'a> {
         skin_bounds: Option<&SkinBounds3D>,
         bounds: Aabb3,
     ) -> (Option<u32>, Aabb3) {
-        let (Some(children), Some(skin_bounds)) = (&self.children, skin_bounds) else {
+        let Some(skin_bounds) = skin_bounds.filter(|_| self.skinned) else {
             return (None, bounds);
         };
         let Some(skin) = self.world.get::<Skin3D>(entity) else {
@@ -80,13 +93,22 @@ impl<'a> Posing<'a> {
         let world = self.world;
         let transforms = self.transforms;
         let missing = &mut self.warned.missing;
+        let children = &mut self.children;
+        // Found again only when the skin or the hierarchy changed: walking
+        // every path from the root, name by name, was most of a crowd's
+        // frame (#250).
+        let mut root = None;
+        let found = self.joints.of(entity, skin, |path| {
+            let root = *root.get_or_insert_with(|| skin_root(world, entity, skin));
+            let children = children.get_or_insert_with(|| Children::of(world));
+            children.resolve(world, root?, path)
+        });
         let mut palette = self.spare.pop().unwrap_or_default();
-        let posed = joint_palette_into(
+        let posed = palette_of_found(
             &mut palette,
-            skin_root(world, entity, skin),
             skin,
+            found.iter().copied(),
             model,
-            &mut |root, path| children.resolve(world, root, path),
             &|joint| transforms.drawn_in(world, joint),
             &mut |path| {
                 let said = missing.entry(entity).or_default();
@@ -122,19 +144,21 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_world_whose_skins_are_all_gone_indexes_no_children() {
+    fn a_world_whose_skins_are_all_gone_keeps_no_joints() {
         let mut world = World::new();
         let e = world.spawn();
         world.insert(e, Skin3D::default());
         let transforms = WorldTransforms3D::drawn(&world);
         let (mut palettes, mut spare, mut warned) = Default::default();
+        let mut joints = SkinJoints::default();
         let posing = Posing::new(
             &world,
             &transforms,
             (&mut palettes, &mut spare),
-            &mut warned,
+            (&mut warned, &mut joints),
         );
-        assert!(posing.children.is_some(), "a skin to pose");
+        assert!(posing.skinned, "a skin to pose");
+        assert!(posing.children.is_none(), "made only to find a joint");
         drop(posing);
         world.remove::<Skin3D>(e);
         assert!(world.components::<Skin3D>().is_some(), "its storage stays");
@@ -142,8 +166,10 @@ mod tests {
             &world,
             &transforms,
             (&mut palettes, &mut spare),
-            &mut warned,
+            (&mut warned, &mut joints),
         );
-        assert!(posing.children.is_none(), "nothing to pose: no index made");
+        assert!(!posing.skinned, "nothing to pose");
+        drop(posing);
+        assert!(joints.is_empty(), "nothing kept");
     }
 }

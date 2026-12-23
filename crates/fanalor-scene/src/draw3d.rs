@@ -39,6 +39,9 @@ mod casters;
 mod casters_tests;
 mod cull;
 mod group;
+mod joints;
+#[cfg(test)]
+mod joints_tests;
 mod lights;
 #[cfg(test)]
 mod material_tests;
@@ -47,6 +50,7 @@ mod merge_tests;
 mod panels;
 #[cfg(test)]
 mod panels_tests;
+mod per_world;
 mod rebuild;
 mod skins;
 #[cfg(test)]
@@ -141,15 +145,15 @@ pub struct DrawList3D {
     runs: Vec<group::Run>,
     /// How many mesh and sprite instances the last rebuild culled.
     culled: usize,
-    /// What was said about the list's world's entities, so a broken one
-    /// is said once.
-    warned: warnings::Warnings,
+    /// What is kept about the list's world: what was said about its
+    /// entities, so a broken one is said once, and its skins' joints.
+    own: per_world::PerWorld,
     /// The same for each merged world, by its [`Merged3D::key`]: a merged
     /// world's entities share indices with the list's own.
-    merged_warned: HashMap<u64, warnings::Warnings>,
-    /// The worlds' warnings by their place in a rebuild; kept for its
+    merged_worlds: HashMap<u64, per_world::PerWorld>,
+    /// The worlds' states by their place in a rebuild; kept for its
     /// storage.
-    said: Vec<warnings::Warnings>,
+    worlds: Vec<per_world::PerWorld>,
     /// This frame's sprite surfaces and their slots; kept for its storage.
     sprite_slots: sprites::SpriteSlots,
 }

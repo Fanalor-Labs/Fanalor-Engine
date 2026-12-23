@@ -13,7 +13,7 @@ use crate::skin3d::tests::{leg, rig};
 use crate::{MeshInstance3D, Skin3D};
 
 /// At the origin looking down −Z, 90° high, square.
-fn view() -> View3D {
+pub(super) fn view() -> View3D {
     View3D::perspective(
         Affine3A::IDENTITY,
         std::f32::consts::FRAC_PI_2,
@@ -24,7 +24,7 @@ fn view() -> View3D {
 }
 
 /// A store holding the leg as `models/leg.glb#Mesh0/Primitive0`.
-fn meshes() -> (Meshes, MeshPath) {
+pub(super) fn meshes() -> (Meshes, MeshPath) {
     let mut meshes = Meshes::new();
     let path = AssetPath::new("models/leg.glb#Mesh0/Primitive0").expect("a path");
     meshes.insert_file(&path, leg()).expect("drawable");
@@ -119,7 +119,14 @@ fn a_missing_joint_is_warned_once_and_too_many_draw_unbent() {
     );
     let mut list = DrawList3D::from_world(&world, &view(), &mut meshes, None, None);
     list.rebuild(&world, &view(), &mut meshes, None, None);
-    let said: usize = list.warned.skins.missing.values().map(|s| s.len()).sum();
+    let said: usize = list
+        .own
+        .warned
+        .skins
+        .missing
+        .values()
+        .map(|s| s.len())
+        .sum();
     assert_eq!(said, 1, "said once");
     assert_eq!(list.draws.len(), 1);
 
