@@ -62,20 +62,8 @@ impl SkinJoints {
         let last = self.rebuild;
         self.found.retain(|_, found| found.seen == last);
         self.rebuild = last.wrapping_add(1);
-        if !self.same_hierarchy(world) {
+        if self.sync(world) {
             self.found.clear();
-            self.links.clear();
-            let names = world.components::<Name>();
-            self.links
-                .extend(world.query::<Parent>().map(|(child, link)| {
-                    Link {
-                        child,
-                        parent: live_parent(world, link),
-                        name: names
-                            .and_then(|names| names.get(child))
-                            .map(|name| name.as_str().to_owned()),
-                    }
-                }));
         }
     }
 
@@ -114,26 +102,48 @@ impl SkinJoints {
         &found.entities
     }
 
-    /// Whether `world`'s links and names are the ones kept, in the same
+    /// Brings the kept links and names to `world`'s, in place — a name's
+    /// storage reused, so a hierarchy that changes every frame allocates
+    /// nothing once it has grown — and whether any differed. In the same
     /// order: a storage reordered with nothing changed reads as changed,
-    /// which only finds the joints again.
-    fn same_hierarchy(&self, world: &World) -> bool {
+    /// which only finds the joints again. Unchanged, it costs a pass over
+    /// the parented entities: a liveness check, a name looked up and
+    /// compared each.
+    fn sync(&mut self, world: &World) -> bool {
         let Some(parents) = world.components::<Parent>() else {
-            return self.links.is_empty();
+            let changed = !self.links.is_empty();
+            self.links.clear();
+            return changed;
         };
-        if parents.len() != self.links.len() {
-            return false;
-        }
         let names = world.components::<Name>();
-        parents
-            .iter()
-            .zip(&self.links)
-            .all(|((child, link), kept)| {
-                kept.child == child
-                    && kept.parent == live_parent(world, link)
-                    && kept.name.as_deref()
-                        == names.and_then(|names| names.get(child)).map(Name::as_str)
-            })
+        let mut changed = self.links.len() != parents.len();
+        self.links.truncate(parents.len());
+        for (i, (child, link)) in parents.iter().enumerate() {
+            let parent = live_parent(world, link);
+            let name = names.and_then(|names| names.get(child)).map(Name::as_str);
+            let Some(kept) = self.links.get_mut(i) else {
+                self.links.push(Link {
+                    child,
+                    parent,
+                    name: name.map(str::to_owned),
+                });
+                continue;
+            };
+            if kept.child == child && kept.parent == parent && kept.name.as_deref() == name {
+                continue;
+            }
+            changed = true;
+            kept.child = child;
+            kept.parent = parent;
+            match (&mut kept.name, name) {
+                (Some(kept), Some(name)) => {
+                    kept.clear();
+                    kept.push_str(name);
+                }
+                (kept, name) => *kept = name.map(str::to_owned),
+            }
+        }
+        changed
     }
 }
 
