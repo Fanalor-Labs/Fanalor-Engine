@@ -148,7 +148,7 @@ pub struct Tick<'a> {
     /// The window: fullscreen, its size, vsync and the monitors' modes,
     /// read as the loop last saw them and changed from the next frame on.
     pub window: &'a mut crate::window::GameWindow,
-    // Reached through `Tick::quit`: asked, never taken back.
+    /// Reached through [`Tick::quit`]: asked, never taken back.
     pub(super) quit: &'a mut super::quit::QuitRequest,
     /// The actions as the game ships them, which a save keeps the
     /// difference from.

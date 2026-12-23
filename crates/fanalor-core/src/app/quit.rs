@@ -17,13 +17,40 @@ use super::App;
 #[derive(Debug, Default)]
 pub(super) struct QuitRequest {
     asked: bool,
+    /// Who answers it: what the log says when it is asked.
+    answers: Answerer,
+}
+
+/// Who carries out a game's quit.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Answerer {
+    /// The window's loop, after the frame.
+    #[default]
+    Loop,
+    /// A UI ([`App::with_ui`]), through `UiFrame::take_game_quit`.
+    Ui,
+    /// Whoever steps a headless session.
+    Caller,
 }
 
 impl QuitRequest {
+    /// From now on `answers` carries the request out.
+    pub(super) fn answered_by(&mut self, answers: Answerer) {
+        self.answers = answers;
+    }
+
     /// The game asks; asking again is the same request, said once.
     pub(super) fn ask(&mut self) {
         if !self.asked {
-            log::info!("the game asked to quit; done after this frame");
+            match self.answers {
+                Answerer::Loop => log::info!("the game asked to quit; done after this frame"),
+                Answerer::Ui => log::info!(
+                    "the game asked to quit; held for the UI to answer (the editor stops play)"
+                ),
+                Answerer::Caller => {
+                    log::info!("the game asked to quit; its steps go on until their caller stops")
+                }
+            }
         }
         self.asked = true;
     }
@@ -56,7 +83,11 @@ impl Tick<'_> {
     ///   canvas showing the last frame — a page cannot close its own tab. A
     ///   game hides its Quit there (`cfg!(target_arch = "wasm32")`).
     /// - **The editor**: Play stops, as its Stop button does; the editor
-    ///   stays.
+    ///   stays. Any other host with a UI ([`App::with_ui`]) answers it the
+    ///   same way, through
+    ///   [`UiFrame::take_game_quit`](crate::UiFrame::take_game_quit), or
+    ///   not at all: the loop does not end for it, and a UI that never
+    ///   takes it leaves it unanswered.
     /// - **Headless** ([`Headless`](crate::Headless)): the session keeps
     ///   stepping while its caller steps it;
     ///   [`quit_requested`](crate::Headless::quit_requested) says the game

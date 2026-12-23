@@ -65,6 +65,7 @@ impl Headless {
         app.clips = Some(clips);
         let window = window::PretendWindow::new(PRETEND_SIZE);
         app.game_window.refresh(&window);
+        app.quit.answered_by(super::quit::Answerer::Caller);
         Self {
             app,
             window,
