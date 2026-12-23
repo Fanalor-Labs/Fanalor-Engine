@@ -228,8 +228,9 @@ fn from_disk_at_most(path: &Path, _max: usize) -> io::Result<Result<Vec<u8>, u64
 fn files_on_disk(dir: &Path) -> io::Result<Vec<String>> {
     let mut names = Vec::new();
     for entry in std::fs::read_dir(dir)? {
+        // Through a link, as `read` reads one; a broken link is no file.
         let entry = entry?;
-        if entry.file_type()?.is_file() {
+        if entry.path().is_file() {
             names.push(entry.file_name().to_string_lossy().into_owned());
         }
     }
