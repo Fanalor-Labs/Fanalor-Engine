@@ -141,6 +141,17 @@ fn session_loading(root: &Path, first: &str, next: &str) -> Session {
 type Session = (Headless, Headless, Rc<Cell<bool>>, Rc<Cell<bool>>);
 
 fn session_by(root: &Path, first: &str, next: &str, over_frames: bool) -> Session {
+    session_with(root, first, next, over_frames, ReplicationConfig::default())
+}
+
+/// [`session_by`], both ends replicating with `config`.
+fn session_with(
+    root: &Path,
+    first: &str,
+    next: &str,
+    over_frames: bool,
+    config: ReplicationConfig,
+) -> Session {
     let network = MemoryNetwork::new();
     let transport = network.endpoint();
     let address = transport.address();
@@ -148,7 +159,7 @@ fn session_by(root: &Path, first: &str, next: &str, over_frames: bool) -> Sessio
         let next = scene(next);
         let mut app = App::default()
             .with_asset_root(root)
-            .with_replication(ReplicationConfig::default())
+            .with_replication(config.clone())
             .with_update(move |tick| {
                 if go.replace(false) {
                     if over_frames {
@@ -512,6 +523,12 @@ fn house_path() -> AssetPath {
 /// saved as its root alone, or whole — its roof under the id the sync
 /// derives — when `whole`.
 fn write_village(root: &Path, id: SceneId, ids: House, whole: bool) {
+    write_village_with(root, id, ids, whole, None);
+}
+
+/// [`write_village`], and the flag saved in the level under `flag`'s id —
+/// a fresh one, as an instance placed in the editor gives its parts.
+fn write_village_with(root: &Path, id: SceneId, ids: House, whole: bool, flag: Option<SceneId>) {
     let mut level = World::new();
     let copy = level.spawn();
     level.insert(copy, id);
@@ -527,6 +544,16 @@ fn write_village(root: &Path, id: SceneId, ids: House, whole: bool) {
         level.insert(roof, Transform2D::default());
         level.insert(roof, PrefabPart::new(ids.roof));
         fanalor_scene::hierarchy::set_parent(&mut level, roof, copy).expect("parents");
+    }
+    if let Some(flag_id) = flag {
+        let pole = level.spawn();
+        level.insert(pole, flag_id);
+        level.insert(pole, Name::new("Flag"));
+        level.insert(pole, Transform2D::default());
+        level.insert(pole, Replicated::default());
+        level.insert(pole, Sprite2D::default().with_sort_order(3));
+        level.insert(pole, PrefabPart::new(ids.flag));
+        fanalor_scene::hierarchy::set_parent(&mut level, pole, copy).expect("parents");
     }
     save(root, "village", &level);
 }
@@ -612,10 +639,33 @@ fn a_client_s_level_instance_saved_as_its_root_arrives_whole() {
     }
 }
 
+/// The client's flags: whatever stands for the house prefab's flag — a
+/// part of that record, one named so, or a replicated entity that is not
+/// the house (the server's spawn of the flag, which brings no name).
+fn flags(world: &World, ids: House) -> Vec<Entity> {
+    let mut found: Vec<Entity> = world
+        .query::<PrefabPart>()
+        .filter(|(_, part)| part.record == ids.flag)
+        .map(|(entity, _)| entity)
+        .chain(all_named(world, "Flag"))
+        .chain(
+            world
+                .query::<Replicated>()
+                .map(|(entity, _)| entity)
+                .filter(|&entity| world.get::<PrefabInstance>(entity).is_none()),
+        )
+        .collect();
+    found.sort_unstable();
+    found.dedup();
+    found
+}
+
 #[test]
-fn a_client_s_level_instance_s_replicated_part_is_the_server_s_and_dressed() {
+fn a_client_s_level_instance_s_replicated_part_is_the_server_s_alone() {
     // The flag is the server's entity, sent on its own and named no
-    // prefab: the client's synced copy is the one kept, bound to it.
+    // prefab: the part the client's sync adds goes, and the server's spawn
+    // is the flag — its replicated components alone, as a prefab spawned
+    // by path has them.
     let root = scratch_root();
     let ids = house_ids();
     let has = HouseHas {
@@ -629,39 +679,95 @@ fn a_client_s_level_instance_s_replicated_part_is_the_server_s_and_dressed() {
         let (mut server, mut client) = village_session(&root, over_frames, 2);
         assert_eq!(replicated(&client).len(), 2, "the house and its flag");
         let flag_id = SceneId::derived(village, ids.flag);
-        let world = client.world();
-        let flags: Vec<Entity> = world
-            .query::<SceneId>()
-            .filter(|(_, id)| **id == flag_id)
-            .map(|(entity, _)| entity)
-            .collect();
-        assert_eq!(flags.len(), 1, "one flag, under the server's id");
-        let flag = flags[0];
-        assert!(world.get::<Replicated>(flag).is_some());
-        assert_eq!(world.get::<Name>(flag).map(Name::as_str), Some("Flag"));
-        assert_eq!(world.get::<Sprite2D>(flag).map(|s| s.sort_order), Some(3));
-        assert_eq!(
-            world.get::<PrefabPart>(flag).map(|p| p.record),
-            Some(ids.flag)
-        );
-        assert_under_house(&client, "Flag", village);
-        assert_under_house(&client, "Roof", village);
+        let found = flags(client.world(), ids);
+        assert_eq!(found.len(), 1, "one flag, no second copy");
+        assert_eq!(client.world().get::<SceneId>(found[0]), Some(&flag_id));
         assert_eq!(ids_named(server.world(), "Flag"), vec![flag_id]);
-        // And it is the one the server moves.
+        // The one the server moves.
         let theirs = all_named(server.world(), "Flag")[0];
         if let Some(t) = server.world_mut().get_mut::<Transform2D>(theirs) {
             t.translation = Vec2::new(5.0, 6.0);
         }
         step(&mut server, &mut client, 60);
-        let flag = all_named(client.world(), "Flag")[0];
         assert_eq!(
             client
                 .world()
-                .get::<Transform2D>(flag)
+                .get::<Transform2D>(found[0])
                 .map(|t| t.translation),
             Some(Vec2::new(5.0, 6.0)),
             "the server's flag"
         );
+    }
+}
+
+#[test]
+fn a_flag_the_server_took_does_not_come_back_on_a_client() {
+    // The server goes to the village first and takes the flag; then the
+    // client goes. Its sync of the house adds a flag the server will never
+    // send.
+    let root = scratch_root();
+    let ids = house_ids();
+    let has = HouseHas {
+        flag: true,
+        ..HouseHas::default()
+    };
+    write_house(&root, ids, has);
+    let village = SceneId::new();
+    write_village(&root, village, ids, false);
+    write_level(&root, "a", None);
+    for over_frames in [false, true] {
+        let (mut server, mut client, go_server, go_client) =
+            session_by(&root, "a", "village", over_frames);
+        go_server.set(true);
+        for _ in 0..600 {
+            if !all_named(server.world(), "Flag").is_empty() {
+                break;
+            }
+            step(&mut server, &mut client, 1);
+        }
+        let theirs = all_named(server.world(), "Flag");
+        assert_eq!(theirs.len(), 1, "the server's flag");
+        server.world_mut().despawn(theirs[0]);
+        step(&mut server, &mut client, 10);
+        go_client.set(true);
+        step_until(&mut server, &mut client, |c| village_in(c, 1));
+        step(&mut server, &mut client, 60);
+
+        assert_eq!(replicated(&client).len(), 1, "the house alone");
+        assert!(flags(client.world(), ids).is_empty(), "no flag");
+        assert_under_house(&client, "Roof", village);
+    }
+}
+
+#[test]
+fn a_level_s_flag_sent_in_a_later_snapshot_is_not_doubled() {
+    // Saved whole, the flag under the level's own id; one entity a
+    // snapshot, so the house comes back before the flag does.
+    let root = scratch_root();
+    let ids = house_ids();
+    let has = HouseHas {
+        flag: true,
+        ..HouseHas::default()
+    };
+    write_house(&root, ids, has);
+    let village = SceneId::new();
+    let flag_id = SceneId::new();
+    write_village_with(&root, village, ids, true, Some(flag_id));
+    write_level(&root, "a", None);
+    for over_frames in [false, true] {
+        let config = ReplicationConfig::default().with_bytes_per_snapshot(1);
+        let (mut server, mut client, go_server, go_client) =
+            session_with(&root, "a", "village", over_frames, config);
+        go_server.set(true);
+        go_client.set(true);
+        step_until(&mut server, &mut client, |c| village_in(c, 2));
+        step(&mut server, &mut client, 60);
+
+        let found = flags(client.world(), ids);
+        assert_eq!(found.len(), 1, "one flag");
+        assert_eq!(client.world().get::<SceneId>(found[0]), Some(&flag_id));
+        assert_under_house(&client, "Flag", village);
+        assert_eq!(replicated(&client).len(), 2, "the house and its flag");
     }
 }
 
@@ -687,6 +793,47 @@ fn a_part_its_prefab_made_replicated_since_stays_in_a_client_s_instance() {
         ids_named(client.world(), "Roof"),
         ids_named(server.world(), "Roof")
     );
+}
+
+#[test]
+fn a_part_made_replicated_since_that_the_server_took_does_not_come_back() {
+    // As above, but the server takes the roof before the client arrives:
+    // the client's roof, replicated now, waits for a spawn that never
+    // comes, set aside rather than standing in the world.
+    let root = scratch_root();
+    let ids = house_ids();
+    write_house(&root, ids, HouseHas::default());
+    let village = SceneId::new();
+    write_village(&root, village, ids, true);
+    let has = HouseHas {
+        roof_replicated: true,
+        ..HouseHas::default()
+    };
+    write_house(&root, ids, has);
+    write_level(&root, "a", None);
+    for over_frames in [false, true] {
+        let (mut server, mut client, go_server, go_client) =
+            session_by(&root, "a", "village", over_frames);
+        go_server.set(true);
+        for _ in 0..600 {
+            if !all_named(server.world(), "Roof").is_empty() {
+                break;
+            }
+            step(&mut server, &mut client, 1);
+        }
+        let theirs = all_named(server.world(), "Roof");
+        assert_eq!(theirs.len(), 1, "the server's roof");
+        server.world_mut().despawn(theirs[0]);
+        step(&mut server, &mut client, 10);
+        go_client.set(true);
+        step_until(&mut server, &mut client, |c| {
+            all_named(c.world(), "House").len() == 1
+        });
+        step(&mut server, &mut client, 60);
+
+        assert_eq!(replicated(&client).len(), 1, "the house alone");
+        assert!(all_named(client.world(), "Roof").is_empty(), "no roof");
+    }
 }
 
 #[test]

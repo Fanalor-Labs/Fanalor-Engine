@@ -158,6 +158,27 @@ impl Stash {
         }
     }
 
+    /// [`keep`](Self::keep), as a level's own: `entity` set aside the way a
+    /// scene load sets a level's replicated record aside
+    /// ([`keep_records`](Self::keep_records)), until the server's spawn of
+    /// it or the level going.
+    pub(crate) fn keep_for_level(
+        &mut self,
+        world: &mut World,
+        registry: &ComponentRegistry,
+        replicated: &[&str],
+        entity: Entity,
+        ids: &KeepIds<'_>,
+    ) {
+        let id = world.get::<SceneId>(entity).copied();
+        self.keep(world, registry, replicated, entity, ids);
+        if let Some(id) = id {
+            if self.kept.get(&id).is_some_and(|(net, _)| net.is_none()) {
+                self.level.insert(id);
+            }
+        }
+    }
+
     /// Whether what is kept under `id` is a level's, set aside by a scene
     /// load ([`keep_records`](Self::keep_records)) rather than by interest.
     pub(crate) fn is_level(&self, id: SceneId) -> bool {

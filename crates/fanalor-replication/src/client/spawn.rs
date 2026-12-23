@@ -75,6 +75,13 @@ pub(crate) fn create(
             sources.from_level.extend_from_slice(&entities);
         }
         let entity = entities[0];
+        // Everything that came back, not its top alone: a part under it the
+        // server sends on its own later in this snapshot is found by its id.
+        for &back in &entities {
+            if let Some(&id) = world.get::<SceneId>(back) {
+                index.insert(id, back);
+            }
+        }
         made.extend(entities);
         if world.get::<Replicated>(entity).is_none() {
             world.insert(entity, Replicated::default());

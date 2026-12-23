@@ -13,6 +13,15 @@
 //! changed since it was spawned. Every part the sync adds is under
 //! `SceneId::derived` from its instance's id and its record, as the
 //! server's sync gave it, so both ends agree.
+//!
+//! A replicated part the sync adds is despawned at once, as a prefab
+//! spawned by path leaves one (`spawn::from_prefab`): the server's spawn
+//! of it is the part, with its replicated components alone. Kept, it would
+//! wait for a spawn that may never come — the server took it — or stand
+//! beside the level's own copy of it, sent in a later snapshot. Dressing a
+//! client's replicated parts (name, sprite, place under the instance)
+//! needs the server to send its hierarchy, or a safe rule for adopting
+//! one: not yet.
 
 use std::collections::{HashMap, HashSet};
 
@@ -20,17 +29,18 @@ use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::{self, ChildIndex};
 use fanalor_scene::{prefab, ComponentRegistry, PrefabInstance, Prefabs, Replicated};
 
+use super::stash::{KeepIds, Stash};
 use super::{Bound, Schema};
 use crate::wire::NetId;
 
-mod adopt;
-
-/// What a client knows of the entities the server sends: what a synced
-/// part is bound to, and the values it is given back.
+/// What a client knows of the entities the server sends — the values a
+/// synced one is given back — and where a level's part waiting for the
+/// server is set aside.
 pub(super) struct Bindings<'a> {
     pub(super) schema: &'a Schema,
-    pub(super) bound: &'a mut HashMap<NetId, Bound>,
-    pub(super) by_entity: &'a mut HashMap<Entity, NetId>,
+    pub(super) bound: &'a HashMap<NetId, Bound>,
+    pub(super) by_entity: &'a HashMap<Entity, NetId>,
+    pub(super) stash: &'a mut Stash,
 }
 
 /// Syncs the prefab instances among `restored` — what this snapshot
@@ -40,13 +50,16 @@ pub(super) struct Bindings<'a> {
 ///
 /// Called once the snapshot's parents are resolved. Only the instances
 /// that came back are synced, the outermost of them (an inner one is
-/// synced with its own file by its outer one's sync). A replicated part
-/// the sync spawned, or made replicated, is the server's own entity: kept
-/// under the id the server holds it by, for the server's spawn to adopt,
-/// or — the server's bare copy already here — given that copy's binding
-/// in its place (`adopt.rs`). A replicated component the sync put back as the
-/// file has it is the server's again: its last value, or gone when the
-/// server's entity has none.
+/// synced with its own file by its outer one's sync; one nested in
+/// another's file, by the instance whose file holds it). A replicated part
+/// the sync spawned is despawned: the server sends its own. One the level
+/// brought, which the prefab has made replicated since, is the level's: it
+/// stays where the server's spawn of it has already found it by its id
+/// (`spawn::create`), and is otherwise set aside as the level's other
+/// replicated entities are — dressed when the server sends it, never seen
+/// if the server took it. A replicated component the sync put back as the file has it is
+/// the server's again: its last value, or gone when the server's entity
+/// has none.
 pub(super) fn sync_level_instances(
     world: &mut World,
     registry: &ComponentRegistry,
@@ -80,29 +93,34 @@ pub(super) fn sync_level_instances(
             touched.extend(report.touched);
         }
     }
-    // Replicated now and bound to nothing: a part the sync spawned, or one
-    // the level brought that the prefab has made replicated since.
-    let mut unbound = Vec::new();
-    let mut seen = HashSet::new();
     for &entity in &touched {
-        if world.is_alive(entity)
-            && world.get::<Replicated>(entity).is_some()
-            && !bindings.by_entity.contains_key(&entity)
-            && seen.insert(entity)
+        if !world.is_alive(entity)
+            || world.get::<Replicated>(entity).is_none()
+            || bindings.by_entity.contains_key(&entity)
         {
-            unbound.push((entity, !before.contains(&entity)));
+            continue;
+        }
+        if before.contains(&entity) {
+            // The level's, replicated since: the server's to send.
+            let by_entity = bindings.by_entity;
+            let ids = KeepIds {
+                net_id: &|e| by_entity.get(&e).copied(),
+                stays: &|e| by_entity.contains_key(&e),
+            };
+            bindings.stash.keep_for_level(
+                world,
+                registry,
+                &bindings.schema.replicated,
+                entity,
+                &ids,
+            );
+        } else {
+            // What the sync spawned that the server sends on its own.
+            hierarchy::despawn_recursive(world, entity);
         }
     }
-    adopt::bind_replicated_parts(
-        world,
-        registry,
-        &unbound,
-        &touched,
-        bindings.bound,
-        bindings.by_entity,
-    );
     let restored: HashSet<Entity> = restored.iter().copied().collect();
-    seen.clear();
+    let mut seen = HashSet::new();
     for entity in touched {
         if !world.is_alive(entity) || !seen.insert(entity) {
             continue;
@@ -120,27 +138,50 @@ pub(super) fn sync_level_instances(
     }
 }
 
-/// The prefab instance roots among `restored` that no other of them is
-/// above, in the order they came back.
+/// What to sync for the prefab instances among `restored`: each one's
+/// sync root ([`sync_root`]), but those another of them is above, in the
+/// order they came back.
 fn outermost_instances(world: &World, restored: &[Entity]) -> Vec<Entity> {
-    let instances: HashSet<Entity> = restored
-        .iter()
-        .copied()
-        .filter(|&entity| world.is_alive(entity) && world.get::<PrefabInstance>(entity).is_some())
-        .collect();
-    let mut roots = Vec::new();
+    let mut wanted = Vec::new();
     let mut taken = HashSet::new();
     for &entity in restored {
-        if instances.contains(&entity)
-            && hierarchy::ancestors(world, entity)
-                .iter()
-                .all(|above| !instances.contains(above))
-            && taken.insert(entity)
-        {
-            roots.push(entity);
+        if world.is_alive(entity) && world.get::<PrefabInstance>(entity).is_some() {
+            let root = sync_root(world, entity);
+            if taken.insert(root) {
+                wanted.push(root);
+            }
         }
     }
-    roots
+    wanted
+        .iter()
+        .copied()
+        .filter(|&root| {
+            hierarchy::ancestors(world, root)
+                .iter()
+                .all(|above| !taken.contains(above))
+        })
+        .collect()
+}
+
+/// The instance whose sync brings `instance` in step: itself when it is
+/// an instance in its own right ([`PrefabInstance::own`]) or nothing is
+/// above it; otherwise a part of the instance around it, whose file holds
+/// its record — that one's, and so on outwards.
+fn sync_root(world: &World, instance: Entity) -> Entity {
+    let mut at = instance;
+    loop {
+        let own = world.get::<PrefabInstance>(at).is_some_and(|link| link.own);
+        if own {
+            return at;
+        }
+        let above = hierarchy::ancestors(world, at)
+            .into_iter()
+            .find(|&above| world.get::<PrefabInstance>(above).is_some());
+        match above {
+            Some(above) => at = above,
+            None => return at,
+        }
+    }
 }
 
 /// Puts the server's state of each replicated component back on `entity`:

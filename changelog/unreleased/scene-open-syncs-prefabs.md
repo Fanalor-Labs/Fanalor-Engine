@@ -14,6 +14,8 @@
   the prefab since was missing there. It is now synced once the server's
   spawn brings it back — that instance alone, not other copies of the
   prefab the game has changed — its new parts under the same ids as on
-  the server. A replicated part among them is the server's entity, with
-  its name, sprite and place under the instance, not a second copy
-  (#253).
+  the server (#253). A part of it that is itself replicated is the
+  server's spawn of it and nothing more: it carries only its replicated
+  components on a client, with no name, sprite or place under the
+  instance, as a replicated part of a prefab spawned by path already
+  does.

@@ -243,8 +243,9 @@ impl ReplicationClient {
             &from_level,
             super::level_instances::Bindings {
                 schema,
-                bound: &mut self.bound,
-                by_entity: &mut self.by_entity,
+                bound: &self.bound,
+                by_entity: &self.by_entity,
+                stash: &mut self.stash,
             },
             made,
         );
