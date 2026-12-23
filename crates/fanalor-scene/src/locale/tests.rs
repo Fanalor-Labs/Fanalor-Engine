@@ -163,3 +163,68 @@ fn only_the_starting_language_of_an_untranslated_game_is_no_news() {
     assert!(!locale.set_language("fr"), "no table");
     assert!(locale.chosen);
 }
+
+#[test]
+fn text_or_falls_back_to_the_words_given_without_a_warning() {
+    let root = tables();
+    let mut locale = Locale::open(&root, "es");
+    assert_eq!(locale.text_or("greet", "Hello"), "Hola");
+    assert_eq!(locale.text_or("options.windowed", "Windowed"), "Windowed");
+    assert!(
+        locale.missing.borrow().is_empty(),
+        "an engine key left untranslated is not warned about"
+    );
+    assert!(!locale.set_language("fr"));
+    assert_eq!(locale.text_or("greet", "Hello"), "Hello", "no table at all");
+}
+
+#[test]
+fn the_languages_are_the_tables_each_named_in_its_own_words() {
+    let root = tables();
+    write(
+        &root,
+        "pt-BR",
+        r#""language.name": "Português (Brasil)", "greet": "Olá""#,
+    );
+    std::fs::write(root.join(LOCALE_DIR).join("notes.txt"), "").expect("a stray file");
+    std::fs::write(root.join(LOCALE_DIR).join("bad name.ron"), "").expect("a stray table");
+    let locale = Locale::open(&root, "en");
+    assert_eq!(locale.languages(), ["en", "es", "pt-BR"]);
+    assert_eq!(locale.name_of("pt-BR"), "Português (Brasil)");
+    assert_eq!(
+        locale.name_of("es"),
+        "es",
+        "a table that does not name itself"
+    );
+    assert_eq!(locale.name_of("en"), "en");
+    assert_eq!(locale.name_of("fr"), "fr", "no table");
+    let brazil = Locale::open(&root, "pt-BR");
+    assert_eq!(
+        brazil.name_of("pt-BR"),
+        "Português (Brasil)",
+        "the current one"
+    );
+
+    let bare = scratch_root();
+    assert!(
+        Locale::open(&bare, "en").languages().is_empty(),
+        "no locale folder"
+    );
+    assert!(Locale::default().languages().is_empty(), "no asset root");
+}
+
+#[test]
+fn switching_back_to_the_starting_language_is_no_choice() {
+    let root = tables();
+    std::fs::remove_file(root.join(LOCALE_DIR).join("en.ron")).expect("removed");
+    let mut locale = Locale::open(&root, "en");
+    assert_eq!(locale.starting_language(), "en");
+    assert!(locale.set_language("es"));
+    assert!(locale.chosen, "another language is chosen");
+    assert!(!locale.set_language("en"), "still no table");
+    assert!(
+        !locale.chosen,
+        "back to the start: said as the start said it, not as a failure"
+    );
+    assert_eq!(locale.starting_language(), "en", "a switch keeps it");
+}

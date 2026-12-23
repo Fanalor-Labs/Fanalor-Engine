@@ -1,6 +1,8 @@
 //! The language a game is in, and its strings: one table per language,
 //! `locale/<language>.ron`, keys to strings.
 
+mod fill;
+mod languages;
 mod table;
 
 use std::cell::RefCell;
@@ -10,6 +12,8 @@ use std::path::PathBuf;
 use fanalor_assets::{AssetPath, Fonts};
 use fanalor_ecs::World;
 
+pub use fill::fill;
+pub use languages::LANGUAGE_NAME_KEY;
 pub use table::{StringTable, TableError};
 
 use crate::Text;
@@ -37,9 +41,15 @@ pub struct Locale {
     fonts: Vec<AssetPath>,
     /// Keys already warned about in this language.
     missing: RefCell<HashSet<String>>,
+    /// Keys [`text_or`](Self::text_or) already fell back for in this
+    /// language: said once, at debug.
+    defaulted: RefCell<HashSet<String>>,
     /// Whether the game chose the language ([`Self::set_language`]) rather
     /// than starting in it: a chosen language with no table is a failure.
     chosen: bool,
+    /// The language the locale was opened in: switching back to it is no
+    /// more a failure than starting in it was.
+    starting: String,
 }
 
 impl Locale {
@@ -47,6 +57,7 @@ impl Locale {
     pub fn open(root: impl Into<PathBuf>, language: &str) -> Self {
         let mut locale = Self {
             root: Some(root.into()),
+            starting: language.to_owned(),
             ..Self::default()
         };
         locale.switch(language, false);
@@ -58,11 +69,21 @@ impl Locale {
         &self.language
     }
 
+    /// The language the game started in, as [`open`](Self::open) was given
+    /// it: what a list of languages offers even with no table of its own
+    /// (a game written in English, translated into Spanish).
+    pub fn starting_language(&self) -> &str {
+        &self.starting
+    }
+
     /// Switches to `language` and reads its table. A language with no table
     /// is still switched to — its texts show their keys — and said so;
-    /// `false` then, or for a name no file can have.
+    /// `false` then, or for a name no file can have. Back to the
+    /// [starting language](Self::starting_language), a missing table is
+    /// said as it was at the start.
     pub fn set_language(&mut self, language: &str) -> bool {
-        self.switch(language, true)
+        let chosen = language != self.starting;
+        self.switch(language, chosen)
     }
 
     fn switch(&mut self, language: &str, chosen: bool) -> bool {
@@ -71,6 +92,7 @@ impl Locale {
         self.strings.clear();
         self.fonts.clear();
         self.missing.borrow_mut().clear();
+        self.defaulted.borrow_mut().clear();
         self.read()
     }
 
@@ -81,6 +103,7 @@ impl Locale {
             return false;
         }
         self.missing.borrow_mut().clear();
+        self.defaulted.borrow_mut().clear();
         self.read();
         true
     }
@@ -152,10 +175,30 @@ impl Locale {
         if let Some(string) = self.strings.get(key) {
             return string;
         }
-        if self.missing.borrow_mut().insert(key.to_owned()) {
+        if first_miss(&self.missing, key) {
             log::warn!("no {:?} string for the key {key:?}", self.language);
         }
         key
+    }
+
+    /// The current language's string for `key`, or `fallback` when the
+    /// table lacks it — for a text that has words of its own to show
+    /// untranslated, as the engine's do (the options screen's, in
+    /// English). Unlike [`text`](Self::text) a missing key is no warning:
+    /// a game need not translate the engine's every word, and one that
+    /// does not is in English rather than wrong. Said once per key and
+    /// language at debug, for a translator looking for what is left.
+    pub fn text_or<'a>(&'a self, key: &str, fallback: &'a str) -> &'a str {
+        if let Some(string) = self.strings.get(key) {
+            return string;
+        }
+        if first_miss(&self.defaulted, key) {
+            log::debug!(
+                "no {:?} string for the key {key:?}; it shows {fallback:?}",
+                self.language
+            );
+        }
+        fallback
     }
 
     /// The fonts the current language's table names, tried after a text's
@@ -194,6 +237,14 @@ impl Locale {
             }
         }
     }
+}
+
+/// Whether `key` is missing for the first time in `said`, noted if so —
+/// without a new string for a key already noted: a text whose key is
+/// missing asks every frame.
+fn first_miss(said: &RefCell<HashSet<String>>, key: &str) -> bool {
+    let mut said = said.borrow_mut();
+    !said.contains(key) && said.insert(key.to_owned())
 }
 
 /// Whether a language with no table is a failure, warned about, rather

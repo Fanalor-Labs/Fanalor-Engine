@@ -6,7 +6,8 @@ use fanalor_scene::{PrefabInstance, PrefabPart, Text, Transform2D};
 
 use super::super::settings::Settings;
 use super::{
-    display, labels, rows, BindingRow, OptionsConfig, OptionsError, OptionsScreen, VolumeRow,
+    display, labels, language, rows, words, BindingRow, OptionsConfig, OptionsError, OptionsScreen,
+    VolumeRow,
 };
 use crate::app::Tick;
 use crate::prefab_parts::Parts;
@@ -41,6 +42,11 @@ impl OptionsScreen {
                 Ok(Some(kept)) => {
                     settings.windowed_size = kept.windowed_size;
                     settings.ui_scale = kept.ui_scale;
+                    // Kept as the player chose it, whatever the game
+                    // speaks now (a table gone since, the game's own
+                    // switch): the screen records a language only when
+                    // the player picks one.
+                    settings.language = kept.language;
                 }
                 Ok(None) => settings.ui_scale = Settings::kept_ui_scale(tick.saves),
                 Err(e) => {
@@ -104,10 +110,24 @@ impl OptionsScreen {
             _ => Vec::new(),
         };
 
-        let screen = Self {
+        let (language, languages) = language::row(tick, &parts);
+        let rows: Vec<(fanalor_ecs::Entity, &'static str)> = volumes
+            .iter()
+            .map(|v: &VolumeRow| (v.row.control, words::VOLUME_TIP))
+            .chain(
+                bindings
+                    .iter()
+                    .map(|b: &BindingRow| (b.row.control, words::BINDING_TIP)),
+            )
+            .chain(language.map(|row| (row, words::LANGUAGE_TIP)))
+            .collect();
+        let words = words::gather(tick.world, &parts, &rows);
+
+        let mut screen = Self {
             root,
             display_mode: parts.get("Display mode"),
             resolution: parts.get("Resolution"),
+            language,
             vsync: parts.get("VSync"),
             vsync_label: parts.get("VSync label"),
             hud_size: parts.get("HUD size"),
@@ -118,11 +138,15 @@ impl OptionsScreen {
             bindings,
             resolutions,
             modes,
+            languages,
+            dropdowns_in: String::new(),
+            words,
             settings,
             hud_size_dragged: None,
             waiting: None,
         };
         screen.fill_dropdowns(tick);
+        words::show(tick.world, tick.locale, &screen.words);
         screen.show_everything(tick);
         tick.ui.focus(screen.display_mode.or(screen.back));
         Ok(screen)

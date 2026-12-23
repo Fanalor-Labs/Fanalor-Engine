@@ -1,4 +1,10 @@
-//! What each row of the options screen says.
+//! What each row of the options screen says, in the current language: each
+//! of the engine's words looked up in the game's table by a key of the
+//! engine's (`options.windowed`), its English when the table lacks it —
+//! the list is in docs/guide/05-ui.md and decision d161.
+
+use fanalor_scene::locale::fill;
+use fanalor_scene::Locale;
 
 use crate::input::{ActionMap, BindingKind};
 use crate::window::Fullscreen;
@@ -13,48 +19,102 @@ pub(super) fn humanize(name: &str) -> String {
     }
 }
 
+/// The table's string for `key` with its places filled, else `english`'s.
+fn say(locale: &Locale, key: &str, english: &str, values: &[(&str, &str)]) -> String {
+    fill(locale.text_or(key, english), values)
+}
+
+/// A bus as its volume row names it: `options.bus.<bus>`, else the bus's
+/// own name as words.
+pub(super) fn bus(locale: &Locale, bus: &str) -> String {
+    let english = humanize(bus);
+    locale
+        .text_or(&format!("options.bus.{bus}"), &english)
+        .to_owned()
+}
+
+/// An action as its row names it: `options.action.<action>`, else
+/// `title` — what the game called it, or its name as words.
+pub(super) fn action(locale: &Locale, action: &str, title: &str) -> String {
+    locale
+        .text_or(&format!("options.action.{action}"), title)
+        .to_owned()
+}
+
 /// A display mode as the dropdown lists it.
-pub(super) fn mode(mode: Fullscreen) -> String {
+pub(super) fn mode(locale: &Locale, mode: Fullscreen) -> String {
     match mode {
-        Fullscreen::Windowed => "Windowed".to_owned(),
-        Fullscreen::Borderless => "Fullscreen".to_owned(),
-        Fullscreen::Exclusive(mode) => format!(
-            "Exclusive {} × {} at {:.0} Hz",
-            mode.width,
-            mode.height,
-            mode.refresh_hz()
+        Fullscreen::Windowed => locale.text_or("options.windowed", "Windowed").to_owned(),
+        Fullscreen::Borderless => locale
+            .text_or("options.fullscreen", "Fullscreen")
+            .to_owned(),
+        Fullscreen::Exclusive(mode) => say(
+            locale,
+            "options.exclusive",
+            "Exclusive {width} × {height} at {hz} Hz",
+            &[
+                ("width", &mode.width.to_string()),
+                ("height", &mode.height.to_string()),
+                ("hz", &format!("{:.0}", mode.refresh_hz())),
+            ],
         ),
     }
 }
 
-/// A window size as the dropdown lists it.
+/// A window size as the dropdown lists it: numbers, in no language.
 pub(super) fn size((width, height): (u32, u32)) -> String {
     format!("{width} × {height}")
 }
 
 /// What the resolution dropdown says where the size is not the game's.
-pub(super) const SIZE_SET_BY_PAGE: &str = "Set by the page";
-
-pub(super) fn vsync(on: bool, can_change: bool) -> String {
-    match (can_change, on) {
-        (false, _) => "VSync: the browser's".to_owned(),
-        (true, true) => "VSync: on".to_owned(),
-        (true, false) => "VSync: off".to_owned(),
-    }
+pub(super) fn size_set_by_page(locale: &Locale) -> String {
+    locale
+        .text_or("options.set_by_page", "Set by the page")
+        .to_owned()
 }
 
-pub(super) fn volume(bus: &str, volume: f32) -> String {
-    format!("{} {:.0}%", humanize(bus), volume.clamp(0.0, 1.0) * 100.0)
+pub(super) fn vsync(locale: &Locale, on: bool, can_change: bool) -> String {
+    let (key, english) = match (can_change, on) {
+        (false, _) => ("options.vsync_browser", "VSync: the browser's"),
+        (true, true) => ("options.vsync_on", "VSync: on"),
+        (true, false) => ("options.vsync_off", "VSync: off"),
+    };
+    locale.text_or(key, english).to_owned()
+}
+
+/// `Music 80%`.
+pub(super) fn volume(locale: &Locale, bus_name: &str, volume: f32) -> String {
+    say(
+        locale,
+        "options.volume",
+        "{bus} {percent}%",
+        &[
+            ("bus", &bus(locale, bus_name)),
+            ("percent", &percent(volume.clamp(0.0, 1.0))),
+        ],
+    )
 }
 
 /// `HUD size 125%`.
-pub(super) fn hud_size(scale: f32) -> String {
-    format!("HUD size {:.0}%", scale * 100.0)
+pub(super) fn hud_size(locale: &Locale, scale: f32) -> String {
+    say(
+        locale,
+        "options.hud_size",
+        "HUD size {percent}%",
+        &[("percent", &percent(scale))],
+    )
+}
+
+/// `0.8` as `80`.
+fn percent(fraction: f32) -> String {
+    format!("{:.0}", fraction * 100.0)
 }
 
 /// `Jump: Space / Pad South`, and the titles of the other listed actions
-/// sharing either of those, for the row to show the clash.
+/// sharing either of those, for the row to show the clash. `listed` is
+/// each listed action and its title, as the row shows it.
 pub(super) fn binding<'a>(
+    locale: &Locale,
     map: &ActionMap,
     action: &str,
     title: &str,
@@ -65,10 +125,10 @@ pub(super) fn binding<'a>(
     let mut shown = Vec::new();
     for kind in [BindingKind::KeyboardMouse, BindingKind::Gamepad] {
         let Some(binding) = map.first_of_kind(action, kind) else {
-            shown.push("—".to_owned());
+            shown.push(locale.text_or("options.unbound", "—").to_owned());
             continue;
         };
-        shown.push(binding.to_string());
+        shown.push(binding.label(locale));
         for other in map.conflicts(action, binding, names.iter().copied()) {
             if let Some((_, other_title)) = listed.iter().find(|(name, _)| *name == other) {
                 if !clashes.contains(other_title) {
@@ -77,15 +137,34 @@ pub(super) fn binding<'a>(
             }
         }
     }
-    let mut text = format!("{title}: {}", shown.join(" / "));
-    if !clashes.is_empty() {
-        text.push_str(&format!("  (also {})", clashes.join(", ")));
+    let or = locale.text_or("options.joiner.or", " / ");
+    let row = say(
+        locale,
+        "options.binding",
+        "{action}: {controls}",
+        &[("action", title), ("controls", &shown.join(or))],
+    );
+    if clashes.is_empty() {
+        return (row, clashes);
     }
+    let list = locale.text_or("options.joiner.list", ", ");
+    let text = say(
+        locale,
+        "options.clash",
+        "{row}  (also {actions})",
+        &[("row", &row), ("actions", &clashes.join(list))],
+    );
     (text, clashes)
 }
 
-pub(super) fn waiting(title: &str) -> String {
-    format!("{title}: press a key… (Esc cancels)")
+/// The row waiting for a control to bind.
+pub(super) fn waiting(locale: &Locale, title: &str) -> String {
+    say(
+        locale,
+        "options.waiting",
+        "{action}: press a key… (Esc cancels)",
+        &[("action", title)],
+    )
 }
 
 #[cfg(test)]
@@ -109,15 +188,16 @@ mod tests {
         map.bind("jump", Binding::Pad(PadButton::South));
         map.bind("left", Binding::Key(KeyCode::KeyA));
         let listed = [("jump", "Jump"), ("left", "Move left")];
-        let (text, clashes) = binding(&map, "jump", "Jump", &listed);
+        let english = Locale::default();
+        let (text, clashes) = binding(&english, &map, "jump", "Jump", &listed);
         assert_eq!(text, "Jump: Space / Pad South");
         assert!(clashes.is_empty());
 
         map.assign("jump", Binding::Key(KeyCode::KeyA));
-        let (text, clashes) = binding(&map, "jump", "Jump", &listed);
+        let (text, clashes) = binding(&english, &map, "jump", "Jump", &listed);
         assert_eq!(text, "Jump: A / Pad South  (also Move left)");
         assert_eq!(clashes, vec!["Move left"]);
-        let (text, _) = binding(&map, "left", "Move left", &listed);
+        let (text, _) = binding(&english, &map, "left", "Move left", &listed);
         assert_eq!(text, "Move left: A / —  (also Jump)");
     }
 }

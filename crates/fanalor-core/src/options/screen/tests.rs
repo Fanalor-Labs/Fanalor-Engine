@@ -27,6 +27,12 @@ struct Harness {
 
 /// A game that opens the screen on its first frame and runs it after.
 fn harness(dir: &Path) -> Harness {
+    harness_with(App::default(), dir)
+}
+
+/// [`harness`], for the game `app` — its asset root, its language — keeping
+/// its options in `dir`.
+fn harness_with(app: App, dir: &Path) -> Harness {
     let screen: Shared = Rc::new(RefCell::new(None));
     let mut opened = false;
     let held = screen.clone();
@@ -35,7 +41,7 @@ fn harness(dir: &Path) -> Harness {
         ("move_left", "Move left"),
         ("move_right", "Move right"),
     ]);
-    let app = App::default().with_save_dir(dir).with_update(move |tick| {
+    let app = app.with_save_dir(dir).with_update(move |tick| {
         let mut slot = held.borrow_mut();
         if !opened {
             opened = true;
@@ -268,3 +274,5 @@ fn a_volume_slider_sets_its_bus() {
 }
 
 mod hud_size;
+mod language;
+mod words;

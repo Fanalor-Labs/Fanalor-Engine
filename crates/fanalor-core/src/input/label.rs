@@ -1,7 +1,10 @@
 //! A binding as a player reads it: `J`, `Up`, `Mouse Left`, `Pad South`,
-//! `Mouse X+` — what a rebinding list and a "press J to jump" prompt show.
+//! `Mouse X+` — what a rebinding list and a "press J to jump" prompt show —
+//! in English, or in the current language by a key of the engine's.
 
 use std::fmt;
+
+use fanalor_scene::Locale;
 
 use super::binding::{Binding, Direction, TouchZone};
 
@@ -32,6 +35,44 @@ impl fmt::Display for Binding {
                 ..
             } => write!(f, "Drag {} {axis:?}{}", Zone(*zone), sign(*direction)),
         }
+    }
+}
+
+impl Binding {
+    /// The key a string table names this control under: `key.` and its
+    /// English name ([`Display`](fmt::Display)) in snake_case — `key.space`,
+    /// `key.j`, `key.up`, `key.shift_left`, `key.mouse_left`,
+    /// `key.pad_south`, `key.pad_left_stick_x-`.
+    pub fn locale_key(&self) -> String {
+        let english = self.to_string();
+        let mut key = String::with_capacity(english.len() + 8);
+        key.push_str("key.");
+        let mut after_lower = false;
+        for c in english.chars() {
+            if c == ' ' {
+                key.push('_');
+                after_lower = false;
+            } else if c.is_uppercase() {
+                if after_lower {
+                    key.push('_');
+                }
+                key.extend(c.to_lowercase());
+                after_lower = false;
+            } else {
+                key.push(c);
+                after_lower = c.is_lowercase() || c.is_ascii_digit();
+            }
+        }
+        key
+    }
+
+    /// This control as a player of `locale`'s language reads it: the
+    /// table's string for its [`locale_key`](Self::locale_key), else its
+    /// English name — what a rebinding row and a "press J to jump" prompt
+    /// show. A table that lacks it is no warning.
+    pub fn label(&self, locale: &Locale) -> String {
+        let english = self.to_string();
+        locale.text_or(&self.locale_key(), &english).to_owned()
     }
 }
 
@@ -108,5 +149,77 @@ mod tests {
             scale: 1.0,
         };
         assert_eq!(label(look), "Drag RightHalf X-");
+    }
+
+    #[test]
+    fn a_control_s_key_is_its_english_name_in_snake_case() {
+        let key = |b: Binding| b.locale_key();
+        assert_eq!(key(Binding::Key(KeyCode::Space)), "key.space");
+        assert_eq!(key(Binding::Key(KeyCode::KeyJ)), "key.j");
+        assert_eq!(key(Binding::Key(KeyCode::Digit1)), "key.1");
+        assert_eq!(key(Binding::Key(KeyCode::ArrowUp)), "key.up");
+        assert_eq!(key(Binding::Key(KeyCode::ShiftLeft)), "key.shift_left");
+        assert_eq!(key(Binding::Key(KeyCode::F11)), "key.f11");
+        assert_eq!(key(Binding::Mouse(MouseButton::Left)), "key.mouse_left");
+        assert_eq!(key(Binding::Pad(PadButton::South)), "key.pad_south");
+        assert_eq!(
+            key(Binding::PadAxis(PadAxis::LeftStickX, Direction::Negative)),
+            "key.pad_left_stick_x-"
+        );
+    }
+
+    /// The keys a translator writes come from winit's names for keys and
+    /// buttons (`KeyCode`'s and `MouseButton`'s `Debug`): an update of winit
+    /// that renamed one would orphan its translations, so the ones a game
+    /// most likely binds are pinned here.
+    #[test]
+    fn the_keys_of_common_controls_are_pinned() {
+        let pinned = [
+            (Binding::Key(KeyCode::Escape), "key.escape"),
+            (Binding::Key(KeyCode::Enter), "key.enter"),
+            (Binding::Key(KeyCode::Tab), "key.tab"),
+            (Binding::Key(KeyCode::Backspace), "key.backspace"),
+            (Binding::Key(KeyCode::ShiftRight), "key.shift_right"),
+            (Binding::Key(KeyCode::ControlLeft), "key.control_left"),
+            (Binding::Key(KeyCode::AltLeft), "key.alt_left"),
+            (Binding::Key(KeyCode::ArrowLeft), "key.left"),
+            (Binding::Key(KeyCode::ArrowDown), "key.down"),
+            (Binding::Key(KeyCode::KeyW), "key.w"),
+            (Binding::Key(KeyCode::Digit0), "key.0"),
+            (Binding::Key(KeyCode::F1), "key.f1"),
+            (Binding::Key(KeyCode::Numpad1), "key.numpad1"),
+            (Binding::Key(KeyCode::NumpadEnter), "key.numpad_enter"),
+            (Binding::Mouse(MouseButton::Right), "key.mouse_right"),
+            (Binding::Mouse(MouseButton::Middle), "key.mouse_middle"),
+            (Binding::Pad(PadButton::Start), "key.pad_start"),
+            (Binding::Pad(PadButton::LeftTrigger), "key.pad_left_trigger"),
+        ];
+        for (binding, expected) in pinned {
+            assert_eq!(binding.locale_key(), expected, "{binding:?}");
+        }
+    }
+
+    #[test]
+    fn a_control_is_named_by_the_table_else_in_english() {
+        let root = fanalor_testkit::scratch_root();
+        let dir = root.join(fanalor_scene::locale::LOCALE_DIR);
+        std::fs::create_dir_all(&dir).expect("the locale folder");
+        std::fs::write(
+            dir.join("es.ron"),
+            r#"(version: 2, strings: {"key.space": "Espacio", "key.mouse_left": "Ratón izquierdo"})"#,
+        )
+        .expect("the table");
+        let spanish = Locale::open(&*root, "es");
+        assert_eq!(Binding::Key(KeyCode::Space).label(&spanish), "Espacio");
+        assert_eq!(
+            Binding::Mouse(MouseButton::Left).label(&spanish),
+            "Ratón izquierdo"
+        );
+        assert_eq!(Binding::Pad(PadButton::South).label(&spanish), "Pad South");
+        assert_eq!(
+            Binding::Key(KeyCode::Space).to_string(),
+            "Space",
+            "Display stays English"
+        );
     }
 }

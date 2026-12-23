@@ -454,6 +454,7 @@ its line here, in order.
 - [A lost device is made again, and every store with it](decisions/d158-a-lost-device-is-made-again.md)
 - [A game scales the UI from its tick, on top of the screen's rule](decisions/d159-a-game-scales-the-ui-from-its-tick-on-top-of.md)
 - [Bench builds align every function to a cache line](decisions/d160-bench-builds-align-every-function-to-a-cache-line.md)
+- [The engine's own words are keys with English behind them, and the language is an option](decisions/d161-the-engine-s-own-words-are-keys-with-english.md)
 - [A game asks to quit, and the loop ends after the frame, as a closed window ends it](decisions/d162-a-game-asks-to-quit-and-the-loop-ends-after.md)
 - [A sound out of earshot gives its voice back, and a full mixer takes the one missed least](decisions/d163-a-sound-out-of-earshot-gives-its-voice-back.md)
 
