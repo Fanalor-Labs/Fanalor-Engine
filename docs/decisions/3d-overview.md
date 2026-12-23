@@ -79,6 +79,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 182 (0.6) | A model's variant; a prefab edited in context ("The editor in 3D", "Models: glTF") | [A model gets a variant, and a prefab is edited in its scene](182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md) |
 | 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
 | 186 (0.6) | Everything in 0.6, played together; the courtyard's mouse look only while the cursor is held ("The sample") | [The 0.6 stages played together](186-the-0-6-stages-played-together.md) |
+| d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -504,6 +505,17 @@ loads); `domain: Surface` is a 3D material.
   pass — main, shadow, ID —, target format, MSAA). A masked material's
   shadow and ID variants run `surface()` for its alpha, so a cut-out leaf
   casts and picks as it is drawn.
+- **A material may move its vertices** (0.6.2, d164, issue #259): beside
+  `surface()` its `.wgsl` may define `fn vertex_offset(in: VertexInput)
+  -> vec3<f32>`, an offset in the world in metres, added after the model
+  (and the skin) places the vertex — in the one `vertex_out` every pass's
+  vertex stage runs, so the colour, the shadow cascades and the ID pass
+  move it alike; a material without it adds an exact 0 and draws the
+  same bytes. Normals are left as they were. Its `vertex_offset_max`
+  uniform grows each instance's world box for the view's and the
+  cascades' culling (Unreal's World Position Offset and its maximum
+  displacement). The material's uniform block, its textures and the
+  sampler are visible to the vertex stage.
 - **A render texture is an image** (stage 157): a surface material may
   name a `.rendertexture.ron` as any of its textures, and shows the
   picture the camera drawing into it made earlier in the frame; a camera
@@ -513,8 +525,9 @@ loads); `domain: Surface` is a 3D material.
   the shadow array, the specular cube and the BRDF table = 12.
 - Rejected: a separate `.material3d.ron` (two asset kinds a user must tell
   apart in the browser, two loaders), a shader graph (as in stage 83), and
-  materials writing the vertex stage (skinning and instancing are the
-  engine's; it can come later as its own stage).
+  materials writing the whole vertex stage (Bevy's `vertex_shader`):
+  skinning, instancing and each pass's projection stay the engine's, and
+  a material moves a vertex only by `vertex_offset()`'s offset (d164).
 
 ## Lights, shadows and the environment
 
