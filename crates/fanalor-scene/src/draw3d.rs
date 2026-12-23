@@ -39,6 +39,9 @@ mod casters;
 mod casters_tests;
 mod cull;
 mod group;
+mod joints;
+#[cfg(test)]
+mod joints_tests;
 mod lights;
 #[cfg(test)]
 mod material_tests;

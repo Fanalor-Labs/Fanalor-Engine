@@ -87,7 +87,12 @@ pub(super) fn gather(
     warned: &mut Warnings,
     palettes: (&mut Vec<JointPalette3D>, &mut Vec<JointPalette3D>),
 ) {
-    let mut posing = Posing::new(world, transforms, palettes, &mut warned.skins);
+    let mut posing = Posing::new(
+        world,
+        transforms,
+        palettes,
+        (&mut warned.skins, &mut warned.joints),
+    );
     for (entity, instance) in world.query::<MeshInstance3D>() {
         let (material, alpha, double_sided, shader) =
             surface_of(entity, instance, materials, &mut warned.materials);
