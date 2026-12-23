@@ -65,6 +65,26 @@ fn without_a_hook_the_margin_is_0_whatever_the_uniform() {
 }
 
 #[test]
+fn without_a_hook_the_uniform_is_any_uniform_of_any_value() {
+    // A material that named the uniform before #259, for its own reasons:
+    // no margin read, nothing refused.
+    let still = "fn surface(in: SurfaceInput) -> Surface {\n    return standard_surface(in);\n}\n// fn vertex_offset is not this material's\n";
+    for uniforms in [
+        r#""vertex_offset_max": Float(-0.5)"#,
+        r#""vertex_offset_max": Vec2((0.5, 0.5))"#,
+    ] {
+        let (_root, materials, handle) = load(still, uniforms);
+        let material = materials.get(handle).expect("loaded");
+        assert_eq!(material.error, None, "{uniforms}");
+        let custom = material
+            .surface()
+            .and_then(|s| s.custom.as_ref())
+            .expect("its own shading");
+        assert_eq!(custom.vertex_offset_max(), 0.0);
+    }
+}
+
+#[test]
 fn a_hook_without_a_margin_is_warned_about_and_drawn() {
     let (_root, materials, handle) = load(&SWAY.replace("material.vertex_offset_max", "0.1"), "");
     let material = materials.get(handle).expect("loaded");

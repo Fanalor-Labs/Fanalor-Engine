@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use fanalor_render::material::{Layout, Uniform, BLOCK_SIZE};
 use fanalor_render::render3d::{
-    compose_surface, CustomShading, SurfaceLighting, SurfaceShader, TextureSpace,
+    compose_surface, defines_vertex_offset, CustomShading, SurfaceLighting, SurfaceShader,
+    TextureSpace,
 };
 use serde::{Deserialize, Serialize};
 
@@ -18,7 +19,8 @@ use crate::path::AssetPath;
 /// culling — the view's and each shadow cascade's — keeps a mesh moved
 /// past its own box (Unreal's "Max World Position Offset Displacement").
 /// The shader reads it as any uniform, `material.vertex_offset_max`, and
-/// may bound its offset by it. A `Float` of 0 or more; left out, 0 (#259).
+/// may bound its offset by it. A `Float` of 0 or more; left out, 0. A
+/// shader without the hook reads none: there it is any uniform (#259).
 pub const VERTEX_OFFSET_MAX: &str = "vertex_offset_max";
 
 /// One of a custom surface's textures in the file, by how its bytes are
@@ -94,7 +96,11 @@ pub struct CustomSurfaceSource {
 impl CustomSurfaceSource {
     /// How far, in metres, its `vertex_offset()` may move a vertex: its
     /// [`VERTEX_OFFSET_MAX`] uniform, when its shader has the hook; 0
-    /// when it has none, or names no margin.
+    /// when it has none, or names no margin. An infinite one is returned
+    /// as is and grows no box ([`Aabb3::grown`]): no growth, not "never
+    /// cull".
+    ///
+    /// [`Aabb3::grown`]: fanalor_render::render3d::Aabb3::grown
     pub fn vertex_offset_max(&self) -> f32 {
         match self.uniforms.get(VERTEX_OFFSET_MAX) {
             Some(Uniform::Float(margin)) if self.shader.moves_vertices() => margin.max(0.0),
@@ -165,14 +171,18 @@ pub fn build_custom(
 }
 
 /// The composed source and the uniforms' layout, not yet checked: `Err`
-/// too for a [`VERTEX_OFFSET_MAX`] that is no `Float` of 0 or more.
+/// too for a [`VERTEX_OFFSET_MAX`] that is no `Float` of 0 or more when
+/// `fragment` has a `vertex_offset()` — without one it is any uniform.
 pub fn compose_custom(
     fragment: &str,
     uniforms: &BTreeMap<String, Uniform>,
     textures: &BTreeMap<String, CustomTextureFile>,
     lighting: SurfaceLighting,
 ) -> Result<(String, Layout), String> {
-    match uniforms.get(VERTEX_OFFSET_MAX) {
+    let margin = uniforms
+        .get(VERTEX_OFFSET_MAX)
+        .filter(|_| defines_vertex_offset(fragment));
+    match margin {
         None => {}
         Some(Uniform::Float(margin)) if *margin >= 0.0 => {}
         Some(other) => {
