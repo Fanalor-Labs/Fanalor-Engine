@@ -164,19 +164,6 @@
             },
         ),
         (
-            id: "01a2b000-0000-7000-8000-000000000021",
-            components: {
-                "Name": "Language",
-                "Parent": "01a2b000-0000-7000-8000-00000000000b",
-                "Sprite2D": (color:(1.0,1.0,1.0,1.0),sort_order:100,texture:None,atlas:None,frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
-                "Text": (content:"",font:None,size:18.0,pixels_per_em:48,color:(1.0,1.0,1.0,1.0),align:Center,sort_order:100),
-                "UiButton": (normal:(0.2,0.22,0.28,1.0),hovered:(0.3,0.34,0.44,1.0),pressed:(0.14,0.15,0.2,1.0),disabled_color:(0.2,0.2,0.2,0.5),disabled:false),
-                "UiDropdown": (options:["English"],selected:0,max_visible:8,list_color:(0.1,0.11,0.15,0.98),highlight_color:(0.25,0.45,0.9,1.0)),
-                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(0.0,0.0),offset_max:(0.0,34.0),slot:4),
-                "UiTooltip": (text:"The language the game speaks",delay:0.5,max_width:260.0,size:14.0,background:(0.02,0.02,0.04,0.94),color:(1.0,1.0,1.0,1.0)),
-            },
-        ),
-        (
             id: "01a2b000-0000-7000-8000-000000000010",
             components: {
                 "Name": "Audio",
@@ -343,6 +330,19 @@
                 "Parent": "01a2b000-0000-7000-8000-00000000001e",
                 "Text": (content:"HUD size 100%",font:None,size:18.0,pixels_per_em:48,color:(1.0,1.0,1.0,1.0),align:Center,sort_order:100),
                 "UiRect": (anchor_min:(0.0,0.0),anchor_max:(1.0,1.0),offset_min:(4.0,4.0),offset_max:(-4.0,-4.0)),
+            },
+        ),
+        (
+            id: "01a2b000-0000-7000-8000-000000000021",
+            components: {
+                "Name": "Language",
+                "Parent": "01a2b000-0000-7000-8000-00000000000b",
+                "Sprite2D": (color:(1.0,1.0,1.0,1.0),sort_order:100,texture:None,atlas:None,frame:0,region:None,flip_x:false,flip_y:false,pixels_per_unit:None),
+                "Text": (content:"",font:None,size:18.0,pixels_per_em:48,color:(1.0,1.0,1.0,1.0),align:Center,sort_order:100),
+                "UiButton": (normal:(0.2,0.22,0.28,1.0),hovered:(0.3,0.34,0.44,1.0),pressed:(0.14,0.15,0.2,1.0),disabled_color:(0.2,0.2,0.2,0.5),disabled:false),
+                "UiDropdown": (options:["English"],selected:0,max_visible:8,list_color:(0.1,0.11,0.15,0.98),highlight_color:(0.25,0.45,0.9,1.0)),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(0.0,0.0),offset_max:(0.0,34.0),slot:4),
+                "UiTooltip": (text:"The language the game speaks",delay:0.5,max_width:260.0,size:14.0,background:(0.02,0.02,0.04,0.94),color:(1.0,1.0,1.0,1.0)),
             },
         ),
     ],
