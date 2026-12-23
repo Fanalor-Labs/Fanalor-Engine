@@ -12,6 +12,8 @@
   among them was never brought in step with its prefab, so one saved as
   its root alone had nothing under it on the client, and a part added to
   the prefab since was missing there. It is now synced once the server's
-  spawn brings it back, its new parts under the same ids as on the
-  server, and a replicated part is not doubled: the server sends its own
+  spawn brings it back — that instance alone, not other copies of the
+  prefab the game has changed — its new parts under the same ids as on
+  the server. A replicated part among them is the server's entity, with
+  its name, sprite and place under the instance, not a second copy
   (#253).

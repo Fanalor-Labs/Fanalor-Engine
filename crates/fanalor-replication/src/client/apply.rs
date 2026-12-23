@@ -236,7 +236,18 @@ impl ReplicationClient {
             hierarchy::resolve_parents(world);
         }
         // Then a level's instances among it, whole and in step.
-        self.sync_level_instances(world, registry, prefabs, &from_level, made);
+        super::level_instances::sync_level_instances(
+            world,
+            registry,
+            prefabs,
+            &from_level,
+            super::level_instances::Bindings {
+                schema,
+                bound: &mut self.bound,
+                by_entity: &mut self.by_entity,
+            },
+            made,
+        );
 
         if snapshot.complete {
             // Everything left out is unchanged at this tick: a sample, so
