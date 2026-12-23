@@ -43,8 +43,12 @@ const ENGINE_TASKS: &str = "\
   bench [--save FILE] [--compare FILE]... [--threshold P]
         [--filter TEXT] [--runs N] [--quick]
         Build the benchmark suite (crates/fanalor-bench) with the bench
-        profile (release, thin LTO, one codegen unit), run it and write
-        its JSON to FILE (default: target/bench/latest.json).
+        profile (release, thin LTO, one codegen unit) and the flags in
+        crates/fanalor-bench/rustflags.txt added to RUSTFLAGS (every
+        function on 64 bytes), run it and write its JSON to FILE
+        (default: target/bench/latest.json). Setting RUSTFLAGS makes
+        cargo ignore a cargo config's rustflags (put those in RUSTFLAGS,
+        which is kept), and the first run rebuilds every dependency.
         With --compare, compare it with an earlier run (several files:
         the best of them) and fail if a benchmark slowed past its
         threshold, or past P percent for all of them. --runs keeps the

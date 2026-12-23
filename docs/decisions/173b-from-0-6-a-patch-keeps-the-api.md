@@ -284,7 +284,10 @@ builds keep the defaults", as the user decided for 0.6 (the spec's
 "Decided with the user"): the noise stays, and so do the thresholds, but
 a layout effect no longer passes for a regression. The cost is d150's: a
 clean bench build here took 13 min 55 s (four cores, under load), a
-rebuild after the split 3 min 24 s.
+rebuild after the split 3 min 24 s. One codegen unit did not end layout
+effects: it makes any change shift every function after it, and an
+unchanged loop landing elsewhere in its cache line still failed CI's
+check; bench builds also align every function to 64 bytes since d160.
 
 **d157's `continuous.rs` split lands with it**, move-only, its own
 commit: `fanalor-physics2d/src/continuous.rs` (402 lines) keeps the two

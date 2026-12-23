@@ -1,0 +1,1 @@
+-C llvm-args=-align-all-functions=6

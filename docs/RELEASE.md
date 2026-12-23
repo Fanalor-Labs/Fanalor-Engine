@@ -57,7 +57,14 @@ release PR's merge.
     compares v0.5.3 built `--release` with 0.6.0 built with the `bench`
     profile (thin LTO, one codegen unit; decision 173b), so it measures
     the profile with the code and says so; from 0.6.0 on both sides use
-    the profile;
+    the profile. The bench flags (`crates/fanalor-bench/rustflags.txt`,
+    every function on 64 bytes; decision d160) are not a profile setting,
+    and a tag before them builds without: give the tag's run the release
+    branch's flags, so both sides build alike —
+    `RUSTFLAGS="$(cat <release worktree>/crates/fanalor-bench/rustflags.txt)" cargo xtask bench --save ../prev.json`.
+    A tag's xtask passes `RUSTFLAGS` on to cargo (0.6.1's sets nothing of
+    its own); one with the file adds the same flags again, which rustc
+    takes;
   - **wasm sizes** measured against the last pass, and recorded in two
     places: the dogfood decision and `docs/WEB.md`'s "Compress" paragraph
     (where 162's and 172's numbers are).
