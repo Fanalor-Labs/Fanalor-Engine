@@ -41,6 +41,9 @@ fn contents(editor: &mut Editor, ui: &mut Ui, frame: &UiFrame<'_>) {
              in the editor. 0 plays offline.",
         );
     });
+    if let Some(restarted) = editor.netplay.restarted() {
+        ui.label(egui::RichText::new(restarted).weak());
+    }
 
     ui.separator();
     ui.strong("Conditions, every link, both ways");

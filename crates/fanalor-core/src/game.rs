@@ -217,4 +217,37 @@ mod tests {
             "a Step steps the game too"
         );
     }
+
+    /// Writes down that it was dropped, into the log both it and the game
+    /// hold.
+    struct Dropped(
+        &'static str,
+        std::sync::Arc<std::sync::Mutex<Vec<&'static str>>>,
+    );
+
+    impl Drop for Dropped {
+        fn drop(&mut self) {
+            if let Ok(mut log) = self.1.lock() {
+                log.push(self.0);
+            }
+        }
+    }
+
+    impl Game for Dropped {}
+
+    /// A game from a library keeps the library loaded while it lives, and
+    /// the world's storages run the library's code when they drop: the
+    /// game goes last, or a closed library's last game would unload it
+    /// under them.
+    #[test]
+    fn an_app_drops_its_game_after_its_world() {
+        let log = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+        let mut app = App::default().with_game(Dropped("game", log.clone()));
+        let entity = app.world.spawn();
+        app.world.insert(entity, Dropped("component", log.clone()));
+
+        drop(app);
+
+        assert_eq!(*log.lock().expect("not poisoned"), ["component", "game"]);
+    }
 }

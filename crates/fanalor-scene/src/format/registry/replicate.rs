@@ -152,7 +152,7 @@ impl ComponentRegistry {
             .find(|e| e.type_id == id)
             .ok_or(ReplicateError::NotRegistered(std::any::type_name::<T>()))?;
         entry.replicate = Some(fns);
-        self.stamp = super::next_stamp();
+        self.restamp();
         Ok(())
     }
 
@@ -215,14 +215,20 @@ impl ComponentRegistry {
     }
 
     /// Takes `component` off `entity`, as the server says it no longer
-    /// has one.
+    /// has one. Nothing for a handle this registry did not issue.
     pub fn remove_replicated(
         &self,
         component: ReplicatedComponent,
         world: &mut World,
         entity: Entity,
     ) {
-        if let Some(entry) = self.entries.get(component.entry) {
+        // Checked by name, as `fns` does: a handle kept from a registry
+        // since rebuilt may index another component here.
+        if let Some(entry) = self
+            .entries
+            .get(component.entry)
+            .filter(|e| e.name == component.name)
+        {
             (entry.remove)(world, entity);
         }
     }

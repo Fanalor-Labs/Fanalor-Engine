@@ -153,7 +153,7 @@ fn engine_units(build: &Path) -> Vec<(String, Units)> {
 }
 
 /// The `--package` values of the line the editor logs as its hot reload
-/// starts (`rebuilding <game>: cargo build --package …`) in `log`, the
+/// starts (`rebuilding <game>: cargo build --lib --package …`) in `log`, the
 /// part of its log written since the game was changed.
 fn reload_packages(log: &str) -> Vec<String> {
     let line = log

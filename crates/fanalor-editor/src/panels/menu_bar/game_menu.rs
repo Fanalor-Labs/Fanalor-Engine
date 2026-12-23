@@ -30,10 +30,16 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 ui.spinner();
                 ui.label("Building…");
             });
-        } else if let Some(errors) = editor.game.reload.failure() {
-            ui.colored_label(egui::Color32::LIGHT_RED, "Build failed: the old code runs")
-                .on_hover_text(errors.to_owned());
-            ui.label(egui::RichText::new(errors).small().monospace());
+        } else if let Some(failure) = editor.game.reload.failure() {
+            ui.colored_label(egui::Color32::LIGHT_RED, failure.headline);
+            ui.label(egui::RichText::new(&failure.details).small().monospace());
+        }
+        if let Some(retired) = editor.game.retired.said() {
+            ui.label(egui::RichText::new(retired).weak()).on_hover_text(
+                "a game library replaced, unloaded or refused stays loaded until the editor \
+                 exits — code of it may still be running — and the copy it was loaded from \
+                 stays on disk until a game is loaded into its folder after that",
+            );
         }
         ui.separator();
         let loaded = editor.game.loaded().is_some();
@@ -52,7 +58,7 @@ pub(super) fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
         if ui
             .button(if loaded { "Reload game" } else { "Load game" })
             .on_hover_text(
-                "load the game library again — after `cargo build -p fanalor-editor -p <game>`",
+                "load the game library again — after `cargo build --lib -p <game> -p fanalor-editor`",
             )
             .clicked()
         {

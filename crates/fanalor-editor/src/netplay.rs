@@ -55,6 +55,21 @@ struct Session {
     links: Vec<LinkControl>,
     /// The server's clock at the last step, which the clients follow.
     clock: Duration,
+    /// The clients asked for when it started; fewer run when one could
+    /// not load the scene.
+    asked: usize,
+    /// Started again for a game rebuilt mid-play ([`begin_again`]): on
+    /// the rebuilt game, or on the old one when that would not load.
+    restarted: Option<Again>,
+}
+
+/// Which game a session [`begin_again`] started plays.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Again {
+    /// The rebuilt game, swapped in.
+    Rebuilt,
+    /// The game before it: the rebuilt one would not read the scene.
+    Old,
 }
 
 impl NetPlay {
@@ -67,12 +82,51 @@ impl NetPlay {
     pub(crate) fn is_running(&self) -> bool {
         self.session.is_some()
     }
+
+    /// The clients the running session was asked for, if one runs.
+    pub(crate) fn asked(&self) -> Option<usize> {
+        self.session.as_ref().map(|s| s.asked)
+    }
+
+    /// What to say of a session started again for a rebuilt game: on
+    /// which game, and that its clients joined anew or how many could.
+    pub(crate) fn restarted(&self) -> Option<String> {
+        let session = self.session.as_ref()?;
+        let on = match session.restarted? {
+            Again::Rebuilt => "Started again for the rebuilt game",
+            Again::Old => "Started again on the old game: the rebuilt one was not loaded",
+        };
+        Some(if session.clients.len() == session.asked {
+            format!("{on}; the clients joined anew")
+        } else {
+            format!(
+                "{on}; {} of {} clients joined (see the log)",
+                session.clients.len(),
+                session.asked
+            )
+        })
+    }
 }
 
 /// Starts the clients asked for, if any, as Play leaves editing: the
 /// editor's world hosts, and each client joins with the scene as it is now.
 pub(crate) fn begin(editor: &mut Editor, frame: &mut UiFrame<'_>) {
-    let wanted = editor.netplay.clients.min(MAX_CLIENTS);
+    start(editor, frame, editor.netplay.clients.min(MAX_CLIENTS));
+}
+
+/// Starts network play again with `asked` clients — the count of the
+/// session [`end`] ended, not the one set for the next Play — once a
+/// rebuilt game was swapped in, or refused (`game/waiting.rs`).
+pub(crate) fn begin_again(editor: &mut Editor, frame: &mut UiFrame<'_>, asked: usize, on: Again) {
+    start(editor, frame, asked);
+    if let Some(session) = editor.netplay.session.as_mut() {
+        session.restarted = Some(on);
+        log::info!("network play: started again ({on:?} game)");
+    }
+}
+
+/// Hosts and starts `wanted` clients.
+fn start(editor: &mut Editor, frame: &mut UiFrame<'_>, wanted: usize) {
     if wanted == 0 {
         return;
     }
@@ -131,6 +185,8 @@ pub(crate) fn begin(editor: &mut Editor, frame: &mut UiFrame<'_>) {
         clients,
         links,
         clock: frame.net.now(),
+        asked: wanted,
+        restarted: None,
     });
 }
 
@@ -154,11 +210,13 @@ pub(crate) fn step(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     }
 }
 
-/// Ends the session: the clients leave, the host stops hosting.
-pub(crate) fn end(editor: &mut Editor, frame: &mut UiFrame<'_>) {
-    if editor.netplay.session.take().is_some() {
-        frame.net.stop();
-    }
+/// Ends the session: the clients leave, the host stops hosting — its
+/// game hears each leave at the next frame, and the session is gone at
+/// that frame's end. The clients the session was asked for, when one ran.
+pub(crate) fn end(editor: &mut Editor, frame: &mut UiFrame<'_>) -> Option<usize> {
+    let session = editor.netplay.session.take()?;
+    frame.net.stop();
+    Some(session.asked)
 }
 
 /// A change to the settings, each field left out kept.
