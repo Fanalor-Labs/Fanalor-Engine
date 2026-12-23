@@ -1131,6 +1131,7 @@ name = "fanalor-bridge"
 version = "0.6.1"
 dependencies = [
  "fanalor-profile",
+ "fanalor-testkit",
  "log",
  "serde",
  "serde_json",
