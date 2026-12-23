@@ -76,6 +76,8 @@ pub struct Voice {
     step: f64,
     looping: bool,
     bus: BusId,
+    /// [`PlayParams::priority`]: which voices a full mixer keeps.
+    priority: u8,
     /// The two channel gains volume and pan describe, smoothed.
     ///
     /// Ramped as gains rather than as a volume and a pan because a pan runs
@@ -138,13 +140,22 @@ impl Voice {
             fader.set_curved(1.0, fade_in, curve);
         }
 
+        // A streamed clip's decoder starts at the offset itself, and its
+        // reader keeps its own place.
+        let cursor = if clip.is_streamed() {
+            0.0
+        } else {
+            clip.frame_at(params.offset, params.looping)
+        };
+
         Self {
             id,
             clip,
-            cursor: 0.0,
+            cursor,
             step,
             looping: params.looping,
             bus: params.bus,
+            priority: params.priority,
             // The opening gain is a jump: there is no previous level for a
             // ramp to come from, and a voice that faded up from silence on
             // every start would soften every one-shot's attack.
@@ -166,6 +177,25 @@ impl Voice {
     /// The bus this voice is heard on.
     pub fn bus(&self) -> BusId {
         self.bus
+    }
+
+    /// Which voices a full mixer keeps: [`PlayParams::priority`].
+    pub fn priority(&self) -> u8 {
+        self.priority
+    }
+
+    /// Whether the voice has been told to stop and is fading to its end.
+    pub fn is_stopping(&self) -> bool {
+        self.stopping
+    }
+
+    /// How loud the voice is heading to be, as a power: the sum of its two
+    /// gains squared — its volume squared, wherever it is panned — times
+    /// its fader squared. The targets, not where the ramps are, so a voice
+    /// just moved out of earshot already counts as silent.
+    pub fn heard(&self) -> f32 {
+        let fader = self.fader.target();
+        (self.left.target().powi(2) + self.right.target().powi(2)) * fader * fader
     }
 
     /// Takes apart a voice that is being retired — see [`Retired`].

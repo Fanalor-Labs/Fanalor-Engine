@@ -15,6 +15,7 @@
 //! [`Ramp`], so nothing the game says can step a waveform.
 
 mod render;
+mod steal;
 
 use std::sync::mpsc::Sender;
 use std::time::Duration;
@@ -30,8 +31,8 @@ use crate::retired::Retired;
 use crate::stream::Feed;
 use crate::voice::{frames, Voice, VoiceId};
 
-/// How many voices may sound at once before the oldest is taken for the
-/// newest.
+/// How many voices may sound at once before one is taken for the newest —
+/// the one a listener misses least (`steal.rs`, docs/decisions/d163-*.md).
 ///
 /// The number is a ceiling on work per buffer, not a musical judgement: 64
 /// voices is more than a 2D scene has ever needed at once and still nothing
@@ -55,8 +56,9 @@ pub const BLOCK: usize = 256;
 /// [`apply`](Self::apply).
 #[derive(Debug)]
 pub struct Mixer {
-    /// Oldest first. The order is load-bearing: it is what
-    /// [`Self::make_room`] steals by.
+    /// Oldest first. The order is load-bearing: it is how
+    /// [`Self::make_room`] chooses between voices it would otherwise keep
+    /// alike.
     voices: Vec<Voice>,
     rate: u32,
     channels: u16,
@@ -237,7 +239,8 @@ impl Mixer {
         self.voices.iter_mut().find(|voice| voice.id() == id)
     }
 
-    /// Starts a voice, making room first if the mixer is full.
+    /// Starts a voice, making room first if the mixer is full — or does not,
+    /// when every voice there outranks it (`steal.rs`).
     fn play(
         &mut self,
         id: VoiceId,
@@ -246,10 +249,14 @@ impl Mixer {
         params: PlayParams,
         (fade_in, curve): (Duration, Curve),
     ) {
-        self.make_room();
-        self.voices.push(Voice::start(
-            id, clip, feed, params, self.rate, fade_in, curve,
-        ));
+        let voice = Voice::start(id, clip, feed, params, self.rate, fade_in, curve);
+        if self.make_room(&voice) {
+            self.voices.push(voice);
+        } else {
+            // Refused: its clip and feed go back the way a finished
+            // voice's do.
+            self.retire(voice);
+        }
     }
 
     /// Ends every voice matching `doomed`, fading it out over `over`.
@@ -264,19 +271,6 @@ impl Mixer {
         }
         for voice in self.voices.iter_mut().filter(|voice| doomed(voice)) {
             voice.stop(over, curve);
-        }
-    }
-
-    /// Drops the oldest voice if there is no room for another.
-    ///
-    /// Stealing the oldest rather than refusing the newest: the sound a game
-    /// just asked for is the one tied to something that happened on screen,
-    /// and the one already half-played is the one a listener will miss least.
-    /// Unity calls the same rule voice stealing and defaults to it too.
-    fn make_room(&mut self) {
-        while self.voices.len() >= self.capacity {
-            let stolen = self.voices.remove(0);
-            self.retire(stolen);
         }
     }
 
@@ -319,3 +313,5 @@ impl Mixer {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_steal;

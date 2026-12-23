@@ -62,6 +62,22 @@ pub const PRIME: Duration = Duration::from_millis(100);
 /// start at its loop end, or finishes at the end of the file. The decoder
 /// is primed with [`PRIME`] of audio before it is returned.
 pub fn start(clip: &Clip, looping: bool) -> Result<(StreamDecoder, Feed), AudioError> {
+    start_at(clip, looping, Duration::ZERO)
+}
+
+/// As [`start`], beginning `offset` into the clip's own time — wrapped into
+/// the loop for a looping voice, as `Clip::frame_at` wraps it.
+///
+/// The decoder seeks there before it is primed, on the calling thread: a
+/// seek of the container (Vorbis bisects its pages, WAV computes the byte),
+/// then the frames before the offset decoded and dropped, as at a loop's
+/// start. A container that cannot seek is decoded from its start to the
+/// offset, which is exact and slower.
+pub(crate) fn start_at(
+    clip: &Clip,
+    looping: bool,
+    offset: Duration,
+) -> Result<(StreamDecoder, Feed), AudioError> {
     let source = clip
         .stream_source()
         .ok_or_else(|| AudioError::Unsupported {
@@ -69,6 +85,9 @@ pub fn start(clip: &Clip, looping: bool) -> Result<(StreamDecoder, Feed), AudioE
             reason: "a resident clip has nothing to stream",
         })?;
     let (mut decoder, feed) = StreamDecoder::new(source.clone(), clip, looping)?;
+    let frame = clip.frame_at(offset, looping).floor();
+    let past_the_end = !looping && clip.frames() > 0 && frame >= clip.frames() as f64;
+    decoder.begin_at((!past_the_end).then_some(frame as u64));
     decoder.prime();
     Ok((decoder, feed))
 }
