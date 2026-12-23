@@ -168,6 +168,37 @@ mod tests {
         );
     }
 
+    /// The keys a translator writes come from winit's names for keys and
+    /// buttons (`KeyCode`'s and `MouseButton`'s `Debug`): an update of winit
+    /// that renamed one would orphan its translations, so the ones a game
+    /// most likely binds are pinned here.
+    #[test]
+    fn the_keys_of_common_controls_are_pinned() {
+        let pinned = [
+            (Binding::Key(KeyCode::Escape), "key.escape"),
+            (Binding::Key(KeyCode::Enter), "key.enter"),
+            (Binding::Key(KeyCode::Tab), "key.tab"),
+            (Binding::Key(KeyCode::Backspace), "key.backspace"),
+            (Binding::Key(KeyCode::ShiftRight), "key.shift_right"),
+            (Binding::Key(KeyCode::ControlLeft), "key.control_left"),
+            (Binding::Key(KeyCode::AltLeft), "key.alt_left"),
+            (Binding::Key(KeyCode::ArrowLeft), "key.left"),
+            (Binding::Key(KeyCode::ArrowDown), "key.down"),
+            (Binding::Key(KeyCode::KeyW), "key.w"),
+            (Binding::Key(KeyCode::Digit0), "key.0"),
+            (Binding::Key(KeyCode::F1), "key.f1"),
+            (Binding::Key(KeyCode::Numpad1), "key.numpad1"),
+            (Binding::Key(KeyCode::NumpadEnter), "key.numpad_enter"),
+            (Binding::Mouse(MouseButton::Right), "key.mouse_right"),
+            (Binding::Mouse(MouseButton::Middle), "key.mouse_middle"),
+            (Binding::Pad(PadButton::Start), "key.pad_start"),
+            (Binding::Pad(PadButton::LeftTrigger), "key.pad_left_trigger"),
+        ];
+        for (binding, expected) in pinned {
+            assert_eq!(binding.locale_key(), expected, "{binding:?}");
+        }
+    }
+
     #[test]
     fn a_control_is_named_by_the_table_else_in_english() {
         let root = fanalor_testkit::scratch_root();

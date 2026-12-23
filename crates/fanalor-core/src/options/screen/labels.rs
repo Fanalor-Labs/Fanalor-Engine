@@ -137,21 +137,23 @@ pub(super) fn binding<'a>(
             }
         }
     }
-    let mut text = say(
+    let or = locale.text_or("options.joiner.or", " / ");
+    let row = say(
         locale,
         "options.binding",
         "{action}: {controls}",
-        &[("action", title), ("controls", &shown.join(" / "))],
+        &[("action", title), ("controls", &shown.join(or))],
     );
-    if !clashes.is_empty() {
-        text.push_str("  ");
-        text.push_str(&say(
-            locale,
-            "options.clash",
-            "(also {actions})",
-            &[("actions", &clashes.join(", "))],
-        ));
+    if clashes.is_empty() {
+        return (row, clashes);
     }
+    let list = locale.text_or("options.joiner.list", ", ");
+    let text = say(
+        locale,
+        "options.clash",
+        "{row}  (also {actions})",
+        &[("row", &row), ("actions", &clashes.join(list))],
+    );
     (text, clashes)
 }
 
