@@ -51,12 +51,13 @@ pub(crate) struct NetPlay {
 /// One play session's clients and links.
 struct Session {
     clients: Vec<Headless>,
-    /// The server's link, then each client's.
+    /// The server's link, then each client's; a client that quit leaves
+    /// its link, set with the rest and carrying nothing.
     links: Vec<LinkControl>,
     /// The server's clock at the last step, which the clients follow.
     clock: Duration,
     /// The clients asked for when it started; fewer run when one could
-    /// not load the scene.
+    /// not load the scene, or its game quit.
     asked: usize,
     /// Started again for a game rebuilt mid-play ([`begin_again`]): on
     /// the rebuilt game, or on the old one when that would not load.
@@ -207,6 +208,17 @@ pub(crate) fn step(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     for client in &mut session.clients {
         client.set_simulating(simulating);
         client.step(1, delta);
+    }
+    // A client whose game asked to quit leaves, as its own window would
+    // close: dropped, it tells the server.
+    let before = session.clients.len();
+    session.clients.retain(|client| !client.quit_requested());
+    if session.clients.len() < before {
+        log::info!(
+            "{} client(s) quit, as their game asked; {} play on",
+            before - session.clients.len(),
+            session.clients.len()
+        );
     }
 }
 
