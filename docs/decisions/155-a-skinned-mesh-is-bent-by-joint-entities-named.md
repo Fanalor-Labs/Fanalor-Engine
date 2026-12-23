@@ -34,6 +34,31 @@ where a 3D mesh brings them in its file.
   the reason (`SkinRefused::TooManyJoints`: 256 is what one 16 KiB WebGL2
   uniform block holds as 3 × 4 matrices) and the mesh drawn unbent, said
   once. A mesh with no weights ignores a `Skin3D`.
+- **Joints are found once, not every frame** (0.6.2, #250;
+  `draw3d/joints.rs`). The draw list keeps each skin's joints as
+  entities, per world it draws, and walks the paths again only when the
+  skin's `root` or `joints` changed or the hierarchy did: every entity
+  with a `Parent`, its parent while that one lives, and its `Name` — all
+  that finding a path or a root reads — are kept and compared whole each
+  rebuild. A rename, a reparent, a despawn, a spawn under a parent, a
+  slot reused under a new generation, another world drawn by the same
+  list (a reload's) finds every skin's joints again. The world records no
+  change, so a cheaper key is not certain: a joint's entity alive and
+  named alike can still have lost its place to a sibling of the same name
+  that sorts first. Unity's `SkinnedMeshRenderer.bones` and Bevy's
+  `SkinnedMesh` keep entities the same way, told of changes instead. A
+  hundred characters of six pieces on one 30-joint skeleton:
+  `skinning3d/pose/100x6x30` 4.6 → 1.1 ms. The matrices are still made
+  per skin and each frame. **The key's cost**: unchanged, a pass over the
+  parented entities — a liveness check and a name looked up and compared
+  each, no allocation, no map — O(parented entities), less than the
+  `Children::of` index every frame built before. Changed, the kept links
+  are rewritten in place (a name's storage reused) and every skin's
+  joints are found again into the storage they were kept in. Counted by
+  callgrind over the bench's rebuilds (3 700 parented entities): 64.5 M
+  instructions a rebuild before; 12.7 M unchanged; 67.2 M when one entity
+  is moved each frame (`skinning3d/pose-reparent/100x6x30`), 4 % over
+  the old cost.
 - **On the GPU** (`fanalor-render/src/render3d/skin/`, `shaders/skin3d.wgsl`;
   the formats and limits in `docs/api-notes/wgpu.md`): the skin is a **separate vertex
   stream**, `SkinVertex3D { joints: Uint16x4, weights: Unorm16x4 }` at
@@ -163,6 +188,12 @@ and on the web
   rule) and is held with the mesh, said once.
 - Posing only the skins in view or in a cascade, and caching a palette
   that did not move: every skinned mesh is posed every frame.
+- One palette for the skins that share a root, joints, inverse binds and
+  mesh placement — a character's pieces of equipment — posed and
+  uploaded once (#250's second idea). Each piece still makes its own;
+  with the joints found once, that is what is left of the 1.1 ms above.
+- Finding again only the skins under what changed: any change to the
+  hierarchy finds every skin's joints again, for that frame as before.
 - Picking and dragging a bone in the 3D view (the bones are drawn; select
   the joint in the hierarchy); 3D inverse kinematics; retargeting a clip
   to another skeleton; root motion.
