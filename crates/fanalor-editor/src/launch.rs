@@ -97,7 +97,8 @@ pub fn main() {
 struct Args {
     /// A scene to open, as an asset path.
     scene: Option<AssetPath>,
-    /// The port `--bridge` asks for — its argument, or the default.
+    /// The port `--bridge` asks for — its argument, or the default. 0 lets
+    /// the system pick a free one, which the bridge logs as it starts.
     bridge: Option<u16>,
     /// The game `--game` names — a library, or a build manifest naming its
     /// crate — instead of the project's.
@@ -183,6 +184,9 @@ mod tests {
         let flag_first = parse("--bridge scenes/a.ron").expect("parses");
         assert_eq!(flag_first.bridge, Some(fanalor_bridge::DEFAULT_PORT));
         assert!(flag_first.scene.is_some());
+        // A free port, picked by the system: what the editor's tests use.
+        let any = parse("--bridge 0").expect("parses");
+        assert_eq!(any.bridge, Some(0));
         assert_eq!(parse(""), Some(Args::default()));
         assert_eq!(parse("--nope"), None);
         assert_eq!(parse("a.ron b.ron"), None);

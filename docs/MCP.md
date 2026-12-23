@@ -118,7 +118,10 @@ answer that says how to start one.
 
 The `editor_*` tools are a front for the editor bridge, which a script or
 a test can speak directly: one JSON object a line over TCP on
-`127.0.0.1`, at the port `--bridge` was given (47810 by default). A
+`127.0.0.1`, at the port `--bridge` was given (47810 by default). With
+`--bridge 0` the editor takes a free port and logs it, at `info`:
+`editor bridge listening on 127.0.0.1:<port>` — what the editor's own
+tests read, so two editors started at once never meet on one port. A
 request carries an `id` and a `command` tagged by `op`; the answer carries
 the same `id` and either `ok` or `error`:
 
