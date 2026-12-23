@@ -3,6 +3,7 @@
 //! checked with naga only when the composed text changes, which is not.
 //! The live preview recompiles on an edit and not on a frame.
 
+use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
 
@@ -10,6 +11,7 @@ use fanalor_assets::{
     check_custom, compose_custom, custom_texture_paths, AssetPath, CustomSurfaceSource,
     MaterialFile, SurfaceSource,
 };
+use fanalor_render::material::Uniform;
 use fanalor_render::render3d::SurfaceShader;
 
 /// The draft's shader text as last read, and its check.
@@ -72,15 +74,21 @@ impl DraftShader {
             .as_ref()
             .map_or_else(|| Err("not read".to_owned()), |(_, _, t)| t.clone())
             .and_then(|fragment| {
+                // Every number finite, as the saved file loads (NaN is 0).
+                let uniforms: BTreeMap<String, Uniform> = file
+                    .uniforms
+                    .iter()
+                    .map(|(name, value)| (name.clone(), value.finite()))
+                    .collect();
                 let (composed, layout) =
-                    compose_custom(&fragment, &file.uniforms, &file.textures, file.lighting)?;
+                    compose_custom(&fragment, &uniforms, &file.textures, file.lighting)?;
                 let shader = self.check(composed, file.textures.len())?;
                 let textures = custom_texture_paths(&file.textures)?;
                 Ok((
                     CustomSurfaceSource {
                         shader,
                         layout,
-                        uniforms: file.uniforms.clone(),
+                        uniforms,
                         lighting: file.lighting,
                     },
                     textures,
@@ -119,7 +127,6 @@ impl DraftShader {
 #[cfg(test)]
 mod tests {
     use fanalor_assets::{CustomTextureFile, StandardFile};
-    use fanalor_render::material::Uniform;
     use fanalor_testkit::scratch_root;
 
     use super::*;
@@ -170,5 +177,28 @@ mod tests {
         let broken = draft.draw(&root, &file, Some(2));
         assert!(broken.error.is_some());
         assert!(broken.source.expect("its standard block").custom.is_none());
+    }
+
+    #[test]
+    fn the_draft_draws_a_number_that_is_not_finite_as_0_as_the_saved_file() {
+        let root = scratch_root();
+        std::fs::create_dir_all(root.join("materials")).expect("a folder");
+        let sway = format!(
+            "{SHADER}fn vertex_offset(in: VertexInput) -> vec3<f32> {{\n    return vec3<f32>(material.vertex_offset_max);\n}}\n"
+        );
+        std::fs::write(root.join("materials/x.wgsl"), sway).expect("written");
+        let mut file = file();
+        file.uniforms
+            .insert("vertex_offset_max".to_owned(), Uniform::Float(f32::NAN));
+        file.uniforms
+            .insert("tint".to_owned(), Uniform::Color((f32::NAN, 1.0, 0.0, 1.0)));
+        let drawn = DraftShader::default().draw(&root, &file, Some(1));
+        assert_eq!(drawn.error, None);
+        let custom = drawn.source.expect("drawn").custom.expect("its own");
+        assert_eq!(custom.vertex_offset_max(), 0.0);
+        assert_eq!(
+            custom.uniforms.get("tint"),
+            Some(&Uniform::Color((0.0, 1.0, 0.0, 1.0)))
+        );
     }
 }
