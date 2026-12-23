@@ -59,6 +59,9 @@ struct Session {
     /// The clients asked for when it started; fewer run when one could
     /// not load the scene, or its game quit.
     asked: usize,
+    /// The clients whose game quit (`tick.quit()`), dropped from the
+    /// session.
+    quit: usize,
     /// Started again for a game rebuilt mid-play ([`begin_again`]): on
     /// the rebuilt game, or on the old one when that would not load.
     restarted: Option<Again>,
@@ -89,6 +92,11 @@ impl NetPlay {
         self.session.as_ref().map(|s| s.asked)
     }
 
+    /// The running session's clients that left because their game quit.
+    pub(crate) fn quit(&self) -> usize {
+        self.session.as_ref().map_or(0, |s| s.quit)
+    }
+
     /// What to say of a session started again for a rebuilt game: on
     /// which game, and that its clients joined anew or how many could.
     pub(crate) fn restarted(&self) -> Option<String> {
@@ -97,13 +105,14 @@ impl NetPlay {
             Again::Rebuilt => "Started again for the rebuilt game",
             Again::Old => "Started again on the old game: the rebuilt one was not loaded",
         };
-        Some(if session.clients.len() == session.asked {
+        // A client that quit since joined: not one that failed to.
+        let joined = session.clients.len() + session.quit;
+        Some(if joined == session.asked {
             format!("{on}; the clients joined anew")
         } else {
             format!(
                 "{on}; {} of {} clients joined (see the log)",
-                session.clients.len(),
-                session.asked
+                joined, session.asked
             )
         })
     }
@@ -187,6 +196,7 @@ fn start(editor: &mut Editor, frame: &mut UiFrame<'_>, wanted: usize) {
         links,
         clock: frame.net.now(),
         asked: wanted,
+        quit: 0,
         restarted: None,
     });
 }
@@ -213,10 +223,11 @@ pub(crate) fn step(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     // close: dropped, it tells the server.
     let before = session.clients.len();
     session.clients.retain(|client| !client.quit_requested());
-    if session.clients.len() < before {
+    let quit = before - session.clients.len();
+    if quit > 0 {
+        session.quit += quit;
         log::info!(
-            "{} client(s) quit, as their game asked; {} play on",
-            before - session.clients.len(),
+            "{quit} client(s) quit, as their game asked; {} play on",
             session.clients.len()
         );
     }
@@ -342,5 +353,6 @@ pub(crate) fn status(editor: &Editor, frame: &UiFrame<'_>) -> serde_json::Value 
         },
         "server": server,
         "clients": clients,
+        "clients_quit": editor.netplay.quit(),
     })
 }
