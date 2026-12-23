@@ -130,7 +130,6 @@ impl ReplicationClient {
         let components = schema.local.len();
         let mut scenes = None;
         let mut restored = false;
-        let mut from_level = Vec::new();
         let mut updated = HashMap::with_capacity(snapshot.updates.len());
         for update in snapshot.updates {
             let alive = self
@@ -157,7 +156,6 @@ impl ReplicationClient {
                         bound: &|e| by_entity.contains_key(&e),
                         stash: &mut self.stash,
                         restored: &mut restored,
-                        from_level: &mut from_level,
                     },
                     made,
                 );
@@ -235,20 +233,6 @@ impl ReplicationClient {
             // that came back before its parent finds it now.
             hierarchy::resolve_parents(world);
         }
-        // Then a level's instances among it, whole and in step.
-        super::level_instances::sync_level_instances(
-            world,
-            registry,
-            prefabs,
-            &from_level,
-            super::level_instances::Bindings {
-                schema,
-                bound: &self.bound,
-                by_entity: &self.by_entity,
-                stash: &mut self.stash,
-            },
-            made,
-        );
 
         if snapshot.complete {
             // Everything left out is unchanged at this tick: a sample, so

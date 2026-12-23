@@ -28,7 +28,6 @@ use crate::{ReplicationConfig, Timeline, ViewTime};
 mod apply;
 mod interpolate;
 mod level;
-mod level_instances;
 mod resync;
 mod samples;
 mod send;
