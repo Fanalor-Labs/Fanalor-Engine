@@ -34,7 +34,7 @@ tick them when it passes. The rest are by hand.
 - [ ] The dogfood pass recorded: decision, README row, index line (a release with no stages: in the PR body)
 - [ ] Version bumped in `Cargo.toml`, `cargo update --workspace` (checked; the branch name's version is the one CI checks)
 - [ ] README: status line names X.Y.Z, roadmap paragraph `**Version X.Y.Z …** (stages A–B)`, or `(no stages)` for a release with none, plans from the next version (checked)
-- [ ] Bug report template's example version; SECURITY.md's supported line on a minor (checked)
+- [ ] Bug report template's example version; the guide's standalone tag; SECURITY.md's supported line on a minor (checked)
 - [ ] Changelog (checked):
   - [ ] `cargo xtask changelog release X.Y.Z` run: the fragments assembled into `changelog/<major>.x/<major>.<minor>/X.Y.Z.md` under `## [X.Y.Z] — YYYY-MM-DD`, its line and the tag and compare links in `CHANGELOG.md`, `changelog/unreleased/` empty
   - [ ] its `TODO: intro` replaced by an introduction; a release semver lets break nothing (a patch, a minor past 1.0) that has **Breaking** entries says it breaks APIs, each entry under Changed saying what to edit

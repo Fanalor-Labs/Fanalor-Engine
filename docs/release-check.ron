@@ -170,6 +170,23 @@
             text: "or {version} -->",
             names: Release,
         ),
+        // A standalone game takes the engine at `v<the workspace's
+        // version>` (fanalor-build's template, the Hub's own tag), so the
+        // guide's examples of it name each release.
+        (
+            section: Docs,
+            name: "guide's standalone tag",
+            files: ["docs/guide/03-first-game.md"],
+            text: "this checkout is (`tag = \"v{version}\"`)",
+            names: Release,
+        ),
+        (
+            section: Docs,
+            name: "guide's Hub list tag",
+            files: ["docs/guide/00-hub.md"],
+            text: "pinned to (`v{version}`, or",
+            names: Release,
+        ),
         (
             section: Docs,
             name: "SECURITY.md's supported release",
