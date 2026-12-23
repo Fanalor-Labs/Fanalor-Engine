@@ -56,9 +56,20 @@ an `EguiLayer` (`UiFrame::close`), which a shipped game has none of;
     asked in. A request the UI never takes is forgotten with its game:
     `set_game` (Stop, or another game) forgets it, so it cannot stop the
     next Play; `reload_game`, a hot reload within the session, keeps it.
+    Any other host with a UI (`App::with_ui`) is in the editor's place:
+    the request is held for it, the log says so ("held for the UI to
+    answer"), and a UI that never calls `take_game_quit` leaves it
+    unanswered — `with_ui`'s and `Tick::quit`'s documentation say so.
     An in-editor network client (d140) whose game quits is dropped from
     the session — its goodbye sent, the host's game hearing its leave —
-    as its own window would close; the rest play on.
+    as its own window would close; the rest play on. The Network window
+    says how many quit and names each client by its peer id, so one that
+    left leaves a gap rather than renaming the rest; the bridge's status
+    has `clients_quit`. A hot reload of the game's code mid-play starts
+    network play again with the clients the session was asked for
+    (`begin_again`, d140): every client joins anew, those that quit
+    among them — the reload is a new session for the clients, as it is
+    for those that stayed.
   - **Headless** (`Headless`): no loop of its own; its caller's steps are
     its frames. The request is recorded and `Headless::quit_requested`
     (new) says so; `step` does not stop for it — a test or the MCP run
@@ -116,7 +127,10 @@ Rejected:
   the request and its fullscreen request carried out first; a UI's
   close still answers first; with a UI the loop never ends for it, the
   request kept for the UI and taken once, kept by a hot reload's
-  replace and forgotten by Stop's.
+  replace and forgotten by Stop's. A quit asked first from the fixed
+  hook (about two steps a frame, on its third) and one asked from the
+  late hook (on its second frame) each end the loop after the frame
+  they were asked in, as the per-frame hook's does.
 - `tests/quit.rs` (core): a client game quitting once joined, headless:
   still stepping while its caller steps it, and once dropped the server
   hears it leave (`Closed`), not time out.
