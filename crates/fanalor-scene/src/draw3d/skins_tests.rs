@@ -119,7 +119,14 @@ fn a_missing_joint_is_warned_once_and_too_many_draw_unbent() {
     );
     let mut list = DrawList3D::from_world(&world, &view(), &mut meshes, None, None);
     list.rebuild(&world, &view(), &mut meshes, None, None);
-    let said: usize = list.warned.skins.missing.values().map(|s| s.len()).sum();
+    let said: usize = list
+        .own
+        .warned
+        .skins
+        .missing
+        .values()
+        .map(|s| s.len())
+        .sum();
     assert_eq!(said, 1, "said once");
     assert_eq!(list.draws.len(), 1);
 
