@@ -1,6 +1,6 @@
 [package]
 name = "fanalor-testkit"
-description = "Headless GPU scaffolding shared by the workspace's integration tests."
+description = "Headless GPU scaffolding and a refusing port, shared by the workspace's tests."
 publish = false
 version.workspace = true
 edition.workspace = true

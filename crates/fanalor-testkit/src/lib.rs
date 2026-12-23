@@ -1,5 +1,7 @@
 //! Headless GPU scaffolding shared by every crate's integration tests, and
-//! the few measurements several crates' tests make the same way.
+//! the few measurements and fixtures several crates' tests make the same
+//! way — among them [`ClosedPort`], a loopback port that refuses
+//! connections.
 //!
 //! Never shipped: `publish = false`, a dev-dependency of every crate but
 //! `fanalor-bench`, whose GPU benchmarks make their device the same way.

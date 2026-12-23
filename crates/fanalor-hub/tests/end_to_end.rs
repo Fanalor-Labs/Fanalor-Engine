@@ -109,7 +109,11 @@ const LISTENING: &str = "editor bridge listening on ";
 fn connect(log: &Path) -> BridgeClient {
     let start = Instant::now();
     loop {
-        let address = read(log).lines().find_map(|line| {
+        // Complete lines only: the last may still be being written, and a
+        // port cut short still parses.
+        let text = read(log);
+        let complete = text.rfind('\n').map_or("", |end| &text[..end]);
+        let address = complete.lines().find_map(|line| {
             let (_, address) = line.split_once(LISTENING)?;
             address.trim().parse::<std::net::SocketAddr>().ok()
         });

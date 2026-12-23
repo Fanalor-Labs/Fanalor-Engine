@@ -91,9 +91,18 @@ impl Drop for Editor {
 /// (`fanalor-bridge`'s `server.rs`).
 const LISTENING: &str = "editor bridge listening on ";
 
+/// What the editor logs when its bridge could not listen (`launch.rs`).
+const NO_BRIDGE: &str = "could not start the editor bridge";
+
+/// The complete lines of `log`: the last one may still be being written,
+/// and a port cut short (`127.0.0.1:412` of `:41234`) still parses.
+fn complete_lines(log: &str) -> impl Iterator<Item = &str> {
+    log.rfind('\n').map_or("", |end| &log[..end]).lines()
+}
+
 /// The address the editor's bridge listens on, once its log says so.
 fn bridge_address(log: &str) -> Option<SocketAddr> {
-    log.lines()
+    complete_lines(log)
         .find_map(|line| line.split_once(LISTENING))
         .and_then(|(_, address)| address.trim().parse().ok())
 }
@@ -124,8 +133,12 @@ pub fn launch_logging(assets: &Path, scene: Option<&str>, log: &str) -> (Editor,
 /// The editor picks its bridge's port (`--bridge 0`) and the harness reads
 /// it from the log: a port taken here and dropped could be any other
 /// test's by the time the editor binds it, and the harness would talk to
-/// that test's editor.
+/// that test's editor. So the harness needs `fanalor_bridge`'s `info` line
+/// ("editor bridge listening on …"): `log` gets `fanalor_bridge=info`
+/// appended, which a more specific directive for its module, or a `/regex`
+/// filter, can still hide. An empty `log` is `info`.
 pub fn launch_with(assets: &Path, args: &[&str], log: &str) -> (Editor, BridgeClient) {
+    let log = if log.trim().is_empty() { "info" } else { log };
     let log_file = assets.with_file_name("editor.log");
     let stderr = std::fs::File::create(&log_file).expect("the log file");
     let args = args.iter().copied().chain(["--bridge", "0"]);
@@ -149,13 +162,17 @@ pub fn launch_with(assets: &Path, args: &[&str], log: &str) -> (Editor, BridgeCl
                 return (editor, client);
             }
         }
-        // Either way `Editor`'s drop prints the log.
+        // Each way `Editor`'s drop prints the log.
         if let Ok(Some(status)) = editor.child.try_wait() {
             panic!("the editor exited ({status}) before its bridge answered");
         }
+        if complete_lines(&editor.log()).any(|line| line.contains(NO_BRIDGE)) {
+            panic!("the editor's bridge could not listen");
+        }
         assert!(
             start.elapsed() < Duration::from_secs(120),
-            "the bridge never answered"
+            "the bridge never answered (its port is read from the log, \
+             `fanalor_bridge` at `info`: is RUST_LOG filtering it out?)"
         );
         std::thread::sleep(Duration::from_millis(100));
     }
