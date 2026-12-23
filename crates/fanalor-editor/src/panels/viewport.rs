@@ -13,6 +13,7 @@ use crate::play::PlayState;
 use crate::view;
 
 mod drop;
+mod game_notice;
 mod game_view;
 mod keys;
 mod play_cursor;
@@ -48,6 +49,7 @@ pub fn show(editor: &mut Editor, ui: &mut Ui, frame: &mut UiFrame<'_>) {
                 image = image.tint(PLAY_TINT);
             }
             let scene = ui.add(image);
+            game_notice::show(editor, ui, &scene);
             // The game view gives it to the game below, while it plays.
             let (at, size) = (scene.rect.min * scale, scene.rect.size() * scale);
             editor.view.set_shown(crate::view::Shown {

@@ -48,15 +48,17 @@ shipped build links it statically. `games/platformer` is the first: a
   not one.
 - **Nothing of a library outlives it.** It is loaded from a copy (Windows
   will not let a build overwrite a loaded library; a loader asked twice for
-  one path hands back the first load), and copies left by earlier
-  processes are removed at the next load. A `GameLibrary` dropped as it is
+  one path hands back the first load), and copies left by processes that
+  have ended are removed at the next load (where, and how a running one's
+  are told apart: d109). A `GameLibrary` dropped as it is
   stays loaded for the rest of the process; only the unsafe `close` unloads
   it, and each game it made keeps it loaded until the game drops. The
   editor unloads by writing the scene out through the game's registry,
   `World::clear` — every entity and every storage, since a storage runs
   the code of the crate that created it — reading it back through the
   engine's (the game's components kept as unknowns), resetting both
-  registries, and only then closing. Loading is the same rebuild the other
+  registries — and, since 0.6.1, never closing it while it runs: a
+  superseded library stays loaded (d109, #246). Loading is the same rebuild the other
   way, and a scene the game's types refuse is read back as it was.
 - **Where the game is**: `build.ron`'s `game.package`, its library beside
   the editor's executable — where the one `cargo build` puts both — or

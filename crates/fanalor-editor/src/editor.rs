@@ -138,6 +138,7 @@ impl Editor {
         crate::game::load_at_start(self, frame);
         // Then whatever a change to its sources rebuilt, swapped in before
         // anything reads the world this frame.
+        crate::game::finish_waiting(self, frame);
         crate::game::reload::poll(self, frame);
         // Before anything reads the world: the preview's pose was for the
         // frame just drawn, and every panel and the history see only what

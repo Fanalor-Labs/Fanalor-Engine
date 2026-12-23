@@ -11,11 +11,21 @@
 //! its sources rebuilds it, and the new library replaces the old one —
 //! mid-play too — with the world carried across through the registries.
 //!
-//! Unloading is the same in reverse, with one rule on top: nothing the
-//! library made may outlive it. The scene is written out through the
-//! game's registry and read back through the engine's, which leaves the
-//! world with no storage the game's code created, the registries are reset,
-//! and only then is the library closed.
+//! Unloading is the same in reverse: the scene is written out through the
+//! game's registry and read back through the engine's, and the registries
+//! are reset.
+//!
+//! **A library the editor loaded is never unloaded while it runs.** One
+//! that is replaced, unloaded or fails to install is retired: dropped
+//! without [`GameLibrary::close`], which keeps it mapped until the process
+//! ends ([`fanalor_core::game::library`]). Its code may still be reached
+//! from places no swap can find them all in — a side world drawn around a
+//! prefab, a network play client's world, a scene read in flight on a
+//! worker, a replication server's component names — and unloading under
+//! any of them is a crash (#246). The cost is the copy each was loaded
+//! from, kept beside the library until the editor exits (`retired.rs`).
+//! `close` is `unsafe` and this crate forbids `unsafe`, so the rule cannot
+//! be broken by accident.
 
 use std::path::PathBuf;
 
@@ -29,6 +39,9 @@ use crate::selection::Selection;
 
 mod project;
 pub(crate) mod reload;
+mod retired;
+mod waiting;
+pub(crate) use waiting::finish as finish_waiting;
 mod source;
 mod target;
 
@@ -43,6 +56,13 @@ pub(crate) fn project_assets(manifest: &std::path::Path) -> Result<PathBuf, Stri
 #[derive(Default)]
 pub(crate) struct GameHost {
     library: Option<GameLibrary>,
+    /// The size of the copy `library` was loaded from, as its file was
+    /// when it was installed.
+    library_bytes: u64,
+    /// The libraries done with, kept loaded.
+    pub(crate) retired: retired::Retired,
+    /// A library to swap in once network play's session has ended.
+    waiting: Option<waiting::Waiting>,
     /// Asked for with `--game`; otherwise the project's is looked up.
     asked: Option<PathBuf>,
     /// Why the last load did not happen, for the menu to say.
@@ -172,12 +192,26 @@ pub(crate) fn open_and_install(
     install(editor, frame, library)
 }
 
+/// Puts `library` in place of the loaded game's ([`swap_in`]), or, while
+/// network play runs, holds it until the session has ended
+/// (`game/waiting.rs`). `false` when it was refused, the old game in
+/// place; `true` when it is in place or held.
+fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -> bool {
+    // Its copy is the file as it was a moment ago, when it was opened.
+    let bytes = std::fs::metadata(library.path()).map_or(0, |m| m.len());
+    if !editor.netplay.is_running() && editor.game.waiting.is_none() {
+        return swap_in(editor, frame, library, bytes);
+    }
+    waiting::hold(editor, frame, library, bytes);
+    true
+}
+
 /// Puts `library` in place of the loaded game's, the world read across
-/// from one's components to the other's, and closes the old one. A play
+/// from one's components to the other's, and retires the old one. A play
 /// session goes on with a fresh game from the new library. `false`, with
 /// the old game still in place and running, when the scene does not read
 /// with the new one's components.
-fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -> bool {
+fn swap_in(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary, bytes: u64) -> bool {
     let mut registry = ComponentRegistry::with_defaults();
     library.register(&mut registry);
     let playing = editor.play.state() != PlayState::Editing;
@@ -196,20 +230,22 @@ fn install(editor: &mut Editor, frame: &mut UiFrame<'_>, library: GameLibrary) -
         if playing {
             frame.reload_game(editor.game.new_game());
         }
-        // SAFETY: the swap was undone; nothing of the new library's is left.
-        unsafe { library.close() };
+        editor.game.retired.retire(library, bytes);
         return false;
     }
     *frame.registry = ComponentRegistry::with_defaults();
     library.register(frame.registry);
+    // The prefab store reads instances through the new components from
+    // now on, not from its next use.
+    frame.prefabs.use_registry(frame.registry);
     if playing {
         frame.reload_game(Some(library.new_game()));
     }
     editor.game.problem = None;
+    editor.game.reload.took();
+    let old_bytes = std::mem::replace(&mut editor.game.library_bytes, bytes);
     if let Some(old) = editor.game.library.replace(library) {
-        // SAFETY: the world and both registries were rebuilt through the new
-        // library; the old game was dropped by `reload_game` above.
-        unsafe { old.close() };
+        editor.game.retired.retire(old, old_bytes);
     }
     true
 }
@@ -225,12 +261,13 @@ pub(crate) fn unload(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     editor.game.reload.stop();
     swap_registry(editor, frame, ComponentRegistry::with_defaults());
     *frame.registry = ComponentRegistry::with_defaults();
+    frame.prefabs.use_registry(frame.registry);
     if let Some(library) = editor.game.library.take() {
-        // SAFETY: the world was rebuilt through the engine's registry, so no
-        // storage the library created is left in it; both registries are the
-        // engine's again; the play session that ran its game is over, and
-        // the game was dropped with it.
-        unsafe { library.close() };
+        let bytes = std::mem::take(&mut editor.game.library_bytes);
+        editor.game.retired.retire(library, bytes);
+    }
+    if let Some(waiting) = editor.game.waiting.take() {
+        waiting.retire(&mut editor.game.retired);
     }
 }
 

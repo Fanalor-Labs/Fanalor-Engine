@@ -121,9 +121,10 @@ editor is built in the game's workspace, from the engine as a library.
   call. Its title names the engine's version (`Fanalor Editor 0.5.3`), so
   a game's editor says which release it is. When it rebuilds a changed
   game (d109) it builds it with each member that depends on
-  `fanalor-editor` — `-p my-game -p my-game-editor` — so the features
+  `fanalor-editor` — `--lib -p my-game -p my-game-editor` — so the features
   resolve as `cargo build -p my-game-editor -p my-game` resolved them, and
-  the engine is not rebuilt under another feature set. That build goes
+  the engine is not rebuilt under another feature set; `--lib` builds no
+  executable, so the running editor's is never relinked (#244). That build goes
   into the editor's own target folder — `--target-dir` from its
   executable's place, `<target>/<profile>/<exe>`, and the profile from the
   folder's name — whatever `CARGO_TARGET_DIR` it was started with, and it
@@ -283,6 +284,6 @@ dev-dependency on the editor counted as a launcher (the rebuild test).
 - **`cargo test --workspace` and `clippy --workspace`** (the game's CI)
   still build the tools' features; only playing needs the pair, and the
   editor rebuilds once if it finds the workspace's library.
-- **A Windows editor rebuilding the pair** relinks its own executable when
-  its features differ from the pair's; they do not today (the launcher
-  adds no feature), and nothing checks it.
+- **A Windows editor rebuilding the pair** used to relink its own
+  executable whenever cargo found it stale, which Windows refuses while it
+  runs; the rebuild builds libraries only since 0.6.1 (`--lib`, #244).

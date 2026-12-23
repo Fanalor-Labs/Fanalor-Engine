@@ -2,14 +2,15 @@
 //!
 //! A change to the crate's sources queues a build; the build runs off the
 //! frame while the old code keeps running; a library that built replaces
-//! the loaded one mid-play ([`super::open_and_install`]); one that did not
-//! leaves the old code running and says why in the Game menu. A change
-//! made during a build queues one more, so the last edit is always the one
-//! built.
+//! the loaded one mid-play ([`super::install`]); one that did not build, or
+//! that will not load, leaves the old code running and says why — in a
+//! line over the scene and in full in the Game menu. A change made during
+//! a build queues one more, so the last edit is always the one built.
 
 use std::path::{Path, PathBuf};
 
 use fanalor_core::game::builder::{summary, BuildOutcome, GameBuild};
+use fanalor_core::game::library::GameLibrary;
 use fanalor_core::game::watch::SourceWatcher;
 use fanalor_core::UiFrame;
 
@@ -17,6 +18,9 @@ use super::project::NamedGame;
 use super::source::{locate, GameSource};
 use super::target::built_library;
 use crate::editor::Editor;
+
+mod failure;
+pub(crate) use failure::Failure;
 
 /// How many compiler errors the Game menu shows.
 const SHOWN_ERRORS: usize = 6;
@@ -30,8 +34,8 @@ pub(crate) struct Reload {
     build: Option<GameBuild>,
     /// A build is wanted: something changed since the last one started.
     queued: bool,
-    /// Why the last build failed, its errors as cargo gave them.
-    failure: Option<String>,
+    /// Why the last build did not replace the running game.
+    failure: Option<Failure>,
 }
 
 impl Reload {
@@ -74,9 +78,30 @@ impl Reload {
         self.build.is_some() || self.queued
     }
 
-    /// The last build's errors, while it is the last.
-    pub(crate) fn failure(&self) -> Option<&str> {
-        self.failure.as_deref()
+    /// Why the last build did not replace the running game, while it is
+    /// the last.
+    pub(crate) fn failure(&self) -> Option<&Failure> {
+        self.failure.as_ref()
+    }
+
+    /// A library — rebuilt, or loaded again from the Game menu — the
+    /// scene would not read with: `problem` says why.
+    pub(super) fn not_loaded(&mut self, problem: String) {
+        self.failure = Some(Failure::not_loaded(problem));
+    }
+
+    /// A library held for a network session that does not end: `details`
+    /// says what it waits for. Cleared when it is swapped in ([`took`]).
+    ///
+    /// [`took`]: Self::took
+    pub(super) fn waiting(&mut self, details: String) {
+        self.failure = Some(Failure::waiting(details));
+    }
+
+    /// A game was swapped in — rebuilt, or loaded again from the Game
+    /// menu: what the last build failed at is no longer the case.
+    pub(crate) fn took(&mut self) {
+        self.failure = None;
     }
 
     /// Asks for a build now, as a change to the sources would.
@@ -100,7 +125,9 @@ impl Reload {
         );
         match GameBuild::start(&source.workspace, &source.build) {
             Ok(build) => self.build = Some(build),
-            Err(e) => self.failure = Some(format!("could not start cargo: {e}")),
+            Err(e) => {
+                self.failure = Some(Failure::build_failed(format!("could not start cargo: {e}")));
+            }
         }
     }
 
@@ -124,7 +151,7 @@ impl Reload {
                     }
                     Err(problem) => {
                         log::error!("{problem}; the old code keeps running");
-                        self.failure = Some(problem);
+                        self.failure = Some(Failure::not_loaded(problem));
                         None
                     }
                 }
@@ -132,7 +159,7 @@ impl Reload {
             BuildOutcome::Failed(output) => {
                 let errors = summary(&output, SHOWN_ERRORS);
                 log::error!("the game did not build; the old code keeps running:\n{errors}");
-                self.failure = Some(errors);
+                self.failure = Some(Failure::build_failed(errors));
                 None
             }
         }
@@ -165,7 +192,7 @@ fn checked(messages: &str, named: &NamedGame) -> Result<PathBuf, String> {
 }
 
 /// Once a frame: notices changed sources, starts the build they ask for,
-/// and swaps in what a finished build made.
+/// and swaps in what a finished build made — or says why it was not.
 pub(crate) fn poll(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     let reload = &mut editor.game.reload;
     if reload.watcher.as_mut().is_some_and(SourceWatcher::changed) {
@@ -173,7 +200,19 @@ pub(crate) fn poll(editor: &mut Editor, frame: &mut UiFrame<'_>) {
     }
     if let Some(library) = reload.finished() {
         log::info!("the game was rebuilt; swapping it in");
-        super::open_and_install(editor, frame, &library);
+        match GameLibrary::open(&library) {
+            Ok(library) => {
+                if !super::install(editor, frame, library) {
+                    let problem = editor.game.problem.clone().unwrap_or_default();
+                    editor.game.reload.not_loaded(problem);
+                }
+            }
+            Err(error) => {
+                log::warn!("the rebuilt game was not loaded: {error}");
+                editor.game.reload.failure = Some(Failure::refused(&error));
+                editor.game.problem = Some(error.to_string());
+            }
+        }
     }
     editor.game.reload.start_queued();
 }

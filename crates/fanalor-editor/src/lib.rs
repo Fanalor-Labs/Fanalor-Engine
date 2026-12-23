@@ -9,6 +9,9 @@
 //! crates; what is here is the editing.
 
 #![warn(missing_docs)]
+// A game library is never unloaded while the editor runs, and unloading
+// one is the only `unsafe` the editor ever needed (`game.rs`).
+#![forbid(unsafe_code)]
 
 mod atlas_doc;
 mod bridge;
