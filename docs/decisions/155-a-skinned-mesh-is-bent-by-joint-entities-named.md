@@ -51,12 +51,14 @@ where a 3D mesh brings them in its file.
   `skinning3d/pose/100x6x30` 4.6 → 1.1 ms. The matrices are still made
   per skin and each frame. **The key's cost**: unchanged, a pass over the
   parented entities — a liveness check and a name looked up and compared
-  each, no allocation — O(parented entities), estimated at 0.1–0.3 ms
-  for 20 000 of them, and never more than the `Children::of` index every
-  frame built before. Changed, the kept links are rewritten in place (a
-  name's storage reused) and every skin's joints are found again into
-  the storage they were kept in, as before:
-  `skinning3d/pose-reparent/100x6x30` moves one entity a frame.
+  each, no allocation, no map — O(parented entities), less than the
+  `Children::of` index every frame built before. Changed, the kept links
+  are rewritten in place (a name's storage reused) and every skin's
+  joints are found again into the storage they were kept in. Counted by
+  callgrind over the bench's rebuilds (3 700 parented entities): 64.5 M
+  instructions a rebuild before; 12.7 M unchanged; 67.2 M when one entity
+  is moved each frame (`skinning3d/pose-reparent/100x6x30`), 4 % over
+  the old cost.
 - **On the GPU** (`fanalor-render/src/render3d/skin/`, `shaders/skin3d.wgsl`;
   the formats and limits in `docs/api-notes/wgpu.md`): the skin is a **separate vertex
   stream**, `SkinVertex3D { joints: Uint16x4, weights: Unorm16x4 }` at
