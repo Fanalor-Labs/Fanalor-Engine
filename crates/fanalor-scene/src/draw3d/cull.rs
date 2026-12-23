@@ -55,8 +55,12 @@ pub(super) struct Candidate {
     pub skin: Option<u32>,
     /// The mesh's local box — posed, when skinned.
     pub bounds: Aabb3,
-    /// Filled by [`cull`]: that box in the world, what its lights are
-    /// chosen by.
+    /// How far, in metres, its material's `vertex_offset()` may move a
+    /// vertex in the world: what its world box grows by on every side
+    /// (#259). 0 for a material that moves none.
+    pub margin: f32,
+    /// Filled by [`cull`]: that box in the world, grown by `margin` —
+    /// what it is culled, cast into a cascade and lit by.
     pub world_bounds: Aabb3,
     /// Filled by [`cull`]: `None` when it is not drawn.
     pub instance: Option<Instance3D>,
@@ -89,8 +93,13 @@ pub(super) fn gather(
 ) {
     let mut posing = Posing::new(world, transforms, palettes, &mut warned.skins);
     for (entity, instance) in world.query::<MeshInstance3D>() {
-        let (material, alpha, double_sided, shader) =
-            surface_of(entity, instance, materials, &mut warned.materials);
+        let Surface {
+            material,
+            alpha,
+            double_sided,
+            shader,
+            margin,
+        } = surface_of(entity, instance, materials, &mut warned.materials);
         if samples(material, materials, hidden) {
             continue;
         }
@@ -127,6 +136,7 @@ pub(super) fn gather(
             receive_shadows: instance.receive_shadows,
             skin,
             bounds,
+            margin,
             world_bounds: bounds,
             instance: None,
             refused: None,
@@ -134,6 +144,28 @@ pub(super) fn gather(
             depth: 0.0,
         });
     }
+}
+
+/// What a mesh instance's material decides of its draw: the material it
+/// draws through (`None` for the default white standard), its pipeline's
+/// alpha class, sides and shader group, and how far it moves a vertex.
+struct Surface {
+    material: Option<Handle<Material>>,
+    alpha: AlphaClass,
+    double_sided: bool,
+    shader: u16,
+    margin: f32,
+}
+
+impl Surface {
+    /// The default white standard: opaque, one side, moving nothing.
+    const DEFAULT: Self = Self {
+        material: None,
+        alpha: AlphaClass::Opaque,
+        double_sided: false,
+        shader: 0,
+        margin: 0.0,
+    };
 }
 
 /// The render texture a camera draws into, and where to find the images
@@ -161,17 +193,18 @@ fn samples(
         })
 }
 
-/// `instance`'s material, if it draws through one, and what picks its
-/// pipeline: its alpha class, sidedness and shader group. The default white standard
-/// (opaque, one side) for none, for one not loaded, and — warned about once
-/// for `entity` — for one that will not draw or is a sprite's.
+/// `instance`'s material, if it draws through one, what picks its
+/// pipeline — its alpha class, sidedness and shader group — and how far
+/// its `vertex_offset()` may move a vertex. The default white standard
+/// (opaque, one side, still) for none, for one not loaded, and — warned
+/// about once for `entity` — for one that will not draw or is a sprite's.
 fn surface_of(
     entity: Entity,
     instance: &MeshInstance3D,
     materials: Option<&Materials>,
     warned: &mut HashSet<Entity>,
-) -> (Option<Handle<Material>>, AlphaClass, bool, u16) {
-    let default = (None, AlphaClass::Opaque, false, 0);
+) -> Surface {
+    let default = Surface::DEFAULT;
     let (Some(path), Some(materials)) = (&instance.material, materials) else {
         return default;
     };
@@ -182,15 +215,19 @@ fn surface_of(
         return default;
     };
     match material.surface() {
-        Some(surface) => (
-            Some(handle),
-            AlphaClass::of(surface.standard.alpha),
-            surface.standard.double_sided,
-            surface
+        Some(surface) => Surface {
+            material: Some(handle),
+            alpha: AlphaClass::of(surface.standard.alpha),
+            double_sided: surface.standard.double_sided,
+            shader: surface
                 .custom
                 .as_ref()
                 .map_or(0, |custom| (custom.shader.revision() as u16).max(1)),
-        ),
+            margin: surface
+                .custom
+                .as_ref()
+                .map_or(0.0, |custom| custom.vertex_offset_max()),
+        },
         None => {
             if warned.insert(entity) {
                 let why = match (&material.error, material.domain) {
@@ -214,7 +251,12 @@ fn surface_of(
 pub(super) fn cull(candidates: &mut [Candidate], view: &View3D, jobs: Option<&JobPool>) {
     let frustum = view.frustum();
     let one = |candidate: &mut Candidate| {
-        let world = candidate.bounds.transformed(&candidate.model);
+        // Grown in the world, not the mesh: the offset is in metres
+        // whatever the model's scale.
+        let world = candidate
+            .bounds
+            .transformed(&candidate.model)
+            .grown(candidate.margin);
         (candidate.instance, candidate.refused) = if frustum.intersects(&world) {
             match Instance3D::new(candidate.model, candidate.tint) {
                 Ok(mut instance) => {

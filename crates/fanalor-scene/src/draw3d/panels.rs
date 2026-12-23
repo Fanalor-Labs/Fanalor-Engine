@@ -87,6 +87,7 @@ pub(super) fn gather(
             receive_shadows: true,
             skin: None,
             bounds,
+            margin: 0.0,
             world_bounds: bounds,
             instance: None,
             refused: None,
