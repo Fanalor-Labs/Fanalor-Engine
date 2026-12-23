@@ -85,17 +85,25 @@ connections and the scene; `fanalor-core` drives it from the loop and
   (`spawn_scene_as_authored` answers what it left out). A prefab
   instance among what comes back is synced with its file once the
   snapshot is in and its parents resolved — each that came back on its
-  own, the outermost, with `prefab::sync_in`; never another copy of the
-  prefab, which the game may have changed; nothing when no level record
-  came back (`client/level_instances.rs`) — so one saved as its root
-  alone, or behind its prefab, arrives whole, its new parts under
+  own, the outermost, with `prefab::sync_in` (a nested one through the
+  instance whose file holds it); never another copy of the prefab, which
+  the game may have changed; nothing when no level record came back
+  (`client/level_instances.rs`) — so one saved as its root alone, or
+  behind its prefab, arrives whole, its new parts under the
   `SceneId::derived` ids the server's sync gave them too. A replicated
-  part the sync spawns, or makes replicated, is the server's entity: it
-  stays under that id for the server's spawn to adopt, dressed, or takes
-  over the binding of the server's bare copy already here, which goes
-  (`level_instances/adopt.rs`). A replicated component the sync put back
+  part the sync spawns is despawned at once, as a prefab spawned by path
+  leaves one: the server's spawn is the part, with its replicated
+  components alone — kept, it would wait for a spawn that may never come
+  or stand beside the level's own copy sent later. A part the level
+  brought that the prefab has made replicated since stays when the
+  server's spawn found it by its id (a snapshot's restores are indexed by
+  every id they bring back), and is otherwise set aside as the level's
+  own (`Stash::keep_for_level`). A replicated component the sync put back
   as the file has it is the server's again — its last value, or removed
-  when the server's entity has none (0.6.2, #253). The set-aside
+  when the server's entity has none (0.6.2, #253). **Not yet**: a
+  client's replicated part arrives undressed — no name, sprite or place
+  under its instance; dressing it needs the server to send its
+  hierarchy, or a safe rule for adopting the client's own copy. The set-aside
   records outlive the session connecting (a game's opening level is
   loaded before it joins) — and, by design, a reconnect: a client that
   joins a server on another level without loading it keeps records
