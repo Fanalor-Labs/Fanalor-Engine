@@ -8,6 +8,7 @@ use wgpu::naga;
 
 use super::compose::standard_source;
 use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, SURFACE_TEXTURES};
+use super::vertex_offset;
 
 /// A [`compose_surface`](super::compose_surface)d shader that parsed and
 /// validated, its bindings the engine's: safe to build a pipeline from.
@@ -23,6 +24,7 @@ use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, SURFACE_TEXTU
 pub struct SurfaceShader {
     revision: u64,
     source: String,
+    moves_vertices: bool,
 }
 
 static STANDARD: LazyLock<Arc<SurfaceShader>> = LazyLock::new(|| {
@@ -49,6 +51,9 @@ impl SurfaceShader {
     pub fn new(source: String, textures: usize) -> Result<Self, String> {
         let module =
             naga::front::wgsl::parse_str(&source).map_err(|e| e.emit_to_string(&source))?;
+        if vertex_offset::is_called(&source) {
+            vertex_offset::check_shape(&module, &source)?;
+        }
         check_bindings(&module, textures)?;
         if !module.overrides.is_empty() {
             return Err(
@@ -68,6 +73,7 @@ impl SurfaceShader {
         source.hash(&mut hasher);
         Ok(Self {
             revision: hasher.finish(),
+            moves_vertices: vertex_offset::is_called(&source),
             source,
         })
     }
@@ -80,6 +86,7 @@ impl SurfaceShader {
         source.hash(&mut hasher);
         Self {
             revision: hasher.finish(),
+            moves_vertices: vertex_offset::is_called(&source),
             source,
         }
     }
@@ -98,6 +105,13 @@ impl SurfaceShader {
     /// The whole WGSL.
     pub fn source(&self) -> &str {
         &self.source
+    }
+
+    /// Whether its material's `vertex_offset()` moves its vertices
+    /// ([`VERTEX_OFFSET_ENTRY`](super::VERTEX_OFFSET_ENTRY)): what a mesh
+    /// drawn through it grows its bounds for.
+    pub fn moves_vertices(&self) -> bool {
+        self.moves_vertices
     }
 }
 

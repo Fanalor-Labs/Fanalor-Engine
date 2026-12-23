@@ -63,6 +63,20 @@ impl Aabb3 {
             max: center + extent,
         }
     }
+
+    /// The box grown by `margin` on every side: what a mesh whose
+    /// material moves its vertices up to `margin` metres may cover. A
+    /// margin that is not a positive number grows nothing, so the box is
+    /// never turned inside out or made not finite by it.
+    pub fn grown(&self, margin: f32) -> Self {
+        if !(margin > 0.0 && margin.is_finite()) {
+            return *self;
+        }
+        Self {
+            min: self.min - margin,
+            max: self.max + margin,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -70,6 +84,17 @@ mod tests {
     use glam::Quat;
 
     use super::*;
+
+    #[test]
+    fn a_box_grows_by_a_positive_margin_and_nothing_else() {
+        let b = Aabb3::new(Vec3::new(-1.0, 0.0, 2.0), Vec3::new(1.0, 1.0, 3.0));
+        let grown = b.grown(0.5);
+        assert_eq!(grown.min, Vec3::new(-1.5, -0.5, 1.5));
+        assert_eq!(grown.max, Vec3::new(1.5, 1.5, 3.5));
+        for none in [0.0, -1.0, f32::NAN, f32::INFINITY] {
+            assert_eq!(b.grown(none), b, "{none}");
+        }
+    }
 
     #[test]
     fn a_box_from_points_holds_them_all() {

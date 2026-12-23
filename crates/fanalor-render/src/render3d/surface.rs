@@ -20,6 +20,7 @@ mod pipeline;
 mod shader;
 mod standard;
 mod uniform;
+mod vertex_offset;
 
 pub use bank::SurfaceBank;
 pub use compose::{
@@ -33,6 +34,7 @@ pub use material::{SurfaceMaterial3D, SurfaceTextures, SURFACE_VIEWS};
 pub use shader::SurfaceShader;
 pub use standard::{AlphaMode, StandardSurface, UvTransform};
 pub use uniform::SurfaceUniform;
+pub use vertex_offset::VERTEX_OFFSET_ENTRY;
 
 #[cfg(test)]
 mod tests {

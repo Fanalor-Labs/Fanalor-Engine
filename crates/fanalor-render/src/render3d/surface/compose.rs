@@ -15,6 +15,7 @@ use std::sync::LazyLock;
 use serde::{Deserialize, Serialize};
 
 use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING};
+use super::vertex_offset;
 use crate::material::Layout;
 
 /// The function a surface material's WGSL defines.
@@ -148,8 +149,14 @@ pub const SURFACE_ENTRIES: [&str; 7] = [
 /// `surface_uv(in)`, `light_surface(s, in)`, `apply_fog(color, world)`,
 /// `sky_color(direction)` — plus `material` (its
 /// uniforms) and its textures, and must define `fn surface(in:
-/// SurfaceInput) -> Surface`. Its text comes first, so naga reports an
-/// error in it at the material file's own line numbers. `Err` when there
+/// SurfaceInput) -> Surface`. It may define
+/// [`VERTEX_OFFSET_ENTRY`](super::VERTEX_OFFSET_ENTRY) too, `fn
+/// vertex_offset(in: VertexInput) -> vec3<f32>`: an offset in the world,
+/// in metres, added to each vertex after its model places it, in every
+/// pass that draws it; its uniforms and textures are visible there
+/// (`textureSampleLevel`, not `textureSample`, in a vertex stage). Its
+/// text comes first, so naga reports an error in it at the material
+/// file's own line numbers. `Err` when there
 /// are too many textures or a name is no WGSL identifier; whether the result compiles is
 /// [`SurfaceShader::new`](super::SurfaceShader::new)'s to say.
 pub fn compose_surface(
@@ -187,21 +194,25 @@ pub fn compose_surface(
     // The material's own first: WGSL resolves module-scope names in any
     // order, and so an error in it is reported at its own line numbers.
     Ok(format!(
-        "{source}\n\n// The engine's: the material's uniforms and textures.\n{block}@group(1) @binding({CUSTOM_BLOCK_BINDING})\nvar<uniform> material: Material;\n{declared}\n{prelude}\n// What `surface()` returns becomes: lit, or as it is, then fogged — the\n// cap after the fog, so a fog colour past it cannot overflow either.\nfn surface_color(s: Surface, in: SurfaceInput) -> vec3<f32> {{\n    return min(apply_fog({color}, in.world), vec3<f32>(MAX_LIGHT));\n}}\n{ENTRIES}",
+        "{source}\n\n// The engine's: the material's uniforms and textures.\n{block}@group(1) @binding({CUSTOM_BLOCK_BINDING})\nvar<uniform> material: Material;\n{declared}\n{prelude}{hook}\n// What `surface()` returns becomes: lit, or as it is, then fogged — the\n// cap after the fog, so a fog colour past it cannot overflow either.\nfn surface_color(s: Surface, in: SurfaceInput) -> vec3<f32> {{\n    return min(apply_fog({color}, in.world), vec3<f32>(MAX_LIGHT));\n}}\n{ENTRIES}",
         prelude = crate::shader::SURFACE_3D,
+        hook = vertex_offset::glue(source),
         block = layout.wgsl_struct_aligned(),
     ))
 }
 
 /// Every module-scope name the composer declares around a material's
 /// source — the prelude's functions, types, constants and bindings, the
-/// uniform block and the entry points — but `surface`, which the source
-/// defines. A texture named one of them would be redefined in a line the
-/// author never wrote; a clash with the source's own names is naga's to
-/// report, at the source's line.
+/// `vertex_offset()` glue, the uniform block and the entry points — but
+/// `surface` and `vertex_offset`, which the source defines. A texture
+/// named one of them would be redefined in a line the author never
+/// wrote; a clash with the source's own names is naga's to report, at
+/// the source's line.
 fn engine_names() -> &'static HashSet<String> {
     static NAMES: LazyLock<HashSet<String>> = LazyLock::new(|| {
-        let module = wgpu::naga::front::wgsl::parse_str(crate::shader::SURFACE_3D)
+        // With the glue it calls, as every composed shader has it.
+        let prelude = format!("{}{}", crate::shader::SURFACE_3D, vertex_offset::still());
+        let module = wgpu::naga::front::wgsl::parse_str(&prelude)
             .unwrap_or_else(|e| panic!("the engine's prelude parses: {e}"));
         let mut names: HashSet<String> = module
             .functions
