@@ -15,6 +15,8 @@ use fanalor_scene::{DrawList3D, MeshInstance3D, Name, SceneId, Skin3D, Transform
 use super::{Bench, Outcome};
 use crate::harness::{iter, measure, Config};
 
+mod pieces;
+
 /// How many characters.
 const CHARACTERS: usize = 50;
 /// A chain of joints per limb under the root joint: 1 + 7 × 9 = 64.
@@ -22,11 +24,13 @@ const LIMBS: usize = 7;
 const PER_LIMB: usize = 9;
 
 pub(super) fn benches() -> Vec<Bench> {
-    vec![Bench::new(
+    let mut benches = vec![Bench::new(
         "skinning3d/pose-upload/50x64",
         30.0,
         pose_and_upload,
-    )]
+    )];
+    benches.extend(pieces::benches());
+    benches
 }
 
 fn spawn(world: &mut World, name: String, parent: Option<Entity>, at: Transform3D) -> Entity {
