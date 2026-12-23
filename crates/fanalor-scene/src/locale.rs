@@ -1,6 +1,8 @@
 //! The language a game is in, and its strings: one table per language,
 //! `locale/<language>.ron`, keys to strings.
 
+mod fill;
+mod languages;
 mod table;
 
 use std::cell::RefCell;
@@ -10,6 +12,8 @@ use std::path::PathBuf;
 use fanalor_assets::{AssetPath, Fonts};
 use fanalor_ecs::World;
 
+pub use fill::fill;
+pub use languages::LANGUAGE_NAME_KEY;
 pub use table::{StringTable, TableError};
 
 use crate::Text;
@@ -37,6 +41,9 @@ pub struct Locale {
     fonts: Vec<AssetPath>,
     /// Keys already warned about in this language.
     missing: RefCell<HashSet<String>>,
+    /// Keys [`text_or`](Self::text_or) already fell back for in this
+    /// language: said once, at debug.
+    defaulted: RefCell<HashSet<String>>,
     /// Whether the game chose the language ([`Self::set_language`]) rather
     /// than starting in it: a chosen language with no table is a failure.
     chosen: bool,
@@ -71,6 +78,7 @@ impl Locale {
         self.strings.clear();
         self.fonts.clear();
         self.missing.borrow_mut().clear();
+        self.defaulted.borrow_mut().clear();
         self.read()
     }
 
@@ -81,6 +89,7 @@ impl Locale {
             return false;
         }
         self.missing.borrow_mut().clear();
+        self.defaulted.borrow_mut().clear();
         self.read();
         true
     }
@@ -156,6 +165,26 @@ impl Locale {
             log::warn!("no {:?} string for the key {key:?}", self.language);
         }
         key
+    }
+
+    /// The current language's string for `key`, or `fallback` when the
+    /// table lacks it — for a text that has words of its own to show
+    /// untranslated, as the engine's do (the options screen's, in
+    /// English). Unlike [`text`](Self::text) a missing key is no warning:
+    /// a game need not translate the engine's every word, and one that
+    /// does not is in English rather than wrong. Said once per key and
+    /// language at debug, for a translator looking for what is left.
+    pub fn text_or<'a>(&'a self, key: &str, fallback: &'a str) -> &'a str {
+        if let Some(string) = self.strings.get(key) {
+            return string;
+        }
+        if self.defaulted.borrow_mut().insert(key.to_owned()) {
+            log::debug!(
+                "no {:?} string for the key {key:?}; it shows {fallback:?}",
+                self.language
+            );
+        }
+        fallback
     }
 
     /// The fonts the current language's table names, tried after a text's
