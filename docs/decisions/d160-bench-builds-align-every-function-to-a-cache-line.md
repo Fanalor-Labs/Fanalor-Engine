@@ -67,17 +67,30 @@ thresholds would pass a real regression of the same size.
   is unstable), so the flags go through `RUSTFLAGS`. `cargo xtask bench`
   adds the file's line to the `RUSTFLAGS` (or `CARGO_ENCODED_RUSTFLAGS`)
   it was run with; CI's bench job adds the head's to its own
-  (`-D warnings`) for both sides. A file rather than a constant in xtask,
-  so the job reads it without building xtask, which links the engine.
+  (`-D warnings`) for both sides, in a step before rust-cache's, so the
+  cache is keyed by the flags it was built with. A file rather than a
+  constant in xtask, so the job reads it without building xtask, which
+  links the engine. Not `cargo rustc -- -C llvm-args=…` on the final
+  crate alone, though under LTO that crate's rustc generates all the code
+  and dependencies would need no rebuild: `cargo rustc` reads
+  `--profile bench` as `cargo bench` does and builds the test harness
+  (a 1.2 MB binary, not the suite), and renaming the profile would split
+  base from head on the first pull request across it.
   Base and head are built with the same flags from the first pull
   request on: nothing to waive, unlike 173b's profile change. A run saved
   before this, compared with `cargo xtask bench --compare`, compares the
   flags as well as the code.
 - **What it costs**: the bench binary grows 2.0 % (24.63 → 25.12 MB);
   code generation is otherwise the same (the hot functions above keep
-  their masked hashes with the flag). Measured here with the flag against without, best of
-  15 interleaved runs: per-pair −0.8 %, encode-diff −0.9 %, within the
-  noise. Shipped builds (`dist`) and `--release` are untouched.
+  their masked hashes with the flag). Measured here with the flag
+  against without, best of 15 interleaved runs: per-pair −0.8 %,
+  encode-diff −0.9 %, within the noise. Shipped builds (`dist`) and
+  `--release` are untouched. Two costs fall on whoever runs `cargo xtask
+  bench`: the first run rebuilds every dependency (cargo's fingerprint
+  includes `RUSTFLAGS`; 11 min 40 s here, four cores, under load), and a
+  `build.rustflags` or `target.….rustflags` from a cargo config is
+  ignored, as it is whenever `RUSTFLAGS` is set — put such flags in
+  `RUSTFLAGS` itself, which `cargo xtask bench` keeps.
 - **It still catches a regression.** The per-pair loop slowed on purpose
   (`black_box` on each distance, +13.4 % instructions), built with the
   flag: best of 15 runs +24.9 % (8 clients) and +23.5 % (64 clients)
@@ -86,7 +99,11 @@ thresholds would pass a real regression of the same size.
 
 **Not covered.** Offsets past 64 bytes still move — which L1i set or
 branch-predictor entry a function lands on (its address mod 4 KiB) — a
-smaller effect for a benchmark whose hot code is one function. A change
+smaller effect for a benchmark whose hot code is one function. Data is
+not aligned by this: a constant table, string or static in `.rodata` or
+`.data` still moves with whatever is added before it, and can still
+cross a cache line in one build and not the other (the benchmarks' own
+data is on the heap, placed by the allocator, not the linker). A change
 to the measured function's own code moves its loops with it; that is the
 change being measured. And not every unrelated flag is layout:
 `batch/upload-fresh/100k` (+23.6 % on 0.6.1's docs-only run, passing on
