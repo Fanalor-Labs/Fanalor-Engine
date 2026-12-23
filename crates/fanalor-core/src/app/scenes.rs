@@ -92,9 +92,16 @@ impl App {
     /// Opens what [`App::load_scene`] asked for, in order. Called at the top
     /// of a frame, before anything reads the world.
     pub(super) fn open_requested_scenes(&mut self) {
-        for path in std::mem::take(&mut self.scenes.opening) {
+        let opening = std::mem::take(&mut self.scenes.opening);
+        if opening.is_empty() {
+            return;
+        }
+        for path in opening {
             self.replace_scene(&path);
         }
+        // Brought in step as a tick's change is: an instance saved as its
+        // root alone arrives whole, with what its prefab gained since (#253).
+        self.after_scene_change();
     }
 
     /// Carries out every scene request the frame's ticks made, in order.
@@ -124,15 +131,20 @@ impl App {
                 Request::Stream(world) => self.scenes.loading.request_streaming(world),
             }
         }
-        // A scene saved with an older copy of a prefab arrives in step.
         if changed {
-            self.sync_all_instances();
-            // Models no instance names any more, here or in a side world,
-            // are let go.
-            self.forget_unused_models();
+            self.after_scene_change();
         }
         // What the new scenes brought is drawn and heard this very frame.
         self.resolve_spawned();
+    }
+
+    /// What follows any change of what the world's scenes are, however it
+    /// was asked for: a scene saved with an older copy of a prefab — or
+    /// with an instance's root alone — arrives in step with it, and models
+    /// no instance names any more, here or in a side world, are let go.
+    fn after_scene_change(&mut self) {
+        self.sync_all_instances();
+        self.forget_unused_models();
     }
 
     /// Spawns the new scene first and only then despawns the old one, so a
