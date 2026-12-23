@@ -10,7 +10,9 @@ use std::time::Duration;
 use fanalor_assets::AssetPath;
 use fanalor_ecs::World;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{hierarchy, ComponentRegistry, Name, SceneId, Transform2D, WorldRegions};
+use fanalor_scene::{
+    hierarchy, ComponentRegistry, Name, Region, SceneId, Transform2D, WorldRegions,
+};
 
 use super::LoadStats;
 
@@ -86,12 +88,7 @@ fn write_grid(root: &Path, columns: u32, rows: u32, cell: f32, per_region: usize
         path(&format!("world/r{c}_{r}.ron"))
     });
     for region in &world.regions {
-        let tag = region
-            .scene
-            .as_str()
-            .trim_start_matches("world/")
-            .trim_end_matches(".ron")
-            .to_owned();
+        let tag = tag_of(region);
         write_scene(
             root,
             region.scene.as_str(),
@@ -105,6 +102,17 @@ fn write_grid(root: &Path, columns: u32, rows: u32, cell: f32, per_region: usize
     let text = world.to_ron().expect("serialises");
     std::fs::write(root.join("big.world.ron"), text).expect("writes");
     path("big.world.ron")
+}
+
+/// The tag a [`write_grid`] region's entities are named with:
+/// `r<column>_<row>`.
+fn tag_of(region: &Region) -> String {
+    region
+        .scene
+        .as_str()
+        .trim_start_matches("world/")
+        .trim_end_matches(".ron")
+        .to_owned()
 }
 
 /// Every frame's load work, held to its budget.
