@@ -2,7 +2,10 @@
 //! skeleton of 30 joints up to nine names deep and six pieces — body,
 //! chest, legs, boots, gloves, helm — whose `Skin3D`s name the same
 //! joints. Times the draw list's rebuild alone: the CPU side of posing,
-//! no device.
+//! no device. Its joints are found once and kept; the `reparent` variant
+//! moves a sword between two characters' hands each frame, so every
+//! skin's joints are found again each rebuild — the frame of a world
+//! whose hierarchy changes (a spawn, a ragdoll, a replicated entity).
 
 use fanalor_assets::{AssetPath, MeshPath, Meshes};
 use fanalor_ecs::{Entity, World};
@@ -56,7 +59,14 @@ const SKELETON: [(&str, Option<usize>); 30] = [
 ];
 
 pub(super) fn benches() -> Vec<Bench> {
-    vec![Bench::new("skinning3d/pose/100x6x30", 30.0, pose)]
+    vec![
+        Bench::new("skinning3d/pose/100x6x30", 30.0, |config| {
+            pose(config, false)
+        }),
+        Bench::new("skinning3d/pose-reparent/100x6x30", 30.0, |config| {
+            pose(config, true)
+        }),
+    ]
 }
 
 fn spawn(world: &mut World, name: &str, parent: Option<Entity>, at: Transform3D) -> Entity {
@@ -100,8 +110,9 @@ fn piece() -> MeshData3D {
 
 /// `CHARACTERS` in a ten by ten field in front of the eye, each its
 /// skeleton under `Armature` and its six pieces beside it, every piece's
-/// `Skin3D` naming the thirty joints by path from the character.
-fn crowd(mesh: &MeshPath) -> World {
+/// `Skin3D` naming the thirty joints by path from the character. Answers
+/// each character's right hand too.
+fn crowd(mesh: &MeshPath) -> (World, Vec<Entity>) {
     let mut world = World::new();
     let mut joints = Vec::new();
     for (name, parent) in SKELETON {
@@ -112,6 +123,7 @@ fn crowd(mesh: &MeshPath) -> World {
         joints.push(path);
     }
     let binds = vec![Mat4::IDENTITY.to_cols_array(); SKELETON.len()];
+    let mut hands = Vec::with_capacity(CHARACTERS);
     for c in 0..CHARACTERS {
         let at = Vec3::new((c % 10) as f32 - 4.5, -1.0, -8.0 - (c / 10) as f32);
         let character = spawn(
@@ -136,6 +148,8 @@ fn crowd(mesh: &MeshPath) -> World {
             };
             placed.push(spawn(&mut world, name, Some(parent), bent));
         }
+        let hand = SKELETON.iter().position(|(name, _)| *name == "Hand.R");
+        hands.extend(hand.map(|h| placed[h]));
         for name in PIECES {
             let piece = spawn(&mut world, name, Some(character), Transform3D::default());
             world.insert(piece, MeshInstance3D::new(mesh.clone()));
@@ -150,24 +164,34 @@ fn crowd(mesh: &MeshPath) -> World {
         }
     }
     resolve_parents(&mut world);
-    world
+    (world, hands)
 }
 
 /// Each iteration rebuilds the draw list: every piece's palette posed
-/// from its joints, its posed bounds culled.
-fn pose(config: &Config) -> Outcome {
+/// from its joints, its posed bounds culled. With `reparent`, a sword
+/// first changes hands.
+fn pose(config: &Config, reparent: bool) -> Outcome {
     let mut meshes = Meshes::new();
     let path = AssetPath::new("models/piece.glb#Mesh0/Primitive0").expect("a valid path");
     if let Err(e) = meshes.insert_file(&path, piece()) {
         return Outcome::Skipped(format!("the piece will not draw: {e}"));
     }
-    let world = crowd(&MeshPath::File(path));
+    let (mut world, hands) = crowd(&MeshPath::File(path));
+    let [first, second, ..] = hands[..] else {
+        return Outcome::Failed("no two hands to pass a sword between".to_owned());
+    };
+    let sword = spawn(&mut world, "Sword", Some(first), Transform3D::default());
+    let mut held = first;
     let view = View3D::perspective(Affine3A::IDENTITY, 1.0, 16.0 / 9.0, 0.1, Some(100.0));
     let mut list = DrawList3D::default();
     let stats = measure(
         config,
         1,
         iter(|| {
+            if reparent {
+                held = if held == first { second } else { first };
+                set_parent(&mut world, sword, held).expect("a plain reparent");
+            }
             list.rebuild(&world, &view, &mut meshes, None, None);
             list.skins.len()
         }),
