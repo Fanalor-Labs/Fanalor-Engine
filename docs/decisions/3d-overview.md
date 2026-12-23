@@ -452,7 +452,8 @@ light list — see *A view's lights are one array*.
   (`Uint16x4` joints, `Unorm16x4` weights), the palette 256 joints as
   3 × 4 matrices (12 288 bytes) at a dynamic offset into one uniform
   buffer in group 2, and a skinned instance is culled by its posed
-  joints' boxes.
+  joints' boxes. Its joints are found by path once and kept until its
+  skin or the hierarchy changes (0.6.2, #250; decision 155).
 - **MSAA 4×** on the 3D target by default (`default.render.ron`; 1 turns it
   off), resolved before the post chain; alpha-mask materials use alpha to
   coverage when MSAA is on. The 2D pass is unchanged.

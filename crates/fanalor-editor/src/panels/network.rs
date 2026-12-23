@@ -44,6 +44,11 @@ fn contents(editor: &mut Editor, ui: &mut Ui, frame: &UiFrame<'_>) {
     if let Some(restarted) = editor.netplay.restarted() {
         ui.label(egui::RichText::new(restarted).weak());
     }
+    let quit = editor.netplay.quit();
+    if quit > 0 {
+        let s = if quit == 1 { "" } else { "s" };
+        ui.label(egui::RichText::new(format!("{quit} client{s} quit, as their game asked")).weak());
+    }
 
     ui.separator();
     ui.strong("Conditions, every link, both ways");
@@ -107,7 +112,13 @@ fn contents(editor: &mut Editor, ui: &mut Ui, frame: &UiFrame<'_>) {
     }
     ui.separator();
     for (n, client) in editor.netplay.clients().iter().enumerate() {
-        ui.strong(format!("Client {}", n + 1));
+        // By its id, not its place: one that quit leaves a gap rather than
+        // renaming the clients after it.
+        let id = client
+            .net()
+            .local_id()
+            .map_or(n + 1, |peer| peer.0 as usize);
+        ui.strong(format!("Client {id}"));
         egui::Grid::new(("network-client", n))
             .striped(true)
             .show(ui, |ui| {

@@ -454,6 +454,7 @@ its line here, in order.
 - [A lost device is made again, and every store with it](decisions/d158-a-lost-device-is-made-again.md)
 - [A game scales the UI from its tick, on top of the screen's rule](decisions/d159-a-game-scales-the-ui-from-its-tick-on-top-of.md)
 - [Bench builds align every function to a cache line](decisions/d160-bench-builds-align-every-function-to-a-cache-line.md)
+- [A game asks to quit, and the loop ends after the frame, as a closed window ends it](decisions/d162-a-game-asks-to-quit-and-the-loop-ends-after.md)
 - [A material moves its vertices by an offset in the world, in every pass, within a margin it names](decisions/d164-a-material-moves-its-vertices-by-an-offset-in.md)
 
 ### API notes

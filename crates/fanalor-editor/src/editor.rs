@@ -140,6 +140,12 @@ impl Editor {
         // anything reads the world this frame.
         crate::game::finish_waiting(self, frame);
         crate::game::reload::poll(self, frame);
+        // The game asked to quit (`tick.quit()`) in the frame just run:
+        // its play stops, as the Stop button stops it — the editor's window
+        // is not the game's to close.
+        if frame.take_game_quit() && self.stop_play(frame) {
+            log::info!("the game asked to quit; play stopped");
+        }
         // Before anything reads the world: the preview's pose was for the
         // frame just drawn, and every panel and the history see only what
         // was authored.

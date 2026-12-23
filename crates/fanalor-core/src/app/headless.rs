@@ -65,6 +65,7 @@ impl Headless {
         app.clips = Some(clips);
         let window = window::PretendWindow::new(PRETEND_SIZE);
         app.game_window.refresh(&window);
+        app.quit.answered_by(super::quit::Answerer::Caller);
         Self {
             app,
             window,
@@ -90,7 +91,8 @@ impl Headless {
     /// Runs `frames` frames of `delta` seconds each, as the window would:
     /// the ticks, the physics steps they owe, and the rest, then the end of
     /// the frame's input. A delta that is not finite, or below zero, is a
-    /// frame of no time.
+    /// frame of no time. A game's `tick.quit()` does not stop them; see
+    /// [`quit_requested`](Self::quit_requested).
     pub fn step(&mut self, frames: u32, delta: f32) {
         let delta = if delta.is_finite() {
             delta.max(0.0)
@@ -180,6 +182,15 @@ impl Headless {
     /// Frames run so far.
     pub fn frames(&self) -> u64 {
         self.frames
+    }
+
+    /// Whether the game asked to quit (`tick.quit()`) in a frame run so
+    /// far. The frames do not stop for it: a session stepped by hand ends
+    /// when its caller stops stepping — a dedicated server's run does —
+    /// and dropping it is the window's close, its network session saying
+    /// goodbye.
+    pub fn quit_requested(&self) -> bool {
+        self.app.quit.is_asked()
     }
 
     /// How many times a UI panel's texture was drawn so far: a panel is

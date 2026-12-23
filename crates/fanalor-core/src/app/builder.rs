@@ -13,8 +13,14 @@ impl App {
     ///
     /// Without one the scene is drawn straight to the window and no UI exists,
     /// which is what a shipped game wants.
+    ///
+    /// With one, the window belongs to the UI: a game's `tick.quit()` no
+    /// longer ends the loop, and is held for the UI to answer with
+    /// [`UiFrame::take_game_quit`] — the editor stops its play. A UI that
+    /// never takes it leaves the game's quit unanswered.
     pub fn with_ui(mut self, ui: impl FnMut(&mut egui::Ui, &mut UiFrame<'_>) + 'static) -> Self {
         self.ui = Some(Box::new(ui));
+        self.quit.answered_by(super::quit::Answerer::Ui);
         self
     }
 

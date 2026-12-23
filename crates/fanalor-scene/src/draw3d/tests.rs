@@ -101,7 +101,7 @@ fn zero_scale_despawned_and_broken_instances_are_not_drawn() {
         2,
         "the collapsed one is culled, the broken one left out"
     );
-    assert!(list.warned.meshes.contains(&broken), "and warned about");
+    assert!(list.own.warned.meshes.contains(&broken), "and warned about");
     world.despawn(gone);
     list.rebuild(&world, &view(None), &mut meshes, None, None);
     assert_eq!(drawn(&list), 1);
@@ -186,7 +186,10 @@ fn a_flattened_or_tiny_mesh_is_drawn_and_a_line_is_not() {
     }
     let list = DrawList3D::from_world(&world, &view(None), &mut meshes, None, None);
     assert_eq!(drawn(&list), 3, "the line covers nothing");
-    assert!(list.warned.meshes.is_empty(), "and none is worth a warning");
+    assert!(
+        list.own.warned.meshes.is_empty(),
+        "and none is worth a warning"
+    );
     let huge = mesh(&mut world, BuiltinMesh::Cube, Vec3::new(0.0, 0.0, -9.0));
     world.insert(
         huge,
@@ -195,7 +198,7 @@ fn a_flattened_or_tiny_mesh_is_drawn_and_a_line_is_not() {
     let list = DrawList3D::from_world(&world, &view(None), &mut meshes, None, None);
     assert_eq!(drawn(&list), 3);
     assert!(
-        list.warned.meshes.contains(&huge),
+        list.own.warned.meshes.contains(&huge),
         "an overflowing one is said once"
     );
 }
