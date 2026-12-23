@@ -24,7 +24,7 @@ tick them when it passes. The rest are by hand.
   - [ ] arena and courtyard hosted and on their dedicated servers, with bots
   - [ ] the editor driven live on a sample and on both generated games (`new-game`, `--3d`)
   - [ ] the web builds' tests, `cargo xtask guide`, `cargo xtask migrate --check`
-  - [ ] the benchmarks against the previous release's tag (`cargo xtask bench --save` in a worktree of it, then `--compare` here): CI only compares with the merge base
+  - [ ] the benchmarks against the previous release's tag (`RUSTFLAGS="$(cat <this worktree>/crates/fanalor-bench/rustflags.txt)" cargo xtask bench --save` in a worktree of it, so it builds with this release's bench flags, then `--compare` here; docs/RELEASE.md): CI only compares with the merge base
   - [ ] wasm sizes measured against the last pass, recorded in the dogfood decision and in `docs/WEB.md`
   - [ ] what it found fixed with a test, or under its decision's **Not yet**
 - [ ] On a minor release, the docs as built (as README rows 87, 110, 131, 163): guide chapters for its stages, ARCHITECTURE.md's overview and crate tables, `3d-overview.md`'s table "as built"

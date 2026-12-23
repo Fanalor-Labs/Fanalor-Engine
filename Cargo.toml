@@ -55,6 +55,10 @@ serde_json = "1.0.154"
 # and writes a standalone game's root manifest from the engine's (`display`).
 toml_edit = { version = "0.25.13", default-features = false, features = ["parse", "display"] }
 base64 = "0.23.1"
+# A test's port that refuses connections: a TCP socket bound and never
+# listening, which `std` cannot make (`fanalor-testkit`'s `ClosedPort`).
+# Already in the tree through `tokio`.
+socket2 = "0.6.5"
 # `cargo xtask web-size`: the web build's wasm measured as a host sends it,
 # gzipped (stage 164). Already in the tree through `png`.
 flate2 = "1.1.9"
@@ -193,7 +197,11 @@ codegen-units = 1
 # no longer moves a benchmark (d150 measured `encode-diff-postcard` 29 %
 # slower under the defaults from a suite added beside it, and 3 % under
 # this). `cargo bench` and `--profile bench` builds land in target/release
-# (docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md).
+# (docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md). `cargo xtask
+# bench` and CI also add crates/fanalor-bench/rustflags.txt to RUSTFLAGS
+# (every function on 64 bytes; a profile cannot carry flags on stable): with
+# one codegen unit any change moves where an unchanged loop lands in its
+# cache line (docs/decisions/d160-bench-builds-align-every-function-to-a-cache-line.md).
 [profile.bench]
 codegen-units = 1
 lto = "thin"

@@ -658,6 +658,21 @@ jobs:
           # The base's commit, for its own copy of the suite.
           fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
+      # The bench flags (crates/fanalor-bench/rustflags.txt, every function
+      # on 64 bytes; decision d160) on top of the workflow's -D warnings,
+      # for every later step: both sides' builds below, and rust-cache,
+      # which keys the cache by RUST* variables as its own step sees them.
+      # Set here, a cache of dependencies built without the flags is never
+      # an exact hit. A missing or empty file fails the job.
+      - name: The bench flags
+        run: |
+          set -eu
+          file=crates/fanalor-bench/rustflags.txt
+          test -f "$file" || { echo "::error::$file is missing"; exit 1; }
+          flags=$(cat "$file")
+          test -n "$flags" || { echo "::error::$file is empty"; exit 1; }
+          echo "RUSTFLAGS=$RUSTFLAGS $flags" >> "$GITHUB_ENV"
+          echo "RUSTFLAGS: $RUSTFLAGS $flags"
       - uses: Swatinem/rust-cache@v2
         with:
           key: bench
@@ -687,9 +702,14 @@ jobs:
       # lands in target/release; a base from before 173b has no such
       # profile and builds plain release, so the first run across it
       # compares the two profiles, not the code: that pull request states
-      # a waiver for what the profile alone moved (decision 173b).
+      # a waiver for what the profile alone moved (decision 173b). Both
+      # sides build with the head's bench flags ("The bench flags" above),
+      # as `cargo xtask bench` does: without them a loop unchanged byte for
+      # byte lands elsewhere in its cache line after any change to the
+      # binary, and ran 16–24 % slower for that alone (decision d160).
       - name: Both suites, with the bench profile
         run: |
+          echo "RUSTFLAGS: $RUSTFLAGS"
           mkdir -p bench-out
           if [ "${{ steps.base.outputs.suite }}" = yes ]; then
             cargo build --profile bench -p fanalor-bench --manifest-path ../base/Cargo.toml --target-dir target

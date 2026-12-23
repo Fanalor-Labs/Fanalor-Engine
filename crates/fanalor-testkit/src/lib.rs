@@ -1,5 +1,7 @@
 //! Headless GPU scaffolding shared by every crate's integration tests, and
-//! the few measurements several crates' tests make the same way.
+//! the few measurements and fixtures several crates' tests make the same
+//! way — among them [`ClosedPort`], a loopback port that refuses
+//! connections.
 //!
 //! Never shipped: `publish = false`, a dev-dependency of every crate but
 //! `fanalor-bench`, whose GPU benchmarks make their device the same way.
@@ -14,6 +16,8 @@
 
 #![warn(missing_docs)]
 
+#[cfg(not(target_arch = "wasm32"))]
+mod closed_port;
 mod device;
 mod evidence;
 pub mod gltf;
@@ -26,6 +30,8 @@ mod scratch;
 pub mod synth;
 mod workspace_assets;
 
+#[cfg(not(target_arch = "wasm32"))]
+pub use closed_port::ClosedPort;
 pub use device::{headless_device, wait_idle};
 pub use evidence::{adapter_line, artifacts_root, Evidence, Report, ARTIFACTS_VAR, REPORT_FILE};
 pub use image_bytes::{jpeg_bytes, png_bytes, png_bytes_with, ring_png};

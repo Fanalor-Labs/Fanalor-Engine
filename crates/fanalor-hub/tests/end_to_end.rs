@@ -98,23 +98,34 @@ impl Drop for Stopped {
     }
 }
 
-fn free_port() -> u16 {
-    std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|listener| listener.local_addr())
-        .map(|address| address.port())
-        .expect("a free port")
-}
+/// What the editor's bridge logs once it listens, before its address
+/// (`fanalor-bridge`'s `server.rs`).
+const LISTENING: &str = "editor bridge listening on ";
 
-/// Waits for the editor's bridge on `port`, reading `log` on failure.
-fn connect(port: u16, log: &Path) -> BridgeClient {
+/// Waits for the editor's bridge — started with `--bridge 0`, on the port
+/// its log names — reading `log` on failure. The editor picks the port: one
+/// taken here and dropped could be another program's by the time the
+/// editor binds it.
+fn connect(log: &Path) -> BridgeClient {
     let start = Instant::now();
     loop {
-        if let Ok(client) = BridgeClient::connect(port, Duration::from_secs(2)) {
+        // Complete lines only: the last may still be being written, and a
+        // port cut short still parses.
+        let text = read(log);
+        let complete = text.rfind('\n').map_or("", |end| &text[..end]);
+        let address = complete.lines().find_map(|line| {
+            let (_, address) = line.split_once(LISTENING)?;
+            address.trim().parse::<std::net::SocketAddr>().ok()
+        });
+        if let Some(client) =
+            address.and_then(|at| BridgeClient::connect(at.port(), Duration::from_secs(2)).ok())
+        {
             return client;
         }
         assert!(
             start.elapsed() < ANSWER,
-            "the bridge never answered:\n{}",
+            "the bridge never answered (its port is read from the log, at `info`: \
+             is RUST_LOG filtering it out?):\n{}",
             read(log)
         );
         std::thread::sleep(Duration::from_millis(300));
@@ -319,8 +330,7 @@ fn a_3d_project_on_a_git_tag_is_made_built_opened_and_hot_reloaded_in_its_shared
     let in_target = || engine_units(&folder.join("target"));
     assert!(in_target().iter().all(|(_, units)| units.is_empty()));
 
-    let port = free_port();
-    hub.editor_args = vec!["--bridge".to_owned(), port.to_string()];
+    hub.editor_args = vec!["--bridge".to_owned(), "0".to_owned()];
     let reopened = Instant::now();
     hub.open(&folder);
     finish(&mut hub, &folder, BUILD);
@@ -329,7 +339,7 @@ fn a_3d_project_on_a_git_tag_is_made_built_opened_and_hot_reloaded_in_its_shared
     let running = hub.editor(&folder).expect("the editor launched");
     let _stop = Stopped(running.id());
     let log = paths.editor_log(&folder, &layout.name);
-    let mut client = connect(port, &log);
+    let mut client = connect(&log);
     status_until(&mut client, &log, "the game loaded", |status| {
         !status["game"]["loaded"].is_null() && status["game"]["building"] == false
     });

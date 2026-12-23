@@ -8,10 +8,12 @@
 //!
 //!   xvfb-run -a cargo test -p fanalor-editor --test netplay -- --ignored
 
+mod common;
+
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command as Process, Stdio};
 use std::time::{Duration, Instant};
 
+use common::{launch, Editor};
 use fanalor_bridge::{BridgeClient, Command};
 use serde_json::Value;
 
@@ -42,61 +44,6 @@ fn project(scene: &str) -> (fanalor_testkit::Scratch, PathBuf) {
     )
     .expect("the manifest");
     (dir, assets)
-}
-
-/// The editor process, killed when the test ends however it ends.
-struct Editor {
-    child: Child,
-    log: PathBuf,
-}
-
-impl Editor {
-    fn log(&self) -> String {
-        std::fs::read_to_string(&self.log).unwrap_or_else(|e| format!("(no log: {e})"))
-    }
-}
-
-impl Drop for Editor {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-fn launch(assets: &Path) -> (Editor, BridgeClient) {
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|l| l.local_addr())
-        .map(|a| a.port())
-        .expect("a free port");
-    let log = assets.with_file_name("editor.log");
-    let stderr = std::fs::File::create(&log).expect("the log file");
-    let child = Process::new(env!("CARGO_BIN_EXE_fanalor-editor"))
-        .args(["scenes/box.ron", "--bridge", &port.to_string()])
-        .env("FANALOR_ASSET_ROOT", assets)
-        .env(
-            "RUST_LOG",
-            std::env::var("RUST_LOG").unwrap_or_else(|_| "info".to_owned()),
-        )
-        .stdout(Stdio::null())
-        .stderr(stderr)
-        .spawn()
-        .expect("the editor starts");
-    let mut editor = Editor { child, log };
-    let start = Instant::now();
-    loop {
-        if let Ok(client) = BridgeClient::connect(port, Duration::from_secs(2)) {
-            return (editor, client);
-        }
-        if let Ok(Some(status)) = editor.child.try_wait() {
-            panic!("the editor exited ({status}):\n{}", editor.log());
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(120),
-            "the bridge never answered; the editor logged:\n{}",
-            editor.log()
-        );
-        std::thread::sleep(Duration::from_millis(300));
-    }
 }
 
 fn call(editor: &Editor, client: &mut BridgeClient, command: Command) -> Value {
