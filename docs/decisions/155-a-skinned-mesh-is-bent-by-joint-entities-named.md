@@ -54,8 +54,9 @@ where a 3D mesh brings them in its file.
   each, no allocation — O(parented entities), estimated at 0.1–0.3 ms
   for 20 000 of them, and never more than the `Children::of` index every
   frame built before. Changed, the kept links are rewritten in place (a
-  name's storage reused) and every skin's joints are found again, as
-  before: `skinning3d/pose-reparent/100x6x30` moves one entity a frame.
+  name's storage reused) and every skin's joints are found again into
+  the storage they were kept in, as before:
+  `skinning3d/pose-reparent/100x6x30` moves one entity a frame.
 - **On the GPU** (`fanalor-render/src/render3d/skin/`, `shaders/skin3d.wgsl`;
   the formats and limits in `docs/api-notes/wgpu.md`): the skin is a **separate vertex
   stream**, `SkinVertex3D { joints: Uint16x4, weights: Unorm16x4 }` at

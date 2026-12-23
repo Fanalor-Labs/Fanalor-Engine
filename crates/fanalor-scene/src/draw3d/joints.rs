@@ -32,14 +32,18 @@ struct Link {
     name: Option<String>,
 }
 
-/// A skin's joints as found: from its `root` and `joints` as they were.
-/// The default is right for the default skin — no joints, none found.
+/// A skin's joints as found: from its `root` and `joints` as they were,
+/// in the hierarchy as it was. Kept when the hierarchy changes, so finding
+/// them again reuses its storage.
 #[derive(Debug, Default)]
 struct Found {
     root: u32,
     joints: Vec<String>,
     /// Each joint's entity, `None` for a path that names nothing.
     entities: Vec<Option<Entity>>,
+    /// Which hierarchy they were found in ([`SkinJoints::hierarchy`]);
+    /// `None` until they are found.
+    hierarchy: Option<u64>,
     /// The rebuild that last asked for it.
     seen: u64,
 }
@@ -52,18 +56,21 @@ pub(super) struct SkinJoints {
     found: HashMap<Entity, Found>,
     /// Counts rebuilds: a skin not asked for in the last is let go.
     rebuild: u64,
+    /// Counts the changes to the hierarchy `links` holds: joints found in
+    /// another are found again.
+    hierarchy: u64,
 }
 
 impl SkinJoints {
-    /// Starts a rebuild of `world`, which has skins: every joint found is
-    /// let go if the hierarchy is not the one they were found in, and the
-    /// skins the last rebuild did not ask for are.
+    /// Starts a rebuild of `world`, which has skins: every skin's joints
+    /// are to be found again if the hierarchy is not the one they were
+    /// found in, and the skins the last rebuild did not ask for are let go.
     pub(super) fn begin(&mut self, world: &World) {
         let last = self.rebuild;
         self.found.retain(|_, found| found.seen == last);
         self.rebuild = last.wrapping_add(1);
         if self.sync(world) {
-            self.found.clear();
+            self.hierarchy = self.hierarchy.wrapping_add(1);
         }
     }
 
@@ -90,9 +97,13 @@ impl SkinJoints {
         mut find: impl FnMut(&str) -> Option<Entity>,
     ) -> &[Option<Entity>] {
         let found = self.found.entry(entity).or_default();
-        if found.root != skin.root || found.joints != skin.joints {
+        let edited = found.root != skin.root || found.joints != skin.joints;
+        if edited {
             found.root = skin.root;
             found.joints.clone_from(&skin.joints);
+        }
+        if edited || found.hierarchy != Some(self.hierarchy) {
+            found.hierarchy = Some(self.hierarchy);
             found.entities.clear();
             found
                 .entities
