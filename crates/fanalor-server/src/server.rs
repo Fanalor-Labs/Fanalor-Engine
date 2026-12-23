@@ -83,7 +83,8 @@ impl Server {
         }
     }
 
-    /// Ticks on the wall clock for `duration`.
+    /// Ticks on the wall clock for `duration`, or until the game asks to
+    /// quit, as [`run`](Self::run) does.
     pub fn run_for(&mut self, duration: Duration) {
         let start = Instant::now();
         self.run(|_| start.elapsed() < duration);
