@@ -26,6 +26,15 @@ const SPANISH: &str = r#"(version: 2, strings: {
 /// An asset root holding the shipped screen, the default input map and
 /// buses, and the tables `tables` names: `(language, file)`.
 fn game(tables: &[(&str, &str)]) -> fanalor_testkit::Scratch {
+    game_with(tables, |prefab| prefab)
+}
+
+/// [`game`], its prefab as `edit` makes it of the shipped one: a game's
+/// own copy.
+pub(super) fn game_with(
+    tables: &[(&str, &str)],
+    edit: impl FnOnce(String) -> String,
+) -> fanalor_testkit::Scratch {
     let root = fanalor_testkit::scratch_root();
     for asset in [
         crate::options::OPTIONS_PREFAB,
@@ -39,7 +48,38 @@ fn game(tables: &[(&str, &str)]) -> fanalor_testkit::Scratch {
     for (language, table) in tables {
         std::fs::write(locale.join(format!("{language}.ron")), table).expect("the table");
     }
+    let prefab = root.join(crate::options::OPTIONS_PREFAB);
+    let shipped = std::fs::read_to_string(&prefab).expect("the prefab reads");
+    std::fs::write(&prefab, edit(shipped)).expect("the prefab writes");
     root
+}
+
+/// The shipped prefab's text with the entity whose id ends in `id` taken
+/// out, or changed by `change`.
+pub(super) fn entity_edited(prefab: &str, id: &str, change: impl FnOnce(&str) -> String) -> String {
+    let start = prefab
+        .find(&format!("id: \"01a2b000-0000-7000-8000-{id}\""))
+        .and_then(|at| prefab[..at].rfind("        (\n"))
+        .unwrap_or_else(|| panic!("no entity {id}"));
+    let end = start + prefab[start..].find("\n        ),\n").expect("its end") + 12;
+    format!(
+        "{}{}{}",
+        &prefab[..start],
+        change(&prefab[start..end]),
+        &prefab[end..]
+    )
+}
+
+/// The shipped prefab's language row.
+const LANGUAGE_ROW: &str = "000000000021";
+
+/// The opened screen's warnings that `needle` is in.
+fn warned(capture: &mut crate::logging::LogCapture, needle: &str) -> usize {
+    capture
+        .drain()
+        .into_iter()
+        .filter(|line| line.level == log::Level::Warn && line.message.contains(needle))
+        .count()
 }
 
 /// The shipped screen opened in `language`, under the asset root `root`,
@@ -160,4 +200,96 @@ fn the_language_row_is_hidden_with_one_language_or_none() {
     let h = opened(&root, &saves, "es");
     let world = h.session.world();
     assert!(world.get::<UiHidden>(named(world, "Language")).is_some());
+}
+
+#[test]
+fn a_game_written_in_one_language_offers_it_beside_its_tables() {
+    let root = game(&[("es", SPANISH)]);
+    let saves = fanalor_testkit::scratch_root();
+    let mut h = opened(&root, &saves, "en");
+    let world = h.session.world();
+    let row = named(world, "Language");
+    assert!(world.get::<UiHidden>(row).is_none(), "English and Spanish");
+    assert_eq!(
+        world.get::<UiDropdown>(row).map(|d| d.options.clone()),
+        Some(vec!["en".to_owned(), "Español".to_owned()]),
+        "the starting language with no table, by its code"
+    );
+    choose(&mut h, "Language", 1);
+    assert_eq!(h.session.locale().language(), "es");
+    choose(&mut h, "Language", -1);
+    assert_eq!(h.session.locale().language(), "en");
+    assert_eq!(
+        label(h.session.world(), "VSync"),
+        "VSync: on",
+        "English again"
+    );
+}
+
+#[test]
+fn a_copy_without_the_row_or_with_a_language_of_its_own_is_left_alone() {
+    crate::logging::init(false);
+    let mut capture = crate::logging::capture();
+    let english = r#"(version: 2, strings: {"language.name": "English"})"#;
+    let tables = [("en", english), ("es", SPANISH)];
+
+    // A copy from before the row: two languages, and no warning.
+    let root = game_with(&tables, |prefab| {
+        entity_edited(&prefab, LANGUAGE_ROW, |_| String::new())
+    });
+    let saves = fanalor_testkit::scratch_root();
+    let h = opened(&root, &saves, "en");
+    assert!(h.screen.borrow().is_some(), "opened without a row");
+    assert_eq!(warned(&mut capture, "part named \"Language\""), 0);
+
+    // A label of the game's own called Language, from before there was a
+    // row: one language, so a row would be hidden; the label is not.
+    let root = game_with(&tables[1..], |prefab| {
+        entity_edited(&prefab, LANGUAGE_ROW, |entity| {
+            entity
+                .lines()
+                .filter(|line| !line.contains("\"UiDropdown\""))
+                .map(|line| line.replace("content:\"\"", "content:\"Mine\""))
+                .collect::<Vec<_>>()
+                .join("\n")
+                + "\n"
+        })
+    });
+    let h = opened(&root, &saves, "es");
+    let world = h.session.world();
+    let mine = named(world, "Language");
+    assert!(
+        world.get::<UiHidden>(mine).is_none(),
+        "not the engine's row"
+    );
+    assert_eq!(shown(world, "Language"), "Mine");
+}
+
+#[test]
+fn a_language_switched_to_with_no_table_is_not_offered() {
+    // A game in Spanish that switched to French, which has no table: the
+    // row offers Spanish alone, so it is hidden — choosing French back
+    // would show keys.
+    let root = game(&[("es", SPANISH)]);
+    let saves = fanalor_testkit::scratch_root();
+    let mut opened = None;
+    let app = App::default()
+        .with_asset_root(&*root)
+        .with_language("es")
+        .with_save_dir(&*saves)
+        .with_update(move |tick| {
+            if opened.is_none() {
+                tick.locale.set_language("fr");
+                opened = Some(OptionsScreen::open(tick, &OptionsConfig::default()).expect("opens"));
+            }
+        });
+    let mut session = Headless::new(app).with_screen(Vec2::new(1280.0, 720.0));
+    session.step(2, FRAME);
+    let world = session.world();
+    let row = named(world, "Language");
+    assert_eq!(
+        world.get::<UiDropdown>(row).map(|d| d.options.clone()),
+        Some(vec!["Español".to_owned()])
+    );
+    assert!(world.get::<UiHidden>(row).is_some());
 }

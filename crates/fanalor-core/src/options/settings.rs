@@ -226,9 +226,9 @@ impl Settings {
     /// scale if one is — from the next frame on, as `tick.window` and
     /// `tick.ui` do — and switches `tick.locale` to the language kept, if
     /// one is and its table is still there (one that is gone is said, and
-    /// the game's language stays). A volume out of `0..=1`, or not a number, is kept in
-    /// range. A `ui_scale` of `None` leaves the UI's scale as the game set
-    /// it; one [`UiControls::check_scale`](fanalor_scene::UiControls::check_scale)
+    /// the game's language stays). A volume out of `0..=1`, or not a
+    /// number, is kept in range. A `ui_scale` of `None` leaves the UI's
+    /// scale as the game set it; one [`UiControls::check_scale`](fanalor_scene::UiControls::check_scale)
     /// refuses — a file edited by hand — is said once, and the scale stays.
     pub fn apply(&self, tick: &mut Tick<'_>) {
         if let Some((width, height)) = self.windowed_size {
