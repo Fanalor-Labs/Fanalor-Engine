@@ -245,3 +245,106 @@ fn the_starting_scene_is_in_before_the_first_tick() {
     assert_eq!(*seen.borrow(), vec!["goal", "ground"]);
     assert_eq!(names(&app.world), vec!["goal", "ground"]);
 }
+
+/// Writes `prefabs/house.prefab.ron`: a 3D house with a roof under it,
+/// and a chimney under that when `chimney`. The same record ids every
+/// time, as a prefab edited and saved again keeps them. Answers the
+/// house's record and the roof's.
+fn write_house(root: &Path, chimney: bool) -> (SceneId, SceneId) {
+    use fanalor_scene::Transform3D;
+    let id = |raw: &str| SceneId(raw.parse().expect("a uuid"));
+    let (house_id, roof_id) = (
+        id("019fe500-0000-7000-8000-0000000000a1"),
+        id("019fe500-0000-7000-8000-0000000000a2"),
+    );
+    let mut world = World::new();
+    let part = |world: &mut World, id: SceneId, name: &str| {
+        let entity = world.spawn();
+        world.insert(entity, id);
+        world.insert(entity, Name::new(name));
+        world.insert(entity, Transform3D::default());
+        entity
+    };
+    let house = part(&mut world, house_id, "house");
+    let roof = part(&mut world, roof_id, "roof");
+    hierarchy::set_parent(&mut world, roof, house).expect("parents");
+    if chimney {
+        let top = part(
+            &mut world,
+            id("019fe500-0000-7000-8000-0000000000a3"),
+            "chimney",
+        );
+        hierarchy::set_parent(&mut world, top, roof).expect("parents");
+    }
+    let registry = ComponentRegistry::with_defaults();
+    let file = fanalor_scene::prefab::fragment(&world, &registry, house).expect("cut");
+    let full = root.join("prefabs/house.prefab.ron");
+    std::fs::create_dir_all(full.parent().expect("a parent")).expect("dir");
+    fanalor_scene::format::write(&file, &full).expect("written");
+    (house_id, roof_id)
+}
+
+/// Writes `scenes/village.ron`: one instance of the house, its root's
+/// record and, when `roof` names it, the roof's under it.
+fn write_village(root: &Path, house: SceneId, roof: Option<SceneId>) {
+    use fanalor_scene::{PrefabInstance, PrefabPart, Transform3D};
+    let mut level = World::new();
+    let copy = named(&mut level, "house");
+    level.insert(copy, Transform3D::default());
+    level.insert(copy, PrefabInstance::new(path("prefabs/house.prefab.ron")));
+    level.insert(copy, PrefabPart::new(house));
+    if let Some(record) = roof {
+        let top = named(&mut level, "roof");
+        level.insert(top, Transform3D::default());
+        level.insert(top, PrefabPart::new(record));
+        hierarchy::set_parent(&mut level, top, copy).expect("parents");
+    }
+    let file = fanalor_scene::format::to_scene_file(&level, &ComponentRegistry::with_defaults())
+        .expect("saves");
+    let full = root.join("scenes/village.ron");
+    std::fs::create_dir_all(full.parent().expect("a parent")).expect("dir");
+    std::fs::write(full, ron::to_string(&file).expect("serialises")).expect("writes");
+}
+
+/// The entity named `name`, and the name of the one it hangs under.
+fn parent_name(world: &World, name: &str) -> Option<String> {
+    let (entity, _) = world.query::<Name>().find(|(_, n)| n.as_str() == name)?;
+    let parent = hierarchy::parent_of(world, entity)?;
+    world.get::<Name>(parent).map(|n| n.as_str().to_owned())
+}
+
+#[test]
+fn the_starting_scene_s_instance_saved_as_its_root_arrives_whole() {
+    // #253's smallest example: what a game's own binary opens with, run
+    // headless. The scene holds the instance's root alone.
+    let root = scratch_root();
+    let (house, _) = write_house(&root, false);
+    write_village(&root, house, None);
+    let mut app = App::default().with_asset_root(&root);
+    app.load_scene(&path("scenes/village.ron"));
+    let mut opened = crate::Headless::new(app);
+
+    opened.step(1, FRAME);
+
+    assert_eq!(names(opened.world()), vec!["house", "roof"]);
+    assert_eq!(
+        parent_name(opened.world(), "roof").as_deref(),
+        Some("house")
+    );
+}
+
+#[test]
+fn the_starting_scene_meets_a_part_added_to_its_prefab_since() {
+    // Saved whole when the house had no chimney; the prefab has one now.
+    let root = scratch_root();
+    let (house, roof) = write_house(&root, false);
+    write_village(&root, house, Some(roof));
+    write_house(&root, true);
+    let mut app = App::default().with_asset_root(&root).with_simulation();
+    app.load_scene(&path("scenes/village.ron"));
+
+    app.advance(FRAME);
+
+    assert_eq!(names(&app.world), vec!["chimney", "house", "roof"]);
+    assert_eq!(parent_name(&app.world, "chimney").as_deref(), Some("roof"));
+}
