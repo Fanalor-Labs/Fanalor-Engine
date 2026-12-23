@@ -120,3 +120,35 @@ fn a_ui_file_kept_alone_is_applied_as_0_5_did() {
         assert_eq!(Settings::kept_ui_scale(&saves), Some(1.25));
     }
 }
+
+#[test]
+fn a_kept_language_is_applied_unless_its_table_is_gone() {
+    let root = fanalor_testkit::scratch_root();
+    let locale = root.join(fanalor_scene::locale::LOCALE_DIR);
+    std::fs::create_dir_all(&locale).expect("the locale folder");
+    std::fs::write(locale.join("es.ron"), "(version: 2)").expect("a table");
+    let language_after = |kept: &str| {
+        let saves = fanalor_testkit::scratch_root();
+        Saves::in_dir(&saves)
+            .write_text(
+                OPTIONS_FILE,
+                &format!("(version: 2, language: Some({kept:?}))"),
+            )
+            .expect("writes");
+        let mut started = false;
+        let app = App::default()
+            .with_asset_root(&*root)
+            .with_language("en")
+            .with_save_dir(&*saves)
+            .with_update(move |tick| {
+                if !std::mem::replace(&mut started, true) {
+                    Settings::apply_saved(tick);
+                }
+            });
+        let mut session = Headless::new(app);
+        session.step(1, FRAME);
+        session.locale().language().to_owned()
+    };
+    assert_eq!(language_after("es"), "es");
+    assert_eq!(language_after("fr"), "en", "no table: the game's stays");
+}

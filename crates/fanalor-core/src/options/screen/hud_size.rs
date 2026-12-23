@@ -67,6 +67,10 @@ impl OptionsScreen {
             }
             None => value,
         };
-        say(world, self.hud_size_label, &labels::hud_size(shown));
+        say(
+            world,
+            self.hud_size_label,
+            &labels::hud_size(tick.locale, shown),
+        );
     }
 }

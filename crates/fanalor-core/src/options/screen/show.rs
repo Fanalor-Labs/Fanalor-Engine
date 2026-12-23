@@ -12,6 +12,7 @@ impl OptionsScreen {
     /// Every label and value as the settings and the map now are.
     pub(super) fn show_everything(&self, tick: &mut Tick<'_>) {
         let size = self.chosen_size(tick);
+        let locale = &*tick.locale;
         let world = &mut *tick.world;
         let mode = display::index_of(&self.modes, self.settings.fullscreen);
         if let Some(dropdown) = self
@@ -33,26 +34,49 @@ impl OptionsScreen {
         if let Some(toggle) = self.vsync.and_then(|e| world.get_mut::<UiToggle>(e)) {
             toggle.on = vsync;
         }
-        say(world, self.vsync_label, &labels::vsync(vsync, can_vsync));
+        if let Some(dropdown) = self.language.and_then(|e| world.get_mut::<UiDropdown>(e)) {
+            let now = locale.language();
+            dropdown.selected = self
+                .languages
+                .iter()
+                .position(|(language, _)| language == now)
+                .unwrap_or(0);
+        }
+        say(
+            world,
+            self.vsync_label,
+            &labels::vsync(locale, vsync, can_vsync),
+        );
         self.show_hud_size(tick);
+        let locale = &*tick.locale;
         let world = &mut *tick.world;
         for volume in &self.volumes {
             let value = self.settings.volume(&volume.bus);
             if let Some(slider) = world.get_mut::<UiSlider>(volume.row.control) {
                 slider.set(value);
             }
-            say(world, volume.row.label, &labels::volume(&volume.bus, value));
+            say(
+                world,
+                volume.row.label,
+                &labels::volume(locale, &volume.bus, value),
+            );
         }
+        let titles: Vec<String> = self
+            .bindings
+            .iter()
+            .map(|b| labels::action(locale, &b.action, &b.title))
+            .collect();
         let listed: Vec<(&str, &str)> = self
             .bindings
             .iter()
-            .map(|b| (b.action.as_str(), b.title.as_str()))
+            .zip(&titles)
+            .map(|(b, title)| (b.action.as_str(), title.as_str()))
             .collect();
-        for (index, row) in self.bindings.iter().enumerate() {
+        for ((index, row), title) in self.bindings.iter().enumerate().zip(&titles) {
             let (words, clashes) = if self.waiting == Some(index) {
-                (labels::waiting(&row.title), Vec::new())
+                (labels::waiting(locale, title), Vec::new())
             } else {
-                labels::binding(tick.actions, &row.action, &row.title, &listed)
+                labels::binding(locale, tick.actions, &row.action, title, &listed)
             };
             say(world, row.row.label, &words);
             if let Some(text) = row.row.label.and_then(|e| world.get_mut::<Text>(e)) {

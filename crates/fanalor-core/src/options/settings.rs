@@ -1,5 +1,5 @@
 //! What an options screen keeps besides the controls: the display, the
-//! volumes and the HUD's size, one file in the player's folder, applied
+//! volumes, the HUD's size and the language, one file in the player's folder, applied
 //! when the game starts.
 
 mod v1;
@@ -19,7 +19,8 @@ pub const OPTIONS_FILE: &str = "options.settings.ron";
 /// 0.5's, whose HUD size was a file of its own beside it.
 pub const VERSION: u32 = 2;
 
-/// The display, the volumes and the HUD's size as the player chose them.
+/// The display, the volumes, the HUD's size and the language as the player
+/// chose them.
 ///
 /// Every field but the version has a default, so a file written before a
 /// field existed still reads.
@@ -40,6 +41,7 @@ pub const VERSION: u32 = 2;
 ///         vsync: s.vsync,
 ///         volumes: s.volumes,
 ///         ui_scale: s.ui_scale,
+///         language: s.language,
 ///     }
 /// }
 /// ```
@@ -68,6 +70,13 @@ pub struct Settings {
     /// player's to keep (d159), so it is never written here.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub ui_scale: Option<f32>,
+    /// The language the player chose, as its table is named (`es`,
+    /// `pt-BR`): [`apply`](Self::apply) switches
+    /// [`tick.locale`](crate::Tick::locale) to it. `None` — the player
+    /// never chose one — leaves the language the game starts in, or sets,
+    /// and is never written here: a file from before 0.6.2 reads as one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub language: Option<String>,
 }
 
 fn on() -> bool {
@@ -83,6 +92,7 @@ impl Default for Settings {
             vsync: true,
             volumes: BTreeMap::new(),
             ui_scale: None,
+            language: None,
         }
     }
 }
@@ -192,6 +202,7 @@ impl Settings {
             vsync: tick.window.vsync(),
             volumes,
             ui_scale: None,
+            language: None,
         }
     }
 
@@ -211,9 +222,11 @@ impl Settings {
         self.volumes.get(bus).copied().unwrap_or(1.0)
     }
 
-    /// Asks the window for the display, sets every bus kept and the UI's
+    /// Asks the window for the display, sets every bus kept, the UI's
     /// scale if one is — from the next frame on, as `tick.window` and
-    /// `tick.ui` do. A volume out of `0..=1`, or not a number, is kept in
+    /// `tick.ui` do — and switches `tick.locale` to the language kept, if
+    /// one is and its table is still there (one that is gone is said, and
+    /// the game's language stays). A volume out of `0..=1`, or not a number, is kept in
     /// range. A `ui_scale` of `None` leaves the UI's scale as the game set
     /// it; one [`UiControls::check_scale`](fanalor_scene::UiControls::check_scale)
     /// refuses — a file edited by hand — is said once, and the scale stays.
@@ -234,6 +247,9 @@ impl Settings {
         }
         if let Some(scale) = self.ui_scale {
             tick.ui.set_scale(scale);
+        }
+        if let Some(language) = &self.language {
+            apply_language(tick, language);
         }
     }
 
@@ -276,6 +292,22 @@ impl Settings {
             tick.ui.set_scale(scale);
         }
         None
+    }
+}
+
+/// Switches `tick.locale` to `language`, the player's, if a table is there
+/// for it.
+fn apply_language(tick: &mut Tick<'_>, language: &str) {
+    if tick.locale.language() == language {
+        return;
+    }
+    if tick.locale.languages().iter().any(|l| l == language) {
+        tick.locale.set_language(language);
+    } else {
+        log::warn!(
+            "the language kept, {language:?}, has no table; the game stays in {:?}",
+            tick.locale.language()
+        );
     }
 }
 

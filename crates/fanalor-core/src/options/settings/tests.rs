@@ -50,6 +50,31 @@ fn a_file_with_fields_missing_reads_with_their_defaults() {
     assert!(settings.vsync);
     assert_eq!(settings.volume("music"), 1.0);
     assert_eq!(settings.ui_scale, None, "the game's");
+    assert_eq!(
+        settings.language, None,
+        "a file from before 0.6.2: the game's"
+    );
+}
+
+#[test]
+fn a_language_chosen_is_kept_and_none_is_not_written() {
+    let scratch = fanalor_testkit::scratch_root();
+    let saves = Saves::in_dir(&scratch);
+    Settings::default().save(&saves).expect("saves");
+    let text =
+        std::fs::read_to_string(saves.path_of_file(OPTIONS_FILE).expect("a path")).expect("reads");
+    assert!(
+        !text.contains("language"),
+        "none chosen, none written: {text}"
+    );
+
+    let settings = Settings {
+        language: Some("pt-BR".to_owned()),
+        ..Settings::default()
+    };
+    settings.save(&saves).expect("saves");
+    let kept = Settings::load(&saves).expect("reads").expect("kept");
+    assert_eq!(kept.language.as_deref(), Some("pt-BR"));
 }
 
 #[test]
