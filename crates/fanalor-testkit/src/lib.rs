@@ -16,6 +16,7 @@
 
 #![warn(missing_docs)]
 
+#[cfg(not(target_arch = "wasm32"))]
 mod closed_port;
 mod device;
 mod evidence;
@@ -29,6 +30,7 @@ mod scratch;
 pub mod synth;
 mod workspace_assets;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use closed_port::ClosedPort;
 pub use device::{headless_device, wait_idle};
 pub use evidence::{adapter_line, artifacts_root, Evidence, Report, ARTIFACTS_VAR, REPORT_FILE};

@@ -13,5 +13,10 @@ image.workspace = true
 # glTF fixtures' `data:` buffers (`gltf.rs`).
 base64.workspace = true
 pollster.workspace = true
-# A port held bound and not listening (`closed_port.rs`).
+
+# A port held bound and not listening (`closed_port.rs`). Not on the web:
+# socket2 has no wasm32 backend, and a web build of an engine example (the
+# browser tests, `dist --web`) builds its crate's dev-dependencies, this one
+# among them.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 socket2.workspace = true
