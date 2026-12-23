@@ -6,10 +6,9 @@
 //! for a shipped game what the editor would otherwise have to do for it.
 
 use std::collections::HashMap;
-use std::time::Duration;
 
 use fanalor_assets::{Clips, Handle};
-use fanalor_audio::{Audio, Clip, PlayParams, VoiceId};
+use fanalor_audio::{Audio, Clip, VoiceId};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::Dimension;
 use fanalor_scene::AudioSource;
@@ -18,12 +17,14 @@ use crate::app::App;
 
 mod mix;
 mod not_finite;
+mod played;
 mod reach;
 mod shots;
 mod timeline;
 
-use mix::{mix_for, place_of, positional, unheard, Ears, Loudness, Place};
+use mix::{mix_for, place_of, unheard, Ears, Loudness, Place};
 use not_finite::NotFinite;
+use played::Played;
 use reach::in_reach;
 pub(super) use shots::Shots;
 use timeline::Timeline;
@@ -281,42 +282,6 @@ impl SceneAudio {
             self.playing.remove(&entity);
             self.not_finite.forget(entity);
         }
-    }
-}
-
-/// A scene source about to be given a voice: what it is, the clip it
-/// plays, and where it is.
-struct Played<'a> {
-    source: &'a AudioSource,
-    clip: &'a Clip,
-    at: Place,
-}
-
-impl Played<'_> {
-    /// The source's own settings, `from` seconds into its clip, at the
-    /// priority of a sound placed in the world when it is positional.
-    fn params(&self, audio: &mut Audio, from: f64) -> PlayParams {
-        let mut params = self.source.params(audio.buses_mut());
-        if positional(self.source) {
-            params.priority = PlayParams::PLACED_PRIORITY;
-        }
-        params.offset = Duration::try_from_secs_f64(from).unwrap_or(Duration::ZERO);
-        params
-    }
-
-    /// Starts it with `params` ([`params`](Self::params)), at the gains it
-    /// is heard at through `ears`.
-    fn play(
-        &self,
-        audio: &mut Audio,
-        ears: &Ears,
-        unheard: &mut Unheard,
-        mut params: PlayParams,
-    ) -> VoiceId {
-        let (volume, pan) = heard(self.source.into(), self.at, ears, unheard);
-        params.volume = volume;
-        params.pan = pan;
-        audio.play(self.clip, params)
     }
 }
 
