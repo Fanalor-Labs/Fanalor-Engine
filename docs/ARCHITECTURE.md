@@ -457,6 +457,7 @@ its line here, in order.
 - [The engine's own words are keys with English behind them, and the language is an option](decisions/d161-the-engine-s-own-words-are-keys-with-english.md)
 - [A game asks to quit, and the loop ends after the frame, as a closed window ends it](decisions/d162-a-game-asks-to-quit-and-the-loop-ends-after.md)
 - [A sound out of earshot gives its voice back, and a full mixer takes the one missed least](decisions/d163-a-sound-out-of-earshot-gives-its-voice-back.md)
+- [A material moves its vertices by an offset in the world, in every pass, within a margin it names](decisions/d164-a-material-moves-its-vertices-by-an-offset-in.md)
 
 ### API notes
 

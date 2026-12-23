@@ -4,8 +4,9 @@
 // lighting is surface3d_light.wgsl and its fog environment3d.wgsl, which
 // follow it, as do the ID pass's surface3d_id.wgsl and the skinned
 // vertex's skin3d.wgsl (`shader::SURFACE_3D`).
-// `render3d::surface::compose` puts the material's own source before them
-// and the fragment entry points after.
+// `render3d::surface::compose` puts the material's own source before them,
+// and after them `engine_vertex_offset` — the material's `vertex_offset()`,
+// or none — and the fragment entry points.
 //
 // Every texture is sampled before any choice is made: Chromium's Tint
 // refuses `textureSample` (and `fwidth`) after a branch on a non-uniform
@@ -79,22 +80,28 @@ struct VertexOut {
     @location(5) @interpolate(flat, either) lights: vec3<u32>,
 };
 
-// The vertex placed in the world and seen through the frame's view.
+// The vertex placed in the world, moved by the material's
+// `vertex_offset()` — the composer's `engine_vertex_offset`, 0 without
+// one — and seen through the frame's view. Every pass's vertex stage is this,
+// so a vertex moves alike in the colour, the shadow map and the pick.
 fn vertex_out(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     let local = vec4<f32>(vertex.position, 1.0);
-    let world = vec3<f32>(
+    let placed = vec3<f32>(
         dot(instance.model_x, local),
         dot(instance.model_y, local),
         dot(instance.model_z, local),
     );
     var out: VertexOut;
-    out.clip = frame.view_proj * vec4<f32>(world, 1.0);
-    out.world = world;
     out.normal = vec3<f32>(
         dot(instance.normal_x.xyz, vertex.normal),
         dot(instance.normal_y.xyz, vertex.normal),
         dot(instance.normal_z.xyz, vertex.normal),
     );
+    // In the world, after the model: the normal and tangent are left as
+    // they were.
+    let world = placed + engine_vertex_offset(vertex, instance, placed, out.normal);
+    out.clip = frame.view_proj * vec4<f32>(world, 1.0);
+    out.world = world;
     let tangent = vertex.tangent.xyz;
     out.tangent = vec4<f32>(
         dot(instance.model_x.xyz, tangent),

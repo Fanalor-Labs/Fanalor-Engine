@@ -15,7 +15,7 @@ mod surface;
 pub use checked::Material;
 pub use custom::{
     build_custom, check_custom, compose_custom, custom_texture_paths, CustomSurfaceSource,
-    CustomTextureFile, CustomTexturePath,
+    CustomTextureFile, CustomTexturePath, VERTEX_OFFSET_MAX,
 };
 pub use surface::{StandardFile, SurfaceSource, SurfaceTexturePaths};
 

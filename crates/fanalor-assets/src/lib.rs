@@ -44,7 +44,7 @@ pub use handle::Handle;
 pub use material::{
     build_custom, check_custom, compose_custom, custom_texture_paths, CustomSurfaceSource,
     CustomTextureFile, CustomTexturePath, Material, MaterialDomain, MaterialFile, StandardFile,
-    SurfaceSource, SurfaceTexturePaths,
+    SurfaceSource, SurfaceTexturePaths, VERTEX_OFFSET_MAX,
 };
 pub use materials::{read_material_file, Materials};
 pub use meshes::{BuiltinMesh, MeshPath, Meshes, ResolvedMesh};
