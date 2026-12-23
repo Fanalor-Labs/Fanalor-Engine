@@ -8,7 +8,7 @@
   the mesh, its normal, its UV, its entity's position, its tint and the
   time. A `vertex_offset_max` uniform grows the mesh's bounds by that
   many metres so a moved mesh is not culled at the edge of the view or
-  of a shadow; the material's uniforms and textures can be read in the
-  hook. `assets/materials/sway.material.ron` is an example; the user
+  of a shadow; the material's uniforms and textures, and its `standard`
+  block and textures, can be read in the hook. `assets/materials/sway.material.ron` is an example; the user
   guide's "Moving vertices" shows it. A material without the hook draws
   exactly as before (#259).

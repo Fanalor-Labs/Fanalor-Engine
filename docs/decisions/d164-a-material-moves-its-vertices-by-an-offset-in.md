@@ -21,7 +21,8 @@ is additive (decision 173b).
 
   — an **offset in the world, in metres**, added to the vertex after its
   model (and, when skinned, its skin) places it and before the view sees
-  it. `VertexInput` (in the prelude, `shaders/surface3d.wgsl`) holds
+  it. `VertexInput` (declared by the composer's glue, only for a material
+  that has the hook — so one without it keeps the name for its own) holds
   `world` (where the vertex is, before the offset), `local` (where it is
   in the mesh — posed when skinned, as Godot's `VERTEX` is), `normal` (in
   the world, unit length), `uv`, `origin` (the instance's origin in the
@@ -30,13 +31,20 @@ is additive (decision 173b).
   clock `SurfaceInput::time` reads, `Frame3D`'s `ambient.w`, wrapped at an
   hour; every pass's frame carries it (`FrameUniform3D::shadow` and the ID
   pass's frame included), so a vertex at a given time is in one place in
-  all of them. It is `surface()`'s clock in every way, pause included;
-  the editor's previews and thumbnails are drawn at time 0.
+  all of them. It is `surface()`'s clock in every way, pause included.
+  In the editor, the inspector's material preview and a material file's
+  thumbnail draw a sphere at time 0 through a fixed view
+  (`app/draw/world3d/previews.rs`), which ignores the margin: an offset
+  larger than the sphere's frame leaves it — a preview, not a scene, so
+  not worth a framing of its own. A prefab's or scene's thumbnail is a
+  side world, drawn at the editor's clock (`shader_seconds(elapsed)`,
+  `side_world/alone.rs`) and framed by the bounds the culling gathered,
+  the margin included.
 - **One vertex stage, so every pass moves alike.** The prelude's
   `vertex_out` is what every vertex entry runs — `vs_main`, `vs_shadow`
   (each cascade), `vs_id` (the pick and the selection outline) and their
-  `_skinned` twins — and it now adds `vertex_offset_of(vertex, instance,
-  placed, normal)` to the placed point. The composer writes that glue after
+  `_skinned` twins — and it now adds `engine_vertex_offset(vertex,
+  instance, placed, normal)` to the placed point. The composer writes that glue after
   the prelude: for a material defining `vertex_offset` it builds the
   `VertexInput` and calls the hook; for any other it **returns 0**, and
   `placed + 0.0` is the point exactly. So the colour, the shadow map and
@@ -64,19 +72,35 @@ is additive (decision 173b).
   glue, a line the author never wrote; `SurfaceShader::new` checks the
   shape after parsing and says `wgsl:4: \`vertex_offset\` takes (…) and
   returns …; the hook is \`fn vertex_offset(in: VertexInput) ->
-  vec3<f32>\``. A `textureSample` in it is naga's error (no derivatives in
+  vec3<f32>\``. The trade: the name is the engine's now — a material's
+  own `fn vertex_offset` of another shape, a helper so named before
+  0.6.2, is refused with that error instead of left alone. A silent
+  ignore would hide a hook of a mistyped shape, which is the common case
+  (Godot reserves `vertex()` the same way); renaming a helper is one
+  line. A `textureSample` in it is naga's error (no derivatives in
   a vertex stage); `textureSampleLevel` is the way. A broken hook is a
   broken material: its meshes draw its standard block, the error logged
   once and shown in the inspector, as stage 138's.
-- **What the vertex stage may read.** Group 1's sampler (binding 1), the
-  material's uniform block (7) and its four textures (8–11) are now
+- **What the vertex stage may read.** Every binding of group 1 — the
+  standard block (0), the sampler (1), the standard textures (2–6), the
+  material's uniform block (7) and its four textures (8–11) — is now
   visible to the vertex stage too (`SurfaceLayouts`), so a hook reads
-  `material.<name>` — the wind's strength — and may sample a noise texture
-  with `textureSampleLevel`. The vertex stage then sees four sampled
-  textures and three uniform blocks (the frame, the material's, a skin's
-  palette), within WebGPU's and WebGL2's per-stage limits; the fragment
-  stage's count is unchanged (12 of 16). The pipeline layout is one for
-  all materials, so the change is the same for each.
+  `material.<name>` — the wind's strength — or `standard.*`, and may
+  sample any of the material's textures with `textureSampleLevel`, as
+  `surface()` may. The vertex stage then sees 9 sampled textures, 1
+  sampler and 4 uniform blocks (the frame, the standard, the material's,
+  a skin's palette), within WebGPU's and WebGL2's per-stage limits (16,
+  16, 11); the fragment stage's count is unchanged (12 of 16). The
+  pipeline layout is one for all materials, so the change is the same
+  for each. Group 0 past the frame (binding 0) — the lights, the shadow
+  map and its sampler, the sky's cube, BRDF table and sampler — stays the
+  fragment stage's: the shadow pass's group 0 has only the frame, so
+  widening it would not help the cascades. naga does not check stage
+  visibility and wgpu refuses such a pipeline only when it is made
+  (`BindingError::Invisible`), with no line: so `SurfaceShader::new`
+  walks every vertex entry's used globals (naga's
+  `ModuleInfo::get_entry_point`) and refuses one outside the
+  vertex-visible set, naming the global, at the hook's line.
 - **The margin is a uniform: `vertex_offset_max`** (fanalor-assets
   `material/custom.rs`, `VERTEX_OFFSET_MAX`). Culling is on the CPU
   against the mesh's box (stage 135) — the view's frustum, and each
@@ -90,8 +114,13 @@ is additive (decision 173b).
   `gathered_bounds` read. It counts only when the shader has the hook
   (`CustomSurfaceSource::vertex_offset_max`, `SurfaceShader::
   moves_vertices`). A margin that is no `Float` of 0 or more is the
-  material's error; one that is not finite is read as 0 and said, by
-  stage 83's rule for every uniform; a hook with no margin named is
+  material's error, when the shader has the hook (without it, the name
+  is any uniform's, of any value, as before 0.6.2); one that is not
+  finite is read as 0 and said, by stage 83's rule for every uniform —
+  no growth, not "never cull" (`Aabb3::grown` grows by a positive finite
+  margin only; an infinite box would also poison `gathered_bounds` and
+  the cascade fit). The editor's draft reads it the same, every number
+  finite, as the saved file loads; a hook with no margin named is
   warned about once a read ("culled at their own bounds"), and drawn.
   **Why a uniform and not a field of its own**: the task asked for a
   material-file field, but `MaterialFile` and `StandardFile` are public
@@ -130,8 +159,8 @@ is additive (decision 173b).
   writes every vertex entry as GLSL ES 300 at load, so a hook WebGL2
   cannot run is refused on every platform, as before. A vertex stage has
   no uniformity rule for Tint to refuse. The layouts' new vertex
-  visibility — four sampled textures, one sampler, three uniform blocks
-  in the vertex stage — is within `downlevel_webgl2_defaults` (16, 16,
+  visibility — 9 sampled textures, 1 sampler, 4 uniform blocks in the
+  vertex stage — is within `downlevel_webgl2_defaults` (16, 16,
   11). Not run in a browser in this change: the web tests need one, and
   this container has none.
 - **What the engines do**: Unreal's *World Position Offset* — an offset in
@@ -162,26 +191,33 @@ is additive (decision 173b).
   frame exactly; the hook reads the time (half a metre a second: 2 m at
   4 s and at 3604 s), a uniform, `world − origin` (doubled about the
   origin, wherever it stands), `local`, `normal` and `uv`; a custom data
-  texture sampled with `textureSampleLevel` in the vertex stage; the ID
-  pass picks a cube moved 3 m into the view's middle.
+  texture sampled with `textureSampleLevel` in the vertex stage, and the
+  standard's base-colour texture and block (refused by the GPU, the
+  square left where it was, with group 1 fragment-only); the ID pass
+  picks a cube moved 3 m into the view's middle.
   `render3d/surface/vertex_offset.rs` — the declaration found and not
   (comments, nesting, a call, a longer name, a field); a hook reading
   every input validates and `moves_vertices`, none and the standard do
   not; an error inside it at its own line (`wgsl:6:`), four wrong shapes
   each said at `wgsl:4:` with the hook's shape, `textureSample` refused and
-  `textureSampleLevel` taken. `render3d/bounds.rs` — `grown` by a positive
+  `textureSampleLevel` taken; the standard block and textures read, and
+  `lights`, `brdf_table` and `sky_cube` refused by name at the hook's
+  line (the same read in `surface()` taken); `VertexInput` only in the
+  hook's glue. `render3d/bounds.rs` — `grown` by a positive
   margin, and by 0, a negative, NaN or ∞ not at all. fanalor-assets'
   `materials/vertex_offset_tests.rs` — the margin read, 0 without the
   hook, a hook without one warned and drawn, a negative or `Vec2` margin
-  the standard block with its error, NaN read as 0, a broken hook at its
+  the standard block with its error — and any value without the hook —
+  NaN read as 0, a broken hook at its
   line, the shipped sway loaded with its margin, the hook written into
   and out of the `.wgsl` and reloaded under one handle. fanalor-scene's
   `draw3d/margin_tests.rs` — a cube just past the view's edge drawn by its
   margin, the standard, a margin without the hook and a hook without a
   margin culled; its grown box its gathered bounds; a cube just out of a
-  cascade cast into it by its margin.
+  cascade cast into it by its margin. fanalor-editor's
+  `surface_doc/draft.rs` — the draft's NaN margin and colour read as 0.
 - **Not yet**: a normal hook; per-instance values for the hook (as for
   `surface()`, stage 138's Not yet) and a per-instance margin; motion
-  vectors (none in the engine); the editor's preview sphere animating (a
-  swaying material's preview is drawn at time 0, as a scrolling one's);
+  vectors (none in the engine); the editor's preview sphere animating, or
+  framed by the margin (drawn at time 0, as a scrolling material's);
   CPU queries that follow the offset.

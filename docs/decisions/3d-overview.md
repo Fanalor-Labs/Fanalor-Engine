@@ -515,8 +515,9 @@ loads); `domain: Surface` is a 3D material.
   same bytes. Normals are left as they were. Its `vertex_offset_max`
   uniform grows each instance's world box for the view's and the
   cascades' culling (Unreal's World Position Offset and its maximum
-  displacement). The material's uniform block, its textures and the
-  sampler are visible to the vertex stage.
+  displacement). All of group 1 — the standard block, the material's,
+  every texture and the sampler — is visible to the vertex stage; a hook
+  reading group 0's lights or sky is refused at its line.
 - **A render texture is an image** (stage 157): a surface material may
   name a `.rendertexture.ron` as any of its textures, and shows the
   picture the camera drawing into it made earlier in the frame; a camera
