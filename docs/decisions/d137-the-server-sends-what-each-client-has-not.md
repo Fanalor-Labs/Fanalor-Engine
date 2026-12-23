@@ -82,7 +82,16 @@ connections and the scene; `fanalor-core` drives it from the loop and
   sends stays aside until the level goes — a coin taken before the
   client loaded the level does not come back as a ghost. A synchronous
   replace (`load_scene`) sets them aside the same way
-  (`spawn_scene_as_authored` answers what it left out). The set-aside
+  (`spawn_scene_as_authored` answers what it left out). A prefab
+  instance among what comes back is synced with its file once the
+  snapshot is in and its parents resolved — one `prefab::sync_sources`
+  for the snapshot, nothing when no level record came back
+  (`client/level_instances.rs`) — so one saved as its root alone, or
+  behind its prefab, arrives whole, its new parts under
+  `SceneId::derived` ids the server's sync gave them too; a replicated
+  part it adds is despawned, the server's to send as a prefab spawned by
+  path leaves it, and a replicated value the sync put back is the
+  server's again (0.6.2, #253). The set-aside
   records outlive the session connecting (a game's opening level is
   loaded before it joins) — and, by design, a reconnect: a client that
   joins a server on another level without loading it keeps records
