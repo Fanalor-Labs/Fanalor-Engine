@@ -111,12 +111,10 @@ async fn tools_reach_the_editor_and_carry_its_answers_back() {
 
 #[tokio::test]
 async fn no_editor_is_an_answer_naming_the_flag() {
-    // A port nothing listens on: bound and dropped.
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .and_then(|l| l.local_addr())
-        .expect("a free port")
-        .port();
-    let client = client_of(FanalorMcp::with_editor_port(repo_project(), port)).await;
+    // A port nothing listens on for the whole test — not a dropped
+    // listener's, which the stand-in editors beside it may be given.
+    let closed = fanalor_testkit::ClosedPort::new().expect("a port");
+    let client = client_of(FanalorMcp::with_editor_port(repo_project(), closed.port())).await;
     let status = call(&client, "editor_status", json!({})).await;
     assert_eq!(status.is_error, Some(true));
     assert!(

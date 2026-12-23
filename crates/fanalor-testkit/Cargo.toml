@@ -1,6 +1,6 @@
 [package]
 name = "fanalor-testkit"
-description = "Headless GPU scaffolding shared by the workspace's integration tests."
+description = "Headless GPU scaffolding and a refusing port, shared by the workspace's tests."
 publish = false
 version.workspace = true
 edition.workspace = true
@@ -13,3 +13,10 @@ image.workspace = true
 # glTF fixtures' `data:` buffers (`gltf.rs`).
 base64.workspace = true
 pollster.workspace = true
+
+# A port held bound and not listening (`closed_port.rs`). Not on the web:
+# socket2 has no wasm32 backend, and a web build of an engine example (the
+# browser tests, `dist --web`) builds its crate's dev-dependencies, this one
+# among them.
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+socket2.workspace = true

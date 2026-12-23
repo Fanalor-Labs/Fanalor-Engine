@@ -98,11 +98,10 @@ mod tests {
 
     #[test]
     fn no_editor_listening_is_an_error_to_fall_back_on() {
-        // A port nothing listens on: bind one and drop it.
-        let port = std::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
-            .and_then(|l| l.local_addr())
-            .map(|a| a.port())
-            .expect("a port");
-        assert!(BridgeClient::connect(port, Duration::from_millis(200)).is_err());
+        // A port nothing listens on, held so for the whole test: a dropped
+        // listener's port was handed to the server the test beside this
+        // one starts, and connecting succeeded (Windows CI).
+        let closed = fanalor_testkit::ClosedPort::new().expect("a port");
+        assert!(BridgeClient::connect(closed.port(), Duration::from_millis(200)).is_err());
     }
 }
