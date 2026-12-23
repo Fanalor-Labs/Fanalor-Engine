@@ -131,6 +131,15 @@ connections and the scene; `fanalor-core` drives it from the loop and
   is dropped whole; a client's lists are cut at 64; a component value that
   will not decode changes nothing. A client whose game despawned a
   replicated entity asks for it whole again (`resync`).
+- **Not yet**: on a replication client, a level's replicated prefab
+  instance set aside for the server's copy is restored as the level saved
+  it, not synced with its prefab — an instance saved as its root alone
+  arrives without its parts, and a part added to the prefab since is
+  missing there. The server's copy and every other way in are in step
+  (#253). The robust fix needs the server to send its hierarchy, or a
+  client-side sync safe against the edge cases found in PR #254 (a part
+  the server took coming back, a level's own part doubled, another copy
+  of the prefab reset mid-play, nested instances).
 
 Pinned by `fanalor-core/tests/replication.rs`: a server and two clients
 over 20 % loss, 30–50 ms latency and 2 % duplication — a level entity
