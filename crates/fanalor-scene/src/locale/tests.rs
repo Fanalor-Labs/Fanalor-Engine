@@ -212,3 +212,19 @@ fn the_languages_are_the_tables_each_named_in_its_own_words() {
     );
     assert!(Locale::default().languages().is_empty(), "no asset root");
 }
+
+#[test]
+fn switching_back_to_the_starting_language_is_no_choice() {
+    let root = tables();
+    std::fs::remove_file(root.join(LOCALE_DIR).join("en.ron")).expect("removed");
+    let mut locale = Locale::open(&root, "en");
+    assert_eq!(locale.starting_language(), "en");
+    assert!(locale.set_language("es"));
+    assert!(locale.chosen, "another language is chosen");
+    assert!(!locale.set_language("en"), "still no table");
+    assert!(
+        !locale.chosen,
+        "back to the start: said as the start said it, not as a failure"
+    );
+    assert_eq!(locale.starting_language(), "en", "a switch keeps it");
+}

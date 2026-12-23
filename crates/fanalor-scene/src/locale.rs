@@ -47,6 +47,9 @@ pub struct Locale {
     /// Whether the game chose the language ([`Self::set_language`]) rather
     /// than starting in it: a chosen language with no table is a failure.
     chosen: bool,
+    /// The language the locale was opened in: switching back to it is no
+    /// more a failure than starting in it was.
+    starting: String,
 }
 
 impl Locale {
@@ -54,6 +57,7 @@ impl Locale {
     pub fn open(root: impl Into<PathBuf>, language: &str) -> Self {
         let mut locale = Self {
             root: Some(root.into()),
+            starting: language.to_owned(),
             ..Self::default()
         };
         locale.switch(language, false);
@@ -65,11 +69,21 @@ impl Locale {
         &self.language
     }
 
+    /// The language the game started in, as [`open`](Self::open) was given
+    /// it: what a list of languages offers even with no table of its own
+    /// (a game written in English, translated into Spanish).
+    pub fn starting_language(&self) -> &str {
+        &self.starting
+    }
+
     /// Switches to `language` and reads its table. A language with no table
     /// is still switched to — its texts show their keys — and said so;
-    /// `false` then, or for a name no file can have.
+    /// `false` then, or for a name no file can have. Back to the
+    /// [starting language](Self::starting_language), a missing table is
+    /// said as it was at the start.
     pub fn set_language(&mut self, language: &str) -> bool {
-        self.switch(language, true)
+        let chosen = language != self.starting;
+        self.switch(language, chosen)
     }
 
     fn switch(&mut self, language: &str, chosen: bool) -> bool {
@@ -161,7 +175,7 @@ impl Locale {
         if let Some(string) = self.strings.get(key) {
             return string;
         }
-        if self.missing.borrow_mut().insert(key.to_owned()) {
+        if first_miss(&self.missing, key) {
             log::warn!("no {:?} string for the key {key:?}", self.language);
         }
         key
@@ -178,7 +192,7 @@ impl Locale {
         if let Some(string) = self.strings.get(key) {
             return string;
         }
-        if self.defaulted.borrow_mut().insert(key.to_owned()) {
+        if first_miss(&self.defaulted, key) {
             log::debug!(
                 "no {:?} string for the key {key:?}; it shows {fallback:?}",
                 self.language
@@ -223,6 +237,14 @@ impl Locale {
             }
         }
     }
+}
+
+/// Whether `key` is missing for the first time in `said`, noted if so —
+/// without a new string for a key already noted: a text whose key is
+/// missing asks every frame.
+fn first_miss(said: &RefCell<HashSet<String>>, key: &str) -> bool {
+    let mut said = said.borrow_mut();
+    !said.contains(key) && said.insert(key.to_owned())
 }
 
 /// Whether a language with no table is a failure, warned about, rather
