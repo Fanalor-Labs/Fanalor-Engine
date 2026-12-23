@@ -253,18 +253,27 @@ and `UiSettings` is folded into `Settings` (173a).
   not hand out, and a new field there would change a published API in a
   patch); a portal that fails slowly, or answers its error code, reads
   as a cancel and is not said (`docs/api-notes/rfd.md`).
-- **Hot reload** (decision d109, 0.6.1): `split-debuginfo = "unpacked"`
-  on Linux, which would make a debug game's retired copy a few MB
-  instead of ~180 MB, changes the dev profile for the whole workspace
-  and what debuggers read, so it is a decision of its own; editors of
-  0.6.0 and 0.6.1 sharing the temporary folder's `fanalor-games/` (on
-  Windows, the fallback's name) remove each other's copies. From #249's
-  own notes: a reload during network play ends and restarts the session,
-  checked by hand only (no editor harness drives it); the MCP
-  `run_cargo` pair build still builds executables, so on Windows with
-  the editor open cargo's own error goes back to the client; commit
-  `5f9a0daa` on that branch does not build alone (history is not
-  rewritten).
+- **Hot reload** (decision d109, 0.6.1):
+  - `split-debuginfo = "unpacked"` on Linux, which would make a debug
+    game's retired copy a few MB instead of ~180 MB, changes the dev
+    profile for the whole workspace and what debuggers read, so it is a
+    decision of its own;
+  - editors of 0.6.0 and 0.6.1 sharing the temporary folder's
+    `fanalor-games/` (on Windows, the fallback's name; on Unix 0.6.1's
+    is per user, `fanalor-games-<uid>`, `0700`, its owner checked)
+    remove each other's copies;
+  - a game that runs a network session of its own, not the editor's
+    network play, is still swapped in at once, and its players lose
+    their owners (`NetOwner` is a session's);
+  - a pause pressed in the very frame a session was told to end still
+    loses the peers' leaves; any other pause parks the rebuilt game
+    until Play resumes (`game/waiting.rs`);
+  - from #249's own notes: the network play restart on reload is pinned
+    by `games/arena/tests/reload_netplay.rs` but the editor's window
+    around it was checked by hand only; the MCP `run_cargo` pair build
+    still builds executables, so on Windows with the editor open cargo's
+    own error goes back to the client; commit `5f9a0daa` does not build
+    alone (history is not rewritten).
 - **3D physics** (0.6.1, #245): parry's EPA can still answer wrong for a
   pose where it fails in both orders at once; no walk found one. The
   weakness could be reported upstream.
