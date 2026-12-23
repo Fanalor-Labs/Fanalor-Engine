@@ -5,8 +5,8 @@
 // follow it, as do the ID pass's surface3d_id.wgsl and the skinned
 // vertex's skin3d.wgsl (`shader::SURFACE_3D`).
 // `render3d::surface::compose` puts the material's own source before them,
-// and after them `vertex_offset_of` — the material's `vertex_offset()`, or
-// none — and the fragment entry points.
+// and after them `engine_vertex_offset` — the material's `vertex_offset()`,
+// or none — and the fragment entry points.
 //
 // Every texture is sampled before any choice is made: Chromium's Tint
 // refuses `textureSample` (and `fwidth`) after a branch on a non-uniform
@@ -80,28 +80,9 @@ struct VertexOut {
     @location(5) @interpolate(flat, either) lights: vec3<u32>,
 };
 
-// What a material's `vertex_offset()` is handed, for one vertex (#259).
-struct VertexInput {
-    // Where the vertex is in the world: posed when skinned, placed by its
-    // instance — before any offset.
-    world: vec3<f32>,
-    // Where it is in the mesh: posed when skinned, not yet placed.
-    local: vec3<f32>,
-    // Its normal in the world, unit length (zero where it has none).
-    normal: vec3<f32>,
-    // The mesh's texture coordinate.
-    uv: vec2<f32>,
-    // Where its instance's origin is in the world: its entity's place.
-    origin: vec3<f32>,
-    // The mesh instance's colour.
-    tint: vec4<f32>,
-    // Seconds since the game started, wrapped at an hour: `SurfaceInput`'s.
-    time: f32,
-};
-
 // The vertex placed in the world, moved by the material's
-// `vertex_offset()` — the composer's `vertex_offset_of`, 0 without one —
-// and seen through the frame's view. Every pass's vertex stage is this,
+// `vertex_offset()` — the composer's `engine_vertex_offset`, 0 without
+// one — and seen through the frame's view. Every pass's vertex stage is this,
 // so a vertex moves alike in the colour, the shadow map and the pick.
 fn vertex_out(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     let local = vec4<f32>(vertex.position, 1.0);
@@ -118,7 +99,7 @@ fn vertex_out(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     );
     // In the world, after the model: the normal and tangent are left as
     // they were.
-    let world = placed + vertex_offset_of(vertex, instance, placed, out.normal);
+    let world = placed + engine_vertex_offset(vertex, instance, placed, out.normal);
     out.clip = frame.view_proj * vec4<f32>(world, 1.0);
     out.world = world;
     let tangent = vertex.tangent.xyz;

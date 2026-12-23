@@ -4,8 +4,8 @@
 //!
 //! The prelude's `vertex_out` — what every pass's vertex entry runs, main,
 //! shadow and ID, plain and skinned — places a vertex in the world and adds
-//! `vertex_offset_of(...)` to it before the view sees it. The composer
-//! defines `vertex_offset_of`: zero for a material with no hook, its
+//! `engine_vertex_offset(...)` to it before the view sees it. The composer
+//! defines `engine_vertex_offset`: zero for a material with no hook, its
 //! `vertex_offset(in: VertexInput) -> vec3<f32>` for one with it. So a
 //! vertex moves the same in the colour, the shadow and the pick, and a
 //! material without the hook is the engine's vertex stage plus an exact 0.
@@ -21,15 +21,36 @@ pub const VERTEX_OFFSET_ENTRY: &str = "vertex_offset";
 /// The glue for a material with no `vertex_offset()`: no offset.
 const STILL: &str = "
 // The engine's: the material has no `vertex_offset()`.
-fn vertex_offset_of(vertex: VertexIn, instance: InstanceIn, world: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+fn engine_vertex_offset(vertex: VertexIn, instance: InstanceIn, world: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(0.0);
 }
 ";
 
 /// The glue for a material with one: what it is handed, then its answer.
+/// `VertexInput` is declared here, not in the prelude, so a material
+/// without the hook keeps the name for its own.
 const MOVED: &str = "
+// What a material's `vertex_offset()` is handed, for one vertex (#259).
+struct VertexInput {
+    // Where the vertex is in the world: posed when skinned, placed by its
+    // instance — before any offset.
+    world: vec3<f32>,
+    // Where it is in the mesh: posed when skinned, not yet placed.
+    local: vec3<f32>,
+    // Its normal in the world, unit length (zero where it has none).
+    normal: vec3<f32>,
+    // The mesh's texture coordinate.
+    uv: vec2<f32>,
+    // Where its instance's origin is in the world: its entity's place.
+    origin: vec3<f32>,
+    // The mesh instance's colour.
+    tint: vec4<f32>,
+    // Seconds since the game started, wrapped at an hour: `SurfaceInput`'s.
+    time: f32,
+};
+
 // The engine's: what the material's `vertex_offset()` is handed.
-fn vertex_offset_of(vertex: VertexIn, instance: InstanceIn, world: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
+fn engine_vertex_offset(vertex: VertexIn, instance: InstanceIn, world: vec3<f32>, normal: vec3<f32>) -> vec3<f32> {
     var in: VertexInput;
     in.world = world;
     in.local = vertex.position;
@@ -45,11 +66,73 @@ fn vertex_offset_of(vertex: VertexIn, instance: InstanceIn, world: vec3<f32>, no
 /// The glue `source` needs: [`MOVED`] when it defines `vertex_offset`,
 /// [`STILL`] otherwise.
 pub(super) fn glue(source: &str) -> &'static str {
-    if defines_function(source, VERTEX_OFFSET_ENTRY) {
+    if defines_vertex_offset(source) {
         MOVED
     } else {
         STILL
     }
+}
+
+/// What a surface pipeline's vertex stage may bind, as `(group, binding)`
+/// — `None` for the whole group: the frame's block (group 0's binding 0,
+/// the only one the shadow pass's group 0 has), every binding of the
+/// material's group 1, and a skinned mesh's palette.
+const VERTEX_VISIBLE: [(u32, Option<u32>); 3] = [(0, Some(0)), (1, None), (2, Some(0))];
+
+/// `Ok` unless a vertex entry point of `module` — a composed shader whose
+/// material's `vertex_offset()` is called — uses a global its vertex
+/// stage cannot see: the lights, the shadow map, the sky's light (group
+/// 0 past binding 0). Only the hook can reach those from a vertex stage,
+/// so the global is said at the hook's line of `source`; left to wgpu,
+/// it would be a device error when the pipeline is made, with no line.
+pub(super) fn check_stages(
+    module: &naga::Module,
+    info: &naga::valid::ModuleInfo,
+    source: &str,
+) -> Result<(), String> {
+    let seen = |group: u32, binding: u32| {
+        VERTEX_VISIBLE
+            .iter()
+            .any(|&(g, b)| g == group && b.is_none_or(|b| b == binding))
+    };
+    for (index, entry) in module.entry_points.iter().enumerate() {
+        if entry.stage != naga::ShaderStage::Vertex {
+            continue;
+        }
+        let uses = info.get_entry_point(index);
+        for (handle, global) in module.global_variables.iter() {
+            let Some(binding) = &global.binding else {
+                continue;
+            };
+            if uses[handle].is_empty() || seen(binding.group, binding.binding) {
+                continue;
+            }
+            let line = module
+                .functions
+                .iter()
+                .find(|(_, f)| f.name.as_deref() == Some(VERTEX_OFFSET_ENTRY))
+                .map_or(1, |(h, _)| {
+                    module.functions.get_span(h).location(source).line_number
+                });
+            return Err(format!(
+                "wgsl:{line}: `vertex_offset` reads `{}`, which a vertex stage cannot see \
+                 (@group({}) @binding({})): it may read `frame`, `standard`, `material`, the \
+                 standard and the material's textures and `surface_sampler`",
+                global.name.as_deref().unwrap_or("?"),
+                binding.group,
+                binding.binding
+            ));
+        }
+    }
+    Ok(())
+}
+
+/// Whether a surface material's WGSL `source` defines the hook, `fn
+/// vertex_offset`: whether the composer calls it — and whether what the
+/// hook depends on (its `vertex_offset_max` margin) is read. Found by its
+/// declaration, outside comments, without parsing.
+pub fn defines_vertex_offset(source: &str) -> bool {
+    defines_function(source, VERTEX_OFFSET_ENTRY)
 }
 
 /// Whether the composed shader `source` calls its material's
@@ -234,9 +317,13 @@ mod tests {
         assert!(glue(hook).contains("return vertex_offset(in);"));
         assert_eq!(glue("fn surface(in: SurfaceInput) -> Surface {}"), still());
         // The name the prelude's `vertex_out` calls, in both.
-        assert!(still().contains("fn vertex_offset_of("));
-        assert!(glue(hook).contains("fn vertex_offset_of("));
-        assert!(crate::shader::SURFACE_3D.contains("vertex_offset_of(vertex, instance,"));
+        assert!(still().contains("fn engine_vertex_offset("));
+        assert!(glue(hook).contains("fn engine_vertex_offset("));
+        // `VertexInput` only for a material that opts in.
+        assert!(glue(hook).contains("struct VertexInput {"));
+        assert!(!still().contains("VertexInput"));
+        assert!(!crate::shader::SURFACE_3D.contains("VertexInput"));
+        assert!(crate::shader::SURFACE_3D.contains("engine_vertex_offset(vertex, instance,"));
         assert!(is_called(glue(hook)) && !is_called(still()));
     }
 
@@ -294,7 +381,8 @@ mod tests {
             );
         }
         // A vertex stage has no derivatives: `textureSample` is refused,
-        // `textureSampleLevel` is the way.
+        // `textureSampleLevel` is the way. The standard textures are the
+        // vertex stage's too (the GPU pins it: headless_vertex_offset).
         let sampled = format!(
             "{SURFACE}fn vertex_offset(in: VertexInput) -> vec3<f32> {{\n    return textureSample(base_color_texture, surface_sampler, in.uv).rgb;\n}}\n"
         );
@@ -303,6 +391,42 @@ mod tests {
             "textureSample(base_color_texture, surface_sampler, in.uv)",
             "textureSampleLevel(base_color_texture, surface_sampler, in.uv, 0.0)"
         ))
+        .is_ok());
+    }
+
+    #[test]
+    fn a_hook_reading_what_its_vertex_stage_cannot_see_is_said_at_its_line() {
+        // The standard block and every material texture it may read.
+        let standard = format!(
+            "{SURFACE}fn vertex_offset(in: VertexInput) -> vec3<f32> {{\n    let mask = textureSampleLevel(occlusion_texture, surface_sampler, in.uv, 0.0).r;\n    return vec3<f32>(standard.factors.x * mask, 0.0, 0.0);\n}}\n"
+        );
+        assert!(checked(&standard).is_ok());
+        // The lights, the shadow map and the sky's light are the fragment
+        // stage's: the shadow pass's group 0 has none of them.
+        for (read, name) in [
+            ("vec3<f32>(f32(lights.counts.x))", "lights"),
+            (
+                "vec3<f32>(textureSampleLevel(brdf_table, sky_sampler, in.uv, 0.0).r)",
+                "brdf_table",
+            ),
+            (
+                "vec3<f32>(textureSampleLevel(sky_cube, sky_sampler, in.normal, 0.0).r)",
+                "sky_cube",
+            ),
+        ] {
+            let source = format!(
+                "{SURFACE}\n\nfn vertex_offset(in: VertexInput) -> vec3<f32> {{\n    return {read};\n}}\n"
+            );
+            let error = checked(&source).expect_err(name);
+            assert!(
+                error.contains(&format!("`{name}`")) && error.starts_with("wgsl:6:"),
+                "{name}: {error}"
+            );
+        }
+        // The same read in `surface()` is the fragment stage's, and fine.
+        assert!(checked(
+            "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.roughness = f32(lights.counts.x);\n    return s;\n}\nfn vertex_offset(in: VertexInput) -> vec3<f32> {\n    return vec3<f32>(0.0);\n}\n"
+        )
         .is_ok());
     }
 }

@@ -41,8 +41,8 @@ pub struct SurfaceLayouts {
     /// Group 1: a material's numbers, the sampler and its five textures,
     /// then a custom surface's uniform block and its four textures — bound
     /// by every material, a standard one's empty (a zeroed block, white).
-    /// The sampler, the custom block and the custom textures are visible
-    /// to the vertex stage as well, for a `vertex_offset()`.
+    /// Every binding of it is visible to the vertex stage as well, for a
+    /// `vertex_offset()`.
     pub material: wgpu::BindGroupLayout,
     /// Linear, repeating: a UV transform may tile.
     pub sampler: wgpu::Sampler,
@@ -145,10 +145,15 @@ impl SurfaceLayouts {
             },
             count: None,
         };
+        // Every binding of group 1 is seen by the vertex stage too: a
+        // material's `vertex_offset()` may read any of them (#259). That
+        // is 9 sampled textures, a sampler and 2 of the vertex stage's 4
+        // uniform blocks — within WebGL2's 16, 16 and 11.
+        let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
         let mut entries = vec![
             wgpu::BindGroupLayoutEntry {
                 binding: 0,
-                visibility: wgpu::ShaderStages::FRAGMENT,
+                visibility: both,
                 ty: wgpu::BindingType::Buffer {
                     ty: wgpu::BufferBindingType::Uniform,
                     has_dynamic_offset: false,
@@ -156,20 +161,17 @@ impl SurfaceLayouts {
                 },
                 count: None,
             },
-            // The sampler, the material's own block and its own textures
-            // are seen by the vertex stage too: a `vertex_offset()` reads
-            // them (#259).
             wgpu::BindGroupLayoutEntry {
                 binding: 1,
-                visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+                visibility: both,
                 ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
                 count: None,
             },
         ];
-        entries.extend((0..SURFACE_TEXTURES).map(|i| texture(2 + i, wgpu::ShaderStages::FRAGMENT)));
+        entries.extend((0..SURFACE_TEXTURES).map(|i| texture(2 + i, both)));
         entries.push(wgpu::BindGroupLayoutEntry {
             binding: CUSTOM_BLOCK_BINDING,
-            visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+            visibility: both,
             ty: wgpu::BindingType::Buffer {
                 ty: wgpu::BufferBindingType::Uniform,
                 has_dynamic_offset: false,
@@ -177,12 +179,8 @@ impl SurfaceLayouts {
             },
             count: None,
         });
-        entries.extend((0..CUSTOM_TEXTURES as u32).map(|i| {
-            texture(
-                CUSTOM_TEXTURE_BINDING + i,
-                wgpu::ShaderStages::VERTEX_FRAGMENT,
-            )
-        }));
+        entries
+            .extend((0..CUSTOM_TEXTURES as u32).map(|i| texture(CUSTOM_TEXTURE_BINDING + i, both)));
         let material = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("surface-material-layout"),
             entries: &entries,

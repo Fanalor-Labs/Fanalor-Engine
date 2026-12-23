@@ -68,6 +68,9 @@ impl SurfaceShader {
         )
         .validate(&module)
         .map_err(|e| e.emit_to_string(&source))?;
+        if vertex_offset::is_called(&source) {
+            vertex_offset::check_stages(&module, &info, &source)?;
+        }
         crate::shader_check::webgl2(&module, &info)?;
         let mut hasher = DefaultHasher::new();
         source.hash(&mut hasher);

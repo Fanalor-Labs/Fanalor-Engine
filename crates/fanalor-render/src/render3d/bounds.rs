@@ -66,8 +66,10 @@ impl Aabb3 {
 
     /// The box grown by `margin` on every side: what a mesh whose
     /// material moves its vertices up to `margin` metres may cover. A
-    /// margin that is not a positive number grows nothing, so the box is
-    /// never turned inside out or made not finite by it.
+    /// margin that is not a positive finite number — 0, negative, NaN or
+    /// ∞ — grows nothing, so the box is never turned inside out or made
+    /// not finite by it: an infinite margin is no growth, not "never
+    /// cull".
     pub fn grown(&self, margin: f32) -> Self {
         if !(margin > 0.0 && margin.is_finite()) {
             return *self;

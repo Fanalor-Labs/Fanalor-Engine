@@ -77,10 +77,10 @@ pub use sky_light::{
     BRDF_TABLE_SIZE, PANORAMA_FORMAT, PREFILTER_SAMPLES, PROJECTION_WIDTH,
 };
 pub use surface::{
-    compose_surface, AlphaClass, AlphaMode, CustomImage, CustomShading, StandardSurface,
-    SurfaceBank, SurfaceKey, SurfaceLayouts, SurfaceLighting, SurfaceMaterial3D, SurfacePass,
-    SurfaceShader, SurfaceTextures, SurfaceVertex, TextureSpace, UvTransform, CUSTOM_TEXTURES,
-    VERTEX_OFFSET_ENTRY,
+    compose_surface, defines_vertex_offset, AlphaClass, AlphaMode, CustomImage, CustomShading,
+    StandardSurface, SurfaceBank, SurfaceKey, SurfaceLayouts, SurfaceLighting, SurfaceMaterial3D,
+    SurfacePass, SurfaceShader, SurfaceTextures, SurfaceVertex, TextureSpace, UvTransform,
+    CUSTOM_TEXTURES, VERTEX_OFFSET_ENTRY,
 };
 pub use targets::Targets3D;
 pub use tonemap::Tonemap;

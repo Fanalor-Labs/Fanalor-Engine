@@ -278,3 +278,41 @@ fn the_hook_samples_the_material_s_own_texture_in_the_vertex_stage() {
         [5, 6]
     );
 }
+
+#[test]
+fn the_hook_reads_the_standard_block_and_textures_in_the_vertex_stage() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("skipped: no adapter");
+        return;
+    };
+    // The base colour's white texel (1.0) times the roughness (0.5) times
+    // the normal scale (4.0): 2 m along +X. Without the standard
+    // block and textures in the vertex stage the GPU refuses the pipeline
+    // and the standard draws the square where it was, at [3, 4].
+    let white = common::surface::strip(&gpu, &[[255, 255, 255, 255]]);
+    let custom = shading(
+        &moved(
+            "vec3<f32>(textureSampleLevel(base_color_texture, surface_sampler, in.uv, 0.0).r \
+             * standard.factors.y * standard.factors.z, 0.0, 0.0)",
+        ),
+        &[],
+        &[],
+        SurfaceLighting::Unlit,
+    );
+    let standard = StandardSurface {
+        roughness: 0.5,
+        normal_scale: 4.0,
+        ..StandardSurface::UNLIT
+    };
+    let textures = SurfaceTextures {
+        base_color: Some(&white),
+        ..SurfaceTextures::NONE
+    };
+    let material = gpu
+        .renderer
+        .custom_surface_material(&standard, &textures, Some(&custom));
+    assert_eq!(
+        covered(&row(&mut gpu, 8, &material, (0.0, 0.25), 0.0)),
+        [5, 6]
+    );
+}
