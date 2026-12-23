@@ -6,9 +6,10 @@
 //! for a shipped game what the editor would otherwise have to do for it.
 
 use std::collections::HashMap;
+use std::time::Duration;
 
 use fanalor_assets::{Clips, Handle};
-use fanalor_audio::{Audio, Clip, VoiceId};
+use fanalor_audio::{Audio, Clip, VoiceId, SMOOTHING};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::Dimension;
 use fanalor_scene::AudioSource;
@@ -41,9 +42,16 @@ pub(super) struct SceneAudio {
     /// voice included. Cleared when the world stops, so an editor's Play
     /// starts the scene's sounds afresh.
     playing: HashMap<Entity, Sounding>,
-    /// Seconds the scene's audio has run, by the frames' deltas: what a
-    /// source's [`Timeline`] is read against.
+    /// Seconds the scene's audio has run: what a source's [`Timeline`] is
+    /// read against. By the wall clock between frames when the loop gives
+    /// one ([`note_wall`](Self::note_wall)) — the mixer kept playing
+    /// through a hitch the frame's clamped delta leaves out — else by the
+    /// frames' deltas.
     clock: f64,
+    /// The wall clock at the last frame, and the time since the one
+    /// before, not yet run onto `clock`.
+    wall: Option<Duration>,
+    wall_delta: Option<f64>,
     /// Whether the missing-listener line has already been logged, per
     /// dimension (2D, then 3D).
     ///
@@ -57,6 +65,15 @@ pub(super) struct SceneAudio {
     /// followed while they sound.
     pub(super) shots: Shots,
 }
+
+/// How many sources with a streamed clip may take a voice back in one
+/// frame. Each opens its file, seeks and decodes a tenth of a second on
+/// the main thread (`stream::start_at`) — a millisecond or a few, a
+/// Vorbis bisection included — so a teleport into a zone of streamed
+/// loops spreads them over frames; the rest stay out of earshot a frame
+/// longer, their time running. A resident clip's take-back is a pointer
+/// and a message, and is not counted.
+const STREAMED_TAKE_BACKS: usize = 2;
 
 /// One started scene source.
 #[derive(Debug, Clone, Copy)]
@@ -152,10 +169,23 @@ impl SceneAudio {
     /// with it: the frame they sounded for. A delta that is not a positive
     /// number is no time.
     pub(super) fn elapse(&mut self, delta: f32) {
-        if delta.is_finite() && delta > 0.0 {
-            self.clock += f64::from(delta);
+        match self.wall_delta.take() {
+            Some(wall) => self.clock += wall,
+            None if delta.is_finite() && delta > 0.0 => self.clock += f64::from(delta),
+            None => {}
         }
         self.shots.elapse(delta);
+    }
+
+    /// Tells the scene's clock the wall clock at this frame (`Clock::elapsed`),
+    /// so the next [`elapse`](Self::elapse) runs on by the time that really
+    /// passed: the frame's delta is clamped at a quarter second and leaves a
+    /// stall out, and a virtual source would fall behind the mixer by it.
+    pub(super) fn note_wall(&mut self, now: Duration) {
+        self.wall_delta = self
+            .wall
+            .replace(now)
+            .map(|before| now.saturating_sub(before).as_secs_f64());
     }
 
     /// How many of the scene's sources have been started.
@@ -212,8 +242,8 @@ impl SceneAudio {
             let played = Played { source, clip, at };
             let params = played.params(audio, 0.0);
             let timeline = Timeline::begin(self.clock, 0.0, clip, &params);
-            let voice = in_reach(source, at, ears, false)
-                .then(|| played.play(audio, ears, unheard, params));
+            let voice = (in_reach(source, at, ears, false) || !timeline.knows_length())
+                .then(|| played.play(audio, ears, unheard, params, Duration::ZERO));
             self.playing.insert(entity, Sounding { voice, timeline });
         }
     }
@@ -239,6 +269,7 @@ impl SceneAudio {
     ) {
         let mut gone = Vec::new();
         let clock = self.clock;
+        let mut streams_left = STREAMED_TAKE_BACKS;
 
         for (&entity, sounding) in &mut self.playing {
             let Some(source) = world.get::<AudioSource>(entity) else {
@@ -255,18 +286,29 @@ impl SceneAudio {
                 let clip = clips
                     .zip(source.clip_handle)
                     .and_then(|(clips, handle)| clips.try_get(handle));
-                if let Some(clip) = clip.filter(|_| in_reach(source, at, ears, false)) {
-                    let played = Played { source, clip, at };
-                    let params = played.params(audio, from);
-                    sounding.timeline = Timeline::begin(clock, from, clip, &params);
-                    sounding.voice = Some(played.play(audio, ears, unheard, params));
+                let Some(clip) = clip.filter(|_| in_reach(source, at, ears, false)) else {
+                    continue;
+                };
+                if clip.is_streamed() {
+                    if streams_left == 0 {
+                        continue;
+                    }
+                    streams_left -= 1;
                 }
+                // Faded in over the smoothing a moved voice ramps by: a
+                // listener put inside its range in one frame (a respawn, a
+                // door, a cut, ears gone) would otherwise hear it start
+                // mid-waveform at full gain.
+                let played = Played { source, clip, at };
+                let params = played.params(audio, from);
+                sounding.timeline = Timeline::begin(clock, from, clip, &params);
+                sounding.voice = Some(played.play(audio, ears, unheard, params, SMOOTHING));
                 continue;
             };
 
             let at = place_of(world, entity);
             self.not_finite.source(entity, source, at);
-            if in_reach(source, at, ears, true) {
+            if in_reach(source, at, ears, true) || !sounding.timeline.knows_length() {
                 let (volume, pan) = heard(source.into(), at, ears, unheard);
                 audio.set_gain(voice, volume, pan);
             } else {

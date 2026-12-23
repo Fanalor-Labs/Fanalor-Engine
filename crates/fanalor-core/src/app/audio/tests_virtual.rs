@@ -12,7 +12,7 @@ use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{AudioListener, Transform2D, Transform3D};
 use fanalor_testkit::{scratch_root, Scratch};
 
-use super::tests::spawn_source;
+use super::tests::{clips_with_a_coin, spawn_source};
 use super::tests3d::{spawn_listener_3d, spawn_source_3d};
 use super::tests_mixed::{dc_wav, render};
 use super::*;
@@ -71,6 +71,20 @@ impl Rig {
             clip,
             _root: root,
         }
+    }
+
+    /// A live app whose audio feeds a mixer, with `wav` as `sound.wav` and
+    /// the clip it plays `sound.clip.ron`, streaming it.
+    fn streamed(wav: Vec<u8>) -> Self {
+        let mut rig = Self::new(wav);
+        std::fs::write(
+            rig._root.join("sound.clip.ron"),
+            r#"(version: 1, file: "sound.wav", stream: true)"#,
+        )
+        .expect("writes the settings");
+        let clips = rig.app.clips.as_mut().expect("a store");
+        rig.clip = clips.load(&AssetPath::new("sound.clip.ron").expect("a valid path"));
+        rig
     }
 
     /// One frame: the scene's audio, then a frame of samples. The last
@@ -330,4 +344,120 @@ fn a_3d_loop_out_of_range_frees_its_voice_and_takes_one_when_near() {
     );
     rig.frame();
     assert_eq!(rig.mixer.voices(), 1);
+}
+
+/// Applies what `commands` holds to `mixer` and renders `frames` frames:
+/// every left sample.
+fn render_left(mixer: &mut Mixer, commands: &Receiver<Command>, frames: usize) -> Vec<f32> {
+    for command in commands.try_iter() {
+        mixer.apply(command);
+    }
+    let mut out = vec![0.0; frames * 2];
+    mixer.render(&mut out);
+    out.into_iter().step_by(2).collect()
+}
+
+#[test]
+fn a_voice_taken_back_rises_from_silence_rather_than_starting_loud() {
+    // A listener put on a loud loop in one frame (a respawn, a door):
+    // the voice it takes back ramps in rather than starting mid-waveform
+    // at full gain.
+    let mut rig = Rig::new(dc_wav(16_384, 48_000));
+    rig.listener_2d();
+    let source = rig.source(true, 10.0);
+    let entity = spawn_source(&mut rig.app.world, source, Vec2::new(500.0, 0.0));
+    rig.frame();
+    assert_eq!(rig.mixer.voices(), 0);
+
+    rig.move_2d(entity, Vec2::ZERO);
+    rig.app.update_audio(DELTA);
+    let left = render_left(&mut rig.mixer, &rig.commands, FRAME);
+
+    let level = music_level();
+    assert!(
+        left[0] < 0.05 * level,
+        "it starts near silence: {}",
+        left[0]
+    );
+    let steepest = left
+        .windows(2)
+        .map(|pair| (pair[1] - pair[0]).abs())
+        .fold(0.0, f32::max);
+    assert!(steepest < 0.01 * level, "no step: {steepest}");
+    assert!(
+        (left[FRAME - 1] - level).abs() < 0.005,
+        "then it is heard whole"
+    );
+}
+
+#[test]
+fn a_frame_takes_back_only_a_few_streamed_voices() {
+    let mut rig = Rig::streamed(dc_wav(16_384, 48_000));
+    rig.listener_2d();
+    let mut sources = Vec::new();
+    for _ in 0..5 {
+        let source = rig.source(true, 10.0);
+        sources.push(spawn_source(
+            &mut rig.app.world,
+            source,
+            Vec2::new(500.0, 0.0),
+        ));
+    }
+    rig.frame();
+    assert_eq!(rig.mixer.voices(), 0);
+
+    for &entity in &sources {
+        rig.move_2d(entity, Vec2::ZERO);
+    }
+    let mut taken = Vec::new();
+    for _ in 0..3 {
+        rig.frame();
+        taken.push(rig.app.scene_audio.voiced());
+    }
+    assert_eq!(taken, vec![2, 4, 5], "two streams opened a frame");
+}
+
+#[test]
+fn a_clip_of_no_known_length_keeps_its_voice_however_far() {
+    // The coin is not on disk: a clip of no frames, whose place cannot be
+    // worked out — the case of a stream that declared no length.
+    let (clips, handle) = clips_with_a_coin();
+    let mut world = World::new();
+    let listener = world.spawn();
+    world.insert(listener, Transform2D::default());
+    world.insert(listener, AudioListener::default());
+    spawn_source(
+        &mut world,
+        AudioSource {
+            clip_handle: Some(handle),
+            play_on_spawn: true,
+            looping: true,
+            range: 10.0,
+            ..AudioSource::default()
+        },
+        Vec2::new(1_000.0, 0.0),
+    );
+    let mut scene_audio = SceneAudio::default();
+    let mut audio = Audio::silent();
+
+    scene_audio.update(&world, Some(&clips), &mut audio);
+    scene_audio.update(&world, Some(&clips), &mut audio);
+
+    assert_eq!(scene_audio.voiced(), 1);
+}
+
+#[test]
+fn the_scene_s_clock_keeps_the_time_a_clamped_frame_left_out() {
+    let mut scene_audio = SceneAudio::default();
+    scene_audio.elapse(0.5);
+    assert_eq!(scene_audio.clock, 0.5, "with no wall clock, the delta");
+
+    scene_audio.note_wall(Duration::from_secs(10));
+    scene_audio.elapse(0.25);
+    assert_eq!(scene_audio.clock, 0.75, "the first wall reading has no gap");
+
+    // A two-second hitch the frame's delta clamped to a quarter second.
+    scene_audio.note_wall(Duration::from_secs(12));
+    scene_audio.elapse(0.25);
+    assert_eq!(scene_audio.clock, 2.75);
 }

@@ -4,10 +4,12 @@
 //!
 //! [`Audio`](fanalor_audio::Audio) does not report a voice's place, and
 //! asking the audio thread would be a round trip per source. The place is
-//! the time since the voice began, at its pitch, from where it began; the
-//! mixer's own clock and the frames' deltas drift apart by the device's
-//! clock error, a few samples a minute, which an ambience coming back into
-//! earshot does not hear.
+//! the time since the voice began, at its pitch, from where it began, on
+//! the scene's clock: the wall clock between frames, which the device's
+//! own drifts from by its clock error, a few samples a minute — inaudible
+//! for an ambience coming back into earshot. (The frames' clamped delta
+//! would not do: it drops whatever of a hitch is past a quarter second,
+//! and the mixer does not.)
 
 use fanalor_audio::{Clip, PlayParams};
 
@@ -46,14 +48,25 @@ impl Timeline {
     ///
     /// A looping one is not wrapped here: the clip knows its loop points,
     /// and a voice begun past them wraps itself (`PlayParams::offset`).
-    /// One whose length is not known never ends here; a voice begun past
-    /// its real end ends at once.
+    /// One whose length is not known never ends here — and is never out
+    /// of earshot ([`knows_length`](Self::knows_length)).
     pub(super) fn at(&self, clock: f64) -> Option<f64> {
         let at = self.from + (clock - self.since).max(0.0) * self.speed;
         match self.length {
             Some(length) if !self.looping && at >= length => None,
             _ => Some(at),
         }
+    }
+}
+
+impl Timeline {
+    /// Whether the clip's length is known, so a place in it can be worked
+    /// out. A streamed clip whose header declared no length cannot: past
+    /// its real end a seek fails or decodes the whole file to find it, and
+    /// a loop would not know where to wrap. Such a source keeps its voice
+    /// however far it is, as every source did before (d163).
+    pub(super) fn knows_length(&self) -> bool {
+        self.length.is_some()
     }
 }
 

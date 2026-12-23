@@ -30,17 +30,18 @@ impl Played<'_> {
     }
 
     /// Starts it with `params` ([`params`](Self::params)), at the gains it
-    /// is heard at through `ears`.
+    /// is heard at through `ears`, rising from silence over `fade_in`.
     pub(super) fn play(
         &self,
         audio: &mut Audio,
         ears: &Ears,
         unheard: &mut Unheard,
         mut params: PlayParams,
+        fade_in: Duration,
     ) -> VoiceId {
         let (volume, pan) = heard(self.source.into(), self.at, ears, unheard);
         params.volume = volume;
         params.pan = pan;
-        audio.play(self.clip, params)
+        audio.play_fading_in(self.clip, params, fade_in)
     }
 }
