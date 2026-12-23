@@ -10,6 +10,7 @@ mod language;
 mod open;
 mod rows;
 mod show;
+mod words;
 
 pub use config::{OptionsConfig, OptionsError, Outcome};
 
@@ -80,8 +81,11 @@ pub struct OptionsScreen {
     /// The languages offered: each as its table is named, and as it names
     /// itself.
     languages: Vec<(String, String)>,
-    /// The language the dropdowns' lists were last written in.
+    /// The language the dropdowns' lists and the prefab's words were last
+    /// written in.
     dropdowns_in: String,
+    /// The prefab's own words: its title, tabs, buttons and tooltips.
+    words: Vec<words::Word>,
     /// What the screen keeps when it closes. Its `ui_scale` is the HUD
     /// size the player chose on the row, or the one kept before, or
     /// `None`: a scale the game set is not the player's to keep.
@@ -140,6 +144,7 @@ impl OptionsScreen {
         // Switched on the row, or by the game while the screen is open.
         if tick.locale.language() != self.dropdowns_in {
             self.fill_dropdowns(tick);
+            words::show(tick.world, tick.locale, &self.words);
         }
         if let Some(toggle) = self.vsync.filter(|&e| tick.ui.changed(e)) {
             if tick.window.abilities().vsync {

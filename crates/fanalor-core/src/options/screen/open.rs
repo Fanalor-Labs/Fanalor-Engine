@@ -6,7 +6,7 @@ use fanalor_scene::{PrefabInstance, PrefabPart, Text, Transform2D};
 
 use super::super::settings::Settings;
 use super::{
-    display, labels, language, rows, BindingRow, OptionsConfig, OptionsError, OptionsScreen,
+    display, labels, language, rows, words, BindingRow, OptionsConfig, OptionsError, OptionsScreen,
     VolumeRow,
 };
 use crate::app::Tick;
@@ -42,10 +42,11 @@ impl OptionsScreen {
                 Ok(Some(kept)) => {
                     settings.windowed_size = kept.windowed_size;
                     settings.ui_scale = kept.ui_scale;
-                    // A language the player chose is kept as the game
-                    // speaks it now: the kept one, unless the game has
-                    // switched since.
-                    settings.language = kept.language.map(|_| tick.locale.language().to_owned());
+                    // Kept as the player chose it, whatever the game
+                    // speaks now (a table gone since, the game's own
+                    // switch): the screen records a language only when
+                    // the player picks one.
+                    settings.language = kept.language;
                 }
                 Ok(None) => settings.ui_scale = Settings::kept_ui_scale(tick.saves),
                 Err(e) => {
@@ -110,6 +111,17 @@ impl OptionsScreen {
         };
 
         let (language, languages) = language::row(tick, &parts);
+        let rows: Vec<(fanalor_ecs::Entity, &'static str)> = volumes
+            .iter()
+            .map(|v: &VolumeRow| (v.row.control, words::VOLUME_TIP))
+            .chain(
+                bindings
+                    .iter()
+                    .map(|b: &BindingRow| (b.row.control, words::BINDING_TIP)),
+            )
+            .chain(language.map(|row| (row, words::LANGUAGE_TIP)))
+            .collect();
+        let words = words::gather(tick.world, &parts, &rows);
 
         let mut screen = Self {
             root,
@@ -128,11 +140,13 @@ impl OptionsScreen {
             modes,
             languages,
             dropdowns_in: String::new(),
+            words,
             settings,
             hud_size_dragged: None,
             waiting: None,
         };
         screen.fill_dropdowns(tick);
+        words::show(tick.world, tick.locale, &screen.words);
         screen.show_everything(tick);
         tick.ui.focus(screen.display_mode.or(screen.back));
         Ok(screen)
