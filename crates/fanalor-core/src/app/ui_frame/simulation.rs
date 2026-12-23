@@ -32,11 +32,16 @@ impl UiFrame<'_> {
     /// (`tick.ui.set_scale`): the HUD is drawn at one again. A hot reload,
     /// the same session's game in new code, is
     /// [`reload_game`](Self::reload_game).
+    ///
+    /// A quit the game before asked for and the UI did not take
+    /// ([`take_game_quit`](Self::take_game_quit)) goes with it too: it does
+    /// not stop the next Play.
     pub fn set_game(&mut self, game: Option<Box<dyn crate::Game>>) {
         replace_game(
             self.game,
             self.game_window,
             self.ui_controls,
+            self.quit,
             game,
             Session::Ends,
         );
@@ -54,6 +59,7 @@ impl UiFrame<'_> {
             self.game,
             self.game_window,
             self.ui_controls,
+            self.quit,
             game,
             Session::GoesOn,
         );
@@ -62,6 +68,18 @@ impl UiFrame<'_> {
     /// Whether a game is running its turns.
     pub fn has_game(&self) -> bool {
         self.game.is_some()
+    }
+
+    /// Whether the game asked to quit (`tick.quit()`) since this was last
+    /// asked — answered by asking: the request is taken.
+    ///
+    /// With a UI the loop does not end for a game's quit — the window is
+    /// the UI's — so the UI answers it: the editor stops its play, as its
+    /// Stop button does. Asked in the frame the tick asked in, the ticks
+    /// running before the layout; a request the UI never takes waits,
+    /// until [`set_game`](Self::set_game) forgets it with its game.
+    pub fn take_game_quit(&mut self) -> bool {
+        self.quit.take()
     }
 
     /// Runs `count` fixed steps on the next frame regardless of the switch.
@@ -84,18 +102,20 @@ impl UiFrame<'_> {
 /// Whether the play session the game ran in ends with it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(in crate::app) enum Session {
-    /// Stop, or another game: what the game set of the UI goes too.
+    /// Stop, or another game: what the game set of the UI goes too, and a
+    /// quit it asked for.
     Ends,
     /// A hot reload: the UI's scale stays.
     GoesOn,
 }
 
 /// [`UiFrame::set_game`]'s and [`UiFrame::reload_game`]'s work, on the
-/// three things they touch.
+/// four things they touch.
 pub(in crate::app) fn replace_game(
     running: &mut Option<crate::game::Running>,
     window: &mut crate::window::GameWindow,
     controls: &mut fanalor_scene::UiControls,
+    quit: &mut crate::app::quit::QuitRequest,
     game: Option<Box<dyn crate::Game>>,
     session: Session,
 ) {
@@ -103,5 +123,7 @@ pub(in crate::app) fn replace_game(
     window.forget_cursor();
     if session == Session::Ends {
         controls.set_scale(1.0);
+        // The session's quit, not the next one's.
+        quit.take();
     }
 }

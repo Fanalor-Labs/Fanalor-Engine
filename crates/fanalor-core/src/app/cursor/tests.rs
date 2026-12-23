@@ -247,6 +247,7 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
         &mut app.game,
         &mut app.game_window,
         &mut app.ui_controls,
+        &mut app.quit,
         Some(Box::new(Looks(false))),
         Session::Ends,
     );
@@ -262,6 +263,7 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
         &mut app.game,
         &mut app.game_window,
         &mut app.ui_controls,
+        &mut app.quit,
         None,
         Session::Ends,
     );
@@ -273,6 +275,7 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
         &mut app.game,
         &mut app.game_window,
         &mut app.ui_controls,
+        &mut app.quit,
         Some(Box::new(Quiet)),
         Session::Ends,
     );
@@ -288,6 +291,7 @@ fn a_hot_reload_keeps_the_hud_size_and_stop_does_not() {
             &mut app.game,
             &mut app.game_window,
             &mut app.ui_controls,
+            &mut app.quit,
             game,
             session,
         );

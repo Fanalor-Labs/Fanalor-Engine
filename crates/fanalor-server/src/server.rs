@@ -62,13 +62,19 @@ impl Server {
     }
 
     /// Ticks on the wall clock, sleeping between, until `keep_going` says
-    /// stop — asked after every tick.
+    /// stop — asked after every tick — or the game asks to quit
+    /// (`tick.quit()`), after the tick it asked in. Either way the server
+    /// is still hosting: [`shut_down`](Self::shut_down) tells the clients.
     pub fn run(&mut self, mut keep_going: impl FnMut(&mut Self) -> bool) {
         let start = Instant::now();
         let mut pacer = Pacer::new(self.step);
         loop {
             for _ in 0..pacer.due(start.elapsed()) {
                 self.tick();
+                if self.session.quit_requested() {
+                    log::info!("the game asked to quit; stopping");
+                    return;
+                }
                 if !keep_going(self) {
                     return;
                 }
@@ -77,7 +83,8 @@ impl Server {
         }
     }
 
-    /// Ticks on the wall clock for `duration`.
+    /// Ticks on the wall clock for `duration`, or until the game asks to
+    /// quit, as [`run`](Self::run) does.
     pub fn run_for(&mut self, duration: Duration) {
         let start = Instant::now();
         self.run(|_| start.elapsed() < duration);

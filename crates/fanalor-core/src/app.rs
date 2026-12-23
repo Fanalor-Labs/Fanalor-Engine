@@ -32,6 +32,7 @@ mod pending_physics;
 pub(crate) mod pointer3d;
 mod pose_interpolation;
 mod prefab_sync;
+mod quit;
 mod ragdolls;
 mod recovery;
 mod reload;
@@ -329,6 +330,8 @@ pub struct App {
     held_actions: crate::input::HeldActions,
     /// The title and close the UI asked for this frame.
     window_requests: window_requests::WindowRequests,
+    /// Whether the game asked to quit (`tick.quit()`); see `app/quit.rs`.
+    quit: quit::QuitRequest,
     /// The window as the game's ticks see it, and what they asked of it.
     game_window: crate::window::GameWindow,
     /// The editor's game view: the playing game's screen, where the mouse's
