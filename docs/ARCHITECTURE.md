@@ -453,6 +453,7 @@ its line here, in order.
 - [The conventions are checked by `cargo xtask conventions`](decisions/d157-the-conventions-are-checked-by-cargo-xtask.md)
 - [A lost device is made again, and every store with it](decisions/d158-a-lost-device-is-made-again.md)
 - [A game scales the UI from its tick, on top of the screen's rule](decisions/d159-a-game-scales-the-ui-from-its-tick-on-top-of.md)
+- [Bench builds align every function to a cache line](decisions/d160-bench-builds-align-every-function-to-a-cache-line.md)
 
 ### API notes
 
