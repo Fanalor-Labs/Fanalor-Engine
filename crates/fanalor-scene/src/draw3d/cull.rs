@@ -11,6 +11,8 @@ use fanalor_render::render3d::{
     Aabb3, AlphaClass, Instance3D, InstanceRefused, JointPalette3D, Mesh3D, View3D, Winding,
 };
 
+use super::joints::SkinJoints;
+use super::per_world::PerWorld;
 use super::skins::Posing;
 use super::surface::{DrawSurface3D, SpriteImages3D};
 use super::warnings::Warnings;
@@ -76,7 +78,8 @@ pub(super) struct Candidate {
 /// default, the last two warned about once per entity in
 /// `warned.materials`. Each is placed by `transforms`, the world's drawn
 /// ones — between ticks, when interpolated. A skinned one is posed by
-/// `skins`' rules ([`Posing`]), its palette made with them. One whose
+/// `skins`' rules ([`Posing`]), its joints kept in `joints` from rebuild
+/// to rebuild, its palette made with them. One whose
 /// material samples `hidden` — the render texture the camera draws into,
 /// found through its images — is left out.
 pub(super) fn gather(
@@ -84,10 +87,10 @@ pub(super) fn gather(
     meshes: &mut Meshes,
     (materials, hidden): (Option<&Materials>, Hidden<'_>),
     out: &mut Vec<Candidate>,
-    warned: &mut Warnings,
+    (warned, joints): (&mut Warnings, &mut SkinJoints),
     palettes: (&mut Vec<JointPalette3D>, &mut Vec<JointPalette3D>),
 ) {
-    let mut posing = Posing::new(world, transforms, palettes, &mut warned.skins);
+    let mut posing = Posing::new(world, transforms, palettes, (&mut warned.skins, joints));
     for (entity, instance) in world.query::<MeshInstance3D>() {
         let (material, alpha, double_sided, shader) =
             surface_of(entity, instance, materials, &mut warned.materials);
@@ -243,9 +246,12 @@ pub(super) fn cull(candidates: &mut [Candidate], view: &View3D, jobs: Option<&Jo
 /// each candidate whose model was seen but would not make an instance for
 /// a reason worth saying: one whose normal matrix overflows. One collapsed
 /// to a line or a point covers no pixel and is left out quietly.
-pub(super) fn report(candidates: &[Candidate], warned: &mut [Warnings]) {
+pub(super) fn report(candidates: &[Candidate], worlds: &mut [PerWorld]) {
     for candidate in candidates {
-        let Some(said) = warned.get_mut(candidate.source as usize) else {
+        let Some(said) = worlds
+            .get_mut(candidate.source as usize)
+            .map(|w| &mut w.warned)
+        else {
             continue;
         };
         if candidate.refused == Some(InstanceRefused::NotFinite)
