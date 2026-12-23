@@ -1,5 +1,7 @@
 //! How a sound is to be played.
 
+use std::time::Duration;
+
 use crate::bus::BusId;
 
 /// The settings a voice starts with.
@@ -65,6 +67,26 @@ pub struct PlayParams {
     /// voice on every buffer. Read once, like [`looping`](Self::looping) — a
     /// voice that changed groups halfway through would jump in level.
     pub bus: BusId,
+    /// Which voices a full mixer keeps: when a new voice needs room, one of
+    /// the lowest priority goes first, the one heard least among those, the
+    /// oldest of equals (docs/decisions/d163-*.md). Higher is kept longer.
+    ///
+    /// [`DEFAULT_PRIORITY`](Self::DEFAULT_PRIORITY) unless a game says
+    /// otherwise. The engine places its own sounds on the ladder below it
+    /// and above it when the priority was left at the default: a sound
+    /// placed in the world (a positional `AudioSource`, a `play_at`) at
+    /// [`PLACED_PRIORITY`](Self::PLACED_PRIORITY), the music
+    /// ([`Audio::play_music`](crate::Audio::play_music)) at
+    /// [`MUSIC_PRIORITY`](Self::MUSIC_PRIORITY). Read once, at the start.
+    pub priority: u8,
+    /// Where in the clip the voice begins, in the clip's own time (a second
+    /// is a second of the recording, whatever the pitch). Zero is the start.
+    ///
+    /// A looping voice asked to begin past its loop's end begins where the
+    /// loop would have got to; a voice that does not loop, past the clip's
+    /// end, plays nothing. What lets a sound that was out of earshot come
+    /// back where it would be (docs/decisions/d163-*.md). Read once.
+    pub offset: Duration,
 }
 
 impl Default for PlayParams {
@@ -75,11 +97,27 @@ impl Default for PlayParams {
             pan: 0.0,
             looping: false,
             bus: BusId::MASTER,
+            priority: Self::DEFAULT_PRIORITY,
+            offset: Duration::ZERO,
         }
     }
 }
 
 impl PlayParams {
+    /// The [`priority`](Self::priority) a sound is played at unless a game
+    /// or the engine says otherwise: the middle of the range.
+    pub const DEFAULT_PRIORITY: u8 = 128;
+
+    /// The [`priority`](Self::priority) the engine gives a sound placed in
+    /// the world, left at the default: taken before a sound heard
+    /// everywhere, so a crowd of distant footsteps cannot take the
+    /// interface's clicks or the music.
+    pub const PLACED_PRIORITY: u8 = 64;
+
+    /// The [`priority`](Self::priority) the music is played at, left at the
+    /// default: the last voice a full mixer takes.
+    pub const MUSIC_PRIORITY: u8 = u8::MAX;
+
     /// The defaults — as recorded, centred, once, on the master bus — to
     /// change with the `with_…` setters: `PlayParams::new().with_volume(0.5)`.
     pub fn new() -> Self {
@@ -113,6 +151,18 @@ impl PlayParams {
     /// This, with [`bus`](Self::bus) set.
     pub fn with_bus(mut self, bus: BusId) -> Self {
         self.bus = bus;
+        self
+    }
+
+    /// This, with [`priority`](Self::priority) set.
+    pub fn with_priority(mut self, priority: u8) -> Self {
+        self.priority = priority;
+        self
+    }
+
+    /// This, with [`offset`](Self::offset) set.
+    pub fn with_offset(mut self, offset: Duration) -> Self {
+        self.offset = offset;
         self
     }
 }

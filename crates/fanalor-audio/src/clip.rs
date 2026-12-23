@@ -171,6 +171,27 @@ impl Clip {
         }
     }
 
+    /// The frame `offset` of the clip's own time falls on, fractional: for
+    /// a `looping` voice, wrapped into the loop once past its end, as the
+    /// voice would have wrapped it. Past the end of a clip that does not
+    /// loop, or of one whose length is not known, it is as far as it is.
+    pub(crate) fn frame_at(&self, offset: std::time::Duration, looping: bool) -> f64 {
+        let frame = offset.as_secs_f64() * f64::from(self.rate);
+        let end = match self.loop_end.or(self.known_frames()) {
+            Some(end) if looping => end as f64,
+            _ => return frame,
+        };
+        if frame < end {
+            return frame;
+        }
+        let start = self.loop_start as f64;
+        let length = end - start;
+        if length <= 0.0 {
+            return start;
+        }
+        start + (frame - start) % length
+    }
+
     /// The length when it is known: always for a resident clip.
     fn known_frames(&self) -> Option<u64> {
         if self.stream.is_some() {

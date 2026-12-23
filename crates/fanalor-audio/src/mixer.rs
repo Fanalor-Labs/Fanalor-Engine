@@ -15,6 +15,7 @@
 //! [`Ramp`], so nothing the game says can step a waveform.
 
 mod render;
+mod steal;
 
 use std::sync::mpsc::Sender;
 use std::time::Duration;
@@ -30,8 +31,8 @@ use crate::retired::Retired;
 use crate::stream::Feed;
 use crate::voice::{frames, Voice, VoiceId};
 
-/// How many voices may sound at once before the oldest is taken for the
-/// newest.
+/// How many voices may sound at once before one is taken for the newest —
+/// the one a listener misses least (`steal.rs`, docs/decisions/d163-*.md).
 ///
 /// The number is a ceiling on work per buffer, not a musical judgement: 64
 /// voices is more than a 2D scene has ever needed at once and still nothing
@@ -55,8 +56,9 @@ pub const BLOCK: usize = 256;
 /// [`apply`](Self::apply).
 #[derive(Debug)]
 pub struct Mixer {
-    /// Oldest first. The order is load-bearing: it is what
-    /// [`Self::make_room`] steals by.
+    /// Oldest first. The order is load-bearing: it is how
+    /// [`Self::make_room`] chooses between voices it would otherwise keep
+    /// alike.
     voices: Vec<Voice>,
     rate: u32,
     channels: u16,
@@ -267,19 +269,6 @@ impl Mixer {
         }
     }
 
-    /// Drops the oldest voice if there is no room for another.
-    ///
-    /// Stealing the oldest rather than refusing the newest: the sound a game
-    /// just asked for is the one tied to something that happened on screen,
-    /// and the one already half-played is the one a listener will miss least.
-    /// Unity calls the same rule voice stealing and defaults to it too.
-    fn make_room(&mut self) {
-        while self.voices.len() >= self.capacity {
-            let stolen = self.voices.remove(0);
-            self.retire(stolen);
-        }
-    }
-
     /// Takes out every voice matching `doomed`, retiring each one's clip.
     fn remove(&mut self, doomed: impl Fn(&Voice) -> bool) {
         let mut index = 0;
@@ -319,3 +308,5 @@ impl Mixer {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod tests_steal;

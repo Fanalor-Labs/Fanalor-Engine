@@ -188,7 +188,7 @@ fn a_gain_change_for_an_unknown_voice_touches_nothing() {
 }
 
 #[test]
-fn a_full_mixer_steals_the_oldest_voice() {
+fn a_full_mixer_of_equal_voices_steals_the_oldest() {
     let mut mixer = Mixer::with_capacity(RATE, 2, 2);
     let oldest = play(&mut mixer, 1, 64);
     play(&mut mixer, 2, 64);

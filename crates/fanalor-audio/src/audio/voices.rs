@@ -40,14 +40,19 @@ impl Audio {
     /// again is left playing and its voice returned: a game that names its
     /// area's music every time the player enters the area should not restart
     /// it. `params` is used as given — `TickAudio::play_music` in
-    /// `fanalor-core` fills in looping and the `music` bus.
-    pub fn play_music(&mut self, clip: &Clip, params: PlayParams, fade: Duration) -> VoiceId {
+    /// `fanalor-core` fills in looping and the `music` bus — except a
+    /// priority left at the default, which is raised to
+    /// [`PlayParams::MUSIC_PRIORITY`]: a full mixer takes the music last.
+    pub fn play_music(&mut self, clip: &Clip, mut params: PlayParams, fade: Duration) -> VoiceId {
         if let Some((voice, playing)) = &self.music {
             if playing.same(clip) {
                 return *voice;
             }
         }
         self.stop_music(fade);
+        if params.priority == PlayParams::DEFAULT_PRIORITY {
+            params.priority = PlayParams::MUSIC_PRIORITY;
+        }
         let voice = self.start(clip, params, fade, Curve::EqualPower);
         self.music = Some((voice, clip.clone()));
         voice
@@ -91,7 +96,7 @@ impl Audio {
         }
 
         let feed = if clip.is_streamed() {
-            match stream::start(clip, params.looping) {
+            match stream::start_at(clip, params.looping, params.offset) {
                 Ok((decoder, feed)) => {
                     self.streamer.add(decoder);
                     Some(feed)

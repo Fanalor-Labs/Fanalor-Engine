@@ -43,13 +43,18 @@ fn left(looping: bool) -> PlayParams {
 /// pumping the decoder between buffers the way the streamer would, and
 /// returns the left channel.
 fn stream_through(clip: &Clip, looping: bool, frames: usize) -> (Vec<f32>, Mixer) {
-    let (mut decoder, feed) = start(clip, looping).expect("the stream opens");
+    stream_from(clip, looping, Duration::ZERO, frames)
+}
+
+/// [`stream_through`], begun `offset` into the clip.
+fn stream_from(clip: &Clip, looping: bool, offset: Duration, frames: usize) -> (Vec<f32>, Mixer) {
+    let (mut decoder, feed) = start_at(clip, looping, offset).expect("the stream opens");
     let mut mixer = Mixer::new(RATE, 2);
     mixer.apply(Command::Play {
         id: VoiceId::forge(1),
         clip: clip.clone(),
         feed: Some(feed),
-        params: left(looping),
+        params: left(looping).with_offset(offset),
         fade_in: Duration::ZERO,
         curve: Curve::Linear,
     });
@@ -119,6 +124,48 @@ fn a_looping_stream_with_no_loop_end_turns_back_at_the_file_s_end() {
     for (sample, index) in heard.iter().zip(expected) {
         assert!((sample - value(index)).abs() < 1e-5);
     }
+}
+
+#[test]
+fn a_stream_begun_at_an_offset_plays_on_from_there() {
+    // A tenth of a second at 1 kHz: frame 100 of 300.
+    let clip = ramp_clip(300);
+    let (heard, mixer) = stream_from(&clip, false, Duration::from_millis(100), 250);
+    for (frame, sample) in heard.iter().enumerate().take(200) {
+        let index = 100 + frame;
+        assert!(
+            (sample - value(index)).abs() < 1e-5,
+            "output frame {frame} should be file frame {index}: got {sample}"
+        );
+    }
+    assert!(
+        heard[200..].iter().all(|&sample| sample == 0.0),
+        "then it ends"
+    );
+    assert_eq!(mixer.voices(), 0);
+}
+
+#[test]
+fn a_looping_stream_begun_past_its_loop_s_end_is_where_the_loop_has_got_to() {
+    // Intro 0..40, loop 40..80: 250 ms in is frame 40 + (250 - 40) % 40,
+    // which is 50.
+    let clip = ramp_clip(100).with_loop(40, Some(80));
+    let (heard, _) = stream_from(&clip, true, Duration::from_millis(250), 100);
+    let expected = (50..80).chain((0..).flat_map(|_| 40..80)).take(100);
+    for (frame, (sample, index)) in heard.iter().zip(expected).enumerate() {
+        assert!(
+            (sample - value(index)).abs() < 1e-5,
+            "output frame {frame} should be file frame {index}: got {sample}"
+        );
+    }
+}
+
+#[test]
+fn a_stream_begun_past_its_end_plays_nothing() {
+    let clip = ramp_clip(300);
+    let (heard, mixer) = stream_from(&clip, false, Duration::from_secs(5), 64);
+    assert!(heard.iter().all(|&sample| sample == 0.0));
+    assert_eq!(mixer.voices(), 0);
 }
 
 #[test]
