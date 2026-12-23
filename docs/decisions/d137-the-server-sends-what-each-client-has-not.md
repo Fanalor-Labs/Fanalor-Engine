@@ -84,14 +84,18 @@ connections and the scene; `fanalor-core` drives it from the loop and
   replace (`load_scene`) sets them aside the same way
   (`spawn_scene_as_authored` answers what it left out). A prefab
   instance among what comes back is synced with its file once the
-  snapshot is in and its parents resolved — one `prefab::sync_sources`
-  for the snapshot, nothing when no level record came back
-  (`client/level_instances.rs`) — so one saved as its root alone, or
-  behind its prefab, arrives whole, its new parts under
-  `SceneId::derived` ids the server's sync gave them too; a replicated
-  part it adds is despawned, the server's to send as a prefab spawned by
-  path leaves it, and a replicated value the sync put back is the
-  server's again (0.6.2, #253). The set-aside
+  snapshot is in and its parents resolved — each that came back on its
+  own, the outermost, with `prefab::sync_in`; never another copy of the
+  prefab, which the game may have changed; nothing when no level record
+  came back (`client/level_instances.rs`) — so one saved as its root
+  alone, or behind its prefab, arrives whole, its new parts under
+  `SceneId::derived` ids the server's sync gave them too. A replicated
+  part the sync spawns, or makes replicated, is the server's entity: it
+  stays under that id for the server's spawn to adopt, dressed, or takes
+  over the binding of the server's bare copy already here, which goes
+  (`level_instances/adopt.rs`). A replicated component the sync put back
+  as the file has it is the server's again — its last value, or removed
+  when the server's entity has none (0.6.2, #253). The set-aside
   records outlive the session connecting (a game's opening level is
   loaded before it joins) — and, by design, a reconnect: a client that
   joins a server on another level without loading it keeps records
