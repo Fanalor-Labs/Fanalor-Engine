@@ -106,6 +106,37 @@ pub fn is_packed(path: &Path) -> bool {
     in_pack(path).is_some()
 }
 
+/// The names of the files directly in the folder `dir` — not its folders,
+/// nor what is in them — sorted: from the pack mounted over it, else the
+/// disk. A folder that is not there is `NotFound`, in a pack as on disk;
+/// in a pack, a folder is there when a file is in it. What a list of a
+/// game's own files (its languages' tables) is read from, for a target with
+/// no disk.
+pub fn files_in(dir: &Path) -> io::Result<Vec<String>> {
+    if let Some(found) = with_pack(dir, |root, relative, files, key| {
+        let prefix = if key.is_empty() {
+            String::new()
+        } else {
+            format!("{key}/")
+        };
+        let mut names: Vec<String> = files
+            .keys()
+            .filter_map(|path| path.strip_prefix(&prefix))
+            .filter(|name| !name.is_empty() && !name.contains('/'))
+            .map(str::to_owned)
+            .collect();
+        let is_folder = key.is_empty() || files.keys().any(|path| path.starts_with(&prefix));
+        if !is_folder {
+            return Err(not_in_pack(root, relative));
+        }
+        names.sort();
+        Ok(names)
+    }) {
+        return found;
+    }
+    files_on_disk(dir)
+}
+
 /// [`read`], as UTF-8 text.
 pub fn read_to_string(path: &Path) -> io::Result<String> {
     String::from_utf8(read(path)?).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
@@ -194,6 +225,25 @@ fn from_disk_at_most(path: &Path, _max: usize) -> io::Result<Result<Vec<u8>, u64
 }
 
 #[cfg(not(target_arch = "wasm32"))]
+fn files_on_disk(dir: &Path) -> io::Result<Vec<String>> {
+    let mut names = Vec::new();
+    for entry in std::fs::read_dir(dir)? {
+        let entry = entry?;
+        if entry.file_type()?.is_file() {
+            names.push(entry.file_name().to_string_lossy().into_owned());
+        }
+    }
+    names.sort();
+    Ok(names)
+}
+
+/// The web has no disk: a folder no pack covers is not there.
+#[cfg(target_arch = "wasm32")]
+fn files_on_disk(dir: &Path) -> io::Result<Vec<String>> {
+    from_disk(dir).map(|_| Vec::new())
+}
+
+#[cfg(not(target_arch = "wasm32"))]
 fn on_disk(path: &Path) -> bool {
     path.is_file()
 }
@@ -245,6 +295,40 @@ mod tests {
         assert!(
             read(&root.join("scenes/a.ron")).is_err(),
             "gone with its pack"
+        );
+    }
+
+    #[test]
+    fn the_files_in_a_folder_from_a_pack_and_from_the_disk() {
+        let root = std::env::temp_dir().join(format!("fanalor-pack-list-{}", std::process::id()));
+        mount(
+            &root,
+            [
+                ("locale/es.ron".to_owned(), Vec::new()),
+                ("locale/en.ron".to_owned(), Vec::new()),
+                ("locale/old/fr.ron".to_owned(), Vec::new()),
+                ("top.txt".to_owned(), Vec::new()),
+            ],
+        );
+        assert_eq!(
+            files_in(&root.join("locale")).expect("in the pack"),
+            ["en.ron", "es.ron"],
+            "sorted, and not what is in a folder inside"
+        );
+        assert_eq!(files_in(&root).expect("the pack's root"), ["top.txt"]);
+        let missing = files_in(&root.join("fonts")).expect_err("no such folder");
+        assert_eq!(missing.kind(), io::ErrorKind::NotFound);
+        unmount(&root);
+
+        let disk = std::env::temp_dir().join(format!("fanalor-list-{}", std::process::id()));
+        std::fs::create_dir_all(disk.join("inner")).expect("made");
+        std::fs::write(disk.join("b.ron"), "").expect("written");
+        std::fs::write(disk.join("a.ron"), "").expect("written");
+        assert_eq!(files_in(&disk).expect("on disk"), ["a.ron", "b.ron"]);
+        let _ = std::fs::remove_dir_all(&disk);
+        assert_eq!(
+            files_in(&disk).expect_err("gone").kind(),
+            io::ErrorKind::NotFound
         );
     }
 
