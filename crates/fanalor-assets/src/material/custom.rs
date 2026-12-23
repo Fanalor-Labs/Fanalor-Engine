@@ -12,6 +12,15 @@ use serde::{Deserialize, Serialize};
 
 use crate::path::AssetPath;
 
+/// The uniform naming how far, in metres, a surface material's
+/// `vertex_offset()` may move a vertex in the world: `"vertex_offset_max":
+/// Float(0.3)`. Its meshes' world bounds grow by it on every side, so the
+/// culling — the view's and each shadow cascade's — keeps a mesh moved
+/// past its own box (Unreal's "Max World Position Offset Displacement").
+/// The shader reads it as any uniform, `material.vertex_offset_max`, and
+/// may bound its offset by it. A `Float` of 0 or more; left out, 0 (#259).
+pub const VERTEX_OFFSET_MAX: &str = "vertex_offset_max";
+
 /// One of a custom surface's textures in the file, by how its bytes are
 /// read: `"noise": Data("textures/noise.png")`, `"decal":
 /// Color("textures/decal.png")`.
@@ -83,6 +92,16 @@ pub struct CustomSurfaceSource {
 }
 
 impl CustomSurfaceSource {
+    /// How far, in metres, its `vertex_offset()` may move a vertex: its
+    /// [`VERTEX_OFFSET_MAX`] uniform, when its shader has the hook; 0
+    /// when it has none, or names no margin.
+    pub fn vertex_offset_max(&self) -> f32 {
+        match self.uniforms.get(VERTEX_OFFSET_MAX) {
+            Some(Uniform::Float(margin)) if self.shader.moves_vertices() => margin.max(0.0),
+            _ => 0.0,
+        }
+    }
+
     /// The uniform block for its values.
     pub fn block(&self) -> [u8; BLOCK_SIZE] {
         self.layout.block(&self.uniforms)
@@ -145,13 +164,24 @@ pub fn build_custom(
     })
 }
 
-/// The composed source and the uniforms' layout, not yet checked.
+/// The composed source and the uniforms' layout, not yet checked: `Err`
+/// too for a [`VERTEX_OFFSET_MAX`] that is no `Float` of 0 or more.
 pub fn compose_custom(
     fragment: &str,
     uniforms: &BTreeMap<String, Uniform>,
     textures: &BTreeMap<String, CustomTextureFile>,
     lighting: SurfaceLighting,
 ) -> Result<(String, Layout), String> {
+    match uniforms.get(VERTEX_OFFSET_MAX) {
+        None => {}
+        Some(Uniform::Float(margin)) if *margin >= 0.0 => {}
+        Some(other) => {
+            return Err(format!(
+                "uniform {VERTEX_OFFSET_MAX:?} is how far `vertex_offset()` moves a vertex, in \
+                 metres: a Float of 0 or more, not {other:?}"
+            ))
+        }
+    }
     let layout = Layout::new(uniforms)?;
     let names: Vec<&str> = textures.keys().map(String::as_str).collect();
     let source = compose_surface(fragment, &layout, &names, lighting)?;

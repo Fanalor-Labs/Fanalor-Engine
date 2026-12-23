@@ -6,7 +6,7 @@ use std::collections::BTreeMap;
 use fanalor_render::material::{compose, validate, Layout, Uniform};
 use fanalor_render::render3d::SurfaceLighting;
 
-use super::custom::{build_custom, custom_texture_paths};
+use super::custom::{build_custom, custom_texture_paths, VERTEX_OFFSET_MAX};
 use super::{MaterialDomain, MaterialFile, SurfaceSource, MATERIAL_VERSION};
 use crate::path::AssetPath;
 
@@ -174,6 +174,13 @@ impl Material {
             .and_then(|built| Ok((built, custom_texture_paths(&file.textures)?)));
             match built {
                 Ok((built, textures)) => {
+                    if built.shader.moves_vertices() && !uniforms.contains_key(VERTEX_OFFSET_MAX) {
+                        material.warnings.push(format!(
+                            "its shader's `vertex_offset()` moves vertices, but it names no \
+                             {VERTEX_OFFSET_MAX:?} uniform: its meshes are culled at their own \
+                             bounds, and may vanish at the view's edge while moved past them"
+                        ));
+                    }
                     surface.textures.custom = textures;
                     surface.custom = Some(built);
                 }

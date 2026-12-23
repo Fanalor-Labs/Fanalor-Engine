@@ -1,0 +1,19 @@
+// A green surface swaying in the wind along +X, a 2.4 s sway, up to 0.4 m
+// at the top: grass, a sapling, a banner. The user guide's vertex-offset
+// example.
+(
+    version: 1,
+    domain: Surface,
+    shader: "materials/sway.wgsl",
+    uniforms: {
+        "speed": Float(2.618),
+        "bend": Float(0.15),
+        "wind": Vec2((1.0, 0.0)),
+        "vertex_offset_max": Float(0.4),
+    },
+    standard: (
+        base_color: (0.3, 0.6, 0.25, 1.0),
+        roughness: 0.8,
+        double_sided: true,
+    ),
+)
