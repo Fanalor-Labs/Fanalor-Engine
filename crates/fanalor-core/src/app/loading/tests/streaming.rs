@@ -7,7 +7,9 @@ use std::time::Duration;
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{Camera2D, Name, Persistent, StreamingAnchor, Transform2D, WorldRegions};
+use fanalor_scene::{
+    Camera2D, Name, Persistent, Region, StreamingAnchor, Transform2D, WorldRegions,
+};
 use fanalor_testkit::scratch_root;
 
 use super::{path, run_frame, write_grid, BudgetCheck};
@@ -52,60 +54,86 @@ fn regions_within(world: &WorldRegions, at: Vec2, reach: f32) -> usize {
         .count()
 }
 
-/// Most frames the camera waits at the east edge for the regions it has
-/// just come within reach of: their loads run on workers, so a slow machine
-/// may finish them a few frames after the walk ends.
-const DWELL_FRAMES: usize = 1200;
+/// The tag a region's entities are named with: `r<column>_<row>`.
+fn tag_of(region: &Region) -> String {
+    region
+        .scene
+        .as_str()
+        .trim_start_matches("world/")
+        .trim_end_matches(".ron")
+        .to_owned()
+}
+
+/// Most frames the camera waits at one spot for the regions within its
+/// reach to come in — seconds, where a load takes a frame or two: a region
+/// still out after that is one the loader dropped, and the walk fails.
+const PATIENCE: usize = 3000;
 
 /// Walks an anchored camera along the middle of the world, west to east,
-/// checking every frame, then waits at the east edge until every region in
-/// `expected` has been in (at most [`DWELL_FRAMES`], still checking); returns
-/// the regions that were ever in.
+/// checking every frame; returns the regions that were ever in.
+///
+/// The camera steps on only once every region within its reach has been
+/// in. The engine promises that a region within an anchor's reach loads,
+/// not how soon: the reads run on workers, and a worker preempted for a
+/// tenth of a second — on a loaded CI runner — is outrun by a camera that
+/// crosses a region's reach in about a hundred frames, a millisecond each
+/// here. Those loads are cancelled as the camera leaves, as they should
+/// be, and the region is never in. So the walk goes at the loader's pace:
+/// a frame a step while the loads keep up, held while one is late, at
+/// most [`PATIENCE`] frames.
 fn walk(
     app: &mut App,
     root: &Path,
     file: &fanalor_assets::AssetPath,
     camera: Entity,
-    expected: &HashSet<String>,
 ) -> HashSet<String> {
     let regions = WorldRegions::read(root, file).expect("reads");
     let total = COLUMNS as usize * ROWS as usize * PER_REGION;
     let y = CELL * ROWS as f32 / 2.0;
-    let end = CELL * COLUMNS as f32;
     let speed = 0.4;
+    let steps = (CELL * COLUMNS as f32 / speed).round() as usize;
     let mut seen = HashSet::new();
     let mut most = 0;
     let mut frame = 0;
     let mut budget = BudgetCheck::default();
-    let mut x: f32 = 0.0;
-    let mut dwelt = 0;
-    loop {
-        let walking = x <= end;
-        // At the east edge, wait for what is still loading, no longer.
-        if !walking && (expected.is_subset(&seen) || dwelt == DWELL_FRAMES) {
-            break;
-        }
-        let at = Vec2::new(x.min(end), y);
+    for step in 0..=steps {
+        let at = Vec2::new(step as f32 * speed, y);
         app.world.insert(camera, Transform2D::from_translation(at));
-        run_frame(app);
-        budget.frame(&app.load_stats());
+        let mut waited = 0;
+        loop {
+            run_frame(app);
+            budget.frame(&app.load_stats());
 
-        // Bounded: never more than what a radius plus margin (and the
-        // cell an anchor has just walked out of) can hold.
-        let bound = regions_within(&regions, at, RADIUS + MARGIN + CELL) * PER_REGION;
-        let count = app.world.entity_count() - 1;
-        assert!(
-            count <= bound,
-            "frame {frame}: {count} entities, more than {bound}"
-        );
-        most = most.max(count);
-        seen.extend(regions_in(&app.world));
-        if walking {
-            x += speed;
-        } else {
-            dwelt += 1;
+            // Bounded: never more than what a radius plus margin (and the
+            // cell an anchor has just walked out of) can hold.
+            let bound = regions_within(&regions, at, RADIUS + MARGIN + CELL) * PER_REGION;
+            let count = app.world.entity_count() - 1;
+            assert!(
+                count <= bound,
+                "frame {frame}: {count} entities, more than {bound}"
+            );
+            most = most.max(count);
+            seen.extend(regions_in(&app.world));
+            frame += 1;
+
+            let late: Vec<String> = regions
+                .regions
+                .iter()
+                .filter(|region| region.distance_to(at) <= RADIUS)
+                .map(tag_of)
+                .filter(|tag| !seen.contains(tag))
+                .collect();
+            if late.is_empty() {
+                break;
+            }
+            waited += 1;
+            assert!(
+                waited < PATIENCE,
+                "frame {frame}: within reach of {at} for {PATIENCE} frames and never in: \
+                 {late:?} ({:?})",
+                app.streaming()
+            );
         }
-        frame += 1;
     }
     budget.finish();
     assert!(
@@ -137,14 +165,7 @@ fn expected_regions(root: &Path, file: &fanalor_assets::AssetPath) -> HashSet<St
                 y,
             )) < RADIUS - 1.0
         })
-        .map(|region| {
-            region
-                .scene
-                .as_str()
-                .trim_start_matches("world/")
-                .trim_end_matches(".ron")
-                .to_owned()
-        })
+        .map(tag_of)
         .collect()
 }
 
@@ -160,9 +181,9 @@ fn walk_with(workers: Option<usize>) {
     app.stream_world(&file);
     let prefabs_before = app.prefabs().len();
 
-    let expected = expected_regions(&root, &file);
-    let seen = walk(&mut app, &root, &file, camera, &expected);
+    let seen = walk(&mut app, &root, &file, camera);
 
+    let expected = expected_regions(&root, &file);
     let missed: Vec<&String> = expected.difference(&seen).collect();
     assert!(missed.is_empty(), "never loaded: {missed:?}");
     // Region scenes are not cached in the prefab store: what is read is
