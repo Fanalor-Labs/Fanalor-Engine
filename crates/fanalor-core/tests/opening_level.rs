@@ -3,7 +3,9 @@
 //! server's, not swept and sent back bare. For the opening level a game's
 //! binary asks for (`App::load_scene`), for a scene change over frames on
 //! both ends in either order (`change_scene`), and for a level reloaded
-//! over a persistent entity it also holds.
+//! over a persistent entity it also holds. A replicated prefab instance the
+//! client set aside arrives whole, in step with its prefab, its parts under
+//! the server's ids (#253).
 
 use std::cell::Cell;
 use std::path::Path;
@@ -17,7 +19,8 @@ use fanalor_core::{App, Headless};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    ComponentRegistry, Name, Persistent, Replicated, SceneId, Sprite2D, Transform2D,
+    ComponentRegistry, Name, Persistent, PrefabInstance, PrefabPart, Replicated, SceneId, Sprite2D,
+    Transform2D,
 };
 use fanalor_testkit::scratch_root;
 
@@ -443,4 +446,147 @@ fn an_ask_for_an_entity_the_server_despawned_meanwhile_is_answered() {
     step(&mut server, &mut client, 180);
     assert_eq!(pending(&client), Some(0), "the ask settled");
     assert!(replicated(&client).is_empty());
+}
+
+/// Writes `prefabs/house.prefab.ron`: a replicated house with a roof that
+/// only draws under it, and — when `flag` — a replicated flag beside the
+/// roof, which the server sends on its own. Answers the house's record,
+/// the roof's and the flag's.
+fn write_house(root: &Path, flag: bool) -> (SceneId, SceneId, SceneId) {
+    let (house_id, roof_id, flag_id) = (SceneId::new(), SceneId::new(), SceneId::new());
+    let mut prefab = World::new();
+    let part = |world: &mut World, id: SceneId, name: &str| {
+        let entity = world.spawn();
+        world.insert(entity, id);
+        world.insert(entity, Name::new(name));
+        world.insert(entity, Transform2D::default());
+        entity
+    };
+    let house = part(&mut prefab, house_id, "House");
+    prefab.insert(house, Replicated::default());
+    let roof = part(&mut prefab, roof_id, "Roof");
+    fanalor_scene::hierarchy::set_parent(&mut prefab, roof, house).expect("parents");
+    if flag {
+        let pole = part(&mut prefab, flag_id, "Flag");
+        prefab.insert(pole, Replicated::default());
+        fanalor_scene::hierarchy::set_parent(&mut prefab, pole, house).expect("parents");
+    }
+    let registry = ComponentRegistry::with_defaults();
+    let file = fanalor_scene::prefab::fragment(&prefab, &registry, house).expect("cut");
+    std::fs::create_dir_all(root.join("prefabs")).expect("a folder");
+    fanalor_scene::format::write(&file, &root.join("prefabs/house.prefab.ron")).expect("written");
+    (house_id, roof_id, flag_id)
+}
+
+/// Writes `scenes/<name>.ron`: one instance of the house, saved as its
+/// root alone, under `id`.
+fn write_village(root: &Path, name: &str, id: SceneId, house: SceneId) {
+    let mut level = World::new();
+    let copy = level.spawn();
+    level.insert(copy, id);
+    level.insert(copy, Name::new("House"));
+    level.insert(copy, Transform2D::default());
+    level.insert(copy, Replicated::default());
+    level.insert(
+        copy,
+        PrefabInstance::new(AssetPath::new("prefabs/house.prefab.ron").expect("a path")),
+    );
+    level.insert(copy, PrefabPart::new(house));
+    save(root, name, &level);
+}
+
+/// The ids of the entities of `world` named `name`.
+fn ids_named(world: &World, name: &str) -> Vec<SceneId> {
+    world
+        .query::<Name>()
+        .filter(|(_, n)| n.as_str() == name)
+        .filter_map(|(entity, _)| world.get::<SceneId>(entity).copied())
+        .collect()
+}
+
+/// A server and a client, joined in an empty level, both gone on to the
+/// village — `over_frames` or with `load_scene` — once the client is one:
+/// what it loads then of the server's sets the replicated house aside.
+fn village_session(root: &Path, over_frames: bool) -> (Headless, Headless) {
+    write_level(root, "a", None);
+    let (mut server, mut client, go_server, go_client) =
+        session_by(root, "a", "village", over_frames);
+    go_server.set(true);
+    go_client.set(true);
+    step(&mut server, &mut client, 120);
+    (server, client)
+}
+
+#[test]
+fn a_client_s_level_instance_saved_as_its_root_arrives_whole() {
+    // #253: the house is replicated, so the client sets its record aside
+    // for the server's copy, and spawns it from that record when the
+    // server sends it — the root alone, its roof never brought in step.
+    let root = scratch_root();
+    let (house, roof, _) = write_house(&root, false);
+    let village_id = SceneId::new();
+    write_village(&root, "village", village_id, house);
+    for over_frames in [false, true] {
+        let (server, client) = village_session(&root, over_frames);
+        assert_whole(&server, &client, village_id, roof);
+    }
+}
+
+/// The client's one house is whole: its roof once, under it, under the
+/// id both ends derive from the instance's and the record's.
+fn assert_whole(server: &Headless, client: &Headless, village_id: SceneId, roof: SceneId) {
+    let world = client.world();
+    assert_eq!(replicated(client).len(), 1, "one house");
+    let roofs = ids_named(world, "Roof");
+    assert_eq!(roofs.len(), 1, "its roof, once");
+    let (entity, _) = world
+        .query::<Name>()
+        .find(|(_, n)| n.as_str() == "Roof")
+        .expect("a roof");
+    let parent = fanalor_scene::hierarchy::parent_of(world, entity).expect("under the house");
+    assert_eq!(world.get::<SceneId>(parent), Some(&village_id));
+    // Both ends derive the part's id from the instance's and the record's.
+    assert_eq!(roofs[0], SceneId::derived(village_id, roof));
+    assert_eq!(ids_named(server.world(), "Roof"), roofs);
+}
+
+#[test]
+fn a_client_s_level_instance_gains_no_second_copy_of_a_replicated_part() {
+    // The flag is the server's to send: synced in on the client, it would
+    // stand beside the server's copy of it.
+    let root = scratch_root();
+    let (house, roof, flag) = write_house(&root, true);
+    let village_id = SceneId::new();
+    write_village(&root, "village", village_id, house);
+    for over_frames in [false, true] {
+        let (server, client) = village_session(&root, over_frames);
+        assert_one_flag(&server, &client, village_id, (roof, flag));
+    }
+}
+
+/// The client's house has one flag, the server's, and one roof.
+fn assert_one_flag(
+    server: &Headless,
+    client: &Headless,
+    village_id: SceneId,
+    (roof, flag): (SceneId, SceneId),
+) {
+    let world = client.world();
+    assert_eq!(replicated(client).len(), 2, "the house and its flag");
+    let flags: Vec<Entity> = world
+        .query::<SceneId>()
+        .filter(|(_, id)| **id == SceneId::derived(village_id, flag))
+        .map(|(entity, _)| entity)
+        .collect();
+    assert_eq!(flags.len(), 1, "one flag, under the server's id");
+    assert!(world.get::<Replicated>(flags[0]).is_some());
+    assert_eq!(
+        ids_named(world, "Roof"),
+        vec![SceneId::derived(village_id, roof)],
+        "its roof, once"
+    );
+    assert_eq!(
+        ids_named(server.world(), "Flag"),
+        vec![SceneId::derived(village_id, flag)]
+    );
 }

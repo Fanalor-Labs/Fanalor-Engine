@@ -36,6 +36,10 @@ pub(crate) struct Sources<'a> {
     /// Set when something came out of the stash: its parents are left to
     /// resolve once the snapshot is in.
     pub(crate) restored: &'a mut bool,
+    /// What came out of the stash that a scene load had set aside: its
+    /// prefab instances are brought in step once the snapshot is in
+    /// (`level_instances.rs`).
+    pub(crate) from_level: &'a mut Vec<Entity>,
 }
 
 /// The client's entity for `spawn`, made or adopted; every entity made is
@@ -64,8 +68,12 @@ pub(crate) fn create(
             return entity;
         }
     }
+    let level = sources.stash.is_level(spawn.id);
     if let Some(entities) = sources.stash.restore(world, registry, spawn.id) {
         *sources.restored = true;
+        if level {
+            sources.from_level.extend_from_slice(&entities);
+        }
         let entity = entities[0];
         made.extend(entities);
         if world.get::<Replicated>(entity).is_none() {

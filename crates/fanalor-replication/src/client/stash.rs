@@ -158,6 +158,12 @@ impl Stash {
         }
     }
 
+    /// Whether what is kept under `id` is a level's, set aside by a scene
+    /// load ([`keep_records`](Self::keep_records)) rather than by interest.
+    pub(crate) fn is_level(&self, id: SceneId) -> bool {
+        self.level.contains(&id)
+    }
+
     /// Sets aside a level's replicated entities before anything of them is
     /// spawned: `records` are what a client's scene load left out — each
     /// replicated record and what hangs under it, in any order — kept
