@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.6.0 — animation and interaction.** It has an editor, a
+> **Status: 0.6.1 — animation and interaction.** It has an editor, a
 > player, native and web export, multiplayer over UDP and WebSocket, and
 > games written as Rust crates the editor hot reloads. 0.5 added 3D as a
 > parallel subsystem in the same engine and the same `World`: its own
@@ -32,7 +32,10 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > opens and upgrades such projects. 0.6 removes 0.4's names and reviews
 > the public API; from 0.6.0 on, a patch keeps it. See
 > [CHANGELOG.md](CHANGELOG.md), which lists each release's notes; 0.6.0's
-> has "Migrating from 0.5".
+> has "Migrating from 0.5". 0.6.1 fixes what the first game made in its
+> own repository found: hot reload on Windows and a crash on Play after a
+> reload, a capsule character falling through a box floor's diagonal,
+> Fanalor Hub's new-project form and a new game's CI running out of disk.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -403,6 +406,19 @@ in a repository of its own (184) and Fanalor Hub, the project manager
 (185); then everything played together (186). Scene files are version 3
 (`cargo xtask migrate`), and the release's notes have "Migrating from
 0.5".
+
+**Version 0.6.1 fixes what a first game found** (no stages): fixes
+merged as pull requests #247–#249 and #251, the engine's API kept
+(decision 173b), from what the first game made by Fanalor Hub in its own
+repository met on Windows. Hot reload rebuilds only the game's and the
+editor's libraries, so Windows no longer refuses it while the editor
+runs, and the editor never unloads a game's library while it runs, so
+Play after a reload no longer crashes it (decisions d109, d108); a
+capsule character walking along a box floor's diagonal stays on it; the
+Hub's "New project" takes a game's title as written, has a Browse…
+button for every folder and explains the engine checkout under Advanced
+(185); and a new game's CI no longer runs out of disk. Hot reload on
+Windows is not yet tried on a real Windows machine.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy.

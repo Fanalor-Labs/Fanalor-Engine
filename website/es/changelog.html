@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de cambios — Fanalor Engine</title>
-  <meta name="description" content="Qué publicaron Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="description" content="Qué publicaron Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Registro de cambios — Fanalor Engine">
-  <meta property="og:description" content="Qué publicaron Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta property="og:description" content="Qué publicaron Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Registro de cambios — Fanalor Engine">
-  <meta name="twitter:description" content="Qué publicaron Fanalor 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="twitter:description" content="Qué publicaron Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,16 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.1">0.6.1</a> — 2026-12-23</h2>
+          <p>Correcciones tras la 0.6.0, sin etapa nueva, de lo que encontró en Windows el primer juego creado en un repositorio propio: la recarga en caliente funciona con el editor abierto y ya no lo cuelga, un personaje cápsula se queda sobre un suelo de caja, y el formulario de proyecto nuevo de Fanalor Hub es más fácil de rellenar. No rompe ninguna API y los archivos de escena no cambian. La recarga en caliente en Windows aún no se ha probado en una máquina Windows real. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.1.md">Notas completas</a>.</p>
+          <ul>
+            <li><strong>Recarga en caliente.</strong> Al recompilar solo se construyen las bibliotecas del juego y del editor, así que Windows ya no lo impide con el editor abierto. Darle a Play tras una recarga ya no cuelga el editor: la biblioteca de un juego queda cargada hasta que el editor se cierra, y nada puede llegar a código que ya no está. Una recarga que no se aplicó se indica sobre la escena, con el motivo.</li>
+            <li><strong>Física 3D.</strong> Un personaje cápsula que camina por la diagonal de un suelo de caja o de envolvente convexa se queda encima, en vez de salir empujado por debajo.</li>
+            <li><strong>Fanalor Hub.</strong> Un proyecto nuevo toma el título del juego tal como lo escribes (<code>Mi Juego</code>) y muestra el nombre de paquete que sale de él; cada carpeta tiene un botón <em>Browse…</em>; y la opción de una copia local del motor, para cambiar el propio motor, está bajo <em>Advanced</em> y lo explica.</li>
+            <li><strong>Un juego propio.</strong> El flujo de CI que recibe un juego nuevo ya no se queda sin disco en los ejecutores de GitHub. Un juego creado antes edita su flujo de la misma manera.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.0">0.6.0</a> — 2026-12-20</h2>
           <p>Animación e interacción, en las etapas 173 a 186. Un personaje alcanza con sus extremidades y mira con la cabeza, cae como un ragdoll y sus clips avisan cuando un pie toca el suelo; un juego sabe qué objeto 3D recibe un clic y muestra interfaz en el mundo; el editor 3D coloca lo que se mueve sobre superficies, suelos y vértices, edita prefabs 3D y muestra miniaturas; y un juego puede vivir en su propio repositorio, con Fanalor Hub para gestionarlo. Rompe APIs, como puede hacerlo una versión menor antes de la 1.0: las notas marcan cada cambio incompatible e incluyen una sección «Migrating from 0.5». Desde la 0.6.0, un parche mantiene la API. Los archivos de escena pasan a la versión 3; <code>cargo xtask migrate</code> actualiza un proyecto, y los archivos antiguos se siguen cargando. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.0.md">Notas completas</a>.</p>
@@ -154,7 +164,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.0 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.6.1 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>

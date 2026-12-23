@@ -1,79 +1,94 @@
-# After 0.6.0 — where to pick up
+# After 0.6.1 — where to pick up
 
 Working file. It holds what is next and what the user still has to
 decide; what 0.6.0 built is in `changelog/0.x/0.6/0.6.0.md` (with
 "Migrating from 0.5"), the README's 0.6.0 paragraph and roadmap rows
-173a–186, and `docs/decisions/` 173a–186. Rewrite it when 0.7 starts;
-delete it when nothing here is open.
+173a–186, and `docs/decisions/` 173a–186; what 0.6.1 fixed is in
+`changelog/0.x/0.6/0.6.1.md` and the README's 0.6.1 paragraph. Rewrite
+it when 0.7 starts; delete it when nothing here is open.
 
-## 0.6.0: done
+## 0.6.1: done
 
-Stages 173a–185, then 186's pass, merged one pull request each:
-the 0.4 names removed and the HUD size in `Settings` (173a); the API a
-patch keeps, CI's `semver` job and the `bench` profile (173b); a model's
-collision meshes by name (174); events on clips (175); two-bone IK and a
-look-at in 3D with `Game::late_update` (176); ragdolls simulated (177a)
-and made from a skin (177b); clicks on 3D surfaces (178); UI panels in
-the 3D world, drawn (179a) and pressed (179b); 3D snapping (180); side
-worlds (181); a model's variant and a prefab edited in context (182);
-asset thumbnails kept on disk (183); a game in a repository of its own
-(184); Fanalor Hub (185); the dogfood pass (186, decision
-`186-the-0-6-stages-played-together.md`). The release PR, from
-`release/0.6.0`, is the version bump, the changelog with "Migrating from
-0.5", the site in both languages with the share card redrawn, the docs
-as built, SECURITY.md and the bug template. 0.6.0 breaks APIs, as a minor
-before 1.0 may; from it on a 0.6.x patch keeps them (decision 173b).
+A patch with no stages, as 0.5.2 and 0.5.3 were, from what the first
+game made by Fanalor Hub in a repository of its own (Feudo, on Windows)
+met in its first days on 0.6.0. Four pull requests, each with its
+changelog fragment:
 
-Stage 186 (decision 186) played it all together — the workspace and
-the editor's bridge suites on lavapipe, every sample and scene, the
-networked games on real UDP, the courtyard's 0.6 script natively and in
-Chromium, the editor over its bridge, Fanalor Hub, the web builds, the
-guide — and built 0.5.3's games against 0.6 by "Migrating from 0.5":
-the only errors were step 3c's struct literals. It fixed three bugs,
-each with a test: the courtyard's camera turned under a free mouse (it
-now reads `mouse_look_*` only while the cursor is held, as the 3D
-template does), the editor greeted a game opened with `--game` and no
-scene with the engine's 2D demo, and a standalone game's upgrade step
-named `v0.7.0`. Against v0.5.3, of the 51 benchmarks both have none is
-past its threshold, 8 are faster past it, and the sprite batch grew
-+16.6 to +17.0 % (within its 25–40 % limits); the two builds' profiles
-differ (decision 173b's bench profile), so a few per cent is the
-linker's as much as the engine's. The web builds grew about 3.5 % (the
-courtyard 23 420 728 bytes, 6 968 282 gzipped); CI's `web-size` read
-the sandbox at 6 820 428 bytes against its 6 863 507 budget, kept, so
-the next stage that adds to the player meets it.
+- **#247** (`fix/capsule-box-diagonal`, issue #245): a `Capsule`
+  `CharacterBody3D` walking along a box or hull floor's diagonal was
+  pushed out through its bottom; a rounded shape's contact is now
+  measured from its core, and an overlap left to parry's penetration
+  query is measured both ways round (`docs/api-notes/parry3d.md`).
+- **#248** (`fix/hub-first-user`): the Hub's New project takes a title
+  and makes the package from it, every folder has Browse…, and the
+  engine checkout is under Advanced and explained (decision 185, "Names
+  and folders, by the first user").
+- **#249** (`fix/hot-reload-windows`, issues #244 and #246): hot reload
+  builds the game's and the editor's libraries only (`--lib`), so
+  Windows does not refuse it while the editor runs; a registry takes its
+  stamps from the counter of the code that made it; and the editor never
+  unloads a game's library while it runs (decisions d109, d108, 184).
+- **#251** (`fix/template-ci-disk`): a new standalone game's CI builds
+  without debug info or incremental files and frees the runner's unused
+  toolchains, as Feudo's own CI does.
+
+The release PR, from `release/0.6.1`, is the version bump, the changelog,
+the README, the bug template, the site in both languages, the guide's
+standalone tag and this file. The API is kept (decision 173b): CI's
+`semver` job compares the release PR with `v0.6.0`, its first run
+against a tag.
 
 **By hand, the user's:**
 
-- **The tag `v0.6.0`** on the commit whose CI on `main` is green, bench
+- **The tag `v0.6.1`** on the commit whose CI on `main` is green, bench
   included, and the GitHub release on it: short Spanish notes (a
   paragraph, then **Novedades**), the release's file linked at the tag
-  (`…/blob/v0.6.0/changelog/0.x/0.6/0.6.0.md`), saying it breaks APIs.
+  (`…/blob/v0.6.1/changelog/0.x/0.6/0.6.1.md`), saying the API is kept.
 - **Fanalor Hub on the release**: publishing it runs
   `.github/workflows/hub-release.yml`; check both archives
-  (`fanalor-hub-v0.6.0-windows-x86_64.zip`,
-  `fanalor-hub-v0.6.0-linux-x86_64.tar.gz`) are attached and its run is
-  green. Then the Hub on a real Windows machine: New project on `v0.6.0`
-  (the first build of the tag, not a path), Open, edit the game while
-  its editor runs, Upgrade refused while the editor is open.
+  (`fanalor-hub-v0.6.1-windows-x86_64.zip`,
+  `fanalor-hub-v0.6.1-linux-x86_64.tar.gz`) are attached and its run is
+  green.
+- **Branches to delete** once 0.6.1 is out: the release's own
+  (`fix/capsule-box-diagonal`, `fix/hub-first-user`,
+  `fix/hot-reload-windows`, `fix/template-ci-disk`, `release/0.6.1`),
+  and the ones merged into `main` before it, 0.6.0's included:
+  `release/0.5.1`–`release/0.6.0`, `feature/173a-api-cleanup` through
+  `feature/186-dogfood`, `fix/165-device-lost` through
+  `fix/169-names`, `feat/170a-touch-input`, `feat/170b-phone-templates`,
+  `feat/171-courtyard-phone`, `feat/release-checklist`,
+  `fix/courtyard-lobby-phone`, `fix/device-recovery`,
+  `fix/hud-scale-runtime`, `fix/new-game-reserved-names`,
+  `fix/phone-hud-sound`, `fix/touch-pointer-zones`,
+  `fix/web-phone-layout`, `perf/release-profile`, `ci/164-gpu-trust`,
+  `ci/gpu-soak-mesa`, `ci/mesa-26-3`, `ci/pages-demo-cache`,
+  `docs/changelog-split`, `docs/claude-md-0.6`, `docs/conventions-audit`,
+  `docs/phone-tried`, `docs/spec-0.5.1`, `docs/spec-0.6`,
+  `docs/status-0.5.1-debt`, `docs/status-hub-ux` (52 in all, each an
+  ancestor of `main` on 2026-12-22). About 140 more are not ancestors of
+  `main`: branches from before the history was rewritten, squash merges
+  and experiments (`feature/ecs` …, `feature/3d-149` …, `cursor/*`,
+  `release/0.5.0`, `fix/windows-hardware-pass`); each is the user's to
+  read before deleting.
+- **Hot reload on Windows** (#244, #246), on a real Windows machine with
+  0.6.1: an editor opened from the Hub, a game edited while it plays, a
+  `git pull` that relinks the editor and then a reload, Play after a
+  reload, and the Game menu's retired-copies line. 0.6.1's tests ran on
+  Linux; #244's Windows behaviour rests on cargo's `--lib` semantics,
+  checked in a scratch workspace. Feudo's developer checks it.
+- **Fanalor Hub's Browse…** on Windows and on a Linux desktop (the
+  portal, and `zenity` without one); the tests drive a stand-in dialog.
 - **The plain standalone form on the published tag**: `cargo xtask
   new-game my-game --standalone ../my-game` with no `--engine-path`
-  builds once `v0.6.0` exists (decision 184's Not yet: CI builds a
-  standalone game by path only).
-- **`cargo semver-checks`**, read on the release PR (decision 173b):
-  its version 0.6.0 is the job's first real run, the release branch
-  against its base on `main` (on the container a full run took 4 min
-  21 s); a minor's release branch has no `v0.6.*` tag to compare with,
-  and the job says so. The second half, a patch against the newest
-  `v0.6.*` tag, first runs on a patch release after `v0.6.0` exists.
+  builds from `v0.6.1` (decision 184's Not yet: CI builds a standalone
+  game by path only).
 - **The phone** (RELEASE.md §4): the courtyard on the Android phone in
   Brave (as on 2026-12-13) and an iPhone in Safari, decision 171's
   items 1–7, now with 0.6's taps — the TV switched on by a tap (178),
   the door panel's Open and Close pressed by a thumb (179b; from the
   screen's top-left quarter, the right half being the look zone, decision
-  186), a tagged
-  player falling (177b); the templates' phone controls (170b). Still
-  open from 0.5.2 and 0.5.3, as STATUS.md after 0.5.3 lists them:
+  186), a tagged player falling (177b); the templates' phone controls
+  (170b). Still open from 0.5.2 and 0.5.3:
   - *an iPhone at all*, on the hosted page: each game's box whole in
     portrait and landscape under the header, the HUD readable at its
     shrunk size, the courtyard's footsteps over the fountain, breakout's
@@ -95,7 +110,7 @@ the next stage that adds to the player meets it.
 - **The HUD size slider** (decision d159) by a person, on a desktop: the
   platformer's pause menu (Escape or a pad's Start), Options, Display —
   the HUD grows and shrinks at once, and the size is back on the next
-  run, now kept in `Settings::ui_scale` (173a). A phone cannot open that
+  run, kept in `Settings::ui_scale` (173a). A phone cannot open that
   menu by touch (d159's Not yet).
 - **A real GPU's loss** (decision d158): the windowed recovery was
   checked under Xvfb on llvmpipe only; a real driver reset (a Windows
@@ -106,7 +121,22 @@ the next stage that adds to the player meets it.
   in context, the asset browser's thumbnails on a big folder, snapping
   (Ctrl+Shift drag, End, V).
 
-## Next: 0.7
+## Next: issue #250, then 0.7
+
+**Issue #250, every skin finds its joints by name each frame**, is next,
+before 0.7: Feudo's hundred characters, each with six pieces of
+equipment skinned to one skeleton, take 16.4–19.2 ms a frame against
+8.0 ms as one mesh each, almost all in `draw` on the CPU.
+`Posing::pose` (`fanalor-scene/src/draw3d/skins.rs`) walks every
+joint's path from the root by name (`Children::resolve`) for every skin
+on every frame. The issue's ideas: keep each skin's joints as entities,
+found again only when its `Skin3D`, a name or the hierarchy under its
+root changes (Unity's `SkinnedMeshRenderer.bones`, Bevy's `SkinnedMesh`,
+Godot's `Skeleton3D`), and one palette for the skins that share a root,
+joints, inverse binds and mesh transform, so six pieces pose and upload
+once. A `fanalor-bench` suite for it first, so the gain is measured.
+
+### Then 0.7
 
 Planned, not specified: **0.7 is visual quality** — post-processing
 (bloom, ambient occlusion, tone mapping), decals and 3D particles. Its
@@ -217,9 +247,36 @@ and `UiSettings` is folded into `Settings` (173a).
   an `App` and opens an audio stream and reads an input map, sorting
   layers and render settings it never uses; its crate count is cargo's
   estimate until the build ends.
-- **Fanalor Hub, by its first user** (Windows, 2026-12-21): the folder
-  typed by hand, the engine checkout not understood and `Feudo` refused
-  are fixed for 0.6.1 (decision 185, "Names and folders").
+- **Fanalor Hub, by its first user** (decision 185, "Names and
+  folders", 0.6.1): the Browse… dialog is not parented to the Hub's
+  window (a parent needs the window's raw handle, which `UiFrame` does
+  not hand out, and a new field there would change a published API in a
+  patch); a portal that fails slowly, or answers its error code, reads
+  as a cancel and is not said (`docs/api-notes/rfd.md`).
+- **Hot reload** (decision d109, 0.6.1):
+  - `split-debuginfo = "unpacked"` on Linux, which would make a debug
+    game's retired copy a few MB instead of ~180 MB, changes the dev
+    profile for the whole workspace and what debuggers read, so it is a
+    decision of its own;
+  - editors of 0.6.0 and 0.6.1 sharing the temporary folder's
+    `fanalor-games/` (on Windows, the fallback's name; on Unix 0.6.1's
+    is per user, `fanalor-games-<uid>`, `0700`, its owner checked)
+    remove each other's copies;
+  - a game that runs a network session of its own, not the editor's
+    network play, is still swapped in at once, and its players lose
+    their owners (`NetOwner` is a session's);
+  - a pause pressed in the very frame a session was told to end still
+    loses the peers' leaves; any other pause parks the rebuilt game
+    until Play resumes (`game/waiting.rs`);
+  - from #249's own notes: the network play restart on reload is pinned
+    by `games/arena/tests/reload_netplay.rs` but the editor's window
+    around it was checked by hand only; the MCP `run_cargo` pair build
+    still builds executables, so on Windows with the editor open cargo's
+    own error goes back to the client; commit `5f9a0daa` does not build
+    alone (history is not rewritten).
+- **3D physics** (0.6.1, #245): parry's EPA can still answer wrong for a
+  pose where it fails in both orders at once; no walk found one. The
+  weakness could be reported upstream.
 - **Seen in 186, older**: the editor logs egui's "widget rect changed
   id between passes" around play, stop and the prefab bar (decision
   162); `cargo xtask guide` leaves the guide's `games/my-game` and
@@ -236,7 +293,7 @@ and `UiSettings` is folded into `Settings` (173a).
 
 Carried over from 0.5's spec and kept through 0.5.1's and 0.6's; the
 specs are deleted now that their decisions are in `docs/decisions/`. A
-patch of fixes with no stages, as 0.5.2 and 0.5.3, has no spec: its pull
+patch of fixes with no stages, as 0.5.2, 0.5.3 and 0.6.1, has no spec: its pull
 requests carry their changelog fragments, and the release assembles
 them.
 

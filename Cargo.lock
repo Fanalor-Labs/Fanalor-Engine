@@ -198,7 +198,7 @@ dependencies = [
 
 [[package]]
 name = "arena"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-core",
@@ -322,7 +322,7 @@ dependencies = [
 
 [[package]]
 name = "breakout"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-core",
@@ -618,7 +618,7 @@ dependencies = [
 
 [[package]]
 name = "courtyard"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-audio",
@@ -855,7 +855,7 @@ dependencies = [
 
 [[package]]
 name = "dodge"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-core",
@@ -1072,7 +1072,7 @@ checksum = "af9673d8203fcb076b19dfd17e38b3d4ae9f44959416ea532ce72415a6020365"
 
 [[package]]
 name = "fanalor-assets"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-audio",
  "fanalor-gltf",
@@ -1095,7 +1095,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-audio"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "cpal",
  "fanalor-testkit",
@@ -1107,7 +1107,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-bench"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "courtyard",
  "env_logger",
@@ -1128,7 +1128,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-bridge"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-profile",
  "log",
@@ -1138,7 +1138,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-build"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-core",
@@ -1155,7 +1155,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-core"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "egui",
  "egui-winit",
@@ -1190,11 +1190,11 @@ dependencies = [
 
 [[package]]
 name = "fanalor-ecs"
-version = "0.6.0"
+version = "0.6.1"
 
 [[package]]
 name = "fanalor-editor"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "base64",
  "fanalor-assets",
@@ -1217,7 +1217,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-gltf"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "base64",
  "bevy_mikktspace",
@@ -1228,7 +1228,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-hub"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-bridge",
  "fanalor-build",
@@ -1248,14 +1248,14 @@ dependencies = [
 
 [[package]]
 name = "fanalor-jobs"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "log",
 ]
 
 [[package]]
 name = "fanalor-mcp"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "base64",
  "fanalor-assets",
@@ -1278,7 +1278,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-nav"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-ecs",
  "fanalor-physics2d",
@@ -1289,7 +1289,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-net"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "caseless",
  "env_logger",
@@ -1306,7 +1306,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-physics2d"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-ecs",
  "fanalor-profile",
@@ -1317,7 +1317,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-physics3d"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "env_logger",
  "fanalor-assets",
@@ -1333,7 +1333,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-player"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-core",
@@ -1347,14 +1347,14 @@ dependencies = [
 
 [[package]]
 name = "fanalor-profile"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "web-time",
 ]
 
 [[package]]
 name = "fanalor-render"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "bytemuck",
  "epaint",
@@ -1374,7 +1374,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-replication"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-ecs",
@@ -1390,7 +1390,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-scene"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-audio",
@@ -1408,7 +1408,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-server"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-core",
@@ -1419,7 +1419,7 @@ dependencies = [
 
 [[package]]
 name = "fanalor-testkit"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "base64",
  "fanalor-render",
@@ -3196,7 +3196,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 
 [[package]]
 name = "platformer"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-assets",
  "fanalor-core",
@@ -5422,7 +5422,7 @@ checksum = "3ae8337f8a065cfc972643663ea4279e04e7256de865aa66fe25cec5fb912d3f"
 
 [[package]]
 name = "xtask"
-version = "0.6.0"
+version = "0.6.1"
 dependencies = [
  "fanalor-build",
  "fanalor-testkit",

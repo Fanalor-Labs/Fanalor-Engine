@@ -96,8 +96,11 @@ verifies.
   stages)`); the check then has no rows to see, and fails a paragraph
   that names both or neither.
 - **The other places that name the release** *(checked)*: the bug report
-  template's example version (`or X.Y.Z -->`), and on a minor release
-  SECURITY.md's supported line (`latest release (X.Y.x)`).
+  template's example version (`or X.Y.Z -->`), the guide's examples of
+  a standalone game's engine tag (`tag = "vX.Y.Z"` in
+  `docs/guide/03-first-game.md`, the Hub's list in `00-hub.md`), which
+  the template and the Hub take from the workspace's version, and on a
+  minor release SECURITY.md's supported line (`latest release (X.Y.x)`).
 - **The changelog** *(checked)*: `cargo xtask changelog release X.Y.Z`
   (`--date YYYY-MM-DD`, default today in UTC) assembles every fragment
   under `changelog/unreleased/` into the release's file,
