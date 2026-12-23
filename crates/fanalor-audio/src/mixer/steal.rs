@@ -7,21 +7,32 @@ use crate::ramp::Ramp;
 use crate::voice::Voice;
 
 impl Mixer {
-    /// Takes out voices until there is room for another.
+    /// Takes out voices until there is room for `incoming`, and answers
+    /// whether there is.
     ///
     /// Stealing rather than refusing the newest: the sound a game just asked
     /// for is tied to something that happened on screen. The one taken is
     /// the one a listener misses least ([`Self::least_kept`]) — Unity's and
     /// FMOD's rule (priority, then audibility), where 23a took the oldest
     /// whatever it was, the music among them (docs/decisions/d163-*.md).
-    pub(super) fn make_room(&mut self) {
+    ///
+    /// Except when even that one outranks `incoming` — a higher priority,
+    /// and not fading out: then `incoming` is refused, as Unity refuses a
+    /// sound when every channel plays a more important one, so a crowd of
+    /// placed sounds cannot take the music or the interface's clicks.
+    pub(super) fn make_room(&mut self, incoming: &Voice) -> bool {
         while self.voices.len() >= self.capacity {
             let Some(index) = self.least_kept() else {
-                return;
+                return true;
             };
+            let least = &self.voices[index];
+            if !least.is_stopping() && least.priority() > incoming.priority() {
+                return false;
+            }
             let stolen = self.voices.remove(index);
             self.retire(stolen);
         }
+        true
     }
 
     /// The voice to give up, in this order: one already fading to its end,

@@ -67,9 +67,11 @@ pub struct PlayParams {
     /// voice on every buffer. Read once, like [`looping`](Self::looping) — a
     /// voice that changed groups halfway through would jump in level.
     pub bus: BusId,
-    /// Which voices a full mixer keeps: when a new voice needs room, one of
-    /// the lowest priority goes first, the one heard least among those, the
-    /// oldest of equals (docs/decisions/d163-*.md). Higher is kept longer.
+    /// Which voices a full mixer keeps: when a new voice needs room, one
+    /// fading out goes first, then one of the lowest priority, the one heard
+    /// least among those, the oldest of equals — and a new voice that every
+    /// playing one outranks is not played (docs/decisions/d163-*.md).
+    /// Higher is kept longer.
     ///
     /// [`DEFAULT_PRIORITY`](Self::DEFAULT_PRIORITY) unless a game says
     /// otherwise. The engine places its own sounds on the ladder below it

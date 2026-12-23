@@ -194,3 +194,27 @@ fn a_priority_a_game_chose_for_its_music_is_kept() {
     );
     assert!(was_there(&mut mixer, incoming));
 }
+
+#[test]
+fn a_newcomer_every_voice_outranks_is_refused() {
+    let mut mixer = Mixer::with_capacity(RATE, 2, 2);
+    let quiet = play(&mut mixer, 1, 0.01, DEFAULT);
+    let loud = play(&mut mixer, 2, 1.0, DEFAULT);
+
+    let placed = play(&mut mixer, 3, 1.0, PlayParams::PLACED_PRIORITY);
+
+    assert_eq!(mixer.voices(), 2);
+    assert!(!was_there(&mut mixer, placed), "it was not played");
+    assert!(was_there(&mut mixer, quiet), "not even the quietest went");
+    assert!(was_there(&mut mixer, loud));
+}
+
+#[test]
+fn a_refused_newcomer_hands_its_clip_back() {
+    let (sender, receiver) = channel();
+    let mut mixer = Mixer::with_capacity(RATE, 2, 1).retiring_to(sender);
+    play(&mut mixer, 1, 1.0, PlayParams::MUSIC_PRIORITY);
+    play(&mut mixer, 2, 1.0, DEFAULT);
+    assert!(receiver.try_recv().is_ok(), "freed off the audio thread");
+    assert_eq!(mixer.voices(), 1);
+}
