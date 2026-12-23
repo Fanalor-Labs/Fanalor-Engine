@@ -104,9 +104,17 @@ requests.
   cells — is out of scope.
 
 Pinned by `app/loading/tests/`: an anchored camera walked across a
-generated 24 × 4 world (96 regions, 5 760 entities) at 0.4 units a frame,
+generated 24 × 4 world (96 regions, 5 760 entities) in steps of 0.4 units,
 1 ms slept per frame for the pool, with the default pool and with **no
-workers** (the web's path): every region near the path loads, the world
+workers** (the web's path). The walk is paced by the loader, as the engine
+promises a region within reach loads, not how soon: the camera steps each
+frame but holds wherever a region within reach is not in yet, so a worker
+preempted on a loaded runner is waited for rather than outrun (its loads
+would be cancelled as the camera left). It may hold at most as many frames
+in all as it has steps (960; 50–110 measured, ~560 with a 300 ms worker
+stall every second) and fails the moment it holds more, naming the regions
+it waits for — so a loader slow on every read fails too. Every region near
+the path loads, the world
 never holds more than the regions within reach + margin + a cell (at most
 960 of the 5 760 measured), the prefab store does not grow, and stopping unloads
 all but the camera; **every frame** no unit starts past the budget, and the
