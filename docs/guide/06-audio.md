@@ -50,6 +50,27 @@ files drop into the 2D view; in 3D, give an entity an `AudioSource` with
 Add Component. Head-related filtering (telling front from back on
 headphones) and Doppler are not in 0.5.
 
+## Many sounds at once
+
+The mixer plays 64 voices at a time. A positional `AudioSource` beyond its
+`range` is silent, so it holds none: it gives its voice back, keeps time,
+and takes one again when the listener comes within range, fading in — a
+loop carries on where it would be, a one-shot that ended meanwhile stays
+ended. A zone can hold as many fires, forges and streams as it has; only
+those in earshot are mixed. Music and other sources of `range: 0.0`
+always keep theirs, as does a streamed clip whose file declares no
+length.
+
+When more than 64 sounds are in earshot at once, the mixer takes the one
+missed least for the newest: one already fading out, then a sound placed
+in the world before one heard everywhere, then the quietest, then the
+oldest. A new sound that every playing one outranks is not played. The
+track `play_music` started is the last voice taken; an `AudioSource` of
+`range: 0.0` counts as any sound heard everywhere. A sound a game plays
+itself can say how much it matters with
+`PlayParams::new().with_priority(200)` (higher is kept longer; the
+default is `PlayParams::DEFAULT_PRIORITY`).
+
 ## One-shots at an entity
 
 A sound that should come from somewhere without an `AudioSource` of its

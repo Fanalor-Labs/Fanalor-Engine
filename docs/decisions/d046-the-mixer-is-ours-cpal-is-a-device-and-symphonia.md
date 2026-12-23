@@ -69,6 +69,9 @@ failed send.
 - *Voice stealing* takes the oldest at a ceiling of 64. The sound just asked
   for is tied to something that happened on screen; the one half-played is the
   one a listener misses least. Unity's rule, and its default too.
+  (d163: the one missed least is now the one heard least, by priority
+  first, with the oldest only between equals; and a source out of
+  earshot holds no voice.)
 - *Hard clipping* at the end of the buffer, because a host handed a sample out
   of range may wrap it into a crack. Replaced in 23b by a limiter, with the
   clamp kept underneath it — see below.

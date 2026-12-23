@@ -1172,6 +1172,13 @@ of its own (Unity's `PlayClipAtPoint` lifetime, Godot's placement); an
 entity despawned mid-sound leaves it at its last place. The courtyard's
 footsteps use it.
 
+**Built (0.6.2, #258)**, decision d163. A positional scene source beyond
+its range, in either dimension (the 3D listener's distance in metres, the
+2D one's in the plane), gives its mixer voice back and keeps time without
+one; inside its range again it takes one at where it would be in its
+clip. A full mixer takes a placed sound before one heard everywhere, the
+quietest first, the music last.
+
 ## The sample: `games/courtyard`
 
 **Built (stage 160)**, decision 160. 0.5's sample is a game crate as

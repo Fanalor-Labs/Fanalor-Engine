@@ -290,3 +290,32 @@ fn a_streamed_clip_with_no_feed_is_finished_rather_than_stuck() {
     let voice = Voice::new(ID, clip, looping, 8, Duration::ZERO);
     assert!(voice.is_finished());
 }
+
+#[test]
+fn a_voice_begun_at_an_offset_reads_from_there() {
+    // At 8 Hz, a quarter second is frame 2.
+    let params = left().with_offset(Duration::from_millis(250));
+    let mut voice = voice(vec![0.1, 0.2, 0.3, 0.4], 1, params);
+    let out = mix(&mut voice, 3, 2);
+    assert_eq!(out, vec![0.3, 0.0, 0.4, 0.0, 0.0, 0.0]);
+    assert!(voice.is_finished());
+}
+
+#[test]
+fn a_looping_voice_begun_past_its_end_is_where_the_loop_has_got_to() {
+    // Four frames looping, eleven in: frame 3, then round again.
+    let params = left()
+        .with_looping(true)
+        .with_offset(Duration::from_millis(1_375));
+    let mut voice = voice(vec![0.1, 0.2, 0.3, 0.4], 1, params);
+    let out = mix(&mut voice, 2, 2);
+    assert!((out[0] - 0.4).abs() < 1e-6, "got {out:?}");
+    assert!((out[2] - 0.1).abs() < 1e-6, "got {out:?}");
+}
+
+#[test]
+fn a_voice_begun_past_its_end_is_finished_at_once() {
+    let params = left().with_offset(Duration::from_secs(3));
+    let voice = voice(vec![0.1, 0.2], 1, params);
+    assert!(voice.is_finished());
+}

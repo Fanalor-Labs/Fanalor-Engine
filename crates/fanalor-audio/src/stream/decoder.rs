@@ -283,9 +283,6 @@ impl StreamDecoder {
     }
 
     /// Seeks back to just before the loop's start and discards up to it.
-    ///
-    /// A container that cannot seek is opened again from the beginning and
-    /// decoded through to the loop — slower, and still exact.
     fn seek_to_loop(&mut self) {
         self.empty_laps = self.empty_laps.saturating_add(1);
         if self.empty_laps > 2 {
@@ -296,8 +293,36 @@ impl StreamDecoder {
             self.finish();
             return;
         }
-        let start = i64::try_from(self.loop_start).unwrap_or(i64::MAX);
-        let before = self.loop_start.saturating_sub(PREROLL);
+        if !self.seek(self.loop_start) {
+            self.finish();
+        }
+    }
+
+    /// Begins the stream at `frame` instead of its first: a voice that
+    /// comes back into earshot where it would have got to
+    /// (docs/decisions/d163-*.md). Called before [`prime`](Self::prime).
+    /// `None` is past the end of a clip that does not loop: nothing to
+    /// play, and the stream ends without decoding a packet.
+    pub(crate) fn begin_at(&mut self, frame: Option<u64>) {
+        match frame {
+            None => self.finish(),
+            Some(0) => {}
+            Some(frame) => {
+                if !self.seek(frame) {
+                    self.finish();
+                }
+            }
+        }
+    }
+
+    /// Seeks to just before `frame` and discards up to it; `false` when
+    /// the file can be neither sought nor opened again.
+    ///
+    /// A container that cannot seek is opened again from the beginning and
+    /// decoded through to `frame` — slower, and still exact.
+    fn seek(&mut self, frame: u64) -> bool {
+        let start = i64::try_from(frame).unwrap_or(i64::MAX);
+        let before = frame.saturating_sub(PREROLL);
         let target = frame_to_ts(
             i64::try_from(before).unwrap_or(i64::MAX),
             self.opened.time_base,
@@ -309,11 +334,11 @@ impl StreamDecoder {
         };
         let sought = self.opened.reader.seek(SeekMode::Accurate, seek).is_ok() || self.reopen();
         if !sought {
-            self.finish();
-            return;
+            return false;
         }
         self.opened.decoder.reset();
         self.skip_until = start;
+        true
     }
 
     /// Opens the source again from its first byte.

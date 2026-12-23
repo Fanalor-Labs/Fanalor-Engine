@@ -23,7 +23,7 @@ use std::time::Duration;
 use fanalor_audio::{Audio, Clip, PlayParams, VoiceId};
 use fanalor_ecs::{Entity, World};
 
-use super::mix::{mix_for, place_of, unheard, Ears, Loudness, Place};
+use super::mix::{mix_for, place_of, positional, unheard, Ears, Loudness, Place};
 use super::not_finite::say_source;
 use super::{slot, Unheard};
 
@@ -65,6 +65,13 @@ impl Shots {
     /// sound of `params.volume` and `range` is heard at there, and follows
     /// it while it plays. `None` plays silence, still issuing an id.
     ///
+    /// A positional shot left at the default priority plays at
+    /// [`PlayParams::PLACED_PRIORITY`]: a full mixer takes it before a
+    /// sound heard everywhere (docs/decisions/d163-*.md). It keeps its
+    /// voice however far it is — the game holds its id, which a voice
+    /// taken again would not answer to — and is the first a full mixer
+    /// takes while it is silent.
+    ///
     /// `params.pan` is ignored, decided by the place; `params.looping` is
     /// turned off and said once — a sound that loops at an entity is an
     /// `AudioSource` on it, which the scene stops when the entity goes. A
@@ -102,6 +109,9 @@ impl Shots {
             volume: params.volume,
             range,
         };
+        if positional(loudness) && params.priority == PlayParams::DEFAULT_PRIORITY {
+            params.priority = PlayParams::PLACED_PRIORITY;
+        }
         let following = world.is_alive(entity);
         let (volume, pan, at) = if following {
             let at = place_of(world, entity);
