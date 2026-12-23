@@ -118,9 +118,10 @@ impl ApplicationHandler for App {
                 // Must come after everything that reads input this frame.
                 self.input.end_frame();
 
-                // A close the UI agreed to, or asked for itself.
-                if self.window_requests.should_exit() {
-                    log::info!("closing, as the UI asked");
+                // A close the UI agreed to, or asked for itself; or the
+                // game's quit (`app/quit.rs`), after the frame it asked in.
+                if let Some(why) = self.exit_after_frame() {
+                    log::info!("closing, {why}");
                     event_loop.exit();
                     return;
                 }

@@ -149,6 +149,9 @@ pub struct UiFrame<'a> {
     /// The game's window, for the cursor it asks for and the game view
     /// hands it; see `ui_frame/cursor.rs`.
     pub(super) game_window: &'a mut crate::window::GameWindow,
+    /// The game's quit, which the UI answers; see
+    /// [`UiFrame::take_game_quit`].
+    pub(super) quit: &'a mut super::quit::QuitRequest,
     /// The game view's area, where a playing game has the mouse's buttons
     /// and wheel; see `ui_frame/cursor.rs`.
     pub(super) game_pointer: &'a mut super::game_pointer::GamePointer,
