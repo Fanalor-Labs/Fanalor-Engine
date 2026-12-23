@@ -1425,6 +1425,7 @@ dependencies = [
  "fanalor-render",
  "image",
  "pollster",
+ "socket2",
 ]
 
 [[package]]

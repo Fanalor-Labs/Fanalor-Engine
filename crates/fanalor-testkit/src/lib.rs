@@ -14,6 +14,7 @@
 
 #![warn(missing_docs)]
 
+mod closed_port;
 mod device;
 mod evidence;
 pub mod gltf;
@@ -26,6 +27,7 @@ mod scratch;
 pub mod synth;
 mod workspace_assets;
 
+pub use closed_port::ClosedPort;
 pub use device::{headless_device, wait_idle};
 pub use evidence::{adapter_line, artifacts_root, Evidence, Report, ARTIFACTS_VAR, REPORT_FILE};
 pub use image_bytes::{jpeg_bytes, png_bytes, png_bytes_with, ring_png};

@@ -13,3 +13,5 @@ image.workspace = true
 # glTF fixtures' `data:` buffers (`gltf.rs`).
 base64.workspace = true
 pollster.workspace = true
+# A port held bound and not listening (`closed_port.rs`).
+socket2.workspace = true
