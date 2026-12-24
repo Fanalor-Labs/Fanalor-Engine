@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.6.1 — animation and interaction.** It has an editor, a
+> **Status: 0.6.2 — animation and interaction.** It has an editor, a
 > player, native and web export, multiplayer over UDP and WebSocket, and
 > games written as Rust crates the editor hot reloads. 0.5 added 3D as a
 > parallel subsystem in the same engine and the same `World`: its own
@@ -36,6 +36,10 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > own repository found: hot reload on Windows and a crash on Play after a
 > reload, a capsule character falling through a box floor's diagonal,
 > Fanalor Hub's new-project form and a new game's CI running out of disk.
+> 0.6.2 lets a game quit from its own Quit button, translates the options
+> screen, frees the voices of sounds too far to hear, lets a material
+> sway its vertices, draws skinned crowds for less and opens a game's
+> first scene with its prefab instances whole.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -419,6 +423,23 @@ Hub's "New project" takes a game's title as written, has a Browse…
 button for every folder and explains the engine checkout under Advanced
 (185); and a new game's CI no longer runs out of disk. Hot reload on
 Windows is not yet tried on a real Windows machine.
+
+**Version 0.6.2 is fixes and small additions** (no stages): merged as
+pull requests #254, #255 and #263–#266, the engine's API kept (decision
+173b) and only added to. A game quits
+from its tick with `tick.quit()`, for a Quit button in full screen; in
+the editor it stops Play and on a dedicated server it stops the run
+(d162). The options screen writes every word in the game's language,
+English where a table has none, and has a Language row kept in
+`Settings` (d161). A sound too far to be heard gives its mixer voice
+back and plays on from where it would be when it comes back into range,
+and a full mixer takes the music last, so 64 far loops no longer
+silence it (d163). A custom surface material can move its vertices, for
+trees, grass and banners in the wind, in its picture, shadow and
+picking (d164). Skinned meshes find their joints once, not every frame
+(a hundred six-piece characters prepare in a quarter of the time), and
+a game's opening scene brings its prefab instances in step with their
+prefabs, as every other way of opening a scene does.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy.

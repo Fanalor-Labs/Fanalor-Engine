@@ -280,4 +280,8 @@ feat(render): add render pipeline and WGSL shader loading
 fix(core): skip redraw while the window is minimised
 ```
 
+Commits are authored as the maintainer (the repo's git config): no
+`Co-Authored-By` or session trailers, and no "Generated with" footer in
+PR bodies.
+
 Do not commit, push, or open a PR unless asked.

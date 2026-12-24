@@ -247,7 +247,7 @@ cd ../my-game && git init
 ```
 
 Without `--engine-path`, the game takes the engine from its repository at
-the tag of the release this checkout is (`tag = "v0.6.1"`), the form a
+the tag of the release this checkout is (`tag = "v0.6.2"`), the form a
 game ships with, and Fanalor Hub's. The command above takes the engine
 from this checkout by its path instead, as engine work does: it builds
 before a release's tag is published, and with the checkout's own changes.

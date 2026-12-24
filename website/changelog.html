@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Changelog — Fanalor Engine</title>
-  <meta name="description" content="What shipped in Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="description" content="What shipped in Fanalor 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Changelog — Fanalor Engine">
-  <meta property="og:description" content="What shipped in Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta property="og:description" content="What shipped in Fanalor 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog — Fanalor Engine">
-  <meta name="twitter:description" content="What shipped in Fanalor 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="twitter:description" content="What shipped in Fanalor 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,17 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.2">0.6.2</a> — 2026-12-24</h2>
+          <p>Fixes and small additions after 0.6.1, with no new stage: a game can quit from its own button, the options screen speaks the game’s language, sounds too far to hear give their voices back, a material can sway its vertices, skinned meshes cost less to draw and a game’s first scene opens with its prefabs whole. It keeps the API and only adds to it; scene files are unchanged. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.2.md">Full notes</a>.</p>
+          <ul>
+            <li><strong>Quitting.</strong> <code>tick.quit()</code> ends the game after the frame, the way closing its window does, so a Quit button works in full screen. In the editor it stops Play; a dedicated server stops its run and tells its clients.</li>
+            <li><strong>Options in the game’s language.</strong> Every word the options screen writes — modes, labels, key and button names — comes from the game’s string tables, English where a table has none. A Language row switches the game at once and the choice is kept for the next start.</li>
+            <li><strong>Audio.</strong> A sound too far to be heard gives its mixer voice back and, back in range, plays on from where it would be. A full mixer takes the music last, so a scene with music and many far loops no longer goes silent. A sound can be given a priority and a start offset.</li>
+            <li><strong>Materials.</strong> A custom surface material can move its vertices, for trees, grass and banners in the wind, in its picture, its shadow and the editor’s picking, with its bounds grown so it is not culled.</li>
+            <li><strong>Skinned meshes and scenes.</strong> A skin’s joints are found once rather than every frame: a hundred six-piece characters prepare their draw in about a quarter of the time. A game’s opening scene brings its prefab instances in step with their prefabs.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.1">0.6.1</a> — 2026-12-23</h2>
           <p>Fixes after 0.6.0, with no new stage, from what the first game made in a repository of its own met on Windows: hot reload works while the editor runs and no longer crashes it, a capsule character stays on a box floor, and Fanalor Hub’s new-project form is easier to fill in. No API breaks, and scene files are unchanged. Hot reload on Windows is not yet tried on a real Windows machine. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.1.md">Full notes</a>.</p>
@@ -164,7 +175,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.1 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.6.2 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>

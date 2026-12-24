@@ -85,7 +85,13 @@ a bucket behind a CDN. What the server should do:
   +3.7 %) and the platformer to 23 422 397 (6 950 195, +3.4 % and
   +3.7 %); the arena was 23 309 836 (6 938 142) and the sandbox player
   22 885 820 (6 831 171), its CI budget's check reading 6 820 428 of
-  6 863 507. Those are `--release` builds; since d154
+  6 863 507. 0.6.1 was not measured; 0.6.2 (quitting, the options
+  screen's language, far sounds' voices, moving vertices) took the
+  courtyard to 23 812 575 (7 005 247, +1.7 % and +0.5 % since 186), the
+  platformer to 23 851 381 (6 993 485, +1.8 % and +0.6 %) and the sandbox
+  player to 23 258 890 (6 860 070, +1.6 % and +0.4 %), its budget's check
+  reading 6 849 283 of 6 863 507, 14 224 bytes to spare. Those are
+  `--release` builds; since d154
   `dist` builds with its own profile (fat LTO, one codegen unit), which
   took dodge from 22 177 288 to 18 813 343 bytes (−15.2 %) and 6 566 170
   to 6 084 450 gzipped (−7.3 %), for a link of a couple of minutes per
