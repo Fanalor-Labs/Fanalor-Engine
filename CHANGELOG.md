@@ -23,7 +23,7 @@ last release: the fragments in `changelog/unreleased/`, and
 
 ## Releases
 
-- [0.6.2](changelog/0.x/0.6/0.6.2.md) — 2026-12-23 · [tag][0.6.2]
+- [0.6.2](changelog/0.x/0.6/0.6.2.md) — 2026-12-24 · [tag][0.6.2]
 - [0.6.1](changelog/0.x/0.6/0.6.1.md) — 2026-12-23 · [tag][0.6.1]
 - [0.6.0](changelog/0.x/0.6/0.6.0.md) — 2026-12-20 · [tag][0.6.0]
 - [0.5.3](changelog/0.x/0.5/0.5.3.md) — 2026-12-14 · [tag][0.5.3]
