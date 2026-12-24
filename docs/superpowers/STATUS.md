@@ -215,7 +215,9 @@ and `UiSettings` is folded into `Settings` (173a).
   when the PPA goes and the version check stays. The web test
   `pointerlock.mjs` failed once on WebGPU beside a second Chromium and
   passed alone three times (decision 186): load-dependent. The sandbox's
-  wasm is 43 079 bytes under its budget (decision 186).
+  wasm is 14 224 bytes under its budget at 0.6.2, down from 43 079 at
+  186 (`docs/WEB.md`): the next growth may need the budget raised on
+  purpose.
 - **The API** (173b): older event records (`CollisionEvent2D`/`3D`,
   `JointBroken2D`/`3D`, …) stay exhaustive; structs games do not build
   (`Settings`, `RenderSettings`, `SolverParams`, `Limits`, …) have no
