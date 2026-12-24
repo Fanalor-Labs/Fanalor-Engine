@@ -90,6 +90,10 @@ impl SkinJoints {
     /// `entity`'s joints for `skin`, in its order: kept from an earlier
     /// rebuild while its `root` and `joints` are the same, else found by
     /// `find` — the entity a path names, `None` when it names nothing.
+    /// Kept, it allocates nothing and calls no `find`. Found again, the
+    /// skin's storage is reused and grows only for a skin met for the
+    /// first time or more joints (or longer paths) than it has held; what
+    /// `find` allocates is the caller's.
     pub(super) fn of(
         &mut self,
         entity: Entity,
@@ -113,13 +117,15 @@ impl SkinJoints {
         &found.entities
     }
 
-    /// Brings the kept links and names to `world`'s, in place — a name's
-    /// storage reused, so a hierarchy that changes every frame allocates
-    /// nothing once it has grown — and whether any differed. In the same
-    /// order: a storage reordered with nothing changed reads as changed,
-    /// which only finds the joints again. Unchanged, it costs a pass over
-    /// the parented entities: a liveness check, a name looked up and
-    /// compared each.
+    /// Brings the kept links and names to `world`'s, in place, and whether
+    /// any differed. In the same order: a storage reordered with nothing
+    /// changed reads as changed, which only finds the joints again.
+    /// Unchanged, it allocates nothing and costs a pass over the parented
+    /// entities: a liveness check, a name looked up and compared each.
+    /// Changed, a slot's name storage is reused, so it allocates only where
+    /// what is kept falls short: more parented entities than it has held, a
+    /// name longer than its slot's storage holds, or a name in a slot that
+    /// kept none.
     fn sync(&mut self, world: &World) -> bool {
         let Some(parents) = world.components::<Parent>() else {
             let changed = !self.links.is_empty();
