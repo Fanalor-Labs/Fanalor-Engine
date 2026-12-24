@@ -1,58 +1,75 @@
-# After 0.6.1 — where to pick up
+# After 0.6.2 — where to pick up
 
 Working file. It holds what is next and what the user still has to
 decide; what 0.6.0 built is in `changelog/0.x/0.6/0.6.0.md` (with
 "Migrating from 0.5"), the README's 0.6.0 paragraph and roadmap rows
-173a–186, and `docs/decisions/` 173a–186; what 0.6.1 fixed is in
-`changelog/0.x/0.6/0.6.1.md` and the README's 0.6.1 paragraph. Rewrite
-it when 0.7 starts; delete it when nothing here is open.
+173a–186, and `docs/decisions/` 173a–186; what 0.6.1 and 0.6.2 fixed
+and added is in `changelog/0.x/0.6/0.6.1.md` and `0.6.2.md` and the
+README's paragraphs for each. Rewrite it when 0.7 starts; delete it
+when nothing here is open.
 
-## 0.6.1: done
+## 0.6.2: done
 
-A patch with no stages, as 0.5.2 and 0.5.3 were, from what the first
-game made by Fanalor Hub in a repository of its own (Feudo, on Windows)
-met in its first days on 0.6.0. Four pull requests, each with its
-changelog fragment:
+A patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 were: fixes and small
+additions, the API kept and only added to (decision 173b). Six pull
+requests with changelog fragments, and three for CI and tests only:
 
-- **#247** (`fix/capsule-box-diagonal`, issue #245): a `Capsule`
-  `CharacterBody3D` walking along a box or hull floor's diagonal was
-  pushed out through its bottom; a rounded shape's contact is now
-  measured from its core, and an overlap left to parry's penetration
-  query is measured both ways round (`docs/api-notes/parry3d.md`).
-- **#248** (`fix/hub-first-user`): the Hub's New project takes a title
-  and makes the package from it, every folder has Browse…, and the
-  engine checkout is under Advanced and explained (decision 185, "Names
-  and folders, by the first user").
-- **#249** (`fix/hot-reload-windows`, issues #244 and #246): hot reload
-  builds the game's and the editor's libraries only (`--lib`), so
-  Windows does not refuse it while the editor runs; a registry takes its
-  stamps from the counter of the code that made it; and the editor never
-  unloads a game's library while it runs (decisions d109, d108, 184).
-- **#251** (`fix/template-ci-disk`): a new standalone game's CI builds
-  without debug info or incremental files and frees the runner's unused
-  toolchains, as Feudo's own CI does.
+- **#254** (`fix/scene-open-syncs-prefabs`, issue #253): the opening
+  scene `App::load_scene` asks for is synced with its prefabs, as every
+  other scene change is (`App::after_scene_change`, decision d059). Not
+  on a replication client for an instance it sets aside (below).
+- **#255** (`perf/skin-joints-cached`, issue #250): each skin's joints
+  are kept as entities and found again only when its `Skin3D` or the
+  hierarchy changes (decision 155); `skinning3d/pose/100x6x30`
+  4.6 → 1.1 ms.
+- **#263** (`feature/game-close`, issue #257): `Tick::quit` ends the
+  loop after the frame as a closed window does; `UiFrame::take_game_quit`
+  lets the editor stop Play, `Headless::quit_requested` tells a headless
+  caller, and a dedicated server stops its run (decision d162).
+- **#264** (`fix/far-loops-free-voices`, issue #258): a source past its
+  range gives its voice back and keeps time without one; a full mixer
+  steals by a new order and `PlayParams` has a `priority` and an
+  `offset` (decision d163).
+- **#265** (`feature/options-language`, issue #256): the options screen's
+  words are locale keys with English behind them, and a Language row
+  keeps the choice in `Settings::language` (decision d161).
+- **#266** (`feature/material-vertex-offset`, issue #259): a custom
+  surface material's `vertex_offset` hook moves its vertices in every
+  pass, its bounds grown by `vertex_offset_max` (decision d164).
+- CI and tests: **#260** (`fix/test-port-races`) takes the editor's and
+  the Hub's bridge ports from the log rather than a dropped listener;
+  **#261** (`perf/bench-interest-layout`) builds the benches with every
+  function on 64 bytes (decision d160); **#262**
+  (`fix/streaming-walk-test`) paces the streaming walk on its loads and
+  caps its held frames.
 
-The release PR, from `release/0.6.1`, is the version bump, the changelog,
+The release PR, from `release/0.6.2`, is the version bump, the changelog,
 the README, the bug template, the site in both languages, the guide's
-standalone tag and this file. The API is kept (decision 173b): CI's
-`semver` job compares the release PR with `v0.6.0`, its first run
-against a tag.
+standalone tag, this file, RELEASE.md's notes now in English, CLAUDE.md's
+line on commit authors and a doc comment in `draw3d/joints.rs`. CI's
+`semver` job compares it with `v0.6.1`.
 
 **By hand, the user's:**
 
-- **The tag `v0.6.1`** on the commit whose CI on `main` is green, bench
-  included, and the GitHub release on it: short Spanish notes (a
-  paragraph, then **Novedades**), the release's file linked at the tag
-  (`…/blob/v0.6.1/changelog/0.x/0.6/0.6.1.md`), saying the API is kept.
+- **The tag `v0.6.2`** on the commit whose CI on `main` is green, bench
+  included, and the GitHub release on it: short notes in English (a
+  paragraph, then **What's new**, from 0.6.2 on; RELEASE.md §3), the
+  release's file linked at the tag
+  (`…/blob/v0.6.2/changelog/0.x/0.6/0.6.2.md`), saying the API is kept.
 - **Fanalor Hub on the release**: publishing it runs
   `.github/workflows/hub-release.yml`; check both archives
-  (`fanalor-hub-v0.6.1-windows-x86_64.zip`,
-  `fanalor-hub-v0.6.1-linux-x86_64.tar.gz`) are attached and its run is
+  (`fanalor-hub-v0.6.2-windows-x86_64.zip`,
+  `fanalor-hub-v0.6.2-linux-x86_64.tar.gz`) are attached and its run is
   green.
-- **Branches to delete** once 0.6.1 is out: the release's own
+- **Branches to delete** once 0.6.2 is out: the release's own
+  (`fix/scene-open-syncs-prefabs`, `perf/skin-joints-cached`,
+  `feature/game-close`, `fix/far-loops-free-voices`,
+  `feature/options-language`, `feature/material-vertex-offset`,
+  `fix/test-port-races`, `perf/bench-interest-layout`,
+  `fix/streaming-walk-test`, `release/0.6.2`), 0.6.1's
   (`fix/capsule-box-diagonal`, `fix/hub-first-user`,
   `fix/hot-reload-windows`, `fix/template-ci-disk`, `release/0.6.1`),
-  and the ones merged into `main` before it, 0.6.0's included:
+  and the ones merged into `main` before them, 0.6.0's included:
   `release/0.5.1`–`release/0.6.0`, `feature/173a-api-cleanup` through
   `feature/186-dogfood`, `fix/165-device-lost` through
   `fix/169-names`, `feat/170a-touch-input`, `feat/170b-phone-templates`,
@@ -64,23 +81,23 @@ against a tag.
   `ci/gpu-soak-mesa`, `ci/mesa-26-3`, `ci/pages-demo-cache`,
   `docs/changelog-split`, `docs/claude-md-0.6`, `docs/conventions-audit`,
   `docs/phone-tried`, `docs/spec-0.5.1`, `docs/spec-0.6`,
-  `docs/status-0.5.1-debt`, `docs/status-hub-ux` (52 in all, each an
-  ancestor of `main` on 2026-12-22). About 140 more are not ancestors of
-  `main`: branches from before the history was rewritten, squash merges
-  and experiments (`feature/ecs` …, `feature/3d-149` …, `cursor/*`,
+  `docs/status-0.5.1-debt`, `docs/status-hub-ux` (52 of them ancestors
+  of `main` on 2026-12-22). About 140 more are not ancestors of `main`:
+  branches from before the history was rewritten, squash merges and
+  experiments (`feature/ecs` …, `feature/3d-149` …, `cursor/*`,
   `release/0.5.0`, `fix/windows-hardware-pass`); each is the user's to
   read before deleting.
 - **Hot reload on Windows** (#244, #246), on a real Windows machine with
-  0.6.1: an editor opened from the Hub, a game edited while it plays, a
-  `git pull` that relinks the editor and then a reload, Play after a
-  reload, and the Game menu's retired-copies line. 0.6.1's tests ran on
-  Linux; #244's Windows behaviour rests on cargo's `--lib` semantics,
-  checked in a scratch workspace. Feudo's developer checks it.
+  0.6.1 or later: an editor opened from the Hub, a game edited while it
+  plays, a `git pull` that relinks the editor and then a reload, Play
+  after a reload, and the Game menu's retired-copies line. 0.6.1's tests
+  ran on Linux; #244's Windows behaviour rests on cargo's `--lib`
+  semantics, checked in a scratch workspace. Feudo's developer checks it.
 - **Fanalor Hub's Browse…** on Windows and on a Linux desktop (the
   portal, and `zenity` without one); the tests drive a stand-in dialog.
 - **The plain standalone form on the published tag**: `cargo xtask
   new-game my-game --standalone ../my-game` with no `--engine-path`
-  builds from `v0.6.1` (decision 184's Not yet: CI builds a standalone
+  builds from `v0.6.2` (decision 184's Not yet: CI builds a standalone
   game by path only).
 - **The phone** (RELEASE.md §4): the courtyard on the Android phone in
   Brave (as on 2026-12-13) and an iPhone in Safari, decision 171's
@@ -121,28 +138,15 @@ against a tag.
   in context, the asset browser's thumbnails on a big folder, snapping
   (Ctrl+Shift drag, End, V).
 
-## Next: issue #250, then 0.7
-
-**Issue #250, every skin finds its joints by name each frame**, is next,
-before 0.7: Feudo's hundred characters, each with six pieces of
-equipment skinned to one skeleton, take 16.4–19.2 ms a frame against
-8.0 ms as one mesh each, almost all in `draw` on the CPU.
-`Posing::pose` (`fanalor-scene/src/draw3d/skins.rs`) walks every
-joint's path from the root by name (`Children::resolve`) for every skin
-on every frame. The issue's ideas: keep each skin's joints as entities,
-found again only when its `Skin3D`, a name or the hierarchy under its
-root changes (Unity's `SkinnedMeshRenderer.bones`, Bevy's `SkinnedMesh`,
-Godot's `Skeleton3D`), and one palette for the skins that share a root,
-joints, inverse binds and mesh transform, so six pieces pose and upload
-once. A `fanalor-bench` suite for it first, so the gain is measured.
-
-### Then 0.7
+## Next: 0.7
 
 Planned, not specified: **0.7 is visual quality** — post-processing
 (bloom, ambient occlusion, tone mapping), decals and 3D particles. Its
 spec is written first, after a look at Godot, Unity, Unreal and Bevy,
 and shown to the user before any stage starts. **0.8** is big worlds: a
-3D navigation mesh, LOD, occlusion culling and terrain.
+3D navigation mesh, LOD, occlusion culling and terrain. Issue #250's
+second idea, one palette for the skins that share a root, is below
+under Skinning; it can wait for a game that needs it.
 
 ## Carried Not yets
 
@@ -277,6 +281,48 @@ and `UiSettings` is folded into `Settings` (173a).
 - **3D physics** (0.6.1, #245): parry's EPA can still answer wrong for a
   pose where it fails in both orders at once; no walk found one. The
   weakness could be reported upstream.
+- **A replicated level's prefab instances on a client** (decisions
+  d059, d137, #253): a replication client restores an instance it sets
+  aside for the server's copy as the level saved it, not synced with its
+  prefab — one saved as its root alone arrives without its parts, a part
+  added to the prefab since is missing. The robust fix needs the server
+  to send its hierarchy, or a client-side sync safe against what PR #254
+  found (a part the server took coming back, a level's own part doubled,
+  another copy of the prefab reset mid-play, nested instances).
+- **Skinning** (decision 155, #250): one palette for the skins that
+  share a root (a character's pieces of equipment), posed and uploaded
+  once — each piece still makes its own, which is what is left of the
+  1.1 ms; finding again only the skins under what changed — any change
+  to the hierarchy finds every skin's joints again that frame; every
+  skinned mesh posed every frame, still or not.
+- **The engine's words** (decision d161): the lobby screen is English
+  still — the same shape fits it, a stage of its own.
+- **Quitting** (decision d162): the options screen has no Quit row (a
+  game adds its own button; on the web it should not have one); no test
+  runs the editor's half end to end — the two lines in `Editor::ui` that
+  answer a quit with `stop_play`, and `netplay::step`'s drop of a client
+  that quit, are not run by a test; a tick cannot cancel the window's
+  close (a "save before quitting?" prompt) without an egui UI.
+- **Voices** (decision d163): no `priority` on `AudioSource` and no
+  limit on voices per clip; a voice the mixer stole from (or refused to)
+  a scene source still in earshot is not taken back until the source
+  passes 1.1 times its range and returns (the mixer does not say when a
+  voice ends); `play_at` one-shots are not virtualised; far sources'
+  places are checked every frame.
+- **Moving vertices** (decision d164): no normal hook; no per-instance
+  values or margin for the hook; no motion vectors; the editor's preview
+  sphere is drawn at time 0, not animated or framed by the margin; CPU
+  queries (picking by collider, snapping) do not follow the offset.
+- **Seen in 0.6.2's CI and release pass**:
+  - `batch/upload-fresh`'s bench threshold is too tight on lavapipe;
+  - `ui/panels-20` is bimodal per process: ~445 µs or ~800 µs on the same
+    binary, on both sides of a comparison, with ASLR off too (measured
+    locally 2026-12-23); it failed #266 once at +50 % and passed on a
+    re-run. Cause not found: possibly per-process hash seeds
+    (`controls.rs`, `follow.rs` and `theme/apply.rs` use `HashMap`) or
+    CPU placement;
+  - the netplay round-trip bound is flaky under load;
+  - stale streaming reads behind the anchor hold in-flight slots.
 - **Seen in 186, older**: the editor logs egui's "widget rect changed
   id between passes" around play, stop and the prefab bar (decision
   162); `cargo xtask guide` leaves the guide's `games/my-game` and
@@ -293,9 +339,9 @@ and `UiSettings` is folded into `Settings` (173a).
 
 Carried over from 0.5's spec and kept through 0.5.1's and 0.6's; the
 specs are deleted now that their decisions are in `docs/decisions/`. A
-patch of fixes with no stages, as 0.5.2, 0.5.3 and 0.6.1, has no spec: its pull
-requests carry their changelog fragments, and the release assembles
-them.
+patch of fixes with no stages, as 0.5.2, 0.5.3, 0.6.1 and 0.6.2, has no
+spec: its pull requests carry their changelog fragments, and the
+release assembles them.
 
 - **A spec per release** in `docs/superpowers/specs/`: goal, non-goals,
   the rules every stage follows, the stages with their acceptance points,
