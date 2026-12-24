@@ -182,9 +182,10 @@ verifies.
   (`git ls-remote --tags origin`) and fails on a version already tagged
   there; `--offline` reads the local ones instead.
 - **The GitHub release**, by hand on the tag: titled
-  `Fanalor X.Y.Z`, notes **short and in Spanish** (since 0.5.1; 0.5.0's
-  were in English) — a paragraph saying what the release is, then
-  **Novedades**, a few bold-led bullets — and a link to the release's
+  `Fanalor X.Y.Z`, notes **short and in English** (from 0.6.2 on;
+  0.5.1's to 0.6.1's were in Spanish, 0.5.0's in English) — a paragraph
+  saying what the release is, then **What's new**, a few bold-led
+  bullets — and a link to the release's
   changelog file for the full list, pinned to the tag
   (`…/blob/vX.Y.Z/changelog/<major>.x/<major>.<minor>/X.Y.Z.md`; notes
   up to 0.5.1 link `blob/vX.Y.Z/CHANGELOG.md#…`, which the tag keeps). A
