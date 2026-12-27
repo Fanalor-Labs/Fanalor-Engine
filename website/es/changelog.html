@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de cambios — Fanalor Engine</title>
-  <meta name="description" content="Qué publicaron Fanalor 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="description" content="Qué publicaron Fanalor 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Registro de cambios — Fanalor Engine">
-  <meta property="og:description" content="Qué publicaron Fanalor 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta property="og:description" content="Qué publicaron Fanalor 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Registro de cambios — Fanalor Engine">
-  <meta name="twitter:description" content="Qué publicaron Fanalor 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="twitter:description" content="Qué publicaron Fanalor 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,17 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.3">0.6.3</a> — 2026-12-27</h2>
+          <p>Pequeñas novedades y correcciones tras la 0.6.2, sin etapa nueva, a partir de lo que pidieron los juegos en línea: los campos de texto copian y pegan, un juego puede medir un texto antes de dibujarlo, un juego puede poner su propio transporte de red alrededor de los sockets del motor, y mover un personaje 3D cuesta según lo que tiene cerca. Mantiene la API y solo añade; los archivos de escena no cambian. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.3.md">Notas completas</a>.</p>
+          <ul>
+            <li><strong>Copiar y pegar.</strong> Ctrl+C, Ctrl+X y Ctrl+V (Cmd en macOS) funcionan en todos los campos de texto, también en el navegador, sin código del juego. <code>tick.clipboard</code> da al juego el portapapeles, para un botón que copia una invitación, y un campo que muestra una clave se puede marcar para que lo que se copie de él no quede en el historial del portapapeles donde el sistema lo permita. Está probado en Chromium, todavía no en Safari ni en Firefox, ni a mano en Windows o macOS.</li>
+            <li><strong>Medir texto.</strong> <code>tick.measure_text</code> dice qué tamaño tiene un texto dibujado a un ancho dado y cuántas líneas ocupa, con la misma composición que lo dibuja, así que un chat apila líneas de cualquier longitud y una etiqueta es tan ancha como su nombre.</li>
+            <li><strong>Red.</strong> Un juego puede envolver los sockets del motor con un transporte propio —uno que cifre, por ejemplo— en los clientes, en los servidores que también juegan y en el servidor dedicado, y el transporte dice cuántos bytes puede llevar un paquete. Un juego con la 0.6.3 sigue jugando con uno de la 0.6.0 a la 0.6.2.</li>
+            <li><strong>Física 3D.</strong> El movimiento de un personaje 3D y las consultas 3D miran solo los colisionadores que tienen cerca, con las mismas respuestas que antes: un movimiento entre 800 cajas lejanas pasa de 49 µs a 1,7.</li>
+            <li><strong>Editor.</strong> Ctrl+C, X, V, D y Supr ya no actúan sobre las entidades seleccionadas mientras el juego está en marcha, así que una tecla destinada al campo de texto del juego no copia ni borra ninguna.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.2">0.6.2</a> — 2026-12-24</h2>
           <p>Correcciones y pequeñas novedades tras la 0.6.1, sin etapa nueva: un juego puede salir desde su propio botón, la pantalla de opciones habla el idioma del juego, los sonidos demasiado lejanos para oírse devuelven su voz, un material puede mecer sus vértices, las mallas con esqueleto cuestan menos de dibujar y la primera escena de un juego se abre con sus prefabs completos. Mantiene la API y solo añade; los archivos de escena no cambian. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.2.md">Notas completas</a>.</p>
@@ -175,7 +186,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.2 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.6.3 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
