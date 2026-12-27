@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.6.2 — animation and interaction.** It has an editor, a
+> **Status: 0.6.3 — animation and interaction.** It has an editor, a
 > player, native and web export, multiplayer over UDP and WebSocket, and
 > games written as Rust crates the editor hot reloads. 0.5 added 3D as a
 > parallel subsystem in the same engine and the same `World`: its own
@@ -39,7 +39,11 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > 0.6.2 lets a game quit from its own Quit button, translates the options
 > screen, frees the voices of sounds too far to hear, lets a material
 > sway its vertices, draws skinned crowds for less and opens a game's
-> first scene with its prefab instances whole.
+> first scene with its prefab instances whole. 0.6.3 copies, cuts and
+> pastes in text fields and gives a game the clipboard, measures a text
+> before it is drawn, lets a game put a transport of its own around the
+> engine's sockets, a dedicated server's included, and moves a 3D
+> character for the cost of the colliders near it, not the world's.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -440,6 +444,22 @@ picking (d164). Skinned meshes find their joints once, not every frame
 (a hundred six-piece characters prepare in a quarter of the time), and
 a game's opening scene brings its prefab instances in step with their
 prefabs, as every other way of opening a scene does.
+
+**Version 0.6.3 is what online games asked for** (no stages): issues
+#268–#271, the engine's API kept (decision 173b) and only added to. A
+text field copies, cuts and pastes by the system's keys, in a browser
+too; `tick.clipboard` reads and writes the clipboard from a tick, and
+`UiSecretCopy` marks a field whose text is a key or a password (d166).
+`tick.measure_text` answers how large a text is drawn at a width and how
+many lines it takes, by the layout that draws it, for a chat's lines or
+a tag as wide as its name (d168). `NetConfig::with_wrapper` puts a game's
+own transport, one that encrypts for example, around the sockets the
+engine opens, on a dedicated server and its command line too, and
+`Transport::max_payload` says how many bytes it carries (d167). A 3D
+character's move and the 3D queries look only at the colliders near
+them, with the same answers: a move among 800 far boxes goes from 49 µs
+to 1.7 (d165). Copy and paste are not yet tried by hand on Windows or
+macOS, nor in Safari or Firefox.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy.
