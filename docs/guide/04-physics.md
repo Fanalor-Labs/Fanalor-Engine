@@ -389,6 +389,14 @@ A hit names the collider (`entity`) and what it moves with (`body`);
 excluding a body excludes all its colliders. Sensors are left out unless
 the filter asks for them (`with_sensors`).
 
+A 3D query, and a character's move, costs what is near it, however much
+the level holds: there is no need to put far things on layers of their
+own to keep them out of it. It answers for the colliders where they are
+at that moment, so it looks again at each one written since the last
+query. Change the transforms you mean to change (`world.get_mut`):
+`world.query_mut::<Transform3D>()` counts as a write of every one, and
+between two queries makes the second look at them all.
+
 ### Fast bodies
 
 A body that would cross more than its own thickness in one tick is caught

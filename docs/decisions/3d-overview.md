@@ -80,6 +80,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
 | 186 (0.6) | Everything in 0.6, played together; the courtyard's mouse look only while the cursor is held ("The sample") | [The 0.6 stages played together](186-the-0-6-stages-played-together.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
+| d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -768,7 +769,12 @@ after the solve; `CharacterBody3D` is cast and slid by
 `move_and_slide` — steps, snaps, slopes, pushes, carried by its floor's
 pose — and faces through its model, its capsule never turning;
 `CameraFollow3D` orbits on a spring arm (`ArmCast`, `SpringArm`) or sits
-at the eyes, turned by look actions read per frame.
+at the eyes, turned by look actions read per frame. **A query looks only
+at what is near it** (0.6.3, d165, issue #271): the colliders' bounds are
+kept in parry's `Bvh` beside their shapes, and each query first measures
+again what was written since the last one, so it still answers for the
+colliders where they are now, in the order the world stores them. 2D's
+queries take the world alone and still walk it.
 
 **Joints** — **built (stage 153)**, the twin of d087 (decision 153).
 `Joint3D` has `Fixed`, `Hinge`, `Ball` (cone and twist), `Prismatic`,

@@ -114,7 +114,7 @@ version bump is a one-line change.
 
 | Crate | Owns | Key types |
 | --- | --- | --- |
-| `fanalor-ecs` | Entity handles and component storage. No dependencies at all | `World`, `Entity`, `SparseSet` |
+| `fanalor-ecs` | Entity handles and component storage. No dependencies at all | `World`, `Entity`, `SparseSet`, `ChangeCursor` |
 | `fanalor-jobs` | The worker pool and scoped jobs that borrow from their caller. Standard library only | `JobPool`, `Scope` |
 | `fanalor-profile` | Where a frame's time goes: named scopes and counters, recorded per thread, summarised as a tree. Standard library only | `scope`, `count`, `end_frame`, `Summary`, `Recorder` |
 | `fanalor-gltf` | glTF 2.0 bytes into engine-neutral model data: checked accessors, caps, URIs judged, refusals with reasons, MikkTSpace tangents. No file system, no GPU. Owns `gltf` and `bevy_mikktspace` | `parse`, `Model`, `Limits`, `GltfError` |
@@ -458,6 +458,7 @@ its line here, in order.
 - [A game asks to quit, and the loop ends after the frame, as a closed window ends it](decisions/d162-a-game-asks-to-quit-and-the-loop-ends-after.md)
 - [A sound out of earshot gives its voice back, and a full mixer takes the one missed least](decisions/d163-a-sound-out-of-earshot-gives-its-voice-back.md)
 - [A material moves its vertices by an offset in the world, in every pass, within a margin it names](decisions/d164-a-material-moves-its-vertices-by-an-offset-in.md)
+- [A 3D query looks only at the colliders near it, and at what was written since the last one](decisions/d165-a-query-looks-only-at-the-colliders-near-it.md)
 
 ### API notes
 
