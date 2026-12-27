@@ -88,9 +88,8 @@ second. The engine cannot bound a loop it does not run, so
 `Transport::recv`'s documentation states the rule, and the guide and the
 tests' transport follow it: count what is dropped since the last `update`,
 and past a limit — 1024 there — answer `None`, which ends the tick's
-reading. `UdpTransport` does so by the call (256), for errors that cost it
-no work; by the tick is tighter, since each good datagram does not start
-the count again. The limit is a trade: what is left behind it waits a
+reading. `UdpTransport` does so by the call (256); by the tick is tighter,
+since a good datagram does not start the count again. The limit is a trade: what is left behind it waits a
 tick, the players' own included.
 
 ## A transport says how much it carries
@@ -126,21 +125,22 @@ tick, the players' own included.
   one still goes in one packet at 1050) are messages like any other, and
   split where they were.
 
-Pinned by `fanalor-net/tests/wrapped.rs`, with a transport that seals (30
-bytes: a mark, a direction, a counter, a tag) over the memory network, UDP and a
-WebSocket: messages of several fragments beside hundreds of short ones
-all arrive, no send is too large, packets are filled to within a few bytes
-of the limit, and a relay between the ends sees only sealed datagrams; a
-plain client's request, waiting when the host first reads, gets no answer;
-a datagram sent back at its sender is refused; a million junk datagrams
-hold a receive for 1024 of them; ends of different limits, down to 1050 on
-either side; the forwards; 0, tiny and huge answers. The role is checked
-there, for a listen server in `fanalor-core/tests/net.rs`, for the lobby
-screen in its own tests, and for the dedicated server: `fanalor-server/tests/transport.rs`: the library,
-wrapped and on a transport already made, with its lobby, tick rate, LAN
-answers and snapshots of six kilobytes. `tests/transport_cli.rs`: the same
-through `cli::main` in a process of its own, flags and port file included,
-to its goodbye.
+Pinned by `fanalor-net/tests/wrapped.rs`, with a transport that seals
+(30 bytes: a mark, a direction, a counter, a tag) over the memory
+network, UDP and a WebSocket: messages of several fragments beside
+hundreds of short ones all arrive, no send is too large, packets are
+filled to within a few bytes of the limit, and a relay between the ends
+sees only sealed datagrams; a plain client's request, waiting when the
+host first reads, gets no answer; a datagram sent back at its sender is
+refused; a million junk datagrams hold a receive for 1024 of them; ends
+of different limits, down to 1050 on either side; the forwards; 0, tiny
+and huge answers. The role is checked there, for a listen server in
+`fanalor-core/tests/net.rs`, for the lobby screen in its own tests, and
+for the dedicated server in `fanalor-server/tests/transport.rs`: the
+library, wrapped and on a transport already made, with its lobby, tick
+rate, LAN answers and snapshots of six kilobytes.
+`tests/transport_cli.rs`: the same through `cli::main` in a process of
+its own, flags and port file included, to its goodbye.
 
 ## Not yet
 
