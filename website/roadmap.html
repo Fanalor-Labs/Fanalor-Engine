@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Where it stands</p>
         <h1>Roadmap</h1>
-        <p class="lede">Version 0.6.2 is the current release: animation and interaction, with the fixes and small additions of its patches. A character reaches, looks, falls as a ragdoll and hears its own steps; a game is clicked in its 3D world and shows UI in it; the 3D editor snaps to surfaces, floors and vertices, edits 3D prefabs and shows thumbnails; and a game can live in a repository of its own, with Fanalor Hub. 0.7 and 0.8 come next.</p>
+        <p class="lede">Version 0.6.3 is the current release: animation and interaction, with the fixes and small additions of its patches. A character reaches, looks, falls as a ragdoll and hears its own steps; a game is clicked in its 3D world and shows UI in it; the 3D editor snaps to surfaces, floors and vertices, edits 3D prefabs and shows thumbnails; and a game can live in a repository of its own, with Fanalor Hub. 0.7 and 0.8 come next.</p>
       </div>
     </section>
     <article class="section prose">
@@ -101,6 +101,7 @@
         <p>Stage 186 plays everything together before the release, and is the release itself: the guide’s chapters for 0.6, the changelog with a guide to migrating from 0.5, and the design documents saying what was built.</p>
         <p>0.6.1 is a patch with no stage of its own, and keeps the API. It fixes what the first game made by Fanalor Hub in a repository of its own met on Windows: hot reload works while the editor runs and Play after a reload no longer crashes it, a capsule character walking along a box floor’s diagonal stays on it, the Hub’s new-project form takes a game’s title as written and has a Browse… button for each folder, and a new game’s CI no longer runs out of disk. Hot reload on Windows is not yet tried on a real Windows machine.</p>
         <p>0.6.2 is a patch with no stage of its own, and keeps the API, only adding to it. A game quits from its own button with <code>tick.quit()</code>, which also stops Play in the editor and a dedicated server’s run; the options screen writes every word in the game’s language and has a Language row; a sound too far to be heard gives its mixer voice back, so far loops no longer silence the music; a custom surface material can move its vertices, for things swaying in the wind; skinned meshes find their joints once rather than every frame; and a game’s opening scene brings its prefab instances in step with their prefabs.</p>
+        <p>0.6.3 is a patch with no stage of its own, and keeps the API, only adding to it, for what online games asked for. Text fields copy, cut and paste, in the browser too, and <code>tick.clipboard</code> gives a game the clipboard; <code>tick.measure_text</code> says how large a text is drawn and how many lines it takes, for a chat or a name’s tag; a game can wrap the engine’s sockets in a transport of its own, one that encrypts for example, on the dedicated server too; and a 3D character’s move and the 3D queries look only at the colliders near them, with the same answers.</p>
         <h2>Next — 0.7 and 0.8</h2>
         <p>Planned, not built. Each release gets a spec of its own, after a look at how Godot, Unity, Unreal and Bevy do the same, and the stages start once it is agreed.</p>
         <p><strong>0.7</strong> is visual quality: post-processing (bloom, ambient occlusion, tone mapping), decals and 3D particles.</p>
@@ -111,7 +112,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.2 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.6.3 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
