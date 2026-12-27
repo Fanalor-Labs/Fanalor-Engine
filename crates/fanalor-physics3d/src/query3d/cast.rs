@@ -79,7 +79,7 @@ pub fn shape_cast(
     }
     let (query, pose) = query_shape(shape, at)?;
     let bounds = swept(&*query, &pose, motion, TOUCH);
-    let candidates = gather(world, physics.shapes(), &filter, Some(&bounds));
+    let candidates = gather(world, physics.shapes(), &filter, &bounds);
     cast_among(&candidates, &*query, &pose, motion)
 }
 

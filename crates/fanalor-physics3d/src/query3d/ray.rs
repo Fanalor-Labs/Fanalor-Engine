@@ -87,7 +87,7 @@ fn cast(
     let end = origin + direction * max.min(1.0e6);
     let bounds = Aabb::new(origin.min(end), origin.max(end));
     nearest_hit(
-        &gather(world, physics.shapes(), &filter, Some(&bounds)),
+        &gather(world, physics.shapes(), &filter, &bounds),
         origin,
         direction,
         max,

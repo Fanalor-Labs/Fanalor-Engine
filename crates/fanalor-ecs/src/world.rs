@@ -168,6 +168,10 @@ impl World {
     }
 
     /// Every entity holding a `T`, in dense order, the components mutably.
+    ///
+    /// A write of every `T` to whoever follows their changes
+    /// ([`SparseSet::changes`], the 3D physics' queries over transforms):
+    /// to change a few, [`get_mut`](Self::get_mut) those.
     pub fn query_mut<T: 'static>(&mut self) -> impl Iterator<Item = (Entity, &mut T)> {
         self.storage_mut::<T>()
             .into_iter()

@@ -16,7 +16,7 @@ use fanalor_scene::{BodyType, RigidBody3D};
 
 use crate::body::SolverBody;
 use crate::colliders::Placed;
-use crate::query3d::{gather, QueryFilter, ShapeHit3D};
+use crate::query3d::{gather_body, ShapeHit3D};
 use crate::{usable, PhysicsWorld3D};
 
 use super::slide::Mover;
@@ -99,11 +99,11 @@ pub(super) fn apply(
     if !limit.is_finite() || limit <= 0.0 || pushes.is_empty() {
         return;
     }
-    // Every collider of every body pushed, for their mass: a crate's
-    // compound, weighed as the step weighs it, layers or not.
-    let all = gather(world, physics.shapes(), &QueryFilter::new(), None);
     for push in pushes {
-        let Some(kept) = shove(world, &all, push, limit) else {
+        // Every collider of the body pushed, for its mass: a crate's
+        // compound, weighed as the step weighs it, layers or not.
+        let compound = gather_body(world, physics.shapes(), push.entity);
+        let Some(kept) = shove(world, &compound, push, limit) else {
             continue;
         };
         if push.floor {
@@ -120,16 +120,13 @@ pub(super) fn apply(
 /// Gives `push`'s body an impulse of at most `limit`, and answers the speed
 /// its contact point was moving at along the push before it — no more than
 /// the character's. `None` when the body is gone or cannot be moved.
-fn shove(world: &mut World, all: &[Placed], push: &Push, limit: f32) -> Option<f32> {
+fn shove(world: &mut World, compound: &[Placed], push: &Push, limit: f32) -> Option<f32> {
     let transform = usable::world_pose(world, push.entity).ok()?;
     let mut body = *world.get::<RigidBody3D>(push.entity)?;
     if !(body.velocity.is_finite() && body.angular_velocity.is_finite()) {
         return None;
     }
-    let compound: Vec<&Placed> = all
-        .iter()
-        .filter(|placed| placed.owner == push.entity && !placed.sensor)
-        .collect();
+    let compound: Vec<&Placed> = compound.iter().filter(|placed| !placed.sensor).collect();
     let solver = SolverBody::from_body(push.entity, &body, &transform, &compound);
     let into = -push.normal;
     let arm = push.point - solver.centre;

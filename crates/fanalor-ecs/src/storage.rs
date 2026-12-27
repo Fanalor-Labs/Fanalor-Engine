@@ -1,5 +1,6 @@
 //! Dense storage for one component type.
 
+use crate::changes::{ChangeCursor, ChangeLog};
 use crate::entity::Entity;
 
 /// Dense storage for one component type, addressed by entity.
@@ -15,6 +16,8 @@ pub struct SparseSet<T> {
     /// makes swap-remove and iteration possible.
     entities: Vec<Entity>,
     dense: Vec<T>,
+    /// Who was written, for whoever keeps something made from this set.
+    log: ChangeLog,
 }
 
 // Derived Default would demand `T: Default`, which components need not be.
@@ -24,6 +27,7 @@ impl<T> Default for SparseSet<T> {
             sparse: Vec::new(),
             entities: Vec::new(),
             dense: Vec::new(),
+            log: ChangeLog::default(),
         }
     }
 }
@@ -43,6 +47,7 @@ impl<T> SparseSet<T> {
 
     /// Inserts a component, returning the value it replaced.
     pub fn insert(&mut self, entity: Entity, value: T) -> Option<T> {
+        self.log.note(entity, self.dense.len());
         if let Some(slot) = self.slot_of(entity) {
             return Some(std::mem::replace(&mut self.dense[slot], value));
         }
@@ -64,12 +69,15 @@ impl<T> SparseSet<T> {
 
     /// The component of `entity`, mutably, if it has one.
     pub fn get_mut(&mut self, entity: Entity) -> Option<&mut T> {
-        self.slot_of(entity).map(|slot| &mut self.dense[slot])
+        let slot = self.slot_of(entity)?;
+        self.log.note(entity, self.dense.len());
+        Some(&mut self.dense[slot])
     }
 
     /// Removes a component, returning it.
     pub fn remove(&mut self, entity: Entity) -> Option<T> {
         let slot = self.slot_of(entity)?;
+        self.log.note(entity, self.dense.len());
 
         self.sparse[entity.index() as usize] = None;
         self.entities.swap_remove(slot);
@@ -106,13 +114,44 @@ impl<T> SparseSet<T> {
     }
 
     /// Iterates every `(entity, component)` pair in dense order, the components mutably.
+    ///
+    /// Counts as a write of each, whoever is looked at or changed
+    /// ([`changes`](Self::changes)); [`get_mut`](Self::get_mut) of the few
+    /// that change is kinder to whoever reads them.
     pub fn iter_mut(&mut self) -> impl Iterator<Item = (Entity, &mut T)> {
+        self.log.note_all();
         self.entities.iter().copied().zip(self.dense.iter_mut())
     }
 
     /// The entities holding this component, in dense order.
     pub fn entities(&self) -> &[Entity] {
         &self.entities
+    }
+
+    /// Where `entity` comes in [`iter`](Self::iter), if it has a component
+    /// here: what puts entities found another way in the order a walk of
+    /// them all would meet them.
+    pub fn position(&self, entity: Entity) -> Option<usize> {
+        self.slot_of(entity)
+    }
+
+    /// Every entity whose component was inserted, removed or lent mutably
+    /// since `cursor` last asked, oldest first and as often as it was, or
+    /// `None` when that cannot be said and any may have been: the cursor's
+    /// first time here, a pass over all of them mutably
+    /// ([`iter_mut`](Self::iter_mut)), or more writes than are kept. Either
+    /// way `cursor` has then read up to now.
+    ///
+    /// For a structure kept in step with a storage; how it works and what
+    /// it costs are in [`crate::changes`].
+    pub fn changes(&self, cursor: &mut ChangeCursor) -> Option<&[Entity]> {
+        self.log.since(cursor)
+    }
+
+    /// The log itself, for its own tests.
+    #[cfg(test)]
+    pub(crate) fn log(&self) -> &ChangeLog {
+        &self.log
     }
 }
 
