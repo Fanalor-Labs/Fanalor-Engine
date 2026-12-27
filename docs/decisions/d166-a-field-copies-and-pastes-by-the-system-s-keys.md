@@ -14,7 +14,7 @@ brought `arboard` itself. A patch (0.6.3): every change is additive.
   stop — and, where the layout types no Latin letter (Cyrillic), the key a
   QWERTY has it on: egui's rule, and the browsers'. Ctrl+A, which went by
   the key alone, follows it now. Ctrl+Alt is AltGr on some layouts and is
-  no shortcut.
+  no shortcut, select all included: it types Polish ą.
 - **A paste is typing.** It goes through `UiTextField::insert`: over the
   selection, within `max_chars` counting what the selection gives back,
   control characters left out, `changed` raised and `submitted` not. The
@@ -30,8 +30,21 @@ brought `arboard` itself. A patch (0.6.3): every change is additive.
   `max_chars`, and says so: the whole text is shaped and laid out each
   frame it shows. That is what a Windows edit control takes by default.
 - **Copying with nothing selected leaves the clipboard alone**, and so
-  does a cut. Shift+Delete is then a Delete, as it was. A cut whose copy
-  failed deletes nothing.
+  does a cut. Shift+Delete is then a Delete, as it was.
+- **A cut whose copy is refused deletes nothing**, as far as a clipboard
+  says so in time. Two do not. A browser's `writeText` settles later, so a
+  refusal is a line in the log after the text is gone; off `https` there is
+  nothing to ask, and nothing is deleted. Wayland's crate never says, and
+  copies nothing while the window has no focus — which a key pressed in
+  the field implies it has.
+- **A frame reads the clipboard once**, however many pastes it holds, and
+  types what it has itself copied without asking.
+- **A field that shows a key is marked `UiSecretCopy`**, a component beside
+  it, ticked in the field's inspector: what is copied or cut from it goes
+  as `set_secret_text` puts it. A mark and not a field of `UiTextField`,
+  whose fields are public and closed in a patch; and not the game's to do
+  from a tick, which runs after the controls have copied. It masks
+  nothing: the text still shows.
 - **In the order they were pressed.** Ctrl+A then Ctrl+C in one slow frame
   copies what the first selected: each clipboard key remembers how much of
   the frame's typing came before it.
@@ -55,10 +68,26 @@ cut, which are one function (`text_field/clipboard.rs`, `press`).
   construction rather than by each remembering. `Headless::clipboard_mut`
   is what a test copies and reads with. The editor's Play has the
   system's, as Unity's has.
+- **A read has a second on Linux** (`clipboard/deadline.rs`). The program
+  that copied answers a paste, and one that hangs froze the frame: three
+  Ctrl+V on X11 took 72 s, `arboard` waiting 4 s for each of its six
+  formats, and Wayland's crate waits for ever. The read is asked of a
+  thread and given up on after a second, said once. While that read is
+  stuck the next ones are `None` at once, so there is never a second
+  thread, and what it brings at last is dropped: it is of an old paste.
+  Three Ctrl+V now take one second. A copy still goes out on X11; on
+  Wayland, one connection both ways, it is refused until the read ends.
+- **The thread owns what it reads through.** `smithay-clipboard` borrows
+  the window's `wl_display`, which must outlive it, and a stuck thread
+  cannot be joined. So it holds winit's `OwnedDisplayHandle`, a counted
+  reference to the connection, dropped after the clipboard: the display
+  stays open as long as any thread uses it, however the loop ended, a
+  panic through `run_app` included. Dropping an `App` joins the thread, or
+  leaves it when it is stuck.
 - **One connection, made when first used and kept** (`clipboard/
   system.rs`). On X11 and Wayland the program that copied answers every
   paste, so closing the connection would empty the clipboard. It is let
-  go in `App::exiting`: dropped, `arboard` hands X11's text to the
+  go with the `App`: dropped, `arboard` hands X11's text to the
   desktop's clipboard manager.
 - **`arboard`, and `smithay-clipboard` for a Wayland window**: what
   `egui-winit` has the editor use, already in the tree for native builds.
@@ -90,10 +119,15 @@ browser's menu. A paste into a text box of the page around the canvas is
 that box's.
 
 A copy is `navigator.clipboard.writeText` a frame after the key: within the
-activation it gave the page. `text()` is always `None`, said once.
+activation it gave the page. The page's own `copy` and `cut` events would
+be sure of it and work off `https`, but have to be filled while the key is
+being handled, before the frame that applies what was typed ahead of it:
+the selection would have to be kept twice, and the C and X keys let through
+too. `text()` is always `None`, said once.
 
-All of it is 8 134 bytes of the gzipped wasm (6 857 417), which leaves
-6 090 of the budget.
+All of it adds 6 203 bytes to 0.6.2's gzipped wasm: 6 855 486 with Rust
+1.97, 8 021 under the budget. Rust 1.101, which CI has since moved to, makes
+the same tree 6 803 653.
 
 ## The editor in Play
 
@@ -109,7 +143,8 @@ typed in it.
 beside them: `ClipboardKeys`, kept by `Typing` (private fields), and
 `UiControls::update_with_clipboard` beside `update_with_panels`, which is
 as it was. New in `fanalor-scene`: those, `ClipboardKey`
-(`#[non_exhaustive]`), `ClipboardInput`, `UiClipboard`, `MAX_PASTE`. New in
+(`#[non_exhaustive]`), `ClipboardInput`, `UiClipboard`, `UiSecretCopy`,
+`MAX_PASTE`. New in
 `fanalor-core`: `Clipboard`, `Tick::clipboard` (`Tick` already had private
 fields, so nobody outside builds one), `Headless::clipboard_mut`,
 `Typing::clipboard` and `on_paste`.
@@ -132,8 +167,19 @@ Rejected:
 
 - The browser: a Paste button (`text()`), a copy on a page not served over
   `https`, and Safari and Firefox, which no test here runs.
-- Nobody has run the Wayland, Windows and macOS halves for this change:
-  CI builds Windows', and the X11 one was run by hand.
+- Nobody has run the Windows and macOS halves for this change; both are
+  compiled. X11's was run by hand, and Wayland's in a headless sway, each
+  with a program that hangs (`SIGSTOP`) as the clipboard's owner.
+- On Windows and macOS a read has no deadline: `arboard` asks the system
+  there, and a program that promised its text and hangs may hold it.
+- **On Wayland the last keyboard going away may close the game**, with
+  something copied: `smithay-clipboard` lets go of its data device, and an
+  offer already on its way to it leaves libwayland's object ids one short
+  (`not a valid new object id`), which ends the connection. Seen 4 times in
+  some 700 keyboards taken away by a script. Any program with that crate,
+  the editor too, has it; a game had no clipboard before. The fix is
+  theirs. It is why there is one connection and not a second one to write
+  with, which made it far likelier.
 - Copying on the web shortly after a gesture only: a tick that copies on
   its own is refused by the browser, in the log.
 - X11's primary selection (the middle button), and a context menu on the
@@ -144,11 +190,15 @@ Rejected:
 
 - `text_field/clipboard/tests.rs` (scene): the paste over a selection,
   `max_chars`, one line, the long paste, copy and cut, the refused cut,
-  the order within a frame, and the clipboard not read without a field.
+  the order within a frame, a marked field's secret, one read a frame, and
+  none without a field.
 - `input/typing/shortcut.rs`, `input/typing.rs` (core): each platform's
   keys, the layout's letter, AltGr.
 - `clipboard.rs`, `clipboard/system/tests.rs` (core): memory without a
-  window; one lazy connection, its failures said once.
+  window; one lazy connection, its failures said once; a field's secret
+  reaching the system as one.
+- `clipboard/deadline/tests.rs` (core): a hung owner given up on, asked
+  once, its late answer dropped; the thread joined, or left when stuck.
 - `tests/clipboard.rs` (core): the keys and a tick, headless.
 - `app/game_input/tests.rs` (core) and `edit_keys.rs` (editor): who has
   the keys in Play.

@@ -116,7 +116,8 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   the player's own paste. `tick.clipboard.text()` is always `None`, since
   a page may not read the clipboard by itself, and says so once;
   `set_text` copies over `https` or on `localhost`, shortly after a key or
-  a click (docs/decisions/d166-a-field-copies-and-pastes-by-the-system-s-keys.md).
+  a click, and a refusal comes later, in the console. Tested in Chromium:
+  nobody has tried it in Safari or Firefox (docs/decisions/d166-a-field-copies-and-pastes-by-the-system-s-keys.md).
 - **Mouse look locks the pointer after a click.** A game's
   `tick.window.set_cursor_grab(CursorGrab::Locked)` is the canvas's
   pointer lock, which browsers grant only during a key, click or touch:
