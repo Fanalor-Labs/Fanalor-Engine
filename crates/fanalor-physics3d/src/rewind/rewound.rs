@@ -150,7 +150,7 @@ impl<'w> Rewound3D<'w> {
             self.physics.shapes(),
             self.poses.as_ref(),
             filter,
-            Some(bounds),
+            bounds,
         )
     }
 }
