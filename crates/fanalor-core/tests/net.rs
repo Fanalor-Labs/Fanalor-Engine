@@ -257,6 +257,36 @@ fn a_listen_server_and_its_client_wrap_their_own_ends() {
     assert!(seen.opened > 0 && seen.refused == 0, "{seen:?}");
 }
 
+/// A session on a transport the LAN has no address for — a relay's, one in
+/// memory — answers probes when asked to, and says that nobody can join from
+/// the list; one on a port says nothing of it.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_listing_nobody_can_join_is_warned_of() {
+    use fanalor_core::logging::{capture, init_captured};
+    use fanalor_core::net::{Advertise, HostOptions, Transport, UdpTransport};
+
+    init_captured();
+    let warned = |transport: Box<dyn Transport>| {
+        let mut log = capture();
+        let mut net = Net::default();
+        let options = HostOptions::default()
+            .with_bind([127, 0, 0, 1].into())
+            .with_discovery(Some(Advertise::default().with_port(0)));
+        net.host_transport(transport, &options).expect("hosts");
+        assert!(net.discovery_addr().is_some(), "answering either way");
+        // No other test here advertises, so the lines are this one's.
+        let lines = log.drain();
+        lines
+            .iter()
+            .filter(|line| line.message.contains("nobody can join"))
+            .count()
+    };
+    assert_eq!(warned(Box::new(MemoryNetwork::new().endpoint())), 1);
+    let udp = UdpTransport::bind("127.0.0.1:0").expect("binds");
+    assert_eq!(warned(Box::new(udp)), 0);
+}
+
 /// `Net::who`: the server's id named as each end's session sees it —
 /// alone the player, on a listen server the host, on a dedicated server
 /// and to a client the server — and a client by its number on every end.
