@@ -4,8 +4,8 @@
 use std::time::{Duration, Instant};
 
 use fanalor_assets::AssetPath;
-use fanalor_core::net::{Address, NetEvent, PeerId};
-use fanalor_core::{App, Headless};
+use fanalor_core::net::{Address, HostOptions, NetEvent, PeerId, SessionError, Transport};
+use fanalor_core::{App, Headless, Net};
 
 use crate::{Pacer, ServerError, ServerOptions};
 
@@ -18,28 +18,58 @@ pub struct Server {
 
 impl Server {
     /// Hosts `app` — built as a game builds it, its ticks and registry
-    /// included — with its world as it is.
+    /// included — with its world as it is, on the ports
+    /// [`ServerOptions::host`] names. A game with a transport of its own
+    /// around those sockets sets
+    /// [`NetConfig::wrapper`](fanalor_core::net::NetConfig::wrapper) in
+    /// `options.host.config`.
     pub fn new(app: App, options: &ServerOptions) -> Result<Self, ServerError> {
-        Self::host(Headless::new(app), options)
+        Self::host(Headless::new(app), options, |net, host| net.host(host))
     }
 
     /// Loads `scene` into `app` (from its asset root) and hosts it.
     pub fn open(app: App, scene: &AssetPath, options: &ServerOptions) -> Result<Self, ServerError> {
-        Self::host(
-            Headless::open(app, scene).map_err(ServerError::Scene)?,
-            options,
-        )
+        let session = Headless::open(app, scene).map_err(ServerError::Scene)?;
+        Self::host(session, options, |net, host| net.host(host))
     }
 
-    fn host(mut session: Headless, options: &ServerOptions) -> Result<Self, ServerError> {
+    /// [`new`](Self::new) on a transport already made — a relay's, an
+    /// in-memory one — in place of the ports `options` name, which are not
+    /// read. Everything else in `options` holds.
+    pub fn new_on(
+        app: App,
+        transport: impl Transport + 'static,
+        options: &ServerOptions,
+    ) -> Result<Self, ServerError> {
+        Self::host(Headless::new(app), options, |net, host| {
+            net.host_transport(transport, host)
+        })
+    }
+
+    /// [`open`](Self::open) on a transport already made, as
+    /// [`new_on`](Self::new_on) is [`new`](Self::new).
+    pub fn open_on(
+        app: App,
+        scene: &AssetPath,
+        transport: impl Transport + 'static,
+        options: &ServerOptions,
+    ) -> Result<Self, ServerError> {
+        let session = Headless::open(app, scene).map_err(ServerError::Scene)?;
+        Self::host(session, options, |net, host| {
+            net.host_transport(transport, host)
+        })
+    }
+
+    fn host(
+        mut session: Headless,
+        options: &ServerOptions,
+        start: impl FnOnce(&mut Net, &HostOptions) -> Result<(), SessionError>,
+    ) -> Result<Self, ServerError> {
         let host = options.host.clone().with_listen(false);
         if let Some(lobby) = &options.lobby {
             session.net_mut().enable_lobby(lobby.clone());
         }
-        session
-            .net_mut()
-            .host(&host)
-            .map_err(ServerError::Session)?;
+        start(session.net_mut(), &host).map_err(ServerError::Session)?;
         Ok(Self {
             session,
             step: Duration::from_secs_f64(1.0 / f64::from(options.tick_rate.max(1))),

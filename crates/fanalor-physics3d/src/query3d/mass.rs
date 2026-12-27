@@ -20,7 +20,7 @@ pub fn mass(world: &World, physics: &PhysicsWorld3D, body: Entity) -> Option<f32
     let placed = gather_body(world, physics.shapes(), body);
     let compound: Vec<_> = placed.iter().filter(|placed| !placed.sensor).collect();
     let inverse = crate::mass::of(rigid.mass, &compound).inverse_mass;
-    (inverse.is_finite() && inverse > 0.0).then(|| 1.0 / inverse)
+    (inverse.is_finite() && inverse > 0.0).then_some(1.0 / inverse)
 }
 
 #[cfg(test)]

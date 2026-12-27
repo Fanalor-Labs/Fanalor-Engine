@@ -282,6 +282,10 @@ impl<T: Transport> Transport for Conditioned<T> {
     fn close(&mut self, peer: Address) {
         self.inner.close(peer)
     }
+
+    fn max_payload(&self) -> usize {
+        self.inner.max_payload()
+    }
 }
 
 #[cfg(test)]

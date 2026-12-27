@@ -61,7 +61,9 @@ impl Net {
     /// Answers probes for this session as `advertise` says, on `bind`'s
     /// interface: what [`host`](Self::host) does with
     /// [`HostOptions::discovery`], for a session started by hand
-    /// ([`host_on`](Self::host_on)). Ends with the session.
+    /// ([`host_on`](Self::host_on)). Ends with the session. A session whose
+    /// transport has neither a UDP nor a WebSocket address is listed with
+    /// none to join it on, and a warning says so.
     pub fn advertise(
         &mut self,
         advertise: &Advertise,
@@ -72,6 +74,10 @@ impl Net {
             return Ok(());
         };
         let fingerprint = endpoint.config().fingerprint();
+        let joinable = endpoint
+            .local_addrs()
+            .iter()
+            .any(|at| matches!(at, Address::Udp(_) | Address::WebSocket(_)));
         let options = HostOptions::default()
             .with_bind(bind)
             .with_discovery(Some(advertise.clone()));
@@ -81,6 +87,13 @@ impl Net {
                 responder.local_socket(),
                 advertise.name
             );
+            if !joinable {
+                log::warn!(
+                    "{:?} has no UDP or WebSocket address: a LAN search lists it, and \
+                     nobody can join it from there",
+                    advertise.name
+                );
+            }
             self.advertising = Some(Advertising {
                 responder,
                 advertise: advertise.clone(),

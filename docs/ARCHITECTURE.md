@@ -459,6 +459,7 @@ its line here, in order.
 - [A sound out of earshot gives its voice back, and a full mixer takes the one missed least](decisions/d163-a-sound-out-of-earshot-gives-its-voice-back.md)
 - [A material moves its vertices by an offset in the world, in every pass, within a margin it names](decisions/d164-a-material-moves-its-vertices-by-an-offset-in.md)
 - [A 3D query looks only at the colliders near it, and at what was written since the last one](decisions/d165-a-query-looks-only-at-the-colliders-near-it.md)
+- [A game puts its transport around the engine's sockets, and says how much it carries](decisions/d167-a-game-puts-its-transport-around-the-engine-s.md)
 
 ### API notes
 

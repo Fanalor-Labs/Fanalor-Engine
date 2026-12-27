@@ -27,10 +27,13 @@ const MIN_RESEND: Duration = Duration::from_millis(20);
 const MAX_RESEND: Duration = Duration::from_secs(1);
 
 /// What a connection has done, for a profiler or a stats overlay.
+///
+/// Its bytes are the connection's own: what a
+/// [`NetConfig::wrapper`](crate::NetConfig::wrapper) adds to each datagram,
+/// as the headers of UDP and IP, is not counted.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ConnectionStats {
-    /// The smoothed round-trip time; [`INITIAL_RTT`]'s 100 ms until the
-    /// first is measured.
+    /// The smoothed round-trip time; 100 ms until the first is measured.
     pub rtt: Duration,
     /// How much the round trip varies: RFC 6298's `RTTVAR`, the smoothed
     /// distance of each sample from the smoothed round trip. Zero until
@@ -181,9 +184,15 @@ impl Connection {
     }
 
     /// The packets to send this tick: every fragment due, as few packets as
-    /// hold them, at most `max_packets_per_flush`; or one empty packet if
-    /// an ack is owed or the line has been quiet for `keepalive`.
-    pub(crate) fn flush(&mut self, now: Duration, config: &NetConfig) -> Vec<Vec<u8>> {
+    /// hold them, at most `max_packets_per_flush`, none over `limit` bytes;
+    /// or one empty packet if an ack is owed or the line has been quiet for
+    /// `keepalive`.
+    pub(crate) fn flush(
+        &mut self,
+        now: Duration,
+        config: &NetConfig,
+        limit: usize,
+    ) -> Vec<Vec<u8>> {
         let resend_after = Duration::from_secs_f64(
             self.rtt.map_or(INITIAL_RTT.as_secs_f64(), |(rtt, _)| rtt) * RESEND_FACTOR,
         )
@@ -221,7 +230,7 @@ impl Connection {
                     let sequence = *next_sequence;
                     *next_sequence = next_sequence.wrapping_add(1);
                     open = Some((
-                        PayloadWriter::new(*session, sequence, acks),
+                        PayloadWriter::new(*session, sequence, acks, limit),
                         Vec::new(),
                         sequence,
                     ));
@@ -254,7 +263,7 @@ impl Connection {
             let sequence = self.next_sequence;
             self.next_sequence = self.next_sequence.wrapping_add(1);
             self.sent.record(sequence, now, Vec::new());
-            packets.push(PayloadWriter::new(self.session, sequence, acks).finish());
+            packets.push(PayloadWriter::new(self.session, sequence, acks, limit).finish());
         }
         if !packets.is_empty() {
             self.ack_owed = false;
