@@ -247,14 +247,7 @@ impl ShapeCache {
         }
         // A despawned collider, or one whose component was removed, takes
         // its geometry with it.
-        let nearby = self.nearby.get_mut().unwrap_or_else(|p| p.into_inner());
-        self.built.retain(|entity, _| {
-            let kept = seen.contains(entity);
-            if !kept {
-                nearby.rebuilt(*entity);
-            }
-            kept
-        });
+        self.built.retain(|entity, _| seen.contains(entity));
         self.warned.retain(|entity| seen.contains(entity));
         placed
     }
