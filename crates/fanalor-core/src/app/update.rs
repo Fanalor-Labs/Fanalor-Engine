@@ -95,11 +95,8 @@ impl App {
         // each clip event reaches one tick at most.
         self.clear_clip_events();
         // After the tick, which may have switched the language or spawned a
-        // keyed text, and before anything draws one.
-        self.locale.localize(&mut self.world);
-        if let Some(fonts) = self.fonts.as_mut() {
-            self.locale.apply_fonts(fonts);
-        }
+        // keyed text, and before the steps' ticks and the late one read any.
+        self.localize();
         // Before anything else looks at what the tick made: a spawned sprite
         // is drawn, and a spawned source started, with its handles in place.
         self.resolve_spawned();
@@ -151,6 +148,10 @@ impl App {
         }
         // What the late turn spawned, drawn this frame as the tick's is.
         self.resolve_spawned();
+        // A language the fixed or the late turn switched to, drawn whole
+        // this frame: its strings with its fonts, never one without the
+        // other (`Tick::measure_text` has already asked for its fonts).
+        self.localize();
         {
             let _ik = fanalor_profile::scope("ik");
             self.solve_ik_3d();
@@ -181,5 +182,14 @@ impl App {
         self.send_replication(delta);
         // What every tick of the frame queued goes out together.
         self.flush_net();
+    }
+
+    /// Writes the current language's strings into the keyed texts, and
+    /// makes its fonts the ones their glyphs fall back to.
+    pub(super) fn localize(&mut self) {
+        self.locale.localize(&mut self.world);
+        if let Some(fonts) = self.fonts.as_mut() {
+            self.locale.apply_fonts(fonts);
+        }
     }
 }

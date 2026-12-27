@@ -127,7 +127,7 @@ pub struct Tick<'a> {
     pub saves: &'a crate::saves::Saves,
     /// The current language and its strings: switch it with
     /// `set_language`, read a string built in code with `text`. Texts
-    /// naming a key follow it from the next frame.
+    /// naming a key are drawn in it this very frame, whichever hook asked.
     pub locale: &'a mut fanalor_scene::Locale,
     /// Properties moving to values over time: start one with
     /// [`tween`](Self::tween), chain with `tweens.then`, ask

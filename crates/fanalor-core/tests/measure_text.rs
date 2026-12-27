@@ -16,7 +16,7 @@ use fanalor_scene::ui::Rect;
 use fanalor_scene::{
     hierarchy, Name, SceneId, Text, TextSize, UiLayout, UiRect, UiScaling, UiStack,
 };
-use fanalor_testkit::{copy_bundled_font, scratch_root};
+use fanalor_testkit::{copy_bundled_font, copy_workspace_asset, scratch_root, NOTO_ARABIC};
 
 const FRAME: f32 = 1.0 / 60.0;
 const DESKTOP: Vec2 = Vec2::new(1280.0, 720.0);
@@ -185,9 +185,9 @@ fn a_tag_is_as_wide_as_its_name() {
     assert_eq!(drawn(&session, tag, narrower, 1.0).0, 2);
 }
 
-/// Every hook measures; a keyed text is the string of the language this
-/// very tick switched to, which is what the frame draws; and what a game
-/// measures with is back in place after the turn.
+/// Every hook measures; a keyed text is the string of the language the
+/// frame has switched to so far; and what a game measures with is back in
+/// place after the turn.
 #[test]
 fn a_keyed_text_is_measured_in_the_language_just_chosen() {
     let root = scratch_root();
@@ -248,6 +248,74 @@ fn a_keyed_text_is_measured_in_the_language_just_chosen() {
         assert_eq!(of(hook), spanish, "{hook}");
     }
     assert!(session.fonts().is_some(), "the turn gave them back");
+}
+
+/// Whichever hook switches the language and measures a text in it, the
+/// frame draws that text as it was measured: the new string in the new
+/// language's fonts, no glyph missing — to a language with a font of its
+/// own, and from one.
+#[test]
+fn a_language_switched_in_any_hook_is_drawn_whole_that_frame() {
+    let root = scratch_root();
+    copy_bundled_font(&root, DEFAULT_FONT);
+    copy_workspace_asset(&root, NOTO_ARABIC);
+    let dir = root.join("locale");
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let strings = [("en", "Welcome", ""), ("ar", "مرحبا", NOTO_ARABIC)];
+    for (language, string, font) in strings {
+        let fonts = if font.is_empty() {
+            String::new()
+        } else {
+            format!("{font:?}")
+        };
+        let table = format!(r#"(version: 2, fonts: [{fonts}], strings: {{"hello": "{string}"}})"#);
+        std::fs::write(dir.join(format!("{language}.ron")), table).expect("writes");
+    }
+    for hook in ["frame", "fixed", "late"] {
+        for ((from, ..), (to, string, _)) in [(strings[0], strings[1]), (strings[1], strings[0])] {
+            let at = format!("{from} to {to} in the {hook} hook");
+            let mut app = App::default().with_asset_root(&*root).with_language(from);
+            let label = spawn(&mut app.world, "Label", UiRect::default(), None);
+            app.world.insert(
+                label,
+                Text {
+                    key: Some("hello".to_owned()),
+                    size: 20.0,
+                    ..Text::new("")
+                },
+            );
+            let measured: Rc<Cell<Option<TextSize>>> = Rc::default();
+            let seen = measured.clone();
+            let switch = move |tick: &mut Tick<'_>| {
+                if seen.get().is_none() {
+                    assert!(tick.locale.set_language(to));
+                    let text = tick.world.get::<Text>(label).expect("the label");
+                    seen.set(Some(tick.measure_text(text, None)));
+                }
+            };
+            let app = match hook {
+                "frame" => app.with_update(switch),
+                "fixed" => app.with_fixed_update(switch),
+                _ => app.with_late_update(switch),
+            };
+            let mut session = Headless::new(app).with_screen(DESKTOP);
+            while measured.get().is_none() {
+                assert!(session.frames() < 10, "{at}: never ran");
+                session.step(1, FRAME);
+            }
+            let text = session.world().get::<Text>(label).expect("the label");
+            assert_eq!(text.content, string, "{at}");
+            let fonts = session.fonts().expect("fonts");
+            let drawn = fanalor_scene::text::shape::layout_at(text, fonts, 20, None);
+            let drawn = drawn.expect("a face");
+            assert!(drawn.glyphs.iter().all(|g| g.key.glyph != 0), "{at}: boxes");
+            let measured = measured.get().expect("measured").size;
+            assert!(
+                (measured.x - drawn.width()).abs() < 0.01,
+                "{at}: {measured}"
+            );
+        }
+    }
 }
 
 /// A game that keeps `&'a Tick<'a>` builds: what the tick measures with
