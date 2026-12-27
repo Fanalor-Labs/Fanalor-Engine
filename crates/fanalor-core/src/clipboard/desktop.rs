@@ -10,7 +10,10 @@ pub(super) use super::system::Store;
 
 /// The desktop's clipboard, connected to when it is first used.
 #[cfg(not(target_os = "linux"))]
-pub(super) fn open(_window: &std::sync::Arc<winit::window::Window>) -> Store {
+pub(super) fn open(
+    _window: &std::sync::Arc<winit::window::Window>,
+    _event_loop: &winit::event_loop::ActiveEventLoop,
+) -> Store {
     Store::lazy(connect)
 }
 

@@ -17,6 +17,7 @@ use wasm_bindgen::closure::Closure;
 use wasm_bindgen::JsCast;
 use wasm_bindgen_futures::JsFuture;
 use web_sys::{ClipboardEvent, Event, EventTarget, KeyboardEvent};
+use winit::event_loop::ActiveEventLoop;
 use winit::platform::web::WindowExtWebSys;
 use winit::window::Window;
 
@@ -44,7 +45,7 @@ impl std::fmt::Debug for Store {
 
 /// Hears the page's pastes from now on, while `window`'s canvas has the
 /// keyboard.
-pub(super) fn open(window: &Arc<Window>) -> Store {
+pub(super) fn open(window: &Arc<Window>, _event_loop: &ActiveEventLoop) -> Store {
     let pasted = Rc::new(RefCell::new(Vec::new()));
     let let_through = Rc::new(Cell::new(false));
     let mut listeners = Vec::new();

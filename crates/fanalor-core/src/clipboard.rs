@@ -9,6 +9,7 @@
 
 use std::sync::Arc;
 
+use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
 
 #[cfg(all(not(target_arch = "wasm32"), not(target_os = "linux")))]
@@ -18,6 +19,8 @@ use self::linux as platform;
 #[cfg(target_arch = "wasm32")]
 use self::page as platform;
 
+#[cfg(target_os = "linux")]
+mod deadline;
 #[cfg(not(target_arch = "wasm32"))]
 mod desktop;
 #[cfg(target_os = "linux")]
@@ -56,11 +59,21 @@ pub struct Clipboard {
     store: Store,
 }
 
-#[derive(Debug)]
 enum Store {
     Memory(Option<String>),
     /// The platform's: the desktop's, or the page's.
     Platform(platform::Store),
+}
+
+/// Never the text, which may be a password: how long it is.
+impl std::fmt::Debug for Store {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Memory(None) => f.write_str("Memory(empty)"),
+            Self::Memory(Some(text)) => write!(f, "Memory({} bytes)", text.len()),
+            Self::Platform(store) => f.debug_tuple("Platform").field(store).finish(),
+        }
+    }
 }
 
 impl Default for Store {
@@ -70,10 +83,10 @@ impl Default for Store {
 }
 
 impl Clipboard {
-    /// The clipboard of the platform `window` is on.
-    pub(crate) fn of_window(window: &Arc<Window>) -> Self {
+    /// The clipboard of the platform `window` is on, `event_loop` its loop.
+    pub(crate) fn of_window(window: &Arc<Window>, event_loop: &ActiveEventLoop) -> Self {
         Self {
-            store: Store::Platform(platform::open(window)),
+            store: Store::Platform(platform::open(window, event_loop)),
         }
     }
 
@@ -82,8 +95,9 @@ impl Clipboard {
     /// browser.
     ///
     /// Read it when the player asks — a Paste button — rather than every
-    /// frame: it asks the program that copied, and one that does not answer
-    /// may hold the frame for seconds.
+    /// frame: it asks the program that copied, and waits for it. On Linux
+    /// one that hangs holds the frame for a second at most, and is not
+    /// waited for again until it answers; meanwhile this is `None`.
     pub fn text(&mut self) -> Option<String> {
         let text = match &mut self.store {
             Store::Memory(text) => text.clone(),
@@ -93,8 +107,10 @@ impl Clipboard {
     }
 
     /// Puts `text` on the clipboard, in place of what it holds. Whether it
-    /// was put there; in a browser, whether the page could ask — a refusal
-    /// comes later, in the log.
+    /// was put there, where the system says so. A browser answers later, so
+    /// there it is whether the page could ask, and a refusal is in the log;
+    /// Wayland never answers, and takes nothing while the window has no
+    /// focus.
     pub fn set_text(&mut self, text: &str) -> bool {
         self.put(text, false)
     }
@@ -140,6 +156,10 @@ impl fanalor_scene::ui::UiClipboard for Clipboard {
     fn set_text(&mut self, text: &str) -> bool {
         Clipboard::set_text(self, text)
     }
+
+    fn set_secret_text(&mut self, text: &str) -> bool {
+        Clipboard::set_secret_text(self, text)
+    }
 }
 
 #[cfg(test)]
@@ -155,6 +175,15 @@ mod tests {
         assert!(clipboard.set_secret_text("key"));
         assert_eq!(clipboard.text().as_deref(), Some("key"));
         assert_eq!(Clipboard::default().text(), None, "each has its own");
+    }
+
+    #[test]
+    fn its_debug_never_shows_the_text() {
+        let mut clipboard = Clipboard::default();
+        clipboard.set_text("hunter2");
+        let shown = format!("{clipboard:?}");
+        assert!(shown.contains("7 bytes"), "{shown}");
+        assert!(!shown.contains("hunter2"));
     }
 
     #[test]

@@ -19,15 +19,19 @@ type Connect = fn() -> Result<Box<dyn Connection>, String>;
 pub(super) struct Store {
     connect: Connect,
     connection: Option<Box<dyn Connection>>,
-    /// Whether the last failure was said, and nothing has worked since.
-    said: bool,
+    /// Whether a read's last failure was said, and none has worked since.
+    said_read: bool,
+    /// The same of a write's: a copy that works says nothing of a paste
+    /// that still hangs.
+    said_write: bool,
 }
 
 impl std::fmt::Debug for Store {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Store")
             .field("connected", &self.connection.is_some())
-            .field("said", &self.said)
+            .field("said_read", &self.said_read)
+            .field("said_write", &self.said_write)
             .finish()
     }
 }
@@ -38,7 +42,8 @@ impl Store {
         Self {
             connect,
             connection: None,
-            said: false,
+            said_read: false,
+            said_write: false,
         }
     }
 
@@ -53,12 +58,12 @@ impl Store {
 
     pub(super) fn text(&mut self) -> Option<String> {
         let read = self.connection().and_then(|c| c.read());
-        self.answer("read", read).flatten()
+        answer("read", &mut self.said_read, read).flatten()
     }
 
     pub(super) fn set_text(&mut self, text: &str, secret: bool) -> bool {
         let written = self.connection().and_then(|c| c.write(text, secret));
-        self.answer("written", written).is_some()
+        answer("written", &mut self.said_write, written).is_some()
     }
 
     fn connection(&mut self) -> Result<&mut dyn Connection, String> {
@@ -70,22 +75,21 @@ impl Store {
             None => Err("not connected".to_owned()),
         }
     }
+}
 
-    /// `result`, its failure logged once until something works again: a
-    /// game asking every frame does not fill the log.
-    fn answer<T>(&mut self, done: &str, result: Result<T, String>) -> Option<T> {
-        match result {
-            Ok(value) => {
-                self.said = false;
-                Some(value)
+/// `result`, its failure logged once — `said` — until one works again: a
+/// game asking every frame does not fill the log.
+fn answer<T>(done: &str, said: &mut bool, result: Result<T, String>) -> Option<T> {
+    match result {
+        Ok(value) => {
+            *said = false;
+            Some(value)
+        }
+        Err(error) => {
+            if !std::mem::replace(said, true) {
+                log::warn!("the system's clipboard could not be {done}: {error}");
             }
-            Err(error) => {
-                if !self.said {
-                    log::warn!("the system's clipboard could not be {done}: {error}");
-                }
-                self.said = true;
-                None
-            }
+            None
         }
     }
 }

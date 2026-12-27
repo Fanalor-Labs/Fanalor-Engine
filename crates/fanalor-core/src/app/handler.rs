@@ -31,7 +31,7 @@ impl ApplicationHandler for App {
         // Held from here, so a second `resumed` while the renderer is still
         // on its way (the web) does not build a second one.
         self.window = Some(window.clone());
-        self.clipboard = crate::clipboard::Clipboard::of_window(&window);
+        self.clipboard = crate::clipboard::Clipboard::of_window(&window, event_loop);
         platform::start_renderer(self, window);
     }
 
@@ -136,12 +136,6 @@ impl ApplicationHandler for App {
             }
             _ => {}
         }
-    }
-
-    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
-        // While the display it speaks to is surely connected: the loop lets
-        // go of that before the app is dropped (`clipboard/linux.rs`).
-        self.clipboard = crate::clipboard::Clipboard::default();
     }
 
     fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {
