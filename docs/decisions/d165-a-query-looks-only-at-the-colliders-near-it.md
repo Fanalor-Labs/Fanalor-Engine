@@ -160,12 +160,12 @@ the boxes 20 m away and more):
   `get_mut` 2.9 µs before, 5.9 now), of any other a call that finds no
   log: the keyframe benchmarks, which write little else than transforms,
   run 0.6 % more instructions and take the same time.
-- **The web player's wasm** grows by some 55 kB of code: parry's insert,
-  removal and refit, the record of what a box is made from, and a call to
-  the log in each component type's own `insert`, `get_mut` and `remove`.
-  Gzipped that read 4 kB against one `main` and 22 kB against a later one
-  (6 860 301 to 6 882 650), as the linker's order of the functions
-  changed. The budget had 3 kB left and was raised (docs/WEB.md).
+- **The web player's wasm** grows by 17 kB gzipped with Rust 1.101, CI's:
+  6 818 025 bytes to 6 835 098, 28 409 under the budget (docs/WEB.md).
+  It is parry's insert, removal and refit, the record of what a box is
+  made from, and a call to the log in each component type's own `insert`,
+  `get_mut` and `remove`. Rust 1.97 makes both sides some 45 kB larger,
+  and this one goes past the budget there.
 
 `fanalor-bench` keeps `character3d/move/800-far` and
 `character3d/crowd/100-moves-800-far` (47 µs before, 2.0 now, and 5.3 ms
