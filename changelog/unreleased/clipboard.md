@@ -18,3 +18,6 @@
 ### Fixed
 - Ctrl+A in a text field is the key the layout types an A with: on an
   AZERTY keyboard it was Ctrl+Q's (#270).
+- The editor's Ctrl+C, X, V, D and Delete act on the selected entities only
+  while editing, as its Edit menu's items do. In Play they were heard too:
+  a key meant for the game's text field copied or deleted an entity (#270).

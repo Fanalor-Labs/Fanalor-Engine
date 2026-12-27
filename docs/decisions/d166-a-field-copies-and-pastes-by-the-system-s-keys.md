@@ -99,8 +99,10 @@ All of it is 8 134 bytes of the gzipped wasm (6 857 417), which leaves
 
 A key reaches the game while no text box of the editor has the keyboard,
 as typing does (`app/game_input.rs`). egui turns the same Ctrl+C into a
-`Copy` for the editor, which copies entities only while editing
-(`edit_keys.rs`, `heard`), so a field's text is not overwritten by them.
+`Copy` for the editor, which acts on its selection — Ctrl+D and Delete
+too — only while editing, as its Edit menu does (`edit_keys.rs`, `heard`):
+a field's text is not overwritten by entities, nor one deleted by a Delete
+typed in it.
 
 **Patch-safe.** `Edit`, `EditKey`, `TextInput` and `UiInput` are not
 `#[non_exhaustive]`, so none could take a variant or a field. The keys go
