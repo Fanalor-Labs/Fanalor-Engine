@@ -28,7 +28,7 @@ pub enum SendError {
     NotConnected(PeerId),
     /// The configuration has no such channel.
     NoChannel(ChannelId),
-    /// Longer than [`NetConfig::max_message_size`].
+    /// Longer than [`NetConfig::max_message_size`](crate::NetConfig::max_message_size).
     TooLarge {
         /// The message's length.
         len: usize,

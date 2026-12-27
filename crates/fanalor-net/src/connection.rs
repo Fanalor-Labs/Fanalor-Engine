@@ -29,8 +29,7 @@ const MAX_RESEND: Duration = Duration::from_secs(1);
 /// What a connection has done, for a profiler or a stats overlay.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ConnectionStats {
-    /// The smoothed round-trip time; [`INITIAL_RTT`]'s 100 ms until the
-    /// first is measured.
+    /// The smoothed round-trip time; 100 ms until the first is measured.
     pub rtt: Duration,
     /// How much the round trip varies: RFC 6298's `RTTVAR`, the smoothed
     /// distance of each sample from the smoothed round trip. Zero until
