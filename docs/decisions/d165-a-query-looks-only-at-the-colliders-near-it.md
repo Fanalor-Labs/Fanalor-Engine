@@ -157,11 +157,12 @@ the boxes 20 m away and more):
   `get_mut` 2.9 µs before, 5.9 now), of any other a call that finds no
   log: the keyframe benchmarks, which write little else than transforms,
   run 0.6 % more instructions and take the same time.
-- **The web player's wasm** grows by 4 kB: 6 853 056 bytes gzipped before,
-  6 857 091 now, of 6 863 507. Written plainly it was 16 kB: what pays is
-  one table by entity index instead of three hash maps, and the log's code
-  kept out of line, since every component type has its own copy of
-  `insert`, `get_mut` and `remove`. The refit is some 5 kB of it.
+- **The web player's wasm** grows by some 55 kB of code: parry's insert,
+  removal and refit, the record of what a box is made from, and a call to
+  the log in each component type's own `insert`, `get_mut` and `remove`.
+  Gzipped that read 4 kB against one `main` and 22 kB against a later one
+  (6 860 301 to 6 882 650), as the linker's order of the functions
+  changed. The budget had 3 kB left and was raised (docs/WEB.md).
 
 `fanalor-bench` keeps `character3d/move/800-far` and
 `character3d/crowd/100-moves-800-far` (47 µs before, 2.0 now, and 5.3 ms
