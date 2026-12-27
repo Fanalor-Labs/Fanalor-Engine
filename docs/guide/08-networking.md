@@ -419,6 +419,132 @@ The tests probe over loopback, which every machine passes:
 cargo test -p fanalor-net --test lobby --test lobby_peers --test discovery
 ```
 
+## A transport of your own
+
+Everything a session says goes through a `Transport`, and the engine's
+send it in the clear. A game that encrypts its traffic — or compresses or
+counts it — writes a transport around another and gives the engine the
+function that makes one:
+
+```rust
+use std::time::Duration;
+use fanalor_core::net::{
+    Address, Datagram, SessionRole, Transport, TransportError, WrapContext,
+};
+
+const OVERHEAD: usize = 24;       // a counter and an authentication tag
+const MAX_DROPPED: usize = 1024;  // datagrams that do not open, per tick
+
+struct Sealed { inner: Box<dyn Transport>, dropped: usize, /* keys, counters */ }
+
+impl Transport for Sealed {
+    fn update(&mut self, now: Duration) -> Result<(), TransportError> {
+        self.dropped = 0;
+        self.inner.update(now)
+    }
+    fn send(&mut self, to: Address, payload: &[u8]) -> Result<(), TransportError> {
+        let sealed = self.seal(to, payload); // payload.len() + OVERHEAD
+        self.inner.send(to, &sealed)
+    }
+    fn recv(&mut self) -> Result<Option<Datagram>, TransportError> {
+        // Anyone can send anything: what does not open is dropped, and
+        // counted, or a flood of junk would hold the frame here.
+        while self.dropped < MAX_DROPPED {
+            let Some(datagram) = self.inner.recv()? else { break };
+            if let Some(payload) = self.open(datagram.from, &datagram.payload) {
+                return Ok(Some(Datagram { from: datagram.from, payload }));
+            }
+            self.dropped += 1;
+        }
+        Ok(None) // what is left waits for the next tick
+    }
+    // What is left of a datagram: the connection fills no packet past it.
+    fn max_payload(&self) -> usize {
+        self.inner.max_payload().saturating_sub(OVERHEAD)
+    }
+    // And forward the rest: reaches, local_addr, local_addrs, take_closed,
+    // close.
+}
+
+fn seal(inner: Box<dyn Transport>, context: &WrapContext) -> Box<dyn Transport> {
+    match context.role {
+        SessionRole::Server => Box::new(Sealed::server(inner)),
+        // `server` is the address it dials.
+        SessionRole::Client { server } => Box::new(Sealed::client(inner, server)),
+    }
+}
+
+pub fn net_config() -> NetConfig {
+    NetConfig::default().with_protocol(PROTOCOL).with_wrapper(seal)
+}
+```
+
+Every session made with that configuration is wrapped: `tick.net.host`
+(give it to `HostOptions::with_config`), `tick.net.join`, the lobby
+screen, which hosts and joins with the one. The engine still opens the
+ports, and every datagram of the session, from the first, goes through
+your transport. The dedicated server is the same, in its binary's few
+lines, with every flag meaning what it did:
+
+```rust
+fanalor_server::cli::main("my-server", |args| {
+    let config = args.options.host.config.clone();
+    args.options.host.config = config.with_wrapper(seal);
+    my_app()
+})
+```
+
+If it encrypts:
+
+- **The two directions never share a key and a counter.** Two datagrams
+  sealed with one key and one nonce give both away. Derive a key for each
+  direction, or put the direction in the nonce; `context.role` says which
+  end this is. It is also what lets an end refuse its own datagram sent
+  back at it.
+- **A counter never starts again under the same key.** The function runs
+  for every session, and so does your constructor: agree on fresh keys
+  each time rather than starting a fixed key's counter at 0 again. A
+  server needs a key and a counter for each client, too.
+- The server's private key belongs in the server's binary or its
+  environment, never in the client's. A client carries the public one and
+  checks the server against it; without that, encryption stops someone who
+  listens and not someone in the middle.
+
+And whatever it does:
+
+- Both ends must wrap alike. One that does not is never understood, and
+  gives up after `NetConfig::connect_timeout`.
+- Forward `local_addrs` and not only `local_addr`: a host has one address
+  for UDP and one for WebSockets, and `--port-file` and LAN answers are
+  made from them. Forward `take_closed` and `close` too, or a closed
+  WebSocket is noticed only at the timeout.
+- A wrapper may add 150 bytes to a datagram. With fewer than
+  `MIN_DATAGRAM` (1050) left, hosting and joining fail with
+  `SessionError::PayloadTooSmall`.
+- It wraps datagrams, and not what carries them. A WebSocket opens with an
+  HTTP request and its answer in the clear, and its frames can be told
+  from other traffic; `wss://` hides that, behind a proxy that has the
+  certificate.
+- LAN discovery is a socket of its own and stays in the clear. It answers
+  anyone on the local network with the server's name and game id, how many
+  play and may, whether the match has begun, both ports and the session's
+  fingerprint. A dedicated server's command line has it **on** (UDP 7779):
+  `--discovery off` for a server that should not say so.
+- A transport that replaces the sockets rather than going around them — a
+  relay's — is hosted with `tick.net.host_transport` or
+  `fanalor_server::Server::new_on`, and joined with `tick.net.join_on`.
+
+The engine has no encrypted transport of its own yet. The tests run a
+sealing one (`crates/fanalor-net/tests/support/sealing.rs`: the shape,
+without the cryptography) over UDP, WebSockets and memory, and through the
+server's command line:
+
+<!-- ci -->
+```sh
+cargo test -p fanalor-net --test wrapped
+cargo test -p fanalor-server --test transport --test transport_cli
+```
+
 ## Trying it
 
 The arena's dedicated server and two bot clients find it on the LAN,

@@ -9,6 +9,8 @@ use std::fmt;
 use std::io;
 use std::time::Duration;
 
+use crate::channel::FRAGMENT_SIZE;
+use crate::packet::{FRAME_HEADER, PAYLOAD_HEADER};
 use crate::Address;
 
 /// The largest datagram any transport carries, in bytes.
@@ -18,6 +20,16 @@ use crate::Address;
 /// fragmented by a router on the way, where one lost piece loses the lot.
 /// Bigger messages are split by the connection layer, not the network.
 pub const MAX_DATAGRAM: usize = 1200;
+
+/// The least a transport may say it carries ([`Transport::max_payload`]),
+/// in bytes: one whole fragment of a message ([`FRAGMENT_SIZE`]) and the
+/// headers before it.
+///
+/// Both ends of the wire protocol take a message's fragments to be exactly
+/// that long, so a session cannot be made of smaller datagrams. A transport
+/// that wraps another therefore has `MAX_DATAGRAM - MIN_DATAGRAM`, 150
+/// bytes, to add to each.
+pub const MIN_DATAGRAM: usize = PAYLOAD_HEADER + FRAME_HEADER + FRAGMENT_SIZE;
 
 /// One datagram, and who sent it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -47,7 +59,9 @@ pub struct Datagram {
 #[derive(Debug)]
 #[non_exhaustive]
 pub enum TransportError {
-    /// The datagram was longer than [`MAX_DATAGRAM`]; nothing was sent.
+    /// The datagram, of this many bytes, was longer than the transport
+    /// carries ([`Transport::max_payload`], never over [`MAX_DATAGRAM`]);
+    /// nothing was sent.
     TooLarge(usize),
     /// This transport has no way to reach the address: another kind of address,
     /// or a stream peer that is not (or no longer) connected.
@@ -64,7 +78,8 @@ impl fmt::Display for TransportError {
         match self {
             Self::TooLarge(len) => write!(
                 f,
-                "a datagram of {len} bytes is over the limit of {MAX_DATAGRAM}"
+                "a datagram of {len} bytes is more than the transport carries \
+                 (never over {MAX_DATAGRAM})"
             ),
             Self::Unreachable(to) => write!(f, "{to} cannot be reached through this transport"),
             Self::Closed => write!(f, "the transport is closed"),
@@ -120,7 +135,19 @@ pub trait Transport {
     fn send(&mut self, to: Address, payload: &[u8]) -> Result<(), TransportError>;
 
     /// The next datagram that arrived, or `None` once there is none left
-    /// this tick.
+    /// this tick: the engine stops at it, and asks again after the next
+    /// [`update`](Self::update).
+    ///
+    /// The engine reads a bounded number of datagrams a tick, and counts
+    /// only those it is handed. A transport that drops some itself — one
+    /// that does not decrypt, one too long — must bound those too, or a
+    /// stranger's flood of junk holds one call, and the frame with it, for
+    /// as long as it lasts. Count what is dropped, and past a limit answer
+    /// `None`: what is left waits for the next tick. A limit for the whole
+    /// tick, cleared in [`update`](Self::update), is tighter than one for
+    /// each call. Around a thousand is enough for a socket whose buffer
+    /// holds fewer; a limit of a few dozen lets a small flood keep the
+    /// players' own datagrams waiting.
     fn recv(&mut self) -> Result<Option<Datagram>, TransportError>;
 
     /// Whether `to` is the kind of address this transport sends to — how a
@@ -146,6 +173,27 @@ pub trait Transport {
     /// Nothing to do on a datagram transport, which keeps the default.
     fn close(&mut self, peer: Address) {
         let _ = peer;
+    }
+
+    /// The longest payload [`send`](Self::send) takes, in bytes: the
+    /// connection fills no packet past it. [`MAX_DATAGRAM`] unless said.
+    ///
+    /// A transport that wraps another and adds to each datagram — a counter,
+    /// an authentication tag — says how much is left, so what goes out still
+    /// fits: `self.inner.max_payload().saturating_sub(OVERHEAD)`. One that
+    /// wraps another and adds nothing forwards it. (Unity's `NetworkDriver`
+    /// asks each `INetworkLayer` for its padding for the same reason.)
+    ///
+    /// Asked every flush; it need not agree with the other end's, which
+    /// reads a packet of any size up to [`MAX_DATAGRAM`]. An answer over
+    /// [`MAX_DATAGRAM`] counts as that. One under [`MIN_DATAGRAM`] cannot
+    /// carry a session: [`host`](crate::host) and [`join`](crate::join)
+    /// refuse it with
+    /// [`SessionError::PayloadTooSmall`](crate::SessionError::PayloadTooSmall),
+    /// and an [`Endpoint`](crate::Endpoint) made by hand logs an error and
+    /// fills its packets to [`MIN_DATAGRAM`] all the same.
+    fn max_payload(&self) -> usize {
+        MAX_DATAGRAM
     }
 }
 
@@ -180,6 +228,10 @@ impl<T: Transport + ?Sized> Transport for Box<T> {
 
     fn close(&mut self, peer: Address) {
         (**self).close(peer)
+    }
+
+    fn max_payload(&self) -> usize {
+        (**self).max_payload()
     }
 }
 
