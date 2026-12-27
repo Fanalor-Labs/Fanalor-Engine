@@ -5,7 +5,10 @@ use std::time::Duration;
 
 use super::{Endpoint, Role, DISCONNECT_REPEATS, MAX_DATAGRAMS_PER_RECEIVE};
 use crate::packet::Packet;
-use crate::{Address, DisconnectReason, Message, NetEvent, PeerId};
+use crate::{
+    Address, DisconnectReason, Message, NetEvent, PeerId, SessionError, TransportError,
+    MAX_DATAGRAM, MIN_DATAGRAM,
+};
 
 impl Endpoint {
     /// The top of a tick: what the transport has, read and handled — the
@@ -73,10 +76,11 @@ impl Endpoint {
                 self.transmit(server, &packet);
             }
         }
+        let limit = self.payload_limit();
         let config = &self.config;
         let mut out = Vec::new();
         for connection in self.connections.values_mut() {
-            for packet in connection.flush(now, config) {
+            for packet in connection.flush(now, config, limit) {
                 out.push((connection.address, packet));
             }
         }
@@ -93,12 +97,44 @@ impl Endpoint {
     }
 
     pub(super) fn transmit(&mut self, to: Address, packet: &[u8]) {
-        if let Err(e) = self.transport.send(to, packet) {
-            log::debug!("could not send to {to}: {e}");
+        match self.transport.send(to, packet) {
+            Ok(()) => {}
+            // Never the network's doing: the transport takes less than it
+            // says, and every packet as long is lost.
+            Err(e @ TransportError::TooLarge(_)) if !self.reported_too_large => {
+                self.reported_too_large = true;
+                log::warn!(
+                    "could not send to {to}: {e}; its `max_payload` says {}",
+                    self.transport.max_payload()
+                );
+            }
+            Err(e) => log::debug!("could not send to {to}: {e}"),
         }
     }
 
-    fn transport_failed(&mut self, error: crate::TransportError) {
+    /// The bytes a packet may be filled to now: what the transport says it
+    /// carries, brought into the range a session can use.
+    fn payload_limit(&mut self) -> usize {
+        let said = self.transport.max_payload();
+        if said < MIN_DATAGRAM && !std::mem::replace(&mut self.reported_too_small, true) {
+            log::error!(
+                "the transport carries {said} bytes a datagram, and a session needs \
+                 {MIN_DATAGRAM}: longer packets will be lost"
+            );
+        }
+        said.clamp(MIN_DATAGRAM, MAX_DATAGRAM)
+    }
+
+    /// Whether the transport carries enough for a session, for a caller
+    /// with someone to tell.
+    pub(crate) fn check_max_payload(&self) -> Result<(), SessionError> {
+        match self.transport.max_payload() {
+            said if said < MIN_DATAGRAM => Err(SessionError::PayloadTooSmall(said)),
+            _ => Ok(()),
+        }
+    }
+
+    fn transport_failed(&mut self, error: TransportError) {
         if !std::mem::replace(&mut self.reported, true) {
             log::warn!("the network transport failed: {error}");
         }

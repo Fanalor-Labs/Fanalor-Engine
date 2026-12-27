@@ -26,6 +26,9 @@ use crate::MAX_DATAGRAM;
 /// accepts: larger than any answer to them.
 pub(crate) const PADDED: usize = 64;
 
+/// A payload packet's header, before its frames.
+pub(crate) const PAYLOAD_HEADER: usize = 1 + 8 + 2 + 2 + 4;
+
 /// A frame's header, before its bytes.
 pub(crate) const FRAME_HEADER: usize = 1 + 2 + 2 + 2 + 2;
 
@@ -183,7 +186,7 @@ impl<'a> Packet<'a> {
                 acks,
                 frames,
             } => {
-                let mut p = PayloadWriter::new(session, sequence, acks);
+                let mut p = PayloadWriter::new(session, sequence, acks, MAX_DATAGRAM);
                 p.w.bytes(frames);
                 return p.finish();
             }
@@ -235,25 +238,29 @@ pub(crate) fn frames(bytes: &[u8]) -> impl Iterator<Item = Result<Frame<'_>, Mal
     })
 }
 
-/// A payload packet being filled with frames, up to [`MAX_DATAGRAM`].
+/// A payload packet being filled with frames, up to a limit of bytes.
 pub(crate) struct PayloadWriter {
     w: Writer,
+    limit: usize,
 }
 
 impl PayloadWriter {
-    pub(crate) fn new(session: u64, sequence: u16, acks: Acks) -> Self {
-        let mut w = Writer::with_capacity(MAX_DATAGRAM);
+    /// An empty one that will not pass `limit` bytes, headers included: what
+    /// the transport carries, at least a whole fragment's packet
+    /// ([`MIN_DATAGRAM`](crate::MIN_DATAGRAM)).
+    pub(crate) fn new(session: u64, sequence: u16, acks: Acks, limit: usize) -> Self {
+        let mut w = Writer::with_capacity(limit);
         w.u8(PAYLOAD);
         w.u64(session);
         w.u16(sequence);
         w.u16(acks.latest);
         w.u32(acks.bits);
-        Self { w }
+        Self { w, limit }
     }
 
     /// Whether a frame of `len` bytes still fits.
     pub(crate) fn fits(&self, len: usize) -> bool {
-        self.w.len() + FRAME_HEADER + len <= MAX_DATAGRAM
+        self.w.len() + FRAME_HEADER + len <= self.limit
     }
 
     /// Appends a frame; the caller asked [`fits`](Self::fits) first.
@@ -277,6 +284,7 @@ impl PayloadWriter {
 mod tests {
     use super::*;
     use crate::channel::FRAGMENT_SIZE;
+    use crate::MIN_DATAGRAM;
 
     #[test]
     fn every_handshake_packet_reads_back_as_written() {
@@ -341,7 +349,7 @@ mod tests {
 
     #[test]
     fn frames_round_trip_and_fill_a_datagram() {
-        let mut p = PayloadWriter::new(1, 2, Acks { latest: 3, bits: 4 });
+        let mut p = PayloadWriter::new(1, 2, Acks { latest: 3, bits: 4 }, MAX_DATAGRAM);
         let full = [9u8; FRAGMENT_SIZE];
         let big = Piece {
             message: 5,
@@ -382,6 +390,24 @@ mod tests {
                 }
             ]
         );
+    }
+
+    #[test]
+    fn the_smallest_limit_holds_exactly_one_whole_fragment() {
+        let mut p = PayloadWriter::new(1, 2, Acks::default(), MIN_DATAGRAM);
+        assert!(p.fits(FRAGMENT_SIZE));
+        assert!(!p.fits(FRAGMENT_SIZE + 1));
+        p.frame(
+            0,
+            &Piece {
+                message: 0,
+                index: 0,
+                count: 2,
+                bytes: &[7; FRAGMENT_SIZE],
+            },
+        );
+        assert!(!p.fits(0), "not even an empty frame beside it");
+        assert_eq!(p.finish().len(), MIN_DATAGRAM);
     }
 
     #[test]

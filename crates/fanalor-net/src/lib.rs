@@ -9,6 +9,7 @@
 //!   [`WebSocketClient`], the browser's `BrowserWebSocket`, the in-process
 //!   [`MemoryNetwork`], and two wrappers: [`Conditioned`] (simulated loss,
 //!   latency, jitter, duplication) and [`MultiTransport`] (several at once).
+//!   A game wraps its own around any of them with [`NetConfig::wrapper`].
 //!
 //! - [`Endpoint`]: a server or a client over a transport — a handshake with
 //!   a protocol version and the game's fingerprint, keep-alives, timeouts,
@@ -52,6 +53,7 @@ mod sequence;
 mod session;
 mod transport;
 mod wire;
+mod wrapper;
 
 #[cfg(not(target_arch = "wasm32"))]
 mod udp;
@@ -84,9 +86,10 @@ pub use memory::{MemoryNetwork, MemoryTransport};
 pub use message::{decode, encode, CodecError, Message};
 pub use multi::MultiTransport;
 pub use session::{
-    host, join, parse, HostOptions, SessionError, DEFAULT_UDP_PORT, DEFAULT_WEBSOCKET_PORT,
+    host, host_on, join, parse, HostOptions, SessionError, DEFAULT_UDP_PORT, DEFAULT_WEBSOCKET_PORT,
 };
-pub use transport::{Datagram, Transport, TransportError, MAX_DATAGRAM};
+pub use transport::{Datagram, Transport, TransportError, MAX_DATAGRAM, MIN_DATAGRAM};
+pub use wrapper::TransportWrapper;
 
 #[cfg(target_arch = "wasm32")]
 pub use browser::BrowserWebSocket;

@@ -3,7 +3,7 @@
 
 use std::time::Duration;
 
-use crate::transport::{Datagram, Transport, TransportError};
+use crate::transport::{Datagram, Transport, TransportError, MAX_DATAGRAM};
 use crate::Address;
 
 /// Every transport it holds, read in turn and sent through by address kind.
@@ -96,6 +96,16 @@ impl Transport for MultiTransport {
         if let Some(transport) = self.transports.iter_mut().find(|t| t.reaches(peer)) {
             transport.close(peer);
         }
+    }
+
+    /// The smallest of its transports': a packet is filled before it is
+    /// routed, and one that fits the smallest fits whichever carries it.
+    fn max_payload(&self) -> usize {
+        self.transports
+            .iter()
+            .map(|t| t.max_payload())
+            .min()
+            .unwrap_or(MAX_DATAGRAM)
     }
 }
 

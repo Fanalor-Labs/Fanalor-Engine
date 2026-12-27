@@ -181,9 +181,15 @@ impl Connection {
     }
 
     /// The packets to send this tick: every fragment due, as few packets as
-    /// hold them, at most `max_packets_per_flush`; or one empty packet if
-    /// an ack is owed or the line has been quiet for `keepalive`.
-    pub(crate) fn flush(&mut self, now: Duration, config: &NetConfig) -> Vec<Vec<u8>> {
+    /// hold them, at most `max_packets_per_flush`, none over `limit` bytes;
+    /// or one empty packet if an ack is owed or the line has been quiet for
+    /// `keepalive`.
+    pub(crate) fn flush(
+        &mut self,
+        now: Duration,
+        config: &NetConfig,
+        limit: usize,
+    ) -> Vec<Vec<u8>> {
         let resend_after = Duration::from_secs_f64(
             self.rtt.map_or(INITIAL_RTT.as_secs_f64(), |(rtt, _)| rtt) * RESEND_FACTOR,
         )
@@ -221,7 +227,7 @@ impl Connection {
                     let sequence = *next_sequence;
                     *next_sequence = next_sequence.wrapping_add(1);
                     open = Some((
-                        PayloadWriter::new(*session, sequence, acks),
+                        PayloadWriter::new(*session, sequence, acks, limit),
                         Vec::new(),
                         sequence,
                     ));
@@ -254,7 +260,7 @@ impl Connection {
             let sequence = self.next_sequence;
             self.next_sequence = self.next_sequence.wrapping_add(1);
             self.sent.record(sequence, now, Vec::new());
-            packets.push(PayloadWriter::new(self.session, sequence, acks).finish());
+            packets.push(PayloadWriter::new(self.session, sequence, acks, limit).finish());
         }
         if !packets.is_empty() {
             self.ack_owed = false;

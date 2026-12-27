@@ -62,12 +62,17 @@ pub struct Endpoint {
     /// Whether the transport's failure was logged, so a dead socket warns
     /// once rather than every tick.
     reported: bool,
+    /// Whether a packet the transport found too large was logged, and
+    /// whether a `max_payload` too small for a session was.
+    reported_too_large: bool,
+    reported_too_small: bool,
     /// A listen server: the hosting process plays as [`PeerId::SERVER`].
     host_plays: bool,
 }
 
 impl Endpoint {
-    /// A server accepting clients through `transport`.
+    /// A server accepting clients through `transport` — inside
+    /// [`NetConfig::wrapper`]'s, if there is one.
     pub fn server(transport: impl Transport + 'static, config: NetConfig) -> Self {
         Self::new(
             Box::new(transport),
@@ -76,7 +81,8 @@ impl Endpoint {
         )
     }
 
-    /// A client connecting to `server` through `transport`. The handshake
+    /// A client connecting to `server` through `transport` — inside
+    /// [`NetConfig::wrapper`]'s, if there is one. The handshake
     /// starts with the first [`flush`](Self::flush); a
     /// [`NetEvent::Connected`] says when it is done.
     pub fn client(transport: impl Transport + 'static, server: Address, config: NetConfig) -> Self {
@@ -89,6 +95,12 @@ impl Endpoint {
 
     fn new(transport: Box<dyn Transport>, config: NetConfig, role: Role) -> Self {
         let config = config.validated();
+        // The one place every session's transport passes, before anything
+        // is read from it or sent on it: none can be made around a wrapper.
+        let transport = match &config.wrapper {
+            Some(wrapper) => wrapper.wrap(transport),
+            None => transport,
+        };
         Self {
             transport,
             fingerprint: config.raw_fingerprint(),
@@ -101,6 +113,8 @@ impl Endpoint {
             pending: Vec::new(),
             now: Duration::ZERO,
             reported: false,
+            reported_too_large: false,
+            reported_too_small: false,
             host_plays: false,
         }
     }

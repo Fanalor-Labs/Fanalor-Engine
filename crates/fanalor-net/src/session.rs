@@ -5,7 +5,7 @@
 use std::fmt;
 use std::net::SocketAddr;
 
-use crate::{Address, Endpoint, NetConfig};
+use crate::{Address, Endpoint, NetConfig, Transport, MIN_DATAGRAM};
 
 /// The UDP port a host listens on unless told otherwise.
 pub const DEFAULT_UDP_PORT: u16 = 7777;
@@ -124,7 +124,11 @@ impl HostOptions {
 ///
 /// fn every(error: &E) -> u8 {
 ///     match error {
-///         E::Io(..) | E::NoTransport | E::BadAddress(..) | E::Unsupported => 0,
+///         E::Io(..)
+///         | E::NoTransport
+///         | E::BadAddress(..)
+///         | E::Unsupported
+///         | E::PayloadTooSmall(..) => 0,
 ///     }
 /// }
 /// ```
@@ -140,6 +144,10 @@ pub enum SessionError {
     BadAddress(String),
     /// Hosting from a browser, which cannot listen.
     Unsupported,
+    /// The transport carries this many bytes a datagram
+    /// ([`Transport::max_payload`]), fewer than the [`MIN_DATAGRAM`] a
+    /// session needs: a wrapper adds too much to each.
+    PayloadTooSmall(usize),
 }
 
 impl fmt::Display for SessionError {
@@ -153,6 +161,11 @@ impl fmt::Display for SessionError {
                  (udp://host:port or ws://host:port)"
             ),
             Self::Unsupported => write!(f, "a browser cannot host a session"),
+            Self::PayloadTooSmall(max) => write!(
+                f,
+                "the transport carries {max} bytes a datagram, and a session needs \
+                 {MIN_DATAGRAM}"
+            ),
         }
     }
 }
@@ -165,7 +178,9 @@ impl From<std::io::Error> for SessionError {
     }
 }
 
-/// Opens the sockets `options` name and hosts a session on them.
+/// Opens the sockets `options` name and hosts a session on them, inside
+/// [`NetConfig::wrapper`]'s transport if there is one: nothing is read from
+/// a socket, nor sent on it, before it is wrapped.
 #[cfg(not(target_arch = "wasm32"))]
 pub fn host(options: &HostOptions) -> Result<Endpoint, SessionError> {
     let mut transports = crate::MultiTransport::new();
@@ -182,9 +197,7 @@ pub fn host(options: &HostOptions) -> Result<Endpoint, SessionError> {
     if transports.is_empty() {
         return Err(SessionError::NoTransport);
     }
-    let mut endpoint = Endpoint::server(transports, options.config.clone());
-    endpoint.set_host_plays(options.listen);
-    Ok(endpoint)
+    host_on(transports, options)
 }
 
 /// A browser cannot listen: always [`SessionError::Unsupported`].
@@ -193,9 +206,30 @@ pub fn host(_options: &HostOptions) -> Result<Endpoint, SessionError> {
     Err(SessionError::Unsupported)
 }
 
+/// Hosts a session on `transport`, made by hand, with the rest of
+/// `options`: its configuration and whether the host plays. The ports and
+/// the interface are the transport's own business and are not read; what
+/// `discovery` asks for is opened by the caller, as after [`host`].
+pub fn host_on(
+    transport: impl Transport + 'static,
+    options: &HostOptions,
+) -> Result<Endpoint, SessionError> {
+    let mut endpoint = Endpoint::server(transport, options.config.clone());
+    endpoint.check_max_payload()?;
+    endpoint.set_host_plays(options.listen);
+    Ok(endpoint)
+}
+
 /// Joins the server at `server` — `udp://host:port` or `ws://host:port`
-/// natively, a `ws://` or `wss://` URL in a browser.
+/// natively, a `ws://` or `wss://` URL in a browser — inside
+/// [`NetConfig::wrapper`]'s transport if there is one.
 pub fn join(server: &str, config: NetConfig) -> Result<Endpoint, SessionError> {
+    let endpoint = dial(server, config)?;
+    endpoint.check_max_payload()?;
+    Ok(endpoint)
+}
+
+fn dial(server: &str, config: NetConfig) -> Result<Endpoint, SessionError> {
     #[cfg(target_arch = "wasm32")]
     {
         if !(server.starts_with("ws://") || server.starts_with("wss://")) {

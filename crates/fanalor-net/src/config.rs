@@ -4,6 +4,7 @@
 use std::time::Duration;
 
 use crate::channel::{fragments_for, reserve, ChannelKind, DEFAULT_CHANNELS, MAX_CHANNELS};
+use crate::{Transport, TransportWrapper};
 
 /// The version of this crate's wire protocol. A peer speaking another is
 /// refused at the handshake with
@@ -43,6 +44,7 @@ pub const MAX_MESSAGE_LIMIT: usize = 16 * 1024 * 1024;
 ///         timeout: s.timeout,
 ///         connect_timeout: s.connect_timeout,
 ///         max_packets_per_flush: s.max_packets_per_flush,
+///         wrapper: s.wrapper,
 ///     }
 /// }
 /// ```
@@ -88,6 +90,13 @@ pub struct NetConfig {
     /// Datagrams one flush may send to one peer — the bandwidth a tick may
     /// spend on it. What does not fit waits for the next.
     pub max_packets_per_flush: usize,
+    /// What every session made with this puts between itself and its
+    /// transport: a game's own encryption, a compressor, a counter. `None`,
+    /// the default, is nothing. Both ends must wrap alike: a client that
+    /// does not is not refused but never understood, and gives up at
+    /// [`connect_timeout`](Self::connect_timeout). It is no part of the
+    /// fingerprint, and LAN discovery, a socket of its own, is not wrapped.
+    pub wrapper: Option<TransportWrapper>,
 }
 
 impl Default for NetConfig {
@@ -104,6 +113,7 @@ impl Default for NetConfig {
             timeout: Duration::from_secs(10),
             connect_timeout: Duration::from_secs(5),
             max_packets_per_flush: 64,
+            wrapper: None,
         }
     }
 }
@@ -172,6 +182,17 @@ impl NetConfig {
     /// This, with [`max_packets_per_flush`](Self::max_packets_per_flush) set.
     pub fn with_max_packets_per_flush(mut self, max_packets_per_flush: usize) -> Self {
         self.max_packets_per_flush = max_packets_per_flush;
+        self
+    }
+
+    /// This, with [`wrapper`](Self::wrapper) set to one running `wrap` on
+    /// the transport of each session it makes, whichever way that is made:
+    /// `host`, `join`, a dedicated server, a lobby screen.
+    pub fn with_wrapper(
+        mut self,
+        wrap: impl Fn(Box<dyn Transport>) -> Box<dyn Transport> + Send + Sync + 'static,
+    ) -> Self {
+        self.wrapper = Some(TransportWrapper::new(wrap));
         self
     }
 }
