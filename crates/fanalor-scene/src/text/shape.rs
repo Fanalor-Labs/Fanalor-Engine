@@ -103,7 +103,8 @@ pub fn bounds_at(text: &Text, fonts: &Fonts, px: u32, width: Option<f32>) -> Opt
     Some(bounds_of(text, &layout, px))
 }
 
-fn bounds_of(text: &Text, layout: &TextLayout, px: u32) -> Bounds {
+/// The box of `layout`, `text`'s at `px`: what [`bounds_at`] answers.
+pub(super) fn bounds_of(text: &Text, layout: &TextLayout, px: u32) -> Bounds {
     let s = scale(text, px);
     let (mut left, mut right) = (f32::INFINITY, f32::NEG_INFINITY);
     for &width in &layout.line_widths {

@@ -460,6 +460,7 @@ its line here, in order.
 - [A material moves its vertices by an offset in the world, in every pass, within a margin it names](decisions/d164-a-material-moves-its-vertices-by-an-offset-in.md)
 - [A 3D query looks only at the colliders near it, and at what was written since the last one](decisions/d165-a-query-looks-only-at-the-colliders-near-it.md)
 - [A game puts its transport around the engine's sockets, and says how much it carries](decisions/d167-a-game-puts-its-transport-around-the-engine-s.md)
+- [A game measures a text with the layout that draws it](decisions/d168-a-game-measures-a-text-with-the-layout-that-draws-it.md)
 
 ### API notes
 

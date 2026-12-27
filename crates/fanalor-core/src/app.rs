@@ -21,6 +21,7 @@ mod hud_screen;
 mod ik3d;
 mod input_map;
 mod loading;
+mod measure_text;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod net_counters;
@@ -148,6 +149,9 @@ pub struct App {
     /// Faces and their glyph atlases. `None` until `resumed`, for the root,
     /// like `clips`.
     fonts: Option<Fonts>,
+    /// The shapes of the images a measured text's icons name, for the ones
+    /// no device holds.
+    icon_shapes: fanalor_scene::text::icons::IconShapes,
     /// Decoded sounds. `None` until `resumed`, like the stores above — not
     /// because a clip needs a device, but because it needs the asset root,
     /// and that is resolved when the window is.
