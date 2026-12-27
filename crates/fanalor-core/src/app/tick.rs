@@ -148,6 +148,10 @@ pub struct Tick<'a> {
     /// The window: fullscreen, its size, vsync and the monitors' modes,
     /// read as the loop last saw them and changed from the next frame on.
     pub window: &'a mut crate::window::GameWindow,
+    /// The clipboard: copy an invitation, or paste one from a button. A
+    /// `UiTextField` copies, cuts and pastes on it by the system's keys on
+    /// its own.
+    pub clipboard: &'a mut crate::Clipboard,
     /// Reached through [`Tick::quit`]: asked, never taken back.
     pub(super) quit: &'a mut super::quit::QuitRequest,
     /// The actions as the game ships them, which a save keeps the
@@ -264,6 +268,7 @@ impl App {
                 ui: &mut self.ui_controls,
                 net: &mut self.net,
                 window: &mut self.game_window,
+                clipboard: &mut self.clipboard,
                 quit: &mut self.quit,
                 delta,
                 gravity: self.gravity,

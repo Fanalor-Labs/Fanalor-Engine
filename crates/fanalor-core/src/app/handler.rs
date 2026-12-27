@@ -31,6 +31,7 @@ impl ApplicationHandler for App {
         // Held from here, so a second `resumed` while the renderer is still
         // on its way (the web) does not build a second one.
         self.window = Some(window.clone());
+        self.clipboard = crate::clipboard::Clipboard::of_window(&window);
         platform::start_renderer(self, window);
     }
 
@@ -49,6 +50,11 @@ impl ApplicationHandler for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        // What the page's player pasted, before what was typed after it.
+        #[cfg(target_arch = "wasm32")]
+        for text in self.clipboard.take_pasted() {
+            self.input.typing_mut().on_paste(&text);
+        }
         // egui gets first refusal. A keystroke aimed at a text field must not
         // also fly the camera, and a click on a panel must not select in the
         // scene behind it.
@@ -130,6 +136,12 @@ impl ApplicationHandler for App {
             }
             _ => {}
         }
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        // While the display it speaks to is surely connected: the loop lets
+        // go of that before the app is dropped (`clipboard/linux.rs`).
+        self.clipboard = crate::clipboard::Clipboard::default();
     }
 
     fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {

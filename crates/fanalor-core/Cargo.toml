@@ -50,6 +50,13 @@ wasm-bindgen-futures.workspace = true
 js-sys.workspace = true
 web-sys = { workspace = true, features = [
     "console",
+    # A paste's event and its text, and a copy (`clipboard/page.rs`).
+    "Clipboard",
+    "ClipboardEvent",
+    "DataTransfer",
+    "EventTarget",
+    "KeyboardEvent",
+    "Navigator",
     "Window",
     "Storage",
     "Document",
@@ -67,4 +74,10 @@ env_logger.workspace = true
 libloading.workspace = true
 notify-debouncer-full.workspace = true
 egui-winit = { workspace = true, features = ["clipboard", "links", "wayland", "x11"] }
+# `tick.clipboard`: the desktop's clipboard.
+arboard.workspace = true
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# Wayland's, which `arboard` does not reach.
+smithay-clipboard.workspace = true
 

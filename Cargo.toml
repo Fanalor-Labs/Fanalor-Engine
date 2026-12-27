@@ -123,6 +123,11 @@ egui = "0.35.0"
 # Without its defaults so the web build leaves out the native clipboard;
 # `fanalor-core` turns them back on for native targets.
 egui-winit = { version = "0.35.0", default-features = false }
+# The system's clipboard for a game (`tick.clipboard`), and Wayland's, which
+# `arboard` does not reach. Both already in the tree through `egui-winit`,
+# at its versions; only `fanalor-core` names them, native builds only.
+arboard = { version = "3.6.1", default-features = false }
+smithay-clipboard = "0.7.3"
 epaint = { version = "0.35.0", default-features = false, features = ["bytemuck"] }
 pollster = "1.0.1"
 # Fanalor Hub's native folder picker (Browse…). Without its defaults, which

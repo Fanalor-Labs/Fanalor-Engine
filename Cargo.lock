@@ -1158,6 +1158,7 @@ dependencies = [
 name = "fanalor-core"
 version = "0.6.2"
 dependencies = [
+ "arboard",
  "egui",
  "egui-winit",
  "env_logger",
@@ -1182,6 +1183,7 @@ dependencies = [
  "notify-debouncer-full",
  "ron",
  "serde",
+ "smithay-clipboard",
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",

@@ -332,6 +332,9 @@ pub struct App {
     window_requests: window_requests::WindowRequests,
     /// Whether the game asked to quit (`tick.quit()`); see `app/quit.rs`.
     quit: quit::QuitRequest,
+    /// What a tick and the text fields copy to: in memory until there is a
+    /// window, whose system's it then is; see `clipboard.rs`.
+    clipboard: crate::clipboard::Clipboard,
     /// The window as the game's ticks see it, and what they asked of it.
     game_window: crate::window::GameWindow,
     /// The editor's game view: the playing game's screen, where the mouse's

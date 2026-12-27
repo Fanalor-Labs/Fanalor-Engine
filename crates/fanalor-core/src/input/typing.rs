@@ -1,9 +1,15 @@
 //! What was typed this frame: text, editing keys and the IME's composition
-//! — what a focused text field reads.
+//! — what a focused text field reads — and the clipboard's keys.
 
-use fanalor_scene::ui::text_field::{Edit, EditKey, Preedit};
-use fanalor_scene::ui::TextInput;
+mod shortcut;
+
+use fanalor_scene::ui::text_field::{ClipboardKey, Edit, EditKey, Preedit};
+use fanalor_scene::ui::{ClipboardKeys, TextInput};
 use winit::keyboard::KeyCode;
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) use shortcut::is_letter;
+use shortcut::Held;
 
 /// The frame's typing, and the modifiers it was typed with.
 ///
@@ -12,9 +18,16 @@ use winit::keyboard::KeyCode;
 /// held types nothing — it is a shortcut — and neither does one whose text
 /// is a control character, which the editing keys cover. Editing keys count
 /// their repeats: Backspace held keeps deleting.
+///
+/// The clipboard's keys — copy, cut and paste, by the keys the platform
+/// has them on — are kept beside the text, each where it fell in it
+/// ([`clipboard`](Self::clipboard)): a focused text field acts on them. The
+/// presses themselves still reach the game's own reads and actions, as a
+/// typed letter's do.
 #[derive(Debug, Clone, Default)]
 pub struct Typing {
     input: TextInput,
+    clipboard: ClipboardKeys,
     shift: bool,
     ctrl: bool,
     alt: bool,
@@ -33,6 +46,19 @@ impl Typing {
         if !pressed {
             return;
         }
+        let held = Held {
+            shift: self.shift,
+            ctrl: self.ctrl,
+            alt: self.alt,
+            logo: self.logo,
+        };
+        if let Some(key) = shortcut::clipboard_key(held, code, text) {
+            // A browser's paste comes with its text, as an event of its own.
+            if key != ClipboardKey::Paste || !cfg!(target_arch = "wasm32") {
+                self.clipboard.press(key, &self.input);
+            }
+            return;
+        }
         let shortcut = self.ctrl || self.logo;
         let edit = match code {
             KeyCode::ArrowLeft => Some(Edit::Left),
@@ -42,7 +68,9 @@ impl Typing {
             KeyCode::Backspace => Some(Edit::Backspace),
             KeyCode::Delete => Some(Edit::Delete),
             KeyCode::Enter | KeyCode::NumpadEnter => Some(Edit::Submit),
-            KeyCode::KeyA if shortcut => Some(Edit::SelectAll),
+            code if shortcut && shortcut::is_letter('a', text, code == KeyCode::KeyA) => {
+                Some(Edit::SelectAll)
+            }
             _ => None,
         };
         if let Some(edit) = edit {
@@ -59,6 +87,14 @@ impl Typing {
                 self.input.typed.push_str(text);
             }
         }
+    }
+
+    /// `text` was pasted by something that brings it along, as a browser
+    /// does: typed over the focused field's selection, as a paste by the
+    /// keys is.
+    pub fn on_paste(&mut self, text: &str) {
+        self.clipboard
+            .press(ClipboardKey::Pasted(text.to_owned()), &self.input);
     }
 
     /// The IME's composition changed; an empty text clears it.
@@ -85,6 +121,11 @@ impl Typing {
         &self.input
     }
 
+    /// This frame's clipboard keys, for the controls.
+    pub fn clipboard(&self) -> &ClipboardKeys {
+        &self.clipboard
+    }
+
     /// Whether shift is held.
     pub fn shift(&self) -> bool {
         self.shift
@@ -93,6 +134,7 @@ impl Typing {
     /// Clears the frame's typing; the modifiers stay held.
     pub fn end_frame(&mut self) {
         self.input = TextInput::default();
+        self.clipboard = ClipboardKeys::default();
     }
 }
 
@@ -144,6 +186,27 @@ mod tests {
                 },
             ]
         );
+    }
+
+    #[test]
+    fn a_paste_is_kept_beside_the_text_and_ends_with_the_frame() {
+        let mut typing = Typing::default();
+        typing.on_paste("invite");
+        assert!(!typing.clipboard().is_empty());
+        assert!(typing.text().is_empty(), "nothing typed");
+        typing.end_frame();
+        assert!(typing.clipboard().is_empty());
+    }
+
+    #[test]
+    fn select_all_is_the_letter_the_layout_has() {
+        let mut typing = Typing::default();
+        typing.on_modifiers(false, true, false, false);
+        // AZERTY: A is typed where a QWERTY has Q, and Q where it has A.
+        typing.on_key(KeyCode::KeyQ, true, Some("a"));
+        typing.on_key(KeyCode::KeyA, true, Some("q"));
+        assert_eq!(typing.text().keys.len(), 1);
+        assert_eq!(typing.text().keys[0].edit, Edit::SelectAll);
     }
 
     #[test]
