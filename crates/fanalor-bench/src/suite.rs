@@ -12,6 +12,7 @@ use crate::report::{BenchResult, Report};
 use crate::stats::Stats;
 
 mod batch;
+mod character3d;
 mod courtyard;
 mod draw3d;
 mod frame;
@@ -109,6 +110,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(skinning3d::benches());
     benches.extend(physics::benches());
     benches.extend(physics3d::benches());
+    benches.extend(character3d::benches());
     benches.extend(pick3d::benches());
     benches.extend(mesh_ray::benches());
     benches.extend(ui::benches());
