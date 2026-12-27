@@ -40,11 +40,32 @@ pub fn decode_image(bytes: &[u8]) -> Result<DecodedImage, TextureError> {
 /// `max_texture_dimension_2d`, for bytes that are untrusted — before any
 /// pixel is allocated.
 pub fn decode_image_within(bytes: &[u8], max_side: u32) -> Result<DecodedImage, TextureError> {
-    let format = match image::guess_format(bytes) {
+    decode_as(bytes, format_of(bytes), max_side)
+}
+
+/// The width and height, in pixels, of the image [`decode_image`] would
+/// make of `bytes`, read from its header alone: what lays out around a
+/// picture that is not decoded, or has no device to go to. Refuses the
+/// sizes [`decode_image`] refuses; a file whose header reads and whose
+/// pixels do not still has a size here.
+pub fn image_size(bytes: &[u8]) -> Result<(u32, u32), TextureError> {
+    let (width, height) = reader(bytes, format_of(bytes))
+        .into_dimensions()
+        .map_err(TextureError::Decode)?;
+    check_size(width, height, MAX_DECODE_SIDE)?;
+    Ok((width, height))
+}
+
+/// The format `bytes` start as; what is no JPEG is read as a PNG.
+fn format_of(bytes: &[u8]) -> image::ImageFormat {
+    match image::guess_format(bytes) {
         Ok(image::ImageFormat::Jpeg) => image::ImageFormat::Jpeg,
         _ => image::ImageFormat::Png,
-    };
-    decode_as(bytes, format, max_side)
+    }
+}
+
+fn reader(bytes: &[u8], format: image::ImageFormat) -> image::ImageReader<std::io::Cursor<&[u8]>> {
+    image::ImageReader::with_format(std::io::Cursor::new(bytes), format)
 }
 
 /// Bytes per pixel of the widest layout a PNG or JPEG decodes to (16-bit
@@ -60,14 +81,15 @@ fn decode_as(
     format: image::ImageFormat,
     max_side: u32,
 ) -> Result<DecodedImage, TextureError> {
-    let reader = || image::ImageReader::with_format(std::io::Cursor::new(bytes), format);
-    let (width, height) = reader().into_dimensions().map_err(TextureError::Decode)?;
+    let (width, height) = reader(bytes, format)
+        .into_dimensions()
+        .map_err(TextureError::Decode)?;
     check_size(width, height, max_side)?;
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(max_side);
     limits.max_image_height = Some(max_side);
     limits.max_alloc = Some(u64::from(width) * u64::from(height) * WIDEST_PIXEL);
-    let mut decoding = reader();
+    let mut decoding = reader(bytes, format);
     decoding.limits(limits);
     let image = decoding.decode().map_err(TextureError::Decode)?;
     let rgba = image.into_rgba8();
@@ -122,6 +144,11 @@ mod tests {
             &[200, 100, 50, 255]
         );
         assert!(decode_image(b"neither").is_err());
+
+        assert_eq!(image_size(&jpeg).expect("a JPEG"), (4, 4));
+        assert_eq!(image_size(&png).expect("a PNG"), (4, 4));
+        assert!(image_size(b"neither").is_err());
+        assert!(image_size(&png_declaring(0, 4)).is_err(), "refused as is");
     }
 
     /// A PNG's header names its size: a small file declaring a huge one is

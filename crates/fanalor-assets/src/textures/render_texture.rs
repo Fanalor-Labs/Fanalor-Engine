@@ -1,5 +1,7 @@
 //! Render textures: a texture a camera draws into and a sprite shows.
 
+use std::path::Path;
+
 use fanalor_render::wgpu::{Device, Queue};
 use fanalor_render::{Filter, RenderTarget, Texture};
 
@@ -48,6 +50,23 @@ pub struct RenderTexture {
 /// The largest side accepted: a typo of a zero too many must not ask the
 /// device for gigabytes.
 const MAX_SIDE: u32 = 4096;
+
+/// What the render texture at `path` under `root` says, its sides within
+/// what the engine makes.
+pub(super) fn read_file(root: &Path, path: &AssetPath) -> Result<RenderTextureFile, AssetError> {
+    let full = root.join(path.as_str());
+    let text = crate::fs::read_to_string(&full).map_err(|source| AssetError::Read {
+        path: full.clone(),
+        source,
+    })?;
+    let mut file: RenderTextureFile = ron::from_str(&text).map_err(|source| AssetError::Parse {
+        path: full,
+        source: Box::new(source),
+    })?;
+    file.width = file.width.clamp(1, MAX_SIDE);
+    file.height = file.height.clamp(1, MAX_SIDE);
+    Ok(file)
+}
 
 impl Textures {
     /// Loads the render texture at `path`: its targets made at the size the
@@ -98,19 +117,8 @@ impl Textures {
         device: &Device,
         path: &AssetPath,
     ) -> Result<(RenderTexture, Texture), AssetError> {
-        let full = self.root.join(path.as_str());
-        let text = crate::fs::read_to_string(&full).map_err(|source| AssetError::Read {
-            path: full.clone(),
-            source,
-        })?;
-        let file: RenderTextureFile = ron::from_str(&text).map_err(|source| AssetError::Parse {
-            path: full.clone(),
-            source: Box::new(source),
-        })?;
-        let (width, height) = (
-            file.width.clamp(1, MAX_SIDE),
-            file.height.clamp(1, MAX_SIDE),
-        );
+        let file = read_file(&self.root, path)?;
+        let (width, height) = (file.width, file.height);
         let filter = if file.nearest {
             Filter::Nearest
         } else {
