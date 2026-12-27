@@ -43,7 +43,7 @@ every change is additive.
   line up to 1/64 pixel past the width (`breaks::SLACK`), for the draw and
   the measure alike. Bevy and Godot round the measured size up to a whole
   pixel instead, which gives no room at all when the width is whole
-  already. No existing text moves: a line would have to have missed its
+  already. An existing text breaks elsewhere only where a line missed its
   width by less than that.
 - **Scale.** A plain text's advances and line metrics are linear in the
   raster size, so its size in points is the same at every scale and may be

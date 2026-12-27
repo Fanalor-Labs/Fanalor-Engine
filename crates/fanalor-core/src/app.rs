@@ -21,8 +21,8 @@ mod hud_screen;
 mod ik3d;
 mod input_map;
 mod loading;
-#[cfg(not(target_arch = "wasm32"))]
 mod measure_text;
+#[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod net_counters;
 mod open;
