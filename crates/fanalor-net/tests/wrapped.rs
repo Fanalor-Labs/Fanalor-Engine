@@ -3,6 +3,7 @@
 //! message arrives, no packet is too large, and a relay between the two ends
 //! sees nothing that is not sealed. Then the limit itself: ends that
 //! disagree, and answers that make no sense.
+#![cfg(not(target_arch = "wasm32"))]
 
 use std::time::{Duration, Instant};
 
