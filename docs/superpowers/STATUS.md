@@ -27,10 +27,10 @@ for CI only:
 - **#275** (`feature/clipboard`, issue #270): copy, cut and paste in
   `UiTextField`, `tick.clipboard`, and `UiSecretCopy` for a field that
   shows a key (decision d166).
-- **`perf/query3d-broad-phase`** (issue #271): a 3D character's move and
-  the 3D queries look only at the colliders near them, found in a tree
-  of bounds kept in step by a log of writes in `fanalor-ecs` (decision
-  d165); a move among 800 far boxes 49 → 1.7 µs.
+- **#276** (`perf/query3d-broad-phase`, issue #271): a 3D character's
+  move and the 3D queries look only at the colliders near them, found in
+  a tree of bounds kept in step by a log of writes in `fanalor-ecs`
+  (decision d165); a move among 800 far boxes 49 → 1.7 µs.
 - CI: **#273** (`fix/clippy-new-stable`): two lints of Rust 1.101, which
   CI's `stable` had moved to.
 
@@ -211,12 +211,13 @@ and `UiSettings` is folded into `Settings` (173a).
   when the PPA goes and the version check stays. The web test
   `pointerlock.mjs` failed once on WebGPU beside a second Chromium and
   passed alone three times (decision 186): load-dependent. The sandbox's
-  wasm was 14 224 bytes under its budget at 0.6.2 (`docs/WEB.md`); with
-  the clipboard, d166 measured 8 021 to spare on Rust 1.97 and 59 854 on
-  1.101, CI's: the room is the compiler's, and the next growth may need
-  the budget raised on purpose. CI's Rust floats on `stable`: 1.101
-  arrived in the middle of 0.6.3 and its clippy broke `main` (#273);
-  pinning it is undecided (below).
+  wasm is 29 105 bytes under its budget at 0.6.3, built with Rust 1.101
+  as CI builds it (`docs/WEB.md`). The compiler is most of that room: a
+  local build with an older Rust can read over the budget (1.97 makes
+  some 6 882 650 bytes of 6 863 507), so measure with CI's. The next
+  growth may need the budget raised on purpose. CI's Rust floats on
+  `stable`: 1.101 arrived in the middle of 0.6.3 and its clippy broke
+  `main` (#273); pinning it is undecided (below).
 - **The API** (173b): older event records (`CollisionEvent2D`/`3D`,
   `JointBroken2D`/`3D`, …) stay exhaustive; structs games do not build
   (`Settings`, `RenderSettings`, `SolverParams`, `Limits`, …) have no
@@ -317,9 +318,10 @@ and `UiSettings` is folded into `Settings` (173a).
 - **3D queries** (decision d165): what was written since the last query
   is measured again by the next, so a `query_mut` over `Transform3D`,
   `Collider3D` or `Parent`, a move of what every collider hangs under,
-  or one `PhysicsWorld3D` asked about two worlds in turn can cost what
-  every query did before 0.6.3, and twice it at worst (each collider and
-  their root moved a metre).
+  or one `PhysicsWorld3D` asked about two worlds in turn costs about
+  what every query did before 0.6.3, and up to three times it where the
+  colliders jumped past their own size, as under a teleported root. The
+  guide's physics page says how to keep it to once a tick.
 - **2D queries** (decision d165): they have the cost far colliders gave
   3D — 800 far boxes make a 2D move 41 µs against 0.4 alone. They take
   `&World` and nothing else, so a tree has nowhere to be kept without
