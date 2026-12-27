@@ -38,7 +38,19 @@ is part of the answer.
   each says so: its `Collider3D`; its `Transform3D` and every one above it
   (a map from each ancestor to the colliders under it finds them); its
   `Parent` and every one above it; and its geometry in the cache, which
-  only a step builds. Nothing written, nothing to do.
+  only a step builds. Nothing written, nothing to do; written a thousand
+  times, looked at once.
+- **Much moved at once is refitted, not put back.** Past an eighth of the
+  tree (and 32 boxes), the leaves that still touch where they were are
+  moved in place, the branches fitted to them in one pass, and a part of
+  the tree improved: Rapier's update of its own broad phase, a tenth of
+  taking each leaf out and putting it back. A box that jumped clear of its
+  old place is still put back, since its branch would reach across the
+  level. Which way is taken changes what a query costs, never what it
+  answers.
+- **A pass over every collider or link, or another world, measures all of
+  them again** against the tree there is: what did not move keeps its
+  leaf.
 - **`fanalor-ecs` keeps a log of writes, for who asks**
   (`changes.rs`). `SparseSet::changes(&mut ChangeCursor)` answers the
   entities whose component was inserted, removed or *lent mutably* since
@@ -116,31 +128,55 @@ the boxes 20 m away and more):
   with 800 still colliders, 1 % up with 3200 and 1.5 % down with 60 loose
   crates among 800; quickest steps of 123 µs before and 133 now, 1.00 ms
   and 1.00, 168 and 149.
-- **Where it loses.** When every collider moves between two queries, that
-  second query measures them all again: 800 moved a millimetre, 51 µs
-  against 47 for the old walk; moved a metre, 233 against 47, each leaf
-  taken out and put back. Once a step, not once a query. After a
-  `query_mut` over every transform with nothing moved, 8 against 47.
+- **Where it loses.** What was written since the last query is measured
+  again by the next one, so a pass over everything between two queries
+  costs about what the old walk did, and that before *every* move if a
+  game makes one before every move. One query among 800 colliders after
+  each change, in µs, with no parent and with all of them under one root:
+
+  | Between two queries | no parent, 0.6.2 | now | one root, 0.6.2 | now |
+  | --- | --- | --- | --- | --- |
+  | nothing | 45 | 0.1 | 144 | 0.1 |
+  | the root moved a millimetre | – | – | 144 | 149 |
+  | the root moved a metre | – | – | 144 | 166 |
+  | the root written 700 times | – | – | 145 | 151 |
+  | a quarter of them moved a metre | 45 | 24 | 144 | 49 |
+  | each moved a metre | 45 | 67 | 144 | 168 |
+  | `query_mut::<Transform3D>`, nothing moved | 45 | 6 | 144 | 148 |
+  | the same, each and the root moved a metre | 45 | 70 | 143 | 317 |
+  | `query_mut::<Collider3D>` | 45 | 50 | 143 | 148 |
+  | `query_mut::<Parent>` | 45 | 50 | 143 | 148 |
+  | another world asked about | 45 | 50 | – | – |
+
+  The dear one is each collider going two metres in a tick, past its own
+  size: every one jumps, and is taken out and put back.
+- **One `PhysicsWorld3D` asked about two worlds in turn** measures every
+  collider again at each switch, the last row: a world of its own for each
+  keeps both.
 - **A write** of a component a query follows costs some 4 ns more (800
   `get_mut` 2.9 µs before, 5.9 now), of any other a call that finds no
   log: the keyframe benchmarks, which write little else than transforms,
   run 0.6 % more instructions and take the same time.
-- **The web player's wasm** is no larger: 6 849 283 bytes gzipped before,
-  6 848 359 now, of 6 863 507. Written plainly it was 16 kB more: what
-  pays is one table by entity index instead of three hash maps, and the
-  log's code kept out of line, since every component type has its own copy
-  of `insert`, `get_mut` and `remove`.
+- **The web player's wasm** grows by 4 kB: 6 853 056 bytes gzipped before,
+  6 857 091 now, of 6 863 507. Written plainly it was 16 kB: what pays is
+  one table by entity index instead of three hash maps, and the log's code
+  kept out of line, since every component type has its own copy of
+  `insert`, `get_mut` and `remove`. The refit is some 5 kB of it.
 
 `fanalor-bench` keeps `character3d/move/800-far` and
-`character3d/crowd/100-moves-800-far` (75 µs before, 2.6 now, and 5.3 ms
-before, 0.27 now, in the bench profile), each failing 15 % past its base,
+`character3d/crowd/100-moves-800-far` (47 µs before, 2.0 now, and 5.3 ms
+before, 0.20 now, in the bench profile), each failing 15 % past its base,
 the threshold `fanalor-bench noise` suggests.
 
 ## Pinned by
 
 `query3d/candidates/tests.rs` plays random games — everything a game can do
-to a collider between a step and a query, and every kind of query, moves,
-pushes and rewinds included — twice each, on the tree and on the old walk
+to a collider between a step and a query, a mesh reloaded, a world cleared
+and two worlds and two physics swapped among it, and every kind of query,
+moves, pushes and rewinds included — twice each, on the tree and on the old walk
 kept word for word in the test, and compares every answer as printed, to
 the bit. `tests/query_now.rs` has each way a collider's place can change on
-its own. Each source of a write was cut in turn, and seen to fail a test.
+its own, and the unit tests of `colliders/nearby.rs` count the work a write
+makes, not its time. Each way a query learns of a change was cut in turn —
+the writes of each component, a pass over them, the geometry a step
+builds, what hangs under what, the refit — and seen to fail a test.

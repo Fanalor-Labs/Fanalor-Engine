@@ -9,9 +9,11 @@
   in the same order, and still of the colliders where they are at that
   moment: one spawned, moved, hung elsewhere, resized or despawned since
   the last step is seen as before. Putting far things on layers of their
-  own to keep moves cheap is no longer needed. A pass over
-  `world.query_mut::<Transform3D>()` makes the next query look at every
-  collider again: `get_mut` the ones that move (#271, decision d165).
+  own to keep moves cheap is no longer needed. A walk of
+  `world.query_mut` over `Transform3D`, `Collider3D` or `Parent`, or a
+  move of what every collider hangs under, makes the next query look at
+  them all again, for about what every query cost before: `get_mut` the
+  ones that change, and do the rest once a tick (#271, decision d165).
 
 ### Added
 - `SparseSet::changes` with a `ChangeCursor`: which entities' components

@@ -393,9 +393,17 @@ A 3D query, and a character's move, costs what is near it, however much
 the level holds: there is no need to put far things on layers of their
 own to keep them out of it. It answers for the colliders where they are
 at that moment, so it looks again at each one written since the last
-query. Change the transforms you mean to change (`world.get_mut`):
-`world.query_mut::<Transform3D>()` counts as a write of every one, and
-between two queries makes the second look at them all.
+query, and at everything under an entity that was. Two habits keep that
+small:
+
+- Change the ones you mean to change, with `world.get_mut`. A walk of
+  `world.query_mut` over `Transform3D`, `Collider3D` or `Parent` counts as
+  a write of every one, changed or not, and the next query looks at them
+  all.
+- Do such a walk, or move the root a whole level hangs under, once a tick
+  and before the characters move, not before each of them. It costs the
+  next query alone: with 800 colliders under one root, some 150 µs where
+  the ones after it cost under 1.
 
 ### Fast bodies
 
