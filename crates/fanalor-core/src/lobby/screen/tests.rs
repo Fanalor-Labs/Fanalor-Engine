@@ -5,10 +5,11 @@
 use std::cell::RefCell;
 use std::net::{IpAddr, Ipv4Addr};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use fanalor_ecs::{Entity, World};
-use fanalor_net::{Advertise, HostOptions, LobbyConfig, SearchOptions};
+use fanalor_net::{Advertise, HostOptions, LobbyConfig, SearchOptions, SessionRole};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Name, Text, UiButton, UiTextField};
 
@@ -194,7 +195,18 @@ fn hosting_alone_shows_the_room_and_the_host_starts_once_ready() {
 
 #[test]
 fn a_host_found_on_the_lan_is_joined_from_its_row() {
-    let mut host = harness(config("Ada", 2));
+    // The screen hosts and joins with one configuration, so one wrapper:
+    // each end's is told which it is.
+    let roles: Arc<Mutex<Vec<SessionRole>>> = Arc::default();
+    let wrapped = |mut config: LobbyScreenConfig| {
+        let roles = roles.clone();
+        config.host.config = config.host.config.with_wrapper(move |inner, context| {
+            roles.lock().expect("whole").push(context.role);
+            inner
+        });
+        config
+    };
+    let mut host = harness(wrapped(config("Ada", 2)));
     press(&mut host, "Host");
     host.session.step(2, FRAME);
     let probe_at = host
@@ -203,7 +215,7 @@ fn a_host_found_on_the_lan_is_joined_from_its_row() {
         .discovery_addr()
         .expect("answering probes");
 
-    let mut guest_config = config("Bob", 2);
+    let mut guest_config = wrapped(config("Bob", 2));
     guest_config.search = SearchOptions::default()
         .with_broadcast(false)
         .with_targets(vec![probe_at])
@@ -245,6 +257,12 @@ fn a_host_found_on_the_lan_is_joined_from_its_row() {
         status(&guest)
     );
     assert!(disabled(guest.session.world(), "Start"), "not the host");
+    let endpoint = host.session.net().endpoint().expect("hosting");
+    let server = endpoint.local_addr().expect("a UDP address");
+    assert_eq!(
+        *roles.lock().expect("whole"),
+        [SessionRole::Server, SessionRole::Client { server }]
+    );
 }
 
 #[test]

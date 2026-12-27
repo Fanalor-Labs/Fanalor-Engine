@@ -7,10 +7,14 @@ use std::rc::Rc;
 use std::time::Duration;
 
 use fanalor_core::net::{
-    ChannelId, Conditioned, DisconnectReason, LinkConditions, MemoryNetwork, NetConfig, NetEvent,
-    PeerId,
+    self, ChannelId, Conditioned, DisconnectReason, LinkConditions, MemoryNetwork, NetConfig,
+    NetEvent, PeerId,
 };
 use fanalor_core::{App, Headless, Net};
+
+#[cfg(not(target_arch = "wasm32"))]
+#[path = "../../fanalor-net/tests/support/sealing.rs"]
+mod sealing;
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -205,6 +209,82 @@ fn a_listen_server_s_own_player_joins_like_any_other() {
             reason: DisconnectReason::Shutdown
         }]
     );
+}
+
+/// A listen server and the client that joins it, made with one configuration
+/// whose wrapper is told which end each is: they talk through it, and the
+/// host's own player joins as it does without one.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_listen_server_and_its_client_wrap_their_own_ends() {
+    use fanalor_core::net::{Address, HostOptions, SessionRole};
+
+    let log = sealing::Log::default();
+    let config = NetConfig::default().with_wrapper(log.wrapper());
+    let mut host = Headless::new(App::default());
+    let options = HostOptions::default()
+        .with_bind([127, 0, 0, 1].into())
+        .with_udp_port(Some(0))
+        .with_websocket_port(None)
+        .with_listen(true)
+        .with_config(config.clone());
+    host.net_mut().host(&options).expect("the port opens");
+    let Some(Address::Udp(udp)) = host.net().endpoint().and_then(|e| e.local_addr()) else {
+        panic!("a UDP address, through the wrapper");
+    };
+    let mut client = Headless::new(App::default());
+    client
+        .net_mut()
+        .join(&format!("udp://{udp}"), config)
+        .expect("a server address");
+    for _ in 0..2_000 {
+        host.step(1, FRAME);
+        client.step(1, FRAME);
+        std::thread::sleep(Duration::from_millis(1));
+        if host.net().players().len() == 2 && client.net().local_id().is_some() {
+            break;
+        }
+    }
+
+    assert_eq!(host.net().players(), [PeerId::SERVER, PeerId(1)]);
+    assert_eq!(client.net().local_id(), Some(PeerId(1)));
+    let seen = log.seen();
+    let server = Address::Udp(udp);
+    assert_eq!(
+        seen.roles,
+        [SessionRole::Server, SessionRole::Client { server }]
+    );
+    assert!(seen.opened > 0 && seen.refused == 0, "{seen:?}");
+}
+
+/// A session on a transport the LAN has no address for — a relay's, one in
+/// memory — answers probes when asked to, and says that nobody can join from
+/// the list; one on a port says nothing of it.
+#[cfg(not(target_arch = "wasm32"))]
+#[test]
+fn a_listing_nobody_can_join_is_warned_of() {
+    use fanalor_core::logging::{capture, init_captured};
+    use fanalor_core::net::{Advertise, HostOptions, Transport, UdpTransport};
+
+    init_captured();
+    let warned = |transport: Box<dyn Transport>| {
+        let mut log = capture();
+        let mut net = Net::default();
+        let options = HostOptions::default()
+            .with_bind([127, 0, 0, 1].into())
+            .with_discovery(Some(Advertise::default().with_port(0)));
+        net.host_transport(transport, &options).expect("hosts");
+        assert!(net.discovery_addr().is_some(), "answering either way");
+        // No other test here advertises, so the lines are this one's.
+        let lines = log.drain();
+        lines
+            .iter()
+            .filter(|line| line.message.contains("nobody can join"))
+            .count()
+    };
+    assert_eq!(warned(Box::new(MemoryNetwork::new().endpoint())), 1);
+    let udp = UdpTransport::bind("127.0.0.1:0").expect("binds");
+    assert_eq!(warned(Box::new(udp)), 0);
 }
 
 /// `Net::who`: the server's id named as each end's session sees it —
