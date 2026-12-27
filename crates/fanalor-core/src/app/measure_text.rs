@@ -80,13 +80,18 @@ impl Tick<'_> {
     /// faces, wraps, line spacing and inline tags, at this frame's scale. A
     /// rect of the size it answers shows the same lines, whatever the HUD
     /// size (`tick.ui.set_scale`) and the display's scale make of a point.
+    /// Its width may pass `width` by up to a 1024th of the text's size: a
+    /// line that close still fits. In a rect narrower than a letter, keep
+    /// the width you asked with; one of the measured width may break
+    /// elsewhere.
     ///
     /// - **Wrapping is the text's**: one with a
     ///   [`max_width`](Text::max_width) wraps at the narrower of it and
     ///   `width`, as in a rect; one with none is as wide as it is, whatever
     ///   `width` is.
     /// - **A [`key`](Text::key)** is measured as the string the current
-    ///   language has for it — the one just switched to, if this tick did.
+    ///   language has for it — the one just switched to, if this tick did;
+    ///   the frame draws it in that language, whichever hook this is.
     /// - **A font** nothing has loaded yet is loaded now, as the draw would
     ///   load it; one that will not load is measured, and drawn, in the
     ///   default font. With no font at all nothing is drawn: no size, no
@@ -103,8 +108,9 @@ impl Tick<'_> {
     /// again when the scale changes rather than keep the answer. A text on
     /// a [`UiPanel3D`](fanalor_scene::UiPanel3D) is measured the same, in
     /// the panel's points, with that same rounding between the screen's
-    /// scale and the panel's. A plain text in the world — no rect — is in
-    /// its entity's units.
+    /// scale and the panel's. A plain text in the world — no rect — is
+    /// measured in its entity's units; a rich one there is near, not exact,
+    /// as it is drawn at its own [`pixels_per_em`](Text::pixels_per_em).
     pub fn measure_text(&self, text: &Text, width: Option<f32>) -> TextSize {
         // Never borrowed while a caller holds it: nothing below calls out.
         let stores = &mut *self.measuring.stores.borrow_mut();
