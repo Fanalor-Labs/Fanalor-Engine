@@ -5,7 +5,8 @@
 //! BVH — and a collider changes far less often than it moves, so the
 //! geometry is kept per entity and rebuilt only when the component, the
 //! scale it was built under or the mesh it was read from changes. What is
-//! placed each step is the pose.
+//! placed each step is the pose. Beside the shapes are their bounds in a
+//! tree, for the queries between steps (`nearby.rs`).
 //!
 //! **Compounds** (docs/decisions/3d-overview.md, "Bodies, children and
 //! compounds"): a collider joins the body on its entity or, failing that,
@@ -13,7 +14,11 @@
 //! body composed from the hierarchy here, every step. A collider with no
 //! body above it is static, where the hierarchy puts it.
 
+mod nearby;
 pub mod owner;
+mod tree;
+
+use std::sync::{Mutex, MutexGuard};
 
 use fanalor_assets::{AssetPath, Meshes};
 use fanalor_ecs::hash::{FastMap, FastSet};
@@ -29,6 +34,8 @@ use parry3d::shape::SharedShape;
 
 use crate::shape::{self, ShapeError};
 use crate::usable;
+
+use nearby::Nearby;
 
 /// One collider as a step sees it.
 #[derive(Clone)]
@@ -88,6 +95,9 @@ pub struct ShapeCache {
     /// Model meshes found not loaded, said once per mesh rather than per
     /// collider: a level is hundreds of colliders over a few meshes.
     unloaded: FastSet<AssetPath>,
+    /// Which colliders a query looks at, kept up to date by the queries
+    /// themselves: they hold the world, and only a `&self` of this.
+    nearby: Mutex<Nearby>,
 }
 
 impl std::fmt::Debug for ShapeCache {
@@ -105,6 +115,7 @@ impl ShapeCache {
         self.built.clear();
         self.warned.clear();
         self.unloaded.clear();
+        self.nearby = Mutex::default();
     }
 
     /// How many colliders have geometry kept.
@@ -132,6 +143,49 @@ impl ShapeCache {
             return None;
         }
         built.shape.as_ref().ok().cloned()
+    }
+
+    /// The geometry a query meets `entity`'s `collider` with under `scale`:
+    /// what is [kept](Self::lookup), else built here — a mesh aside, which
+    /// a query has no store to read from; the step that loads it builds it.
+    pub(crate) fn geometry(
+        &self,
+        entity: Entity,
+        collider: &Collider3D,
+        scale: Vec3,
+    ) -> Option<SharedShape> {
+        self.lookup(entity, collider, scale)
+            .or_else(|| shape::build_unstored(&collider.shape, scale)?.ok())
+    }
+
+    /// Every collider of `world` whose bounds, where it is now, meet
+    /// `within`, in no order — and some whose bounds only nearly do.
+    pub(crate) fn meeting(&self, world: &World, within: &Aabb) -> Vec<Entity> {
+        self.up_to_date(world).meeting(within)
+    }
+
+    /// Every collider of `world` on `entity` or under it at any depth, in
+    /// no order: a body's whole compound, and what a body between them has.
+    pub(crate) fn at_or_under(&self, world: &World, entity: Entity) -> Vec<Entity> {
+        self.up_to_date(world).at_or_under(entity)
+    }
+
+    /// `nearby`, holding every collider where `world` has it now.
+    fn up_to_date(&self, world: &World) -> MutexGuard<'_, Nearby> {
+        let mut nearby = self.nearby.lock().unwrap_or_else(|poisoned| {
+            // A query panicked half way through bringing it up to date:
+            // start again rather than trust what it left.
+            self.nearby.clear_poison();
+            let mut nearby = poisoned.into_inner();
+            *nearby = Nearby::default();
+            nearby
+        });
+        nearby.refresh(world, &|entity, collider| {
+            let transform = usable::composed_pose(world, entity).ok()?;
+            let shape = self.geometry(entity, collider, transform.scale)?;
+            Some(shape.compute_aabb(&shape::pose(&transform, collider.offset)))
+        });
+        nearby
     }
 
     /// Every collider in `world` that can collide, placed, bounds grown by
@@ -217,6 +271,10 @@ impl ShapeCache {
         if !current {
             // A changed collider gets a fresh chance to be said wrong.
             self.warned.remove(&entity);
+            self.nearby
+                .get_mut()
+                .unwrap_or_else(|poisoned| poisoned.into_inner())
+                .rebuilt(entity);
             self.built.insert(
                 entity,
                 Built {

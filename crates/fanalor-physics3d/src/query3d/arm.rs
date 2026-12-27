@@ -48,7 +48,7 @@ impl ArmCast for SpringArm<'_> {
             world,
             self.physics.shapes(),
             &filter,
-            Some(&swept(&ball, &at, motion, TOUCH)),
+            &swept(&ball, &at, motion, TOUCH),
         );
         candidates
             .retain(|placed| !ignore.contains(&placed.entity) && !ignore.contains(&placed.owner));

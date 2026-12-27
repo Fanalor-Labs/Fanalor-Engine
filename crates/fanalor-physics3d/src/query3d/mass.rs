@@ -4,7 +4,7 @@
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{BodyType, RigidBody3D};
 
-use super::{gather, QueryFilter};
+use super::gather_body;
 use crate::PhysicsWorld3D;
 
 /// The mass, in kilograms, the step weighs the dynamic body `body` at —
@@ -12,19 +12,13 @@ use crate::PhysicsWorld3D;
 /// a density over its compound's solid colliders, as the step sums them
 /// ([`crate::mass::of`]) — or `None` for an entity that is no dynamic body
 /// or one nothing can push.
-///
-/// Walks every collider in the world to find the compound's: an answer
-/// for a press, not for every frame.
 pub fn mass(world: &World, physics: &PhysicsWorld3D, body: Entity) -> Option<f32> {
     let rigid = world.get::<RigidBody3D>(body)?;
     if rigid.body_type != BodyType::Dynamic {
         return None;
     }
-    let placed = gather(world, physics.shapes(), &QueryFilter::new(), None);
-    let compound: Vec<_> = placed
-        .iter()
-        .filter(|placed| placed.owner == body && !placed.sensor)
-        .collect();
+    let placed = gather_body(world, physics.shapes(), body);
+    let compound: Vec<_> = placed.iter().filter(|placed| !placed.sensor).collect();
     let inverse = crate::mass::of(rigid.mass, &compound).inverse_mass;
     (inverse.is_finite() && inverse > 0.0).then_some(1.0 / inverse)
 }

@@ -17,6 +17,12 @@
 //! it. Everything the step leaves out — a refused transform, a mesh on a
 //! dynamic body — a query leaves out too.
 //!
+//! **What is near, not what there is.** A query looks at the colliders
+//! whose bounds it meets, found in a tree the queries themselves keep up to
+//! date with what was written to the world since the last one — so it
+//! costs what is around it, and a level can hold as much as it likes
+//! (docs/decisions/d165-a-query-looks-only-at-the-colliders-near-it.md).
+//!
 //! **Hits name the collider and its body**: `entity` is the collider met,
 //! `body` what it moves with (its compound's body, or itself when static),
 //! which is what a game usually wants to damage or push. Excluding a body
@@ -41,7 +47,7 @@ pub use mass::mass;
 pub(crate) use ray::ray_among;
 pub use ray::{ray, ray_from_outside, RayHit3D};
 
-pub(crate) use candidates::{gather, gather_among};
+pub(crate) use candidates::{gather, gather_among, gather_body};
 pub(crate) use cast::{cast_among, cast_where, query_shape, swept, TOUCH};
 pub(crate) use poses::Poses3D;
 
@@ -70,7 +76,7 @@ pub fn overlap(
     };
     let bounds = query.compute_aabb(&pose);
     overlap_among(
-        gather(world, physics.shapes(), &filter, Some(&bounds)),
+        gather(world, physics.shapes(), &filter, &bounds),
         &*query,
         &pose,
     )

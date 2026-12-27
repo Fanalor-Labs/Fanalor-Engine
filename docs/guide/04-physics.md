@@ -389,6 +389,23 @@ A hit names the collider (`entity`) and what it moves with (`body`);
 excluding a body excludes all its colliders. Sensors are left out unless
 the filter asks for them (`with_sensors`).
 
+A 3D query, and a character's move, costs what is near it, however much
+the level holds: there is no need to put far things on layers of their
+own to keep them out of it. It answers for the colliders where they are
+at that moment, so it looks again at each one written since the last
+query, and at everything under an entity that was. Two habits keep that
+small:
+
+- Change the ones you mean to change, with `world.get_mut`. A walk of
+  `world.query_mut` over `Transform3D`, `Collider3D` or `Parent` counts as
+  a write of every one, changed or not, and the next query looks at them
+  all.
+- Do such a walk, or move the root a whole level hangs under, once a tick
+  and before the characters move, not before each of them. It costs the
+  next query alone: with 800 colliders under one root, some 150 µs where
+  the ones after it cost under 1, and two or three times that if the root
+  jumps further than they are wide.
+
 ### Fast bodies
 
 A body that would cross more than its own thickness in one tick is caught
