@@ -459,6 +459,8 @@ its line here, in order.
 - [A sound out of earshot gives its voice back, and a full mixer takes the one missed least](decisions/d163-a-sound-out-of-earshot-gives-its-voice-back.md)
 - [A material moves its vertices by an offset in the world, in every pass, within a margin it names](decisions/d164-a-material-moves-its-vertices-by-an-offset-in.md)
 - [A text field copies and pastes by the system's keys, on a clipboard a tick reads too](decisions/d166-a-field-copies-and-pastes-by-the-system-s-keys.md)
+- [A game puts its transport around the engine's sockets, and says how much it carries](decisions/d167-a-game-puts-its-transport-around-the-engine-s.md)
+- [A game measures a text with the layout that draws it](decisions/d168-a-game-measures-a-text-with-the-layout-that-draws-it.md)
 
 ### API notes
 

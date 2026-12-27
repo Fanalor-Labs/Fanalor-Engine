@@ -160,7 +160,7 @@ pub use sprite::{draw_key, Sprite2D};
 pub use sprite3d::{Billboard3D, Sprite3D, SpriteAlpha3D};
 pub use sprite_material::SpriteMaterial;
 pub use streaming_anchor::StreamingAnchor;
-pub use text::{Align, Text};
+pub use text::{Align, Text, TextSize};
 pub use tilemap::{Tile, TileMeshCache, Tilemap};
 pub use timer::{TimerId, Timers};
 pub use touch::Touch;

@@ -116,10 +116,33 @@ impl Net {
     }
 
     /// Hosts a session over a transport built by hand — an in-memory one in
-    /// a test, a [`Conditioned`](fanalor_net::Conditioned) one in the editor.
+    /// a test, a [`Conditioned`](fanalor_net::Conditioned) one in the editor
+    /// — as a dedicated server off every LAN list;
+    /// [`host_transport`](Self::host_transport) takes the rest of the
+    /// options too.
     pub fn host_on(&mut self, transport: impl Transport + 'static, config: NetConfig) {
         let config = self.session_config(config);
         self.start(Endpoint::server(transport, config));
+    }
+
+    /// [`host`](Self::host) over a transport built by hand, in place of the
+    /// ports `options` name, which are not read: the host's own player, the
+    /// session's configuration and the answers to LAN probes are as
+    /// [`host`](Self::host) makes them. Fails if the transport carries too
+    /// little for a session ([`Transport::max_payload`]).
+    ///
+    /// To put a transport of the game's *around* the engine's sockets
+    /// instead, set [`NetConfig::wrapper`] and call [`host`](Self::host).
+    pub fn host_transport(
+        &mut self,
+        transport: impl Transport + 'static,
+        options: &HostOptions,
+    ) -> Result<(), SessionError> {
+        let mut options = options.clone();
+        options.config = self.session_config(options.config);
+        self.start(fanalor_net::host_on(transport, &options)?);
+        self.advertise_host(&options);
+        Ok(())
     }
 
     /// Joins `server` over a transport built by hand.

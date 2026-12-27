@@ -87,7 +87,7 @@ pub(crate) fn weights(
             .iter()
             .copied()
             .max_by(|&a, &b| distance(origin, point(a)).total_cmp(&distance(origin, point(b))))
-            .map_or(origin, &point);
+            .map_or(origin, point);
         let direction = [far[0] - origin[0], far[1] - origin[1]];
         let along = |p: [f64; 2]| {
             ((p[0] - origin[0]) * direction[0] + (p[1] - origin[1]) * direction[1]) as f32

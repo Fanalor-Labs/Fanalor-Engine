@@ -18,3 +18,9 @@ log.workspace = true
 
 [dev-dependencies]
 fanalor-testkit.workspace = true
+
+# Its own `main`: the process is the server under test when it starts itself
+# as one, so `cli::main` reads a real command line.
+[[test]]
+name = "transport_cli"
+harness = false
