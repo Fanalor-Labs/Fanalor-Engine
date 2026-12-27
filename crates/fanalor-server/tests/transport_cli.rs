@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use fanalor_core::net::{
     self, ChannelId, DisconnectReason, LobbyConfig, NetConfig, NetEvent, PeerId, SearchOptions,
-    UdpTransport,
+    SessionRole, UdpTransport,
 };
 use fanalor_core::replication::ReplicationConfig;
 use fanalor_core::{App, Headless, Tick};
@@ -68,6 +68,7 @@ fn serve() -> ExitCode {
         })
     });
     let seen = log.seen();
+    assert_eq!(seen.roles, [SessionRole::Server]);
     // The clear client's request was dropped, and nothing else.
     assert!(seen.too_large == 0 && seen.refused == 1, "{seen:?}");
     ran

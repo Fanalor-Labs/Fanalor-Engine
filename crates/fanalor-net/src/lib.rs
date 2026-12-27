@@ -89,7 +89,7 @@ pub use session::{
     host, host_on, join, parse, HostOptions, SessionError, DEFAULT_UDP_PORT, DEFAULT_WEBSOCKET_PORT,
 };
 pub use transport::{Datagram, Transport, TransportError, MAX_DATAGRAM, MIN_DATAGRAM};
-pub use wrapper::TransportWrapper;
+pub use wrapper::{SessionRole, TransportWrapper, WrapContext};
 
 #[cfg(target_arch = "wasm32")]
 pub use browser::BrowserWebSocket;

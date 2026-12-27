@@ -11,7 +11,7 @@ use fanalor_net as net;
 use fanalor_net::{
     host, host_on, join, Address, ChannelId, Conditioned, Datagram, Endpoint, HostOptions,
     LinkConditions, MemoryNetwork, MultiTransport, NetConfig, NetEvent, PeerId, SessionError,
-    Transport, TransportError, UdpTransport, MAX_DATAGRAM, MIN_DATAGRAM,
+    SessionRole, Transport, TransportError, UdpTransport, WrapContext, MAX_DATAGRAM, MIN_DATAGRAM,
 };
 
 #[path = "support/relay.rs"]
@@ -128,6 +128,10 @@ fn a_wrapped_session_loses_nothing_over_the_memory_network() {
     exchange(&mut server, &mut client, Duration::ZERO, || relay.pump());
 
     assert_filled_and_sealed(&log, &relay.passed);
+    assert_eq!(
+        log.seen().roles,
+        [SessionRole::Server, SessionRole::Client { server: door }]
+    );
 }
 
 fn loopback(config: NetConfig) -> HostOptions {
@@ -154,6 +158,32 @@ fn a_wrapped_session_loses_nothing_over_udp() {
     exchange(&mut server, &mut client, wait, || relay.pump());
 
     assert_filled_and_sealed(&log, &relay.passed);
+    // Once for the server's two sockets together, and once for the client,
+    // told the address it dialled.
+    let server = Address::Udp(door);
+    assert_eq!(
+        log.seen().roles,
+        [SessionRole::Server, SessionRole::Client { server }]
+    );
+}
+
+/// The wrapper knows which end it is, so an end can tell its own datagrams
+/// from its peer's: one reflected at the server that sent it is dropped.
+#[test]
+fn a_datagram_sent_back_at_its_sender_is_refused() {
+    let network = MemoryNetwork::new();
+    let transport = network.endpoint();
+    let address = transport.address();
+    let mut mirror = network.endpoint();
+    let log = Log::default();
+    let seal = log.wrapper();
+    let mut server = seal(Box::new(transport), &WrapContext::server());
+    server.send(mirror.address(), b"challenge").expect("sends");
+    let sealed = mirror.recv().expect("reads").expect("arrived").payload;
+    mirror.send(address, &sealed).expect("sends");
+
+    assert_eq!(server.recv().expect("reads"), None);
+    assert_eq!(log.seen().refused, 1);
 }
 
 #[test]
@@ -171,6 +201,16 @@ fn a_wrapped_session_loses_nothing_over_a_websocket() {
 
     let seen = log.seen();
     assert_eq!((seen.too_large, seen.refused), (0, 0), "{seen:?}");
+    // No relay reads this one: the wrapper's own count says it carried it.
+    assert!(
+        seen.opened > 0 && seen.longest > MAX_DATAGRAM - 30,
+        "{seen:?}"
+    );
+    let server = Address::WebSocket(at);
+    assert_eq!(
+        seen.roles,
+        [SessionRole::Server, SessionRole::Client { server }]
+    );
 }
 
 /// The port of a wrapped host never answers in the clear, from its first
@@ -323,7 +363,7 @@ fn a_limit_over_the_most_is_the_most() {
 #[test]
 fn a_limit_too_small_for_a_session_is_refused() {
     let says = |max: usize| {
-        NetConfig::default().with_wrapper(move |inner| {
+        NetConfig::default().with_wrapper(move |inner, _| {
             Box::new(Narrow {
                 inner,
                 says: max,

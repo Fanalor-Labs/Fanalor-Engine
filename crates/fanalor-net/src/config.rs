@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use crate::channel::{fragments_for, reserve, ChannelKind, DEFAULT_CHANNELS, MAX_CHANNELS};
-use crate::{Transport, TransportWrapper};
+use crate::{Transport, TransportWrapper, WrapContext};
 
 /// The version of this crate's wire protocol. A peer speaking another is
 /// refused at the handshake with
@@ -186,11 +186,12 @@ impl NetConfig {
     }
 
     /// This, with [`wrapper`](Self::wrapper) set to one running `wrap` on
-    /// the transport of each session it makes, whichever way that is made:
-    /// `host`, `join`, a dedicated server, a lobby screen.
+    /// the transport of each session it makes, whichever way that is made —
+    /// `host`, `join`, a dedicated server, a lobby screen — and told which
+    /// end that is.
     pub fn with_wrapper(
         mut self,
-        wrap: impl Fn(Box<dyn Transport>) -> Box<dyn Transport> + Send + Sync + 'static,
+        wrap: impl Fn(Box<dyn Transport>, &WrapContext) -> Box<dyn Transport> + Send + Sync + 'static,
     ) -> Self {
         self.wrapper = Some(TransportWrapper::new(wrap));
         self

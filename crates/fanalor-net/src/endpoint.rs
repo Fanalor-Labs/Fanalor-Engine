@@ -19,6 +19,7 @@ use serde::Serialize;
 use crate::connection::{Connection, ConnectionStats};
 use crate::{
     encode, Address, ChannelId, DisconnectReason, Message, NetConfig, NetEvent, PeerId, Transport,
+    WrapContext,
 };
 
 mod client;
@@ -95,10 +96,16 @@ impl Endpoint {
 
     fn new(transport: Box<dyn Transport>, config: NetConfig, role: Role) -> Self {
         let config = config.validated();
-        // The one place every session's transport passes, before anything
+        // The one place every session's transport passes, before a datagram
         // is read from it or sent on it: none can be made around a wrapper.
         let transport = match &config.wrapper {
-            Some(wrapper) => wrapper.wrap(transport),
+            Some(wrapper) => wrapper.wrap(
+                transport,
+                &match &role {
+                    Role::Server(_) => WrapContext::server(),
+                    Role::Client(client) => WrapContext::client(client.server()),
+                },
+            ),
             None => transport,
         };
         Self {

@@ -9,15 +9,15 @@ use crate::sealing;
 pub struct Passed {
     /// Its length.
     pub len: usize,
-    /// Whether it was sealed.
+    /// Whether it was sealed, by the end it came from.
     pub sealed: bool,
 }
 
 impl Passed {
-    fn of(payload: &[u8]) -> Self {
+    fn of(payload: &[u8], end: u8) -> Self {
         Self {
             len: payload.len(),
-            sealed: sealing::open(payload).is_some(),
+            sealed: sealing::open(payload).is_some_and(|(from, _)| from == end),
         }
     }
 }
@@ -54,11 +54,11 @@ impl<T: Transport> Relay<T> {
     pub fn pump(&mut self) {
         while let Some(Datagram { from, payload }) = self.to_client.recv().expect("reads") {
             self.client = Some(from);
-            self.passed.push(Passed::of(&payload));
+            self.passed.push(Passed::of(&payload, sealing::FROM_CLIENT));
             self.to_server.send(self.server, &payload).expect("sends");
         }
         while let Some(Datagram { payload, .. }) = self.to_server.recv().expect("reads") {
-            self.passed.push(Passed::of(&payload));
+            self.passed.push(Passed::of(&payload, sealing::FROM_SERVER));
             if let Some(client) = self.client {
                 self.to_client.send(client, &payload).expect("sends");
             }

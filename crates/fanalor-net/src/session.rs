@@ -179,8 +179,9 @@ impl From<std::io::Error> for SessionError {
 }
 
 /// Opens the sockets `options` name and hosts a session on them, inside
-/// [`NetConfig::wrapper`]'s transport if there is one: nothing is read from
-/// a socket, nor sent on it, before it is wrapped.
+/// [`NetConfig::wrapper`]'s transport if there is one: no datagram is read
+/// or sent before it is there. (A WebSocket's own handshake is below it, in
+/// the clear.)
 #[cfg(not(target_arch = "wasm32"))]
 pub fn host(options: &HostOptions) -> Result<Endpoint, SessionError> {
     let mut transports = crate::MultiTransport::new();
@@ -222,7 +223,8 @@ pub fn host_on(
 
 /// Joins the server at `server` — `udp://host:port` or `ws://host:port`
 /// natively, a `ws://` or `wss://` URL in a browser — inside
-/// [`NetConfig::wrapper`]'s transport if there is one.
+/// [`NetConfig::wrapper`]'s transport if there is one, which carries every
+/// datagram; a WebSocket starts connecting beneath it at once.
 pub fn join(server: &str, config: NetConfig) -> Result<Endpoint, SessionError> {
     let endpoint = dial(server, config)?;
     endpoint.check_max_payload()?;

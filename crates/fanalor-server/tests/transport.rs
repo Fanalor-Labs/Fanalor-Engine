@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use fanalor_core::net::{
     self, Address, Advertise, HostOptions, LobbyConfig, MemoryNetwork, NetConfig, SearchOptions,
-    SessionError, Transport,
+    SessionError, SessionRole, Transport, WrapContext,
 };
 use fanalor_core::replication::ReplicationConfig;
 use fanalor_core::{App, Headless};
@@ -45,8 +45,9 @@ fn sealed(log: &Log) -> NetConfig {
     NetConfig::default().with_wrapper(log.wrapper())
 }
 
-/// Plays `server` with the client `join` starts until its world is there.
-fn play(mut server: Server, log: &Log, join: impl FnOnce(&mut Headless)) {
+/// Plays `server`, reached at `at`, with the client `join` starts until its
+/// world is there.
+fn play(mut server: Server, log: &Log, at: Address, join: impl FnOnce(&mut Headless)) {
     assert_eq!(server.step(), Duration::from_millis(20), "its tick rate");
     for _ in 0..ENTITIES {
         let world = server.headless_mut().world_mut();
@@ -86,6 +87,8 @@ fn play(mut server: Server, log: &Log, join: impl FnOnce(&mut Headless)) {
     let seen = log.seen();
     assert_eq!((seen.too_large, seen.refused), (0, 0), "{seen:?}");
     assert!(seen.longest > 1050, "whole fragments went: {seen:?}");
+    let client = SessionRole::Client { server: at };
+    assert_eq!(seen.roles, [SessionRole::Server, client]);
 }
 
 fn probe(server: &Server) -> SearchOptions {
@@ -103,7 +106,7 @@ fn a_server_s_sockets_go_inside_the_game_s_transport() {
     let [Address::Udp(at), Address::WebSocket(_)] = addresses[..] else {
         panic!("both ports, through the wrapper: {addresses:?}");
     };
-    play(server, &log, |client| {
+    play(server, &log, Address::Udp(at), |client| {
         client
             .net_mut()
             .join(&format!("udp://{at}"), sealed(&log))
@@ -121,13 +124,13 @@ fn a_server_hosts_on_a_transport_already_made() {
     // Wrapped by hand, as a game does that makes its transport itself.
     let server = Server::new_on(
         app(),
-        seal(Box::new(transport)),
+        seal(Box::new(transport), &WrapContext::server()),
         &options(NetConfig::default()),
     )
     .expect("hosts");
     assert_eq!(server.addresses(), [address], "no port was opened");
-    play(server, &log, |client| {
-        let transport = seal(Box::new(network.endpoint()));
+    play(server, &log, address, |client| {
+        let transport = seal(Box::new(network.endpoint()), &WrapContext::client(address));
         client
             .net_mut()
             .join_on(transport, address, NetConfig::default());
@@ -171,7 +174,7 @@ fn a_transport_too_small_for_a_session_does_not_start_a_server() {
             500
         }
     }
-    let config = NetConfig::default().with_wrapper(|_| Box::new(Tiny));
+    let config = NetConfig::default().with_wrapper(|_, _| Box::new(Tiny));
     let results = [
         Server::new(app(), &options(config)).map(drop),
         Server::new_on(app(), Tiny, &options(NetConfig::default())).map(drop),
