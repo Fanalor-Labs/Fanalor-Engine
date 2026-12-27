@@ -90,7 +90,14 @@ a bucket behind a CDN. What the server should do:
   courtyard to 23 812 575 (7 005 247, +1.7 % and +0.5 % since 186), the
   platformer to 23 851 381 (6 993 485, +1.8 % and +0.6 %) and the sandbox
   player to 23 258 890 (6 860 070, +1.6 % and +0.4 %), its budget's check
-  reading 6 849 283 of 6 863 507, 14 224 bytes to spare. Those are
+  reading 6 849 283 of 6 863 507, 14 224 bytes to spare. 0.6.3 (the
+  clipboard, a game's transport, measuring a text, 3D queries by what is
+  near) was built with Rust 1.101, which CI had moved to and which makes
+  a smaller wasm of the same code, so its sizes do not compare with those
+  above: the courtyard 23 472 470 (6 991 195), the platformer 23 500 443
+  (6 977 421) and the sandbox player 22 923 743 (6 847 024), its budget's
+  check reading 6 834 402, 29 105 bytes to spare. Rust 1.97 makes the
+  same sandbox about 6 882 650, over the budget. Those are
   `--release` builds; since d154
   `dist` builds with its own profile (fat LTO, one codegen unit), which
   took dodge from 22 177 288 to 18 813 343 bytes (−15.2 %) and 6 566 170
