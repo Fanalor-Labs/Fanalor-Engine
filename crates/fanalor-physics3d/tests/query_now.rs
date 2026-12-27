@@ -7,13 +7,13 @@
 mod common;
 
 use common::Scene;
-use fanalor_assets::{BuiltinMesh, MeshPath};
+use fanalor_assets::{AssetPath, BuiltinMesh, MeshPath};
 use fanalor_ecs::{Entity, World};
 use fanalor_physics3d::query3d::{overlap, QueryFilter};
 use fanalor_physics3d::PhysicsWorld3D;
 use fanalor_render::glam::Vec3;
 use fanalor_scene::{
-    hierarchy, Collider3D, ColliderShape3D, CollisionLayers, RigidBody3D, Transform3D,
+    hierarchy, Collider3D, ColliderShape3D, CollisionLayers, Parent, RigidBody3D, Transform3D,
 };
 
 /// Far from [`HERE`], for what is to be moved.
@@ -204,6 +204,55 @@ fn a_mesh_is_found_from_the_step_that_builds_it() {
     assert_eq!(scene.at(HERE), []);
     scene.step();
     assert_eq!(scene.at(HERE), [mesh]);
+}
+
+#[test]
+fn a_reloaded_mesh_is_found_where_its_new_triangles_are() {
+    let (mut scene, _) = one_cube();
+    let path = AssetPath::new("models/rock.glb#mesh0").expect("a path");
+    let cube = MeshPath::Builtin(BuiltinMesh::Cube);
+    let small = scene.meshes.data_of(&cube).expect("a built-in").clone();
+    let mut large = small.clone();
+    for vertex in &mut large.vertices {
+        vertex.position = vertex.position.map(|at| at * 100.0);
+    }
+    scene.meshes.insert_file(&path, small).expect("a cube");
+    let mesh = scene.node(Vec3::Y * 20.0);
+    let shape = ColliderShape3D::Mesh {
+        mesh: MeshPath::File(path.clone()),
+        convex: true,
+    };
+    scene.world.insert(mesh, Collider3D::new(shape));
+    scene.step();
+    assert_eq!(scene.at(HERE), []);
+    scene.meshes.insert_file(&path, large).expect("a cube");
+    assert_eq!(scene.at(HERE), [], "the step has not read it");
+    // Nothing of the world was written: the step says so itself.
+    scene.step();
+    assert_eq!(scene.at(HERE), [mesh]);
+    assert!(scene.meshes.remove_file(&path));
+    scene.step();
+    assert_eq!(scene.at(HERE), [], "no longer there to collide with");
+}
+
+#[test]
+fn a_pass_over_every_collider_or_link_loses_none() {
+    let (mut scene, cube) = one_cube();
+    let near = scene.node(HERE);
+    scene.hang(cube, near);
+    assert_eq!(scene.at(THERE), [cube]);
+    for (_, collider) in scene.world.query_mut::<Collider3D>() {
+        collider.offset = -THERE;
+    }
+    assert_eq!(scene.at(HERE), [cube]);
+    assert_eq!(scene.at(THERE), []);
+    scene.put(near, THERE);
+    assert_eq!(scene.at(THERE), [cube]);
+    for (_, link) in scene.world.query_mut::<Parent>() {
+        link.entity = None;
+    }
+    assert_eq!(scene.at(HERE), [cube], "let go");
+    assert_eq!(scene.at(THERE), []);
 }
 
 #[test]
