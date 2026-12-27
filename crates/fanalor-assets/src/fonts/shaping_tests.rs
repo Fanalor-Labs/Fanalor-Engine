@@ -151,6 +151,30 @@ fn a_layout_is_made_once_and_a_new_chain_makes_it_again() {
     assert_eq!(*first, *again, "same fonts, same layout");
 }
 
+/// Five thousand strings laid out once each — more than the cache holds —
+/// while one text is drawn every frame: a game measuring as it goes must
+/// not make what is on the screen be shaped again.
+#[test]
+fn a_text_used_every_frame_outlives_the_strings_laid_out_once() {
+    let fonts = fonts();
+    let drawn = laid(&fonts, "drawn");
+    for frame in 0..50 {
+        for i in 0..100 {
+            laid(&fonts, &format!("{frame} {i}"));
+        }
+        assert!(
+            Arc::ptr_eq(&drawn, &laid(&fonts, "drawn")),
+            "frame {frame}: laid out again"
+        );
+    }
+    let first = laid(&fonts, "0 0");
+    for i in 0..10_000 {
+        laid(&fonts, &format!("once {i}"));
+    }
+    assert!(fonts.layouts.len() <= 2 * 4096, "it does not grow");
+    assert!(!Arc::ptr_eq(&first, &laid(&fonts, "0 0")), "unused: gone");
+}
+
 #[test]
 fn faux_bold_widens_the_advance_and_thickens_the_glyph() {
     let mut fonts = fonts();
