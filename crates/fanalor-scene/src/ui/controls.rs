@@ -24,7 +24,7 @@ use fanalor_render::glam::Vec2;
 use super::layout::UiLayout;
 use super::scroll::UiScroll;
 use super::tabs;
-use super::text_field::TextInput;
+use super::text_field::{ClipboardInput, TextInput};
 use super::theme::{self, UiTheme};
 
 pub use focus::is_control;
@@ -175,6 +175,34 @@ impl UiControls {
         fonts: Option<&Fonts>,
         input: &UiInput,
     ) {
+        self.run(world, screen, panels, fonts, input, None);
+    }
+
+    /// [`update_with_panels`](Self::update_with_panels) with the frame's
+    /// clipboard keys: copy, cut and paste in the focused field, each in
+    /// its place among `input`'s typing.
+    pub fn update_with_clipboard(
+        &mut self,
+        world: &mut World,
+        screen: &UiLayout,
+        panels: &[PanelInput<'_>],
+        fonts: Option<&Fonts>,
+        input: &UiInput,
+        clipboard: ClipboardInput<'_>,
+    ) {
+        self.run(world, screen, panels, fonts, input, Some(clipboard));
+    }
+
+    /// One frame of the controls, with the clipboard's keys or without.
+    fn run(
+        &mut self,
+        world: &mut World,
+        screen: &UiLayout,
+        panels: &[PanelInput<'_>],
+        fonts: Option<&Fonts>,
+        input: &UiInput,
+        clipboard: Option<ClipboardInput<'_>>,
+    ) {
         self.clicked.clear();
         self.changed.clear();
         self.submitted.clear();
@@ -194,8 +222,8 @@ impl UiControls {
         // controls' wherever it lands: it closes the list, ends the typing.
         let every =
             frame.any_press() && (self.open_list.is_some() || self.editing(world).is_some());
-        let landed =
-            !self.list_input(world, &frame, input) && self.input(world, &frame, fonts, input);
+        let landed = !self.list_input(world, &frame, input)
+            && self.input(world, &frame, fonts, input, clipboard);
         self.took_press = every || landed;
         tabs::apply(world);
         if self.focused != self.revealed {

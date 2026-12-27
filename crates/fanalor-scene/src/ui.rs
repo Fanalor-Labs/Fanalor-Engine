@@ -49,7 +49,7 @@ pub use slice::UiSlice;
 pub use slider::{UiSlider, UiSliderPart};
 pub use stack::UiStack;
 pub use tabs::{UiTab, UiTabs};
-pub use text_field::{TextInput, UiTextField};
+pub use text_field::{ClipboardInput, ClipboardKeys, TextInput, UiClipboard, UiTextField};
 pub use theme::{UiOwnStyle, UiTheme};
 pub use toggle::UiToggle;
 pub use tooltip::UiTooltip;

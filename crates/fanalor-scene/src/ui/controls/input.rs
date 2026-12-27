@@ -10,21 +10,22 @@ use super::{hit, scrolling, UiControls, UiInput};
 use crate::text::Text;
 use crate::ui::button::UiButton;
 use crate::ui::root::UiRoot;
-use crate::ui::text_field::{view, UiTextField};
+use crate::ui::text_field::{view, ClipboardInput, UiTextField};
 use crate::ui::toggle::UiToggle;
 use crate::ui::{tabs, UiDropdown, UiTab};
 
 impl UiControls {
     /// The frame's input when no list has it: each root's hover, press,
     /// drag, click and wheel by its own pointer; the focus; the
-    /// navigation; typing — and what clicks do to toggles, tabs and
-    /// dropdowns. Whether a press landed on a control.
+    /// navigation; typing and the clipboard's keys — and what clicks do to
+    /// toggles, tabs and dropdowns. Whether a press landed on a control.
     pub(super) fn input(
         &mut self,
         world: &mut World,
         frame: &Frame<'_>,
         fonts: Option<&Fonts>,
         input: &UiInput,
+        mut clipboard: Option<ClipboardInput<'_>>,
     ) -> bool {
         // The control a press landed on, on any root, and whether any
         // pointer went down: one physical press is seen by the screen's
@@ -96,7 +97,10 @@ impl UiControls {
             };
             let edited = world
                 .get_mut::<UiTextField>(field)
-                .map(|f| f.take_measured(&input.text, &measure))
+                .map(|f| match clipboard.as_mut() {
+                    Some(clipboard) => f.take_with_clipboard(&input.text, clipboard, &measure),
+                    None => f.take_measured(&input.text, &measure),
+                })
                 .unwrap_or_default();
             self.mark(field, edited.changed, edited.submitted);
         }
