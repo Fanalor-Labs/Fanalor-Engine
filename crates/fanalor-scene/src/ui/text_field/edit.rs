@@ -12,6 +12,20 @@ pub struct Edited {
     pub submitted: bool,
 }
 
+impl Edited {
+    /// What `other`, done after this, did as well.
+    pub(super) fn add(&mut self, other: Self) {
+        self.changed |= other.changed;
+        self.submitted |= other.submitted;
+    }
+}
+
+/// Whether a one-line field keeps `c`: no control character, and neither of
+/// Unicode's line and paragraph separators, which break a line as `\n` does.
+fn kept(c: &char) -> bool {
+    !c.is_control() && !matches!(c, '\u{2028}' | '\u{2029}')
+}
+
 impl UiTextField {
     fn len(&self) -> usize {
         self.text.chars().count()
@@ -27,7 +41,7 @@ impl UiTextField {
 
     /// The caret and anchor kept inside the text: a scene edit or a
     /// shortened text may have left them past its end.
-    fn settle(&mut self) {
+    pub(super) fn settle(&mut self) {
         let len = self.len();
         self.caret = self.caret.min(len);
         self.anchor = self.anchor.min(len);
@@ -58,19 +72,19 @@ impl UiTextField {
     }
 
     /// Types `typed` at the caret over the selection: control characters
-    /// left out, and no more than `max_chars` kept. `true` if the text
-    /// changed.
+    /// and line separators left out, and no more than `max_chars` kept.
+    /// `true` if the text changed.
     pub fn insert(&mut self, typed: &str) -> bool {
         self.settle();
-        let clean: String = typed.chars().filter(|c| !c.is_control()).collect();
-        if clean.is_empty() {
+        let mut clean = typed.chars().filter(kept).peekable();
+        if clean.peek().is_none() {
             return false;
         }
         let mut changed = self.delete_selection();
         let room = self
             .max_chars
             .map_or(usize::MAX, |max| max.saturating_sub(self.len()));
-        let kept: String = clean.chars().take(room).collect();
+        let kept: String = clean.take(room).collect();
         if !kept.is_empty() {
             let at = self.byte_at(self.caret);
             self.text.insert_str(at, &kept);
@@ -202,8 +216,7 @@ impl UiTextField {
                 .then(|| measure(&self.text))
                 .flatten();
             let one = self.apply_measured(key, stops.as_deref());
-            edited.changed |= one.changed;
-            edited.submitted |= one.submitted;
+            edited.add(one);
         }
         edited
     }

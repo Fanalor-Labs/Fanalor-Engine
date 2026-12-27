@@ -200,3 +200,18 @@ fn a_window_resize_is_not_the_game_view_s_screen() {
     alone.feed_game_input(&resized, false);
     assert_eq!(alone.input.screen(), Vec2::new(1600.0, 900.0));
 }
+
+/// In Play, a key is the game's while no text box of the editor has the
+/// keyboard — egui lets it pass — and egui's alone while one has: what
+/// Ctrl+V goes by, as typed text does. (winit makes no key event outside its
+/// backends; a commit takes the same gate.)
+#[test]
+fn a_field_of_the_playing_game_is_typed_in_only_while_egui_has_no_keyboard() {
+    let mut app = App::default().with_ui(|_, _| {}).with_simulation();
+    give_view(&mut app);
+    let commit = WindowEvent::Ime(winit::event::Ime::Commit("p".to_owned()));
+    app.feed_game_input(&commit, true);
+    assert!(app.input.typing().text().is_empty(), "the editor's box's");
+    app.feed_game_input(&commit, false);
+    assert_eq!(app.input.typing().text().typed, "p");
+}

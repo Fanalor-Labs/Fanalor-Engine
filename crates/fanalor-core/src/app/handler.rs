@@ -31,6 +31,7 @@ impl ApplicationHandler for App {
         // Held from here, so a second `resumed` while the renderer is still
         // on its way (the web) does not build a second one.
         self.window = Some(window.clone());
+        self.clipboard = crate::clipboard::Clipboard::of_window(&window, event_loop);
         platform::start_renderer(self, window);
     }
 
@@ -49,6 +50,11 @@ impl ApplicationHandler for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        // What the page's player pasted, before what was typed after it.
+        #[cfg(target_arch = "wasm32")]
+        for text in self.clipboard.take_pasted() {
+            self.input.typing_mut().on_paste(&text);
+        }
         // egui gets first refusal. A keystroke aimed at a text field must not
         // also fly the camera, and a click on a panel must not select in the
         // scene behind it.

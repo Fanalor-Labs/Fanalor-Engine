@@ -1,0 +1,10 @@
+// A text field to paste in and copy from: fixtures/assets/scenes/
+// clipboard.ron. A web-test fixture, built only by
+// crates/fanalor-player/web/test/clipboard.mjs — not a sample.
+(
+    version: 1,
+    name: "Fanalor Clipboard",
+    scene: "scenes/clipboard.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)

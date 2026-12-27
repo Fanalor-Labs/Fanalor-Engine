@@ -35,8 +35,8 @@ pad.
   one line. The text scrolls sideways to keep the caret in the box and is
   cut to it; the caret is a whole-pixel bar, not blinking. Caret stops
   come from the face's metrics (`shape::caret_stops_at`), no glyph needed.
-  No system clipboard in a game's text field yet: the runtime reaches none
-  (only the editor does, through egui-winit).
+  Copy, cut and paste came in 0.6.3
+  (d166-a-field-copies-and-pastes-by-the-system-s-keys.md).
 - **Typing** is `Input::typing`: a key press's `text` (not with Ctrl or
   the logo key, not a control character) and the IME's `Commit` are typed;
   `Preedit` shows at the caret; editing keys count their repeats. The loop

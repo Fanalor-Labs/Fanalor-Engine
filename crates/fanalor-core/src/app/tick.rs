@@ -148,6 +148,10 @@ pub struct Tick<'a> {
     /// The window: fullscreen, its size, vsync and the monitors' modes,
     /// read as the loop last saw them and changed from the next frame on.
     pub window: &'a mut crate::window::GameWindow,
+    /// The clipboard: copy an invitation, or paste one from a button. A
+    /// `UiTextField` copies, cuts and pastes on it by the system's keys on
+    /// its own.
+    pub clipboard: &'a mut crate::Clipboard,
     /// Reached through [`Tick::measure_text`].
     pub(super) measuring: super::measure_text::Measuring<'a>,
     /// Reached through [`Tick::quit`]: asked, never taken back.
@@ -267,6 +271,7 @@ impl App {
                 ui: &mut self.ui_controls,
                 net: &mut self.net,
                 window: &mut self.game_window,
+                clipboard: &mut self.clipboard,
                 measuring: super::measure_text::Measuring {
                     stores: &stores,
                     textures: self.textures.as_ref(),

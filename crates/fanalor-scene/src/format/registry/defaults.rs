@@ -161,6 +161,9 @@ impl ComponentRegistry {
             .register::<UiTextField>(UiTextField::NAME)
             .with_template();
         registry
+            .register::<crate::UiSecretCopy>(crate::UiSecretCopy::NAME)
+            .with_template();
+        registry
             .register::<crate::UiDropdown>(crate::UiDropdown::NAME)
             .with_template();
         registry

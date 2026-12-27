@@ -6,6 +6,7 @@
 #![warn(missing_docs)]
 
 pub mod app;
+mod clipboard;
 pub mod game;
 pub mod input;
 pub mod lobby;
@@ -31,6 +32,7 @@ pub use app::{
     ThumbnailStats, Tick, UiFrame, DEFAULT_BUS_LAYOUT, DEFAULT_INPUT_MAP, DEFAULT_LOAD_BUDGET,
     DEFAULT_SORTING_LAYERS, NET_COUNTERS, THUMBNAIL_CACHE_DIR,
 };
+pub use clipboard::Clipboard;
 pub use game::Game;
 pub use input::{
     ActionMap, ActionState, Binding, Direction, Input, MouseAxis, MouseButton, PadAxis, PadButton,

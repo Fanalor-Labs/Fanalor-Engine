@@ -1,0 +1,26 @@
+// A text field to paste in and copy from: a web-test fixture, not a sample.
+// A 2D camera, and one empty field on a flat orange box. What
+// crates/fanalor-player/web/test/clipboard.mjs types in.
+(
+    version: 3,
+    entities: [
+        (
+            id: "019fe300-0166-7000-8000-000000000101",
+            components: {
+                "Camera2D": (size:1.5,priority:0,active:true),
+                "Name": "Camera 2D",
+                "Transform2D": (translation:(0.0,0.0),rotation:0.0,scale:(1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0166-7000-8000-000000000102",
+            components: {
+                "Name": "Field",
+                "Sprite2D": (color:(0.85,0.55,0.3,1.0),sort_order:0),
+                "Text": (content:"",font:None,size:20.0,pixels_per_em:48,color:(1.0,1.0,1.0,1.0),align:Left,sort_order:1),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(40.0,40.0),offset_max:(640.0,80.0)),
+                "UiTextField": (),
+            },
+        ),
+    ],
+)

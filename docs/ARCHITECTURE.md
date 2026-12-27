@@ -459,6 +459,7 @@ its line here, in order.
 - [A sound out of earshot gives its voice back, and a full mixer takes the one missed least](decisions/d163-a-sound-out-of-earshot-gives-its-voice-back.md)
 - [A material moves its vertices by an offset in the world, in every pass, within a margin it names](decisions/d164-a-material-moves-its-vertices-by-an-offset-in.md)
 - [A 3D query looks only at the colliders near it, and at what was written since the last one](decisions/d165-a-query-looks-only-at-the-colliders-near-it.md)
+- [A text field copies and pastes by the system's keys, on a clipboard a tick reads too](decisions/d166-a-field-copies-and-pastes-by-the-system-s-keys.md)
 - [A game puts its transport around the engine's sockets, and says how much it carries](decisions/d167-a-game-puts-its-transport-around-the-engine-s.md)
 - [A game measures a text with the layout that draws it](decisions/d168-a-game-measures-a-text-with-the-layout-that-draws-it.md)
 
@@ -471,6 +472,7 @@ covers two libraries together stays one file named for both.
 - [winit 0.30 on the web and the desktop: raw motion, cursor grab, pointer lock](api-notes/winit.md)
 - [egui 0.35 API notes](api-notes/egui.md)
 - [`cpal` 0.18 and `symphonia` 0.6 API notes](api-notes/cpal-symphonia.md)
+- [`arboard` 3.6 and `smithay-clipboard` 0.7 notes: the system's clipboard](api-notes/arboard-smithay-clipboard.md)
 - [`fontdue` 0.9 notes](api-notes/fontdue.md)
 - [`rustybuzz` 0.20, `unicode-bidi` 0.3, `unicode-linebreak` 0.1 notes](api-notes/rustybuzz-unicode-bidi-linebreak.md)
 - [`gilrs` 0.11 notes](api-notes/gilrs.md)
