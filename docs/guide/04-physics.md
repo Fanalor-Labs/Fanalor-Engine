@@ -403,7 +403,8 @@ small:
 - Do such a walk, or move the root a whole level hangs under, once a tick
   and before the characters move, not before each of them. It costs the
   next query alone: with 800 colliders under one root, some 150 µs where
-  the ones after it cost under 1.
+  the ones after it cost under 1, and two or three times that if the root
+  jumps further than they are wide.
 
 ### Fast bodies
 

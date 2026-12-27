@@ -130,7 +130,8 @@ the boxes 20 m away and more):
   and 1.00, 168 and 149.
 - **Where it loses.** What was written since the last query is measured
   again by the next one, so a pass over everything between two queries
-  costs about what the old walk did, and that before *every* move if a
+  costs about what the old walk did, up to three times it where the
+  colliders jumped past their own size, and that before *every* move if a
   game makes one before every move. One query among 800 colliders after
   each change, in µs, with no parent and with all of them under one root:
 
@@ -139,6 +140,7 @@ the boxes 20 m away and more):
   | nothing | 45 | 0.1 | 144 | 0.1 |
   | the root moved a millimetre | – | – | 144 | 149 |
   | the root moved a metre | – | – | 144 | 166 |
+  | the root moved three metres | – | – | 143 | 360 |
   | the root written 700 times | – | – | 145 | 151 |
   | a quarter of them moved a metre | 45 | 24 | 144 | 49 |
   | each moved a metre | 45 | 67 | 144 | 168 |
@@ -148,8 +150,9 @@ the boxes 20 m away and more):
   | `query_mut::<Parent>` | 45 | 50 | 143 | 148 |
   | another world asked about | 45 | 50 | – | – |
 
-  The dear one is each collider going two metres in a tick, past its own
-  size: every one jumps, and is taken out and put back.
+  The dear ones are the colliders going past their own size in a tick,
+  as under a root that is teleported: every one jumps, and is taken out
+  and put back.
 - **One `PhysicsWorld3D` asked about two worlds in turn** measures every
   collider again at each switch, the last row: a world of its own for each
   keeps both.
