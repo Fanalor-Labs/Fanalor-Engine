@@ -203,8 +203,9 @@ mod tests {
         let mut typing = Typing::default();
         typing.on_modifiers(false, true, false, false);
         // AZERTY: A is typed where a QWERTY has Q, and Q where it has A.
-        typing.on_key(KeyCode::KeyQ, true, Some("a"));
         typing.on_key(KeyCode::KeyA, true, Some("q"));
+        assert!(typing.text().keys.is_empty(), "Ctrl+Q");
+        typing.on_key(KeyCode::KeyQ, true, Some("a"));
         assert_eq!(typing.text().keys.len(), 1);
         assert_eq!(typing.text().keys[0].edit, Edit::SelectAll);
     }
