@@ -24,7 +24,7 @@ use shortcut::Held;
 /// ([`clipboard`](Self::clipboard)): a focused text field acts on them. The
 /// presses themselves still reach the game's own reads and actions, as a
 /// typed letter's do.
-#[derive(Debug, Clone, Default)]
+#[derive(Clone, Default)]
 pub struct Typing {
     input: TextInput,
     clipboard: ClipboardKeys,
@@ -32,6 +32,22 @@ pub struct Typing {
     ctrl: bool,
     alt: bool,
     logo: bool,
+}
+
+/// Never what was typed, which may be a password: whether something was.
+impl std::fmt::Debug for Typing {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Typing")
+            .field("typed", &format_args!("{} bytes", self.input.typed.len()))
+            .field("keys", &self.input.keys)
+            .field("composing", &self.input.preedit.is_some())
+            .field("clipboard", &self.clipboard)
+            .field("shift", &self.shift)
+            .field("ctrl", &self.ctrl)
+            .field("alt", &self.alt)
+            .field("logo", &self.logo)
+            .finish()
+    }
 }
 
 impl Typing {
@@ -68,7 +84,11 @@ impl Typing {
             KeyCode::Backspace => Some(Edit::Backspace),
             KeyCode::Delete => Some(Edit::Delete),
             KeyCode::Enter | KeyCode::NumpadEnter => Some(Edit::Submit),
-            code if shortcut && shortcut::is_letter('a', text, code == KeyCode::KeyA) => {
+            // Not with Alt: AltGr is Ctrl+Alt on some layouts, and types ą.
+            code if shortcut
+                && !self.alt
+                && shortcut::is_letter('a', text, code == KeyCode::KeyA) =>
+            {
                 Some(Edit::SelectAll)
             }
             _ => None,
@@ -208,6 +228,31 @@ mod tests {
         typing.on_key(KeyCode::KeyQ, true, Some("a"));
         assert_eq!(typing.text().keys.len(), 1);
         assert_eq!(typing.text().keys[0].edit, Edit::SelectAll);
+    }
+
+    /// Polish ą is AltGr+A, which some layouts report as Ctrl+Alt: selecting
+    /// all by it, the next letter would wipe the field.
+    #[test]
+    fn alt_gr_a_selects_nothing() {
+        let mut typing = Typing::default();
+        typing.on_modifiers(false, true, true, false);
+        typing.on_key(KeyCode::KeyA, true, Some("a"));
+        typing.on_key(KeyCode::KeyA, true, Some("ą"));
+        typing.on_key(KeyCode::KeyA, true, None);
+        assert!(typing.text().keys.is_empty());
+    }
+
+    #[test]
+    fn its_debug_never_shows_what_was_typed() {
+        let mut typing = Typing::default();
+        typing.on_key(KeyCode::KeyH, true, Some("hunter2"));
+        typing.on_preedit("composed", None);
+        typing.on_paste("pasted");
+        let shown = format!("{typing:?}");
+        for text in ["hunter2", "composed", "pasted"] {
+            assert!(!shown.contains(text), "{shown}");
+        }
+        assert!(shown.contains("7 bytes") && shown.contains("6 bytes"));
     }
 
     #[test]
