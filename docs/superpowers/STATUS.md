@@ -1,67 +1,60 @@
-# After 0.6.2 — where to pick up
+# After 0.6.3 — where to pick up
 
 Working file. It holds what is next and what the user still has to
 decide; what 0.6.0 built is in `changelog/0.x/0.6/0.6.0.md` (with
 "Migrating from 0.5"), the README's 0.6.0 paragraph and roadmap rows
-173a–186, and `docs/decisions/` 173a–186; what 0.6.1 and 0.6.2 fixed
-and added is in `changelog/0.x/0.6/0.6.1.md` and `0.6.2.md` and the
-README's paragraphs for each. Rewrite it when 0.7 starts; delete it
-when nothing here is open.
+173a–186, and `docs/decisions/` 173a–186; what 0.6.1, 0.6.2 and 0.6.3
+fixed and added is in `changelog/0.x/0.6/0.6.1.md`, `0.6.2.md` and
+`0.6.3.md` and the README's paragraphs for each. Rewrite it when 0.7
+starts; delete it when nothing here is open.
 
-## 0.6.2: done
+## 0.6.3: done
 
-A patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 were: fixes and small
-additions, the API kept and only added to (decision 173b). Six pull
-requests with changelog fragments, and three for CI and tests only:
+A patch with no stages, as 0.5.2, 0.5.3, 0.6.1 and 0.6.2 were: what
+online games asked for, the API kept and only added to (decision 173b).
+Four issues, each a pull request with its changelog fragment, and one
+for CI only:
 
-- **#254** (`fix/scene-open-syncs-prefabs`, issue #253): the opening
-  scene `App::load_scene` asks for is synced with its prefabs, as every
-  other scene change is (`App::after_scene_change`, decision d059). Not
-  on a replication client for an instance it sets aside (below).
-- **#255** (`perf/skin-joints-cached`, issue #250): each skin's joints
-  are kept as entities and found again only when its `Skin3D` or the
-  hierarchy changes (decision 155); `skinning3d/pose/100x6x30`
-  4.6 → 1.1 ms.
-- **#263** (`feature/game-close`, issue #257): `Tick::quit` ends the
-  loop after the frame as a closed window does; `UiFrame::take_game_quit`
-  lets the editor stop Play, `Headless::quit_requested` tells a headless
-  caller, and a dedicated server stops its run (decision d162).
-- **#264** (`fix/far-loops-free-voices`, issue #258): a source past its
-  range gives its voice back and keeps time without one; a full mixer
-  steals by a new order and `PlayParams` has a `priority` and an
-  `offset` (decision d163).
-- **#265** (`feature/options-language`, issue #256): the options screen's
-  words are locale keys with English behind them, and a Language row
-  keeps the choice in `Settings::language` (decision d161).
-- **#266** (`feature/material-vertex-offset`, issue #259): a custom
-  surface material's `vertex_offset` hook moves its vertices in every
-  pass, its bounds grown by `vertex_offset_max` (decision d164).
-- CI and tests: **#260** (`fix/test-port-races`) takes the editor's and
-  the Hub's bridge ports from the log rather than a dropped listener;
-  **#261** (`perf/bench-interest-layout`) builds the benches with every
-  function on 64 bytes (decision d160); **#262**
-  (`fix/streaming-walk-test`) paces the streaming walk on its loads and
-  caps its held frames.
+- **#272** (`feature/server-transport`, issue #269): a game puts its own
+  transport around the engine's sockets with `NetConfig::with_wrapper`,
+  the dedicated server and its command line included;
+  `Transport::max_payload` says how much it carries, and
+  `Server::new_on` and `open_on` host on a transport already made
+  (decision d167).
+- **#274** (`feature/measure-text`, issue #268): `tick.measure_text`
+  answers a text's size and lines by the layout that draws it (decision
+  d168).
+- **#275** (`feature/clipboard`, issue #270): copy, cut and paste in
+  `UiTextField`, `tick.clipboard`, and `UiSecretCopy` for a field that
+  shows a key (decision d166).
+- **`perf/query3d-broad-phase`** (issue #271): a 3D character's move and
+  the 3D queries look only at the colliders near them, found in a tree
+  of bounds kept in step by a log of writes in `fanalor-ecs` (decision
+  d165); a move among 800 far boxes 49 → 1.7 µs.
+- CI: **#273** (`fix/clippy-new-stable`): two lints of Rust 1.101, which
+  CI's `stable` had moved to.
 
-The release PR, from `release/0.6.2`, is the version bump, the changelog,
+The release PR, from `release/0.6.3`, is the version bump, the changelog,
 the README, the bug template, the site in both languages, the guide's
-standalone tag, this file, RELEASE.md's notes now in English, CLAUDE.md's
-line on commit authors and a doc comment in `draw3d/joints.rs`. CI's
-`semver` job compares it with `v0.6.1`.
+standalone tag and this file. CI's `semver` job compares it with
+`v0.6.2`.
 
 **By hand, the user's:**
 
-- **The tag `v0.6.2`** on the commit whose CI on `main` is green, bench
+- **The tag `v0.6.3`** on the commit whose CI on `main` is green, bench
   included, and the GitHub release on it: short notes in English (a
   paragraph, then **What's new**, from 0.6.2 on; RELEASE.md §3), the
   release's file linked at the tag
-  (`…/blob/v0.6.2/changelog/0.x/0.6/0.6.2.md`), saying the API is kept.
+  (`…/blob/v0.6.3/changelog/0.x/0.6/0.6.3.md`), saying the API is kept.
 - **Fanalor Hub on the release**: publishing it runs
   `.github/workflows/hub-release.yml`; check both archives
-  (`fanalor-hub-v0.6.2-windows-x86_64.zip`,
-  `fanalor-hub-v0.6.2-linux-x86_64.tar.gz`) are attached and its run is
+  (`fanalor-hub-v0.6.3-windows-x86_64.zip`,
+  `fanalor-hub-v0.6.3-linux-x86_64.tar.gz`) are attached and its run is
   green.
-- **Branches to delete** once 0.6.2 is out: the release's own
+- **Branches to delete** once 0.6.3 is out: the release's own
+  (`feature/server-transport`, `fix/clippy-new-stable`,
+  `feature/measure-text`, `feature/clipboard`,
+  `perf/query3d-broad-phase`, `release/0.6.3`), 0.6.2's
   (`fix/scene-open-syncs-prefabs`, `perf/skin-joints-cached`,
   `feature/game-close`, `fix/far-loops-free-voices`,
   `feature/options-language`, `feature/material-vertex-offset`,
@@ -93,11 +86,14 @@ line on commit authors and a doc comment in `draw3d/joints.rs`. CI's
   after a reload, and the Game menu's retired-copies line. 0.6.1's tests
   ran on Linux; #244's Windows behaviour rests on cargo's `--lib`
   semantics, checked in a scratch workspace. Feudo's developer checks it.
+- **Copy and paste** (decision d166) on Windows and on macOS, compiled
+  and not run by hand, and in Safari and Firefox: a text copied in
+  another program and pasted in a game's text field, and back.
 - **Fanalor Hub's Browse…** on Windows and on a Linux desktop (the
   portal, and `zenity` without one); the tests drive a stand-in dialog.
 - **The plain standalone form on the published tag**: `cargo xtask
   new-game my-game --standalone ../my-game` with no `--engine-path`
-  builds from `v0.6.2` (decision 184's Not yet: CI builds a standalone
+  builds from `v0.6.3` (decision 184's Not yet: CI builds a standalone
   game by path only).
 - **The phone** (RELEASE.md §4): the courtyard on the Android phone in
   Brave (as on 2026-12-13) and an iPhone in Safari, decision 171's
@@ -215,9 +211,12 @@ and `UiSettings` is folded into `Settings` (173a).
   when the PPA goes and the version check stays. The web test
   `pointerlock.mjs` failed once on WebGPU beside a second Chromium and
   passed alone three times (decision 186): load-dependent. The sandbox's
-  wasm is 14 224 bytes under its budget at 0.6.2, down from 43 079 at
-  186 (`docs/WEB.md`): the next growth may need the budget raised on
-  purpose.
+  wasm was 14 224 bytes under its budget at 0.6.2 (`docs/WEB.md`); with
+  the clipboard, d166 measured 8 021 to spare on Rust 1.97 and 59 854 on
+  1.101, CI's: the room is the compiler's, and the next growth may need
+  the budget raised on purpose. CI's Rust floats on `stable`: 1.101
+  arrived in the middle of 0.6.3 and its clippy broke `main` (#273);
+  pinning it is undecided (below).
 - **The API** (173b): older event records (`CollisionEvent2D`/`3D`,
   `JointBroken2D`/`3D`, …) stay exhaustive; structs games do not build
   (`Settings`, `RenderSettings`, `SolverParams`, `Limits`, …) have no
@@ -315,6 +314,38 @@ and `UiSettings` is folded into `Settings` (173a).
   values or margin for the hook; no motion vectors; the editor's preview
   sphere is drawn at time 0, not animated or framed by the margin; CPU
   queries (picking by collider, snapping) do not follow the offset.
+- **3D queries** (decision d165): what was written since the last query
+  is measured again by the next, so a `query_mut` over `Transform3D`,
+  `Collider3D` or `Parent`, a move of what every collider hangs under,
+  or one `PhysicsWorld3D` asked about two worlds in turn can cost what
+  every query did before 0.6.3, and twice it at worst (each collider and
+  their root moved a metre).
+- **2D queries** (decision d165): they have the cost far colliders gave
+  3D — 800 far boxes make a 2D move 41 µs against 0.4 alone. They take
+  `&World` and nothing else, so a tree has nowhere to be kept without
+  new API: a minor's. The log of writes serves 2D as it is.
+- **The clipboard** (decision d166): in a browser no Paste button
+  (`text()` is `None` there), no copy on a page not served over `https`,
+  and a copy only shortly after a gesture; Safari and Firefox untested;
+  the Windows and macOS halves compiled and not run by hand, and a read
+  has no deadline there; no primary selection on X11, no context menu on
+  a field, no Paste key drawn for a pad or a touch screen. On Wayland,
+  losing the last keyboard with something copied can close the game:
+  `smithay-clipboard`'s race, seen 4 times in some 700 tries, and the
+  fix is theirs.
+- **Transports** (decision d167): no encrypted transport in the engine
+  (a key exchange, a server identity the client can check, a replay
+  window, all inside the web's size budget); no fragments smaller than
+  1024 bytes, so a transport carries 1050 at least, until the next
+  protocol version; LAN discovery and a WebSocket's handshake are not
+  wrapped.
+- **Bursts of messages** (`fanalor-net`, older than 0.6.3): a flush may
+  send 64 packets (`max_packets_per_flush`) while an ack covers 33, so
+  sustained bursts can answer `ChannelFull`.
+- **Measuring text** (decision d168): no element that fits its own text
+  (`UiFitText`, designed there, waits for a second game to ask); a rich
+  text in the world is not measured at its own `pixels_per_em`; where a
+  letter is — a caret's stop, a link's box — is not answered.
 - **Seen in 0.6.2's CI and release pass**:
   - `batch/upload-fresh`'s bench threshold is too tight on lavapipe;
   - `ui/panels-20` is bimodal per process: ~445 µs or ~800 µs on the same
@@ -336,14 +367,17 @@ and `UiSettings` is folded into `Settings` (173a).
   should a finger that lands on an interactive `UiPanel3D`'s control
   take it from the zone, as 170a lets a HUD control? It reverses 179b's
   pinned test, so it waits for the user's call.
+- **CI's Rust**: pin the toolchain, and move it on purpose, or keep
+  floating on `stable` and meet each new clippy when it arrives, as
+  1.101's in 0.6.3 (#273)?
 
 ## How a release is built
 
 Carried over from 0.5's spec and kept through 0.5.1's and 0.6's; the
 specs are deleted now that their decisions are in `docs/decisions/`. A
-patch of fixes with no stages, as 0.5.2, 0.5.3, 0.6.1 and 0.6.2, has no
-spec: its pull requests carry their changelog fragments, and the
-release assembles them.
+patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 to 0.6.3, has no spec:
+its pull requests carry their changelog fragments, and the release
+assembles them.
 
 - **A spec per release** in `docs/superpowers/specs/`: goal, non-goals,
   the rules every stage follows, the stages with their acceptance points,
