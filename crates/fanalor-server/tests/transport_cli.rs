@@ -31,14 +31,68 @@ use sealing::Log;
 
 const AS_SERVER: &str = "FANALOR_TEST_SEALED_SERVER";
 const ENTITIES: usize = 300;
+const NAME: &str = "the_command_line_runs_on_the_game_s_transport";
 
 fn main() -> ExitCode {
     if std::env::var_os(AS_SERVER).is_some() {
         return serve();
     }
-    play();
-    println!("test the_command_line_runs_on_the_game_s_transport ... ok");
+    // `cargo test`'s harness is off, its arguments are not.
+    match asked(std::env::args().skip(1)) {
+        Asked::List => println!("{NAME}: test"),
+        Asked::Nothing => {}
+        Asked::Run => {
+            play();
+            println!("test {NAME} ... ok");
+        }
+    }
     ExitCode::SUCCESS
+}
+
+/// What a test runner's arguments ask of this binary's one test.
+#[derive(PartialEq)]
+enum Asked {
+    Run,
+    List,
+    Nothing,
+}
+
+/// Reads them as the standard harness does, as far as one test needs:
+/// `--list`, `--ignored`, `--exact`, `--skip` and names to filter by.
+fn asked(args: impl Iterator<Item = String>) -> Asked {
+    let (mut list, mut ignored, mut exact) = (false, false, false);
+    let (mut names, mut skipped) = (Vec::new(), Vec::new());
+    let mut args = args;
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--list" => list = true,
+            "--ignored" => ignored = true,
+            "--exact" => exact = true,
+            "--skip" => skipped.extend(args.next()),
+            // The rest that take a value, which is no name.
+            "--format" | "--color" | "--test-threads" | "--logfile" | "--shuffle-seed" | "-Z" => {
+                args.next();
+            }
+            flag if flag.starts_with('-') => {
+                skipped.extend(flag.strip_prefix("--skip=").map(str::to_owned))
+            }
+            _ => names.push(arg),
+        }
+    }
+    let is = |wanted: &String| {
+        if exact {
+            NAME == wanted
+        } else {
+            NAME.contains(wanted.as_str())
+        }
+    };
+    if ignored || skipped.iter().any(is) || !(names.is_empty() || names.iter().any(is)) {
+        Asked::Nothing
+    } else if list {
+        Asked::List
+    } else {
+        Asked::Run
+    }
 }
 
 fn app() -> App {
