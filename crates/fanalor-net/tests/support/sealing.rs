@@ -19,6 +19,10 @@ pub const OVERHEAD: usize = MARK.len() + 1 + 8 + TAG;
 const MARK: [u8; 5] = *b"SEAL:";
 const TAG: usize = 16;
 
+/// The most datagrams it drops between two updates before it reads no more:
+/// a flood of junk costs a tick that much and waits for the next.
+pub const MAX_DROPPED: usize = 1024;
+
 /// The direction byte of what a server sends, and of what a client does.
 pub const FROM_SERVER: u8 = 0;
 pub const FROM_CLIENT: u8 = 1;
@@ -69,6 +73,7 @@ impl Log {
                     SessionRole::Client { .. } => FROM_CLIENT,
                 },
                 counter: 0,
+                dropped: 0,
                 log: log.clone(),
             })
         }
@@ -80,6 +85,8 @@ struct Sealing {
     /// The direction byte of what this end sends.
     from: u8,
     counter: u64,
+    /// Datagrams dropped since the last update.
+    dropped: usize,
     log: Log,
 }
 
@@ -114,6 +121,7 @@ pub fn open(bytes: &[u8]) -> Option<(u8, Vec<u8>)> {
 
 impl Transport for Sealing {
     fn update(&mut self, now: Duration) -> Result<(), TransportError> {
+        self.dropped = 0;
         self.inner.update(now)
     }
 
@@ -139,7 +147,10 @@ impl Transport for Sealing {
     }
 
     fn recv(&mut self) -> Result<Option<Datagram>, TransportError> {
-        while let Some(datagram) = self.inner.recv()? {
+        while self.dropped < MAX_DROPPED {
+            let Some(datagram) = self.inner.recv()? else {
+                break;
+            };
             match open(&datagram.payload) {
                 // Its own datagram sent back at it is no peer's.
                 Some((from, payload)) if from != self.from => {
@@ -149,7 +160,10 @@ impl Transport for Sealing {
                         payload,
                     }));
                 }
-                _ => self.log.lock().refused += 1,
+                _ => {
+                    self.dropped += 1;
+                    self.log.lock().refused += 1;
+                }
             }
         }
         Ok(None)

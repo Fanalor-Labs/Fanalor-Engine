@@ -5,6 +5,8 @@
 //! disagree, and answers that make no sense.
 #![cfg(not(target_arch = "wasm32"))]
 
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use fanalor_net as net;
@@ -20,7 +22,7 @@ mod relay;
 mod sealing;
 
 use relay::Relay;
-use sealing::{Log, OVERHEAD};
+use sealing::{Log, MAX_DROPPED, OVERHEAD};
 
 const TICK: Duration = Duration::from_millis(16);
 
@@ -211,6 +213,73 @@ fn a_wrapped_session_loses_nothing_over_a_websocket() {
         seen.roles,
         [SessionRole::Server, SessionRole::Client { server }]
     );
+}
+
+/// Junk, `left` of it, as fast as it is read.
+struct Flood {
+    left: Arc<AtomicUsize>,
+}
+
+impl Transport for Flood {
+    fn send(&mut self, _: Address, _: &[u8]) -> Result<(), TransportError> {
+        Ok(())
+    }
+
+    fn recv(&mut self) -> Result<Option<Datagram>, TransportError> {
+        let left = self.left.load(Ordering::Relaxed);
+        Ok((left > 0).then(|| {
+            self.left.store(left - 1, Ordering::Relaxed);
+            Datagram {
+                from: Address::Memory(7),
+                payload: vec![6; 64],
+            }
+        }))
+    }
+
+    fn reaches(&self, _: Address) -> bool {
+        true
+    }
+
+    fn local_addr(&self) -> Option<Address> {
+        None
+    }
+}
+
+/// A wrapper drops what it cannot open where the endpoint does not see it,
+/// so its own bound is the only one: a receive reads that much junk, and
+/// the next one as much again.
+#[test]
+fn a_flood_of_junk_cannot_hold_a_wrapped_receive() {
+    const JUNK: usize = 1_000_000;
+    let left = Arc::new(AtomicUsize::new(JUNK));
+    let log = Log::default();
+    let config = NetConfig::default().with_wrapper(log.wrapper());
+    let mut server = Endpoint::server(Flood { left: left.clone() }, config);
+    for tick in 1..=3u32 {
+        server.receive(TICK * tick);
+        let read = JUNK - left.load(Ordering::Relaxed);
+        assert_eq!(read, MAX_DROPPED * tick as usize, "after {tick} receives");
+    }
+}
+
+/// And under a flood short of the bound the session it is aimed at goes on.
+#[test]
+fn a_wrapped_session_carries_on_through_junk() {
+    let network = MemoryNetwork::new();
+    let transport = network.endpoint();
+    let address = transport.address();
+    let log = Log::default();
+    let config = NetConfig::default().with_wrapper(log.wrapper());
+    let mut server = Endpoint::server(transport, config.clone());
+    let mut client = Endpoint::client(network.endpoint(), address, config);
+    let mut stranger = network.endpoint();
+    exchange(&mut server, &mut client, Duration::ZERO, || {
+        for _ in 0..MAX_DROPPED / 8 {
+            stranger.send(address, &[6; 64]).expect("sends");
+        }
+    });
+    let seen = log.seen();
+    assert!(seen.refused as usize > MAX_DROPPED, "{seen:?}");
 }
 
 /// The port of a wrapped host never answers in the clear, from its first

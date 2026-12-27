@@ -135,7 +135,19 @@ pub trait Transport {
     fn send(&mut self, to: Address, payload: &[u8]) -> Result<(), TransportError>;
 
     /// The next datagram that arrived, or `None` once there is none left
-    /// this tick.
+    /// this tick: the engine stops at it, and asks again after the next
+    /// [`update`](Self::update).
+    ///
+    /// The engine reads a bounded number of datagrams a tick, and counts
+    /// only those it is handed. A transport that drops some itself — one
+    /// that does not decrypt, one too long — must bound those too, or a
+    /// stranger's flood of junk holds one call, and the frame with it, for
+    /// as long as it lasts. Count what is dropped, and past a limit answer
+    /// `None`: what is left waits for the next tick. A limit for the whole
+    /// tick, cleared in [`update`](Self::update), is tighter than one for
+    /// each call. Around a thousand is enough for a socket whose buffer
+    /// holds fewer; a limit of a few dozen lets a small flood keep the
+    /// players' own datagrams waiting.
     fn recv(&mut self) -> Result<Option<Datagram>, TransportError>;
 
     /// Whether `to` is the kind of address this transport sends to — how a
