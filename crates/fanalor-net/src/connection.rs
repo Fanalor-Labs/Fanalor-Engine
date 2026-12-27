@@ -27,6 +27,10 @@ const MIN_RESEND: Duration = Duration::from_millis(20);
 const MAX_RESEND: Duration = Duration::from_secs(1);
 
 /// What a connection has done, for a profiler or a stats overlay.
+///
+/// Its bytes are the connection's own: what a
+/// [`NetConfig::wrapper`](crate::NetConfig::wrapper) adds to each datagram,
+/// as the headers of UDP and IP, is not counted.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct ConnectionStats {
     /// The smoothed round-trip time; 100 ms until the first is measured.

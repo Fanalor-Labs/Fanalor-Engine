@@ -71,6 +71,11 @@ pub const MAX_SERVER_NAME: usize = 64;
 /// [`HostOptions`](crate::HostOptions), opened beside the session by
 /// `tick.net.host` (or by [`advertise`] for a session made by hand).
 ///
+/// The answers go in the clear to anyone the [`scope`](Self::scope) lets
+/// ask, whatever [`NetConfig::wrapper`] does to the session: every field of
+/// an [`Advert`] — the name, the game's id, how many play and may, whether
+/// the match has begun, both ports, the session's fingerprint.
+///
 /// Non-exhaustive: a 0.6.x patch may add a field, so outside this crate it is
 /// made from `Default` (or its constructor) and changed field by field or
 /// through its `with_…` setters where it has them; a struct literal does not
@@ -174,6 +179,9 @@ pub struct ServerInfo {
     /// Whether this client could join it: the same wire protocol and the
     /// fingerprint the search asked for. One that is not would refuse the
     /// join as `ProtocolMismatch`; a list shows it greyed, or leaves it out.
+    /// A [`NetConfig::wrapper`] is no part of a fingerprint: a server that
+    /// wraps its transport otherwise is compatible here, and a join to it
+    /// times out.
     pub compatible: bool,
     /// Where its answer came from.
     pub from: SocketAddr,
