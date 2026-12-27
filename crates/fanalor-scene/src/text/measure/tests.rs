@@ -12,7 +12,7 @@ use fanalor_testkit::{
 use super::*;
 use crate::sprite::sheets::Sheets;
 use crate::text::{icons, prepare, resolve_fonts, Align};
-use crate::ui::{mesh, UiControls, UiLayout};
+use crate::ui::{mesh, Rect, UiControls, UiLayout};
 use crate::{SceneId, UiRect};
 
 const SCREEN: Vec2 = Vec2::new(1000.0, 900.0);
@@ -262,6 +262,67 @@ fn a_plain_texts_size_does_not_depend_on_the_scale() {
             );
             let kept = stores.measure(&text, scale, Some(at_one.size.x));
             assert_eq!(kept.lines, at_one.lines, "{name}: broken at {scale}");
+        }
+    }
+}
+
+/// `count` texts of a few words, each with a size out of `sizes` and a
+/// width of three to twenty ems to wrap at: the same ones every run.
+fn many(count: usize, sizes: std::ops::Range<f32>) -> impl Iterator<Item = (Text, f32)> {
+    let words: Vec<&str> = PROSE.split(' ').collect();
+    let mut state = 0x268_u64;
+    let mut next = move || {
+        // Knuth's MMIX generator; its high bits are the good ones.
+        state = state
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
+        (state >> 40) as f32 / (1u64 << 24) as f32
+    };
+    (0..count).map(move |_| {
+        let content: Vec<&str> = (0..4 + (next() * 12.0) as usize)
+            .map(|_| words[(next() * words.len() as f32) as usize])
+            .collect();
+        let size = sizes.start + next() * (sizes.end - sizes.start);
+        let text = Text {
+            size,
+            ..chat(&content.join(" "))
+        };
+        (text, size * (3.0 + next() * 17.0))
+    })
+}
+
+/// A plain text in the world, sized in units rather than points, is
+/// measured as it is drawn there: at its own `pixels_per_em`.
+#[test]
+fn a_wrapped_text_in_the_world_is_measured_as_it_is_drawn() {
+    let mut stores = Stores::new();
+    for (mut text, width) in many(2000, 0.1..3.0) {
+        text.max_width = Some(width);
+        text.set_font(None, &mut stores.fonts);
+        let measured = stores.measure(&text, 1.0, None);
+        let drawn = shape::bounds(&text, &stores.fonts).expect("a face");
+        assert!(
+            measured.size.distance(drawn.max - drawn.min) < 0.01 * text.size,
+            "{:?} at {width}: {measured:?} for {drawn:?}",
+            text.size
+        );
+    }
+}
+
+/// Lines that end near the edge break at the same word at every scale, and
+/// in a rect of the measured size.
+#[test]
+fn a_plain_text_breaks_the_same_at_every_scale() {
+    let mut stores = Stores::new();
+    for (text, width) in many(1000, 8.0..40.0) {
+        let one = stores.measure(&text, 1.0, Some(width));
+        assert!(one.size.x <= width + text.size / 1000.0, "{one:?}, {width}");
+        for scale in SCALES {
+            let measured = stores.measure(&text, scale, Some(width));
+            assert_eq!(measured.lines, one.lines, "{scale}: {width}, {text:?}");
+            let rect = Rect::new(AT, AT + one.size);
+            let fitted = stores.measure(&text, scale, Some(rect.size().x));
+            assert_eq!(fitted.lines, one.lines, "{scale}: {width}, {text:?}");
         }
     }
 }

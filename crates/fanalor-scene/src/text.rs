@@ -188,9 +188,18 @@ impl Text {
         self.pixels_per_em.clamp(1, Self::MAX_PIXELS_PER_EM)
     }
 
+    /// How far past its width a line may reach and still fit, in ems: less
+    /// than one unit of a 1000-unit face, so no letter ever shows past the
+    /// edge, and many times what floats lose between a text's measured width
+    /// and the width a rect made of it comes back as. A share of the em, not
+    /// of a pixel: a text breaks the same at every raster size.
+    const SLACK: f32 = 1.0 / 1024.0;
+
     /// How its lines break at `px` raster pixels per em, wrapping at
     /// `width` entity units — its own [`max_width`](Self::max_width), or a
-    /// narrower one a rect imposes.
+    /// narrower one a rect imposes. A line up to a 1024th of the text's em
+    /// past `width` still fits, so that a rect as wide as the text was
+    /// measured does not break it.
     pub fn wrap_at(&self, px: u32, width: Option<f32>) -> fanalor_assets::fonts::Wrap {
         let per_unit = if self.size.is_finite() && self.size > 0.0 {
             px as f32 / self.size
@@ -198,7 +207,11 @@ impl Text {
             0.0
         };
         fanalor_assets::fonts::Wrap {
-            max_width: width.map(|w| w * per_unit),
+            // No room at all wraps nothing, and must stay none.
+            max_width: width.map(|w| match w * per_unit {
+                max if max > 0.0 => max + px as f32 * Self::SLACK,
+                none => none,
+            }),
             line_spacing: self.line_spacing,
         }
     }

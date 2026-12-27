@@ -25,7 +25,9 @@ pub struct TextSize {
     /// Its box, in the points a [`UiRect`](crate::UiRect) is given in: as
     /// wide as its widest line, as tall as from the first line's ascent to
     /// the last line's descent. A rect of this size at the same place shows
-    /// the same lines.
+    /// the same lines — unless the width asked for is narrower than a
+    /// letter: keep that width there. A wrapped line may pass the width
+    /// asked for by up to a 1024th of the text's size, which no eye sees.
     pub size: Vec2,
     /// How many lines it is drawn on: one for each `\n` and each wrap, and
     /// one more. An empty text is one empty line, as tall as its font; no
