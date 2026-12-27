@@ -9,10 +9,16 @@ use std::sync::{Arc, Mutex};
 use super::layout::{TextLayout, Wrap};
 use super::span::Span;
 
-/// How many layouts one generation holds before it ages. Far more than a
-/// screen of text; a game that lays out a new string every frame (a timer)
-/// churns through it without growing.
+/// How many layouts are kept. Far more than a screen of text; a game that
+/// lays out a new string every frame (a timer) churns through it without
+/// growing.
 const CAPACITY: usize = 4096;
+
+/// How many layouts are made before the cache's clock moves on, and how
+/// many places a full cache makes at once: small enough to tell what a
+/// frame uses from what was used a while ago, large enough that making room
+/// is rare.
+const AGE: usize = 512;
 
 /// What one layout was made from, and the layout.
 #[derive(Debug)]
@@ -22,41 +28,51 @@ struct Entry {
     wrap: Wrap,
     /// `None` is cached too: a text whose fonts have no face.
     layout: Option<Arc<TextLayout>>,
+    /// The cache's clock when it was last asked for.
+    used: u64,
 }
 
-/// The layouts kept, in two generations: those used since the last ageing,
-/// and those that were used before it. A full `young` becomes `old`, whose
-/// unused are dropped; one used again is young again. So a text drawn every
-/// frame outlives any number of strings laid out once — measured at a width
-/// tried and dropped — short of [`CAPACITY`] of them in one frame.
+/// The layouts kept, each with when it was last used, on a clock that
+/// counts [`AGE`] layouts made. A full cache drops those unused the longest,
+/// so a text drawn every frame outlives any number of strings laid out once
+/// — measured at a width tried and dropped.
 #[derive(Debug, Default)]
-struct Generations {
-    young: HashMap<u64, Entry>,
-    old: HashMap<u64, Entry>,
+struct Kept {
+    entries: HashMap<u64, Entry>,
+    clock: u64,
+    /// Layouts made since the clock last moved.
+    made: usize,
 }
 
-impl Generations {
-    /// The entry under `key` if `is` says it is the one, young from now on.
+impl Kept {
+    /// The layout under `key` if `is` says it is the one, used now.
     fn find(&mut self, key: u64, is: impl Fn(&Entry) -> bool) -> Option<Option<Arc<TextLayout>>> {
-        if let Some(entry) = self.young.get(&key).filter(|entry| is(entry)) {
-            return Some(entry.layout.clone());
-        }
-        let entry = self.old.remove(&key).filter(|entry| is(entry))?;
-        let layout = entry.layout.clone();
-        self.keep(key, entry);
-        Some(layout)
+        let entry = self.entries.get_mut(&key).filter(|entry| is(entry))?;
+        entry.used = self.clock;
+        Some(entry.layout.clone())
     }
 
-    fn keep(&mut self, key: u64, entry: Entry) {
-        if self.young.len() >= CAPACITY {
-            self.old = std::mem::take(&mut self.young);
+    fn keep(&mut self, key: u64, mut entry: Entry) {
+        if self.entries.len() >= CAPACITY {
+            self.make_room();
         }
-        self.young.insert(key, entry);
+        if self.made >= AGE {
+            self.made = 0;
+            self.clock += 1;
+        }
+        self.made += 1;
+        entry.used = self.clock;
+        self.entries.insert(key, entry);
     }
 
-    fn clear(&mut self) {
-        self.young.clear();
-        self.old.clear();
+    /// Drops the longest unused until [`AGE`] places are free.
+    fn make_room(&mut self) {
+        while self.entries.len() > CAPACITY - AGE {
+            let Some(oldest) = self.entries.values().map(|entry| entry.used).min() else {
+                return;
+            };
+            self.entries.retain(|_, entry| entry.used > oldest);
+        }
     }
 }
 
@@ -64,7 +80,7 @@ impl Generations {
 /// can be asked for through `&Fonts`, which the draw holds.
 #[derive(Debug, Default)]
 pub(crate) struct LayoutCache {
-    entries: Mutex<Generations>,
+    entries: Mutex<Kept>,
 }
 
 impl LayoutCache {
@@ -79,20 +95,21 @@ impl LayoutCache {
     ) -> Option<Arc<TextLayout>> {
         let key = key(text, spans, wrap);
         let is = |entry: &Entry| entry.text == text && entry.spans == spans && entry.wrap == wrap;
-        if let Ok(mut entries) = self.entries.lock() {
-            if let Some(layout) = entries.find(key, is) {
+        if let Ok(mut kept) = self.entries.lock() {
+            if let Some(layout) = kept.find(key, is) {
                 return layout;
             }
         }
         let layout = make().map(Arc::new);
-        if let Ok(mut entries) = self.entries.lock() {
-            entries.keep(
+        if let Ok(mut kept) = self.entries.lock() {
+            kept.keep(
                 key,
                 Entry {
                     text: text.to_owned(),
                     spans: spans.to_vec(),
                     wrap,
                     layout: layout.clone(),
+                    used: 0,
                 },
             );
         }
@@ -103,19 +120,17 @@ impl LayoutCache {
     /// changed, so glyph ids and advances may differ.
     pub fn clear(&mut self) {
         match self.entries.get_mut() {
-            Ok(entries) => entries.clear(),
+            Ok(kept) => kept.entries.clear(),
             // A panic while the lock was held left it poisoned; the map is
             // still a map, and emptying it is always safe.
-            Err(poisoned) => poisoned.into_inner().clear(),
+            Err(poisoned) => poisoned.into_inner().entries.clear(),
         }
     }
 
     /// How many layouts are kept.
     #[cfg(test)]
     pub fn len(&self) -> usize {
-        self.entries
-            .lock()
-            .map_or(0, |entries| entries.young.len() + entries.old.len())
+        self.entries.lock().map_or(0, |kept| kept.entries.len())
     }
 }
 

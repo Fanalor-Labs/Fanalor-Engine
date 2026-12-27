@@ -171,8 +171,26 @@ fn a_text_used_every_frame_outlives_the_strings_laid_out_once() {
     for i in 0..10_000 {
         laid(&fonts, &format!("once {i}"));
     }
-    assert!(fonts.layouts.len() <= 2 * 4096, "it does not grow");
+    assert!(fonts.layouts.len() <= 4096, "it does not grow");
     assert!(!Arc::ptr_eq(&first, &laid(&fonts, "0 0")), "unused: gone");
+}
+
+/// A world of three thousand texts, each laid out every frame, with new
+/// strings coming in beside them: none of the three thousand is made again.
+#[test]
+fn a_big_worlds_texts_are_all_kept() {
+    let fonts = fonts();
+    let frame = || -> Vec<_> { (0..3000).map(|i| laid(&fonts, &i.to_string())).collect() };
+    let first = frame();
+    for number in 0..20 {
+        for i in 0..100 {
+            laid(&fonts, &format!("new {number} {i}"));
+        }
+        let again = frame();
+        let made = first.iter().zip(&again).filter(|(a, b)| !Arc::ptr_eq(a, b));
+        assert_eq!(made.count(), 0, "frame {number}: laid out again");
+        assert!(fonts.layouts.len() <= 4096, "it does not grow");
+    }
 }
 
 #[test]
