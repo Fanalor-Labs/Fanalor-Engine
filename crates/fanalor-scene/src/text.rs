@@ -2,10 +2,12 @@
 
 pub mod icons;
 pub mod markup;
+mod measure;
 pub mod paragraph;
 mod prepare;
 pub mod shape;
 
+pub use measure::{TextMeasure, TextSize};
 pub use prepare::{prepare, prepare_panels, resolve_fonts, ui_px};
 
 use fanalor_assets::{AssetPath, Font, Fonts, Handle};
@@ -199,6 +201,12 @@ impl Text {
             max_width: width.map(|w| w * per_unit),
             line_spacing: self.line_spacing,
         }
+    }
+
+    /// The width it wraps at in a rect `rect` points wide: a rect wraps its
+    /// text at its own width when the text wraps at all.
+    pub(crate) fn wrap_in(&self, rect: f32) -> Option<f32> {
+        self.max_width.map(|width| width.min(rect))
     }
 
     /// Points the text at `path` (or the default font) and resolves it.

@@ -1,0 +1,154 @@
+# A game measures a text with the layout that draws it
+
+Issue #268, from a game's chat: lines of any length, each broken into the
+rows it takes, stacked from the foot; and a tag as wide as the name in it.
+A `Text` wraps at its `UiRect`'s width when it is drawn, and nothing told
+the game how tall that made it — the faces are the loop's, and a tick had
+no way to them. The game copied its font's advances into a table and broke
+the rows itself, wrong for every letter the table lacked. A patch (0.6.3):
+every change is additive.
+
+- **`tick.measure_text(&text, width) -> TextSize`** (`app/measure_text.rs`
+  over `fanalor-scene`'s `text/measure.rs`): the text's size in the points
+  a `UiRect` is given in, and how many `lines` it takes. `width` is the
+  rect's, `None` a rect of any width. `TextSize` is a `#[non_exhaustive]`
+  struct, not a `Vec2`: a count of lines is what a "show more" cuts at,
+  and a baseline or a line height can join it.
+- **The draw's own layout, not a second one.** It is
+  `text::shape::layout_at` and the box the pick uses, at the raster size
+  the HUD's draw takes (`ui_px` at the frame's `HudScreen` scale, d155,
+  d159) and by the one rule for a rect's wrap (`Text::wrap_in`, which the
+  mesh now calls too). So shaping, the fallback chain, bidi, UAX #14
+  breaks, line spacing and inline tags cannot differ from what is drawn.
+  The width is a **rect's**, not an override: a text with no `max_width`
+  does not wrap in a rect, so it does not in a measure.
+- **Resolved as the frame would resolve it.** A keyed text is the current
+  language's string, in that language's fallback fonts — a language
+  switched earlier in the same tick included, since the loop localizes
+  after the tick and before the draw. A face nothing loaded yet is loaded
+  (as the draw does it: once, and kept); one that will not load is the
+  default face, as drawn. No face at all draws nothing and measures as
+  nothing: no size, no lines. An empty text is one empty line, as tall as
+  its font — what the layout, the caret and Godot's `Label` make of it. A
+  text built in code has no icons resolved until its first draw, which
+  needs a device; the measure takes their shapes from the atlas, from the
+  image already loaded, or from the file's header (`image_size`, kept in
+  `IconShapes` and forgotten on a hot reload).
+- **No device needed.** Layout reads a font's file, so `Headless`, a
+  dedicated server and a game's tests get the same numbers.
+- **A box of the measured size does not break its text.** A rect's width
+  comes back through `min + offset`, `max − min` and the scale, a few
+  float steps off what was measured; a text wrapping in a rect made for
+  it could then lose its last word to a new line. The line breaker takes a
+  line up to 1/64 pixel past the width (`breaks::SLACK`), for the draw and
+  the measure alike. Bevy and Godot round the measured size up to a whole
+  pixel instead, which gives no room at all when the width is whole
+  already. No existing text moves: a line would have to have missed its
+  width by less than that.
+- **Scale.** A plain text's advances and line metrics are linear in the
+  raster size, so its size in points is the same at every scale and may be
+  kept. A `[size]` run, and the thickening of a `[b]` with no bold face,
+  are rounded to the pixel: a rich text is exact at the frame's scale and
+  is measured again when that changes. A scale a tick sets is the next
+  frame's (d159); that frame's tick measures at it before it is drawn.
+- **On `Tick`, taking `&self`.** The issue proposed `tick.ui.measure`.
+  `tick.ui` is `&mut UiControls`, a cloneable value of focus and presses
+  with no faces, scale or language in it, and its type is public API; the
+  measure needs the fonts, the atlases, the locale and the frame's scale
+  together, which is what a method on `Tick` is for (`spawn`, `quit`). It
+  takes `&self` so that `tick.measure_text(text, …)` works on a text
+  borrowed from `tick.world`. Loading a face needs the store mutably, so
+  the app's faces and slicings are moved into a `RefCell` for the turn and
+  back after it: a move of two structs. A `RefCell<&'a mut Fonts>` in the
+  tick would have done without the move and made `Tick<'a>` invariant,
+  which a patch may not.
+- **Cost.** One hash and compare in the layout cache per call — a hundred
+  115-character lines measured again took 26 µs in the dev profile — and
+  the draw finds the layout the measure made. The cache held 4096 layouts
+  and emptied itself when full, the screen's included; a game trying
+  widths could have made every drawn text be shaped again. It keeps two
+  generations now: what was used since the last ageing survives the next,
+  so a text drawn every frame is never dropped for ones laid out once.
+
+**What the engines do.** Unity's `TMP_Text.GetPreferredValues(text, width,
+height)` runs TextMesh Pro's own layout and answers a `Vector2` in the
+rect's units; `textInfo.lineCount` is apart. Godot's
+`Font.get_multiline_string_size(text, alignment, width, font_size, …)` is
+the font's, with every style passed again by hand — a `Label`'s own
+settings, its language and its theme are the caller's to repeat, which is
+how a measure and a draw drift apart; `Label.get_line_count` answers only
+once it is laid out. Bevy measures in the UI's layout pass
+(`ContentSize`), which a system reads a frame late. Ours is Unity's
+shape: the component as it would be drawn, answered on the spot.
+
+**Where it applies.** A text in a `UiRect`, on the screen or on a
+`UiPanel3D`: a panel's points are its own, and a plain text is the same
+size in them; a rich one may differ by the pixel rounding above, the
+panel's scale not being the screen's. A plain text in the world (no
+`UiRect`) is measured in its entity's units, through the same layout; a
+rich one is not exact, as it is rasterized at its `pixels_per_em`. A text
+field is one unwrapped line of what is typed, brackets and all: measure
+its `Text` with that content and `rich: false`.
+
+**Patch-safe.** Added: `Tick::measure_text`, `TextSize`,
+`text::TextMeasure`, `text::icons::IconShapes`, `fanalor_assets::image_size`
+and `fanalor_render::texture::image_size`. `Tick` gained a private field
+and already had some, so it could not be built outside the crate; it stays
+covariant, and was never `Send` nor `Sync`. No signature, format or
+dependency changed.
+
+Rejected:
+
+- **`Font.string_size`**, Godot's: every style and the locale repeated by
+  the caller; see above.
+- **Handing the tick `&mut Fonts`.** The store of the renderer's atlas is
+  no game's to clear, and the scale and the language would be left for the
+  game to get wrong.
+- **`Option<TextSize>`** for a text with no font. It draws nothing and
+  takes no room, which is what a zero says; every caller would have
+  written that `unwrap_or_default` itself.
+- **Rounding the size up to whole points.** A tag would jitter against its
+  neighbours as the scale changes, and it does not fix the wrap; see the
+  slack above.
+
+**Not yet**:
+
+- **An element that fits its own text** — Unity's `ContentSizeFitter`,
+  Godot's containers of minimum sizes. A `UiStack` places children by the
+  size their own `UiRect` gives them, and `UiLayout::from_world` is handed
+  no fonts, so today the game writes the measured size into the rect, one
+  line (the guide's chat). The design to build when a second game asks: a
+  component `UiFitText { width: bool, height: bool, padding: Edges }`
+  beside a `Text`, `#[non_exhaustive]`; a pass of the loop after the tick
+  and `localize` lays the UI out, measures each such text at the width its
+  rect came to with this measure, and writes the size into the rect's
+  offsets, so the layout itself stays fontless and every reader (draw, hit
+  test, editor) sees a plain rect. What it has to settle: a fitter inside
+  a fitter (a panel sized by a stack sized by its texts) needs sizes to go
+  up the tree as well as down, which is a measure pass over the whole
+  layout, not a component; and what a written size does to a scene being
+  authored.
+- A rich text in the world measured at its own `pixels_per_em`.
+- Where a letter is — a caret's stop, a link's box — from a tick.
+
+**Pinned by**:
+
+- `text/measure/tests.rs` (scene): at seven scales, each of eighteen texts
+  — one line, wrapped, its own newlines, empty, a trailing newline, only
+  newlines, trailing spaces, a word wider than the rect, Arabic, Hebrew
+  with Latin, Devanagari, letters no font has, centred, right-aligned and
+  spaced, rich, unwrapped, wrapped short of its rect, keyed — measured and
+  then drawn through the HUD's mesh in a rect of exactly that size: the
+  same glyphs at the same places as in the wide rect, all inside the box;
+  the box tight; a plain text's size the same at every scale; a missing
+  font, no font, sizes and widths that are no number; icons shaped by
+  their atlas frame, by an image's header and by what the text holds; one
+  layout for the measure and the draw.
+- `fonts/shaping_tests.rs` (assets): a text used every frame keeps its
+  layout while five thousand others are made; one unused is dropped.
+- `tests/measure_text.rs` (core): through real ticks with no device, the
+  guide's chat on a desktop's and a phone's screen at several HUD sizes —
+  each line's rect exactly its drawn rows, stacked to the foot; a tag as
+  wide as its name keeps it on one line and half a point less does not; a
+  keyed text measured in the language the same tick chose, in all three
+  hooks.

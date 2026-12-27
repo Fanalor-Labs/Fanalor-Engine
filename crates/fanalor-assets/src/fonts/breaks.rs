@@ -54,6 +54,12 @@ pub(crate) fn clusters(text: &str, shaped: &[Shaped], end: usize) -> Vec<Cluster
     out
 }
 
+/// How far past `max_width` a line may reach, in pixels, and still fit: less
+/// than any eye sees, and more than what floats lose between a line's
+/// measured width and the width a rect made of it comes back as — a box
+/// sized to its text must not break that text.
+const SLACK: f32 = 1.0 / 64.0;
+
 /// The clusters of each line of `paragraph` (bytes `base..` of the string),
 /// as ranges of `clusters`. Always at least one line — empty for an empty
 /// paragraph.
@@ -61,16 +67,17 @@ pub(crate) fn clusters(text: &str, shaped: &[Shaped], end: usize) -> Vec<Cluster
 /// A line ends where UAX #14 allows (after a space, between two CJK
 /// characters, after a hyphen) or must (a line separator). Wrapping is
 /// greedy, as Godot's and Unity's is: as many clusters as fit, the break at
-/// the last opportunity before the one that does not; white space at the
-/// break hangs and is dropped. A word wider than the whole line breaks
-/// between clusters rather than sticking out. With no `max_width` only the
-/// mandatory breaks apply and nothing is dropped.
+/// the last opportunity before the one that does not ([`SLACK`] past still
+/// fits); white space at the break hangs and is dropped. A word wider than
+/// the whole line breaks between clusters rather than sticking out. With no
+/// `max_width` only the mandatory breaks apply and nothing is dropped.
 pub(crate) fn lines(
     paragraph: &str,
     base: usize,
     clusters: &[Cluster],
     max_width: Option<f32>,
 ) -> Vec<Range<usize>> {
+    let max_width = max_width.map(|max| max + SLACK);
     let mut allowed = Vec::new();
     let mut mandatory = Vec::new();
     for (at, kind) in unicode_linebreak::linebreaks(paragraph) {
