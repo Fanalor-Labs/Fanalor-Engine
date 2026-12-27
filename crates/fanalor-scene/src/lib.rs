@@ -171,7 +171,7 @@ pub use transform3d::Transform3D;
 pub use tween::{TweenId, Tweens};
 pub use ui::{
     PanelPicture, UiButton, UiControls, UiDropdown, UiFollow, UiHidden, UiLayout, UiOwnStyle,
-    UiPanel3D, UiRect, UiRoot, UiScaling, UiScroll, UiSlice, UiSlider, UiSliderPart, UiStack,
-    UiTab, UiTabs, UiTextField, UiTheme, UiToggle, UiTooltip,
+    UiPanel3D, UiRect, UiRoot, UiScaling, UiScroll, UiSecretCopy, UiSlice, UiSlider, UiSliderPart,
+    UiStack, UiTab, UiTabs, UiTextField, UiTheme, UiToggle, UiTooltip,
 };
 pub use world_regions::{Region, WorldRegions, WorldRegionsError};

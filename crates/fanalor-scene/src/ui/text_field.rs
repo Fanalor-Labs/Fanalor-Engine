@@ -2,10 +2,12 @@
 
 mod clipboard;
 mod edit;
+mod secret;
 pub(crate) mod view;
 mod visual;
 
 pub use clipboard::{ClipboardInput, ClipboardKey, ClipboardKeys, UiClipboard, MAX_PASTE};
+pub use secret::UiSecretCopy;
 
 /// A one-line text box: click it, or move the focus to it, and type.
 ///
@@ -28,7 +30,9 @@ pub use clipboard::{ClipboardInput, ClipboardKey, ClipboardKeys, UiClipboard, MA
 /// clipboard a tick reads as `tick.clipboard`; Ctrl+Insert, Shift+Delete
 /// and Shift+Insert do too, but on macOS. A paste is typing: over the
 /// selection, within `max_chars` ([`MAX_PASTE`] where there is none), and
-/// the field reads as changed.
+/// the field reads as changed. A field that shows a key or a password has
+/// [`UiSecretCopy`] beside it, which keeps a copy of it out of the system's
+/// clipboard history; its text shows all the same.
 ///
 /// The caret and selection live in the component, not the scene file: a
 /// loaded field starts with the caret at the end.

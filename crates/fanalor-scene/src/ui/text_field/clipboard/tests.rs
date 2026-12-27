@@ -8,6 +8,8 @@ use crate::ui::{UiControls, UiInput, UiLayout, UiRect};
 #[derive(Default)]
 struct Board {
     text: Option<String>,
+    /// Whether `text` came as a secret.
+    secret: bool,
     refuses: bool,
     reads: usize,
 }
@@ -30,8 +32,14 @@ impl UiClipboard for Board {
     fn set_text(&mut self, text: &str) -> bool {
         if !self.refuses {
             self.text = Some(text.to_owned());
+            self.secret = false;
         }
         !self.refuses
+    }
+
+    fn set_secret_text(&mut self, text: &str) -> bool {
+        self.secret = self.set_text(text);
+        self.secret
     }
 }
 
@@ -42,6 +50,7 @@ fn press(field: &mut UiTextField, board: &mut Board, key: ClipboardKey) -> Edite
     field.take_with_clipboard(
         &TextInput::default(),
         &mut ClipboardInput::new(&keys, board),
+        false,
         &|_| None,
     )
 }
@@ -178,11 +187,52 @@ fn a_frame_s_keys_apply_in_the_order_they_were_pressed() {
     keys.press(ClipboardKey::Pasted("!".to_owned()), &input);
     let mut field = UiTextField::default();
     let mut board = Board::default();
-    field.take_with_clipboard(&input, &mut ClipboardInput::new(&keys, &mut board), &|_| {
-        None
-    });
+    let mut clipboard = ClipboardInput::new(&keys, &mut board);
+    field.take_with_clipboard(&input, &mut clipboard, false, &|_| None);
     assert_eq!(board.text.as_deref(), Some("ab"));
     assert_eq!(field.text, "!cabd");
+}
+
+/// A clipboard may take its time to answer: one frame asks it once, and not
+/// at all for what it has just copied.
+#[test]
+fn a_frame_s_pastes_read_the_clipboard_once() {
+    let mut keys = ClipboardKeys::default();
+    let mut input = TextInput::default();
+    for _ in 0..3 {
+        keys.press(ClipboardKey::Paste, &input);
+    }
+    for mut board in [Board::holding("ab"), Board::default()] {
+        let mut field = UiTextField::default();
+        let mut clipboard = ClipboardInput::new(&keys, &mut board);
+        field.take_with_clipboard(&input, &mut clipboard, false, &|_| None);
+        assert_eq!(board.reads, 1, "held or empty");
+        assert_eq!(field.text, board.text.unwrap_or_default().repeat(3));
+    }
+    // A copy between two pastes is what the second types.
+    let mut keys = ClipboardKeys::default();
+    keys.press(ClipboardKey::Paste, &input);
+    input.keys.push(EditKey::plain(Edit::SelectAll));
+    keys.press(ClipboardKey::Cut, &input);
+    keys.press(ClipboardKey::Paste, &input);
+    keys.press(ClipboardKey::Paste, &input);
+    let mut field = UiTextField::with_text("x");
+    let mut board = Board::holding("y");
+    let mut clipboard = ClipboardInput::new(&keys, &mut board);
+    field.take_with_clipboard(&input, &mut clipboard, false, &|_| None);
+    assert_eq!((field.text.as_str(), board.reads), ("xyxy", 1));
+}
+
+#[test]
+fn a_key_s_debug_never_shows_what_was_pasted() {
+    let mut keys = ClipboardKeys::default();
+    keys.press(
+        ClipboardKey::Pasted("hunter2".to_owned()),
+        &TextInput::default(),
+    );
+    let shown = format!("{keys:?}");
+    assert!(shown.contains("Pasted(7 bytes)"), "{shown}");
+    assert!(!shown.contains("hunter2"));
 }
 
 #[test]
@@ -196,7 +246,7 @@ fn keys_pressed_against_another_frame_s_typing_do_not_panic() {
     let mut field = UiTextField::default();
     let mut board = Board::holding("p");
     let mut clipboard = ClipboardInput::new(&keys, &mut board);
-    field.take_with_clipboard(&TextInput::default(), &mut clipboard, &|_| None);
+    field.take_with_clipboard(&TextInput::default(), &mut clipboard, false, &|_| None);
     assert_eq!(field.text, "p");
 }
 
@@ -226,4 +276,51 @@ fn the_controls_give_the_keys_to_the_focused_field_alone() {
     controls.focus(Some(field));
     assert_eq!(frame(&mut controls, &mut board), "invite");
     assert!(controls.changed(field) && !controls.submitted(field));
+}
+
+/// The mark is the field's own: another one's copy is an ordinary one.
+#[test]
+fn a_field_marked_secret_copies_and_cuts_a_secret() {
+    let mut world = World::new();
+    let field = world.spawn();
+    let size = Vec2::new(200.0, 30.0);
+    world.insert(field, UiRect::pinned(Vec2::ZERO, Vec2::ZERO, size));
+    let mut controls = UiControls::default();
+    controls.focus(Some(field));
+    for key in [ClipboardKey::Copy, ClipboardKey::Cut] {
+        for marked in [false, true] {
+            world.insert(field, selecting("my key", 0, 6));
+            match marked {
+                true => world.insert(field, crate::UiSecretCopy),
+                false => drop(world.remove::<crate::UiSecretCopy>(field)),
+            }
+            let mut keys = ClipboardKeys::default();
+            keys.press(key.clone(), &TextInput::default());
+            let mut board = Board::default();
+            let layout = UiLayout::from_world(&world, Vec2::new(800.0, 600.0));
+            let clipboard = ClipboardInput::new(&keys, &mut board);
+            let input = UiInput::default();
+            controls.update_with_clipboard(&mut world, &layout, &[], None, &input, clipboard);
+            assert_eq!(board.text.as_deref(), Some("my key"));
+            assert_eq!(board.secret, marked, "{key:?}");
+        }
+    }
+}
+
+/// An implementor from before there were secrets copies them as any text.
+#[test]
+fn a_clipboard_that_knows_no_secrets_takes_the_text() {
+    struct Plain(String);
+    impl UiClipboard for Plain {
+        fn text(&mut self) -> Option<String> {
+            None
+        }
+        fn set_text(&mut self, text: &str) -> bool {
+            text.clone_into(&mut self.0);
+            true
+        }
+    }
+    let mut plain = Plain(String::new());
+    assert!(plain.set_secret_text("key"));
+    assert_eq!(plain.0, "key");
 }
