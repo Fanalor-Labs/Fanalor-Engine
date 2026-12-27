@@ -44,6 +44,7 @@ impl App {
             // prefab's naming it, however deep — is keyed again, and drawn
             // again unless its new key is kept.
             self.asset_thumbnails.file_changed(&path);
+            self.icon_shapes.forget(&path);
             // A sound reaches its own clip and every clip a settings file
             // makes of it.
             let reloaded = match self.clips.as_mut() {

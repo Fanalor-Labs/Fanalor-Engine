@@ -127,7 +127,7 @@ pub struct Tick<'a> {
     pub saves: &'a crate::saves::Saves,
     /// The current language and its strings: switch it with
     /// `set_language`, read a string built in code with `text`. Texts
-    /// naming a key follow it from the next frame.
+    /// naming a key are drawn in it this very frame, whichever hook asked.
     pub locale: &'a mut fanalor_scene::Locale,
     /// Properties moving to values over time: start one with
     /// [`tween`](Self::tween), chain with `tweens.then`, ask
@@ -148,6 +148,8 @@ pub struct Tick<'a> {
     /// The window: fullscreen, its size, vsync and the monitors' modes,
     /// read as the loop last saw them and changed from the next frame on.
     pub window: &'a mut crate::window::GameWindow,
+    /// Reached through [`Tick::measure_text`].
+    pub(super) measuring: super::measure_text::Measuring<'a>,
     /// Reached through [`Tick::quit`]: asked, never taken back.
     pub(super) quit: &'a mut super::quit::QuitRequest,
     /// The actions as the game ships them, which a save keeps the
@@ -212,6 +214,7 @@ impl App {
         };
         let mut game = self.game.take();
         if hook.is_some() || game.is_some() {
+            let stores = self.take_text_stores();
             type Handed<'h> = (
                 &'h [CollisionEvent2D],
                 &'h [JointBroken2D],
@@ -264,6 +267,11 @@ impl App {
                 ui: &mut self.ui_controls,
                 net: &mut self.net,
                 window: &mut self.game_window,
+                measuring: super::measure_text::Measuring {
+                    stores: &stores,
+                    textures: self.textures.as_ref(),
+                    scale: self.hud.scale(),
+                },
                 quit: &mut self.quit,
                 delta,
                 gravity: self.gravity,
@@ -296,6 +304,7 @@ impl App {
             if let Some(game) = game.as_mut() {
                 game.take_turn(turn, &mut tick);
             }
+            self.put_back_text_stores(stores);
         }
         match turn {
             Turn::Frame => self.update = hook,

@@ -16,6 +16,7 @@ use crate::store::Assets;
 mod access;
 mod decode;
 mod generated;
+mod image_size;
 mod made_target;
 mod preload;
 mod provided;
@@ -24,6 +25,7 @@ mod reload;
 mod render_texture;
 
 pub(crate) use decode::decode_file;
+pub use image_size::image_size;
 pub use preload::DecodedTexture;
 pub use render_texture::{
     is_render_texture, RenderTexture, RenderTextureFile, RENDER_TEXTURE_SUFFIX,

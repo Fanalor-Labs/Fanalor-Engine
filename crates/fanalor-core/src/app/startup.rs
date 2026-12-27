@@ -154,9 +154,6 @@ impl App {
             self.language.as_str()
         };
         self.locale = fanalor_scene::Locale::open(root, language);
-        self.locale.localize(&mut self.world);
-        if let Some(fonts) = self.fonts.as_mut() {
-            self.locale.apply_fonts(fonts);
-        }
+        self.localize();
     }
 }
