@@ -6,6 +6,23 @@
 //! — the same flags (`--udp`, `--ws`, `--seconds`, `--port-file`, …), its
 //! own game in the app, and a chance to set defaults (its first scene, its
 //! protocol number) on the parsed arguments before they are used.
+//!
+//! A game whose clients speak through a transport of its own — encrypted,
+//! say — sets it there too, and every flag means what it always does: the
+//! engine opens the ports they name and the game's transport goes around
+//! them before anything is read or sent.
+//!
+//! ```no_run
+//! # use fanalor_core::{net::Transport, App};
+//! # fn seal(inner: Box<dyn Transport>) -> Box<dyn Transport> { inner }
+//! # fn main() -> std::process::ExitCode {
+//! fanalor_server::cli::main("my-server", |args| {
+//!     let config = args.options.host.config.clone();
+//!     args.options.host.config = config.with_wrapper(seal);
+//!     App::default()
+//! })
+//! # }
+//! ```
 
 use std::process::ExitCode;
 use std::time::Instant;

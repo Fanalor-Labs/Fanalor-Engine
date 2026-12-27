@@ -8,6 +8,12 @@
 //! Unreal's dedicated server and Godot's `--headless` export are the same
 //! idea: the game, minus the window, plus the sockets.
 //!
+//! A game whose traffic goes through a transport of its own — encrypted, say
+//! — puts it around the server's sockets with
+//! [`NetConfig::wrapper`](fanalor_core::net::NetConfig::wrapper) in
+//! [`ServerOptions::host`], in the library and on the command line alike, or
+//! hosts on one already made with [`Server::new_on`].
+//!
 //! A game that hosts *and plays* — a listen server — needs none of this:
 //! it calls `tick.net.host(&HostOptions::default().with_listen(true))`
 //! from its own player.
