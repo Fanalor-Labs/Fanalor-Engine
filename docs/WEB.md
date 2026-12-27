@@ -111,6 +111,12 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   finger lifts, which is when a browser lets it (stage 171).
 - **The keyboard** goes to the canvas from the start; clicking elsewhere on
   the page takes it away, as on any web page.
+- **The clipboard is written, not read.** Ctrl+V, Ctrl+C and Ctrl+X (Cmd
+  on a Mac) work in a text field: the browser hands the page the text of
+  the player's own paste. `tick.clipboard.text()` is always `None`, since
+  a page may not read the clipboard by itself, and says so once;
+  `set_text` copies over `https` or on `localhost`, shortly after a key or
+  a click (docs/decisions/d166-a-field-copies-and-pastes-by-the-system-s-keys.md).
 - **Mouse look locks the pointer after a click.** A game's
   `tick.window.set_cursor_grab(CursorGrab::Locked)` is the canvas's
   pointer lock, which browsers grant only during a key, click or touch:
@@ -336,6 +342,7 @@ node crates/fanalor-player/web/test/materials.mjs     # sprite materials compile
 node crates/fanalor-player/web/test/fullscreen.mjs    # fullscreen from a tick, after a click
 node crates/fanalor-player/web/test/rebind.mjs        # rebound controls kept in localStorage
 node crates/fanalor-player/web/test/options.mjs       # 0.5's two options keys kept as one, the HUD size with them
+node crates/fanalor-player/web/test/clipboard.mjs     # a text field pasted in, copied and cut by the keys
 node crates/fanalor-player/web/test/touch.mjs         # the on-screen stick held by a finger
 node crates/fanalor-player/web/test/net.mjs           # the browser's WebSocket reaching a native server
 node crates/fanalor-player/web/test/arena.mjs         # the arena's web build joining a native server
