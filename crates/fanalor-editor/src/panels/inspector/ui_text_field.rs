@@ -1,7 +1,9 @@
-//! A text field's text, placeholder and limit.
+//! A text field's text, placeholder and limit, and whether its copies are
+//! secret.
 
 use fanalor_core::egui::{self, RichText, TextEdit, Ui};
-use fanalor_scene::UiTextField;
+use fanalor_ecs::{Entity, World};
+use fanalor_scene::{UiSecretCopy, UiTextField};
 
 pub(super) fn show(ui: &mut Ui, field: &mut UiTextField) -> Option<&'static str> {
     ui.separator();
@@ -48,4 +50,25 @@ pub(super) fn show(ui: &mut Ui, field: &mut UiTextField) -> Option<&'static str>
             ui.end_row();
         });
     claim
+}
+
+/// The tick that marks what is copied from `entity`'s field as a secret.
+pub(super) fn show_secret(ui: &mut Ui, world: &mut World, entity: Entity) -> Option<&'static str> {
+    let mut secret = world.get::<UiSecretCopy>(entity).is_some();
+    let changed = ui
+        .checkbox(&mut secret, "secret copy")
+        .on_hover_text(
+            "a copy stays out of the system's clipboard history, \
+             where it can be asked; the text still shows",
+        )
+        .changed();
+    if !changed {
+        return None;
+    }
+    if secret {
+        world.insert(entity, UiSecretCopy);
+    } else {
+        world.remove::<UiSecretCopy>(entity);
+    }
+    Some("Mark secret copy")
 }

@@ -145,6 +145,13 @@ impl Headless {
         &mut self.app.input
     }
 
+    /// The run's own clipboard, in memory — never the system's: put on it
+    /// what a player would have copied, read what the game or a text field
+    /// copied.
+    pub fn clipboard_mut(&mut self) -> &mut crate::Clipboard {
+        &mut self.app.clipboard
+    }
+
     /// The controls after the last frame: what was clicked, changed or
     /// submitted, and what has the focus.
     pub fn controls(&self) -> &fanalor_scene::UiControls {

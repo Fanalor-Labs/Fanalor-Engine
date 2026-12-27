@@ -2,7 +2,7 @@
 //! and the window told to take IME input while a text field has the focus.
 
 use fanalor_render::glam::Vec2;
-use fanalor_scene::ui::{Navigation, PanelInput, Pointer, UiInput};
+use fanalor_scene::ui::{ClipboardInput, Navigation, PanelInput, Pointer, UiInput};
 use fanalor_scene::UiLayout;
 use winit::event::MouseButton;
 
@@ -77,12 +77,13 @@ impl App {
             .iter()
             .map(|(panel, layout, pointer)| PanelInput::new(*panel, layout, *pointer))
             .collect();
-        self.ui_controls.update_with_panels(
+        self.ui_controls.update_with_clipboard(
             &mut self.world,
             &layout,
             &panel_inputs,
             self.fonts.as_ref(),
             &input,
+            ClipboardInput::new(self.input.typing().clipboard(), &mut self.clipboard),
         );
         self.panel_pointers.settle(&self.ui_controls);
 

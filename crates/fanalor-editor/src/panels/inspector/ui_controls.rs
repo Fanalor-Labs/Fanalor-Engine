@@ -4,7 +4,9 @@
 
 use fanalor_core::egui::Ui;
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::{UiDropdown, UiSlider, UiSliderPart, UiTextField, UiToggle, UiTooltip};
+use fanalor_scene::{
+    UiDropdown, UiSecretCopy, UiSlider, UiSliderPart, UiTextField, UiToggle, UiTooltip,
+};
 
 use super::mixed;
 use super::{
@@ -47,6 +49,10 @@ pub(super) fn show(
     if world.get::<UiTextField>(entity).is_some() && open(ui, UiTextField::NAME) {
         if let Some(field) = world.get_mut::<UiTextField>(entity) {
             claim = claim.or(ui_text_field::show(ui, field));
+        }
+        // Marked on some of the selection only: listed, not editable.
+        if multi.editable(&[UiSecretCopy::NAME]) {
+            claim = claim.or(ui_text_field::show_secret(ui, world, entity));
         }
     }
     if world.get::<UiDropdown>(entity).is_some() && open(ui, UiDropdown::NAME) {
