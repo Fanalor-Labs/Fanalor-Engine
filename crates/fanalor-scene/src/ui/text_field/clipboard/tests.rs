@@ -290,9 +290,9 @@ fn a_field_marked_secret_copies_and_cuts_a_secret() {
     for key in [ClipboardKey::Copy, ClipboardKey::Cut] {
         for marked in [false, true] {
             world.insert(field, selecting("my key", 0, 6));
-            match marked {
-                true => world.insert(field, crate::UiSecretCopy),
-                false => drop(world.remove::<crate::UiSecretCopy>(field)),
+            world.remove::<crate::UiSecretCopy>(field);
+            if marked {
+                world.insert(field, crate::UiSecretCopy);
             }
             let mut keys = ClipboardKeys::default();
             keys.press(key.clone(), &TextInput::default());
