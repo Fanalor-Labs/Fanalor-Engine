@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Changelog — Fanalor Engine</title>
-  <meta name="description" content="What shipped in Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="description" content="What shipped in Fanalor 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Changelog — Fanalor Engine">
-  <meta property="og:description" content="What shipped in Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta property="og:description" content="What shipped in Fanalor 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog — Fanalor Engine">
-  <meta name="twitter:description" content="What shipped in Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="twitter:description" content="What shipped in Fanalor 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,14 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.5">0.6.5</a> — 2026-12-29</h2>
+          <p>A game runs on an Android phone, and one command packages it. There is no new stage; it keeps the API and only adds to it, and scene files are unchanged. It has been seen working on an emulated phone, not yet on a real one. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.5.md">Full notes</a>.</p>
+          <ul>
+            <li><strong>Android.</strong> One line in a game’s library, <code>android_main!(start)</code>, makes it an app. It has the whole screen, plays by touch, saves in the app’s own folder, and goes on from where it was after a visit to another app.</li>
+            <li><strong>Packaging.</strong> <code>cargo xtask dist --android</code> makes an APK for 64-bit phones with Android 9 or newer, signed and ready to install, with no Java, Gradle or Android Studio.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.4">0.6.4</a> — 2026-12-29</h2>
           <p>Fixes and small additions after 0.6.3, with no new stage, from what a game asked for: a predicted player is drawn where it is, a mesh floor is solid in a world with no body, a scene change leaves alone the prefab instances that stay, and a game can hide a password, save as its window closes and ask how big the screen is. It keeps the API and only adds to it; scene files are unchanged. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.4.md">Full notes</a>.</p>
@@ -199,7 +207,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.4 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.6.5 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
