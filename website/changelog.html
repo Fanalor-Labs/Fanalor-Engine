@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Changelog — Fanalor Engine</title>
-  <meta name="description" content="What shipped in Fanalor 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="description" content="What shipped in Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="en_US">
   <meta property="og:locale:alternate" content="es_ES">
   <meta property="og:title" content="Changelog — Fanalor Engine">
-  <meta property="og:description" content="What shipped in Fanalor 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta property="og:description" content="What shipped in Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, an open-source 2D and 3D game engine in Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Changelog — Fanalor Engine">
-  <meta name="twitter:description" content="What shipped in Fanalor 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
+  <meta name="twitter:description" content="What shipped in Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3, and 0.1. The full notes, a file per release, are listed in CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,19 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.4">0.6.4</a> — 2026-12-29</h2>
+          <p>Fixes and small additions after 0.6.3, with no new stage, from what a game asked for: a predicted player is drawn where it is, a mesh floor is solid in a world with no body, a scene change leaves alone the prefab instances that stay, and a game can hide a password, save as its window closes and ask how big the screen is. It keeps the API and only adds to it; scene files are unchanged. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.4.md">Full notes</a>.</p>
+          <ul>
+            <li><strong>Networking.</strong> A predicted entity is no longer drawn in the past on a frame with no fixed step in it, as any screen over 60 Hz has: a blow no longer goes back to its beginning, nor is its sound heard twice. On a client, a level’s replicated prefab instances arrive with every part their prefab has.</li>
+            <li><strong>3D physics.</strong> A 3D mesh collider is solid in a world with no 3D body: characters no longer fall through a level’s mesh floor, and rays and overlaps find it from the first tick. A mesh that cannot be built is said once in the log.</li>
+            <li><strong>Prefabs.</strong> A scene change no longer resets the prefab instances that stay: a persistent HUD keeps its texts and its hidden panels from level to level. A persistent entity also keeps its children when the region that brought it unloads.</li>
+            <li><strong>Hidden text.</strong> <code>UiHiddenText</code> beside a text field draws a sign for each letter, for a password; nothing is copied or cut from it, and a paste works.</li>
+            <li><strong>Closing the window.</strong> <code>tick.close_requested()</code> is true in one last frame, where a game can save, when its window is closed. In a browser it comes when the tab is closed or reloaded, but not always on a phone. It is tested on Linux and in Chromium, not yet by hand on Windows, macOS or Wayland.</li>
+            <li><strong>The screen’s size.</strong> <code>tick.ui.screen()</code> says how big the screen is in the points a HUD is laid out in, and <code>tick.ui.pixels_per_point()</code> turns a cursor’s position into them.</li>
+            <li><strong>Materials.</strong> A surface material may name eight textures of its own, not four, on the desktop and in the browser, for a ground that blends several pictures.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.3">0.6.3</a> — 2026-12-27</h2>
           <p>Small additions and fixes after 0.6.2, with no new stage, from what online games asked for: text fields copy and paste, a game can measure a text before it is drawn, a game can put its own network transport around the engine’s sockets, and a 3D character’s move costs what is near it. It keeps the API and only adds to it; scene files are unchanged. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.3.md">Full notes</a>.</p>
@@ -186,7 +199,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.3 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.6.4 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>
