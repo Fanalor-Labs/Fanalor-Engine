@@ -54,6 +54,9 @@ impl App {
         // First: the starting scene is the world every part of this frame
         // sees, the game's first tick included.
         self.open_requested_scenes();
+        // Then its mesh colliders, before what may ask the 3D world: the
+        // pointers, a client's replayed ticks and the game's tick.
+        self.ready_mesh_colliders();
         // Once per frame, before anything reads an action: the fixed tick
         // below sees the same actions as the per-frame one.
         let input = fanalor_profile::scope("input");

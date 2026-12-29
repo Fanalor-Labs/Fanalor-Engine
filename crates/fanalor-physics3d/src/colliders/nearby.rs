@@ -13,7 +13,8 @@
 //! - its [`Transform3D`] and every one above it: a platform moved carries
 //!   the bounds of what hangs under it ([`Slot::under`]);
 //! - its [`Parent`] and every one above it;
-//! - its geometry in the shape cache, which only a step changes and says so
+//! - its geometry in the shape cache, which says so when it changes for
+//!   another reason: a step built it, or its mesh is not what it was
 //!   ([`Nearby::rebuilt`]).
 //!
 //! That is all a collider's bounds are made of. Everything else a query
@@ -40,7 +41,7 @@ pub(super) struct Nearby {
     slots: Vec<Slot>,
     /// Every collider's box, by its entity's index.
     tree: BoxTree,
-    /// Colliders whose geometry the step built since.
+    /// Colliders whose geometry changed since, nothing of theirs written.
     rebuilt: FastSet<Entity>,
     /// How many times it was brought up to date.
     turn: u64,
@@ -105,8 +106,9 @@ fn written<'w, T: 'static>(world: &'w World, cursor: &mut ChangeCursor) -> Optio
 }
 
 impl Nearby {
-    /// Notes that the step built `entity`'s geometry anew. A collider no
-    /// query has met yet is measured when one does.
+    /// Notes that `entity`'s geometry was built anew by a step, or is to
+    /// be by the next query. A collider no query has met yet is measured
+    /// when one does.
     pub(super) fn rebuilt(&mut self, entity: Entity) {
         if self.known(entity).is_some() {
             self.rebuilt.insert(entity);
@@ -141,11 +143,12 @@ impl Nearby {
     }
 
     /// Brings every box up to date with `world`, `measure` answering a
-    /// collider's bounds now, or `None` for one that is nowhere.
+    /// collider's bounds now, or `None` for one that is nowhere. It is told
+    /// of each entity that is a collider no more too, with no collider.
     pub(super) fn refresh(
         &mut self,
         world: &World,
-        measure: &dyn Fn(Entity, &Collider3D) -> Option<Aabb>,
+        measure: &mut dyn FnMut(Entity, Option<&Collider3D>) -> Option<Aabb>,
     ) {
         self.turn += 1;
         let stale = self.stale(world);
@@ -155,10 +158,13 @@ impl Nearby {
             match colliders.and_then(|colliders| colliders.get(entity)) {
                 Some(collider) => {
                     if self.know(world, entity) {
-                        boxes.push((entity.index(), measure(entity, collider)));
+                        boxes.push((entity.index(), measure(entity, Some(collider))));
                     }
                 }
-                None => self.forget(entity),
+                None => {
+                    self.forget(entity);
+                    measure(entity, None);
+                }
             }
         }
         if !boxes.is_empty() {
@@ -351,7 +357,7 @@ mod tests {
     }
 
     fn ask(nearby: &mut Nearby, world: &World) {
-        nearby.refresh(world, &|_, _| Some(Aabb::new(Vec3::ZERO, Vec3::ONE)));
+        nearby.refresh(world, &mut |_, _| Some(Aabb::new(Vec3::ZERO, Vec3::ONE)));
     }
 
     /// How many colliders are known, and how many links to what is above.

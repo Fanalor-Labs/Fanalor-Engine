@@ -12,6 +12,7 @@
 //! `physics3d.rs`'s `acceptance_7_a_model_with_convex_colliders_lands_on_a_floor`,
 //! which no longer asks for an adapter.
 
+mod bodiless;
 mod colliding;
 mod drawing;
 mod models;

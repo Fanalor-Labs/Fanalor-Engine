@@ -1,6 +1,7 @@
 //! What a gather is held to: the walk over every collider of the world
-//! that it was up to 0.6.2, word for word, and a switch that makes every
-//! query of this thread run on it.
+//! that it was up to 0.6.2, word for word but for the meshes no step has
+//! built, which it then left out, and a switch that makes every query of
+//! this thread run on it.
 
 use std::cell::Cell;
 
@@ -46,6 +47,7 @@ pub(in super::super) fn gather_among(
         if let Some(None) = then {
             continue;
         }
+        let now = collider;
         let collider = match then {
             Some(Some((collider, _))) => &**collider,
             _ => collider,
@@ -81,6 +83,17 @@ pub(in super::super) fn gather_among(
             Some(geometry) => geometry,
             None => match shape::build_unstored(&collider.shape, transform.scale) {
                 Some(Ok(geometry)) => geometry,
+                // A mesh no step has built (decision d172), as it is now:
+                // one of the past at another size stays unmet.
+                None if now == collider
+                    && poses(world, entity, owner)
+                        .is_ok_and(|now| now.0.scale == transform.scale) =>
+                {
+                    match shapes.afresh(collider, transform.scale) {
+                        Some(geometry) => geometry,
+                        None => continue,
+                    }
+                }
                 _ => continue,
             },
         };

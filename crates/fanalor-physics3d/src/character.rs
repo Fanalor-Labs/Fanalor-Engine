@@ -101,7 +101,7 @@ pub fn move_and_slide(
     } else {
         0.0
     };
-    let geometry = match inflated::inflated(physics, entity, &collider, at.scale, skin) {
+    let geometry = match inflated::inflated(world, physics, entity, &collider, at.scale, skin) {
         Ok(geometry) => geometry,
         Err(why) => {
             log::debug!("{entity:?}'s CharacterBody3D cannot move: {why}");

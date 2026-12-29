@@ -81,6 +81,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 186 (0.6) | Everything in 0.6, played together; the courtyard's mouse look only while the cursor is held ("The sample") | [The 0.6 stages played together](186-the-0-6-stages-played-together.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
+| d172 (0.6.4) | A mesh collider in a world with no body: built by the query that meets it ("Physics", "Models: glTF") | [A mesh is solid whether or not a step runs](d172-a-mesh-is-solid-whether-or-not-a-step-runs.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -774,7 +775,10 @@ at what is near it** (0.6.3, d165, issue #271): the colliders' bounds are
 kept in parry's `Bvh` beside their shapes, and each query first measures
 again what was written since the last one, so it still answers for the
 colliders where they are now, in the order the world stores them. 2D's
-queries take the world alone and still walk it.
+queries take the world alone and still walk it. **A mesh collider needs no
+step** (0.6.4, d172): the physics holds the meshes' triangles, handed over
+before each tick, and a query builds the geometry no step has, so a level's
+floor is solid in a world with no body.
 
 **Joints** — **built (stage 153)**, the twin of d087 (decision 153).
 `Joint3D` has `Fixed`, `Hinge`, `Ball` (cone and twist), `Prismatic`,

@@ -26,8 +26,8 @@ met and its `body` (the compound's owner, or itself when static).
   moved. It takes geometry from the step's `ShapeCache` (`lookup`), because
   a hull or a BVH costs too much to build per question. A primitive added
   since the last step is built on the spot (`shape::build_unstored`, with
-  no mesh store involved). A model's mesh collider waits for its first
-  step.
+  no mesh store involved). A model's mesh collider waited for its first
+  step; since 0.6.4 the query builds it too (d172).
 - **Touching is not hitting.** `cast_among` casts per convex piece, and
   per triangle of a mesh through its BVH. A shape that starts in contact
   counts as a hit only if the motion goes into that surface (`PARALLEL`).
@@ -364,6 +364,4 @@ the number that counts.
 - A 3D `CameraShake`: the shake moves a 2D view only.
 - Target groups and look-ahead in 3D.
 - Lock-on, and shoulder offset as its own field: `offset` is the pivot's.
-- A query meeting a model's mesh collider before the first step that
-  builds it.
 - Heightfields.
