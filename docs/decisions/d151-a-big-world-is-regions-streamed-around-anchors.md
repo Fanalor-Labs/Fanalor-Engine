@@ -48,7 +48,10 @@ requests.
   reports work, units, the last unit's start and the longest unit.
 - **Unloading** (`unload.rs`) despawns what the region spawned *and*
   whatever was parented under it since, children first, in units; a
-  `Persistent` entity is lifted out where it stands. A region owns what it
+  `Persistent` entity is lifted out where it stands, with everything under
+  it (what the region itself hung there went all the same until 0.6.4), its
+  prefab instance whole when the region was still loading (d086). A region
+  owns what it
   spawned wherever it walked (Unreal: an actor goes with its streamed
   level); its state does not survive an unload — saving it is the game's.
   A region unwanted while loading is cancelled: an unstarted read never

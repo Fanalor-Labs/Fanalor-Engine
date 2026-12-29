@@ -102,6 +102,10 @@ for more. Each instance follows the file, except for what it changes
 itself — the inspector lists those as overrides, with **Revert** for each
 and **Apply to prefab** to push them into the file.
 
+While a game plays, an instance is the game's: what a tick changes on it
+stays, through scene changes too if it is `Persistent`, until the prefab's
+own file is saved again.
+
 To change the prefab itself, double-click it in the asset browser (or
 **Edit prefab** in an instance's inspector, or right-click any scene's
 tile, "Edit as prefab"). The scene is set aside and the prefab opens alone, with its

@@ -348,3 +348,6 @@ fn the_starting_scene_meets_a_part_added_to_its_prefab_since() {
     assert_eq!(names(&app.world), vec!["chimney", "house", "roof"]);
     assert_eq!(parent_name(&app.world, "chimney").as_deref(), Some("roof"));
 }
+
+mod dropped;
+mod instances;

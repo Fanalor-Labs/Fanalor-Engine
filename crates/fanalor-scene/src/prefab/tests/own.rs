@@ -184,3 +184,34 @@ fn a_prefab_cut_around_an_instance_holds_it_as_a_part_not_a_second_copy() {
     assert_eq!(color_of(&world, inner), GREEN);
     assert_eq!(world.entity_count(), entities);
 }
+
+#[test]
+fn only_the_instances_given_are_synced_with_the_ones_added_to_them() {
+    let root = scratch_root();
+    let mut prefabs = Prefabs::new(&root);
+    let coin = write_coin(&mut prefabs, RED, 1.0);
+    let mut world = World::new();
+    let [stayed, came, inner, gone] =
+        std::array::from_fn(|_| coin_instance(&mut world, &mut prefabs, &coin));
+    set_parent(&mut world, inner, came).expect("a plain reparent");
+    let mut arrived = vec![gone, came, inner];
+    arrived.extend(crate::hierarchy::descendants(&world, came));
+    crate::hierarchy::despawn_recursive(&mut world, gone);
+    for entity in [stayed, came, inner] {
+        world.insert(entity, Sprite2D::new(GREEN));
+        let link = world.get_mut::<PrefabInstance>(entity).expect("linked");
+        link.own = entity == inner;
+    }
+
+    sync_among(&mut world, &registry(), &mut prefabs, &arrived);
+
+    assert_eq!(color_of(&world, came), RED);
+    assert_eq!(color_of(&world, inner), RED, "added to one that came");
+    assert_eq!(color_of(&world, stayed), GREEN, "left as it was");
+    let own = |entity| world.get::<PrefabInstance>(entity).expect("linked").own;
+    assert!(own(came), "marked as an instance in its own right");
+    assert!(!own(stayed), "not looked at");
+
+    sync_among(&mut world, &registry(), &mut prefabs, &[]);
+    assert_eq!(color_of(&world, stayed), GREEN);
+}
