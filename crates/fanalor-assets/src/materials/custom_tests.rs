@@ -149,28 +149,55 @@ fn a_missing_shader_file_reloads_once_written() {
     assert_eq!(materials.get(handle).and_then(|m| m.error.clone()), None);
 }
 
-#[test]
-fn a_fifth_texture_is_refused_and_the_standard_block_drawn() {
+/// A surface material naming `count` textures of its own, written and loaded.
+fn with_textures(count: usize) -> (Materials, crate::Handle<crate::Material>) {
     let root = scratch_root();
     write(
         &root,
-        "materials/five.wgsl",
+        "materials/ground.wgsl",
         "fn surface(in: SurfaceInput) -> Surface { return standard_surface(in); }\n",
     );
+    let textures: String = (0..count)
+        .map(|i| format!("\"t{i}\": Data(\"t/{i}.png\"),"))
+        .collect();
     write(
         &root,
-        "materials/five.material.ron",
-        r#"(version: 1, domain: Surface, shader: "materials/five.wgsl", textures: {
-            "a": Data("t/a.png"), "b": Data("t/b.png"), "c": Data("t/c.png"),
-            "d": Data("t/d.png"), "e": Color("t/e.png"),
-        })"#,
+        "materials/ground.material.ron",
+        &format!(
+            "(version: 1, domain: Surface, shader: \"materials/ground.wgsl\", textures: {{{textures}}})"
+        ),
     );
     let mut materials = Materials::new(&root);
-    let handle = materials.load(&path("materials/five.material.ron"));
+    let handle = materials.load(&path("materials/ground.material.ron"));
+    (materials, handle)
+}
+
+#[test]
+fn eight_textures_of_its_own_load_in_the_order_of_their_names() {
+    let (materials, handle) = with_textures(8);
+    let material = materials.get(handle).expect("a handle");
+    assert_eq!(material.error, None);
+    let surface = material.surface().expect("a surface");
+    assert!(surface.custom.is_some());
+    let names: Vec<&str> = surface
+        .textures
+        .custom
+        .iter()
+        .map(|t| t.name.as_str())
+        .collect();
+    assert_eq!(names, ["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"]);
+    // Every one is an image the scene's prefetch, the watch and the frame
+    // are told of.
+    assert_eq!(surface.textures.iter().count(), 8);
+}
+
+#[test]
+fn a_ninth_texture_is_refused_and_the_standard_block_drawn() {
+    let (materials, handle) = with_textures(9);
     let material = materials.get(handle).expect("a handle");
     let error = material.error.as_deref().unwrap_or_default();
     assert!(
-        error.contains("5 textures") && error.contains("at most 4"),
+        error.contains("9 textures") && error.contains("at most 8") && error.contains("16"),
         "{error}"
     );
     let surface = material.surface().expect("the standard block");
