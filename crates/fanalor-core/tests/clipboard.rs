@@ -7,7 +7,7 @@ use std::rc::Rc;
 use fanalor_core::{App, Headless, KeyCode};
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{SceneId, UiRect, UiTextField};
+use fanalor_scene::{SceneId, UiHiddenText, UiRect, UiTextField};
 
 const FRAME: f32 = 1.0 / 60.0;
 
@@ -70,6 +70,22 @@ fn a_field_s_selection_is_copied_and_cut_by_the_keys() {
     command(&mut session, KeyCode::KeyX, "x");
     assert_eq!(session.clipboard_mut().text().as_deref(), Some("my key"));
     assert_eq!(text(&session, field), "");
+}
+
+#[test]
+fn a_hidden_field_takes_a_paste_and_gives_nothing_to_a_copy_or_a_cut() {
+    let (mut session, field) = field(App::default(), "");
+    session.world_mut().insert(field, UiHiddenText::default());
+    session.clipboard_mut().set_text("hunter2");
+    command(&mut session, KeyCode::KeyV, "v");
+    assert_eq!(text(&session, field), "hunter2");
+    session.clipboard_mut().set_text("before");
+    command(&mut session, KeyCode::KeyA, "a");
+    for (code, letter) in [(KeyCode::KeyC, "c"), (KeyCode::KeyX, "x")] {
+        command(&mut session, code, letter);
+        assert_eq!(session.clipboard_mut().text().as_deref(), Some("before"));
+        assert_eq!(text(&session, field), "hunter2");
+    }
 }
 
 #[test]

@@ -1,12 +1,16 @@
 //! A line of text the player types: a caret, a selection, IME composition.
 
 mod clipboard;
+mod debug;
 mod edit;
+pub(crate) mod hidden_text;
+pub(crate) mod privacy;
 mod secret;
 pub(crate) mod view;
 mod visual;
 
 pub use clipboard::{ClipboardInput, ClipboardKey, ClipboardKeys, UiClipboard, MAX_PASTE};
+pub use hidden_text::UiHiddenText;
 pub use secret::UiSecretCopy;
 
 /// A one-line text box: click it, or move the focus to it, and type.
@@ -30,13 +34,16 @@ pub use secret::UiSecretCopy;
 /// clipboard a tick reads as `tick.clipboard`; Ctrl+Insert, Shift+Delete
 /// and Shift+Insert do too, but on macOS. A paste is typing: over the
 /// selection, within `max_chars` ([`MAX_PASTE`] where there is none), and
-/// the field reads as changed. A field that shows a key or a password has
-/// [`UiSecretCopy`] beside it, which keeps a copy of it out of the system's
-/// clipboard history; its text shows all the same.
+/// the field reads as changed.
+///
+/// A field that takes a password has [`UiHiddenText`] beside it: it shows a
+/// sign for each letter, and nothing is copied from it. One that shows a key
+/// to be copied has [`UiSecretCopy`], which keeps the copy out of the
+/// system's clipboard history; its text shows all the same.
 ///
 /// The caret and selection live in the component, not the scene file: a
 /// loaded field starts with the caret at the end.
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct UiTextField {
     #[serde(default)]
     /// What the field holds.
@@ -90,7 +97,7 @@ impl Default for UiTextField {
 }
 
 /// Text an IME is composing, shown at the caret until it commits.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Clone, Default, PartialEq, Eq)]
 pub struct Preedit {
     /// The text being composed.
     pub text: String,
@@ -142,7 +149,7 @@ pub enum Edit {
 }
 
 /// The typing this frame, for the focused field.
-#[derive(Debug, Clone, Default, PartialEq)]
+#[derive(Clone, Default, PartialEq)]
 pub struct TextInput {
     /// Text typed or committed by the IME, in order.
     pub typed: String,
@@ -174,7 +181,8 @@ impl UiTextField {
     }
 
     /// What it shows: the text with the composition at the caret, or the
-    /// placeholder, and whether that is the placeholder.
+    /// placeholder, and whether that is the placeholder. The letters
+    /// themselves, whether or not [`UiHiddenText`] has them drawn as signs.
     pub fn display(&self) -> (String, bool) {
         let preedit = self.preedit.as_ref().filter(|p| !p.text.is_empty());
         if self.text.is_empty() && preedit.is_none() {
