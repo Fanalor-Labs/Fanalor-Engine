@@ -20,6 +20,7 @@
 mod budget;
 mod build;
 mod decodes;
+mod level_records;
 mod scene_change;
 mod streaming;
 mod unload;
@@ -196,11 +197,13 @@ impl App {
 
     /// On a replication client, sets aside the replicated entities of the
     /// level it is loading, for the server's copies to be spawned from as
-    /// they arrive (`ReplicationClient::keep_level`).
+    /// they arrive (`ReplicationClient::keep_level`) — their prefab
+    /// instances in step already, for no sync of the world will see them.
     pub(in crate::app) fn keep_level(&mut self, records: Vec<fanalor_scene::format::EntityRecord>) {
-        if records.is_empty() {
+        if records.is_empty() || !self.is_replication_client() {
             return;
         }
+        let records = self.in_step(records);
         if let Some(client) = self.net.replication_mut().and_then(Replication::client_mut) {
             client.keep_level(&self.world, &self.registry, records);
         }

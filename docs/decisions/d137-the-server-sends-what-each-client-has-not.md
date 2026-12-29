@@ -78,7 +78,8 @@ connections and the scene; `fanalor-core` drives it from the loop and
   `ReplicationClient::keep_level`): kept in the stash under their file's
   ids, unnumbered, the server's copy of each is spawned from them when
   its spawn arrives — sprite and children and all, whenever it comes,
-  before or after the client's own load — and one the server never
+  before or after the client's own load — and, since 0.6.4, their prefab
+  instances in step with their files (below) — and one the server never
   sends stays aside until the level goes — a coin taken before the
   client loaded the level does not come back as a ghost. A synchronous
   replace (`load_scene`) sets them aside the same way
@@ -114,7 +115,11 @@ connections and the scene; `fanalor-core` drives it from the loop and
   change; a coin the server took before the client loaded its level, by
   load and by change, not coming back; the asks lost for twenty frames
   around a change, the coin still coming back; an ask whose entity the
-  server despawned while the answer was lost, settled).
+  server despawned while the answer was lost, settled), and
+  `tests/level_prefabs.rs` (an instance saved before its prefab gained a
+  drawn and a replicated part arriving with both, once, by load and by
+  change, the server first and the client first, what the server had
+  changed kept; one back in interest keeping what the game changed).
 - **Budget and priorities.** `bytes_per_snapshot` (1000 by default: one
   datagram with room for its header, 60 KB/s at 60 Hz) bounds each
   client's snapshot. Due entities are taken by banked priority — each
@@ -131,15 +136,29 @@ connections and the scene; `fanalor-core` drives it from the loop and
   is dropped whole; a client's lists are cut at 64; a component value that
   will not decode changes nothing. A client whose game despawned a
   replicated entity asks for it whole again (`resync`).
-- **Not yet**: on a replication client, a level's replicated prefab
-  instance set aside for the server's copy is restored as the level saved
-  it, not synced with its prefab — an instance saved as its root alone
-  arrives without its parts, and a part added to the prefab since is
-  missing there. The server's copy and every other way in are in step
-  (#253). The robust fix needs the server to send its hierarchy, or a
-  client-side sync safe against the edge cases found in PR #254 (a part
-  the server took coming back, a level's own part doubled, another copy
-  of the prefab reset mid-play, nested instances).
+- **A level's prefab instances are in step before they are set aside**
+  (0.6.4, `app/loading/level_records.rs`). Restored as the level saved
+  them, an instance saved as its root alone arrived without its parts and
+  one saved before its prefab gained a part missed it; until 0.6.4 the next
+  scene request repaired it by syncing the whole world, with what the game
+  had changed (d086). The records are synced as records: spawned in a world
+  of their own, synced with `prefab::sync_among` and written back out, as
+  the prefab store reads the instances stored in a file (d086). Syncing the
+  copies as they arrive in the world was the other way, and is where the
+  edge cases found in PR #254 are; here none of them can happen. A part the
+  server took does not come back: a replicated part, the gained ones
+  included, is set aside on its own and waits for the server's spawn, which
+  finds it under one id, for both ends derive it (`SceneId::derived`). A
+  level's own part is not doubled: every record is there at once. Another
+  copy of the prefab, or this one back in interest, is not reset: nothing in
+  the world is synced. Nested and added instances go with their outer one.
+- **Not yet**: a level's records are synced in the one frame its load ends
+  in, not a unit at a time as the entities it spawns are. A prefab saved
+  while a client plays reaches the instances in its world, not those of the
+  level still set aside, which come in as the file was when the level
+  loaded. And a replicated part of an instance whose root is *not*
+  replicated is set aside as the level saved it, without the root its file
+  goes by.
 
 Pinned by `fanalor-core/tests/replication.rs`: a server and two clients
 over 20 % loss, 30–50 ms latency and 2 % duplication — a level entity
