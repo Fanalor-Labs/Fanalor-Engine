@@ -7,8 +7,13 @@
 //! beginning, for a frame. So what comes waits for the step, which puts it
 //! on and replays the inputs since ([`Prediction`](crate::Prediction)).
 //!
-//! Where no step comes for it — the game stopped predicting, or is paused
-//! — it is written as it is after [`PATIENCE`]: the newest there is.
+//! Only while a `Prediction` is stepping it. Once a step goes by without
+//! one ([`ReplicationClient::end_step`]) — the player is dead, or stunned —
+//! or no step comes at all for [`PATIENCE`] — paused, a level loading —
+//! what waited is written, and what comes after is written as it comes.
+//!
+//! Its interpolated components (where it is) never wait: the world's copy
+//! is the client's own from the first, and only a correction moves it.
 
 use std::time::Duration;
 
@@ -18,8 +23,8 @@ use fanalor_scene::{ComponentRegistry, ReplicatedComponent};
 use super::{Correction, ReplicationClient};
 use crate::wire::NetId;
 
-/// How long what came waits for a step to take it: many steps of any game,
-/// and short enough for a game that stopped predicting not to see it late.
+/// How long what came waits for a step when none is run: many steps of any
+/// game, and short enough for a paused one not to see it late.
 const PATIENCE: Duration = Duration::from_millis(250);
 
 /// The components of the predicted entity whose newest value, or absence,
@@ -28,12 +33,20 @@ const PATIENCE: Duration = Duration::from_millis(250);
 pub(super) struct Held {
     id: Option<NetId>,
     components: Vec<usize>,
-    /// When a step last asked for a correction, whether or not there was
-    /// one.
-    asked: Duration,
+    /// Whether a `Prediction` is stepping the predicted entity.
+    stepped: bool,
+    /// Whether it has asked for a correction since the last step's end.
+    asked: bool,
+    /// When it last did, whether or not there was one.
+    asked_at: Duration,
 }
 
 impl Held {
+    /// Whether what comes of the predicted entity is to wait.
+    pub(super) fn waits(&self) -> bool {
+        self.stepped
+    }
+
     /// Keeps the component at `index` of `id` for the next step.
     pub(super) fn keep(&mut self, id: NetId, index: usize) {
         if self.id != Some(id) {
@@ -48,91 +61,89 @@ impl Held {
     /// Lets go of what is kept of `id`, which is gone.
     pub(super) fn forget(&mut self, id: NetId) {
         if self.id == Some(id) {
-            self.clear();
+            self.let_go();
         }
     }
 
-    /// Lets go of everything.
-    pub(super) fn clear(&mut self) {
-        self.id = None;
-        self.components.clear();
+    /// Nobody steps the predicted entity: what is kept is to be written.
+    pub(super) fn stop(&mut self) {
+        self.stepped = false;
+        self.asked = false;
     }
 
-    /// A step of the predicted entity is taken at `now`, or is about to be.
-    pub(super) fn asked(&mut self, now: Duration) {
-        self.asked = now;
+    fn let_go(&mut self) {
+        self.id = None;
+        self.components.clear();
     }
 }
 
 impl ReplicationClient {
-    /// [`take_correction`](Self::take_correction), with the components the
-    /// server has taken off the entity since the last one: a
-    /// [`Correction`] says only what it has.
-    pub(crate) fn take_correction_and_removed(
+    /// [`take_correction`](Self::take_correction) for a step that replays
+    /// from it, with the components the server has taken off the entity
+    /// since the last one: a [`Correction`] says only what it has.
+    pub(crate) fn take_correction_to_replay(
         &mut self,
     ) -> Option<(Correction, Vec<ReplicatedComponent>)> {
-        let removed = self.held_removed();
-        let correction = self.correction.take();
-        self.held.asked(self.now);
-        self.held.clear();
-        Some((correction?, removed))
+        self.held.stepped = true;
+        self.held.asked = true;
+        self.held.asked_at = self.now;
+        // With none, what is kept stays, to be written (`release_held`): it
+        // is of the entity predicted before this one. With one, it is this
+        // one's, whose snapshot brought both.
+        let correction = self.correction.take()?;
+        let removed = self.held_components().filter(|(_, value)| value.is_none());
+        let removed = removed.map(|(component, _)| component).collect();
+        self.held.let_go();
+        Some((correction, removed))
     }
 
-    /// Of what is held, what the server's entity no longer has.
-    fn held_removed(&mut self) -> Vec<ReplicatedComponent> {
-        self.hold_only_removed();
-        let Some(schema) = self.schema.as_ref() else {
-            return Vec::new();
-        };
-        let removed = self.held.components.iter();
-        removed
-            .filter_map(|&index| schema.local.get(index).copied().flatten())
-            .collect()
+    /// Tells the client a fixed step has ended: with no
+    /// [`Prediction`](crate::Prediction) stepped in it, what the server has
+    /// said of the predicted entity waits for none, and is written in
+    /// `world`. The engine's loop calls it after each fixed tick; a loop of
+    /// one's own that does not has it written a quarter of a second later.
+    pub fn end_step(&mut self, world: &mut World, registry: &ComponentRegistry) {
+        if !std::mem::take(&mut self.held.asked) {
+            self.held.stop();
+        }
+        self.release_held(world, registry);
     }
 
-    /// Lets go of the values held, which a correction carries, and not of
-    /// the absences, which it does not say.
-    pub(super) fn hold_only_removed(&mut self) {
-        let bound = self.held.id.and_then(|id| self.bound.get(&id));
-        self.held.components.retain(|&index| {
-            let value = bound.and_then(|bound| bound.mirror.get(index));
-            value.is_some_and(Option::is_none)
-        });
-    }
-
-    /// Writes what is held in the world if no step will take it: its entity
-    /// is not the predicted one any more, its correction was taken without
-    /// what the server took off it ([`take_correction`](Self::take_correction)), or
-    /// nobody has asked for one in [`PATIENCE`]. The correction, if there
-    /// still is one, stays for whoever predicts again.
+    /// Writes what is held in the world unless a step is to take it with
+    /// its correction.
     pub(super) fn release_held(&mut self, world: &mut World, registry: &ComponentRegistry) {
+        if self.now.saturating_sub(self.held.asked_at) > PATIENCE {
+            self.held.stop();
+        }
         let Some(id) = self.held.id else {
             return;
         };
-        // `set_predicted` drops the correction of the one it leaves.
-        let waited = self.now.saturating_sub(self.held.asked) > PATIENCE;
-        if self.correction.is_some() && !waited {
+        if self.held.stepped && self.predicted == Some(id) && self.correction.is_some() {
             return;
         }
-        if let (Some(schema), Some(bound)) = (self.schema.as_ref(), self.bound.get(&id)) {
-            if world.is_alive(bound.entity) {
-                for &index in &self.held.components {
-                    let Some(component) = schema.local.get(index).copied().flatten() else {
-                        continue;
-                    };
-                    match bound.mirror.get(index).and_then(Option::as_ref) {
-                        None => registry.remove_replicated(component, world, bound.entity),
-                        Some(value) => {
-                            let applied =
-                                registry.apply_replicated(component, world, bound.entity, value);
-                            if let Err(error) = applied {
-                                log::warn!("{}: {error}", component.name);
-                            }
-                        }
-                    }
+        if let Some(entity) = self.entity(id).filter(|&entity| world.is_alive(entity)) {
+            for (component, value) in self.held_components() {
+                let Some(value) = value else {
+                    registry.remove_replicated(component, world, entity);
+                    continue;
+                };
+                if let Err(error) = registry.apply_replicated(component, world, entity, value) {
+                    log::warn!("{}: {error}", component.name);
                 }
             }
         }
-        self.held.clear();
+        self.held.let_go();
+    }
+
+    /// What is held, each component with the server's newest value of it.
+    fn held_components(&self) -> impl Iterator<Item = (ReplicatedComponent, Option<&[u8]>)> {
+        let bound = self.held.id.and_then(|id| self.bound.get(&id));
+        let known = self.schema.as_ref().zip(bound);
+        known.into_iter().flat_map(|(schema, bound)| {
+            self.held.components.iter().filter_map(|&index| {
+                let component = schema.local.get(index).copied().flatten()?;
+                Some((component, bound.mirror.get(index)?.as_deref()))
+            })
+        })
     }
 }

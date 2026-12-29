@@ -35,9 +35,9 @@ One game value for every end; what it does depends on where it runs.
 - **Found by the match**: a predicted entity's non-interpolated
   components (its score) were being held back with its position; only the
   interpolated ones (where it is) are the client's own now, the rest apply
-  as they arrive. *Since 0.6.4* they wait for the next step, or a quarter
-  of a second where none comes (d139): as they arrived, they were drawn a
-  round trip in the past.
+  as they arrive. *Since 0.6.4* they wait for the next step while the
+  game predicts (d139): as they arrived, they were drawn a round trip in
+  the past.
 
 Pinned by `games/arena/tests/match.rs` (in `cargo test --workspace`, no
 display): `arena-server` started as a process on a free UDP port, two

@@ -8,10 +8,12 @@
 //!   draws the [`Timeline`]'s moment between two samples;
 //! - **remote**, other components: applied as they arrive;
 //! - **predicted** (the entity this client owns, once a
-//!   [`Prediction`](crate::Prediction) claims it): the world's copy is the
-//!   client's own, and the server's values, a round trip old, are kept as a
-//!   [`Correction`] for the next step to rewind to and replay from
-//!   (`held.rs`).
+//!   [`Prediction`](crate::Prediction) claims it): the server's values of
+//!   its interpolated components are kept as a [`Correction`] for
+//!   prediction to rewind to, and the world's copy is the client's own; its
+//!   other components wait for the next step too, which replays from them,
+//!   while there is a prediction stepping it (`held.rs`), and are applied
+//!   as they arrive when there is none.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -191,25 +193,17 @@ impl ReplicationClient {
     }
 
     /// Makes `id` the predicted entity: its server state is kept as a
-    /// [`Correction`] instead of being drawn, until it is taken — or, with
-    /// nobody taking any for a quarter of a second, is written in the world
-    /// as it is. `None` stops predicting.
+    /// [`Correction`] instead of being drawn. `None` stops predicting.
     pub fn set_predicted(&mut self, id: Option<NetId>) {
         if self.predicted != id {
             self.correction = None;
-            self.held.asked(self.now);
+            self.held.stop();
         }
         self.predicted = id;
     }
 
     /// The predicted entity's newest server state, once each.
-    ///
-    /// Its state says what the entity has. What the server has taken off it
-    /// goes from the world at the next [`receive`](Self::receive);
-    /// [`Prediction`](crate::Prediction) takes it off with the correction.
     pub fn take_correction(&mut self) -> Option<Correction> {
-        self.held.asked(self.now);
-        self.hold_only_removed();
         self.correction.take()
     }
 
@@ -228,7 +222,7 @@ impl ReplicationClient {
         self.resync.clear();
         self.predicted = None;
         self.correction = None;
-        self.held.clear();
+        self.held = Held::default();
         self.swept = false;
         self.stash.clear_session();
     }
@@ -250,7 +244,12 @@ impl ReplicationClient {
             match event {
                 // A new session: what the last one bound means nothing now.
                 // Its entities stay — the game decides what to do with them.
-                NetEvent::Connected(_) | NetEvent::Disconnected { .. } => self.forget(),
+                // What was still to be written of ours is, first.
+                NetEvent::Connected(_) | NetEvent::Disconnected { .. } => {
+                    self.held.stop();
+                    self.release_held(world, registry);
+                    self.forget();
+                }
             }
         }
         self.local = endpoint.local_id();

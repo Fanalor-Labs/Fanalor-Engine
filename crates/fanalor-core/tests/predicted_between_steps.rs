@@ -53,14 +53,25 @@ fn act(world: &mut World, entity: Entity, press: &Press, _step: f32) {
     }
 }
 
-fn app() -> App {
+fn spawn_player(world: &mut World, peer: PeerId) {
+    let player = world.spawn();
+    world.insert(player, SceneId::new());
+    world.insert(player, Transform2D::default());
+    world.insert(player, Blow::default());
+    world.insert(player, Score::default());
+    world.insert(player, Replicated::with_priority(4.0));
+    world.insert(player, NetOwner(peer));
+}
+
+/// `every`: the steps from one snapshot to the next.
+fn app(every: u32) -> App {
     let mut registry = ComponentRegistry::with_defaults();
     registry.register::<Blow>("Blow").replicated();
     registry.register::<Score>("Score").replicated();
     registry.register::<Striking>("Striking").replicated();
     App::default()
         .with_registry(registry)
-        .with_replication(ReplicationConfig::default())
+        .with_replication(ReplicationConfig::default().with_snapshot_interval(every))
 }
 
 /// A server and a client over a link of 10 ms and 5 of jitter each way.
@@ -80,6 +91,10 @@ struct Match {
 
 impl Match {
     fn new(ahead: f32) -> Self {
+        Self::sending(ahead, 1)
+    }
+
+    fn sending(ahead: f32, every: u32) -> Self {
         let network = MemoryNetwork::new();
         let link = |seed| {
             let conditions = LinkConditions {
@@ -94,17 +109,11 @@ impl Match {
         let host = link(1);
         let address = host.inner().address();
         let mut server = Headless::new(
-            app()
+            app(every)
                 .with_update(|tick| {
                     for event in tick.net.events().to_vec() {
                         if let NetEvent::Connected(peer) = event {
-                            let player = tick.world.spawn();
-                            tick.world.insert(player, SceneId::new());
-                            tick.world.insert(player, Transform2D::default());
-                            tick.world.insert(player, Blow::default());
-                            tick.world.insert(player, Score::default());
-                            tick.world.insert(player, Replicated::with_priority(4.0));
-                            tick.world.insert(player, NetOwner(peer));
+                            spawn_player(tick.world, peer);
                         }
                     }
                 })
@@ -126,7 +135,7 @@ impl Match {
         let prediction = Rc::new(RefCell::new(Prediction::new()));
         let (predicts, strike) = (Rc::new(Cell::new(true)), Rc::new(Cell::new(false)));
         let (mine, on, pressed) = (prediction.clone(), predicts.clone(), strike.clone());
-        let mut client = Headless::new(app().with_fixed_update(move |tick| {
+        let mut client = Headless::new(app(every).with_fixed_update(move |tick| {
             if on.get() {
                 let press = Press {
                     strike: pressed.get(),
@@ -282,37 +291,133 @@ fn replication(game: &mut Match) -> &mut fanalor_core::replication::ReplicationC
 }
 
 #[test]
-fn what_waits_for_a_step_is_written_once_nothing_is_predicted() {
+fn a_game_that_takes_its_own_corrections_has_the_rest_as_it_comes() {
     let mut game = Match::new(0.003);
     game.predicts.set(false);
-    let theirs = game.theirs();
-    game.server.world_mut().insert(theirs, Score { points: 5 });
-    for _ in 0..6 {
-        game.frame(FRAME);
-    }
-    assert_eq!(game.points(), 0, "it waits for a step");
+    // Its own prediction from here on: nobody else has claimed the entity.
+    let id = replication(&mut game).owned().map(|(id, _)| id);
     replication(&mut game).set_predicted(None);
-    game.frame(FRAME);
-    assert_eq!(game.points(), 5);
+    replication(&mut game).set_predicted(id);
+    let theirs = game.theirs();
+    let me = game.mine();
+    let mut taken = 0;
+    for points in 0..30 {
+        game.server.world_mut().insert(theirs, Score { points });
+        game.frame(1.0 / 144.0);
+        let Some(correction) = replication(&mut game).take_correction() else {
+            continue;
+        };
+        taken += 1;
+        let score = correction.state.iter().find(|(it, _)| it.name == "Score");
+        let (score, said) = score.expect("the server's has one");
+        let registry = game.client.registry();
+        let shown = registry.encode_replicated(*score, game.client.world(), me);
+        let shown = shown.expect("one here").expect("it encodes");
+        assert_eq!(shown[..], said[..], "correction {taken}");
+    }
+    assert!(taken > 5, "{taken} corrections");
+    assert!(game.points() > 5);
 }
 
 #[test]
-fn a_game_that_takes_its_own_corrections_has_only_removals_written() {
+fn the_last_word_on_a_body_left_for_another_is_not_lost() {
+    // Snapshots far enough apart for each to be acknowledged before the
+    // next: what is said once is not said again.
+    for frames in [60.0, 144.0] {
+        let mut game = Match::sending(0.003, 3);
+        let (old, theirs) = (game.mine(), game.theirs());
+        let world = game.server.world_mut();
+        let peer = world.remove::<NetOwner>(theirs).expect("it was owned");
+        world.insert(theirs, Score { points: 42 });
+        world.remove::<Blow>(theirs);
+        spawn_player(world, peer.0);
+        for _ in 0..60 {
+            game.frame(1.0 / frames);
+        }
+        assert_ne!(game.mine(), old, "it predicts its new body");
+        let world = game.client.world();
+        assert_eq!(world.get::<Score>(old), Some(&Score { points: 42 }));
+        assert!(world.get::<Blow>(old).is_none());
+    }
+}
+
+#[test]
+fn a_player_made_again_is_whole_from_its_first_frame() {
+    // Predicting, not, and with no step at all, as while a level loads.
+    for (predicts, steps) in [(true, true), (false, true), (true, false)] {
+        let mut game = Match::new(0.003);
+        game.predicts.set(predicts);
+        game.client.set_simulating(steps);
+        let (old, theirs) = (game.mine(), game.theirs());
+        game.client.world_mut().despawn(old);
+        let mut seen = 0;
+        for points in 0..100 {
+            // Something to say of it, for the client to find it gone.
+            game.server.world_mut().insert(theirs, Score { points });
+            game.frame(1.0 / 144.0);
+            let me = replication(&mut game).owned().map(|(_, entity)| entity);
+            let world = game.client.world();
+            if let Some(me) = me.filter(|&me| world.is_alive(me)) {
+                seen += 1;
+                assert!(world.get::<Transform2D>(me).is_some(), "frame {seen}");
+                assert!(world.get::<Score>(me).is_some(), "frame {seen}");
+            }
+        }
+        assert!(
+            seen > 50,
+            "{seen} frames, predicting: {predicts}, stepping: {steps}"
+        );
+    }
+}
+
+#[test]
+fn a_player_nobody_predicts_stays_where_the_game_puts_it() {
+    // A death camera, a cutscene: the game moves its own, and the server's
+    // word on where it is waits for a correction, however long.
     let mut game = Match::new(0.003);
     game.predicts.set(false);
     let (me, theirs) = (game.mine(), game.theirs());
-    game.server.world_mut().insert(theirs, Blow { left: 21 });
-    game.server.world_mut().remove::<Score>(theirs);
-    for _ in 0..6 {
+    let at = |x| Transform2D {
+        translation: fanalor_render::glam::Vec2::new(x, 0.0),
+        ..Transform2D::default()
+    };
+    game.client.world_mut().insert(me, at(100.0));
+    for nth in 0..60 {
+        game.server.world_mut().insert(theirs, at(nth as f32));
         game.frame(FRAME);
     }
-    assert!(game.client.world().get::<Score>(me).is_some());
-    let correction = replication(&mut game).take_correction().expect("one came");
-    assert!(correction.state.iter().all(|(it, _)| it.name != "Score"));
-    // What the game made of it is its own; a value is not put back on it.
-    game.client.world_mut().insert(me, Blow { left: 3 });
+    let there = game.client.world().get::<Transform2D>(me).expect("placed");
+    assert_eq!(there.translation.x, 100.0);
+}
+
+#[test]
+fn a_step_that_does_not_predict_hears_at_once() {
+    let mut game = Match::new(0.003);
+    let theirs = game.theirs();
+    game.predicts.set(false);
     game.frame(FRAME);
-    let world = game.client.world();
-    assert!(world.get::<Score>(me).is_none());
-    assert_eq!(world.get::<Blow>(me), Some(&Blow { left: 3 }));
+    // From the first step not predicted on, a value is in the world in the
+    // frame it comes, not after a wait: 10 ms, 5 of jitter and a frame.
+    game.server.world_mut().insert(theirs, Score { points: 3 });
+    for _ in 0..4 {
+        game.frame(FRAME);
+    }
+    assert_eq!(game.points(), 3);
+}
+
+#[test]
+fn a_paused_game_hears_the_server_after_a_moment() {
+    // No step runs, so none says it did not predict.
+    let mut game = Match::new(0.003);
+    let theirs = game.theirs();
+    game.server.world_mut().insert(theirs, Score { points: 5 });
+    game.client.set_simulating(false);
+    for _ in 0..8 {
+        game.frame(FRAME);
+    }
+    assert_eq!(game.points(), 0, "it waits for a step");
+    for _ in 0..20 {
+        game.frame(FRAME);
+    }
+    assert_eq!(game.points(), 5);
 }

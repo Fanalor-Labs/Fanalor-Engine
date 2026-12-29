@@ -213,7 +213,7 @@ impl<I: Serialize> Prediction<I> {
             client.set_predicted(Some(id));
         }
 
-        if let Some((correction, removed)) = client.take_correction_and_removed() {
+        if let Some((correction, removed)) = client.take_correction_to_replay() {
             let before = Placement::of(world, entity);
             for component in removed {
                 registry.remove_replicated(component, world, entity);

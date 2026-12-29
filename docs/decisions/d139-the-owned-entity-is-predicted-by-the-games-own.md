@@ -34,14 +34,17 @@ ahead on the client and reconciled with the server, through a
   were written as they came, as they had been a round trip ago, and a
   frame with no fixed step in it — any screen over 60 Hz has them, and one
   at 60 whose clock drifts from the server's — drew that: a blow back at
-  its beginning for a frame, its sound heard twice. Now all of them wait
-  for the step, what the server has taken off the entity too
+  its beginning for a frame, its sound heard twice. Now those wait for
+  the step too, and so does what the server has taken off the entity
   (`client/held.rs`). A score only the server writes is seen a frame or
   two later than before, at the next step.
-  - *Where no step comes for them* — a game that stops calling `predict`
-    while its player is dead, or is paused — they are written after a
-    quarter of a second, as they came before: held for ever, a respawn
-    said once would never be seen.
+  - *Only while the game predicts.* A fixed step that ends with no
+    `predict` in it — the player is dead, or stunned —
+    (`ReplicationClient::end_step`) writes what waited, and what comes
+    after is written as it comes, as before; so does a quarter of a second
+    with no step at all, for a paused game. Held for ever, a respawn said
+    once would never be seen. A game that takes its corrections itself
+    (`take_correction`) has nothing held.
   - *Replaying as they arrive, before the frame is drawn*, was the other
     way. The replay is the game's `simulate`, lent for its fixed step
     alone: the loop has nothing to call between two of them.
