@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.6.3 — animation and interaction.** It has an editor, a
+> **Status: 0.6.4 — animation and interaction.** It has an editor, a
 > player, native and web export, multiplayer over UDP and WebSocket, and
 > games written as Rust crates the editor hot reloads. 0.5 added 3D as a
 > parallel subsystem in the same engine and the same `World`: its own
@@ -43,7 +43,13 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > pastes in text fields and gives a game the clipboard, measures a text
 > before it is drawn, lets a game put a transport of its own around the
 > engine's sockets, a dedicated server's included, and moves a 3D
-> character for the cost of the colliders near it, not the world's.
+> character for the cost of the colliders near it, not the world's. 0.6.4
+> no longer draws a predicted player in the past between two steps, makes
+> a 3D mesh floor solid in a world with no body and keeps what a game
+> changed on the prefab instances that stay through a scene change; it
+> hides a password as it is typed, tells a game that its window is
+> closing, so that it can save, gives it the screen's size in UI points,
+> and a surface material eight textures of its own.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -460,6 +466,24 @@ character's move and the 3D queries look only at the colliders near
 them, with the same answers: a move among 800 far boxes goes from 49 µs
 to 1.7 (d165). Copy and paste are not yet tried by hand on Windows or
 macOS, nor in Safari or Firefox.
+
+**Version 0.6.4 is what a game asked for** (no stages): fixes and small
+additions, the engine's API kept (decision 173b) and only added to. A
+predicted entity is no longer drawn in the past on a frame with no fixed
+step in it, as any screen over 60 Hz has: what a snapshot says of it
+waits for the step that replays the inputs since (d139). A 3D mesh
+collider is solid in a world with no 3D body, from the first tick, for a
+character's move and every query (d172). A scene change brings in step
+with their files only the prefab instances the new scene brings, so a
+`Persistent` HUD keeps its texts and its hidden panels (d086), and a
+replication client's level brings its own instances whole (d137).
+`UiHiddenText` marks a text field that shows a sign for each letter, for
+a password (d171). `tick.close_requested()` is true in one last frame as
+the window closes, where a game saves (d170). `tick.ui.screen()` is the
+screen in the points a HUD is laid out in (d168). A surface material may
+name eight textures of its own, in a browser too, for a ground that
+blends several (d169). Closing the window is not yet tried by hand on
+Windows, macOS or Wayland.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy.
