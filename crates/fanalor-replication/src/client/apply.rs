@@ -98,6 +98,7 @@ impl ReplicationClient {
                 self.predicted = None;
                 self.correction = None;
             }
+            self.held.forget(id);
             // A child of one culled before it went with its parent, and
             // was set aside then.
             if world.is_alive(bound.entity) {
@@ -115,6 +116,7 @@ impl ReplicationClient {
         for id in snapshot.despawned {
             self.stash.forget(id);
             self.resync.settle(id);
+            self.held.forget(id);
             if let Some(bound) = self.bound.remove(&id) {
                 self.by_entity.remove(&bound.entity);
                 if world.is_alive(bound.entity) {
@@ -137,6 +139,7 @@ impl ReplicationClient {
                 .get(&update.id)
                 .is_some_and(|b| world.is_alive(b.entity));
             if !alive {
+                self.held.forget(update.id);
                 if let Some(gone) = self.bound.remove(&update.id) {
                     self.by_entity.remove(&gone.entity);
                 }
@@ -180,6 +183,8 @@ impl ReplicationClient {
                 spawn::set_owner(world, bound.entity, spawn.owner);
             }
             let predicted = self.predicted == Some(update.id);
+            // One made just now has nothing of its own to go on showing.
+            let waits = predicted && alive && self.held.waits();
             for (index, value) in update.components {
                 let index = usize::from(index);
                 let Some(Some(component)) = schema.local.get(index).copied() else {
@@ -189,15 +194,23 @@ impl ReplicationClient {
                 let had = bound.mirror[index].is_some();
                 bound.mirror[index] = value.clone();
                 match value {
+                    // Where the predicted entity is, is the client's own,
+                    // corrected through prediction; one it has never had is
+                    // put on.
+                    Some(_) if predicted && had && component.interpolated => {}
+                    // The rest is how it was a round trip ago: the next step
+                    // puts it on and replays what came after, and a frame
+                    // drawn before that step is not to see it (`held.rs`).
+                    _ if waits => {
+                        if value.is_none() {
+                            bound.samples[index].clear();
+                        }
+                        self.held.keep(update.id, index);
+                    }
                     None => {
                         registry.remove_replicated(component, world, bound.entity);
                         bound.samples[index].clear();
                     }
-                    // Predicted: its interpolated components (where it is)
-                    // are the client's own, corrected through prediction;
-                    // the rest — a score, a speed — arrive as they come, and
-                    // one it has never had is put on at once.
-                    Some(_) if predicted && had && component.interpolated => {}
                     Some(value) => {
                         if component.interpolated && !predicted {
                             bound.samples[index].push(tick, value.clone());

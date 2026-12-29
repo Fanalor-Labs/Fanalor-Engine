@@ -261,6 +261,12 @@ impl Net {
         self.goodbye_heard = self.stopping;
     }
 
+    /// Lets go of the session as the program ends: dropped, it tells every
+    /// peer, so that none waits for a timeout.
+    pub(super) fn say_goodbye(&mut self) {
+        self.endpoint = None;
+    }
+
     pub(super) fn flush(&mut self) {
         self.send_lobby();
         if let Some(endpoint) = self.endpoint.as_mut() {

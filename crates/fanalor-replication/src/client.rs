@@ -11,7 +11,9 @@
 //!   [`Prediction`](crate::Prediction) claims it): the server's values of
 //!   its interpolated components are kept as a [`Correction`] for
 //!   prediction to rewind to, and the world's copy is the client's own; its
-//!   other components are applied as they arrive.
+//!   other components wait for the next step too, which replays from them,
+//!   while there is a prediction stepping it (`held.rs`), and are applied
+//!   as they arrive when there is none.
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -26,6 +28,7 @@ use crate::wire::{Control, InputTick, NetId, ServerTick, Snapshot};
 use crate::{ReplicationConfig, Timeline, ViewTime};
 
 mod apply;
+mod held;
 mod interpolate;
 mod level;
 mod resync;
@@ -34,6 +37,7 @@ mod send;
 mod spawn;
 mod stash;
 
+use held::Held;
 use samples::Samples;
 use stash::Stash;
 
@@ -114,6 +118,8 @@ pub struct ReplicationClient {
     now: Duration,
     predicted: Option<NetId>,
     correction: Option<Correction>,
+    /// What came of the predicted entity and is not in the world yet.
+    held: Held,
     local: Option<PeerId>,
     /// Whether the first complete snapshot has swept away the replicated
     /// entities the server never had.
@@ -141,6 +147,7 @@ impl ReplicationClient {
             now: Duration::ZERO,
             predicted: None,
             correction: None,
+            held: Held::default(),
             local: None,
             swept: false,
             stash: Stash::default(),
@@ -190,6 +197,7 @@ impl ReplicationClient {
     pub fn set_predicted(&mut self, id: Option<NetId>) {
         if self.predicted != id {
             self.correction = None;
+            self.held.stop();
         }
         self.predicted = id;
     }
@@ -214,6 +222,7 @@ impl ReplicationClient {
         self.resync.clear();
         self.predicted = None;
         self.correction = None;
+        self.held = Held::default();
         self.swept = false;
         self.stash.clear_session();
     }
@@ -235,10 +244,16 @@ impl ReplicationClient {
             match event {
                 // A new session: what the last one bound means nothing now.
                 // Its entities stay — the game decides what to do with them.
-                NetEvent::Connected(_) | NetEvent::Disconnected { .. } => self.forget(),
+                // What was still to be written of ours is, first.
+                NetEvent::Connected(_) | NetEvent::Disconnected { .. } => {
+                    self.held.stop();
+                    self.release_held(world, registry);
+                    self.forget();
+                }
             }
         }
         self.local = endpoint.local_id();
+        self.release_held(world, registry);
         let channels = self.config.channels;
         let messages =
             endpoint.take_messages_on(&[channels.state, channels.control, channels.input]);

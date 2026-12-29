@@ -97,11 +97,11 @@ impl Tick<'_> {
     ///   While a scene changes, the world is what is loaded so far.
     /// - **A game's own [`quit`](Self::quit)** is not a close: false. A
     ///   game that quits saves before it asks.
-    /// - **A browser**: told as the page is left — a closed tab, a link, a
-    ///   reload — when the browser says so (`pagehide`). It does not
-    ///   always: a phone may end a page in the background without a word,
-    ///   and a page kept to come back to (the back button) is not closed.
-    ///   So in a browser keep saving as the game goes too.
+    /// - **A browser**: told as its tab is closed or the page reloaded.
+    ///   Not, as a rule, as the player leaves by a link, a typed address or
+    ///   the back button: browsers keep such a page to come back to, and
+    ///   may drop it later without a word, as a phone may a page in the
+    ///   background. So in a browser keep saving as the game goes too.
     /// - **The editor**, and any host with a UI
     ///   ([`App::with_ui`]): the window is the UI's, not the game's, so
     ///   never.
@@ -131,6 +131,15 @@ impl App {
             self.input.end_frame();
         }
         self.closing.end();
+    }
+
+    /// The loop has ended, whoever asked: the last frame, if none was run,
+    /// and the goodbye to the network session's peers. Here and not as the
+    /// app drops, for it may never: winit leaves a browser's page without
+    /// dropping it, and macOS's Quit ends the process first.
+    pub(super) fn loop_ended(&mut self) {
+        self.last_frame();
+        self.net.say_goodbye();
     }
 }
 

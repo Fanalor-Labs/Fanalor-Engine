@@ -449,7 +449,7 @@ prefabs, as every other way of opening a scene does.
 #268–#271, the engine's API kept (decision 173b) and only added to. A
 text field copies, cuts and pastes by the system's keys, in a browser
 too; `tick.clipboard` reads and writes the clipboard from a tick, and
-`UiSecretCopy` marks a field whose text is a key or a password (d166).
+`UiSecretCopy` marks a field whose text is a key to copy (d166).
 `tick.measure_text` answers how large a text is drawn at a width and how
 many lines it takes, by the layout that draws it, for a chat's lines or
 a tag as wide as its name (d168). `NetConfig::with_wrapper` puts a game's

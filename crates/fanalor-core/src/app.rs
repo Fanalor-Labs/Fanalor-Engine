@@ -20,6 +20,7 @@ mod handler;
 pub mod headless;
 mod hud_screen;
 mod ik3d;
+mod ime;
 mod input_map;
 mod loading;
 mod measure_text;
@@ -195,8 +196,9 @@ pub struct App {
     /// The game's controls: hover, press, focus, and this frame's clicks,
     /// changes and submissions.
     ui_controls: fanalor_scene::UiControls,
-    /// Whether the window takes IME input: while a text field is focused.
-    ime_allowed: bool,
+    /// What the window was told of its input method: on while a text field
+    /// is focused.
+    ime: ime::Ime,
     /// Properties moving to values over time, started from the ticks.
     pub(crate) tweens: fanalor_scene::Tweens,
     /// Moments to come, asked for from the ticks.

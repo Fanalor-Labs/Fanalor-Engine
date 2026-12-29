@@ -5,6 +5,7 @@ use fanalor_assets::Fonts;
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
 
+use super::hidden_text::{masked, sign_of};
 use super::UiTextField;
 use crate::text::{shape, ui_px, Align, Text};
 use crate::ui::{Rect, UiLayout};
@@ -41,6 +42,7 @@ pub(crate) fn refresh(
     let fields: Vec<Entity> = world.query::<UiTextField>().map(|(e, _)| e).collect();
     for entity in fields {
         let style = world.get::<Text>(entity).cloned();
+        let sign = sign_of(world, entity, style.as_ref(), fonts);
         let Some(field) = world.get_mut::<UiTextField>(entity) else {
             continue;
         };
@@ -48,7 +50,10 @@ pub(crate) fn refresh(
         if !field.focused {
             field.preedit = None;
         }
-        let (shown, _) = field.display();
+        let (mut shown, placeholder) = field.display();
+        if let (false, Some(_)) = (placeholder, sign) {
+            shown = masked(&shown, sign).into_owned();
+        }
         if let (Some(style), Some(rect), Some(fonts)) = (&style, rect_of(entity), fonts) {
             if let Some(stops) = stops(style, &shown, fonts) {
                 field.scroll = scrolled(field, &stops, rect, style.align);
@@ -107,7 +112,8 @@ pub(crate) fn index_at(
     else {
         return Some(end);
     };
-    let Some(stops) = stops(style, &field.text, fonts) else {
+    let sign = sign_of(world, entity, Some(style), Some(fonts));
+    let Some(stops) = stops(style, &masked(&field.text, sign), fonts) else {
         return Some(end);
     };
     let x = point.x + field.scroll - aligned_x(rect, style.align);

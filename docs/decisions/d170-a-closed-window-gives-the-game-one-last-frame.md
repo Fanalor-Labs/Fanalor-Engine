@@ -20,9 +20,11 @@ every change is additive.
   as ever: the devices polled, the ticks, the steps, the audio, the
   network's flush, the window requests carried out.
 - **Then the end is `tick.quit()`'s** (d162), the same `exit()`: `run_app`
-  returns, the app drops, the network session says goodbye — after what
-  the last frame sent, already flushed — and the sound stops. No second
-  shutdown path.
+  returns, the app drops and the sound stops. The network session says
+  goodbye — after what the last frame sent, already flushed — in
+  `exiting`, before that: on a page left and on macOS's Quit nothing is
+  ever dropped, and the peers waited for a timeout. No second shutdown
+  path.
 - **Once.** `Closing` goes Open → LastFrame → Over, and `window_event`
   returns at once when it is over: winit may still hand over what was
   queued (a second click on the cross, a redraw) before it ends the loop.
@@ -34,10 +36,12 @@ every change is additive.
   and winit's web backend does the same on the page's `pagehide`.
 - **A browser.** What it gives is `pagehide`, handled synchronously, with
   room for a tick and for `localStorage`, where the saves are: a closed
-  tab, a link followed and a reload are told. What it does not give, and
+  tab and a reload are told. What it does not give, and
   `Tick::close_requested` says so: a page put in the back/forward cache
   (`persisted`) is suspended, not closed — it may come back, so it is told
-  nothing, nor later if the browser drops it; a phone may end a page in
+  nothing, nor later if the browser drops it. That is how a page is
+  usually left by a link, a typed address or the back button (seen in
+  Chromium with a WebGL2 context, sound and a WebSocket open); a phone may end a page in
   the background with no event at all. `beforeunload` is not used: it is
   for asking the player "leave?", and fires for a page that then stays.
 - **A game that is not running.**
@@ -102,11 +106,13 @@ Rejected:
 - `tests/close_requested.rs` (core): a save written in the last frame read
   back by the next run; a message sent in it reaching the server before
   the goodbye, `Closed` and not a time-out.
+- `app/closing/tests.rs` again: the goodbye said as the loop ends, the
+  app still there.
 - **Not by a test: the few lines of the event loop** that reach it. They
   were run by hand for this decision, with a small game that saves its
   frame count: on X11 (Xvfb, no window manager) `WM_DELETE_WINDOW` sent to
   a shown window, three times over, and to an unmapped one; in headless
-  Chromium on WebGL2 a tab closed, a link followed and a reload. Each
-  saved once. Not tried: Windows, macOS (its Quit above is read from
-  winit's source), Wayland, Safari, Firefox, a phone, a page kept in the
-  back/forward cache.
+  Chromium on WebGL2 a tab closed, a reload, and a link followed whose
+  page that browser did not keep. Each saved once. Not tried: Windows,
+  macOS (its Quit above is read from winit's source), Wayland, Safari,
+  Firefox, a phone, a game kept in the back/forward cache.

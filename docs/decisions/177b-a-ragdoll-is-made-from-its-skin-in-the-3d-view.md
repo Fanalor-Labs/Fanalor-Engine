@@ -156,7 +156,8 @@ entry.
 - **Switching on `tick.update`**: a predicting client's own player reads
   its server's older stun there, between a snapshot landing and its replay
   — the ragdoll would stay on, flickering, for its round trip after the
-  stun.
+  stun. (Since 0.6.4 the server's stun waits for the step too, d139; the
+  late turn is still where this frame's own is known.)
 
 ## Measured
 

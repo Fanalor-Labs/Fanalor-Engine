@@ -22,3 +22,5 @@
 | Ending | `CloseRequested` is the window's own close (`WM_DELETE_WINDOW`, `WM_CLOSE`, `windowShouldClose`). macOS's Quit terminates the application instead: only `LoopExiting` (`app_state.rs` `will_terminate`), so what must run at the end runs in `exiting` too (d170) |
 | `set_cursor_visible` | Hidden within the window on Windows, X11 and Wayland; on macOS while the window has the focus, even outside it |
 | egui-winit | `handle_platform_output` sets the window's cursor visibility from egui's cursor icon (`CursorIcon::None` hides), only when the icon changes — under egui hide through the icon, not `set_cursor_visible` |
+| `set_ime_allowed` | Windows detaches the window's input method (`ImmAssociateContextEx`), as a password box does, and winit still makes a dead key's letter from the layout. **macOS composes dead keys only while it is allowed** (`view.rs`, `interpretKeyEvents`). X11 makes the window's input context again; the web does nothing |
+| `set_ime_purpose` | Wayland only (`ImePurpose::Password` as the text input's content type, sent at once and each time the input is enabled); nothing on Windows, macOS, X11 and the web, a warning in the log on iOS |

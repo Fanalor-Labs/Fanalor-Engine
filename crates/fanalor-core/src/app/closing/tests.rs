@@ -162,3 +162,40 @@ fn a_headless_session_goes_on_after_the_frame_that_was_told() {
     session.step(3, FRAME);
     assert_eq!(told(&turns), [false, true, false, false]);
 }
+
+/// A page left and macOS's Quit never drop the app.
+#[test]
+fn the_server_hears_the_goodbye_as_the_loop_ends_with_the_app_still_there() {
+    use crate::net::{DisconnectReason, MemoryNetwork, NetConfig, NetEvent};
+
+    let network = MemoryNetwork::new();
+    let transport = network.endpoint();
+    let address = transport.address();
+    let mut server = Headless::new(App::default());
+    server.net_mut().host_on(transport, NetConfig::default());
+    let (mut client, _turns) = game();
+    client
+        .net
+        .join_on(network.endpoint(), address, NetConfig::default());
+    for _ in 0..240 {
+        server.step(1, FRAME);
+        client.advance(FRAME);
+        if client.net.local_id().is_some() {
+            break;
+        }
+    }
+    assert!(client.net.local_id().is_some(), "never joined");
+
+    client.loop_ended();
+    let mut left = None;
+    for _ in 0..5 {
+        server.step(1, FRAME);
+        for event in server.net().events() {
+            if let NetEvent::Disconnected { reason, .. } = event {
+                left = Some(*reason);
+            }
+        }
+    }
+    assert_eq!(left, Some(DisconnectReason::Closed));
+    assert!(client.closing.is_over(), "and it is still here");
+}

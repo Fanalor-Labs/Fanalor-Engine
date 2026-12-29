@@ -149,8 +149,8 @@ impl ApplicationHandler for App {
     fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
         // Ended with no close asked first: the page left (winit's
         // `pagehide`), or macOS's Quit, which goes past the window. After
-        // any other end the last frame is behind, and this does nothing.
-        self.last_frame();
+        // any other end the last frame is behind.
+        self.loop_ended();
     }
 
     fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {
