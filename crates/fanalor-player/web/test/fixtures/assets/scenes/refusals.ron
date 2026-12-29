@@ -1,7 +1,8 @@
 // What a GPU refuses, and what is drawn instead: a web-test fixture, not a
 // sample. A 3D camera over a sphere whose shader samples inside a branch
 // (WebGPU's Tint refuses it; its standard block's red is drawn) beside a
-// plain green sphere, and a 2D camera over them with a bar whose sprite
+// plain green sphere, a violet one between them reading eight textures of
+// its own (all sixteen a stage may), and a 2D camera over them with a bar whose sprite
 // shader does the same (drawn plainly, orange) beside a plain cyan one.
 // What crates/fanalor-player/web/test/refusals.mjs and
 // crates/fanalor-core/tests/refusals.rs draw.
@@ -30,6 +31,14 @@
                 "MeshInstance3D": (mesh:"builtin:sphere",color:(0.1,0.8,0.2,1.0),material:Some(Path("materials/unlit.material.ron"))),
                 "Name": "Plain sphere",
                 "Transform3D": (translation:(1.2,0.6,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.2,1.2,1.2)),
+            },
+        ),
+        (
+            id: "019fe300-0138-7000-8000-000000000107",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:sphere",material:Some(Path("materials/eight.material.ron"))),
+                "Name": "Eight textures",
+                "Transform3D": (translation:(0.0,0.6,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
             },
         ),
         (
