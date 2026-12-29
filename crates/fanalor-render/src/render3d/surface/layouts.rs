@@ -3,24 +3,27 @@
 //! slot binds, the shadow map a frame with no shadow binds and the sky
 //! light's table and stand-ins.
 
-use super::compose::CUSTOM_TEXTURES;
+pub(super) mod entries;
+
+use super::slots::OwnSlots;
 use crate::render3d::shadow::ShadowMap3D;
-use crate::render3d::skin::PALETTE_BYTES;
 use crate::render3d::sky_light::SkyLayouts;
 use crate::texture::Texture;
 
 /// How many textures a standard surface samples: base colour,
-/// metallic-roughness, normal, occlusion, emissive. Of WebGL2's 16 a
-/// fragment stage may sample, the plan keeps 12
-/// (docs/decisions/3d-overview.md, "Materials").
+/// metallic-roughness, normal, occlusion, emissive.
 pub const SURFACE_TEXTURES: u32 = 5;
+
+/// How many textures the frame's group 0 holds for the fragment stage: the
+/// shadow map, the sky's cube and the BRDF table.
+pub(super) const FRAME_TEXTURES: u32 = 3;
 
 /// Where a custom surface's uniform block is bound in group 1, after the
 /// standard block, its sampler and its five textures.
 pub const CUSTOM_BLOCK_BINDING: u32 = 2 + SURFACE_TEXTURES;
 
 /// Where a custom surface's first texture is bound in group 1; the rest
-/// follow, [`CUSTOM_TEXTURES`] in all.
+/// follow, [`MAX_CUSTOM_TEXTURES`](super::MAX_CUSTOM_TEXTURES) at most.
 pub const CUSTOM_TEXTURE_BINDING: u32 = CUSTOM_BLOCK_BINDING + 1;
 
 /// The group layouts the surface pipelines are built with and the
@@ -40,7 +43,9 @@ pub struct SurfaceLayouts {
     pub shadow_frame: wgpu::BindGroupLayout,
     /// Group 1: a material's numbers, the sampler and its five textures,
     /// then a custom surface's uniform block and its four textures — bound
-    /// by every material, a standard one's empty (a zeroed block, white).
+    /// by every material, a standard one's empty (a zeroed block, white),
+    /// but one naming more than four textures, whose group 1 is this with
+    /// eight.
     /// Every binding of it is visible to the vertex stage as well, for a
     /// `vertex_offset()`.
     pub material: wgpu::BindGroupLayout,
@@ -59,7 +64,7 @@ pub struct SurfaceLayouts {
     /// panorama layout.
     pub sky: SkyLayouts,
     /// Group 2 of a skinned mesh's pipelines, in every pass: its joint
-    /// palette, a [`PALETTE_BYTES`] window of one buffer at a dynamic
+    /// palette, a [`PALETTE_BYTES`](crate::render3d::PALETTE_BYTES) window of one buffer at a dynamic
     /// offset ([`JointPalettes3D`](crate::render3d::JointPalettes3D)).
     pub skin: wgpu::BindGroupLayout,
 }
@@ -68,123 +73,12 @@ impl SurfaceLayouts {
     /// The layouts on `device`, and the white texture uploaded through
     /// `queue`.
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
-        let uniform = |binding, visibility| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
+        let layout = |label, entries: Vec<wgpu::BindGroupLayoutEntry>| {
+            device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+                label: Some(label),
+                entries: &entries,
+            })
         };
-        let frame = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("surface-frame-layout"),
-            entries: &[
-                // The view, the ambient, the fog and the sky.
-                uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
-                // The light array, read where a surface is lit.
-                uniform(1, wgpu::ShaderStages::FRAGMENT),
-                // The shadow map and the sampler comparing with it.
-                wgpu::BindGroupLayoutEntry {
-                    binding: 2,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Depth,
-                        view_dimension: wgpu::TextureViewDimension::D2Array,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 3,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
-                    count: None,
-                },
-                // The sky's light: its cube, the BRDF table, their sampler.
-                wgpu::BindGroupLayoutEntry {
-                    binding: 4,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::Cube,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 5,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Texture {
-                        sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                        view_dimension: wgpu::TextureViewDimension::D2,
-                        multisampled: false,
-                    },
-                    count: None,
-                },
-                wgpu::BindGroupLayoutEntry {
-                    binding: 6,
-                    visibility: wgpu::ShaderStages::FRAGMENT,
-                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                    count: None,
-                },
-            ],
-        });
-        let shadow_frame = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("surface-shadow-frame-layout"),
-            entries: &[uniform(0, wgpu::ShaderStages::VERTEX_FRAGMENT)],
-        });
-        let texture = |binding, visibility| wgpu::BindGroupLayoutEntry {
-            binding,
-            visibility,
-            ty: wgpu::BindingType::Texture {
-                sample_type: wgpu::TextureSampleType::Float { filterable: true },
-                view_dimension: wgpu::TextureViewDimension::D2,
-                multisampled: false,
-            },
-            count: None,
-        };
-        // Every binding of group 1 is seen by the vertex stage too: a
-        // material's `vertex_offset()` may read any of them (#259). That
-        // is 9 sampled textures, a sampler and 2 of the vertex stage's 4
-        // uniform blocks — within WebGL2's 16, 16 and 11.
-        let both = wgpu::ShaderStages::VERTEX_FRAGMENT;
-        let mut entries = vec![
-            wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: both,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: false,
-                    min_binding_size: None,
-                },
-                count: None,
-            },
-            wgpu::BindGroupLayoutEntry {
-                binding: 1,
-                visibility: both,
-                ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
-                count: None,
-            },
-        ];
-        entries.extend((0..SURFACE_TEXTURES).map(|i| texture(2 + i, both)));
-        entries.push(wgpu::BindGroupLayoutEntry {
-            binding: CUSTOM_BLOCK_BINDING,
-            visibility: both,
-            ty: wgpu::BindingType::Buffer {
-                ty: wgpu::BufferBindingType::Uniform,
-                has_dynamic_offset: false,
-                min_binding_size: None,
-            },
-            count: None,
-        });
-        entries
-            .extend((0..CUSTOM_TEXTURES as u32).map(|i| texture(CUSTOM_TEXTURE_BINDING + i, both)));
-        let material = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("surface-material-layout"),
-            entries: &entries,
-        });
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("surface"),
             address_mode_u: wgpu::AddressMode::Repeat,
@@ -196,24 +90,11 @@ impl SurfaceLayouts {
             mipmap_filter: wgpu::MipmapFilterMode::Nearest,
             ..Default::default()
         });
-        let skin = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("surface-skin-layout"),
-            entries: &[wgpu::BindGroupLayoutEntry {
-                binding: 0,
-                visibility: wgpu::ShaderStages::VERTEX,
-                ty: wgpu::BindingType::Buffer {
-                    ty: wgpu::BufferBindingType::Uniform,
-                    has_dynamic_offset: true,
-                    min_binding_size: wgpu::BufferSize::new(PALETTE_BYTES),
-                },
-                count: None,
-            }],
-        });
         Self {
-            skin,
-            frame,
-            shadow_frame,
-            material,
+            skin: layout("surface-skin-layout", entries::skin()),
+            frame: layout("surface-frame-layout", entries::frame()),
+            shadow_frame: layout("surface-shadow-frame-layout", entries::shadow_frame()),
+            material: layout("surface-material-layout", entries::material(OwnSlots::Four)),
             sampler,
             white: Texture::white(device, queue).view().clone(),
             shadow_sampler: ShadowMap3D::sampler(device),

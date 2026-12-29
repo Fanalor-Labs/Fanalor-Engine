@@ -2,12 +2,14 @@
 //! from.
 
 use std::hash::{DefaultHasher, Hash, Hasher};
-use std::sync::{Arc, LazyLock};
+use std::sync::{Arc, LazyLock, Once};
 
 use wgpu::naga;
 
 use super::compose::standard_source;
+use super::compose::{CUSTOM_TEXTURES, MAX_CUSTOM_TEXTURES};
 use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, SURFACE_TEXTURES};
+use super::slots::OwnSlots;
 use super::vertex_offset;
 
 /// A [`compose_surface`](super::compose_surface)d shader that parsed and
@@ -25,6 +27,9 @@ pub struct SurfaceShader {
     revision: u64,
     source: String,
     moves_vertices: bool,
+    slots: OwnSlots,
+    /// Said once a shader: a material is made again at each change.
+    short: Once,
 }
 
 static STANDARD: LazyLock<Arc<SurfaceShader>> = LazyLock::new(|| {
@@ -77,6 +82,8 @@ impl SurfaceShader {
         Ok(Self {
             revision: hasher.finish(),
             moves_vertices: vertex_offset::is_called(&source),
+            slots: OwnSlots::of(&module),
+            short: Once::new(),
             source,
         })
     }
@@ -90,6 +97,8 @@ impl SurfaceShader {
         Self {
             revision: hasher.finish(),
             moves_vertices: vertex_offset::is_called(&source),
+            slots: OwnSlots::of(&naga::front::wgsl::parse_str(&source).expect("parses")),
+            short: Once::new(),
             source,
         }
     }
@@ -116,6 +125,22 @@ impl SurfaceShader {
     pub fn moves_vertices(&self) -> bool {
         self.moves_vertices
     }
+
+    /// The slots for textures of its own its group 1 has.
+    pub(super) fn slots(&self) -> OwnSlots {
+        self.slots
+    }
+
+    /// Says, once, that a material of it was made without its textures past
+    /// the first four: they are drawn white.
+    pub(super) fn say_short(&self) {
+        self.short.call_once(|| {
+            log::warn!(
+                "a surface shader reads more than {CUSTOM_TEXTURES} textures of its own and \
+                 was given no others: they are white (`SurfaceMaterial3D::with_more`)"
+            );
+        });
+    }
 }
 
 impl PartialEq for SurfaceShader {
@@ -134,7 +159,9 @@ fn check_bindings(module: &naga::Module, textures: usize) -> Result<(), String> 
     let mut allowed: Vec<(u32, u32)> = (0..7).map(|b| (0, b)).collect();
     allowed.extend((0..2 + SURFACE_TEXTURES).map(|b| (1, b)));
     allowed.push((1, CUSTOM_BLOCK_BINDING));
-    allowed.extend((0..textures as u32).map(|i| (1, CUSTOM_TEXTURE_BINDING + i)));
+    allowed.extend(
+        (0..textures.min(MAX_CUSTOM_TEXTURES) as u32).map(|i| (1, CUSTOM_TEXTURE_BINDING + i)),
+    );
     let mut seen = Vec::new();
     for (_, global) in module.global_variables.iter() {
         let Some(binding) = &global.binding else {

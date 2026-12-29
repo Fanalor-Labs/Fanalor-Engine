@@ -104,6 +104,28 @@ fn a_masked_surface_casts_only_what_it_keeps() {
         },
     );
     half_plate_casts(&mut gpu, &plane, &white, &mask, "shadow3d_mask");
+    // The same cut read from the eighth of a surface's own textures.
+    let custom = common::custom::shading(
+        "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.alpha = textureSample(cut, surface_sampler, in.uv).a;\n    return s;\n}\n",
+        &[],
+        &["b1", "b2", "b3", "b4", "b5", "b6", "b7", "cut"],
+        fanalor_render::render3d::SurfaceLighting::Lit,
+    );
+    let image = fanalor_render::render3d::CustomImage {
+        texture: &cut,
+        space: fanalor_render::render3d::TextureSpace::Color,
+    };
+    let eighth = gpu.renderer.custom_surface_material_with_more(
+        &StandardSurface {
+            alpha: AlphaMode::Mask(0.5),
+            double_sided: true,
+            ..StandardSurface::DEFAULT
+        },
+        &SurfaceTextures::NONE,
+        &[None, None, None, Some(image)],
+        Some(&custom),
+    );
+    half_plate_casts(&mut gpu, &plane, &white, &eighth, "shadow3d_mask_eighth");
 }
 
 /// A 2 m plate 2 m up through `cut` (its first half of u kept), its u

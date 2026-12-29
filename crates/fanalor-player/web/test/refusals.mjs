@@ -6,6 +6,10 @@
 // and the engine must then draw the sphere's standard block (flat red)
 // and the bar plainly (its orange tint) — never a black frame or a lost
 // sprite pass — while the plain sphere and bar beside them draw as ever.
+// Between the spheres, one lit and reading eight textures of its own: every
+// one of the sixteen a fragment stage has on either backend. The branchy
+// sphere names eight too, so its standard block is drawn with the larger
+// group such a material binds.
 // Colours are the native frame's (crates/fanalor-core/tests/refusals.rs).
 //
 //   node crates/fanalor-player/web/test/refusals.mjs [--skip-build] [--out DIR]
@@ -29,6 +33,8 @@ const colours = {
   sphereStandard: [204, 100, 91],
   // The plain sphere, unlit green through AgX.
   spherePlain: [114, 198, 138],
+  // The sphere of eight textures, glowing the eighth's violet.
+  sphereEight: [157, 86, 199],
   // The branchy bar: its own blue, or plainly its orange tint.
   barOwn: [89, 149, 255],
   barPlain: [255, 188, 89],
@@ -52,13 +58,14 @@ try {
         (f) => f[sphere].count > 4_000 && f[sphereNot].count < 50
           && f[bar].count > 4_000 && f[barNot].count < 50
           && f.spherePlain.count > 4_000 && f.barCyan.count > 4_000
+          && f.sphereEight.count > 4_000
           // Where the fixture puts them: the branchy ones left, the plain
           // ones right, the bars below the spheres.
           && f[sphere].x < 480 && f.spherePlain.x > 480
           && f[bar].x < 480 && f.barCyan.x > 480 && f[bar].y > f[sphere].y,
       );
       console.log(`on screen: ${JSON.stringify(found)}`);
-      return ok ? null : `the ${sphere} sphere, the ${bar} bar or the plain ones did not draw`;
+      return ok ? null : `the ${sphere} sphere, the ${bar} bar, the plain ones or the one of eight textures did not draw`;
     },
   });
 } finally {
