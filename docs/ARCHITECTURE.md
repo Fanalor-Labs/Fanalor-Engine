@@ -462,6 +462,7 @@ its line here, in order.
 - [A text field copies and pastes by the system's keys, on a clipboard a tick reads too](decisions/d166-a-field-copies-and-pastes-by-the-system-s-keys.md)
 - [A game puts its transport around the engine's sockets, and says how much it carries](decisions/d167-a-game-puts-its-transport-around-the-engine-s.md)
 - [A game measures a text with the layout that draws it](decisions/d168-a-game-measures-a-text-with-the-layout-that-draws-it.md)
+- [A closed window gives the game one last frame](decisions/d170-a-closed-window-gives-the-game-one-last-frame.md)
 
 ### API notes
 
