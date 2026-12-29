@@ -4,7 +4,7 @@
 //! here, every refusal is decided here, and the result is what the broad
 //! phase bounds, the narrow phase collides and the mass is read from.
 
-use fanalor_assets::{AssetPath, MeshPath, Meshes};
+use fanalor_assets::{AssetPath, MeshPath, MeshSnapshot, Meshes};
 use fanalor_render::glam::Vec3;
 use fanalor_scene::{ColliderShape3D, Transform3D};
 use parry3d::shape::{SharedShape, TriMeshFlags};
@@ -43,8 +43,9 @@ pub enum ShapeError {
     /// A convex hull of points that enclose no volume.
     FlatHull,
     /// A model's primitive that is not loaded: the model is missing or
-    /// refused, or not read yet — a world reads it before the first step
-    /// that builds its collider, a headless server's included (stage 166).
+    /// refused, or not read yet — a world reads it before the first query
+    /// or step that meets its collider, a headless server's included
+    /// (stage 166, decision d172).
     NotLoaded(AssetPath),
     /// A mesh whose triangles parry would not take.
     BadMesh(String),
@@ -80,6 +81,15 @@ pub fn build(
     scale: Vec3,
     meshes: &Meshes,
 ) -> Result<SharedShape, ShapeError> {
+    build_from(shape, scale, meshes.snapshot())
+}
+
+/// [`build`], a mesh read from a snapshot of the store.
+pub(crate) fn build_from(
+    shape: &ColliderShape3D,
+    scale: Vec3,
+    meshes: &MeshSnapshot,
+) -> Result<SharedShape, ShapeError> {
     match shape {
         ColliderShape3D::Mesh { mesh, convex } => {
             if !scale.is_finite() {
@@ -100,7 +110,9 @@ pub fn build(
 
 /// [`build`] for a shape that needs no mesh store — every one but a
 /// `Mesh`, which answers `None`: what a query builds for a collider the
-/// last step kept no geometry of, and for its own shape.
+/// last step kept no geometry of, and for its own shape. (A collider's
+/// mesh it reads from the triangles the physics was handed:
+/// [`PhysicsWorld3D::read_meshes`](crate::PhysicsWorld3D::read_meshes).)
 pub fn build_unstored(
     shape: &ColliderShape3D,
     scale: Vec3,
@@ -182,7 +194,7 @@ fn sized(size: f32) -> Result<f32, ShapeError> {
 fn mesh_triangles(
     path: &MeshPath,
     scale: Vec3,
-    meshes: &Meshes,
+    meshes: &MeshSnapshot,
 ) -> Result<(Vec<Vec3>, Vec<[u32; 3]>), ShapeError> {
     let data = meshes.data_of(path).ok_or_else(|| match path {
         MeshPath::Builtin(_) => ShapeError::BadMesh("the built-in mesh is not in the store".into()),

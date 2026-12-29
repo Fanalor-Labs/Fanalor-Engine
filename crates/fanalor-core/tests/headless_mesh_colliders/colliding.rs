@@ -8,6 +8,7 @@ use fanalor_render::glam::Vec3;
 use fanalor_scene::{Collider3D, RigidBody3D, SceneId, Transform3D};
 use fanalor_testkit::scratch_root;
 
+use crate::alone;
 use crate::models::{floor_gltf, place_model, FRAME};
 
 /// A dynamic ball of radius 0.5 m, its centre `height` m up.
@@ -35,6 +36,7 @@ fn height_of(session: &Headless, entity: Entity) -> f32 {
 
 #[test]
 fn acceptance_1_a_ball_rests_on_a_mesh_floor_headless() {
+    let _alone = alone();
     fanalor_core::logging::init(false);
     let root = scratch_root();
     let mut app = App::default().with_asset_root(root.path());

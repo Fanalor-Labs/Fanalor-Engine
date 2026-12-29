@@ -97,18 +97,11 @@ impl App {
 
         let step = self.physics_world.step();
         let steps = requested.saturating_add(owed);
-        // A model a mesh collider names is loaded before the first step
-        // that would build it, not by this frame's draw after the step: a
-        // level's floor that collides from its second frame on has already
-        // let its first frame's bodies through.
-        if steps > 0
-            && self
-                .world
-                .components::<fanalor_scene::Collider3D>()
-                .is_some()
-        {
-            self.resolve_models();
-        }
+        // A model a mesh collider names is loaded before the first tick
+        // and step that would meet it, not by this frame's draw after them:
+        // a level's floor that collides from its second frame on has
+        // already let its first frame's bodies through.
+        self.ready_mesh_colliders();
         // Each tick's two ends remembered, for the frame's blend: not for
         // a step asked for while paused, which is drawn where it lands.
         let interpolates = self.interpolates_poses();
@@ -134,6 +127,9 @@ impl App {
                 let _step = fanalor_profile::scope("step");
                 self.physics_world.step_once(&mut self.world, self.gravity);
             }
+            // What the tick put in, for this step or, when the 3D world has
+            // none to run, for the next tick's queries.
+            self.ready_mesh_colliders();
             // The 3D world after the 2D one, in the same tick: the two never
             // interact, and a world with no 3D body (every 2D game) pays
             // nothing for it — unless the last body just went, and what it

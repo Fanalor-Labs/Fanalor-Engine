@@ -5,8 +5,9 @@
 //! BVH — and a collider changes far less often than it moves, so the
 //! geometry is kept per entity and rebuilt only when the component, the
 //! scale it was built under or the mesh it was read from changes. What is
-//! placed each step is the pose. Beside the shapes are their bounds in a
-//! tree, for the queries between steps (`nearby.rs`).
+//! placed each step is the pose. Beside the shapes is what the queries
+//! between steps keep (`asked.rs`): their bounds in a tree, and the
+//! geometry of the meshes no step has built.
 //!
 //! **Compounds** (docs/decisions/3d-overview.md, "Bodies, children and
 //! compounds"): a collider joins the body on its entity or, failing that,
@@ -14,13 +15,17 @@
 //! body composed from the hierarchy here, every step. A collider with no
 //! body above it is static, where the hierarchy puts it.
 
+mod asked;
+mod built;
 mod nearby;
 pub mod owner;
+mod said;
 mod tree;
+mod unstepped;
 
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 
-use fanalor_assets::{AssetPath, Meshes};
+use fanalor_assets::{AssetPath, MeshPath, MeshSnapshot, Meshes};
 use fanalor_ecs::hash::{FastMap, FastSet};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
@@ -35,7 +40,11 @@ use parry3d::shape::SharedShape;
 use crate::shape::{self, ShapeError};
 use crate::usable;
 
-use nearby::Nearby;
+use asked::Asked;
+#[cfg(test)]
+pub(crate) use built::tests::at_exact_scales;
+use built::Built;
+use said::Said;
 
 /// One collider as a step sees it.
 #[derive(Clone)]
@@ -75,36 +84,28 @@ pub struct Placed {
     pub reach: f32,
 }
 
-/// A collider's geometry, and what it was built from.
-struct Built {
-    collider: Collider3D,
-    scale: Vec3,
-    /// The revision of the mesh it was read from, if it is a mesh's: a
-    /// model re-imported, or loaded since, is built again.
-    revision: Option<u64>,
-    shape: Result<SharedShape, ShapeError>,
-}
-
 /// The geometry of every collider, kept between steps.
 #[derive(Default)]
 pub struct ShapeCache {
+    /// What the steps built.
     built: FastMap<Entity, Built>,
-    /// Entities whose collider was refused, so each is said once until
-    /// it changes.
-    warned: FastSet<Entity>,
+    /// The meshes as they were last read ([`ShapeCache::read`]).
+    meshes: Option<MeshSnapshot>,
+    /// What was said of the colliders left out.
+    said: Said,
     /// Model meshes found not loaded, said once per mesh rather than per
     /// collider: a level is hundreds of colliders over a few meshes.
     unloaded: FastSet<AssetPath>,
-    /// Which colliders a query looks at, kept up to date by the queries
-    /// themselves: they hold the world, and only a `&self` of this.
-    nearby: Mutex<Nearby>,
+    /// What the queries keep up to date themselves: they hold the world,
+    /// and only a `&self` of this.
+    asked: Mutex<Asked>,
 }
 
 impl std::fmt::Debug for ShapeCache {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ShapeCache")
             .field("built", &self.built.len())
-            .field("warned", &self.warned.len())
+            .field("said", &self.said.len())
             .finish()
     }
 }
@@ -113,9 +114,44 @@ impl ShapeCache {
     /// Forgets every shape: a new scene builds its own.
     pub fn clear(&mut self) {
         self.built.clear();
-        self.warned.clear();
+        self.said = Said::default();
         self.unloaded.clear();
-        self.nearby = Mutex::default();
+        self.meshes = None;
+        self.asked = Mutex::default();
+    }
+
+    /// Reads `meshes` as they are now, for the queries to build the mesh
+    /// colliders from that no step has; says once what they could not. A
+    /// look when no mesh was stored or let go since the last time.
+    pub(crate) fn read(&mut self, meshes: &Meshes) {
+        let meshes = meshes.snapshot();
+        let asked = self.asked.get_mut().unwrap_or_else(PoisonError::into_inner);
+        if !self.meshes.as_ref().is_some_and(|read| read.is(meshes)) {
+            if self.meshes.is_none() {
+                // Every mesh was nowhere while there was none to read.
+                *asked = Asked::default();
+            }
+            // What a step built stays where it is until it is built again:
+            // a sleeping body and a kept pair know a shape by its address,
+            // and the next must not be given the one of the last.
+            for (entity, built) in self.built.iter_mut().chain(asked.unstepped.each()) {
+                if built.read(meshes) {
+                    asked.nearby.rebuilt(*entity);
+                }
+            }
+            self.meshes = Some(meshes.clone());
+        }
+        for entity in asked.unstepped.take_changed() {
+            self.said.forget(entity);
+        }
+        for (entity, collider, why) in asked.unstepped.take_refused() {
+            // Asked for before the frame had loaded it.
+            let come = matches!(&why, ShapeError::NotLoaded(path)
+                if meshes.revision_of(&MeshPath::File(path.clone())).is_some());
+            if !come {
+                self.refused(entity, &collider, &why);
+            }
+        }
     }
 
     /// How many colliders have geometry kept.
@@ -130,24 +166,51 @@ impl ShapeCache {
 
     /// The geometry kept for `entity`'s `collider` under `scale`, if it is
     /// kept and was built from the same component and scale — what a query
-    /// reads between steps. A mesh's revision is not checked: a query has
-    /// no store to check it against, and the next step rebuilds it.
+    /// reads between steps. A mesh's is as the meshes were last handed over
+    /// ([`PhysicsWorld3D::read_meshes`](crate::PhysicsWorld3D::read_meshes)).
     pub fn lookup(
         &self,
         entity: Entity,
         collider: &Collider3D,
         scale: Vec3,
     ) -> Option<SharedShape> {
-        let built = self.built.get(&entity)?;
-        if built.scale != scale || built.collider != *collider {
+        if let Some(built) = self.built.get(&entity) {
+            if built.is_of(collider, scale) {
+                return built.shape.as_ref().ok().cloned();
+            }
+        }
+        if !matches!(collider.shape, ColliderShape3D::Mesh { .. }) {
             return None;
         }
-        built.shape.as_ref().ok().cloned()
+        let asked = self.asked.lock().unwrap_or_else(PoisonError::into_inner);
+        asked.unstepped.lookup(entity, collider, scale)
+    }
+
+    /// The geometry of `entity`'s mesh `collider` where it is in `world`
+    /// now, built if no query or step has.
+    pub(crate) fn mesh_now(
+        &self,
+        world: &World,
+        entity: Entity,
+        collider: &Collider3D,
+        scale: Vec3,
+    ) -> Option<SharedShape> {
+        drop(self.up_to_date(world));
+        self.lookup(entity, collider, scale)
+    }
+
+    /// `collider`'s geometry from the meshes as last read, kept nowhere:
+    /// what the queries' own is held to.
+    #[cfg(test)]
+    pub(crate) fn afresh(&self, collider: &Collider3D, scale: Vec3) -> Option<SharedShape> {
+        Built::new(collider, scale, self.meshes.as_ref()?)
+            .shape
+            .ok()
     }
 
     /// The geometry a query meets `entity`'s `collider` with under `scale`:
     /// what is [kept](Self::lookup), else built here — a mesh aside, which
-    /// a query has no store to read from; the step that loads it builds it.
+    /// was when the query looked for what is near it, if it can be.
     pub(crate) fn geometry(
         &self,
         entity: Entity,
@@ -161,31 +224,56 @@ impl ShapeCache {
     /// Every collider of `world` whose bounds, where it is now, meet
     /// `within`, in no order — and some whose bounds only nearly do.
     pub(crate) fn meeting(&self, world: &World, within: &Aabb) -> Vec<Entity> {
-        self.up_to_date(world).meeting(within)
+        self.up_to_date(world).nearby.meeting(within)
     }
 
     /// Every collider of `world` on `entity` or under it at any depth, in
     /// no order: a body's whole compound, and what a body between them has.
     pub(crate) fn at_or_under(&self, world: &World, entity: Entity) -> Vec<Entity> {
-        self.up_to_date(world).at_or_under(entity)
+        self.up_to_date(world).nearby.at_or_under(entity)
     }
 
-    /// `nearby`, holding every collider where `world` has it now.
-    fn up_to_date(&self, world: &World) -> MutexGuard<'_, Nearby> {
-        let mut nearby = self.nearby.lock().unwrap_or_else(|poisoned| {
+    /// What the queries keep, with every collider where `world` has it now
+    /// and every mesh there built.
+    fn up_to_date(&self, world: &World) -> MutexGuard<'_, Asked> {
+        let mut asked = self.asked.lock().unwrap_or_else(|poisoned| {
             // A query panicked half way through bringing it up to date:
             // start again rather than trust what it left.
-            self.nearby.clear_poison();
-            let mut nearby = poisoned.into_inner();
-            *nearby = Nearby::default();
-            nearby
+            self.asked.clear_poison();
+            let mut asked = poisoned.into_inner();
+            *asked = Asked::default();
+            asked
         });
-        nearby.refresh(world, &|entity, collider| {
-            let transform = usable::composed_pose(world, entity).ok()?;
-            let shape = self.geometry(entity, collider, transform.scale)?;
+        let Asked { nearby, unstepped } = &mut *asked;
+        nearby.refresh(world, &mut |entity, collider| {
+            let Some(collider) = collider else {
+                unstepped.forget(entity);
+                return None;
+            };
+            let Ok(transform) = usable::composed_pose(world, entity) else {
+                unstepped.take(entity);
+                return None;
+            };
+            let scale = transform.scale;
+            let stepped = self
+                .built
+                .get(&entity)
+                .filter(|built| built.is_of(collider, scale));
+            let shape = match (&collider.shape, stepped, &self.meshes) {
+                (ColliderShape3D::Mesh { .. }, None, Some(meshes)) => {
+                    unstepped.shape_of(entity, collider, scale, meshes)?
+                }
+                (shape, stepped, _) => {
+                    unstepped.take(entity);
+                    match stepped {
+                        Some(built) => built.shape.as_ref().ok()?.clone(),
+                        None => shape::build_unstored(shape, scale)?.ok()?,
+                    }
+                }
+            };
             Some(shape.compute_aabb(&shape::pose(&transform, collider.offset)))
         });
-        nearby
+        asked
     }
 
     /// Every collider in `world` that can collide, placed, bounds grown by
@@ -194,6 +282,8 @@ impl ShapeCache {
     /// simulated ([`usable`]), or its shape is refused in its body
     /// ([`Collider3D::problem`]: a triangle mesh in a dynamic compound).
     pub fn place(&mut self, world: &World, meshes: &Meshes, margin: f32) -> Vec<Placed> {
+        self.read(meshes);
+        let meshes = meshes.snapshot();
         let mut seen = FastSet::default();
         let mut placed = Vec::new();
         for (entity, collider) in world.query::<Collider3D>() {
@@ -203,18 +293,18 @@ impl ShapeCache {
             let (transform, frame) = match poses(world, entity, owner) {
                 Ok(poses) => poses,
                 Err(why) => {
-                    self.warn(entity, &why);
+                    self.said.say(entity, collider, &why);
                     continue;
                 }
             };
             if let Some(problem) = collider.problem(body) {
-                self.warn(entity, problem);
+                self.said.say(entity, collider, problem);
                 continue;
             }
             let shape = match self.shape_of(entity, collider, transform.scale, meshes) {
                 Ok(shape) => shape,
                 Err(error) => {
-                    self.refused(entity, &error);
+                    self.refused(entity, collider, &error);
                     continue;
                 }
             };
@@ -248,7 +338,7 @@ impl ShapeCache {
         // A despawned collider, or one whose component was removed, takes
         // its geometry with it.
         self.built.retain(|entity, _| seen.contains(entity));
-        self.warned.retain(|entity| seen.contains(entity));
+        self.said.keep(|entity| seen.contains(&entity));
         placed
     }
 
@@ -259,31 +349,23 @@ impl ShapeCache {
         entity: Entity,
         collider: &Collider3D,
         scale: Vec3,
-        meshes: &Meshes,
+        meshes: &MeshSnapshot,
     ) -> Result<SharedShape, ShapeError> {
-        let revision = match &collider.shape {
-            ColliderShape3D::Mesh { mesh, .. } => meshes.revision_of(mesh),
-            _ => None,
-        };
-        let current = self.built.get(&entity).is_some_and(|built| {
-            built.scale == scale && built.revision == revision && built.collider == *collider
-        });
+        let current = self
+            .built
+            .get(&entity)
+            .is_some_and(|built| built.is_of(collider, scale));
         if !current {
-            // A changed collider gets a fresh chance to be said wrong.
-            self.warned.remove(&entity);
-            self.nearby
-                .get_mut()
-                .unwrap_or_else(|poisoned| poisoned.into_inner())
-                .rebuilt(entity);
-            self.built.insert(
-                entity,
-                Built {
-                    collider: collider.clone(),
-                    scale,
-                    revision,
-                    shape: shape::build(&collider.shape, scale, meshes),
-                },
-            );
+            let asked = self.asked.get_mut().unwrap_or_else(PoisonError::into_inner);
+            asked.nearby.rebuilt(entity);
+            let built = match asked.unstepped.take(entity) {
+                Some(built) if built.is_of(collider, scale) => built,
+                _ => Built::new(collider, scale, meshes),
+            };
+            if built.shape.is_ok() {
+                self.said.solid(entity, collider);
+            }
+            self.built.insert(entity, built);
         }
         self.built
             .get(&entity)
@@ -294,21 +376,14 @@ impl ShapeCache {
 
     /// Says once why `entity`'s shape could not be built — once per mesh
     /// for a model that is not loaded.
-    fn refused(&mut self, entity: Entity, error: &ShapeError) {
+    fn refused(&mut self, entity: Entity, collider: &Collider3D, error: &ShapeError) {
         if let ShapeError::NotLoaded(path) = error {
             if self.unloaded.insert(path.clone()) {
                 log::warn!("a Collider3D does not collide yet: {error}");
             }
             return;
         }
-        self.warn(entity, &error.to_string());
-    }
-
-    /// Says once why `entity`'s collider is left out.
-    fn warn(&mut self, entity: Entity, why: &str) {
-        if self.warned.insert(entity) {
-            log::warn!("{entity:?}'s Collider3D does not collide: {why}");
-        }
+        self.said.say(entity, collider, &error.to_string());
     }
 }
 

@@ -11,6 +11,7 @@ use fanalor_scene::{Collider3D, DrawList3D, MeshInstance3D, RigidBody3D, SceneId
 use fanalor_testkit::gltf::{primitive, GltfBuilder};
 use fanalor_testkit::scratch_root;
 
+use crate::alone;
 use crate::models::{place_model, FRAME};
 
 /// How far apart along x the two landings are.
@@ -68,6 +69,7 @@ fn drop_ball(app: &mut App, x: f32) -> Entity {
 
 #[test]
 fn acceptance_2_balls_rest_on_a_colonly_floor_and_a_ubx_box_headless() {
+    let _alone = alone();
     fanalor_core::logging::init(false);
     let root = scratch_root();
     let mut app = App::default().with_asset_root(root.path());

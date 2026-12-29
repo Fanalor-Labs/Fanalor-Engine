@@ -236,7 +236,9 @@ world.insert(crate_box, RigidBody3D::new_dynamic(10.0));
 
 The 3D world steps in the same fixed tick, after 2D, and only while some
 entity has a `RigidBody3D` (or the last one just went and what it touched
-must end). `app.gravity_3d` is −9.81 m/s² along Y.
+must end). `app.gravity_3d` is −9.81 m/s² along Y. A world with no body
+is solid all the same: a character's move and every query meet its
+colliders, a mesh's included.
 
 A body may have children that take no part in physics — a model, a
 light, a camera arm — and they follow it. A body cannot be a child, in

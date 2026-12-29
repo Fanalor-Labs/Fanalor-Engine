@@ -46,7 +46,7 @@ pub fn refresh_contact(
     let collider = world.get::<Collider3D>(entity)?.clone();
     let at = usable::world_pose(world, entity).ok()?;
     let skin = finite_or_zero(body.skin);
-    let geometry = inflated(physics, entity, &collider, at.scale, skin).ok()?;
+    let geometry = inflated(world, physics, entity, &collider, at.scale, skin).ok()?;
     let mask = world
         .get::<CollisionLayers>(entity)
         .map_or(CollisionLayers::ALL, |layers| layers.mask);
