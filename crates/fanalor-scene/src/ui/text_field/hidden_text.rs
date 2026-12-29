@@ -27,13 +27,15 @@ const OTHERS: [char; 3] = [SIGN, '*', '-'];
 /// the password. The field's copies are then as any other's, unless
 /// [`UiSecretCopy`](super::UiSecretCopy) is beside it.
 ///
+/// Beside anything but a text field it does nothing.
+///
 /// It hides what is on the screen. The field's `text` is the game's to read
 /// all the same, and is saved in a scene file as it is.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[non_exhaustive]
 pub struct UiHiddenText {
     /// Drawn for each character. One that no font of the text has, or that
-    /// is no sign at all (a control character), is drawn as `•`, `*` or
+    /// is no sign at all (a control or an invisible character), is drawn as `•`, `*` or
     /// `-`, the first of them there is.
     #[serde(default = "sign", skip_serializing_if = "is_default")]
     pub sign: char,
@@ -66,7 +68,8 @@ impl UiHiddenText {
     /// fonts have. A space where they have none, never a missing glyph's
     /// box; and never the letters.
     fn drawable(self, style: Option<&Text>, fonts: Option<&Fonts>) -> char {
-        let wanted = super::edit::kept(&self.sign).then_some(self.sign);
+        let wanted =
+            (super::edit::kept(&self.sign) && !is_invisible(self.sign)).then_some(self.sign);
         let mut signs = wanted.into_iter().chain(OTHERS);
         let (Some(fonts), Some(font)) = (fonts, style.and_then(|text| text.font_handle)) else {
             // Nothing to draw with: one sign counts as well as another.
@@ -82,6 +85,32 @@ impl UiHiddenText {
             })
             .unwrap_or(' ')
     }
+}
+
+/// Whether `sign` is one that fonts have and draw nothing for, with no width
+/// either (Unicode's `Default_Ignorable_Code_Point`): a field of them would
+/// look empty, its caret still.
+fn is_invisible(sign: char) -> bool {
+    matches!(
+        sign,
+        '\u{ad}'
+            | '\u{34f}'
+            | '\u{61c}'
+            | '\u{115f}'..='\u{1160}'
+            | '\u{17b4}'..='\u{17b5}'
+            | '\u{180b}'..='\u{180f}'
+            | '\u{200b}'..='\u{200f}'
+            | '\u{202a}'..='\u{202e}'
+            | '\u{2060}'..='\u{206f}'
+            | '\u{3164}'
+            | '\u{fe00}'..='\u{fe0f}'
+            | '\u{feff}'
+            | '\u{ffa0}'
+            | '\u{fff0}'..='\u{fff8}'
+            | '\u{1bca0}'..='\u{1bca3}'
+            | '\u{1d173}'..='\u{1d17a}'
+            | '\u{e0000}'..='\u{e0fff}'
+    )
 }
 
 /// The sign `entity`'s field draws for each character, in `style`; `None`

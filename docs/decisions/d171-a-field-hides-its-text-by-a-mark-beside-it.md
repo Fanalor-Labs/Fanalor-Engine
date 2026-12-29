@@ -84,8 +84,9 @@ those, or reads the keys. An honest version has every one of them in a type
 that wipes itself, `UiTextField::text` included, which is a break of the
 API — and wasm's memory and a swap file are still out of its reach. A
 `Drop` for `UiTextField` alone would break games too: `..default()` cannot
-build a type that has one, nor `text` be moved out of it. So the engine wipes nothing and says so; a game
-that wants less of it in memory can empty the field once it has signed in.
+build a type that has one, nor `text` be moved out of it. So the engine
+wipes nothing and says so; a game that wants less of it in memory can
+empty the field once it has signed in.
 
 **Patch-safe.** New in `fanalor-scene`: `UiHiddenText` (`NAME`, `sign`,
 `with_sign`), registered by default. `Debug` is written by hand where it was
@@ -111,7 +112,9 @@ Rejected:
   it will need a DOM element, and this one a `type=password`.
 - A warning for Caps Lock, and a button that shows the text: the game's to
   make, by taking the mark off.
-- Nobody has run the Windows, macOS and Wayland halves of the input method.
+- Nobody has run the Windows, macOS and Wayland halves of the input method,
+  nor the restart of one left composing as another field takes the focus
+  (`Ime::starts_over`, so that the next field does not show it).
 
 **Pinned by**: `ui/mesh/tests/hidden_text.rs` (the same picture whatever
 the letters, the caret, the placeholder, the pointer, the arrows),

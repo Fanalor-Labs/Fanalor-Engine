@@ -51,7 +51,7 @@ pub(crate) fn refresh(
             field.preedit = None;
         }
         let (mut shown, placeholder) = field.display();
-        if !placeholder {
+        if let (false, Some(_)) = (placeholder, sign) {
             shown = masked(&shown, sign).into_owned();
         }
         if let (Some(style), Some(rect), Some(fonts)) = (&style, rect_of(entity), fonts) {

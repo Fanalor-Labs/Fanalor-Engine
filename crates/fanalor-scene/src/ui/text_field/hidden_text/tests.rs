@@ -43,7 +43,7 @@ fn a_sign_no_font_has_is_drawn_as_one_they_have() {
 #[test]
 fn a_sign_that_is_none_is_the_usual_one() {
     let fonts = fonts(DEFAULT_FONT);
-    for sign in ['\n', '\0', '\u{2028}'] {
+    for sign in ['\n', '\0', '\u{2028}', '\u{ad}', '\u{200d}'] {
         let mark = UiHiddenText::with_sign(sign);
         assert_eq!(drawn_as(mark, &fonts), '•');
         assert_eq!(mark.drawable(None, None), '•', "nor with no fonts");

@@ -19,6 +19,8 @@ const KEPT_OUT: bool = cfg!(windows);
 pub(super) struct Ime {
     allowed: bool,
     purpose: ImePurpose,
+    /// The field typed in.
+    field: Option<Entity>,
 }
 
 impl Ime {
@@ -35,7 +37,15 @@ impl Ime {
             } else {
                 ImePurpose::Normal
             },
+            field: editing,
         }
+    }
+
+    /// Whether the input method is to start over for `now`: what it was
+    /// composing in a hidden field would go on in the next, and show there.
+    fn starts_over(self, now: Self) -> bool {
+        let hidden = self.purpose == ImePurpose::Password;
+        hidden && self.allowed && now.allowed && self.field != now.field
     }
 
     /// Tells `window` what the field typed in asks for, when it changes.
@@ -45,7 +55,11 @@ impl Ime {
         if now.purpose != self.purpose {
             window.set_ime_purpose(now.purpose);
         }
-        if now.allowed != self.allowed {
+        if self.starts_over(now) {
+            // Off and on is the one way winit has to drop a composition.
+            window.set_ime_allowed(false);
+            window.set_ime_allowed(true);
+        } else if now.allowed != self.allowed {
             window.set_ime_allowed(now.allowed);
         }
         *self = now;
@@ -74,5 +88,21 @@ mod tests {
         assert_eq!(hidden.purpose, ImePurpose::Password);
         assert_eq!(hidden.allowed, !cfg!(windows));
         assert_eq!(Ime::of(&world, None), Ime::default(), "not once it is left");
+    }
+
+    #[test]
+    fn what_a_hidden_field_was_composing_does_not_go_on_in_the_next() {
+        let mut world = World::new();
+        let [name, password] = [(); 2].map(|()| world.spawn());
+        world.insert(password, UiHiddenText::default());
+        let [at_name, at_password] = [name, password].map(|field| Ime::of(&world, Some(field)));
+        // Where no input method is let into it, there is none to restart.
+        assert_eq!(at_password.starts_over(at_name), at_password.allowed);
+        assert!(!at_password.starts_over(at_password), "typing on");
+        assert!(!at_password.starts_over(Ime::default()), "turned off");
+        assert!(!at_name.starts_over(at_password), "nothing to hide");
+        // Shown by its button, it is the same field and goes on.
+        world.remove::<UiHiddenText>(password);
+        assert!(!at_password.starts_over(Ime::of(&world, Some(password))));
     }
 }
