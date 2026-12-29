@@ -45,8 +45,12 @@ pub fn sync_all(
 }
 
 /// Syncs the instances among `entities` — what a scene just brought — as
-/// [`sync_all`] does a world's, and the ones added to them; every other is
-/// left as it is.
+/// [`sync_all`] does a world's; every other is left as it is.
+///
+/// Only an outermost one is synced, and with it the ones nested in it and
+/// added to it, listed or not. One under another instance — a part of it,
+/// or added to it — is passed over when the outer one is not listed: sync
+/// that one, or this alone with [`sync_in`].
 pub fn sync_among(
     world: &mut World,
     registry: &ComponentRegistry,
