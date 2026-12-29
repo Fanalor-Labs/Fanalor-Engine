@@ -17,3 +17,14 @@ mod colliding;
 mod drawing;
 mod models;
 mod named;
+
+/// Held by a test that counts what is refused: the log is the whole
+/// process's, and another's lines would be counted with its own.
+static REFUSING: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+/// The turn of the test that asks, whether or not the last one passed.
+fn alone() -> std::sync::MutexGuard<'static, ()> {
+    REFUSING
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}

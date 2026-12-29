@@ -15,6 +15,7 @@ use std::cell::RefCell;
 use std::path::Path;
 use std::rc::Rc;
 
+use crate::alone;
 use crate::models::{floor_gltf, place_model, FRAME};
 
 /// The height of the ground under the origin, as each fixed tick asked.
@@ -190,6 +191,7 @@ fn a_change_of_scene_and_one_loaded_beside_bring_their_own_mesh() {
 
 #[test]
 fn a_mesh_put_in_by_a_tick_is_solid_in_the_next() {
+    let _alone = alone();
     let root = scratch_root();
     let mut other = App::default();
     floor(&mut other, root.path(), "models/late.gltf", 0.0);
@@ -228,6 +230,7 @@ fn refusals(session: &mut Headless) -> Vec<String> {
 
 #[test]
 fn a_mesh_that_cannot_be_built_is_said_once() {
+    let _alone = alone();
     fanalor_core::logging::init(false);
     let root = scratch_root();
     let (mut app, asked) = app(root.path(), |_, _| {});
@@ -258,6 +261,7 @@ struct Pulse;
 
 #[test]
 fn a_mesh_that_cannot_be_built_is_said_once_however_its_scale_changes() {
+    let _alone = alone();
     fanalor_core::logging::init(false);
     for body in [false, true] {
         let root = scratch_root();
