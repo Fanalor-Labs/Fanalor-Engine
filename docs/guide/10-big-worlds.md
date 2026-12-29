@@ -54,8 +54,9 @@ single-player game need add nothing. The nearest regions load first.
 A region that unloads takes with it everything it spawned, and everything
 parented under that since; what it held is not kept, so a game that wants
 a region remembered saves that itself. An entity marked **`Persistent`** is
-lifted out and stays. `tick.streaming()` says how many regions are loaded,
-loading and unloading, and how many entities they hold;
+lifted out and stays, with everything under it. `tick.streaming()` says how
+many regions are loaded, loading and unloading, and how many entities they
+hold;
 `tick.stop_streaming()` lets every region go.
 
 On a networked server, give each player a `StreamingAnchor`: the server

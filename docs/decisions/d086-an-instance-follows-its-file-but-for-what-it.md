@@ -85,7 +85,10 @@ Pinned by:
   `stop_streaming` while the new level's own arrive in step; the current
   scene's instances left as played by a scene loaded beside it, its unload
   and a streamed region; a prefab saved while playing reaching a changed
-  persistent instance.
+  persistent instance; and in `dropped`, a persistent instance of a change
+  replaced half way, by a load and by another change, and of a region let go
+  while it loads, whole, and one already in step left as played.
+- `fanalor-core` `tests/level_prefabs.rs`: a replication client's level.
 - `prefab::tests::own`: `sync_among` syncing the instances it is given and
   the ones added to them, and no other.
 
@@ -105,6 +108,14 @@ included, though those read nothing.
   instance saved as its root alone, a nested or added one. An instance that
   was there already had its sync when it arrived, and its file has not
   changed since without a reload saying so.
+- **Arrived is not always finished.** A change over frames, or a region, is
+  given up half way when another takes its place, and a `Persistent`
+  instance it had spawned stays: what it had not got to is synced then
+  (`SceneBuild::unsynced`, `App::sync_left`), and what it had is left as
+  played. What hangs under that instance stays with it, as in a sweep.
+- **A replication client's level** sets its replicated instances aside for
+  the server's copies: their records are synced before that, off the world
+  (d137).
 - It runs once the old scene is swept, as before: the old scene may hold the
   ids a sync gives the parts a prefab gained.
 - A change over frames and a streamed region already synced only their own,

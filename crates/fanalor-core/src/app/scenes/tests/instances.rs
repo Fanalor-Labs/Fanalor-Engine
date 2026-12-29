@@ -6,16 +6,16 @@ use fanalor_scene::{PrefabInstance, PrefabPart, Region, Sprite2D, StreamingAncho
 
 use super::*;
 
-const FILE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
-const OLD: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
-const PLAYED: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
+pub(super) const FILE: [f32; 4] = [0.0, 0.0, 1.0, 1.0];
+pub(super) const OLD: [f32; 4] = [1.0, 0.0, 0.0, 1.0];
+pub(super) const PLAYED: [f32; 4] = [0.0, 1.0, 0.0, 1.0];
 
-fn record(last: u32) -> SceneId {
+pub(super) fn record(last: u32) -> SceneId {
     let raw = format!("019fe500-0000-7000-8000-0000000000{last:02}");
     SceneId(raw.parse().expect("a uuid"))
 }
 
-fn write(root: &Path, name: &str, world: &World) {
+pub(super) fn write(root: &Path, name: &str, world: &World) {
     let registry = ComponentRegistry::with_defaults();
     let file = fanalor_scene::format::to_scene_file(world, &registry).expect("saves");
     let full = root.join(name);
@@ -36,7 +36,7 @@ fn sign(world: &mut World, name: &str, color: [f32; 4], ids: [SceneId; 2]) -> [E
 }
 
 /// Writes the sign's prefab, of `color`, under the same records each time.
-fn write_sign(root: &Path, color: [f32; 4]) {
+pub(super) fn write_sign(root: &Path, color: [f32; 4]) {
     let mut file = World::new();
     sign(&mut file, "sign", color, [record(1), record(2)]);
     write(root, "sign.prefab.ron", &file);
@@ -64,7 +64,7 @@ fn signs(levels: &[&str]) -> fanalor_testkit::Scratch {
 }
 
 /// Every sprite's colour by its entity's name, in name order.
-fn colors(world: &World) -> Vec<(String, [f32; 4])> {
+pub(super) fn colors(world: &World) -> Vec<(String, [f32; 4])> {
     let mut colors: Vec<_> = world
         .query::<Sprite2D>()
         .map(|(entity, sprite)| {
@@ -96,7 +96,7 @@ fn played(app: &mut App, name: &str) -> Entity {
 }
 
 /// Names and colours of a sign.
-fn painted(name: &str, color: [f32; 4]) -> [(String, [f32; 4]); 2] {
+pub(super) fn painted(name: &str, color: [f32; 4]) -> [(String, [f32; 4]); 2] {
     [name.to_owned(), format!("{name} text")].map(|name| (name, color))
 }
 

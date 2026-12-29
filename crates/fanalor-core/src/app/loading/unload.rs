@@ -17,6 +17,9 @@ use std::collections::{HashMap, HashSet};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::{hierarchy, Parent, Persistent};
 
+use super::build::SceneBuild;
+use crate::app::App;
+
 /// How many entities one unit despawns: a despawn is a few hundred
 /// nanoseconds, too little to time one by one.
 const CHUNK: usize = 64;
@@ -28,6 +31,9 @@ pub(super) struct Unload {
     /// Children before parents.
     going: Vec<Entity>,
     next: usize,
+    /// What the load had not brought in step with its prefabs yet, when it
+    /// was given up: once planned, what of it stays.
+    unsynced: Vec<Entity>,
 }
 
 impl Unload {
@@ -38,7 +44,23 @@ impl Unload {
             brought: Some(entities),
             going: Vec::new(),
             next: 0,
+            unsynced: Vec::new(),
         }
+    }
+
+    /// The unload of what `build` has put in `world` so far, given up.
+    pub(super) fn of_build(build: &SceneBuild, world: &World) -> Self {
+        Self {
+            unsynced: build.unsynced(world),
+            ..Self::new(build.entities().to_vec())
+        }
+    }
+
+    /// What stays of a load given up that it had not brought in step with
+    /// its prefabs ([`App::sync_left`]), handed over once: all of it before
+    /// the first unit has worked out what goes.
+    pub(super) fn take_unsynced(&mut self) -> Vec<Entity> {
+        std::mem::take(&mut self.unsynced)
     }
 
     /// Despawns the next batch — or, the first time, works out what goes.
@@ -46,6 +68,10 @@ impl Unload {
     pub(super) fn step(&mut self, world: &mut World) -> bool {
         if let Some(entities) = self.brought.take() {
             self.going = plan(world, &entities);
+            if !self.unsynced.is_empty() {
+                let going: HashSet<Entity> = self.going.iter().copied().collect();
+                self.unsynced.retain(|entity| !going.contains(entity));
+            }
             return self.is_done();
         }
         let end = (self.next + CHUNK).min(self.going.len());
@@ -64,6 +90,17 @@ impl Unload {
     #[cfg(test)]
     pub(super) fn remaining(&self) -> usize {
         self.going.len() - self.next
+    }
+}
+
+impl App {
+    /// [`Unload::step`], and what stays of a load given up brought in step
+    /// with its prefabs as soon as what goes is known.
+    pub(super) fn step_unload(&mut self, unload: &mut Unload) -> bool {
+        let done = unload.step(&mut self.world);
+        let left = unload.take_unsynced();
+        self.sync_left(&left);
+        done
     }
 }
 
@@ -87,6 +124,22 @@ fn plan(world: &mut World, entities: &[Entity]) -> Vec<Entity> {
         }
     }
 
+    // What hangs under a persistent one stays with it, whatever it is.
+    let mut stays: HashSet<Entity> = HashSet::new();
+    let persistent = set
+        .iter()
+        .filter(|&&entity| world.get::<Persistent>(entity).is_some());
+    let mut under: Vec<Entity> = persistent
+        .filter_map(|entity| children.get(entity))
+        .flatten()
+        .copied()
+        .collect();
+    while let Some(entity) = under.pop() {
+        if stays.insert(entity) {
+            under.extend(children.get(&entity).into_iter().flatten().copied());
+        }
+    }
+
     let mut kept = Vec::new();
     let mut order = Vec::with_capacity(set.len());
     let mut seen = HashSet::with_capacity(set.len());
@@ -103,7 +156,7 @@ fn plan(world: &mut World, entities: &[Entity]) -> Vec<Entity> {
     let mut leftovers = entities.iter().copied();
     loop {
         while let Some(entity) = frontier.pop() {
-            if !seen.insert(entity) {
+            if stays.contains(&entity) || !seen.insert(entity) {
                 continue;
             }
             if world.get::<Persistent>(entity).is_some() {
@@ -115,7 +168,7 @@ fn plan(world: &mut World, entities: &[Entity]) -> Vec<Entity> {
                 frontier.extend(under.iter().copied());
             }
         }
-        match leftovers.find(|e| set.contains(e) && !seen.contains(e)) {
+        match leftovers.find(|e| set.contains(e) && !seen.contains(e) && !stays.contains(e)) {
             Some(entity) => frontier.push(entity),
             None => break,
         }
@@ -207,6 +260,29 @@ mod tests {
         assert!(hierarchy::parent_of(&world, key).is_none());
         let at = world.get::<Transform2D>(key).expect("kept").translation;
         assert_eq!(at, Vec2::new(11.0, 0.0));
+    }
+
+    #[test]
+    fn what_hangs_under_a_persistent_entity_stays_with_it() {
+        let mut world = World::new();
+        let platform = spawn(&mut world, Vec2::ZERO);
+        let chest = spawn(&mut world, Vec2::X);
+        world.insert(chest, Persistent);
+        let lid = spawn(&mut world, Vec2::ZERO);
+        let lock = spawn(&mut world, Vec2::ZERO);
+        world.insert(lock, Persistent);
+        for (child, parent) in [(chest, platform), (lid, chest), (lock, lid)] {
+            hierarchy::set_parent(&mut world, child, parent).expect("parents");
+        }
+
+        // Whatever order the region's file has them in.
+        let mut unload = Unload::new(vec![lock, lid, chest, platform]);
+        drain(&mut unload, &mut world);
+
+        assert!(!world.is_alive(platform));
+        assert_eq!(hierarchy::parent_of(&world, chest), None);
+        assert_eq!(hierarchy::parent_of(&world, lid), Some(chest));
+        assert_eq!(hierarchy::parent_of(&world, lock), Some(lid));
     }
 
     #[test]

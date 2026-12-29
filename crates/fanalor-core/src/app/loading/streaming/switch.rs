@@ -18,9 +18,9 @@ impl App {
             for slot in old.slots {
                 match slot {
                     Slot::Loading(build) => {
-                        let entities = build.entities().to_vec();
                         going.extend_from_slice(build.replicated_ids());
-                        streaming.orphans.push(Unload::new(entities));
+                        let unload = Unload::of_build(&build, &self.world);
+                        streaming.orphans.push(unload);
                     }
                     Slot::Loaded(entities, ids) => {
                         going.extend(ids);

@@ -166,7 +166,8 @@ impl App {
     /// sets them aside for the server's copies, as a change over frames
     /// does: the server says which of them still exist.
     ///
-    /// Answers what the new scene brought: nothing, when it would not load.
+    /// Answers what the new scene brought, and what the loads it cut short
+    /// left unsynced: nothing, when it would not load.
     fn replace_scene(&mut self, path: &AssetPath) -> Vec<Entity> {
         let authored = self.net.replicates();
         let Some((arrived, set_aside)) = self.spawn_scene(path, authored) else {
@@ -179,10 +180,11 @@ impl App {
         self.keep_level(set_aside);
         // What the server had sent of the new level went with the old one.
         self.resync_swept();
-        // A change over frames underway, and the streamed world, were for
-        // the scene just swept.
-        self.scenes.loading.swept();
         log::info!("changed to {} ({} entities)", path.as_str(), arrived.len());
+        // A change over frames underway, and the streamed world, were for
+        // the scene just swept; what they leave is synced with the new one's.
+        let mut arrived = arrived;
+        arrived.extend(self.scenes.loading.swept(&self.world));
         arrived
     }
 

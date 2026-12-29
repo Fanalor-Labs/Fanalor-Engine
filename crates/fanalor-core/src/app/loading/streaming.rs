@@ -41,6 +41,7 @@ mod stats;
 mod switch;
 
 use fanalor_assets::AssetPath;
+use fanalor_ecs::{Entity, World};
 use fanalor_scene::WorldRegions;
 
 use super::budget::FrameBudget;
@@ -82,10 +83,22 @@ pub(super) struct Streaming {
 
 impl Streaming {
     /// Forgets every region, without despawning: a scene change has swept
-    /// them. A request still pending stays, for the new scene.
-    pub(super) fn forget(&mut self) {
-        self.world = None;
-        self.orphans.clear();
+    /// them from `world`. A request still pending stays, for the new scene.
+    /// Answers what is left of the regions that were still loading, for
+    /// [`App::sync_left`]: a persistent instance outlives the sweep.
+    pub(super) fn forget(&mut self, world: &World) -> Vec<Entity> {
+        let mut left = Vec::new();
+        for slot in self.world.take().into_iter().flat_map(|old| old.slots) {
+            match slot {
+                Slot::Loading(build) => left.extend(build.unsynced(world)),
+                Slot::Unloading(mut unload) => left.extend(unload.take_unsynced()),
+                Slot::Unloaded | Slot::Loaded(..) | Slot::Broken => {}
+            }
+        }
+        for mut unload in self.orphans.drain(..) {
+            left.extend(unload.take_unsynced());
+        }
+        left
     }
 
     /// Asks for `world` — or for none — to be streamed from the next update.
@@ -175,12 +188,11 @@ impl App {
                     // Cancelled: a read not started never runs, and what a
                     // spawn put in so far goes.
                     Slot::Loading(build) if !kept => {
-                        let entities = build.entities().to_vec();
                         going.extend_from_slice(build.replicated_ids());
-                        *slot = if entities.is_empty() {
+                        *slot = if build.entities().is_empty() {
                             Slot::Unloaded
                         } else {
-                            Slot::Unloading(Unload::new(entities))
+                            Slot::Unloading(Unload::of_build(build, &self.world))
                         };
                     }
                     Slot::Loaded(entities, ids) if !kept => {
@@ -267,7 +279,7 @@ impl App {
             }
             if let Some(unload) = streaming.orphans.last_mut() {
                 let unit = budget.begin();
-                let done = unload.step(&mut self.world);
+                let done = self.step_unload(unload);
                 budget.end(unit);
                 if done {
                     streaming.orphans.pop();
@@ -281,7 +293,7 @@ impl App {
                 {
                     let unit = budget.begin();
                     if let Slot::Unloading(unload) = slot {
-                        if unload.step(&mut self.world) {
+                        if self.step_unload(unload) {
                             *slot = Slot::Unloaded;
                         }
                     }
