@@ -102,8 +102,11 @@ a bucket behind a CDN. What the server should do:
   compiler, took the courtyard to 23 544 801 (7 023 365, +0.3 % and
   +0.5 %), the platformer to 23 584 049 (7 001 508, +0.4 % and +0.3 %) and
   the sandbox player to 23 003 390 (6 871 844, +0.3 % and +0.4 %), its
-  budget's check reading 6 858 763, 4 744 bytes to spare. Rust 1.97 makes the
-  same sandbox about 6 882 650, over the budget. Those are
+  budget's check reading 6 858 763, 4 744 bytes to spare (Rust 1.97 makes
+  the same sandbox about 6 882 650, over the budget). 0.6.5 (games on
+  Android, none of it in a browser's build) left the sandbox player at
+  23 003 051 (6 872 168), its budget's check reading 6 858 397, 5 110 bytes
+  to spare; the other two were not measured. Those are
   `--release` builds; since d154
   `dist` builds with its own profile (fat LTO, one codegen unit), which
   took dodge from 22 177 288 to 18 813 343 bytes (−15.2 %) and 6 566 170
