@@ -10,7 +10,7 @@ use super::{hit, scrolling, UiControls, UiInput};
 use crate::text::Text;
 use crate::ui::button::UiButton;
 use crate::ui::root::UiRoot;
-use crate::ui::text_field::{view, ClipboardInput, UiSecretCopy, UiTextField};
+use crate::ui::text_field::{hidden_text, privacy::Privacy, view, ClipboardInput, UiTextField};
 use crate::ui::toggle::UiToggle;
 use crate::ui::{tabs, UiDropdown, UiTab};
 
@@ -92,17 +92,18 @@ impl UiControls {
             // Measured as the field's text is drawn, so the arrows step in
             // visual order through mixed-direction text.
             let style = world.get::<Text>(field).cloned();
+            let sign = hidden_text::sign_of(world, field, style.as_ref(), fonts);
             let measure = |content: &str| -> Option<Vec<f32>> {
-                view::stops(style.as_ref()?, content, fonts?)
+                view::stops(style.as_ref()?, &hidden_text::masked(content, sign), fonts?)
             };
-            let secret = world.get::<UiSecretCopy>(field).is_some();
+            let privacy = Privacy::of(world, field);
             let edited = world
                 .get_mut::<UiTextField>(field)
                 .map(|f| match clipboard.as_mut() {
                     Some(clipboard) => {
-                        f.take_with_clipboard(&input.text, clipboard, secret, &measure)
+                        f.take_with_clipboard(&input.text, clipboard, privacy, &measure)
                     }
-                    None => f.take_measured(&input.text, &measure),
+                    None => f.take_private(&input.text, privacy, &measure),
                 })
                 .unwrap_or_default();
             self.mark(field, edited.changed, edited.submitted);
