@@ -56,8 +56,11 @@ parented under that since; what it held is not kept, so a game that wants
 a region remembered saves that itself. An entity marked **`Persistent`** is
 lifted out and stays, with everything under it. `tick.streaming()` says how
 many regions are loaded, loading and unloading, and how many entities they
-hold;
-`tick.stop_streaming()` lets every region go.
+hold; `tick.stop_streaming()` lets every region go.
+
+A region that comes back spawns everything in its file again, its
+`Persistent` entities too, beside the ones that stayed: mark so what is met
+once, or despawn the second as it comes.
 
 On a networked server, give each player a `StreamingAnchor`: the server
 streams around all of them, and a region's replicated entities reach the

@@ -153,12 +153,16 @@ connections and the scene; `fanalor-core` drives it from the loop and
   copy of the prefab, or this one back in interest, is not reset: nothing in
   the world is synced. Nested and added instances go with their outer one.
 - **Not yet**: a level's records are synced in the one frame its load ends
-  in, not a unit at a time as the entities it spawns are. A prefab saved
+  in, not a unit at a time as the entities it spawns are, and whether or
+  not they were in step already: on a build machine 10 ms for 100
+  replicated instances, 31 for 300, 96 for 1000, once a level, behind its
+  loading screen. A prefab saved
   while a client plays reaches the instances in its world, not those of the
   level still set aside, which come in as the file was when the level
   loaded. And a replicated part of an instance whose root is *not*
   replicated is set aside as the level saved it, without the root its file
-  goes by.
+  goes by; the client's local root brings a part of its own, so the client
+  has two of it where the server has one, as before 0.6.4.
 
 Pinned by `fanalor-core/tests/replication.rs`: a server and two clients
 over 20 % loss, 30–50 ms latency and 2 % duplication — a level entity
