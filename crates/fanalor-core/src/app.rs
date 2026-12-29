@@ -6,6 +6,7 @@ mod builder;
 mod bus_layout;
 mod camera_rig;
 mod clip_events;
+mod closing;
 mod cursor;
 mod device_lost;
 pub(crate) mod draw;
@@ -342,6 +343,8 @@ pub struct App {
     window_requests: window_requests::WindowRequests,
     /// Whether the game asked to quit (`tick.quit()`); see `app/quit.rs`.
     quit: quit::QuitRequest,
+    /// The game's last frame, as its window closes; see `app/closing.rs`.
+    closing: closing::Closing,
     /// What a tick and the text fields copy to: in memory until there is a
     /// window, whose system's it then is; see `clipboard.rs`.
     clipboard: crate::clipboard::Clipboard,

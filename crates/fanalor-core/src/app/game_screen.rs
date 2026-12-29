@@ -124,6 +124,9 @@ impl App {
             scale_factor,
             self.ui_controls.scale(),
         );
+        // What a tick reads of it: `tick.ui.screen()`.
+        self.ui_controls
+            .set_screen(self.hud.points(), self.hud.scale());
         let input_screen = match (self.game_pointer.area(), self.ui.is_some()) {
             // The editor not playing on its game view: the game reads no
             // cursor, and its screen is the window, as it always was.

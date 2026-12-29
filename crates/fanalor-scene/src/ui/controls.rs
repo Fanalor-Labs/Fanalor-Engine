@@ -10,6 +10,7 @@ mod navigate;
 mod reads;
 mod roots;
 mod scale;
+mod screen;
 mod scrolling;
 mod show;
 mod tips;
@@ -117,6 +118,8 @@ pub struct UiControls {
     faced: HashSet<Entity>,
     /// The game's multiplier on every UI point: its "HUD size".
     scale: scale::Scale,
+    /// The screen the loop lays this frame's UI out on.
+    screen: screen::Screen,
 }
 
 impl UiControls {
