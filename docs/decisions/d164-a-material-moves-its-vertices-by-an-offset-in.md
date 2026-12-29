@@ -83,7 +83,7 @@ is additive (decision 173b).
   once and shown in the inspector, as stage 138's.
 - **What the vertex stage may read.** Every binding of group 1 — the
   standard block (0), the sampler (1), the standard textures (2–6), the
-  material's uniform block (7) and its four textures (8–11) — is now
+  material's uniform block (7) and its four textures (8–11; to 15 with d169's eight) — is now
   visible to the vertex stage too (`SurfaceLayouts`), so a hook reads
   `material.<name>` — the wind's strength — or `standard.*`, and may
   sample any of the material's textures with `textureSampleLevel`, as

@@ -6,7 +6,10 @@ use std::sync::Arc;
 
 use super::*;
 use crate::material::Layout;
-use crate::render3d::Winding;
+use crate::render3d::{
+    Instance3D, Lighting3D, Look3D, Mesh3D, MeshData3D, MeshDraw3D, Overlay3D, Scene3D,
+    ShadowCasters3D, Vertex3D, View3D, Winding,
+};
 
 fn key(shader: &SurfaceShader) -> SurfaceKey {
     SurfaceKey {
@@ -32,7 +35,7 @@ fn a_shader_the_gpu_refuses_is_marked_broken_and_drawn_as_the_standard() {
     // `SurfaceShader::new` refuses, made here unchecked, as a stand-in for
     // what only a browser's compiler refuses.
     let layout = Layout::new(&BTreeMap::new()).expect("nothing fits");
-    let source = "@group(1) @binding(12) var extra: texture_2d<f32>;\nfn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.base_color = textureSample(extra, surface_sampler, in.uv).rgb;\n    return s;\n}\n";
+    let source = "@group(2) @binding(1) var extra: texture_2d<f32>;\nfn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.base_color = textureSample(extra, surface_sampler, in.uv).rgb;\n    return s;\n}\n";
     let composed = compose_surface(source, &layout, &[], SurfaceLighting::Lit).expect("composes");
     let refused = Arc::new(SurfaceShader::unchecked(composed));
     let standard = SurfaceShader::standard();
@@ -60,4 +63,78 @@ fn a_shader_the_gpu_refuses_is_marked_broken_and_drawn_as_the_standard() {
     drop(refused);
     bank.begin();
     assert!(!bank.is_broken(revision));
+}
+
+#[test]
+fn a_refused_shader_of_eight_textures_draws_the_standard_with_its_own_group() {
+    let Some(mut renderer) = crate::Renderer::headless(16, 16) else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    // Unmultisampled, straight to a colour the picture is read back as.
+    renderer.set_msaa(1);
+    let layout = Layout::new(&BTreeMap::new()).expect("nothing fits");
+    let names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    let compose = |source: &str| {
+        let source =
+            compose_surface(source, &layout, &names, SurfaceLighting::Unlit).expect("composes");
+        CustomShading {
+            shader: Arc::new(SurfaceShader::unchecked(source)),
+            block: [0; crate::material::BLOCK_SIZE],
+        }
+    };
+    let refused = compose(
+        "@group(1) @binding(16) var extra: texture_2d<f32>;\nfn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.base_color = textureSample(extra, surface_sampler, in.uv).rgb;\n    return s;\n}\n",
+    );
+    let red = StandardSurface {
+        base_color: [1.0, 0.0, 0.0, 1.0],
+        ..StandardSurface::UNLIT
+    };
+    let material = renderer.custom_surface_material(&red, &SurfaceTextures::NONE, Some(&refused));
+    assert_eq!(material.more_views().len(), 4, "the larger group");
+    let (device, queue) = (
+        renderer.context().device().clone(),
+        renderer.context().queue().clone(),
+    );
+    let vertices = [[-1.0, -1.0], [1.0, -1.0], [1.0, 1.0], [-1.0, 1.0]].map(|[x, y]| Vertex3D {
+        position: [x * 8.0, y * 8.0, 0.0],
+        normal: [0.0, 0.0, 1.0],
+        uv: [0.0, 0.0],
+        tangent: [1.0, 0.0, 0.0, 1.0],
+    });
+    let mesh = MeshData3D {
+        vertices: vertices.to_vec(),
+        indices: vec![0, 1, 2, 0, 2, 3],
+        ..MeshData3D::default()
+    };
+    let mesh = Mesh3D::new(&device, &queue, "wall", &mesh).expect("a mesh");
+    let at = glam::Affine3A::from_translation(glam::Vec3::new(0.0, 0.0, -2.0));
+    let instances = [Instance3D::new(at, [1.0; 4]).expect("placed")];
+    let draws = [MeshDraw3D {
+        mesh: &mesh,
+        material: &material,
+        instances: 0..1,
+        winding: Winding::CounterClockwise,
+        skin: None,
+    }];
+    let scene = Scene3D {
+        view: View3D::perspective(glam::Affine3A::IDENTITY, 1.0, 1.0, 0.1, None),
+        instances: &instances,
+        draws: &draws,
+        clear: wgpu::Color::BLACK,
+        lighting: Lighting3D::DARK,
+        time: 0.0,
+        casters: ShadowCasters3D::NONE,
+        environment: None,
+        overlay: Overlay3D::NONE,
+        skins: &[],
+    };
+    let format = renderer.context().format();
+    let target = crate::RenderTarget::new(&device, "refused", format, 16, 16, Default::default());
+    // Bound with the four-texture standard's layout, the draw would be a
+    // validation error — a panic, on a headless device.
+    renderer.render_3d_into(&target, &scene, &Look3D::NEUTRAL, crate::Layer::EMPTY);
+    let pixels = crate::read_rgba8(renderer.context(), target.texture(), 16, 16).expect("read");
+    assert_eq!(pixels[..3], [255, 0, 0], "its standard block");
+    assert_eq!(renderer.context().uncaptured_errors(), 0);
 }

@@ -8,13 +8,15 @@ use super::custom::{CustomImage, CustomShading};
 use super::key::AlphaClass;
 use super::layouts::{SurfaceLayouts, CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING};
 use super::shader::SurfaceShader;
+use super::slots::OwnSlots;
 use super::standard::StandardSurface;
 use super::uniform::SurfaceUniform;
 use crate::material::BLOCK_SIZE;
 use crate::texture::Texture;
 
-/// Every view a surface binds: the five standard slots, then the four
-/// custom ones.
+/// The views every surface binds: the five standard slots, then the first
+/// four custom ones. A material naming more than four textures binds more
+/// ([`SurfaceMaterial3D::more_views`]).
 pub const SURFACE_VIEWS: usize = 5 + CUSTOM_TEXTURES;
 
 /// The images a standard surface samples, each optional: an empty slot
@@ -40,7 +42,10 @@ pub struct SurfaceTextures<'a> {
     pub occlusion: Option<&'a Texture>,
     /// RGB colour, multiplying `emissive`.
     pub emissive: Option<&'a Texture>,
-    /// A custom surface's own, in the order its shader names them.
+    /// A custom surface's own, in the order its shader names them: its
+    /// first four. The rest, up to
+    /// [`MAX_CUSTOM_TEXTURES`](super::MAX_CUSTOM_TEXTURES), are handed
+    /// beside this ([`SurfaceMaterial3D::with_more`]).
     pub custom: [Option<CustomImage<'a>>; CUSTOM_TEXTURES],
 }
 
@@ -92,6 +97,8 @@ pub struct SurfaceMaterial3D {
     alpha: AlphaClass,
     double_sided: bool,
     views: [wgpu::TextureView; SURFACE_VIEWS],
+    /// The views past `views`: none, or as many as [`OwnSlots::more`].
+    more: Vec<wgpu::TextureView>,
     surface: StandardSurface,
     shader: Arc<SurfaceShader>,
     custom: Option<CustomShading>,
@@ -99,13 +106,32 @@ pub struct SurfaceMaterial3D {
 
 impl SurfaceMaterial3D {
     /// `surface` with `textures`, shaded by `custom` (the standard shader
-    /// for `None`), bound against `layouts`.
+    /// for `None`), bound against `layouts`. A shader's textures past the
+    /// four `textures` holds are white: [`with_more`](Self::with_more).
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         layouts: &SurfaceLayouts,
         surface: &StandardSurface,
         textures: &SurfaceTextures<'_>,
+        custom: Option<&CustomShading>,
+    ) -> Self {
+        Self::with_more(device, queue, layouts, surface, textures, &[], custom)
+    }
+
+    /// [`new`](Self::new) with `more`: the shader's textures after the four
+    /// of [`SurfaceTextures::custom`], in the order it names them, a missing
+    /// one white. Bound only when the shader names more than four: any
+    /// other material's group 1 is as [`new`](Self::new) makes it. Those past
+    /// [`MAX_CUSTOM_TEXTURES`](super::MAX_CUSTOM_TEXTURES) in all are left
+    /// out, as no shader can name them.
+    pub fn with_more(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        layouts: &SurfaceLayouts,
+        surface: &StandardSurface,
+        textures: &SurfaceTextures<'_>,
+        more: &[Option<CustomImage<'_>>],
         custom: Option<&CustomShading>,
     ) -> Self {
         let block = SurfaceUniform::new(surface, textures.normal.is_some());
@@ -128,7 +154,9 @@ impl SurfaceMaterial3D {
                 usage: wgpu::BufferUsages::UNIFORM,
             },
         );
+        let slots = slots(custom);
         let views = textures.views(&layouts.white);
+        let more = more_views(slots, more, &layouts.white);
         let mut entries = vec![
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -155,6 +183,7 @@ impl SurfaceMaterial3D {
         });
         entries.extend(
             own.iter()
+                .chain(&more)
                 .enumerate()
                 .map(|(i, view)| wgpu::BindGroupEntry {
                     binding: CUSTOM_TEXTURE_BINDING + i as u32,
@@ -163,7 +192,7 @@ impl SurfaceMaterial3D {
         );
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("surface"),
-            layout: &layouts.material,
+            layout: &slots.layout(device, layouts),
             entries: &entries,
         });
         Self {
@@ -171,6 +200,7 @@ impl SurfaceMaterial3D {
             alpha: AlphaClass::of(surface.alpha),
             double_sided: surface.double_sided,
             views,
+            more,
             surface: *surface,
             shader: custom.map_or_else(SurfaceShader::standard, |c| Arc::clone(&c.shader)),
             custom: custom.cloned(),
@@ -209,6 +239,12 @@ impl SurfaceMaterial3D {
         &self.views
     }
 
+    /// The views it binds after [`views`](Self::views): none for a material
+    /// whose shader names four textures of its own or fewer.
+    pub fn more_views(&self) -> &[wgpu::TextureView] {
+        &self.more
+    }
+
     /// Whether it is what [`new`](Self::new) would make of `surface`,
     /// `textures` and `custom` now: the same numbers, shader and block, and
     /// the same views — a texture reloaded under its handle has a new view.
@@ -219,8 +255,43 @@ impl SurfaceMaterial3D {
         textures: &SurfaceTextures<'_>,
         custom: Option<&CustomShading>,
     ) -> bool {
+        self.is_current_with_more(layouts, surface, textures, &[], custom)
+    }
+
+    /// [`is_current`](Self::is_current) for a material made
+    /// [`with_more`](Self::with_more).
+    pub fn is_current_with_more(
+        &self,
+        layouts: &SurfaceLayouts,
+        surface: &StandardSurface,
+        textures: &SurfaceTextures<'_>,
+        more: &[Option<CustomImage<'_>>],
+        custom: Option<&CustomShading>,
+    ) -> bool {
         self.surface == *surface
             && self.custom.as_ref() == custom
             && self.views == textures.views(&layouts.white)
+            && self.more == more_views(slots(custom), more, &layouts.white)
     }
+}
+
+/// The slots of a material shaded by `custom`: its shader's, the standard
+/// one's four for `None`.
+fn slots(custom: Option<&CustomShading>) -> OwnSlots {
+    custom.map_or(OwnSlots::Four, |c| c.shader.slots())
+}
+
+/// The views `slots` has past the first four, white for a slot `more` has
+/// no image for: none when it has only four.
+fn more_views(
+    slots: OwnSlots,
+    more: &[Option<CustomImage<'_>>],
+    white: &wgpu::TextureView,
+) -> Vec<wgpu::TextureView> {
+    (0..slots.more())
+        .map(|i| {
+            let image = more.get(i).and_then(Option::as_ref);
+            image.map_or(white, CustomImage::view).clone()
+        })
+        .collect()
 }

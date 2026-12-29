@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use fanalor_assets::{Handle, Material, Materials, SurfaceSource, SurfaceTexturePaths, Textures};
 use fanalor_render::render3d::{
     CustomImage, StandardSurface, SurfaceMaterial3D, SurfaceTextures, CUSTOM_TEXTURES,
+    MAX_CUSTOM_TEXTURES,
 };
 use fanalor_render::Renderer;
 use fanalor_scene::draw3d::{DrawSurface3D, SpriteSurface3D};
@@ -68,7 +69,13 @@ impl Surfaces {
             let layouts = renderer.surface_layouts().clone();
             let custom = source.custom.as_ref().map(|c| c.shading());
             let current = self.by_material.get(&handle).is_some_and(|gpu| {
-                gpu.is_current(&layouts, &source.standard, &images, custom.as_ref())
+                gpu.is_current_with_more(
+                    &layouts,
+                    &source.standard,
+                    &images.first,
+                    &images.more,
+                    custom.as_ref(),
+                )
             });
             if !current {
                 let gpu = gpu_material(renderer, source, &images);
@@ -127,15 +134,28 @@ impl Surfaces {
     }
 }
 
+/// The images of one surface material, as a [`SurfaceMaterial3D`] takes them.
+pub(in crate::app) struct SurfaceImages<'a> {
+    /// The standard five and the first four of its own.
+    pub first: SurfaceTextures<'a>,
+    /// Its own after those, in the order its shader names them.
+    pub more: [Option<CustomImage<'a>>; MAX_CUSTOM_TEXTURES - CUSTOM_TEXTURES],
+}
+
 /// `source` with `images`, made for `renderer`: through its own shader
 /// and uniforms when it is a custom surface, the standard's otherwise.
 pub(in crate::app) fn gpu_material(
     renderer: &mut Renderer,
     source: &SurfaceSource,
-    images: &SurfaceTextures<'_>,
+    images: &SurfaceImages<'_>,
 ) -> SurfaceMaterial3D {
     let custom = source.custom.as_ref().map(|c| c.shading());
-    renderer.custom_surface_material(&source.standard, images, custom.as_ref())
+    renderer.custom_surface_material_with_more(
+        &source.standard,
+        &images.first,
+        &images.more,
+        custom.as_ref(),
+    )
 }
 
 /// The images `paths` names, as loaded in `textures`: a slot whose image
@@ -148,7 +168,7 @@ pub(in crate::app) fn gpu_material(
 pub(in crate::app) fn images<'a>(
     textures: &'a Textures,
     paths: &SurfaceTexturePaths,
-) -> SurfaceTextures<'a> {
+) -> SurfaceImages<'a> {
     let loaded = |path: &Option<fanalor_assets::AssetPath>| textures.by_path_handle(path.as_ref()?);
     let colour = |path: &Option<fanalor_assets::AssetPath>| textures.try_get(loaded(path)?);
     let data = |path: &Option<fanalor_assets::AssetPath>| {
@@ -159,7 +179,8 @@ pub(in crate::app) fn images<'a>(
         textures.try_get(handle)
     };
     let mut custom = [None; CUSTOM_TEXTURES];
-    for (slot, texture) in custom.iter_mut().zip(&paths.custom) {
+    let mut more = [None; MAX_CUSTOM_TEXTURES - CUSTOM_TEXTURES];
+    for (slot, texture) in custom.iter_mut().chain(&mut more).zip(&paths.custom) {
         let path = texture.path.clone();
         let image = match texture.space {
             fanalor_render::render3d::TextureSpace::Color => colour(&path),
@@ -170,12 +191,13 @@ pub(in crate::app) fn images<'a>(
             space: texture.space,
         });
     }
-    SurfaceTextures {
+    let first = SurfaceTextures {
         base_color: colour(&paths.base_color),
         metallic_roughness: data(&paths.metallic_roughness),
         normal: data(&paths.normal),
         occlusion: data(&paths.occlusion),
         emissive: colour(&paths.emissive),
         custom,
-    }
+    };
+    SurfaceImages { first, more }
 }

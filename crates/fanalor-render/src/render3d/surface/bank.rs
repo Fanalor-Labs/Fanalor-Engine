@@ -8,11 +8,14 @@ use super::key::{SurfaceKey, SurfacePass};
 use super::layouts::SurfaceLayouts;
 use super::pipeline::build;
 use super::shader::SurfaceShader;
+use super::slots::OwnSlots;
 use crate::gpu_check::GpuCheck;
 
 mod id;
 mod layouts;
 mod shadow;
+
+use layouts::PipelineLayouts;
 
 /// The surface pipelines of one pass — the main pass into one colour
 /// format at one sample count, or the shadow pass into a cascade's depth —
@@ -32,25 +35,33 @@ mod shadow;
 /// when it has merely not been drawn (culled, off screen, in another
 /// shot). The standard shader's variants are few (3 alpha classes × 2
 /// sides × 3 windings) and kept for the bank's life.
+///
+/// **A material with more than four textures of its own** has a larger
+/// group 1, so its pipelines have another layout, and so has the standard
+/// one its draws fall back on: that is the standard's pipeline made once
+/// more, only when such a material is drawn.
 #[derive(Debug)]
 pub struct SurfaceBank {
     pass: SurfacePass,
-    /// The pipeline layout of each [`SurfaceVertex`](super::SurfaceVertex),
-    /// by [`layouts::slot`].
-    layouts: [wgpu::PipelineLayout; 2],
+    layouts: PipelineLayouts,
     format: wgpu::TextureFormat,
     samples: u32,
     standard: Arc<SurfaceShader>,
     modules: HashMap<u64, Module>,
-    pipelines: HashMap<SurfaceKey, Built>,
+    pipelines: HashMap<Variant, Built>,
     /// Custom shaders the GPU refused, kept while they live.
     broken: HashSet<u64>,
 }
+
+/// A pipeline's key and the slots of the group 1 it is drawn with: the
+/// standard shader's may be made for either.
+type Variant = (SurfaceKey, OwnSlots);
 
 #[derive(Debug)]
 struct Module {
     module: wgpu::ShaderModule,
     shader: Weak<SurfaceShader>,
+    slots: OwnSlots,
     check: GpuCheck,
 }
 
@@ -70,7 +81,7 @@ impl SurfaceBank {
     ) -> Self {
         Self {
             pass: SurfacePass::Main,
-            layouts: layouts::pipeline_layouts(device, "surface-3d", &layouts.frame, layouts),
+            layouts: PipelineLayouts::new(device, "surface-3d", &layouts.frame, layouts),
             format,
             samples: samples.max(1),
             standard: SurfaceShader::standard(),
@@ -127,16 +138,16 @@ impl SurfaceBank {
             .retain(|revision, module| *revision == standard || module.shader.strong_count() > 0);
         let modules = &self.modules;
         self.pipelines
-            .retain(|key, _| modules.contains_key(&key.shader));
+            .retain(|(key, _), _| modules.contains_key(&key.shader));
         self.broken
             .retain(|revision| modules.contains_key(revision));
         let revisions: Vec<u64> = self.modules.keys().copied().collect();
         for revision in revisions {
             self.poll_module(revision);
         }
-        let keys: Vec<SurfaceKey> = self.pipelines.keys().copied().collect();
-        for key in keys {
-            self.poll_pipeline(key);
+        let variants: Vec<Variant> = self.pipelines.keys().copied().collect();
+        for variant in variants {
+            self.poll_pipeline(variant);
         }
     }
 
@@ -167,14 +178,15 @@ impl SurfaceBank {
                 shader: standard,
                 ..key
             };
-            let shader = Arc::clone(&self.standard);
-            self.make(device, fallback, &shader);
+            let standard = Arc::clone(&self.standard);
+            self.make(device, (fallback, shader.slots()), &standard);
         }
-        self.make(device, key, shader);
+        self.make(device, (key, shader.slots()), shader);
     }
 
-    fn make(&mut self, device: &wgpu::Device, key: SurfaceKey, shader: &Arc<SurfaceShader>) {
-        if self.pipelines.contains_key(&key) || self.broken.contains(&key.shader) {
+    fn make(&mut self, device: &wgpu::Device, variant: Variant, shader: &Arc<SurfaceShader>) {
+        let (key, slots) = variant;
+        if self.pipelines.contains_key(&variant) || self.broken.contains(&key.shader) {
             return;
         }
         let custom = key.shader != self.standard.revision();
@@ -195,6 +207,7 @@ impl SurfaceBank {
             slot.insert(Module {
                 module,
                 shader: Arc::downgrade(shader),
+                slots: shader.slots(),
                 check,
             });
             self.poll_module(key.shader);
@@ -205,10 +218,11 @@ impl SurfaceBank {
         let Some(module) = self.modules.get(&key.shader) else {
             return;
         };
+        let layout = self.layouts.get(device, key.vertex, slots);
         let create = || {
             build(
                 device,
-                &self.layouts[layouts::slot(key.vertex)],
+                layout,
                 &module.module,
                 self.format,
                 self.samples,
@@ -220,8 +234,8 @@ impl SurfaceBank {
         } else {
             (create(), GpuCheck::Passed)
         };
-        self.pipelines.insert(key, Built { pipeline, check });
-        self.poll_pipeline(key);
+        self.pipelines.insert(variant, Built { pipeline, check });
+        self.poll_pipeline(variant);
     }
 
     /// The pipeline `key`'s draws are made with: its own once the GPU has
@@ -229,14 +243,15 @@ impl SurfaceBank {
     /// meanwhile and for good once it has refused it. `None` before
     /// [`prepare`](Self::prepare).
     pub fn pipeline(&self, key: SurfaceKey) -> Option<&wgpu::RenderPipeline> {
+        // Kept while a material holds the shader, refused or not, so what
+        // stands in for it has the layout of that material's group 1.
+        let module = self.modules.get(&key.shader);
+        let slots = module.map_or(OwnSlots::Four, |module| module.slots);
         let ready = !self.broken.contains(&key.shader)
-            && self
-                .modules
-                .get(&key.shader)
-                .is_some_and(|module| module.check.passed())
+            && module.is_some_and(|module| module.check.passed())
             && self
                 .pipelines
-                .get(&key)
+                .get(&(key, slots))
                 .is_some_and(|built| built.check.passed());
         let key = if ready {
             key
@@ -246,7 +261,9 @@ impl SurfaceBank {
                 ..key
             }
         };
-        self.pipelines.get(&key).map(|built| &built.pipeline)
+        self.pipelines
+            .get(&(key, slots))
+            .map(|built| &built.pipeline)
     }
 
     fn poll_module(&mut self, revision: u64) {
@@ -259,13 +276,13 @@ impl SurfaceBank {
         }
     }
 
-    fn poll_pipeline(&mut self, key: SurfaceKey) {
-        let Some(built) = self.pipelines.get_mut(&key) else {
+    fn poll_pipeline(&mut self, variant: Variant) {
+        let Some(built) = self.pipelines.get_mut(&variant) else {
             return;
         };
         if let Some(why) = built.check.poll() {
             let why = why.to_owned();
-            self.refuse(key.shader, &why);
+            self.refuse(variant.0.shader, &why);
         }
     }
 
@@ -279,6 +296,6 @@ impl SurfaceBank {
                  derivative taken after a branch: sample first, then `select`)"
             );
         }
-        self.pipelines.retain(|key, _| key.shader != revision);
+        self.pipelines.retain(|(key, _), _| key.shader != revision);
     }
 }

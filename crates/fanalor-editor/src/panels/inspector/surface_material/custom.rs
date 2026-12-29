@@ -4,7 +4,7 @@
 use fanalor_assets::CustomTextureFile;
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_render::material::Uniform;
-use fanalor_render::render3d::{SurfaceLighting, TextureSpace, CUSTOM_TEXTURES};
+use fanalor_render::render3d::{SurfaceLighting, TextureSpace, MAX_CUSTOM_TEXTURES};
 
 use super::super::path_field::{self, PathEdit};
 use crate::surface_doc::SurfaceDoc;
@@ -117,7 +117,7 @@ fn uniform(ui: &mut Ui, value: &mut Uniform) {
 }
 
 /// A row per texture — its path, colour or data, remove — and a row to add
-/// one, up to the four a surface may sample.
+/// one, up to the eight a surface may sample.
 fn textures(ui: &mut Ui, doc: &mut SurfaceDoc) {
     ui.label(RichText::new("textures").weak()).on_hover_text(
         "read in the shader by name: textureSample(<name>, surface_sampler, uv); \
@@ -163,7 +163,7 @@ fn textures(ui: &mut Ui, doc: &mut SurfaceDoc) {
         doc.textures_mut().remove(&name);
     }
     let taken: Vec<String> = doc.textures_mut().keys().cloned().collect();
-    let room = taken.len() < CUSTOM_TEXTURES;
+    let room = taken.len() < MAX_CUSTOM_TEXTURES;
     const KINDS: [(&str, TextureSpace); 2] =
         [("Color", TextureSpace::Color), ("Data", TextureSpace::Data)];
     if let Some((name, space)) = add_row(ui, "surface_add_texture", &taken, &KINDS, room) {
@@ -175,7 +175,7 @@ fn textures(ui: &mut Ui, doc: &mut SurfaceDoc) {
     }
     if !room {
         ui.label(
-            RichText::new(format!("{CUSTOM_TEXTURES} textures: a surface's most"))
+            RichText::new(format!("{MAX_CUSTOM_TEXTURES} textures: a surface's most"))
                 .weak()
                 .small(),
         );
@@ -232,4 +232,62 @@ fn is_name(name: &str) -> bool {
         .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
         && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
         && !name.starts_with("__")
+}
+
+#[cfg(test)]
+mod tests {
+    use fanalor_assets::AssetPath;
+    use fanalor_core::egui::epaint::Shape;
+    use fanalor_testkit::scratch_root;
+
+    use super::*;
+
+    /// Every text the inspector draws for `doc`.
+    fn texts(doc: &mut SurfaceDoc) -> Vec<String> {
+        fn walk(shape: &Shape, out: &mut Vec<String>) {
+            match shape {
+                Shape::Vec(shapes) => shapes.iter().for_each(|s| walk(s, out)),
+                Shape::Text(text) => out.push(text.galley.text().to_owned()),
+                _ => {}
+            }
+        }
+        let ctx = egui::Context::default();
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(600.0, 1200.0));
+        let input = egui::RawInput {
+            screen_rect: Some(screen),
+            ..Default::default()
+        };
+        // Twice: a grid sizes itself on its first frame.
+        let _ = ctx.run_ui(input.clone(), |ui| show(ui, doc));
+        let output = ctx.run_ui(input, |ui| show(ui, doc));
+        let mut out = Vec::new();
+        for clipped in &output.shapes {
+            walk(&clipped.shape, &mut out);
+        }
+        out
+    }
+
+    #[test]
+    fn a_surface_takes_up_to_eight_textures_and_says_when_it_is_full() {
+        let root = scratch_root();
+        let path = AssetPath::new("materials/ground.material.ron").expect("a path");
+        let mut doc = SurfaceDoc::create(&root, &path).expect("created");
+        *doc.shader_mut() = "materials/ground.wgsl".to_owned();
+        for i in 0..8 {
+            let full = texts(&mut doc)
+                .iter()
+                .any(|t| t.contains("a surface's most"));
+            assert!(!full, "room for one more past {i}");
+            let texture = CustomTextureFile::Data(format!("textures/{i}.png"));
+            doc.textures_mut().insert(format!("layer{i}"), texture);
+        }
+        let texts = texts(&mut doc);
+        assert!(
+            texts.iter().any(|t| t == "8 textures: a surface's most"),
+            "{texts:?}"
+        );
+        for i in 0..8 {
+            assert!(texts.iter().any(|t| *t == format!("layer{i}")), "{i}");
+        }
+    }
 }
