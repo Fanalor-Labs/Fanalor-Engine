@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.6.4 — animation and interaction.** It has an editor, a
+> **Status: 0.6.5 — animation and interaction.** It has an editor, a
 > player, native and web export, multiplayer over UDP and WebSocket, and
 > games written as Rust crates the editor hot reloads. 0.5 added 3D as a
 > parallel subsystem in the same engine and the same `World`: its own
@@ -49,7 +49,8 @@ A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs
 > changed on the prefab instances that stay through a scene change; it
 > hides a password as it is typed, tells a game that its window is
 > closing, so that it can save, gives it the screen's size in UI points,
-> and a surface material eight textures of its own.
+> and a surface material eight textures of its own. 0.6.5 runs a game on
+> an Android phone, packaged as an APK by one command.
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -484,6 +485,16 @@ screen in the points a HUD is laid out in (d168). A surface material may
 name eight textures of its own, in a browser too, for a ground that
 blends several (d169). Closing the window is not yet tried by hand on
 Windows, macOS or Wayland.
+
+**Version 0.6.5 runs a game on Android** (no stages): one thing a game
+asked for, the engine's API kept (decision 173b) and only added to.
+`fanalor_core::android_main!(start)` in a game's library makes it an app
+the system opens, and `cargo xtask dist --android` packages it as an APK
+for 64-bit phones with Android 9 or newer, with no Java, Gradle or Android
+Studio (d173, `docs/ANDROID.md`). It has the whole screen, plays by touch,
+saves in the app's own folder and goes on from where it was when its player
+comes back from another app. It was seen working on an emulated phone, on
+OpenGL ES; on a real one, with Vulkan, not yet.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy.
