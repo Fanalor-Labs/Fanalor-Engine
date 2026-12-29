@@ -87,17 +87,12 @@ impl App {
         );
         self.panel_pointers.settle(&self.ui_controls);
 
-        // The IME only while typing: a game's keys are its own otherwise,
-        // and on some platforms an IME swallows them. Not in the editor,
-        // whose window's IME is egui's.
+        // Not in the editor, whose window's IME is egui's.
         let editing = self.ui_controls.editing(&self.world);
         let Some(window) = self.window.as_ref().filter(|_| self.ui.is_none()) else {
             return;
         };
-        if editing.is_some() != self.ime_allowed {
-            self.ime_allowed = editing.is_some();
-            window.set_ime_allowed(self.ime_allowed);
-        }
+        self.ime.follow(window, &self.world, editing);
         if let Some(rect) = editing.and_then(|field| layout.rect(field)) {
             // Where the IME puts its candidate window: under the field.
             let at = rect.min * scale;

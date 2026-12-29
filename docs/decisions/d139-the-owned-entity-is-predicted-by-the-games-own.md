@@ -29,6 +29,26 @@ ahead on the client and reconciled with the server, through a
   correction moved the entity. Unity Netcode's predicted ghosts, Overwatch
   and Rocket League replay commands the same way; Gaffer On Games'
   "client-side prediction" is the reference.
+- **Nothing of it is drawn before that step** (0.6.4; a game's request).
+  Until then only its interpolated components were kept back; the rest
+  were written as they came, as they had been a round trip ago, and a
+  frame with no fixed step in it — any screen over 60 Hz has them, and one
+  at 60 whose clock drifts from the server's — drew that: a blow back at
+  its beginning for a frame, its sound heard twice. Now those wait for
+  the step too, and so does what the server has taken off the entity
+  (`client/held.rs`). A score only the server writes is seen a frame or
+  two later than before, at the next step.
+  - *Only while the game predicts.* A fixed step that ends with no
+    `predict` in it — the player is dead, or stunned —
+    (`ReplicationClient::end_step`) writes what waited, and what comes
+    after is written as it comes, as before; so does a quarter of a second
+    with no step at all, for a paused game. Held for ever, a respawn said
+    once would never be seen. So `predict` is for every fixed step: a game
+    that calls it in one of two sees the past in the other. A game that
+    takes its corrections itself (`take_correction`) has nothing held.
+  - *Replaying as they arrive, before the frame is drawn*, was the other
+    way. The replay is the game's `simulate`, lent for its fixed step
+    alone: the loop has nothing to call between two of them.
 - **Where the fixed step is not deterministic** (in `prediction.rs`):
   only the one entity is replayed, by the game's `simulate`, not the
   world's physics step, which moves every body. So `simulate` must read
@@ -51,5 +71,8 @@ while the server has not heard; held for two seconds with a turn, over
 within 1e-5 of the prediction; let go, client and server at the same
 place exactly, with only a round trip of inputs still held. And a push
 the server makes alone is corrected to: the client ends where the server
-put it. Unit tests of the input queue (each input once, in order; a flood
-cut to the newest; oversized ones dropped).
+put it. `predicted_between_steps.rs` plays at 75 and 144 frames a
+second over a link with jitter, the two clocks a little apart: no frame
+without a step changes what the last step left, and a game that stops
+predicting still hears the server. Unit tests of the input queue (each
+input once, in order; a flood cut to the newest; oversized ones dropped).

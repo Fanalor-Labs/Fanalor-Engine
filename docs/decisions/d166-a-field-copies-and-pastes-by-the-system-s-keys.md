@@ -49,8 +49,8 @@ brought `arboard` itself. A patch (0.6.3): every change is additive.
   copies what the first selected: each clipboard key remembers how much of
   the frame's typing came before it.
 
-There is no password field in the engine; one will have to refuse copy and
-cut, which are one function (`text_field/clipboard.rs`, `press`).
+A field that hides its text, `UiHiddenText` (0.6.4,
+d171-a-field-hides-its-text-by-a-mark-beside-it.md), refuses copy and cut.
 
 ## The clipboard
 
