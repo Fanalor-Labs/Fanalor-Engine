@@ -14,7 +14,7 @@ impl SurfaceBank {
     pub fn shadow(device: &wgpu::Device, layouts: &SurfaceLayouts) -> Self {
         Self {
             pass: SurfacePass::Shadow,
-            layouts: super::layouts::pipeline_layouts(
+            layouts: super::layouts::PipelineLayouts::new(
                 device,
                 "surface-3d-shadow",
                 &layouts.shadow_frame,

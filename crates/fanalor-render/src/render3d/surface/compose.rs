@@ -14,18 +14,27 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
-use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING};
+use super::layouts::{
+    CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, FRAME_TEXTURES, SURFACE_TEXTURES,
+};
 use super::vertex_offset;
 use crate::material::Layout;
 
 /// The function a surface material's WGSL defines.
 pub const SURFACE_ENTRY: &str = "surface";
 
-/// How many named textures a custom surface may sample, beside the
-/// standard five: WebGL2 gives a fragment stage 16, and the plan keeps 12
-/// (five standard, four custom, the shadow array, the specular cube and
-/// the BRDF table — docs/decisions/3d-overview.md, "Materials").
+/// How many of a custom surface's textures
+/// [`SurfaceTextures::custom`](super::SurfaceTextures::custom) holds, and
+/// how many slots a material has that names no more. The most one may name
+/// is [`MAX_CUSTOM_TEXTURES`].
 pub const CUSTOM_TEXTURES: usize = 4;
+
+/// How many named textures a custom surface may sample, beside the
+/// standard five: WebGL2 guarantees a shader stage 16, as WebGPU's default
+/// limits do, and with the shadow array, the specular cube and the BRDF
+/// table every one of them is taken
+/// (docs/decisions/d169-a-surface-material-has-eight-textures-of-its-own.md).
+pub const MAX_CUSTOM_TEXTURES: usize = 8;
 
 /// Whether the engine lights what a material's `surface()` returns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -141,7 +150,7 @@ pub const SURFACE_ENTRIES: [&str; 7] = [
 
 /// The whole WGSL for a surface material whose own source is `source`,
 /// whose uniforms are laid out as `layout`, sampling the named `textures`
-/// (each a WGSL name the source reads, at most [`CUSTOM_TEXTURES`]), lit as
+/// (each a WGSL name the source reads, at most [`MAX_CUSTOM_TEXTURES`]), lit as
 /// `lighting` says.
 ///
 /// The source sees everything in the prelude — `frame`, `standard`,
@@ -165,9 +174,11 @@ pub fn compose_surface(
     textures: &[&str],
     lighting: SurfaceLighting,
 ) -> Result<String, String> {
-    if textures.len() > CUSTOM_TEXTURES {
+    if textures.len() > MAX_CUSTOM_TEXTURES {
         return Err(format!(
-            "{} textures; a surface material samples at most {CUSTOM_TEXTURES} of its own",
+            "{} textures; a surface material samples at most {MAX_CUSTOM_TEXTURES} of its own: \
+             with the standard block's {SURFACE_TEXTURES} and the {FRAME_TEXTURES} of the shadows \
+             and the sky, the 16 a shader may sample in WebGL2 and WebGPU",
             textures.len()
         ));
     }

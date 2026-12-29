@@ -1,7 +1,7 @@
 //! The web tests' refusal fixture drawn natively, headless:
 //! `crates/fanalor-player/web/test/fixtures/assets/scenes/refusals.ron` — a
 //! sphere and a sprite bar whose shaders sample inside a branch, beside
-//! plain ones. naga lifts WGSL's fragment uniformity rule, so natively
+//! plain ones and a sphere reading eight textures of its own. naga lifts WGSL's fragment uniformity rule, so natively
 //! (as on WebGL2) both run as written; `refusals.mjs` pins WebGPU, where
 //! Tint refuses them and their fallbacks draw. Skips without a GPU
 //! adapter. Set `FANALOR_SHOT_DIR` to keep the picture.
@@ -30,6 +30,15 @@ fn encode(linear: [f32; 3]) -> [u8; 3] {
         };
         (s * 255.0).round() as u8
     })
+}
+
+fn decode(byte: u8) -> f32 {
+    let s = f32::from(byte) / 255.0;
+    if s <= 0.040_45 {
+        s / 12.92
+    } else {
+        ((s + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 /// How many pixels within `r` of `(cx, cy)` are within 3 of `rgb`.
@@ -88,6 +97,14 @@ fn natively_both_branchy_shaders_run_as_written() {
     );
     assert_eq!(count(&shot, branchy, 12, red), 0);
     assert!(count(&shot, plain, 12, green) > 300, "the plain sphere");
+    // The sphere of eight textures glows its eighth's colour.
+    let eight = pixel_of(&session, Vec3::new(0.0, 0.6, 0.0));
+    let violet = agx([150, 40, 230].map(decode));
+    assert!(
+        count(&shot, eight, 12, violet) > 300,
+        "the eighth texture: {:?}, {violet:?}",
+        shot.pixel(eight.0, eight.1)
+    );
     // The 2D ones, a 2D camera 1.5 units half-height over the 270 pixels:
     // the branchy bar its own blue (WebGPU: plainly, its orange tint), the
     // plain bar its cyan.
