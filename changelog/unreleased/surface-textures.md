@@ -1,7 +1,7 @@
 ### Added
 - **A surface material may name eight textures of its own**, not four: a
-  ground of five pictures and two maps is one material, on the desktop and
-  in a browser, on WebGPU and WebGL2 alike. They are read in `surface()`
+  ground that blends several pictures by maps is one material, on the
+  desktop and in a browser, on WebGPU and WebGL2 alike. They are read in `surface()`
   and in `vertex_offset()`, and the inspector adds and edits them. A
   material of four or fewer binds and draws exactly what it did. Eight is
   all there is: with the standard block's five and the engine's three they

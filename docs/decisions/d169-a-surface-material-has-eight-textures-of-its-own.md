@@ -1,11 +1,11 @@
 # A surface material has eight textures of its own, and one of four binds what it did
 
-A game's request: a ground of grass, earth, cobbles, slabs and sand, each
-where a map says, is five pictures and two maps — seven textures. Stage 138
-gave a custom surface four of its own, so that ground read three of the
-*standard block's* slots as if they were its own: names that lie, and a
-standard block wearing the wrong pictures whenever the shader fails. A
-patch (0.6.4): every change is additive (decision 173b).
+A game's request: a ground that blends several pictures by maps needs more
+textures than the four stage 138 gave a custom surface. The one way around
+it was to read the *standard block's* slots as if they were the material's
+own: names that lie, and a standard block wearing the wrong pictures
+whenever the shader fails. A patch (0.6.4): every change is additive
+(decision 173b).
 
 ## Why eight, and why no more
 

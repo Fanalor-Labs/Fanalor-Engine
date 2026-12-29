@@ -107,7 +107,7 @@ pub struct SurfaceMaterial3D {
 impl SurfaceMaterial3D {
     /// `surface` with `textures`, shaded by `custom` (the standard shader
     /// for `None`), bound against `layouts`. A shader's textures past the
-    /// four `textures` holds are white: [`with_more`](Self::with_more).
+    /// four `textures` holds are white, said once in the log: [`with_more`](Self::with_more).
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -155,6 +155,9 @@ impl SurfaceMaterial3D {
             },
         );
         let slots = slots(custom);
+        if let (Some(custom), true) = (custom, more.is_empty() && slots.more() > 0) {
+            custom.shader.say_short();
+        }
         let views = textures.views(&layouts.white);
         let more = more_views(slots, more, &layouts.white);
         let mut entries = vec![
