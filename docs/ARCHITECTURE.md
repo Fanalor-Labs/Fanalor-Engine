@@ -463,6 +463,7 @@ its line here, in order.
 - [A game puts its transport around the engine's sockets, and says how much it carries](decisions/d167-a-game-puts-its-transport-around-the-engine-s.md)
 - [A game measures a text with the layout that draws it](decisions/d168-a-game-measures-a-text-with-the-layout-that-draws-it.md)
 - [A surface material has eight textures of its own, and one of four binds what it did](decisions/d169-a-surface-material-has-eight-textures-of-its-own.md)
+- [A closed window gives the game one last frame](decisions/d170-a-closed-window-gives-the-game-one-last-frame.md)
 - [A field hides its text by a mark beside it, and shows a sign for each letter](decisions/d171-a-field-hides-its-text-by-a-mark-beside-it.md)
 
 ### API notes

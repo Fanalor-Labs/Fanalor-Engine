@@ -100,7 +100,8 @@ Rejected:
   `OnApplicationQuit`). Nothing needs one yet: what a game keeps it
   writes when the player chooses it, and a quit the game asked for is
   one it can prepare for before asking. The window's own close button
-  would want it too, and that is a larger question than the issue's.
+  would want it too, and that is a larger question than the issue's
+  (answered in 0.6.4 by a flag on the tick, not a hook: d170).
 - **Making headless `step` stop after a quit.** Its caller owns the
   loop; a session that refused frames could not let the game hear a
   server's goodbye in `shut_down`'s last tick.
