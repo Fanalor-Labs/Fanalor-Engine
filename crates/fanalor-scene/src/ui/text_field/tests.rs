@@ -233,3 +233,22 @@ mod in_visual_order {
         assert_eq!(field.caret, 1);
     }
 }
+
+#[test]
+fn a_debug_never_shows_what_was_typed() {
+    let mut field = UiTextField::with_text("hunter2");
+    let preedit = Some(Preedit {
+        text: "secreto".to_owned(),
+        cursor: Some((7, 7)),
+    });
+    field.preedit = preedit.clone();
+    let typed = TextInput {
+        typed: "hunter2".to_owned(),
+        preedit,
+        ..TextInput::default()
+    };
+    for shown in [format!("{field:?}"), format!("{typed:#?}")] {
+        assert!(shown.contains("7 bytes"), "{shown}");
+        assert!(!shown.contains("hunter2") && !shown.contains("secreto"));
+    }
+}

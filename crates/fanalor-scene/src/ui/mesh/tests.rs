@@ -13,6 +13,8 @@ use crate::ui::toggle::UiToggle;
 use crate::ui::{mesh, Pointer, UiButton, UiControls, UiInput, UiLayout, UiRect, UiTextField};
 use crate::{SceneId, Sprite2D, Text};
 
+mod hidden_text;
+
 const SCREEN: Vec2 = Vec2::new(800.0, 600.0);
 
 fn fonts() -> Fonts {
