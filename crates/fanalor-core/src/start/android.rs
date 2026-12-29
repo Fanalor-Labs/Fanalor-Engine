@@ -6,6 +6,8 @@
 //! the APK as the one [`PACK_FILE`] a web build fetches, stored as it is, so
 //! the system maps it and nothing is copied before it is read.
 
+mod full_screen;
+
 use std::ffi::CString;
 use std::path::PathBuf;
 use std::sync::OnceLock;
@@ -40,6 +42,13 @@ pub(crate) fn folder_of(key: &str) -> Option<PathBuf> {
     }
 }
 
+/// Gives the game the whole screen.
+pub(crate) fn fill_screen() {
+    if let Some(app) = APP.get() {
+        full_screen::fill_screen(app);
+    }
+}
+
 /// Brings the on-screen keyboard up, or puts it away. What is typed on it
 /// arrives as keys.
 pub(crate) fn show_keyboard(shown: bool) {
@@ -58,17 +67,28 @@ pub fn run_app(app: AndroidApp, game: fn() -> Result<(), String>) {
         log::error!("the app was opened again in a process it had ended in");
         return;
     }
+    // However the game ends, a panic too.
+    let _process = EndsWithTheGame;
     match mount_pack(&app) {
         Ok(()) => super::when_assets_ready(game),
         Err(error) => log::error!("{error}"),
     }
-    // The system keeps the process of an app that ended, and would open the
-    // game in it again; a window's loop is made once in a process. The
-    // activity ends when this returns, and the process right after it.
-    std::thread::spawn(|| {
-        std::thread::sleep(LEAVING);
-        std::process::exit(0);
-    });
+}
+
+/// Ends the process once the game has.
+///
+/// The system keeps the process of an app that ended, and would open the
+/// game in it again; a window's loop is made once in a process. The
+/// activity ends when [`run_app`] returns, and the process right after it.
+struct EndsWithTheGame;
+
+impl Drop for EndsWithTheGame {
+    fn drop(&mut self) {
+        std::thread::spawn(|| {
+            std::thread::sleep(LEAVING);
+            std::process::exit(0);
+        });
+    }
 }
 
 /// Serves the APK's pack as the files of the game.

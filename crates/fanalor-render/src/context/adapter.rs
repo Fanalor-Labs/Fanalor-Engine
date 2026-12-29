@@ -40,8 +40,13 @@ pub(super) fn required_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
 /// (`bgra8unorm`, `rgba8unorm`), and drawing into those unconverted would
 /// lighten every mid-tone. The canvas keeps its linear format and is drawn
 /// through an sRGB view of it — WebGPU's own answer, `viewFormats`.
+///
+/// Where the adapter has neither (OpenGL ES without `KHR_gl_colorspace`, an
+/// emulated phone's), the frame is drawn as it is, too dark, and the log
+/// says so: a surface asked for a view it cannot give is no surface at all.
 pub(super) fn srgb_format(
     offered: &[wgpu::TextureFormat],
+    downlevel: wgpu::DownlevelFlags,
     config: &mut wgpu::SurfaceConfiguration,
 ) -> wgpu::TextureFormat {
     if config.format.is_srgb() {
@@ -50,6 +55,10 @@ pub(super) fn srgb_format(
     if let Some(srgb) = offered.iter().copied().find(|f| f.is_srgb()) {
         config.format = srgb;
         return srgb;
+    }
+    if !downlevel.contains(wgpu::DownlevelFlags::SURFACE_VIEW_FORMATS) {
+        log::warn!("this adapter's window has no sRGB format: the picture is too dark");
+        return config.format;
     }
     let srgb = config.format.add_srgb_suffix();
     if srgb != config.format {

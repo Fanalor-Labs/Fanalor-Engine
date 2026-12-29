@@ -35,7 +35,7 @@ pub enum Dimension {
 
 /// The template's text files both dimensions share, and where each goes in
 /// the new crate.
-const SHARED: [(&str, &str); 5] = [
+const SHARED: [(&str, &str); 6] = [
     ("Cargo.toml", include_str!("../template/Cargo.toml.tpl")),
     ("src/main.rs", include_str!("../template/main.rs.tpl")),
     ("src/start.rs", include_str!("../template/start.rs.tpl")),

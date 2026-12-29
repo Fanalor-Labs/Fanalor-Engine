@@ -52,7 +52,7 @@ impl GpuContext {
             .ok_or(GpuInitError::Unsupported)?;
         let formats = surface.get_capabilities(&origin.adapter).formats;
         // Every pipeline is built for the first surface's format.
-        if srgb_format(&formats, &mut config) != self.format {
+        if srgb_format(&formats, self.downlevel, &mut config) != self.format {
             return Err(GpuInitError::Unsupported);
         }
         config.present_mode = self.config.present_mode;

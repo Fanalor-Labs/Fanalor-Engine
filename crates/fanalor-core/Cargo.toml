@@ -85,6 +85,8 @@ arboard.workspace = true
 # no Java.
 [target.'cfg(target_os = "android")'.dependencies]
 winit = { workspace = true, features = ["android-native-activity"] }
+# The calls Android has in Java alone: its bars hidden.
+jni.workspace = true
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Wayland's, which `arboard` does not reach.

@@ -114,6 +114,10 @@ impl ApplicationHandler for App {
                 // A held cursor is let go of at once, and held again on
                 // the way back.
                 self.on_window_focus(focused);
+                #[cfg(target_os = "android")]
+                if focused {
+                    crate::start::fill_screen();
+                }
             }
             // Asked for as the app left the screen: nothing to draw on.
             WindowEvent::RedrawRequested if self.off_screen => {}

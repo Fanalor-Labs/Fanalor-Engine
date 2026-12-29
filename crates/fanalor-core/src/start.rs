@@ -29,7 +29,7 @@ mod native;
 mod web;
 
 #[cfg(target_os = "android")]
-pub(crate) use android::{app, folder_of, show_keyboard};
+pub(crate) use android::{app, fill_screen, folder_of, show_keyboard};
 #[cfg(target_os = "android")]
 #[doc(hidden)]
 pub use android::{run_app, AndroidApp};

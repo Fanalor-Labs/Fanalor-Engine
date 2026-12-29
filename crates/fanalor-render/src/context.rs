@@ -3,6 +3,8 @@
 use crate::frame_buffers::FrameBuffers;
 
 mod adapter;
+#[cfg(target_os = "android")]
+mod android;
 mod create;
 mod errors;
 mod formats;

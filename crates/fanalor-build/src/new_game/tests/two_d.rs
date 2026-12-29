@@ -18,12 +18,12 @@ fn the_2d_template_is_pinned_file_by_file() {
     // on purpose, or not at all.
     const PINNED: [(&str, u64); 9] = [
         ("Cargo.toml", 0x7121_ee1b_f852_06cb),
-        ("src/main.rs", 0x36b1_281e_0bc4_b881),
-        ("src/start.rs", 0x0),
+        ("src/main.rs", 0xf3ec_ef20_f8a1_7765),
+        ("src/start.rs", 0x3cc3_8733_d3f9_901c),
         ("tests/lobby.rs", 0xca14_77f3_93a0_ddd2),
         ("build.ron", 0x9048_8112_14a7_6fb2),
         ("README.md", 0x81ca_d60b_f91c_eb05),
-        ("src/lib.rs", 0x9fe6_2272_824c_f510),
+        ("src/lib.rs", 0x8808_7b9a_674c_b9f4),
         ("tests/plugin.rs", 0x4cc0_a6be_a431_82c1),
         ("assets/scenes/main.ron", 0x681d_4fb9_c39b_5688),
     ];

@@ -61,6 +61,8 @@ impl GpuContext {
         let descriptor = wgpu::InstanceDescriptor::new_without_display_handle_from_env();
         #[cfg(target_arch = "wasm32")]
         let instance = wgpu::util::new_instance_with_webgpu_detection(descriptor).await;
+        #[cfg(target_os = "android")]
+        let descriptor = super::android::one_backend(descriptor).await;
         #[cfg(not(target_arch = "wasm32"))]
         let instance = wgpu::Instance::new(descriptor);
 
@@ -94,13 +96,14 @@ impl GpuContext {
         let mut config = surface
             .get_default_config(&adapter, width.max(1), height.max(1))
             .ok_or(GpuInitError::Unsupported)?;
-        let format = srgb_format(&surface.get_capabilities(&adapter).formats, &mut config);
+        let downlevel = adapter.get_downlevel_capabilities().flags;
+        let formats = surface.get_capabilities(&adapter).formats;
+        let format = srgb_format(&formats, downlevel, &mut config);
         // Said rather than left to the default config, which takes the
         // first mode the adapter lists: vsync on, the one mode every
         // surface has, so `vsync()` is true from the first frame.
         config.present_mode = present_mode(true);
         surface.configure(&device, &config);
-        let downlevel = adapter.get_downlevel_capabilities().flags;
         let targets = TargetSupport::of(&adapter, device.features(), format);
 
         Ok(Self {

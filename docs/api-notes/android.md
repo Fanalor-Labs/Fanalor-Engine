@@ -17,5 +17,6 @@ Read in the vendored sources, for d173.
 | Keyboard | `set_ime_allowed` does nothing; `AndroidApp::show_soft_input(false)` / `hide_soft_input(false)` go through `InputMethodManager` |
 | Assets | `AssetManager::open` then `Asset::buffer`: for a file **stored** in the APK, a mapping of it; for a compressed one, all of it unpacked in memory. The bytes live as long as the `Asset` |
 | Folders | `internal_data_path()` is `/data/user/0/<package>/files`; no `HOME`, no `XDG_*`; `current_exe` is the system's `app_process` |
-| `wgpu` | `VK_SUBOPTIMAL_KHR` is taken as success, since a landscape app on a portrait panel gets it every frame |
+| `wgpu` surfaces | `Instance::create_surface` makes one on each backend; Vulkan's (`vkCreateAndroidSurfaceKHR`) connects the window, after which `eglCreateWindowSurface` fails with `BadAlloc`: one backend for an instance |
+| `wgpu` frames | `VK_SUBOPTIMAL_KHR` is taken as success, since a landscape app on a portrait panel gets it every frame |
 | `gilrs`, `arboard` | neither has an Android backend: `gilrs` answers "not implemented", `arboard` does not compile |

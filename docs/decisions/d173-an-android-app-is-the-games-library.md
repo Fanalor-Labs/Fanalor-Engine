@@ -17,7 +17,9 @@ it. The macro is nothing on every other target.
 which is in every Android, and `GameActivity`, a Java class from Google's
 repository. The first needs no Java, no Kotlin and no Gradle: an APK is a
 manifest, a library and a pack. What `GameActivity` adds is mostly text
-input, which is where this may be weighed again.
+input, which is where this may be weighed again. What Android has in Java
+alone is called through `jni`, already in the tree: the system's bars, hidden
+while the game has the player's attention.
 
 **The surface comes and goes; the device stays.** The system takes the
 window's surface each time the app leaves the screen. `suspended` lets go of
@@ -39,6 +41,26 @@ copying one of them, and a file is copied when it is read. Copying it all
 out to the app's folder at the first start, which many engines do, would
 hold it twice on the phone.
 
+**One graphics API, chosen first.** An Android window takes one producer at
+a time, and `wgpu` makes a surface on every backend its instance has, so a
+phone with a Vulkan loader and no Vulkan device could draw with neither
+(`EGL_BAD_ALLOC`; an emulated phone is one). The instance is made with
+Vulkan alone where it lists a device, else with OpenGL ES alone. OpenGL ES
+without an sRGB window draws too dark and says so, rather than nothing.
+
+**The APK.** `cargo xtask dist --android` puts the library, a generated
+manifest and the pack together with the SDK's own tools. Library and pack
+are stored, the library on 16 KB pages, because both are mapped from the
+APK; `aapt` adds them, as `aapt2` adds no libraries. The library is built as
+a `cdylib` alone, or the fat LTO of a shipped build is lost, and one with no
+`android_main!` is refused before it is packaged. The toolchain is looked
+for and named when missing, never installed, as `wasm-bindgen` is. The
+settings a phone needs (id, version, icon, orientation) are in an
+`android.ron` beside `build.ron`: a field more in the public `Manifest` would
+break a game that builds one (173b). Without a key of the game's own it is
+signed with Android's shared debug key, so an update installs over the last;
+a key's passwords reach `apksigner` by the name of their variable.
+
 **Folders.** Android sets no `HOME`. The app's own folder stands in for
 `XDG_DATA_HOME`, and its cache for `XDG_CACHE_HOME`, in the one function that
 reads the environment; `saves::dir::Platform` is a public enum a game may
@@ -47,11 +69,13 @@ match on, and a patch keeps it as it is (173b), so Android is its `Unix`.
 **An app that ends takes its process with it.** Android keeps the process
 and would call into the same library again, where winit makes one event loop
 in a process's life. The activity is finished when the game returns, and the
-process ends half a second later. Unity's `Application.Quit` ends its process
+process ends half a second later, after a panic too. Unity's `Application.Quit` ends its process
 too.
 
 **Not yet**
 
+- An `.aab` for the Play shop, any processor but arm64, a build with scenes
+  and no code.
 - What a game would save as it is put away: no tick hears of it. An app off
   the screen may be ended with no further word, so save as it goes.
 - The server counts a client away for long as gone, as it would one that

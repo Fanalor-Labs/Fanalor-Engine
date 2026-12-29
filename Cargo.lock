@@ -1177,6 +1177,7 @@ dependencies = [
  "fanalor-testkit",
  "gilrs",
  "image",
+ "jni",
  "js-sys",
  "libloading",
  "log",
