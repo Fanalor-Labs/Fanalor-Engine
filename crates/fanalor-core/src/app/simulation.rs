@@ -126,6 +126,7 @@ impl App {
                 let _fixed = fanalor_profile::scope("fixed tick");
                 self.run_fixed_update(step);
             }
+            self.end_fixed_step();
             // A layer the fixed tick just painted or moved is solid where it
             // is now, not where it was a step ago.
             fanalor_scene::tilemap::sync_colliders(&mut self.world);

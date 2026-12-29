@@ -221,6 +221,15 @@ impl App {
         }
     }
 
+    /// After each fixed tick: what the server said of the player waits for
+    /// the next only while the game predicts it in each.
+    pub(super) fn end_fixed_step(&mut self) {
+        let replication = self.net.replication.as_mut();
+        if let Some(client) = replication.and_then(Replication::client_mut) {
+            client.end_step(&mut self.world, &self.registry);
+        }
+    }
+
     pub(super) fn send_replication(&mut self, delta: f32) {
         let _replication = fanalor_profile::scope("replication");
         let now = self.net.now();

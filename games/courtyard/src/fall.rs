@@ -11,10 +11,9 @@
 //! sees the stun its replication brings, and falls its own way: a ragdoll
 //! is not replicated (Not yet).
 //!
-//! Switched in the game's late turn, after the steps: a predicting
-//! client's own player holds its server's older stun between a snapshot
-//! landing and the replay that follows it in the steps, and only after
-//! them is the stun the one this screen predicts. The engine spawns and
+//! Switched in the game's late turn, after the steps: only after them is
+//! a predicting client's own stun the one this screen shows this frame,
+//! the server's word replayed up to now. The engine spawns and
 //! releases parts after the next frame's tick, so the frame after the stun
 //! ends, the clips pose the player again.
 
