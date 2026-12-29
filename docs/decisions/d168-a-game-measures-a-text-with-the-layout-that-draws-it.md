@@ -90,6 +90,39 @@ every change is additive.
   model of both, 1388 of 3000). Past 4096 texts in one frame, any of the
   three starts over.
 
+**The other half: the screen in points** (0.6.4, a game's request). A
+measure answers in points, and a game hanging names from shares of the
+screen could not ask how many points that is: `tick.input.screen()` is
+pixels, and of the three factors between them a tick could read one.
+
+- **`tick.ui.screen()`** is the frame's `HudScreen::points()`, and
+  **`tick.ui.pixels_per_point()`** its `scale()`, for a cursor or a finger,
+  which the input gives in pixels. Not a second formula: `HudScreen` is
+  the one that the layout, the draw, the hit test and `measure_text` read,
+  worked out once as the frame starts, and the loop hands its two numbers
+  to `UiControls` there (`set_game_screen_at`). So a resize, a display of
+  another scale and a HUD size changed between two frames arrive together,
+  and a `set_scale` in a tick is seen in the next frame, by the tick as on
+  the screen.
+- **On `tick.ui`, unlike the measure**: it needs none of the stores that
+  kept the measure off `UiControls`, and `tick.ui.scale()`, one of its
+  factors, is there. `UiControls` is another crate's, so its setter
+  (`set_screen`) is public, documented as the loop's, as `update` and
+  `idle` are.
+- **The editor's game view** is the screen while the game plays, as for
+  the HUD drawn on it. With none — a server, a `Headless` given no screen,
+  a size of zero or no number — it is zero points of one pixel each, never
+  an infinity: the area check is the caller's, the division is safe.
+- Unity's `Canvas.scaleFactor` with `Screen.width`, Godot's
+  `get_viewport_rect().size` (already in stretched units) and Bevy's
+  `Window::width()` (logical, before `UiScale`) are this; Godot's shape,
+  the size in the unit one lays out in, needs no arithmetic of the game.
+- **No `tick.ui.rect(entity)`**: with the screen known a game asks the
+  engine's own layout, public since the HUD has one —
+  `UiLayout::from_world(tick.world, tick.ui.screen()).rect(entity)`, which
+  sees the tick's own changes, as a rect kept from the frame's start would
+  not. A whole layout a call: once a tick, not once an element.
+
 **What the engines do.** Unity's `TMP_Text.GetPreferredValues(text, width,
 height)` runs TextMesh Pro's own layout and answers a `Vector2` in the
 rect's units; `textInfo.lineCount` is apart. Godot's
@@ -114,10 +147,11 @@ its `Text` with that content and `rich: false`.
 
 **Patch-safe.** Added: `Tick::measure_text`, `TextSize`,
 `text::TextMeasure`, `text::icons::IconShapes`, `fanalor_assets::image_size`
-and `fanalor_render::texture::image_size`. `Tick` gained a private field
-and already had some, so it could not be built outside the crate; it stays
-covariant, and was never `Send` nor `Sync`. No signature, format or
-dependency changed.
+and `fanalor_render::texture::image_size`; in 0.6.4
+`UiControls::screen`, `pixels_per_point` and `set_screen`. `Tick` gained a
+private field and already had some, so it could not be built outside the
+crate; it stays covariant, and was never `Send` nor `Sync`. `UiControls`
+gained one too, the same way. No signature, format or dependency changed.
 
 Rejected:
 
@@ -180,3 +214,11 @@ Rejected:
   hooks; and a language switched and measured in each of the three, to one
   with its own font and back, drawn that frame as measured: its string,
   no glyph missing.
+- `tests/ui_screen.rs` (core): a button a tick places by `screen()` in the
+  bottom-right corner, clicked in pixels just inside its far and near
+  corners and not just past them, on four screens at three HUD sizes; two
+  names a share of the screen apart touching or not by the points alone;
+  the engine's layout at that size; no screen, no area and no number.
+  `app/ui_input/scale_tests.rs`: a resize, a display and a HUD size changed
+  between two frames; `app/game_input/tests/hud.rs`: the editor's game view
+  and not its window.
