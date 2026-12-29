@@ -50,7 +50,7 @@ fn press(field: &mut UiTextField, board: &mut Board, key: ClipboardKey) -> Edite
     field.take_with_clipboard(
         &TextInput::default(),
         &mut ClipboardInput::new(&keys, board),
-        false,
+        Privacy::Open,
         &|_| None,
     )
 }
@@ -188,7 +188,7 @@ fn a_frame_s_keys_apply_in_the_order_they_were_pressed() {
     let mut field = UiTextField::default();
     let mut board = Board::default();
     let mut clipboard = ClipboardInput::new(&keys, &mut board);
-    field.take_with_clipboard(&input, &mut clipboard, false, &|_| None);
+    field.take_with_clipboard(&input, &mut clipboard, Privacy::Open, &|_| None);
     assert_eq!(board.text.as_deref(), Some("ab"));
     assert_eq!(field.text, "!cabd");
 }
@@ -205,7 +205,7 @@ fn a_frame_s_pastes_read_the_clipboard_once() {
     for mut board in [Board::holding("ab"), Board::default()] {
         let mut field = UiTextField::default();
         let mut clipboard = ClipboardInput::new(&keys, &mut board);
-        field.take_with_clipboard(&input, &mut clipboard, false, &|_| None);
+        field.take_with_clipboard(&input, &mut clipboard, Privacy::Open, &|_| None);
         assert_eq!(board.reads, 1, "held or empty");
         assert_eq!(field.text, board.text.unwrap_or_default().repeat(3));
     }
@@ -219,7 +219,7 @@ fn a_frame_s_pastes_read_the_clipboard_once() {
     let mut field = UiTextField::with_text("x");
     let mut board = Board::holding("y");
     let mut clipboard = ClipboardInput::new(&keys, &mut board);
-    field.take_with_clipboard(&input, &mut clipboard, false, &|_| None);
+    field.take_with_clipboard(&input, &mut clipboard, Privacy::Open, &|_| None);
     assert_eq!((field.text.as_str(), board.reads), ("xyxy", 1));
 }
 
@@ -246,7 +246,12 @@ fn keys_pressed_against_another_frame_s_typing_do_not_panic() {
     let mut field = UiTextField::default();
     let mut board = Board::holding("p");
     let mut clipboard = ClipboardInput::new(&keys, &mut board);
-    field.take_with_clipboard(&TextInput::default(), &mut clipboard, false, &|_| None);
+    field.take_with_clipboard(
+        &TextInput::default(),
+        &mut clipboard,
+        Privacy::Open,
+        &|_| None,
+    );
     assert_eq!(field.text, "p");
 }
 

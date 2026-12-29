@@ -6,8 +6,9 @@
 /// the system's clipboard history and its cloud where there is a way to ask
 /// for that.
 ///
-/// It is about the copy alone. The field still shows its text, which no
-/// mark hides yet; and any program can read a copied secret until something
+/// It is about the copy alone. The field still shows its text —
+/// [`UiHiddenText`](super::UiHiddenText) hides it, and then nothing is
+/// copied at all — and any program can read a copied secret until something
 /// else is copied.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct UiSecretCopy;
