@@ -19,6 +19,7 @@ mod asked;
 mod built;
 mod nearby;
 pub mod owner;
+mod said;
 mod tree;
 mod unstepped;
 
@@ -40,7 +41,10 @@ use crate::shape::{self, ShapeError};
 use crate::usable;
 
 use asked::Asked;
+#[cfg(test)]
+pub(crate) use built::tests::at_exact_scales;
 use built::Built;
+use said::Said;
 
 /// One collider as a step sees it.
 #[derive(Clone)]
@@ -87,9 +91,8 @@ pub struct ShapeCache {
     built: FastMap<Entity, Built>,
     /// The meshes as they were last read ([`ShapeCache::read`]).
     meshes: Option<MeshSnapshot>,
-    /// Entities whose collider was refused, so each is said once until
-    /// it changes.
-    warned: FastSet<Entity>,
+    /// What was said of the colliders left out.
+    said: Said,
     /// Model meshes found not loaded, said once per mesh rather than per
     /// collider: a level is hundreds of colliders over a few meshes.
     unloaded: FastSet<AssetPath>,
@@ -102,7 +105,7 @@ impl std::fmt::Debug for ShapeCache {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("ShapeCache")
             .field("built", &self.built.len())
-            .field("warned", &self.warned.len())
+            .field("said", &self.said.len())
             .finish()
     }
 }
@@ -111,7 +114,7 @@ impl ShapeCache {
     /// Forgets every shape: a new scene builds its own.
     pub fn clear(&mut self) {
         self.built.clear();
-        self.warned.clear();
+        self.said = Said::default();
         self.unloaded.clear();
         self.meshes = None;
         self.asked = Mutex::default();
@@ -138,13 +141,15 @@ impl ShapeCache {
             }
             self.meshes = Some(meshes.clone());
         }
-        for (entity, why) in asked.unstepped.take_refused() {
+        for entity in asked.unstepped.take_changed() {
+            self.said.forget(entity);
+        }
+        for (entity, collider, why) in asked.unstepped.take_refused() {
             // Asked for before the frame had loaded it.
             let come = matches!(&why, ShapeError::NotLoaded(path)
                 if meshes.revision_of(&MeshPath::File(path.clone())).is_some());
             if !come {
-                self.warned.remove(&entity);
-                self.refused(entity, &why);
+                self.refused(entity, &collider, &why);
             }
         }
     }
@@ -241,8 +246,11 @@ impl ShapeCache {
         });
         let Asked { nearby, unstepped } = &mut *asked;
         nearby.refresh(world, &mut |entity, collider| {
-            let transform = collider.and_then(|_| usable::composed_pose(world, entity).ok());
-            let (Some(collider), Some(transform)) = (collider, transform) else {
+            let Some(collider) = collider else {
+                unstepped.forget(entity);
+                return None;
+            };
+            let Ok(transform) = usable::composed_pose(world, entity) else {
                 unstepped.take(entity);
                 return None;
             };
@@ -285,18 +293,18 @@ impl ShapeCache {
             let (transform, frame) = match poses(world, entity, owner) {
                 Ok(poses) => poses,
                 Err(why) => {
-                    self.warn(entity, &why);
+                    self.said.say(entity, collider, &why);
                     continue;
                 }
             };
             if let Some(problem) = collider.problem(body) {
-                self.warn(entity, problem);
+                self.said.say(entity, collider, problem);
                 continue;
             }
             let shape = match self.shape_of(entity, collider, transform.scale, meshes) {
                 Ok(shape) => shape,
                 Err(error) => {
-                    self.refused(entity, &error);
+                    self.refused(entity, collider, &error);
                     continue;
                 }
             };
@@ -330,7 +338,7 @@ impl ShapeCache {
         // A despawned collider, or one whose component was removed, takes
         // its geometry with it.
         self.built.retain(|entity, _| seen.contains(entity));
-        self.warned.retain(|entity| seen.contains(entity));
+        self.said.keep(|entity| seen.contains(&entity));
         placed
     }
 
@@ -352,12 +360,11 @@ impl ShapeCache {
             asked.nearby.rebuilt(entity);
             let built = match asked.unstepped.take(entity) {
                 Some(built) if built.is_of(collider, scale) => built,
-                _ => {
-                    // A changed collider gets a fresh chance to be said wrong.
-                    self.warned.remove(&entity);
-                    Built::new(collider, scale, meshes)
-                }
+                _ => Built::new(collider, scale, meshes),
             };
+            if built.shape.is_ok() {
+                self.said.solid(entity, collider);
+            }
             self.built.insert(entity, built);
         }
         self.built
@@ -369,21 +376,14 @@ impl ShapeCache {
 
     /// Says once why `entity`'s shape could not be built — once per mesh
     /// for a model that is not loaded.
-    fn refused(&mut self, entity: Entity, error: &ShapeError) {
+    fn refused(&mut self, entity: Entity, collider: &Collider3D, error: &ShapeError) {
         if let ShapeError::NotLoaded(path) = error {
             if self.unloaded.insert(path.clone()) {
                 log::warn!("a Collider3D does not collide yet: {error}");
             }
             return;
         }
-        self.warn(entity, &error.to_string());
-    }
-
-    /// Says once why `entity`'s collider is left out.
-    fn warn(&mut self, entity: Entity, why: &str) {
-        if self.warned.insert(entity) {
-            log::warn!("{entity:?}'s Collider3D does not collide: {why}");
-        }
+        self.said.say(entity, collider, &error.to_string());
     }
 }
 

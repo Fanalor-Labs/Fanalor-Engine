@@ -4,12 +4,14 @@
 
 mod common;
 
+use std::sync::Arc;
+
 use common::{Scene, DT};
 use fanalor_assets::{AssetPath, BuiltinMesh, MeshPath, Meshes};
 use fanalor_ecs::Entity;
 use fanalor_physics3d::query3d::{overlap, ray, shape_cast, QueryFilter};
 use fanalor_physics3d::{move_and_slide, refresh_contact};
-use fanalor_render::glam::Vec3;
+use fanalor_render::glam::{Quat, Vec3};
 use fanalor_scene::{hierarchy, CharacterBody3D, Collider3D, ColliderShape3D, Transform3D};
 
 const MODEL: &str = "models/rock.glb#mesh0";
@@ -187,4 +189,52 @@ fn a_character_of_a_mesh_s_hull_moves_before_any_step() {
         assert!(slide.is_some(), "from the first move");
     }
     assert!((scene.position(walker).y - 0.5).abs() < 0.05);
+}
+
+#[test]
+fn a_mesh_carried_by_what_turns_is_built_once() {
+    // Its scale is taken out of a matrix, and comes back a few bits off
+    // each time what is above it turns: the same size all the while.
+    for stepped in [false, true] {
+        let mut scene = Scene::new();
+        scene.read();
+        let mut mount = Transform3D::from_translation(Vec3::Y);
+        mount.scale = Vec3::new(-1.3, 1.3, 1.3);
+        let table = scene.spawn(mount);
+        let mut on_it = Transform3D::from_translation(Vec3::new(0.4, 0.1, 0.0));
+        on_it.scale = Vec3::new(1.7, 0.6, 2.3);
+        let plate = scene.spawn(on_it);
+        scene.world.insert(plate, cube());
+        hierarchy::set_parent(&mut scene.world, plate, table).expect("a plain link");
+        let axis = Vec3::new(0.3, 1.0, 0.2).normalize();
+        // Held, so that no two have one address.
+        let mut built = Vec::new();
+        let mut scales = Vec::new();
+        for tick in 0..120 {
+            mount.rotation = Quat::from_axis_angle(axis, tick as f32 * 0.021);
+            *scene.world.get_mut::<Transform3D>(table).expect("one") = mount;
+            if stepped {
+                scene.step();
+            }
+            assert!(scene.height(0.0).is_some(), "found at tick {tick}");
+            let scale = hierarchy::world_transform_3d(&scene.world, plate).scale;
+            let shapes = scene.physics.shapes();
+            let shape = shapes.lookup(plate, &cube(), scale).expect("built");
+            if !built.iter().any(|kept| Arc::ptr_eq(kept, &shape.0)) {
+                built.push(shape.0);
+            }
+            if !scales.contains(&scale) {
+                scales.push(scale);
+            }
+        }
+        assert!(scales.len() > 10, "the scale wavers: {}", scales.len());
+        assert_eq!(built.len(), 1, "stepped: {stepped}");
+        // And one that did change is built again.
+        mount.scale *= 1.01;
+        *scene.world.get_mut::<Transform3D>(table).expect("one") = mount;
+        scene.height(0.0);
+        let scale = hierarchy::world_transform_3d(&scene.world, plate).scale;
+        let shape = scene.physics.shapes().lookup(plate, &cube(), scale);
+        assert!(!Arc::ptr_eq(&built[0], &shape.expect("built").0));
+    }
 }

@@ -29,7 +29,10 @@ use super::built::Built;
 pub(super) struct Unstepped {
     built: FastMap<Entity, Built>,
     /// What could not be built, not said yet.
-    refused: Vec<(Entity, ShapeError)>,
+    refused: Vec<(Entity, Collider3D, ShapeError)>,
+    /// Entities whose collider went or became another: what was said of
+    /// the one they had is said again should it come back.
+    changed: Vec<Entity>,
 }
 
 impl Unstepped {
@@ -44,9 +47,12 @@ impl Unstepped {
     ) -> Option<SharedShape> {
         let kept = self.built.get(&entity);
         if !kept.is_some_and(|built| built.is_of(collider, scale)) {
+            if kept.is_some_and(|built| !built.is_for(collider)) {
+                self.changed.push(entity);
+            }
             let built = Built::new(collider, scale, meshes);
             if let Err(why) = &built.shape {
-                self.refused.push((entity, why.clone()));
+                self.refused.push((entity, collider.clone(), why.clone()));
             }
             self.built.insert(entity, built);
         }
@@ -65,6 +71,13 @@ impl Unstepped {
         shape.as_ref().ok().cloned()
     }
 
+    /// Notes that `entity` is a collider no more.
+    pub(super) fn forget(&mut self, entity: Entity) {
+        if self.take(entity).is_some() {
+            self.changed.push(entity);
+        }
+    }
+
     /// Lets go of what is kept for `entity`, answering it: for a step to
     /// keep, or because `entity` is a mesh collider no more.
     pub(super) fn take(&mut self, entity: Entity) -> Option<Built> {
@@ -77,7 +90,13 @@ impl Unstepped {
     }
 
     /// What could not be built since this was last asked, and why.
-    pub(super) fn take_refused(&mut self) -> Vec<(Entity, ShapeError)> {
+    pub(super) fn take_refused(&mut self) -> Vec<(Entity, Collider3D, ShapeError)> {
         std::mem::take(&mut self.refused)
+    }
+
+    /// The entities whose collider went, or became another, since this was
+    /// last asked.
+    pub(super) fn take_changed(&mut self) -> Vec<Entity> {
+        std::mem::take(&mut self.changed)
     }
 }

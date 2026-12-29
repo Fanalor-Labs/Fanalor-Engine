@@ -1,7 +1,7 @@
 //! A mesh floor in a world with no 3D body, where no 3D step ever runs:
 //! as solid as in one that has them (decision d172).
 
-use fanalor_assets::{AssetPath, ModelColliders};
+use fanalor_assets::{AssetPath, BuiltinMesh, MeshPath, ModelColliders};
 use fanalor_core::physics3d::move_and_slide;
 use fanalor_core::{query3d, App, Headless, QueryFilter, Tick};
 use fanalor_ecs::{Entity, World};
@@ -251,4 +251,53 @@ fn a_mesh_that_cannot_be_built_is_said_once() {
     let said = refusals(&mut session);
     assert_eq!(said.len(), 1, "{said:?}");
     assert!(said[0].contains("lost_once"), "{said:?}");
+}
+
+/// Whose scale changes every tick.
+struct Pulse;
+
+#[test]
+fn a_mesh_that_cannot_be_built_is_said_once_however_its_scale_changes() {
+    fanalor_core::logging::init(false);
+    for body in [false, true] {
+        let root = scratch_root();
+        let flat = |convex| {
+            Collider3D::new(ColliderShape3D::Mesh {
+                mesh: MeshPath::Builtin(BuiltinMesh::Plane),
+                convex,
+            })
+        };
+        let (mut app, _) = app(root.path(), move |tick, nth| {
+            let (entity, _) = tick.world.query::<Pulse>().next().expect("one");
+            let scale = 1.0 + (nth % 7) as f32;
+            tick.world
+                .get_mut::<Transform3D>(entity)
+                .expect("one")
+                .scale = Vec3::splat(scale);
+            // Mended, and broken again: news.
+            if nth == 40 || nth == 60 {
+                tick.world.insert(entity, flat(nth == 60));
+            }
+        });
+        let entity = app.world.spawn();
+        app.world.insert(entity, Pulse);
+        app.world.insert(entity, Transform3D::default());
+        // A plane has no hull.
+        app.world.insert(entity, flat(true));
+        if body {
+            let ball = app.world.spawn();
+            app.world
+                .insert(ball, Transform3D::from_translation(Vec3::Y * 30.0));
+            app.world.insert(ball, Collider3D::sphere(0.5));
+            app.world.insert(ball, RigidBody3D::new_dynamic(1.0));
+        }
+        let mut session = Headless::new(app);
+        session.take_logs();
+        session.step(30, FRAME);
+        let said = refusals(&mut session);
+        assert_eq!(said.len(), 1, "with a body: {body}: {said:?}");
+        session.step(60, FRAME);
+        let said = refusals(&mut session);
+        assert_eq!(said.len(), 1, "with a body: {body}: {said:?}");
+    }
 }
