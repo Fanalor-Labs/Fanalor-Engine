@@ -109,6 +109,7 @@ impl Headless {
             self.app.advance(delta);
             self.app.carry_out_window_requests(&mut self.window);
             self.app.input.end_frame();
+            self.app.closing.go_on();
             self.frames += 1;
         }
     }
@@ -198,6 +199,21 @@ impl Headless {
     /// goodbye.
     pub fn quit_requested(&self) -> bool {
         self.app.quit.is_asked()
+    }
+
+    /// Asks for the close a window's cross does: the next frame stepped is
+    /// the game's last, its ticks reading
+    /// [`close_requested`](crate::Tick::close_requested) — while paused
+    /// too, in a turn of no time. The session itself does not end: its
+    /// frames go on while the caller steps them, that one alone told, and
+    /// dropping it is the window's close.
+    ///
+    /// Answers whether the game will be told: not one that has had no turn
+    /// yet, as a window closed before its first frame tells none, nor one
+    /// under a UI.
+    pub fn request_close(&mut self) -> bool {
+        let closing = &mut self.app.closing;
+        self.app.ui.is_none() && (closing.begin() || closing.is_last_frame())
     }
 
     /// How many times a UI panel's texture was drawn so far: a panel is

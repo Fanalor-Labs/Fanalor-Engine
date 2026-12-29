@@ -50,6 +50,11 @@ impl ApplicationHandler for App {
     }
 
     fn window_event(&mut self, event_loop: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        // Told to end already: what the loop still hands over before it does
+        // — a second close, a redraw — finds the game's last frame behind it.
+        if self.closing.is_over() {
+            return;
+        }
         // What the page's player pasted, before what was typed after it.
         #[cfg(target_arch = "wasm32")]
         for text in self.clipboard.take_pasted() {
@@ -80,6 +85,8 @@ impl ApplicationHandler for App {
                 let ui_answers = self.ui.is_some() && !self.notice_loss();
                 if self.window_requests.on_close_requested(ui_answers) {
                     log::info!("close requested, shutting down");
+                    // Now, not at a redraw: a minimised window has none.
+                    self.last_frame();
                     event_loop.exit();
                 }
             }
@@ -128,6 +135,7 @@ impl ApplicationHandler for App {
                 // game's quit (`app/quit.rs`), after the frame it asked in.
                 if let Some(why) = self.exit_after_frame() {
                     log::info!("closing, {why}");
+                    self.closing.end();
                     event_loop.exit();
                     return;
                 }
@@ -136,6 +144,13 @@ impl ApplicationHandler for App {
             }
             _ => {}
         }
+    }
+
+    fn exiting(&mut self, _event_loop: &ActiveEventLoop) {
+        // Ended with no close asked first: the page left (winit's
+        // `pagehide`), or macOS's Quit, which goes past the window. After
+        // any other end the last frame is behind.
+        self.loop_ended();
     }
 
     fn device_event(&mut self, _event_loop: &ActiveEventLoop, _id: DeviceId, event: DeviceEvent) {

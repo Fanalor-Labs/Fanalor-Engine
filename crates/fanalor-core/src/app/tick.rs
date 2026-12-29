@@ -156,6 +156,8 @@ pub struct Tick<'a> {
     pub(super) measuring: super::measure_text::Measuring<'a>,
     /// Reached through [`Tick::quit`]: asked, never taken back.
     pub(super) quit: &'a mut super::quit::QuitRequest,
+    /// Read through [`Tick::close_requested`].
+    pub(super) last_frame: bool,
     /// The actions as the game ships them, which a save keeps the
     /// difference from.
     pub(super) default_actions: &'a ActionMap,
@@ -178,11 +180,15 @@ impl App {
     /// the scene editing itself. Unity draws the line in the same place —
     /// scripts run in play mode, and `[ExecuteInEditMode]` is the opt-in
     /// exception rather than the rule.
+    ///
+    /// But for the last frame of a game that was running: paused when its
+    /// window closes, it is told all the same, in a turn of no time.
     pub(super) fn run_update(&mut self, delta: f32) {
-        if !self.simulation.is_running() {
-            return;
+        if self.simulation.is_running() {
+            self.take_turn(Turn::Frame, delta);
+        } else if self.closing.is_last_frame() {
+            self.take_turn(Turn::Frame, 0.0);
         }
-        self.take_turn(Turn::Frame, delta);
     }
 
     /// Runs the fixed tick, if there is one. Called before each step.
@@ -218,6 +224,7 @@ impl App {
         };
         let mut game = self.game.take();
         if hook.is_some() || game.is_some() {
+            self.closing.note_tick();
             let stores = self.take_text_stores();
             type Handed<'h> = (
                 &'h [CollisionEvent2D],
@@ -278,6 +285,7 @@ impl App {
                     scale: self.hud.scale(),
                 },
                 quit: &mut self.quit,
+                last_frame: self.closing.is_last_frame(),
                 delta,
                 gravity: self.gravity,
                 gravity_3d: self.gravity_3d,
