@@ -11,30 +11,55 @@ use super::{PrefabInstance, Prefabs};
 use crate::format::{ComponentRegistry, SceneError};
 use crate::hierarchy;
 
-/// Every instance root in `world` not under another instance, with its
-/// link's source.
-fn instance_roots(world: &World) -> Vec<(Entity, AssetPath)> {
+/// Every instance root in `world` not under another instance.
+fn instance_roots(world: &World) -> Vec<Entity> {
     world
         .query::<PrefabInstance>()
-        .filter(|(entity, _)| {
-            hierarchy::ancestors(world, *entity)
-                .iter()
-                .all(|&above| world.get::<PrefabInstance>(above).is_none())
-        })
-        .map(|(entity, link)| (entity, link.source.clone()))
+        .map(|(entity, _)| entity)
+        .filter(|&entity| is_outermost(world, entity))
         .collect()
 }
 
-/// Syncs every instance in `world` — after a scene loads, so an edit made to
-/// a prefab while the scene was closed reaches it. A prefab that will not
-/// read leaves its instances as they are; an instance that will not sync is
-/// logged and the rest go on.
+/// Whether nothing above `entity`, an instance root, is another.
+fn is_outermost(world: &World, entity: Entity) -> bool {
+    hierarchy::ancestors(world, entity)
+        .iter()
+        .all(|&above| world.get::<PrefabInstance>(above).is_none())
+}
+
+/// Syncs every instance in `world` — after a whole world is read, so an
+/// edit made to a prefab while its scene was closed reaches it. A prefab
+/// that will not read leaves its instances as they are; an instance that
+/// will not sync is logged and the rest go on.
+///
+/// A sync puts back whatever differs from the file and is not recorded as
+/// an override, and what a game changes while it plays is not recorded:
+/// for a scene read into a world being played, [`sync_among`].
 pub fn sync_all(
     world: &mut World,
     registry: &ComponentRegistry,
     prefabs: &mut Prefabs,
 ) -> SyncReport {
-    sync_matching(world, registry, prefabs, |_| true)
+    let roots = instance_roots(world);
+    sync_roots(world, registry, prefabs, &roots, |_| true)
+}
+
+/// Syncs the instances among `entities` — what a scene just brought — as
+/// [`sync_all`] does a world's, and the ones added to them; every other is
+/// left as it is.
+pub fn sync_among(
+    world: &mut World,
+    registry: &ComponentRegistry,
+    prefabs: &mut Prefabs,
+    entities: &[Entity],
+) -> SyncReport {
+    let roots: Vec<Entity> = entities
+        .iter()
+        .copied()
+        .filter(|&entity| world.get::<PrefabInstance>(entity).is_some())
+        .filter(|&entity| is_outermost(world, entity))
+        .collect();
+    sync_roots(world, registry, prefabs, &roots, |_| true)
 }
 
 /// Syncs the instances of `source` — after it is hot reloaded.
@@ -44,7 +69,8 @@ pub fn sync_source(
     prefabs: &mut Prefabs,
     source: &AssetPath,
 ) -> SyncReport {
-    sync_matching(world, registry, prefabs, |path| path == source)
+    let roots = instance_roots(world);
+    sync_roots(world, registry, prefabs, &roots, |path| path == source)
 }
 
 /// Syncs the instances of every prefab in `sources` — what
@@ -59,7 +85,10 @@ pub fn sync_sources(
     if sources.is_empty() {
         return SyncReport::default();
     }
-    sync_matching(world, registry, prefabs, |path| sources.contains(path))
+    let roots = instance_roots(world);
+    sync_roots(world, registry, prefabs, &roots, |path| {
+        sources.contains(path)
+    })
 }
 
 /// Syncs the instance at `root` with its file, then every instance added
@@ -85,25 +114,30 @@ pub fn sync_in(
     Ok(total)
 }
 
-fn sync_matching(
+/// Syncs the outermost instances `roots` and the ones added to them, each
+/// when `matches` its file.
+fn sync_roots(
     world: &mut World,
     registry: &ComponentRegistry,
     prefabs: &mut Prefabs,
+    roots: &[Entity],
     matches: impl Fn(&AssetPath) -> bool,
 ) -> SyncReport {
     let mut total = SyncReport::default();
-    let roots = instance_roots(world);
+    if roots.is_empty() {
+        return total;
+    }
     // An outermost root is an instance in its own right, whatever a file
     // from before stage 126 says: remembered, so it stays one when moved
     // under another instance.
-    for (root, _) in &roots {
-        if let Some(link) = world.get_mut::<PrefabInstance>(*root) {
+    for &root in roots {
+        if let Some(link) = world.get_mut::<PrefabInstance>(root) {
             link.own = true;
         }
     }
     // Gathered once: the syncs below change only their own instances.
     let children = Children::of(world);
-    for (root, _) in roots {
+    for &root in roots {
         if !world.is_alive(root) {
             continue;
         }

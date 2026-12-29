@@ -20,10 +20,11 @@ know, and a record the instance deleted. Values are compared **as their types
 write them** — `ComponentRegistry::normalize` reads a value as its type and
 writes it back — because a file is pretty-printed and a world's record is not.
 
-**When.** Once when the world first meets the prefab store (a game's start,
-`App::resumed`), after every scene change or additive load, on Scene ▸ Open,
-and for one prefab's instances when it hot reloads. A prefab that will not
-read leaves its instances as they are rather than despawning every part.
+**When.** Every instance once, when the world first meets the prefab store
+(a game's start, `App::resumed`; `Headless::new`) and on Scene ▸ Open; the
+instances a scene brought, after the change or additive load that read it
+(0.6.4, below); and one prefab's, when it hot reloads. A prefab that will
+not read leaves its instances as they are rather than despawning every part.
 
 **Overrides are recorded when made, as differences.** The editor calls
 `prefab::refresh_overrides` on the selection each frame, just before the
@@ -79,7 +80,55 @@ Pinned by:
   the root's place kept; a linked selection already in step.
 - `delete::tests`: a deleted part noted in the same entry.
 - `app::scenes::tests`: a scene saved with an older copy of a prefab arriving
-  in step.
+  in step; and in `instances`, what a game changed on a persistent instance
+  and on one added to it outliving `load_scene`, a change over frames and
+  `stop_streaming` while the new level's own arrive in step; the current
+  scene's instances left as played by a scene loaded beside it, its unload
+  and a streamed region; a prefab saved while playing reaching a changed
+  persistent instance.
+- `prefab::tests::own`: `sync_among` syncing the instances it is given and
+  the ones added to them, and no other.
+
+**0.6.4 — a scene read while playing syncs what it brought, and nothing
+else.** The sync after a scene change went over every instance in the world.
+An override is recorded by the editor, never by a tick, so whatever a game
+had changed on an instance that stayed — a `Persistent` HUD's texts and
+hidden panels, a creature of the current level when another scene loaded
+beside it — read as a difference from the file and was put back, silently.
+Any scene request did it, an unload or the start of a change over frames
+included, though those read nothing.
+
+- `App::after_scene_change` is given the entities the scenes read brought,
+  and `prefab::sync_among(world, registry, prefabs, entities)` syncs the
+  outermost instances among them and the ones added to those. What the sync
+  is for is all there: a scene saved against an older copy of its prefab, an
+  instance saved as its root alone, a nested or added one. An instance that
+  was there already had its sync when it arrived, and its file has not
+  changed since without a reload saying so.
+- It runs once the old scene is swept, as before: the old scene may hold the
+  ids a sync gives the parts a prefab gained.
+- A change over frames and a streamed region already synced only their own,
+  instance by instance (`loading/build/sync.rs`); now every way in is the
+  same.
+- **A prefab saved while the game plays still reaches every instance of it**,
+  a persistent one the game changed included, and puts it back to the file
+  but for its recorded overrides. That is the author asking to see the file,
+  it touches that prefab's instances alone, and there is nothing to tell a
+  game's change from the file's old value by. Kept as it was.
+
+Unity's `DontDestroyOnLoad` object, a node Godot keeps outside the current
+scene and a Bevy entity outside the scene's root are none of them looked at
+when another scene loads: an instance is made once, from the asset as
+imported, and is the game's from then on. Unreal the same, for what seamless
+travel carries. Here a scene file holds a copy of the prefab that may be
+old, so its instances are brought in step once, on arrival, and are the
+game's after that.
+
+Rejected: **recording a tick's changes as overrides.** It would compare every
+instance with its file after every tick, or before every scene change, where
+a component a file edit touched and one the game touched look the same.
+**Leaving out the `Persistent` ones only**: a scene loaded beside another
+reset the one that stayed.
 
 **Stage 126 — variants, and nested prefabs that follow their file.** Before
 this a prefab holding an instance of another held it baked: its records in

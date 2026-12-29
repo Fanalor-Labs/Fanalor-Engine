@@ -47,7 +47,7 @@ use crate::format::{SceneError, SceneFile};
 pub use apply::{apply, link};
 pub use cycle::reaches;
 pub use fragment::fragment;
-pub use instances::{sync_all, sync_in, sync_source, sync_sources};
+pub use instances::{sync_all, sync_among, sync_in, sync_source, sync_sources};
 pub use link::{PrefabInstance, PrefabPart};
 pub use membership::instance_root;
 pub use overrides::{note_removed, refresh_overrides, revert, revert_instance};

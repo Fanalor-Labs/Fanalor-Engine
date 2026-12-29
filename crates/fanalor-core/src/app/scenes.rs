@@ -96,24 +96,25 @@ impl App {
         if opening.is_empty() {
             return;
         }
+        let mut arrived = Vec::new();
         for path in opening {
-            self.replace_scene(&path);
+            arrived.extend(self.replace_scene(&path));
         }
-        // Brought in step as a tick's change is: an instance saved as its
-        // root alone arrives whole, with what its prefab gained since (#253).
-        self.after_scene_change();
+        self.after_scene_change(&arrived);
     }
 
     /// Carries out every scene request the frame's ticks made, in order.
     pub(super) fn apply_scene_requests(&mut self) {
         let requests = std::mem::take(&mut self.scenes.requests);
         let changed = !requests.is_empty();
+        let mut arrived = Vec::new();
         for request in requests {
             match request {
-                Request::Replace(path) => self.replace_scene(&path),
+                Request::Replace(path) => arrived.extend(self.replace_scene(&path)),
                 Request::Add(path, load) => {
                     if let Some((entities, _)) = self.spawn_scene(&path, false) {
                         log::info!("added {} ({} entities)", path.as_str(), entities.len());
+                        arrived.extend_from_slice(&entities);
                         self.scenes.loaded.insert(load, entities);
                     }
                 }
@@ -132,18 +133,22 @@ impl App {
             }
         }
         if changed {
-            self.after_scene_change();
+            self.after_scene_change(&arrived);
         }
         // What the new scenes brought is drawn and heard this very frame.
         self.resolve_spawned();
     }
 
     /// What follows any change of what the world's scenes are, however it
-    /// was asked for: a scene saved with an older copy of a prefab — or
-    /// with an instance's root alone — arrives in step with it, and models
-    /// no instance names any more, here or in a side world, are let go.
-    fn after_scene_change(&mut self) {
-        self.sync_all_instances();
+    /// was asked for: `arrived`, what the scenes read brought, comes in
+    /// step with its prefabs — saved with an older copy of one, or with an
+    /// instance's root alone (#253) — and models no instance names any
+    /// more, here or in a side world, are let go.
+    ///
+    /// Once the old scene is swept, which may hold the ids a sync gives
+    /// the parts a prefab gained.
+    fn after_scene_change(&mut self, arrived: &[Entity]) {
+        self.sync_arrived_instances(arrived);
         self.forget_unused_models();
     }
 
@@ -160,10 +165,12 @@ impl App {
     /// replication client leaves the level's replicated records out too and
     /// sets them aside for the server's copies, as a change over frames
     /// does: the server says which of them still exist.
-    fn replace_scene(&mut self, path: &AssetPath) {
+    ///
+    /// Answers what the new scene brought: nothing, when it would not load.
+    fn replace_scene(&mut self, path: &AssetPath) -> Vec<Entity> {
         let authored = self.net.replicates();
         let Some((arrived, set_aside)) = self.spawn_scene(path, authored) else {
-            return;
+            return Vec::new();
         };
         // On a client, what the old level set aside goes with it.
         self.forget_unsent_level();
@@ -176,6 +183,7 @@ impl App {
         // the scene just swept.
         self.scenes.loading.swept();
         log::info!("changed to {} ({} entities)", path.as_str(), arrived.len());
+        arrived
     }
 
     /// Despawns every root but those in `keep` and the [`Persistent`] ones,
