@@ -26,14 +26,19 @@ store, and a patch keeps them (173b).
   compared.
 - **`PhysicsWorld3D::read_meshes(&meshes)` hands it over.** Nothing stored
   since: a comparison. Something was: the geometry read from a mesh that is
-  not what it was is let go of, and the queries' tree told whose
-  (`Nearby::rebuilt`), so a hot-reloaded floor is met where it is now with
-  no step and nothing of the world written. A step reads its own.
+  not what it was is out of date, built again by whoever meets it next, and
+  the queries' tree told whose (`Nearby::rebuilt`), so a hot-reloaded floor
+  is met where it is now with no step and nothing of the world written. A
+  step reads its own.
 - **The query that finds a mesh collider new, or changed, builds it**
   (`colliders/unstepped.rs`), where d165's query already measures again
   what was written since the last one: a mesh put in, scaled (by itself or
   by something above it), swapped or hung elsewhere is met by the next
-  query, as a box is. One only moved keeps its geometry. What the queries
+  query, as a box is. One only moved keeps its geometry — under a parent
+  too, whose turning gives the scale back a few bits off each tick
+  (`Transform3D::from_matrix`): a scale within 1e-5 of the one the shape was
+  *built* at, axis by axis, is the same one, for a step as for a query. The
+  one built at, so that a slow growth is still followed. What the queries
   built, a step takes over rather than building it again, and what a step
   built the queries read; so it does not matter whether there were bodies,
   are, or will be. A despawned collider's goes with it.
@@ -46,11 +51,13 @@ store, and a patch keeps them (173b).
   a dedicated server run, and a scene change, a scene beside, a streamed
   region and a spawn all arrive through it. A mesh whose model a tick is
   the first to name is solid from the next tick: a tick does not read
-  files.
+  files. Where the model was loaded already, a query later in the *same*
+  tick meets it too. Count on the next tick, not on either.
 - **What cannot be built is said once**, as a step says it: once a mesh for
-  a model that is missing, once a collider for the rest. The query that
-  finds it only notes it, since a tick may ask before the frame has loaded
-  the model; the next hand-over says it, if it is still so.
+  a model that is missing, once a collider for the rest, until its component
+  or the reason is another (`colliders/said.rs`), not each time its scale
+  is. The query that finds it only notes it, since a tick may ask before the
+  frame has loaded the model; the next hand-over says it, if it is still so.
 
 ## What the others do
 
@@ -83,9 +90,9 @@ store, and a patch keeps them (173b).
 
 ## 2D has no such fault
 
-A 2D collider is a box, a circle, a capsule or a polygon, and `query2d` makes its hull
-from the component each time it asks; nothing is kept that a step has to
-build. A tile layer's colliders are entities, made by
+A 2D collider is a box, a circle, a capsule or a polygon, and `query2d`
+makes its hull from the component each time it asks; nothing is kept that a
+step has to build. A tile layer's colliders are entities, made by
 `tilemap::sync_colliders` before a frame's first step and after each fixed
 tick whether anything moves or not, and the 2D world steps with no body in
 it too. Nothing to change.
@@ -109,7 +116,9 @@ the best of seven runs taken in turn, before and after:
 
 The last is the meshes being built, 12 triangles each, once: what the first
 step used to pay. All of them, not the ones near: where a mesh reaches is
-read from its triangles.
+read from its triangles. So the first query's cost grows with the triangles
+of the level, all in one tick: a single mesh of 20 000 takes about 15 ms,
+once. A level that minds asks one query behind its loading screen.
 
 **Not yet**
 
@@ -123,11 +132,15 @@ read from its triangles.
 ## Pinned by
 
 `fanalor-physics3d` `tests/unstepped.rs`: every query and a move in a world
-never stepped; a mesh put in, scaled, moved, hung, swapped, taken off and
-despawned; one stored, replaced and removed, with a step in between and a
-reset. d165's random games (`query3d/candidates/tests.rs`) hand the meshes
-over on some ticks and step on others, and the walk they are compared with
-builds each mesh afresh. `fanalor-core`
-`tests/headless_mesh_colliders/bodiless.rs`: the first tick of a level, the
-last body gone, a file saved again, a scene change, a scene beside and its
-unload, a mesh a tick puts in, and the one line in the log.
+never stepped; a mesh under a mirrored parent that turns built once, by
+queries and by steps, and again when it is scaled; a mesh put in, scaled,
+moved, hung, swapped, taken off and despawned; one stored, replaced and
+removed, with a step in between and a reset. d165's random games
+(`query3d/candidates/tests.rs`) hand the meshes over on some ticks and step
+on others, and the walk they are compared with
+builds each mesh afresh, so there a scale is the same only to the last bit.
+`fanalor-core` `tests/headless_mesh_colliders/bodiless.rs`: the first tick
+of a level, the last body gone, a file saved again, a scene change, a scene
+beside and its unload, a mesh a tick puts in, and the one line in the log,
+whatever the scale does. `colliders/built.rs`: which scales are the same,
+and one that creeps.
