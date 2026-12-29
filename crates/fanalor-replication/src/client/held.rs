@@ -12,8 +12,8 @@
 //! or no step comes at all for [`PATIENCE`] — paused, a level loading —
 //! what waited is written, and what comes after is written as it comes.
 //!
-//! Its interpolated components (where it is) never wait: the world's copy
-//! is the client's own from the first, and only a correction moves it.
+//! An interpolated component it already has (where it is) is not kept: the
+//! world's copy is the client's own, and only a correction moves it.
 
 use std::time::Duration;
 

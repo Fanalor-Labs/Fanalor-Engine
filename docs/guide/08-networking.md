@@ -141,11 +141,11 @@ When the server's answer arrives, the client puts its player back where the
 server says and replays the inputs the server has not seen yet: if both ran
 the same steps, nothing moves on screen. It does so at your next fixed
 step, for every replicated component of your player: a frame in between
-draws them as your last step left them. While your fixed tick does not
-call `predict` (the player is dead, say), they are written as they come. Keep `walk` reading only the
-entity's own replicated components, the input and the step, and move the
-player kinematically rather than with physics forces — the replay runs
-`walk`, not the physics step.
+draws them as your last step left them. While your fixed tick does not call
+`predict` (the player is dead, say), they are written as they come. Keep
+`walk` reading only the entity's own replicated components, the input and
+the step, and move the player kinematically rather than with physics forces
+— the replay runs `walk`, not the physics step.
 
 ## Shots where the shooter saw them: lag compensation
 

@@ -43,7 +43,8 @@ ahead on the client and reconciled with the server, through a
     (`ReplicationClient::end_step`) writes what waited, and what comes
     after is written as it comes, as before; so does a quarter of a second
     with no step at all, for a paused game. Held for ever, a respawn said
-    once would never be seen. A game that takes its corrections itself
+    once would never be seen. So `predict` is for every fixed step: a game
+    that calls it in one of two sees the past in the other. A game that takes its corrections itself
     (`take_correction`) has nothing held.
   - *Replaying as they arrive, before the frame is drawn*, was the other
     way. The replay is the game's `simulate`, lent for its fixed step
