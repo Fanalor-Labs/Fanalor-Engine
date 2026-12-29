@@ -48,11 +48,17 @@ fn chosen_from(value: Option<&str>) -> Result<&'static str, String> {
 /// `cargo build --profile <profile>`, run in `workspace`; the caller adds
 /// what to build.
 pub fn cargo_build(workspace: &Path, profile: &str) -> Command {
+    cargo(workspace, "build", profile)
+}
+
+/// `cargo <task> --profile <profile>`, run in `workspace`; the caller adds
+/// what to build.
+pub fn cargo(workspace: &Path, task: &str, profile: &str) -> Command {
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let mut command = Command::new(cargo);
     command
         .current_dir(workspace)
-        .args(["build", "--profile", profile]);
+        .args([task, "--profile", profile]);
     command
 }
 

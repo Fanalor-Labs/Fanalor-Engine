@@ -2,6 +2,7 @@
 //! repository and in a game's own, each binary handing over the tasks it
 //! does not have itself.
 
+mod android;
 pub(crate) mod dist;
 mod files;
 pub(crate) mod migrate;
@@ -18,17 +19,20 @@ use std::process::ExitCode;
 
 use fanalor_player::PACK_FILE;
 
+use packaging::Platform;
 pub use workspace::Workspace;
 
 /// The game tasks' lines of a usage text, under its `Tasks:`.
-pub const USAGE: &str = "  dist [--web] [--manifest FILE] [--out DIR]
+pub const USAGE: &str = "  dist [--web | --android] [--manifest FILE] [--out DIR]
         Build the player with the `dist` profile (release, fat LTO, one
         codegen unit) and package it with its assets and manifest into
         DIR/<name> (default: the workspace's build.ron, dist/). With --web,
         build it for the browser into DIR/<name>-web: the page, the wasm
-        and the pack, for any static server. A game whose manifest names
-        its server (`game: (package: …, server: BIN)`) ships it too, either
-        way, natively into DIR/<name>-server with its assets
+        and the pack, for any static server. With --android, build the
+        game's library for 64-bit phones and sign it into
+        DIR/<name>-android/<name>.apk (docs/ANDROID.md). A game whose
+        manifest names its server (`game: (package: …, server: BIN)`)
+        ships it too, whichever way, natively into DIR/<name>-server with its assets
   pack [--manifest FILE] [--out FILE]
         Write the manifest and its assets as the one file a web build
         fetches (default: the workspace's build.ron,
@@ -100,17 +104,23 @@ fn dist_command(
 ) -> Result<(), String> {
     let mut manifest = workspace.manifest().to_path_buf();
     let mut out = workspace.root().join("dist");
-    let mut for_web = false;
+    let mut platform = Platform::Native;
     while let Some(arg) = args.next() {
         let mut value = || args.next().ok_or(format!("`{arg}` needs a value"));
         match arg.as_str() {
             "--manifest" => manifest = PathBuf::from(value()?),
             "--out" => out = PathBuf::from(value()?),
-            "--web" => for_web = true,
+            "--web" | "--android" if platform != Platform::Native => {
+                return Err(
+                    "`--web` and `--android` are two builds; run one, then the other".into(),
+                )
+            }
+            "--web" => platform = Platform::Web,
+            "--android" => platform = Platform::Android,
             other => return Err(format!("unknown option `{other}`\n\n{usage}")),
         }
     }
-    packaging::plan(&manifest, &out, for_web)?.run(workspace.root())
+    packaging::plan(&manifest, &out, platform)?.run(workspace.root())
 }
 
 fn pack_command(
@@ -151,6 +161,11 @@ mod tests {
                 .expect_err("unknown option");
             assert!(error.ends_with("THE WHOLE USAGE"), "{task}: {error}");
         }
+        let both = ["--web", "--android"].map(str::to_owned).into_iter();
+        let error = run("dist", both, &workspace, "")
+            .expect("a game task")
+            .expect_err("one at a time");
+        assert!(error.contains("two builds"), "{error}");
         assert!(run("bench", std::iter::empty(), &workspace, "").is_none());
     }
 }
