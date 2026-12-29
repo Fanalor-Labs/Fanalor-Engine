@@ -122,6 +122,11 @@ once. A level that minds asks one query behind its loading screen.
 
 **Not yet**
 
+- Two ends that first asked for a mesh under a turning or a scaled parent
+  at different ticks built it at scales some bits apart, so a server's and
+  a client's answers there may differ in those bits (0.2 mm at the worst,
+  55 m from the pivot, in a character walking on one); the next snapshot
+  corrects it. A mesh with no parent is the same on both to the last bit.
 - A query of the past (`Rewound3D`) meets a mesh collider that has been
   scaled since only where a step built it at that scale: the geometry kept
   is the present's. Its pose is the past's, as before.
