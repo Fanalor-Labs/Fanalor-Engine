@@ -98,6 +98,7 @@ impl ReplicationClient {
                 self.predicted = None;
                 self.correction = None;
             }
+            self.held.forget(id);
             // A child of one culled before it went with its parent, and
             // was set aside then.
             if world.is_alive(bound.entity) {
@@ -115,6 +116,7 @@ impl ReplicationClient {
         for id in snapshot.despawned {
             self.stash.forget(id);
             self.resync.settle(id);
+            self.held.forget(id);
             if let Some(bound) = self.bound.remove(&id) {
                 self.by_entity.remove(&bound.entity);
                 if world.is_alive(bound.entity) {
@@ -188,18 +190,24 @@ impl ReplicationClient {
                 let value: Option<Arc<[u8]>> = value.map(Arc::from);
                 let had = bound.mirror[index].is_some();
                 bound.mirror[index] = value.clone();
+                if predicted {
+                    // The world's copy is the client's own, and this is how
+                    // it was a round trip ago. The next step puts it on and
+                    // replays what came after; a frame drawn before that
+                    // step is not to see it (`held.rs`).
+                    if value.is_none() {
+                        bound.samples[index].clear();
+                    }
+                    self.held.keep(update.id, index);
+                    continue;
+                }
                 match value {
                     None => {
                         registry.remove_replicated(component, world, bound.entity);
                         bound.samples[index].clear();
                     }
-                    // Predicted: its interpolated components (where it is)
-                    // are the client's own, corrected through prediction;
-                    // the rest — a score, a speed — arrive as they come, and
-                    // one it has never had is put on at once.
-                    Some(_) if predicted && had && component.interpolated => {}
                     Some(value) => {
-                        if component.interpolated && !predicted {
+                        if component.interpolated {
                             bound.samples[index].push(tick, value.clone());
                             if had {
                                 continue;

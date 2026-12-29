@@ -139,7 +139,9 @@ tick.predict(&mut self.prediction, steer, walk);
 
 When the server's answer arrives, the client puts its player back where the
 server says and replays the inputs the server has not seen yet: if both ran
-the same steps, nothing moves on screen. Keep `walk` reading only the
+the same steps, nothing moves on screen. It does so at your next fixed
+step, for every replicated component of your player: a frame in between
+draws them as your last step left them. Keep `walk` reading only the
 entity's own replicated components, the input and the step, and move the
 player kinematically rather than with physics forces — the replay runs
 `walk`, not the physics step.

@@ -213,8 +213,11 @@ impl<I: Serialize> Prediction<I> {
             client.set_predicted(Some(id));
         }
 
-        if let Some(correction) = client.take_correction() {
+        if let Some((correction, removed)) = client.take_correction_and_removed() {
             let before = Placement::of(world, entity);
+            for component in removed {
+                registry.remove_replicated(component, world, entity);
+            }
             for (component, bytes) in &correction.state {
                 if let Err(error) = registry.apply_replicated(*component, world, entity, bytes) {
                     log::warn!("correcting {}: {error}", component.name);

@@ -8,10 +8,10 @@
 //!   draws the [`Timeline`]'s moment between two samples;
 //! - **remote**, other components: applied as they arrive;
 //! - **predicted** (the entity this client owns, once a
-//!   [`Prediction`](crate::Prediction) claims it): the server's values of
-//!   its interpolated components are kept as a [`Correction`] for
-//!   prediction to rewind to, and the world's copy is the client's own; its
-//!   other components are applied as they arrive.
+//!   [`Prediction`](crate::Prediction) claims it): the world's copy is the
+//!   client's own, and the server's values, a round trip old, are kept as a
+//!   [`Correction`] for the next step to rewind to and replay from
+//!   (`held.rs`).
 
 use std::collections::{HashMap, VecDeque};
 use std::sync::Arc;
@@ -26,6 +26,7 @@ use crate::wire::{Control, InputTick, NetId, ServerTick, Snapshot};
 use crate::{ReplicationConfig, Timeline, ViewTime};
 
 mod apply;
+mod held;
 mod interpolate;
 mod level;
 mod resync;
@@ -34,6 +35,7 @@ mod send;
 mod spawn;
 mod stash;
 
+use held::Held;
 use samples::Samples;
 use stash::Stash;
 
@@ -114,6 +116,8 @@ pub struct ReplicationClient {
     now: Duration,
     predicted: Option<NetId>,
     correction: Option<Correction>,
+    /// What came of the predicted entity and is not in the world yet.
+    held: Held,
     local: Option<PeerId>,
     /// Whether the first complete snapshot has swept away the replicated
     /// entities the server never had.
@@ -141,6 +145,7 @@ impl ReplicationClient {
             now: Duration::ZERO,
             predicted: None,
             correction: None,
+            held: Held::default(),
             local: None,
             swept: false,
             stash: Stash::default(),
@@ -186,16 +191,25 @@ impl ReplicationClient {
     }
 
     /// Makes `id` the predicted entity: its server state is kept as a
-    /// [`Correction`] instead of being drawn. `None` stops predicting.
+    /// [`Correction`] instead of being drawn, until it is taken — or, with
+    /// nobody taking any for a quarter of a second, is written in the world
+    /// as it is. `None` stops predicting.
     pub fn set_predicted(&mut self, id: Option<NetId>) {
         if self.predicted != id {
             self.correction = None;
+            self.held.asked(self.now);
         }
         self.predicted = id;
     }
 
     /// The predicted entity's newest server state, once each.
+    ///
+    /// Its state says what the entity has. What the server has taken off it
+    /// goes from the world at the next [`receive`](Self::receive);
+    /// [`Prediction`](crate::Prediction) takes it off with the correction.
     pub fn take_correction(&mut self) -> Option<Correction> {
+        self.held.asked(self.now);
+        self.hold_only_removed();
         self.correction.take()
     }
 
@@ -214,6 +228,7 @@ impl ReplicationClient {
         self.resync.clear();
         self.predicted = None;
         self.correction = None;
+        self.held.clear();
         self.swept = false;
         self.stash.clear_session();
     }
@@ -239,6 +254,7 @@ impl ReplicationClient {
             }
         }
         self.local = endpoint.local_id();
+        self.release_held(world, registry);
         let channels = self.config.channels;
         let messages =
             endpoint.take_messages_on(&[channels.state, channels.control, channels.input]);
