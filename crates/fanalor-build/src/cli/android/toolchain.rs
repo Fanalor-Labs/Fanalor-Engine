@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use super::{library, MIN_SDK};
+use super::{library, MIN_SDK, TARGET_SDK};
 
 /// The parts named when none is installed: the ones this was built with.
 const PLATFORM: &str = "platforms;android-35";
@@ -61,8 +61,6 @@ impl Host {
 /// Every program a build runs.
 #[derive(Debug, PartialEq)]
 pub struct Toolchain {
-    /// The installed platform's API level, which the APK targets.
-    pub api: u32,
     /// The platform's `android.jar`, which `aapt2` links against.
     pub android_jar: PathBuf,
     /// Compiles and links the manifest and the icon.
@@ -125,7 +123,9 @@ impl Toolchain {
 
         let mut missing = Vec::new();
         let platform = newest(&sdk.join("platforms"), |name, path| {
-            numbers(name.strip_prefix("android-")?).filter(|_| path.join("android.jar").is_file())
+            numbers(name.strip_prefix("android-")?)
+                .filter(|version| version[0] >= TARGET_SDK)
+                .filter(|_| path.join("android.jar").is_file())
         });
         if platform.is_none() {
             missing.push(PLATFORM);
@@ -167,8 +167,7 @@ impl Toolchain {
             missing.push(NDK);
         }
 
-        let (Some((api, platform)), Some((_, build_tools)), Some(ndk)) =
-            (platform, build_tools, ndk)
+        let (Some((_, platform)), Some((_, build_tools)), Some(ndk)) = (platform, build_tools, ndk)
         else {
             return Err(format!(
                 "the Android SDK at {} lacks what a build needs; install it with {}",
@@ -180,7 +179,6 @@ impl Toolchain {
         let bin = ndk.join(&prebuilt).join("bin");
         let keytool = host.file("keytool", ".exe");
         Ok(Self {
-            api: api[0],
             android_jar: platform.join("android.jar"),
             aapt2,
             aapt,
@@ -300,7 +298,7 @@ mod tests {
             ],
         );
         let tools = Toolchain::find_in(LINUX, at(&sdk)).expect("finds");
-        assert_eq!(tools.api, 35);
+        assert!(tools.android_jar.ends_with("android-35/android.jar"));
         assert_eq!(tools.aapt2, sdk.join("build-tools/35.0.0/aapt2"));
         assert!(tools.clang.starts_with(sdk.join("ndk/27.2.1")));
         assert!(tools
@@ -331,7 +329,7 @@ mod tests {
             _ => None,
         })
         .expect("finds");
-        assert_eq!(tools.api, 36);
+        assert!(tools.android_jar.ends_with("android-36.1/android.jar"));
         assert!(tools.apksigner.ends_with("apksigner.bat"));
         assert!(tools.ar.ends_with("llvm-ar.exe"));
         assert!(tools
