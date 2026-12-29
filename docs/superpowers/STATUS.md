@@ -1,56 +1,45 @@
-# After 0.6.4 — where to pick up
+# After 0.6.5 — where to pick up
 
 Working file. It holds what is next and what the user still has to
 decide; what 0.6.0 built is in `changelog/0.x/0.6/0.6.0.md` (with
 "Migrating from 0.5"), the README's 0.6.0 paragraph and roadmap rows
-173a–186, and `docs/decisions/` 173a–186; what 0.6.1 to 0.6.4 fixed and
-added is in `changelog/0.x/0.6/0.6.1.md` to `0.6.4.md` and the README's
+173a–186, and `docs/decisions/` 173a–186; what 0.6.1 to 0.6.5 fixed and
+added is in `changelog/0.x/0.6/0.6.1.md` to `0.6.5.md` and the README's
 paragraphs for each. Rewrite it when 0.7 starts; delete it when nothing
 here is open.
 
-## 0.6.4: done
+## 0.6.5: done
 
-A patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 to 0.6.3 were: what a
-game asked for, the API kept and only added to (decision 173b). Each is
-a pull request with its changelog fragment:
+A patch with no stages, as 0.6.1 to 0.6.4 were, the API kept and only
+added to (decision 173b). One pull request with its changelog fragment:
 
-- **#278** (`fix/predicted-entity-in-the-past`): a predicted entity is no
-  longer drawn in the past on a frame with no fixed step in it; what a
-  snapshot says of it waits for the step that replays the inputs since
-  (decision d139, extended).
-- **#279** (`feature/hidden-text-field`): `UiHiddenText`, a mark beside a
-  text field that shows a sign for each letter (decision d171).
-- **#280** (`feature/surface-textures`): a surface material has eight
-  textures of its own; one of four binds what it did (decision d169).
-- **#281** (`feature/close-requested`): `tick.close_requested()`, one last
-  frame as the window closes (decision d170).
-- **#282** (`feature/screen-in-points`): `tick.ui.screen()` and
-  `tick.ui.pixels_per_point()` (decision d168, extended).
-- **#283** (`fix/persistent-prefab-instances`): a scene change syncs only the
-  prefab instances it brings, a `Persistent` entity keeps its children
-  when what brought it goes, and a replication client's level is synced
-  before it is set aside (decisions d086, d137 and d151, extended).
-- **#284** (`fix/mesh-collider-without-bodies`): a 3D mesh collider is solid in a
-  world with no 3D body, built by the query that meets it (decision d172).
+- **#287** (`feature/android`): a game runs on an Android phone and
+  `cargo xtask dist --android` packages it (decision d173, issue #286).
 
-The release PR, from `release/0.6.4`, is the version bump, the changelog,
+Open after it: **a real phone, with Vulkan** (only an emulated one, on
+OpenGL ES, has run it; `courtyard`'s APK is the one to try); seeing the
+sound follow the headphones, the language change while a game runs and the
+on-screen keyboard come up; what d173's **Not yet** lists.
+
+The release PR, from `release/0.6.5`, is the version bump, the changelog,
 the README, the bug template, the site in both languages, the guide's
-standalone tag and this file. CI's `semver` job compares it with
-`v0.6.3`.
+standalone tag and this file. CI's `semver` job compares it with the
+newest `v0.6` tag.
 
 **By hand, the user's:**
 
-- **The tag `v0.6.4`** on the commit whose CI on `main` is green, bench
+- **The tag `v0.6.5`** on the commit whose CI on `main` is green, bench
   included, and the GitHub release on it: short notes in English (a
   paragraph, then **What's new**, from 0.6.2 on; RELEASE.md §3), the
   release's file linked at the tag
-  (`…/blob/v0.6.4/changelog/0.x/0.6/0.6.4.md`), saying the API is kept.
+  (`…/blob/v0.6.5/changelog/0.x/0.6/0.6.5.md`), saying the API is kept.
 - **Fanalor Hub on the release**: publishing it runs
   `.github/workflows/hub-release.yml`; check both archives
-  (`fanalor-hub-v0.6.4-windows-x86_64.zip`,
-  `fanalor-hub-v0.6.4-linux-x86_64.tar.gz`) are attached and its run is
+  (`fanalor-hub-v0.6.5-windows-x86_64.zip`,
+  `fanalor-hub-v0.6.5-linux-x86_64.tar.gz`) are attached and its run is
   green.
-- **Branches to delete** once 0.6.4 is out: the release's own
+- **Branches to delete** once 0.6.5 is out: the release's own
+  (`feature/android`, `release/0.6.5`), 0.6.4's
   (`fix/predicted-entity-in-the-past`, `feature/hidden-text-field`,
   `feature/surface-textures`, `feature/close-requested`,
   `feature/screen-in-points`, `fix/mesh-collider-without-bodies`,
@@ -106,7 +95,7 @@ standalone tag and this file. CI's `semver` job compares it with
   portal, and `zenity` without one); the tests drive a stand-in dialog.
 - **The plain standalone form on the published tag**: `cargo xtask
   new-game my-game --standalone ../my-game` with no `--engine-path`
-  builds from `v0.6.4` (decision 184's Not yet: CI builds a standalone
+  builds from `v0.6.5` (decision 184's Not yet: CI builds a standalone
   game by path only).
 - **The phone** (RELEASE.md §4): the courtyard on the Android phone in
   Brave (as on 2026-12-13) and an iPhone in Safari, decision 171's
@@ -442,7 +431,7 @@ and `UiSettings` is folded into `Settings` (173a).
 
 Carried over from 0.5's spec and kept through 0.5.1's and 0.6's; the
 specs are deleted now that their decisions are in `docs/decisions/`. A
-patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 to 0.6.4, has no spec:
+patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 to 0.6.5, has no spec:
 its pull requests carry their changelog fragments, and the release
 assembles them.
 
