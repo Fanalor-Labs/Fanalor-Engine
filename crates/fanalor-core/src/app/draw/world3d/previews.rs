@@ -144,7 +144,13 @@ impl SurfacePreviews {
                 });
             let images = images(textures, &request.source.textures);
             let white = renderer.surface_layouts().white.clone();
-            let views = images.views(&white).to_vec();
+            let mut views = images.first.views(&white).to_vec();
+            views.extend(
+                images
+                    .more
+                    .iter()
+                    .map(|image| image.as_ref().map_or(&white, |image| image.view()).clone()),
+            );
             let wanted = (request.source.clone(), views, renderer.hdr_3d().format);
             if shown.drawn.as_ref() == Some(&wanted) {
                 continue;

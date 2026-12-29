@@ -7,7 +7,7 @@ use super::{Layer, Renderer};
 use crate::lights::Lighting2D;
 use crate::post::{Grade, PictureAlpha};
 use crate::render3d::{
-    CustomShading, Hdr3D, Look3D, Pass3D, Scene3D, StandardSurface, SurfaceLayouts,
+    CustomImage, CustomShading, Hdr3D, Look3D, Pass3D, Scene3D, StandardSurface, SurfaceLayouts,
     SurfaceMaterial3D, SurfaceTextures,
 };
 use crate::target::RenderTarget;
@@ -88,14 +88,28 @@ impl Renderer {
         textures: &SurfaceTextures<'_>,
         custom: Option<&CustomShading>,
     ) -> SurfaceMaterial3D {
+        self.custom_surface_material_with_more(surface, textures, &[], custom)
+    }
+
+    /// [`custom_surface_material`](Self::custom_surface_material) with the
+    /// shader's textures after the four of
+    /// [`SurfaceTextures::custom`]: [`SurfaceMaterial3D::with_more`].
+    pub fn custom_surface_material_with_more(
+        &mut self,
+        surface: &StandardSurface,
+        textures: &SurfaceTextures<'_>,
+        more: &[Option<CustomImage<'_>>],
+        custom: Option<&CustomShading>,
+    ) -> SurfaceMaterial3D {
         let device = self.ctx.device().clone();
         let queue = self.ctx.queue().clone();
-        SurfaceMaterial3D::new(
+        SurfaceMaterial3D::with_more(
             &device,
             &queue,
             self.surface_layouts(),
             surface,
             textures,
+            more,
             custom,
         )
     }

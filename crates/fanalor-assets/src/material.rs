@@ -103,7 +103,8 @@ pub struct MaterialFile {
     /// Default values by uniform name; a sprite's own values override them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub uniforms: BTreeMap<String, Uniform>,
-    /// A custom surface's own textures by WGSL name, at most four.
+    /// A custom surface's own textures by WGSL name, at most eight
+    /// ([`MAX_CUSTOM_TEXTURES`](fanalor_render::render3d::MAX_CUSTOM_TEXTURES)).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub textures: BTreeMap<String, CustomTextureFile>,
     /// Whether a custom surface is lit; `Lit` when left out.

@@ -199,8 +199,8 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   has both: `mixed3d.mjs` draws the same picture on WebGPU and WebGL2.
 - **Surface materials light the same on both.** The standard surface
   stays inside WebGL2's budgets, pinned by a test against
-  `Limits::downlevel_webgl2_defaults`: 5 sampled textures of 16 (the plan
-  keeps 12 for 0.5's materials, shadows and sky) through one sampler, two
+  `Limits::downlevel_webgl2_defaults`: 5 sampled textures of 16, and the 3
+  of the shadows and the sky, through one sampler, two
   uniform blocks of 144 and 96 bytes, 5 of 15 inter-stage variables, the
   vertex attributes stage 135 pinned. A data texture (normal,
   metallic-roughness, occlusion) is read through a linear view; WebGL2
@@ -212,7 +212,9 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   read as sRGB would tilt the whole floor off its colour.
 - **Custom surface materials compile for both** (stage 138): the
   composed module goes through naga to WGSL for WebGPU and to GLSL for
-  WebGL2; group 1 binds 9 sampled textures (5 standard, 4 custom) and
+  WebGL2; group 1 binds 9 sampled textures (5 standard, 4 custom), or 13
+  for a material naming more than four of its own (eight at most, d169:
+  with group 0's three, all 16 a fragment stage has on either backend), and
   three uniform blocks a fragment stage. WebGL2 refuses a uniform binding
   whose type is not a multiple of 16 bytes
   (`DownlevelFlags::BUFFER_BINDINGS_NOT_16_BYTE_ALIGNED`, checked when the
@@ -231,7 +233,8 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   through `onuncapturederror` on WebGPU.
   Sprite materials take the same scope: refused, their sprites draw
   plainly. `refusals.mjs` pins both on a web-test fixture
-  (`web/test/fixtures/`, not a sample): a branchy sphere and bar drawn as
+  (`web/test/fixtures/`, not a sample), beside a sphere reading eight
+  textures of its own on both: a branchy sphere and bar drawn as
   their fallbacks on WebGPU, as written on WebGL2, the plain ones beside
   them drawn on both.
 - `custom3d.mjs` requires the native frame's colours for a data texture
@@ -269,7 +272,7 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   — no compute, and GL samples nothing it draws into — `Rgba16Float`
   where the device can draw it (WebGL2 with `EXT_color_buffer_float`),
   else 8 bits clipped at 1, said once; group 0 holds 12 of WebGL2's 16
-  textures with a custom surface's; the light block with the SH is 6 784
+  textures with a custom surface's (16 with one of eight, d169); the light block with the SH is 6 784
   bytes. A panorama past the device's `max_texture_dimension_2d` is
   halved to fit as it loads.
 - **Automatic exposure** (stage 142) meters and adapts by fragment passes

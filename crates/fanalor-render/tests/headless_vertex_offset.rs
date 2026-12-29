@@ -13,8 +13,8 @@ use common::*;
 use fanalor_render::glam::{Quat, UVec2, Vec2, Vec3};
 use fanalor_render::material::Uniform;
 use fanalor_render::render3d::{
-    IdScene3D, Mesh3D, MeshDraw3D, PickWindow, StandardSurface, SurfaceLighting, SurfaceMaterial3D,
-    SurfaceTextures, TextureSpace, Winding, PICK_NONE,
+    CustomImage, IdScene3D, Mesh3D, MeshDraw3D, PickWindow, StandardSurface, SurfaceLighting,
+    SurfaceMaterial3D, SurfaceTextures, TextureSpace, Winding, PICK_NONE,
 };
 
 /// The standard surface, then the hook.
@@ -207,10 +207,49 @@ fn the_id_pass_picks_a_moved_mesh_where_it_was_moved_to() {
         eprintln!("skipped: no adapter");
         return;
     };
-    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
-    // A cube 3 m ahead and 3 m left, out of the 60° view's middle, moved
-    // 3 m right: picked at the centre.
+    // Moved 3 m right by its uniform.
     let moved_material = unlit_moved(&mut gpu, &moved("vec3<f32>(material.speed, 0.0, 0.0)"), 3.0);
+    picked_in_the_middle(&mut gpu, &moved_material);
+}
+
+#[test]
+fn the_hook_reads_the_eighth_texture_in_every_pass() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("skipped: no adapter");
+        return;
+    };
+    let full = common::surface::strip(&gpu, &[[255, 255, 255, 255]]);
+    let push = |metres: &str| {
+        shading(
+            &moved(&format!(
+                "vec3<f32>(textureSampleLevel(push, surface_sampler, in.uv, 0.0).r * {metres}, 0.0, 0.0)"
+            )),
+            &[],
+            &["b1", "b2", "b3", "b4", "b5", "b6", "b7", "push"],
+            SurfaceLighting::Unlit,
+        )
+    };
+    let image = CustomImage {
+        texture: &full,
+        space: TextureSpace::Data,
+    };
+    let mut material = |metres| {
+        gpu.renderer.custom_surface_material_with_more(
+            &StandardSurface::UNLIT,
+            &SurfaceTextures::NONE,
+            &[None, None, None, Some(image)],
+            Some(&push(metres)),
+        )
+    };
+    let (two, three) = (material("2.0"), material("3.0"));
+    assert_eq!(covered(&row(&mut gpu, 8, &two, (0.0, 0.25), 0.0)), [5, 6]);
+    picked_in_the_middle(&mut gpu, &three);
+}
+
+/// A cube 3 m ahead and 3 m left, out of the 60° view's middle, drawn
+/// with a material moving it 3 m right: picked at the centre.
+fn picked_in_the_middle(gpu: &mut Gpu, moved_material: &SurfaceMaterial3D) {
+    let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "cube", &cube()).expect("a cube");
     let view = looking_down_minus_z(60.0, None);
     let instances = [instance(
         Vec3::new(-3.0, 0.0, -3.0),
@@ -220,7 +259,7 @@ fn the_id_pass_picks_a_moved_mesh_where_it_was_moved_to() {
     )];
     let draws = [MeshDraw3D {
         mesh: &mesh,
-        material: &moved_material,
+        material: moved_material,
         instances: 0..1,
         winding: Winding::CounterClockwise,
         skin: None,

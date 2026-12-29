@@ -1,5 +1,6 @@
-use fanalor_assets::{StandardFile, SurfaceSource};
+use fanalor_assets::{AssetPath, CustomTexturePath, StandardFile, SurfaceSource};
 use fanalor_render::read_rgba8;
+use fanalor_render::render3d::TextureSpace;
 
 use super::*;
 
@@ -135,4 +136,45 @@ fn a_preview_is_drawn_once_lit_on_a_sphere_and_again_when_it_changes() {
     );
     assert!(previews.target("gold", size).is_none(), "let go");
     assert_eq!(*freed.borrow(), [TextureId::User(1)]);
+}
+
+#[test]
+fn a_preview_is_drawn_again_when_its_eighth_image_changes() {
+    let Some(mut renderer) = Renderer::headless(64, 64) else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let root = fanalor_testkit::scratch_root();
+    let device = renderer.context().device().clone();
+    let queue = renderer.context().queue().clone();
+    let mut textures = Textures::new(&device, &queue, renderer.texture_layout(), root.path());
+    let mut meshes = Meshes::new();
+    let mut previews = SurfacePreviews::default();
+    let mut source = gold();
+    for nth in 0..8 {
+        let name = format!("t{nth}.png");
+        fanalor_testkit::write_png(root.path(), &name, 2, 2);
+        source.textures.custom.push(CustomTexturePath {
+            name: format!("t{nth}"),
+            path: Some(AssetPath::new(&name).expect("a path")),
+            space: TextureSpace::Color,
+        });
+    }
+    let mut draw = |textures: &mut Textures| {
+        previews.ask("ground", 32, &source);
+        let mut register = |_: &RenderTarget| TextureId::User(1);
+        previews.draw(
+            &mut renderer,
+            textures,
+            &mut meshes,
+            &mut register,
+            &mut |_| {},
+        )
+    };
+    assert_eq!(draw(&mut textures), 1);
+    assert_eq!(draw(&mut textures), 0, "unchanged");
+    let eighth = AssetPath::new("t7.png").expect("a path");
+    fanalor_testkit::write_png_rgba(root.path(), "t7.png", 2, 2, [0, 0, 255, 255]);
+    assert!(textures.reload(&device, &queue, &eighth));
+    assert_eq!(draw(&mut textures), 1, "its eighth image is another");
 }
