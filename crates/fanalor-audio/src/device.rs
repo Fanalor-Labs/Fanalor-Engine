@@ -7,7 +7,9 @@
 //! machine with no sound card. There are no unit tests below for that reason —
 //! what could be tested here is `cpal`, and what is ours is tested next door.
 
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{Receiver, Sender};
+use std::sync::{Arc, Mutex};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{SampleFormat, StreamConfig};
@@ -28,6 +30,16 @@ pub struct Output {
     stream: cpal::Stream,
     rate: u32,
     channels: u16,
+    /// The mixer, for the next stream when this one's device goes away.
+    feed: Arc<Mutex<Feed>>,
+    /// Said by the stream: its device went away, and it with it.
+    gone: Arc<AtomicBool>,
+}
+
+/// What fills the buffers: the mixer, and what the game tells it.
+struct Feed {
+    mixer: Mixer,
+    commands: Receiver<Command>,
 }
 
 impl Output {
@@ -51,38 +63,10 @@ impl Output {
             buffer_size: cpal::BufferSize::Default,
         };
 
-        let mut mixer = Mixer::new(rate, channels).retiring_to(retired);
-
-        let stream = device
-            .build_output_stream(
-                config,
-                move |out: &mut [f32], _| {
-                    // Everything the game said since the last buffer, applied
-                    // before a sample is written: a sound triggered this frame
-                    // starts in this buffer rather than the next.
-                    //
-                    // `try_iter` never blocks. A callback that waited on the
-                    // game would miss its deadline and the speakers would get
-                    // a gap — the one thing an audio thread must never do.
-                    for command in commands.try_iter() {
-                        mixer.apply(command);
-                    }
-                    mixer.render(out);
-                },
-                // Not fatal: `cpal` reports a device that was unplugged or a
-                // buffer that arrived late, and there is nothing useful to do
-                // beyond saying so. The stream stays open, and if it is really
-                // gone the buffers simply stop.
-                |e| log::error!("audio stream error: {e}"),
-                None,
-            )
-            .map_err(|source| AudioError::Device(Box::new(source)))?;
-
-        // Required on every backend since `cpal` 0.18 — before it, some
-        // started on their own and some did not.
-        stream
-            .play()
-            .map_err(|source| AudioError::Device(Box::new(source)))?;
+        let mixer = Mixer::new(rate, channels).retiring_to(retired);
+        let feed = Arc::new(Mutex::new(Feed { mixer, commands }));
+        let gone = Arc::new(AtomicBool::new(false));
+        let stream = start(&device, config, &feed, &gone)?;
 
         log::info!("audio: {channels} channels at {rate} Hz");
 
@@ -90,7 +74,32 @@ impl Output {
             stream,
             rate,
             channels,
+            feed,
+            gone,
         })
+    }
+
+    /// Whether the stream's device went away and took it along: a phone's
+    /// does as headphones are put on or taken off.
+    pub fn is_gone(&self) -> bool {
+        self.gone.load(Ordering::Relaxed)
+    }
+
+    /// Goes on, from the same sample, on the device that is the default
+    /// now, at the rate and channels the mixer already runs at.
+    pub fn reopen(&mut self) -> Result<(), AudioError> {
+        let device = cpal::default_host()
+            .default_output_device()
+            .ok_or(AudioError::NoDevice)?;
+        let config = StreamConfig {
+            channels: self.channels,
+            sample_rate: self.rate,
+            buffer_size: cpal::BufferSize::Default,
+        };
+        let gone = Arc::new(AtomicBool::new(false));
+        self.stream = start(&device, config, &self.feed, &gone)?;
+        self.gone = gone;
+        Ok(())
     }
 
     /// Starts the stream again, if something held it back.
@@ -103,6 +112,13 @@ impl Output {
     pub fn resume(&self) {
         if let Err(e) = self.stream.play() {
             log::warn!("audio output could not start: {e}");
+        }
+    }
+
+    /// Stops the stream where it is until [`resume`](Self::resume).
+    pub fn pause(&self) {
+        if let Err(e) = self.stream.pause() {
+            log::warn!("audio output could not be paused: {e}");
         }
     }
 
@@ -144,6 +160,59 @@ impl Output {
     pub fn channels(&self) -> u16 {
         self.channels
     }
+}
+
+/// Opens a stream of `device`'s that plays what `feed` mixes, and says in
+/// `gone` when the device went away.
+fn start(
+    device: &cpal::Device,
+    config: StreamConfig,
+    feed: &Arc<Mutex<Feed>>,
+    gone: &Arc<AtomicBool>,
+) -> Result<cpal::Stream, AudioError> {
+    let (feed, gone) = (Arc::clone(feed), Arc::clone(gone));
+    let stream = device
+        .build_output_stream(
+            config,
+            move |out: &mut [f32], _| {
+                // One stream at a time holds it, so it is never waited for;
+                // the last buffer of one going away is silence.
+                let Ok(mut feed) = feed.try_lock() else {
+                    out.fill(0.0);
+                    return;
+                };
+                let Feed { mixer, commands } = &mut *feed;
+                // Everything the game said since the last buffer, applied
+                // before a sample is written: a sound triggered this frame
+                // starts in this buffer rather than the next.
+                //
+                // `try_iter` never blocks. A callback that waited on the
+                // game would miss its deadline and the speakers would get
+                // a gap — the one thing an audio thread must never do.
+                for command in commands.try_iter() {
+                    mixer.apply(command);
+                }
+                mixer.render(out);
+            },
+            // Not fatal: `cpal` reports a device that was unplugged or a
+            // buffer that arrived late. The first is `Output::reopen`'s to
+            // mend where the platform does not; the second passes.
+            move |e| {
+                log::error!("audio stream error: {e}");
+                if e.kind() == cpal::ErrorKind::DeviceNotAvailable {
+                    gone.store(true, Ordering::Relaxed);
+                }
+            },
+            None,
+        )
+        .map_err(|source| AudioError::Device(Box::new(source)))?;
+
+    // Required on every backend since `cpal` 0.18 — before it, some
+    // started on their own and some did not.
+    stream
+        .play()
+        .map_err(|source| AudioError::Device(Box::new(source)))?;
+    Ok(stream)
 }
 
 /// The device's own configuration if it is already 32-bit float, else the

@@ -1,4 +1,4 @@
-//! Starting the loop on a desktop: block on the device, run until closed.
+//! Starting the loop on a desktop or a phone: block on the device, run until closed.
 
 use std::sync::Arc;
 use std::time::Instant;
@@ -10,9 +10,19 @@ use winit::window::Window;
 
 use super::App;
 
+/// What the loop does between two drawn frames. A desktop's runs on, the
+/// frame waiting in `present`. A phone's waits for the redraw each frame
+/// asks for, which comes at once while the app is on the screen and not
+/// before it is back: running on would hold a core for a game nobody sees.
+const BETWEEN_FRAMES: ControlFlow = if cfg!(target_os = "android") {
+    ControlFlow::Wait
+} else {
+    ControlFlow::Poll
+};
+
 /// Runs `app` on `event_loop` until the window closes.
 pub(super) fn run(mut app: App, event_loop: EventLoop<()>) {
-    event_loop.set_control_flow(ControlFlow::Poll);
+    event_loop.set_control_flow(BETWEEN_FRAMES);
     event_loop.run_app(&mut app).expect("event loop failed");
 }
 
@@ -41,7 +51,7 @@ pub(super) fn start_recovery(app: &mut App, window: Arc<Window>) {
 pub(super) fn next_frame(app: &mut App, event_loop: &ActiveEventLoop, drew: bool) {
     if drew {
         app.pacer.drawn();
-        event_loop.set_control_flow(ControlFlow::Poll);
+        event_loop.set_control_flow(BETWEEN_FRAMES);
         if let Some(window) = app.window.as_ref() {
             window.request_redraw();
         }

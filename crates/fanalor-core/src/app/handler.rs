@@ -17,8 +17,11 @@ impl ApplicationHandler for App {
     }
 
     fn resumed(&mut self, event_loop: &ActiveEventLoop) {
-        // Android and iOS resume more than once; only the first pass builds.
+        // A phone resumes every time the app is back; only the first pass
+        // builds.
         if self.window.is_some() {
+            #[cfg(not(target_arch = "wasm32"))]
+            self.back_on_screen();
             return;
         }
 
@@ -33,6 +36,11 @@ impl ApplicationHandler for App {
         self.window = Some(window.clone());
         self.clipboard = crate::clipboard::Clipboard::of_window(&window, event_loop);
         platform::start_renderer(self, window);
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    fn suspended(&mut self, event_loop: &ActiveEventLoop) {
+        self.off_screen(event_loop);
     }
 
     fn user_event(&mut self, _event_loop: &ActiveEventLoop, (): ()) {
@@ -106,7 +114,13 @@ impl ApplicationHandler for App {
                 // A held cursor is let go of at once, and held again on
                 // the way back.
                 self.on_window_focus(focused);
+                #[cfg(target_os = "android")]
+                if focused {
+                    crate::start::fill_screen();
+                }
             }
+            // Asked for as the app left the screen: nothing to draw on.
+            WindowEvent::RedrawRequested if self.off_screen => {}
             WindowEvent::RedrawRequested => {
                 self.refresh_game_window_shown();
                 self.update();

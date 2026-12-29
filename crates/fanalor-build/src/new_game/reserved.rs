@@ -2,7 +2,7 @@
 //! beside it.
 //!
 //! The game's type is declared at its crate's root (`pub struct
-//! {{type}};`) and imported into `src/main.rs`, so it shares a namespace
+//! {{type}};`) and imported into `src/start.rs`, so it shares a namespace
 //! with what those files import (`Vec2`, `World`), declare (`Player`) and
 //! take from the prelude (`Default`, `Some`): a game called `world` would
 //! be a `World` beside `fanalor_ecs::World`, and not compile (E0255).

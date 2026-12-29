@@ -42,4 +42,19 @@ impl Renderer {
     pub fn release_surface(&mut self) {
         self.ctx.release_surface();
     }
+
+    /// Draws to `target`'s surface from now on, on the same device — see
+    /// [`GpuContext::restore_surface`]: what a phone's app does on its way
+    /// back to the screen, everything it had loaded still there.
+    #[cfg(not(target_arch = "wasm32"))]
+    pub fn restore_surface(
+        &mut self,
+        target: impl Into<SurfaceTarget<'static>>,
+        width: u32,
+        height: u32,
+    ) -> Result<(), GpuInitError> {
+        self.ctx.restore_surface(target, width, height)?;
+        self.resize(width, height);
+        Ok(())
+    }
 }

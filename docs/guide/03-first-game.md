@@ -10,7 +10,8 @@ cargo test -p my-game
 ```
 
 `new-game` writes `games/my-game/`: its `Cargo.toml`, `src/lib.rs`, a
-`src/main.rs`, a first scene in `assets/scenes/main.ron`, the engine's
+`src/start.rs` that opens the window and a `src/main.rs` that calls it, a
+first scene in `assets/scenes/main.ron`, the engine's
 starting assets — among them the options and lobby screens
 ([chapter 5](05-ui.md#an-options-screen),
 [chapter 8](08-networking.md#before-the-match-a-lobby)) — a `build.ron`,
@@ -158,7 +159,7 @@ cargo test -p my-3d-game
 ```
 
 The crate is the same shape — the same `Cargo.toml`, `build.ron`,
-`src/main.rs`, options and lobby screens and lobby test — and these differ:
+`src/start.rs`, `src/main.rs`, options and lobby screens and lobby test — and these differ:
 
 - **`assets/scenes/main.ron`** is 3D: a `Player` walking as a
   `CharacterBody3D` (a capsule collider, and a capsule mesh under it as its

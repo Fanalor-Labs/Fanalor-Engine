@@ -13,11 +13,15 @@
 
 #![warn(missing_docs)]
 
+mod start;
+
 use fanalor_core::{move_and_slide, Game, Tick};
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{CharacterBody2D, ComponentRegistry};
 use serde::{Deserialize, Serialize};
+
+pub use start::start;
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";

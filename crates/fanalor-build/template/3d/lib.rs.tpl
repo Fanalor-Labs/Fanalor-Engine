@@ -15,6 +15,8 @@
 
 #![warn(missing_docs)]
 
+mod start;
+
 use fanalor_core::physics3d::move_and_slide;
 use fanalor_core::{CursorGrab, Game, MouseButton, Tick};
 use fanalor_ecs::{Entity, World};
@@ -25,6 +27,8 @@ use fanalor_scene::{
     CameraFollow3D, CharacterBody3D, ComponentRegistry, MeshInstance3D, SceneId, Transform3D,
 };
 use serde::{Deserialize, Serialize};
+
+pub use start::start;
 
 /// The first scene, under the game's asset root.
 pub const FIRST_SCENE: &str = "scenes/main.ron";

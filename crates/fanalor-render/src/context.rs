@@ -3,12 +3,16 @@
 use crate::frame_buffers::FrameBuffers;
 
 mod adapter;
+#[cfg(target_os = "android")]
+mod android;
 mod create;
 mod errors;
 mod formats;
 mod init_error;
 mod lost;
 mod poll;
+#[cfg(not(target_arch = "wasm32"))]
+mod window_surface;
 
 use adapter::present_mode;
 pub use formats::TargetSupport;
@@ -26,6 +30,10 @@ pub struct GpuContext {
     device: wgpu::Device,
     queue: wgpu::Queue,
     config: wgpu::SurfaceConfiguration,
+    /// What a window's surface is made from, to make it again; `None`
+    /// without a window. A page never loses its canvas.
+    #[cfg(not(target_arch = "wasm32"))]
+    origin: Option<window_surface::Origin>,
     /// The format frames are drawn in: the surface's own when it is sRGB,
     /// else its sRGB view — see [`srgb_format`].
     format: wgpu::TextureFormat,
@@ -48,9 +56,10 @@ impl GpuContext {
         self.surface.is_some()
     }
 
-    /// Lets go of the window's surface: for a lost device's context, kept
-    /// until the one made after it is ready, so the window has one surface
+    /// Lets go of the page's surface: for a lost device's context, kept
+    /// until the one made after it is ready, so the canvas has one surface
     /// at a time. Nothing is acquired or presented afterwards.
+    #[cfg(target_arch = "wasm32")]
     pub fn release_surface(&mut self) {
         self.surface = None;
     }

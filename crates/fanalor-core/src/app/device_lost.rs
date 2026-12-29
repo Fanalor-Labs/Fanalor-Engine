@@ -66,11 +66,19 @@ impl App {
     ///
     /// [`recover_when_due`]: Self::recover_when_due
     pub(super) fn gpu_usable(&mut self) -> bool {
-        if !self.notice_loss() {
+        if !self.notice_loss() && !self.surface_missing() {
             return true;
         }
         self.recover_when_due();
         false
+    }
+
+    /// Whether there is a window and nothing to draw on in it: a surface
+    /// that could not be made again on a sound device (`off_screen.rs`),
+    /// which another device may have.
+    fn surface_missing(&self) -> bool {
+        let has_surface = |r: &fanalor_render::Renderer| r.context().has_surface();
+        self.window.is_some() && !self.renderer.as_ref().is_none_or(has_surface)
     }
 
     /// Whether the device is lost, saying a loss the first time it is

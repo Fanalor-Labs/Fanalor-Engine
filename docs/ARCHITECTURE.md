@@ -133,7 +133,7 @@ version bump is a one-line change.
 | `fanalor-player` | Player binary: a scene, a window, no editor | `main`, `args::Args`, `scene::load` |
 | `fanalor-replication` | The server's world sent to its clients: snapshots and deltas within a per-client budget, interpolation of remote entities, prediction of the owned one, the view time lag compensation rewinds to | `ReplicationServer`, `ReplicationClient`, `ReplicationConfig`, `Timeline`, `Prediction`, `NetOwner`, `LagCompensation`, `ViewTime` |
 | `fanalor-server` | A dedicated server: a scene headless at a fixed tick, hosted over UDP and WebSockets; a library a game's own server binary is built on | `Server`, `ServerOptions`, `Pacer` |
-| `fanalor-build` | A game's build tasks wherever it lives — `dist`, `dist --web`, `pack`, `pack-atlas`, `migrate` — and `new-game`'s templates, the in-workspace crate and the standalone workspace (stage 184). Never shipped in a game | `cli::main`, `cli::Workspace`, `new_game::create`, `new_game::standalone::create`, `new_game::Names` |
+| `fanalor-build` | A game's build tasks wherever it lives — `dist`, `dist --web`, `dist --android`, `pack`, `pack-atlas`, `migrate` — and `new-game`'s templates, the in-workspace crate and the standalone workspace (stage 184). Never shipped in a game | `cli::main`, `cli::Workspace`, `new_game::create`, `new_game::standalone::create`, `new_game::Names` |
 | `fanalor-hub` | Fanalor Hub, the project manager: a list of standalone projects, each made from 184's template, built with its editor in a build folder shared per engine version, opened in its editor, upgraded to another engine tag. Shipped on each GitHub release | `Hub`, `HubWindow`, `ProjectList`, `EngineSource`, `BuildPlan`, `Job`, `Generator` |
 | `fanalor-bench` | The hot paths timed headless, written as JSON, and the comparer that fails a run past each benchmark's threshold; run through `cargo xtask bench`. Never shipped | `harness::measure`, `compare::compare`, `suite`, `report`, `noise` |
 | `fanalor-testkit` | Headless GPU scaffolding for tests. `publish = false`, and only ever a `[dev-dependencies]` entry | `headless_device`, `read_texture`, `read_buffer`, `scratch_root`, `write_png` |
@@ -466,6 +466,7 @@ its line here, in order.
 - [A closed window gives the game one last frame](decisions/d170-a-closed-window-gives-the-game-one-last-frame.md)
 - [A field hides its text by a mark beside it, and shows a sign for each letter](decisions/d171-a-field-hides-its-text-by-a-mark-beside-it.md)
 - [A mesh is solid whether or not a step runs: the query that meets it builds it](decisions/d172-a-mesh-is-solid-whether-or-not-a-step-runs.md)
+- [An Android app is the game's library, and outlives its surface](decisions/d173-an-android-app-is-the-games-library.md)
 
 ### API notes
 
@@ -477,6 +478,7 @@ covers two libraries together stays one file named for both.
 - [egui 0.35 API notes](api-notes/egui.md)
 - [`cpal` 0.18 and `symphonia` 0.6 API notes](api-notes/cpal-symphonia.md)
 - [`arboard` 3.6 and `smithay-clipboard` 0.7 notes: the system's clipboard](api-notes/arboard-smithay-clipboard.md)
+- [Android: `winit` 0.30 over `android-activity` 0.6, notes](api-notes/android.md)
 - [`fontdue` 0.9 notes](api-notes/fontdue.md)
 - [`rustybuzz` 0.20, `unicode-bidi` 0.3, `unicode-linebreak` 0.1 notes](api-notes/rustybuzz-unicode-bidi-linebreak.md)
 - [`gilrs` 0.11 notes](api-notes/gilrs.md)

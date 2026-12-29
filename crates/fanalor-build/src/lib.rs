@@ -1,7 +1,7 @@
 //! A game's build tasks, and the template a new game is made from.
 //!
 //! The tasks a game needs wherever it lives — `dist`, `dist --web`,
-//! `pack`, `pack-atlas`, `migrate` ([`cli`]) — and `new-game`'s template
+//! `dist --android`, `pack`, `pack-atlas`, `migrate` ([`cli`]) — and `new-game`'s template
 //! ([`new_game`]), as a library: the engine repository's `cargo xtask`
 //! calls it, and so does the `xtask` of a game in a repository of its own
 //! (docs/decisions/184-a-game-in-a-repository-of-its-own.md). The tasks

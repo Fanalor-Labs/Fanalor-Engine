@@ -1,5 +1,5 @@
 //! What `cargo xtask dist` will do, decided before anything is built: the
-//! game's native or web build, and its dedicated server beside either.
+//! game's native, web or Android build, and its dedicated server beside either.
 //!
 //! Planned whole first so a manifest that cannot ship fails before the
 //! first (long) `dist` build, and so the choice of builds is testable
@@ -7,17 +7,32 @@
 
 use std::path::Path;
 
+use crate::cli::android::{self, AndroidPlan};
 use crate::cli::dist::{self, Plan};
 use crate::cli::server::{self, ServerPlan};
 use crate::cli::web::{self, WebPlan};
 
-/// The game's own build: a native folder, or a web one.
+/// What a game is packaged for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Platform {
+    /// The machine the build runs on.
+    #[default]
+    Native,
+    /// A browser (`--web`).
+    Web,
+    /// A phone (`--android`).
+    Android,
+}
+
+/// The game's own build: a native folder, a web one, or an APK.
 #[derive(Debug, PartialEq)]
 pub enum Build {
     /// `dist::run`: the executable beside its assets.
     Native,
     /// `web::run`: the page, the wasm and the pack.
     Web(WebPlan),
+    /// `android::run`: the APK.
+    Android(AndroidPlan),
 }
 
 /// Everything one `dist` writes.
@@ -33,13 +48,13 @@ pub struct Packaging {
 }
 
 /// Plans the build the manifest at `manifest` describes, under `out`, for
-/// the web when `for_web`.
-pub fn plan(manifest: &Path, out: &Path, for_web: bool) -> Result<Packaging, String> {
+/// `platform`.
+pub fn plan(manifest: &Path, out: &Path, platform: Platform) -> Result<Packaging, String> {
     let plan = dist::plan(manifest, out)?;
-    let build = if for_web {
-        Build::Web(web::plan(&plan, out))
-    } else {
-        Build::Native
+    let build = match platform {
+        Platform::Native => Build::Native,
+        Platform::Web => Build::Web(web::plan(&plan, out)),
+        Platform::Android => Build::Android(android::plan(&plan, manifest, out)?),
     };
     let server = server::plan(&plan, out);
     Ok(Packaging {
@@ -55,6 +70,7 @@ impl Packaging {
         match &self.build {
             Build::Native => dist::run(&self.plan, workspace)?,
             Build::Web(web) => web::run(&self.plan, web, workspace)?,
+            Build::Android(android) => android::run(&self.plan, android, workspace)?,
         }
         match &self.server {
             Some(server) => server::run(&self.plan, server, workspace),
@@ -69,19 +85,19 @@ mod tests {
 
     use super::*;
 
-    fn courtyard(for_web: bool) -> Packaging {
+    fn courtyard(platform: Platform) -> Packaging {
         let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
         plan(
             &workspace.join("games/courtyard/build.ron"),
             Path::new("out"),
-            for_web,
+            platform,
         )
         .expect("the courtyard's build.ron plans")
     }
 
     #[test]
     fn a_web_build_ships_the_game_s_wasm_and_its_native_server() {
-        let packaging = courtyard(true);
+        let packaging = courtyard(Platform::Web);
         let Build::Web(web) = &packaging.build else {
             panic!("a web build: {:?}", packaging.build);
         };
@@ -104,15 +120,16 @@ mod tests {
 
     #[test]
     fn a_native_build_ships_the_same_server() {
-        let native = courtyard(false);
+        let native = courtyard(Platform::Native);
         assert_eq!(native.build, Build::Native);
-        assert_eq!(native.server, courtyard(true).server);
+        assert_eq!(native.server, courtyard(Platform::Web).server);
     }
 
     #[test]
     fn a_manifest_that_cannot_ship_fails_before_anything_is_planned() {
         let missing = Path::new("no/such/build.ron");
-        assert!(plan(missing, Path::new("out"), true).is_err());
-        assert!(plan(missing, Path::new("out"), false).is_err());
+        for platform in [Platform::Native, Platform::Web, Platform::Android] {
+            assert!(plan(missing, Path::new("out"), platform).is_err());
+        }
     }
 }

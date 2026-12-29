@@ -139,6 +139,9 @@ rfd = { version = "0.18.0", default-features = false, features = ["xdg-portal"] 
 log = "0.4.33"
 notify-debouncer-full = "0.7"
 env_logger = "0.11.11"
+# Android's Java interface, for what it has nowhere else
+# (`fanalor-core/src/start/android/`); already in the tree through winit.
+jni = "0.22.4"
 # Gamepads: platform input, so only `fanalor-core` names it, beside winit.
 gilrs = "0.11.2"
 # Rasterizes and lays out glyphs for `Text`. A leaf crate: parses the font,

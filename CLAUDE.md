@@ -67,6 +67,7 @@ cargo run -p fanalor-editor -- --game platformer.build.ron    # the editor playi
 cargo test -p platformer --test hot_reload -- --ignored     # hot reload end to end (slow)
 cargo xtask dist                                            # package build.ron into dist/
 cargo xtask dist --web                                      # the same for the browser (docs/WEB.md)
+cargo xtask dist --android                                  # an APK for a phone (docs/ANDROID.md)
 cargo xtask new-game my-game [--3d]                         # a game crate in games/ (docs/decisions/d110-a-new-game-is-a-crate-in-the-engines-workspace.md, stage 78)
 cargo xtask new-game my-game --standalone ../my-game [--3d] [--engine-path .]  # a game in a repository of its own, the engine by tag (stage 184)
 cargo run -p fanalor-hub                                    # Fanalor Hub: create, open, upgrade standalone projects (stage 185)
@@ -122,7 +123,7 @@ games/
   breakout/, dodge/  two more sample games (physics events; timers, tweens, sensors)
   arena/             networked sample: client binary + `arena-server`, native and web
   courtyard/         3D sample: third person, ragdolls, world UI, hosted + `courtyard-server`
-docs/                ARCHITECTURE.md (+ decisions/, api-notes/), CONVENTIONS.md, MCP.md, WEB.md,
+docs/                ARCHITECTURE.md (+ decisions/, api-notes/), CONVENTIONS.md, MCP.md, WEB.md, ANDROID.md,
                      RELEASE.md (+ release-check.ron, the check's data; the release also
                      attaches Fanalor Hub via .github/workflows/hub-release.yml),
                      guide/ (the user guide; its <!-- ci --> blocks run in CI)
