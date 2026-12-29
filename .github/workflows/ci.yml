@@ -356,7 +356,9 @@ jobs:
           export CC_aarch64_linux_android="$ndk/aarch64-linux-android28-clang"
           export AR_aarch64_linux_android="$ndk/llvm-ar"
           cargo clippy --target aarch64-linux-android -p courtyard --lib -- -D warnings
-          FANALOR_DIST_PROFILE=dev cargo xtask dist --android --manifest games/courtyard/build.ron
+          # Unoptimised: what is tried is the packaging.
+          FANALOR_DIST_PROFILE=release CARGO_PROFILE_RELEASE_OPT_LEVEL=0 \
+            cargo xtask dist --android --manifest games/courtyard/build.ron
 
       # The courtyard's first frame against its lavapipe reference, and its
       # TV showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
