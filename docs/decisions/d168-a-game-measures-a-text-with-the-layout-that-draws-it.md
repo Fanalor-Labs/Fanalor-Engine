@@ -111,8 +111,8 @@ pixels, and of the three factors between them a tick could read one.
   `idle` are.
 - **The editor's game view** is the screen while the game plays, as for
   the HUD drawn on it. With none — a server, a `Headless` given no screen,
-  a size of zero or no number — it is zero points of one pixel each, never
-  an infinity: the area check is the caller's, the division is safe.
+  a size of zero or no number — it is zero points, of one pixel each times
+  the HUD size, never an infinity: the area check is the caller's, the division is safe.
 - Unity's `Canvas.scaleFactor` with `Screen.width`, Godot's
   `get_viewport_rect().size` (already in stretched units) and Bevy's
   `Window::width()` (logical, before `UiScale`) are this; Godot's shape,

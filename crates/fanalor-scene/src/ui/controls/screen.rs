@@ -34,7 +34,9 @@ impl UiControls {
     /// [`set_scale`](Self::set_scale) is in it from the next frame on, as
     /// it is on the screen.
     ///
-    /// In the editor it is the game view's, not the window's. With no
+    /// In the editor it is the game view's while the game plays there, else
+    /// the scene view's; never the window's, which `tick.input.screen()` may
+    /// be: use this one rather than divide that. With no
     /// screen — a dedicated server, a `Headless` run given none — it is
     /// zero both ways, so check before dividing by it. A
     /// [`UiPanel3D`](crate::UiPanel3D) has points of its own, which this
