@@ -37,6 +37,11 @@ use toolchain::Toolchain;
 /// this level too.
 const MIN_SDK: u32 = 28;
 
+/// The Android a game is made for: 15. Said here and not taken from the
+/// platform installed, or one commit would behave in two ways from two
+/// machines (from 16 on, Back no longer reaches a game as a key).
+const TARGET_SDK: u32 = 35;
+
 /// Where an Android build lands and what it is built from.
 #[derive(Debug, PartialEq)]
 pub struct AndroidPlan {
@@ -108,7 +113,7 @@ pub fn run(plan: &Plan, android: &AndroidPlan, workspace: &Path) -> Result<(), S
         version_code: version.code,
         icon: android.icon.is_some(),
         min_sdk: MIN_SDK,
-        target_sdk: tools.api,
+        target_sdk: TARGET_SDK,
         library: &library.name,
     };
 

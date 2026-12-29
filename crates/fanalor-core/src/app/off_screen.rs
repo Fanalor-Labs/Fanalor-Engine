@@ -11,7 +11,7 @@
 
 use winit::event_loop::{ActiveEventLoop, ControlFlow};
 
-use super::{platform, App};
+use super::App;
 
 impl App {
     /// The surface is about to go: draws nothing, ticks nothing and is not
@@ -36,17 +36,19 @@ impl App {
             return;
         }
         let size = window.inner_size();
-        if let Some(renderer) = self.renderer.as_mut() {
-            // A lost device's is made with the next one (`recovery.rs`).
-            if !renderer.context().is_lost() {
-                let restored = renderer.restore_surface(window.clone(), size.width, size.height);
-                if let Err(e) = restored {
-                    log::warn!("the window's surface could not be made again: {e}");
-                    platform::start_recovery(self, window.clone());
-                }
+        // A lost device's is made with the next one (`recovery.rs`).
+        let sound = self.renderer.as_mut().filter(|r| !r.context().is_lost());
+        let restored = sound.map(|r| r.restore_surface(window.clone(), size.width, size.height));
+        if let Some(Err(e)) = restored {
+            log::warn!("the window's surface could not be made again: {e}");
+            // So is this one's, from the next frame on.
+            if !self.plan_recovery() {
+                self.say_given_up();
             }
         }
         self.audio.resume();
+        // A field still typed in asks for its keyboard again.
+        self.ime = Default::default();
         // The game did not live through the time away, so its next step does
         // not jump over it.
         self.clock.skip_stall();

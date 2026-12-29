@@ -29,8 +29,10 @@ pub struct App<'a> {
 pub const ICON: &str = "@mipmap/icon";
 
 /// What a game's window handles itself. A change left out of this list
-/// makes Android destroy the activity and start another, mid-game.
-const HANDLED: &str = "orientation|screenSize|smallestScreenSize|screenLayout|keyboard\
+/// makes Android destroy the activity and start another, mid-game — and
+/// winit does not hear of the first one's end, so the game would hang.
+const HANDLED: &str = "locale|layoutDirection|touchscreen|colorMode|fontWeightAdjustment\
+                       |mcc|mnc|orientation|screenSize|smallestScreenSize|screenLayout|keyboard\
                        |keyboardHidden|navigation|uiMode|density|fontScale";
 
 impl App<'_> {

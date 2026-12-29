@@ -50,6 +50,19 @@ impl ApplicationHandler for Phone {
             return;
         }
         if self.away == 2 {
+            // What is left when the new surface would not do.
+            self.app
+                .renderer
+                .as_mut()
+                .expect("drawing")
+                .release_surface();
+            assert!(self.app.plan_recovery(), "a try is due");
+            self.since = self.ticks.get();
+            self.away += 1;
+            return;
+        }
+        if self.away == 3 {
+            assert_eq!(self.has_surface(), Some(true), "on another device");
             event_loop.exit();
             return;
         }
@@ -96,6 +109,6 @@ fn an_app_back_on_the_screen_goes_on_drawing_on_the_same_device() {
         .build()
         .expect("a display");
     event_loop.run_app(&mut phone).expect("ran");
-    assert_eq!(phone.away, 2);
+    assert_eq!(phone.away, 3);
     assert!(phone.ticks.get() >= 3 * A_WHILE, "it ticks once it is back");
 }

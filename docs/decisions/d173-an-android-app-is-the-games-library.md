@@ -61,6 +61,12 @@ break a game that builds one (173b). Without a key of the game's own it is
 signed with Android's shared debug key, so an update installs over the last;
 a key's passwords reach `apksigner` by the name of their variable.
 
+**Sound follows the phone.** AAudio closes a stream when headphones are put
+on or taken off, and `cpal` does not open another. The mixer outlives its
+stream: the next is opened on the device that is the default by then, within
+a second, and the music goes on from the same sample. Only on Android, where
+the platform leaves it to the app.
+
 **Folders.** Android sets no `HOME`. The app's own folder stands in for
 `XDG_DATA_HOME`, and its cache for `XDG_CACHE_HOME`, in the one function that
 reads the environment; `saves::dir::Platform` is a public enum a game may
@@ -76,6 +82,8 @@ too.
 
 - An `.aab` for the Play shop, any processor but arm64, a build with scenes
   and no code.
+- Sound held while a system window covers the game without taking the
+  surface: winit does not hand `Pause` on.
 - What a game would save as it is put away: no tick hears of it. An app off
   the screen may be ended with no further word, so save as it goes.
 - The server counts a client away for long as gone, as it would one that

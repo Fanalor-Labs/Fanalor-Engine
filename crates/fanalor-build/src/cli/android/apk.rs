@@ -31,13 +31,14 @@ pub fn assemble(
         Some(icon) => {
             tool::copy(icon, &stage.join(ICON_ENTRY))?;
             let compiled = stage.join("resources.zip");
+            // It reads the kind of resource from the folder's name, split
+            // at the host's own separator.
+            let entry: PathBuf = ICON_ENTRY.split('/').collect();
             tool::run(
-                Command::new(&tools.aapt2).current_dir(stage).args([
-                    "compile",
-                    "-o",
-                    "resources.zip",
-                    ICON_ENTRY,
-                ]),
+                Command::new(&tools.aapt2)
+                    .current_dir(stage)
+                    .args(["compile", "-o", "resources.zip"])
+                    .arg(entry),
                 "aapt2 compile (the icon)",
             )?;
             Some(compiled)

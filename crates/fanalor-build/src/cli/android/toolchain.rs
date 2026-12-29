@@ -90,7 +90,12 @@ pub struct Toolchain {
 impl Toolchain {
     /// The toolchain this process's environment names, Java included.
     pub fn find() -> Result<Self, String> {
-        let tools = Self::find_in(Host::current(), |key| std::env::var_os(key))?;
+        let tools = Self::find_in(Host::current(), |key| {
+            // From the root of the disk: some tools run in another folder.
+            let folder = std::env::var_os(key).filter(|value| !value.is_empty())?;
+            let whole = std::path::absolute(&folder);
+            Some(whole.map_or(folder, PathBuf::into_os_string))
+        })?;
         // `apksigner` is a script around `java`, whichever key signs.
         let java = tools
             .keytool

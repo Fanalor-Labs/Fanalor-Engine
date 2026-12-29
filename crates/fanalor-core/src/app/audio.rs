@@ -361,6 +361,11 @@ impl App {
         // Whether or not anything is playing: the clips finished voices handed
         // back are freed here, on the thread that can afford to.
         self.audio.end_frame();
+        // Once a second at most: a device on its way in is not there at once.
+        #[cfg(target_os = "android")]
+        if self.clock.frame_count().is_multiple_of(60) {
+            self.audio.follow_device();
+        }
     }
 }
 

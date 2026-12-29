@@ -93,6 +93,11 @@ impl App {
             return;
         };
         self.ime.follow(window, &self.world, editing);
+        // A tap on the field typed in brings back a keyboard put away.
+        #[cfg(target_os = "android")]
+        if editing.is_some() && input.pointer.went_down {
+            crate::start::show_keyboard(true);
+        }
         if let Some(rect) = editing.and_then(|field| layout.rect(field)) {
             // Where the IME puts its candidate window: under the field.
             let at = rect.min * scale;

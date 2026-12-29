@@ -167,6 +167,19 @@ impl Audio {
         }
     }
 
+    /// Goes on playing on the device that is the default now, when the one
+    /// it played on went away: headphones put on or taken off a phone. To be
+    /// asked once in a while: nothing while the device is there.
+    pub fn follow_device(&mut self) {
+        let Some(output) = self.output.as_mut().filter(|o| o.is_gone()) else {
+            return;
+        };
+        match output.reopen() {
+            Ok(()) => log::info!("the audio device changed; playing on the new one"),
+            Err(e) => log::debug!("no audio device to go on with yet: {e}"),
+        }
+    }
+
     /// Holds output where it is until [`resume`](Self::resume): an app that
     /// has left a phone's screen is not heard, and its sounds go on from
     /// where they were when it returns. A no-op without a device.

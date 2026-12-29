@@ -51,8 +51,8 @@ pub(crate) fn fill_screen(app: &AndroidApp) {
             if activity.is_null() {
                 return Ok(());
             }
-            // SAFETY: a global reference to the activity, valid until
-            // `onDestroy`, which runs on this same thread.
+            // SAFETY: a global reference to the activity, `android-activity`'s
+            // own, which `of` keeps.
             let activity = unsafe { env.as_cast_raw::<Global<Activity>>(&activity)? };
             activity
                 .get_window(env)?
