@@ -118,3 +118,30 @@ fn a_resize_recomputes_the_shrink_under_the_games_scale() {
     assert!((app.hud.points().y - 360.0).abs() < 1e-3);
     assert!(!clicks(&mut app, button, Vec2::new(240.0, 100.0), 1.0));
 }
+
+#[test]
+fn a_tick_s_screen_follows_a_resize_a_display_and_a_ui_scale_changed_at_once() {
+    // A 1600 × 900 window on a display at 125 %: 1280 × 720 points.
+    let (mut app, button) = app_with_button(Vec2::new(1600.0, 900.0));
+    app.update_ui_controls_at(FRAME, 1.25);
+    assert_eq!(app.ui_controls.screen(), Vec2::new(1280.0, 720.0));
+    assert_eq!(app.ui_controls.pixels_per_point(), 1.25);
+
+    // Between two frames: moved to a display at 200 %, made a phone's
+    // size, and the HUD size turned up. 2 × 390 / 540 × 1.5 pixels a point.
+    app.headless_screen = Some(Vec2::new(1400.0, 780.0));
+    app.ui_controls.set_scale(1.5);
+    assert_eq!(
+        app.ui_controls.screen(),
+        Vec2::new(1280.0, 720.0),
+        "this frame's until the next"
+    );
+    let ppp = 1.5 * 2.0 * 390.0 / 540.0;
+    // The button's drawn middle, 116 points in, under that scale alone.
+    assert!(clicks(&mut app, button, Vec2::splat(116.0 * ppp), 2.0));
+    assert!((app.ui_controls.pixels_per_point() - ppp).abs() < 1e-5);
+    let expected = Vec2::new(1400.0, 780.0) / ppp;
+    let screen = app.ui_controls.screen();
+    assert!((screen - expected).abs().max_element() < 1e-2, "{screen}");
+    assert_eq!(screen, app.hud.points(), "what the HUD is laid out on");
+}

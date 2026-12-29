@@ -187,3 +187,22 @@ fn while_editing_a_hud_button_takes_no_click_and_its_sprite_is_not_written() {
     assert_eq!(clicks, 0);
     assert!(!app.ui_controls.wrote_face(hud), "drawn at rest instead");
 }
+
+#[test]
+fn the_screen_in_points_is_the_game_view_s_not_the_window_s() {
+    let read = Rc::new(Cell::new((Vec2::ZERO, 0.0)));
+    let seen = read.clone();
+    let mut app = App::default()
+        .with_ui(|_, _| {})
+        .with_simulation()
+        .with_update(move |tick| seen.set((tick.ui.screen(), tick.ui.pixels_per_point())));
+    app.set_ui_scaling(UiScaling::OFF);
+    // The editor's viewport, before the game view took it over.
+    app.requested_size = (1920, 1080);
+    app.advance(FRAME);
+    assert_eq!(read.get(), (Vec2::new(1920.0, 1080.0), 1.0));
+    // 800 × 550 pixels of it; no window here, so one pixel a point.
+    give_view(&mut app);
+    app.advance(FRAME);
+    assert_eq!(read.get(), (Vec2::new(800.0, 550.0), 1.0));
+}
