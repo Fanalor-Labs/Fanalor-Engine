@@ -104,29 +104,46 @@ fn a_broken_surface_says_what_and_where() {
 }
 
 #[test]
-fn a_fifth_texture_or_a_bad_name_is_refused() {
-    let five = ["a", "b", "c", "d", "e"];
+fn a_ninth_texture_or_a_bad_name_is_refused() {
+    let nine = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
     let error =
-        compose_surface(TINTED, &layout(), &five, SurfaceLighting::Lit).expect_err("five textures");
-    assert!(error.contains("at most 4"), "{error}");
+        compose_surface(TINTED, &layout(), &nine, SurfaceLighting::Lit).expect_err("nine textures");
+    assert!(
+        error.contains("9 textures") && error.contains("at most 8") && error.contains("the 16"),
+        "{error}"
+    );
     assert!(compose_surface(TINTED, &layout(), &["not a name"], SurfaceLighting::Lit).is_err());
     assert!(compose_surface(TINTED, &layout(), &["__x"], SurfaceLighting::Lit).is_err());
-    // Four is the budget, and fits.
-    let four = "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    let uv = in.uv;\n    s.base_color = textureSample(a, surface_sampler, uv).rgb + textureSample(b, surface_sampler, uv).rgb + textureSample(c, surface_sampler, uv).rgb + textureSample(d, surface_sampler, uv).rgb;\n    return s;\n}\n";
-    let shader = checked(four, &["a", "b", "c", "d"], SurfaceLighting::Lit).expect("four fit");
-    let module = module(shader.source());
-    let textures = module
-        .global_variables
-        .iter()
-        .filter(|(_, g)| matches!(module.types[g.ty].inner, naga::TypeInner::Image { .. }))
-        .count() as u32;
-    // Five standard, four of its own, 140's shadow array and 141's sky
-    // cube and BRDF table: the plan's 12 of WebGL2's 16.
-    assert_eq!(textures, SURFACE_TEXTURES + CUSTOM_TEXTURES as u32 + 3);
-    assert_eq!(textures, 12);
-    assert!(
-        textures <= wgpu::Limits::downlevel_webgl2_defaults().max_sampled_textures_per_shader_stage
-    );
+    // One composed by hand past the composer's check is refused too, not
+    // left to the pipeline.
+    let own = "@group(1) @binding(16) var ninth: texture_2d<f32>;\nfn surface(in: SurfaceInput) -> Surface { return standard_surface(in); }\n";
+    let composed = compose_surface(own, &layout(), &[], SurfaceLighting::Lit).expect("composes");
+    let error = SurfaceShader::new(composed, 9).expect_err("no such slot");
+    assert!(error.contains("ninth"), "{error}");
+}
+
+#[test]
+fn a_material_takes_the_larger_group_only_past_four_textures() {
+    let names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    let source = "fn surface(in: SurfaceInput) -> Surface { return standard_surface(in); }\n";
+    for count in 0..=names.len() {
+        let shader = checked(source, &names[..count], SurfaceLighting::Lit).expect("valid");
+        let slots = shader.slots();
+        assert_eq!(slots.count(), if count > 4 { 8 } else { 4 }, "{count}");
+        assert_eq!(slots.more(), slots.count() - CUSTOM_TEXTURES);
+        // A shader reads its fourth texture at the binding it had.
+        let module = module(shader.source());
+        for (i, name) in names[..count].iter().enumerate() {
+            let (_, global) = module
+                .global_variables
+                .iter()
+                .find(|(_, g)| g.name.as_deref() == Some(*name))
+                .expect("declared");
+            let at = global.binding.expect("bound");
+            assert_eq!((at.group, at.binding), (1, 8 + i as u32));
+        }
+    }
+    assert_eq!(SurfaceShader::standard().slots().count(), CUSTOM_TEXTURES);
 }
 
 #[test]

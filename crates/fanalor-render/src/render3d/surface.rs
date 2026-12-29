@@ -18,14 +18,15 @@ mod layouts;
 mod material;
 mod pipeline;
 mod shader;
+mod slots;
 mod standard;
 mod uniform;
 mod vertex_offset;
 
 pub use bank::SurfaceBank;
 pub use compose::{
-    compose_surface, standard_source, SurfaceLighting, CUSTOM_TEXTURES, SURFACE_ENTRIES,
-    SURFACE_ENTRY,
+    compose_surface, standard_source, SurfaceLighting, CUSTOM_TEXTURES, MAX_CUSTOM_TEXTURES,
+    SURFACE_ENTRIES, SURFACE_ENTRY,
 };
 pub use custom::{CustomImage, CustomShading, TextureSpace};
 pub use key::{AlphaClass, SurfaceKey, SurfacePass, SurfaceVertex};
@@ -41,13 +42,6 @@ mod tests {
     use wgpu::naga;
 
     use super::*;
-
-    /// What WebGL2 guarantees a fragment stage, and the share the plan
-    /// leaves the standard surface (docs/decisions/3d-overview.md, "Materials": five
-    /// standard, four custom, the shadow array, the specular cube and the
-    /// BRDF table — 12 of 16).
-    const WEBGL2_FRAGMENT_TEXTURES: u32 = 16;
-    const PLANNED_TEXTURES: u32 = 12;
 
     fn module() -> naga::Module {
         let source = &standard_source();
@@ -66,25 +60,18 @@ mod tests {
     fn the_surface_shader_validates_within_the_webgl2_budgets() {
         let module = module();
         let limits = wgpu::Limits::downlevel_webgl2_defaults();
-        assert_eq!(
-            limits.max_sampled_textures_per_shader_stage,
-            WEBGL2_FRAGMENT_TEXTURES
-        );
         let textures = module
             .global_variables
             .iter()
             .filter(|(_, g)| matches!(module.types[g.ty].inner, naga::TypeInner::Image { .. }))
             .count() as u32;
-        // Every slot the layouts bind — five standard, four custom, 140's
-        // shadow array, 141's sky cube and BRDF table: the plan's twelve.
-        let bound = SURFACE_TEXTURES + CUSTOM_TEXTURES as u32 + 3;
+        // What the layouts bind, custom slots included: `limits_tests`.
         assert_eq!(
             textures,
             SURFACE_TEXTURES + 3,
             "the standard samples its five, the shadow map, the cube and the table"
         );
-        assert_eq!(bound, PLANNED_TEXTURES);
-        assert!(bound <= limits.max_sampled_textures_per_shader_stage);
+        assert!(textures <= limits.max_sampled_textures_per_shader_stage);
         let samplers = module
             .global_variables
             .iter()
@@ -138,3 +125,5 @@ mod tests {
 mod bank_tests;
 #[cfg(test)]
 mod custom_tests;
+#[cfg(test)]
+mod limits_tests;

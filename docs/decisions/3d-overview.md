@@ -81,6 +81,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 186 (0.6) | Everything in 0.6, played together; the courtyard's mouse look only while the cursor is held ("The sample") | [The 0.6 stages played together](186-the-0-6-stages-played-together.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
+| d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -499,7 +500,7 @@ loads); `domain: Surface` is a 3D material.
   from `standard_surface(in)` — the file's `standard` block evaluated — and
   change what it wants (Bevy's `ExtendedMaterial`, Godot's spatial shader
   writing `ALBEDO`). `lighting: Unlit` skips the lighting. Uniforms by
-  stage 83's rules, plus up to four named textures. Checked with naga when
+  stage 83's rules, plus up to eight named textures (four until d169). Checked with naga when
   the material loads; a broken one draws the standard material and shows
   its error in the inspector.
 - **Every pass runs the material.** `MaterialBank` compiles a pipeline per
@@ -524,8 +525,11 @@ loads); `domain: Surface` is a 3D material.
   picture the camera drawing into it made earlier in the frame; a camera
   leaves out the meshes whose material samples its own texture ("2.5D
   bridges").
-- **Fragment textures** stay inside WebGL2's 16: five standard, four custom,
-  the shadow array, the specular cube and the BRDF table = 12.
+- **Fragment textures** stay inside WebGL2's 16: five standard, the shadow
+  array, the specular cube and the BRDF table, and a material's own — four
+  slots for one naming four or fewer (12 in all), eight for one naming more
+  (all 16; 0.6.4, d169). A texture the lit stage gains from here on must
+  share one of those.
 - Rejected: a separate `.material3d.ron` (two asset kinds a user must tell
   apart in the browser, two loaders), a shader graph (as in stage 83), and
   materials writing the whole vertex stage (Bevy's `vertex_shader`):

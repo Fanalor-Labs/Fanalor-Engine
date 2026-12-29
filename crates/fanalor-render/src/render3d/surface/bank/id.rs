@@ -22,7 +22,7 @@ impl SurfaceBank {
     ) -> Self {
         Self {
             pass: SurfacePass::Id,
-            layouts: super::layouts::pipeline_layouts(
+            layouts: super::layouts::PipelineLayouts::new(
                 device,
                 "surface-3d-id",
                 &layouts.shadow_frame,
