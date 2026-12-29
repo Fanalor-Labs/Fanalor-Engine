@@ -19,7 +19,8 @@ pub enum Platform {
     Windows,
     /// macOS: the user's Application Support folder.
     MacOs,
-    /// Linux and the other Unixes: the XDG base directories.
+    /// Linux and the other Unixes: the XDG base directories. Android too,
+    /// the app's own folders standing in for them.
     Unix,
     /// A browser: no folders, only the page's `localStorage`, under keys
     /// that read as the path below (`/<game>/saves/<slot>.save.ron`).
@@ -44,7 +45,17 @@ impl Platform {
 /// `game`'s saves folder on this machine, or `None` when the environment
 /// names no home to put it in.
 pub fn saves_dir(game: &str) -> Option<PathBuf> {
-    resolve(Platform::current(), game, |key| std::env::var_os(key))
+    resolve(Platform::current(), game, environment)
+}
+
+/// What the rules read their folders from: the environment, or on Android,
+/// which sets none of it, the app's own folders under the Unix names.
+fn environment(key: &str) -> Option<OsString> {
+    #[cfg(target_os = "android")]
+    if let Some(folder) = crate::start::folder_of(key) {
+        return Some(folder.into_os_string());
+    }
+    std::env::var_os(key)
 }
 
 /// The rules, with the platform and environment passed in so they can be
@@ -82,7 +93,7 @@ pub fn resolve(
 /// manager keeps its list under (stage 185). Unlike
 /// [`saves_dir`], [`SAVE_DIR_ENV`] does not move it.
 pub fn data_dir() -> Option<PathBuf> {
-    data_dir_of(Platform::current(), |key| std::env::var_os(key))
+    data_dir_of(Platform::current(), environment)
 }
 
 /// [`data_dir`]'s rules, with the platform and environment passed in.
@@ -108,7 +119,7 @@ pub fn data_dir_of(platform: Platform, env: impl Fn(&str) -> Option<OsString>) -
 /// machine: on Windows a roaming profile does not copy it from one machine
 /// to the next. Where the project manager keeps its builds (stage 185).
 pub fn cache_dir() -> Option<PathBuf> {
-    cache_dir_of(Platform::current(), |key| std::env::var_os(key))
+    cache_dir_of(Platform::current(), environment)
 }
 
 /// [`cache_dir`]'s rules, with the platform and environment passed in.

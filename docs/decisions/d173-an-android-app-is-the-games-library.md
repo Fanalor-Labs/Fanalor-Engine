@@ -1,0 +1,62 @@
+# An Android app is the game's library, and outlives its surface
+
+A game's request: the game on a phone, installed from a link, against the
+server the desktop plays on. The browser does not serve it (its transport,
+the weight of its assets). What was missing was everything between "winit,
+wgpu and cpal each run on Android" and a game that does.
+
+**The library is the app.** Android opens an app by loading a `cdylib` and
+calling into it, and a game already is one, for the editor to load. So a
+game adds one line, `fanalor_core::android_main!(start)`, naming the
+`start` its `main` hands to `when_assets_ready`. Bevy's `#[bevy_main]` is
+the same idea as an attribute on `main`; here `main` belongs to the binary,
+which an APK has no use for, so `start` moves to the library and both call
+it. The macro is nothing on every other target.
+
+**The system's own activity.** `android-activity` offers `NativeActivity`,
+which is in every Android, and `GameActivity`, a Java class from Google's
+repository. The first needs no Java, no Kotlin and no Gradle: an APK is a
+manifest, a library and a pack. What `GameActivity` adds is mostly text
+input, which is where this may be weighed again.
+
+**The surface comes and goes; the device stays.** The system takes the
+window's surface each time the app leaves the screen. `suspended` lets go of
+it before returning, as it must, and `resumed` makes another from the same
+instance and adapter, in the same format (`GpuContext::restore_surface`).
+Bevy does the same with its `RawHandleWrapper`. The road already there, the
+one a lost device takes (d158), makes the device and every store again: right
+for a loss, a loading screen for a look at a message. It is still the way on
+when the new surface will not do. In between nothing ticks and nothing is
+heard, and the loop waits: between two frames a phone's always waits for the
+redraw the frame asked for (`ControlFlow::Wait`), where a desktop's polls,
+because a paused app that polls holds a core for nobody.
+
+**The pack is mapped.** The files are one `game.pak` in the APK, the one a
+web build fetches, stored and not compressed, so `AAsset_getBuffer` hands
+back a mapping of the APK itself. `pack::entries` reads only its headers and
+`fs::mount_static` keeps slices of it: a game of 270 MB starts without
+copying one of them, and a file is copied when it is read. Copying it all
+out to the app's folder at the first start, which many engines do, would
+hold it twice on the phone.
+
+**Folders.** Android sets no `HOME`. The app's own folder stands in for
+`XDG_DATA_HOME`, and its cache for `XDG_CACHE_HOME`, in the one function that
+reads the environment; `saves::dir::Platform` is a public enum a game may
+match on, and a patch keeps it as it is (173b), so Android is its `Unix`.
+
+**An app that ends takes its process with it.** Android keeps the process
+and would call into the same library again, where winit makes one event loop
+in a process's life. The activity is finished when the game returns, and the
+process ends half a second later. Unity's `Application.Quit` ends its process
+too.
+
+**Not yet**
+
+- What a game would save as it is put away: no tick hears of it. An app off
+  the screen may be ended with no further word, so save as it goes.
+- The server counts a client away for long as gone, as it would one that
+  hangs; coming back is a new join.
+- A system that destroys the activity and keeps the process (memory, the
+  developer option "Don't keep activities"): winit does not say so.
+- The system's clipboard, the area beside the camera, the back button as a
+  key a game can bind, gamepads (`gilrs` has no Android).

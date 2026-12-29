@@ -62,6 +62,7 @@ mod look;
 mod pilot;
 pub mod remote;
 mod session;
+mod start;
 mod steer;
 pub mod tag;
 pub mod tv;
@@ -75,6 +76,7 @@ pub use session::{
     advertise, host_options, lobby_config, net_config, replication_config, Session, GAME_ID,
     INTEREST_RADIUS, PROTOCOL,
 };
+pub use start::start;
 pub use steer::{Steer, Tag};
 pub use tag::{STUN_SECONDS, TAG_COOLDOWN, TAG_RANGE};
 pub use walk::walk;

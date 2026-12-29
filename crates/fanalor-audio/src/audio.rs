@@ -167,6 +167,15 @@ impl Audio {
         }
     }
 
+    /// Holds output where it is until [`resume`](Self::resume): an app that
+    /// has left a phone's screen is not heard, and its sounds go on from
+    /// where they were when it returns. A no-op without a device.
+    pub fn pause(&self) {
+        if let Some(output) = &self.output {
+            output.pause();
+        }
+    }
+
     /// Whether the device is playing: `false` while a browser holds it back
     /// for a user gesture ([`resume`](Self::resume)), and with no device.
     pub fn is_running(&self) -> bool {

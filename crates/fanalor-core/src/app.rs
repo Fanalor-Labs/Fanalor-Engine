@@ -27,6 +27,8 @@ mod measure_text;
 #[cfg(not(target_arch = "wasm32"))]
 mod native;
 mod net_counters;
+#[cfg(not(target_arch = "wasm32"))]
+mod off_screen;
 mod open;
 #[cfg(not(target_arch = "wasm32"))]
 mod pacer;
@@ -235,6 +237,9 @@ pub struct App {
     /// The game's network session, received before the ticks and flushed
     /// after them.
     net: tick_net::Net,
+    /// The system has taken the window's surface back: the app is not on
+    /// the screen (`app/off_screen.rs`).
+    off_screen: bool,
     /// The output device, or a silent stand-in when there is none.
     ///
     /// Not an `Option`: [`Audio::silent`] already is the "no device" case, and

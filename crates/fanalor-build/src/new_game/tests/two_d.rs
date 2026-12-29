@@ -12,12 +12,14 @@ fn the_2d_template_is_pinned_file_by_file() {
     // `main.rs` and `tests/lobby.rs`, which build `WindowConfig` and the
     // lobby's options through setters now that they are non-exhaustive,
     // and again for `main.rs`'s chain indented as rustfmt writes it; and
-    // by stage 176 for its scene, written at scene format version 3.
+    // by stage 176 for its scene, written at scene format version 3; and by
+    // d173 for `start`, which moved from `main.rs` to the library.
     // `--3d` changes none of it; a change to the 2D template is made here
     // on purpose, or not at all.
-    const PINNED: [(&str, u64); 8] = [
+    const PINNED: [(&str, u64); 9] = [
         ("Cargo.toml", 0x7121_ee1b_f852_06cb),
         ("src/main.rs", 0x36b1_281e_0bc4_b881),
+        ("src/start.rs", 0x0),
         ("tests/lobby.rs", 0xca14_77f3_93a0_ddd2),
         ("build.ron", 0x9048_8112_14a7_6fb2),
         ("README.md", 0x81ca_d60b_f91c_eb05),

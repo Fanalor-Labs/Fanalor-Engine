@@ -9,13 +9,15 @@
 //! test mounts a pack, which is how the web path is tested without a
 //! browser.
 
+use std::borrow::Cow;
 use std::collections::HashMap;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{PoisonError, RwLock};
 
-/// A pack's files by their path relative to its root, `/`-separated.
-type Files = HashMap<String, Vec<u8>>;
+/// A pack's files by their path relative to its root, `/`-separated: owned,
+/// or where they already are for as long as the program runs.
+type Files = HashMap<String, Cow<'static, [u8]>>;
 
 /// The mounted packs, each under its root.
 static MOUNTED: RwLock<Vec<(PathBuf, Files)>> = RwLock::new(Vec::new());
@@ -24,8 +26,22 @@ static MOUNTED: RwLock<Vec<(PathBuf, Files)>> = RwLock::new(Vec::new());
 /// they were on disk under `root`. A later mount of the same root replaces
 /// the earlier one.
 pub fn mount(root: impl Into<PathBuf>, files: impl IntoIterator<Item = (String, Vec<u8>)>) {
-    let root = root.into();
-    let files: Files = files.into_iter().collect();
+    let files = files.into_iter().map(|(path, bytes)| (path, bytes.into()));
+    mount_files(root.into(), files.collect());
+}
+
+/// [`mount`], for bytes that stay where they are for as long as the program
+/// runs — a pack the system maps from the app's own package: a file is
+/// copied when it is read, never before.
+pub fn mount_static(
+    root: impl Into<PathBuf>,
+    files: impl IntoIterator<Item = (String, &'static [u8])>,
+) {
+    let files = files.into_iter().map(|(path, bytes)| (path, bytes.into()));
+    mount_files(root.into(), files.collect());
+}
+
+fn mount_files(root: PathBuf, files: Files) {
     let mut mounted = MOUNTED.write().unwrap_or_else(PoisonError::into_inner);
     mounted.retain(|(existing, _)| *existing != root);
     mounted.push((root, files));
@@ -62,7 +78,7 @@ pub fn read_at_most(path: &Path, max: usize) -> io::Result<Vec<u8>> {
         if bytes.len() > max {
             return Err(over(bytes.len() as u64));
         }
-        Ok(bytes.clone())
+        Ok(bytes.to_vec())
     }) {
         return found;
     }
@@ -149,7 +165,7 @@ fn from_pack(path: &Path) -> Option<io::Result<Vec<u8>>> {
     with_pack(path, |root, relative, files, key| {
         files
             .get(key)
-            .cloned()
+            .map(|bytes| bytes.to_vec())
             .ok_or_else(|| not_in_pack(root, relative))
     })
 }
@@ -374,5 +390,19 @@ mod tests {
         assert_eq!(read_range(&disk, 2, 3).expect("read"), vec![2, 3, 4]);
         assert_eq!(read_range(&disk, 8, 5).expect("read"), vec![8, 9]);
         let _ = std::fs::remove_file(&disk);
+    }
+
+    #[test]
+    fn files_left_where_they_are_answer_as_the_copied_ones_do() {
+        static PACKED: &[u8] = b"0123456789";
+        let root = Path::new("/fanalor-static-pack");
+        mount_static(root, [("sounds/a.ogg".to_owned(), PACKED)]);
+        let at = root.join("sounds/a.ogg");
+        assert_eq!(read(&at).expect("whole"), PACKED);
+        assert_eq!(read_range(&at, 4, 3).expect("a part"), b"456");
+        assert!(read_at_most(&at, 9).is_err(), "over what it may be");
+        assert_eq!(files_in(&root.join("sounds")).expect("listed"), ["a.ogg"]);
+        assert!(is_packed(&at));
+        unmount(root);
     }
 }

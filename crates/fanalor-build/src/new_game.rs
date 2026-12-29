@@ -38,6 +38,7 @@ pub enum Dimension {
 const SHARED: [(&str, &str); 5] = [
     ("Cargo.toml", include_str!("../template/Cargo.toml.tpl")),
     ("src/main.rs", include_str!("../template/main.rs.tpl")),
+    ("src/start.rs", include_str!("../template/start.rs.tpl")),
     ("tests/lobby.rs", include_str!("../template/lobby.rs.tpl")),
     ("build.ron", include_str!("../template/build.ron.tpl")),
     ("README.md", include_str!("../template/README.md.tpl")),

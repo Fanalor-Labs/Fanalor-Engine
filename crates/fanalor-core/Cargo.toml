@@ -64,8 +64,6 @@ web-sys = { workspace = true, features = [
     "Response",
 ] }
 
-# egui-winit's defaults, natively: the system clipboard, links, and both
-# Linux display servers. The web has none of them.
 [target.'cfg(not(target_arch = "wasm32"))'.dependencies]
 # The logger games start through `logging::init`, terminal or file.
 env_logger.workspace = true
@@ -73,9 +71,20 @@ env_logger.workspace = true
 # when the crate's sources change.
 libloading.workspace = true
 notify-debouncer-full.workspace = true
+
+# What only a desktop has: neither `arboard` nor a display server is on
+# Android.
+[target.'cfg(not(any(target_arch = "wasm32", target_os = "android")))'.dependencies]
+# egui-winit's defaults: the system clipboard, links, and both Linux display
+# servers.
 egui-winit = { workspace = true, features = ["clipboard", "links", "wayland", "x11"] }
 # `tick.clipboard`: the desktop's clipboard.
 arboard.workspace = true
+
+# An app is an activity: the system's own, in native code, so an APK holds
+# no Java.
+[target.'cfg(target_os = "android")'.dependencies]
+winit = { workspace = true, features = ["android-native-activity"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # Wayland's, which `arboard` does not reach.

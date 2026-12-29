@@ -42,7 +42,7 @@ const MAX_ASCENT: usize = 6;
 ///
 /// [`App::with_asset_root`](../../fanalor_core/struct.App.html) overrides this;
 /// this is what it falls back to.
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 pub fn default_root() -> PathBuf {
     resolve_root(
         std::env::var_os(ROOT_ENV).map(PathBuf::from),
@@ -54,10 +54,10 @@ pub fn default_root() -> PathBuf {
     )
 }
 
-/// On the web: the asset folder of the pack mounted before the game started
+/// On the web and on Android: the asset folder of the pack mounted before the game started
 /// (`fanalor_core::when_assets_ready`). There is no environment, manifest
 /// directory or executable to resolve from, and the pack's layout is fixed.
-#[cfg(target_arch = "wasm32")]
+#[cfg(any(target_arch = "wasm32", target_os = "android"))]
 pub fn default_root() -> PathBuf {
     Path::new(crate::pack::PACK_ROOT).join(crate::pack::PACK_ASSETS)
 }

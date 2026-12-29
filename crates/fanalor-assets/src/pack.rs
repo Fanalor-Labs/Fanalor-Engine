@@ -133,6 +133,14 @@ pub fn encode<'a>(
 
 /// Reads a pack back into its files, in the order they were written.
 pub fn decode(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, PackError> {
+    let files = entries(bytes)?.into_iter();
+    Ok(files.map(|(path, data)| (path, data.to_vec())).collect())
+}
+
+/// [`decode`], each file left where it is in `bytes`: for a pack that is
+/// mapped rather than read, so a game's whole weight is not copied before
+/// it starts.
+pub fn entries(bytes: &[u8]) -> Result<Vec<(String, &[u8])>, PackError> {
     let mut reader = Reader { rest: bytes };
     if reader.take(4).ok() != Some(&MAGIC[..]) {
         return Err(PackError::NotAPack);
@@ -159,7 +167,7 @@ pub fn decode(bytes: &[u8]) -> Result<Vec<(String, Vec<u8>)>, PackError> {
             .to_owned();
         check_path(&path)?;
         let len = usize::try_from(reader.u64()?).map_err(|_| PackError::Truncated)?;
-        let data = reader.take(len)?.to_vec();
+        let data = reader.take(len)?;
         if !seen.insert(path.clone()) {
             return Err(PackError::Duplicate(path));
         }
@@ -318,5 +326,14 @@ mod tests {
             encode([("a", &b""[..]), ("a", &b""[..])]),
             Err(PackError::Duplicate("a".to_owned()))
         );
+    }
+
+    #[test]
+    fn entries_are_the_packs_own_bytes() {
+        let pack = encode([("a.txt", &b"one"[..]), ("b/c.txt", &b""[..])]).expect("encoded");
+        let entries = entries(&pack).expect("read");
+        assert_eq!(entries[0], ("a.txt".to_owned(), &b"one"[..]));
+        assert_eq!(entries[1], ("b/c.txt".to_owned(), &b""[..]));
+        assert!(pack.as_ptr_range().contains(&entries[0].1.as_ptr()));
     }
 }

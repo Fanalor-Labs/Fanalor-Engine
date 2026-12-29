@@ -106,6 +106,13 @@ impl Output {
         }
     }
 
+    /// Stops the stream where it is until [`resume`](Self::resume).
+    pub fn pause(&self) {
+        if let Err(e) = self.stream.pause() {
+            log::warn!("audio output could not be paused: {e}");
+        }
+    }
+
     /// Whether the stream is playing — natively from the start; in a
     /// browser once the page's `AudioContext` reports `running`, which it
     /// does only after a [`resume`](Self::resume) asked inside an event the

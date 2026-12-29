@@ -340,6 +340,23 @@ jobs:
           xvfb-run -a cargo test -p fanalor-editor --test particle_preview -- --ignored
           xvfb-run -a cargo test -p fanalor-editor --test game_view -- --ignored
 
+      # An app put away and brought back as a phone does it, on a window:
+      # its surface let go of and made again on the same device
+      # (crates/fanalor-core/src/app/off_screen/tests.rs).
+      - name: An app off the screen and back
+        if: runner.os == 'Linux'
+        run: xvfb-run -a cargo test -p fanalor-core --lib off_screen -- --ignored
+
+      # The engine and a game's library, compiled for a phone.
+      - name: The engine for Android
+        if: runner.os == 'Linux'
+        run: |
+          rustup target add aarch64-linux-android
+          ndk="$(ls -d "$ANDROID_HOME"/ndk/* | sort -V | tail -1)/toolchains/llvm/prebuilt/linux-x86_64/bin"
+          export CC_aarch64_linux_android="$ndk/aarch64-linux-android28-clang"
+          export AR_aarch64_linux_android="$ndk/llvm-ar"
+          cargo clippy --target aarch64-linux-android -p courtyard --lib -- -D warnings
+
       # The courtyard's first frame against its lavapipe reference, and its
       # TV showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
       # and tv.rs), and the witness that reports them (stage 164,

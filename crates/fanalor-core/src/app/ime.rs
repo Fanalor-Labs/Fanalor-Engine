@@ -61,6 +61,9 @@ impl Ime {
             window.set_ime_allowed(true);
         } else if now.allowed != self.allowed {
             window.set_ime_allowed(now.allowed);
+            // Its keyboard is on the screen, and winit leaves it to the app.
+            #[cfg(target_os = "android")]
+            crate::start::show_keyboard(now.allowed);
         }
         *self = now;
     }

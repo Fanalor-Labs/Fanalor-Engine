@@ -466,6 +466,7 @@ its line here, in order.
 - [A closed window gives the game one last frame](decisions/d170-a-closed-window-gives-the-game-one-last-frame.md)
 - [A field hides its text by a mark beside it, and shows a sign for each letter](decisions/d171-a-field-hides-its-text-by-a-mark-beside-it.md)
 - [A mesh is solid whether or not a step runs: the query that meets it builds it](decisions/d172-a-mesh-is-solid-whether-or-not-a-step-runs.md)
+- [An Android app is the game's library, and outlives its surface](decisions/d173-an-android-app-is-the-games-library.md)
 
 ### API notes
 
@@ -477,6 +478,7 @@ covers two libraries together stays one file named for both.
 - [egui 0.35 API notes](api-notes/egui.md)
 - [`cpal` 0.18 and `symphonia` 0.6 API notes](api-notes/cpal-symphonia.md)
 - [`arboard` 3.6 and `smithay-clipboard` 0.7 notes: the system's clipboard](api-notes/arboard-smithay-clipboard.md)
+- [Android: `winit` 0.30 over `android-activity` 0.6, notes](api-notes/android.md)
 - [`fontdue` 0.9 notes](api-notes/fontdue.md)
 - [`rustybuzz` 0.20, `unicode-bidi` 0.3, `unicode-linebreak` 0.1 notes](api-notes/rustybuzz-unicode-bidi-linebreak.md)
 - [`gilrs` 0.11 notes](api-notes/gilrs.md)

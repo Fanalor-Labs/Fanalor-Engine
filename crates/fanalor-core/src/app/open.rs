@@ -40,7 +40,23 @@ impl App {
     /// On the web this returns at once, the browser driving the loop from
     /// then on; natively it returns when the loop ends.
     pub fn run(self) {
-        let event_loop = EventLoop::new().expect("failed to create event loop");
-        platform::run(self, event_loop);
+        platform::run(self, event_loop());
     }
+}
+
+/// The loop the window's events come through.
+#[cfg(not(target_os = "android"))]
+fn event_loop() -> EventLoop<()> {
+    EventLoop::new().expect("failed to create event loop")
+}
+
+/// The loop of the app the system opened.
+#[cfg(target_os = "android")]
+fn event_loop() -> EventLoop<()> {
+    use winit::platform::android::EventLoopBuilderExtAndroid;
+    let app = crate::start::app().expect("the game starts through `fanalor_core::android_main!`");
+    EventLoop::builder()
+        .with_android_app(app)
+        .build()
+        .expect("failed to create event loop")
 }

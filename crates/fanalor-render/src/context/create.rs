@@ -105,6 +105,8 @@ impl GpuContext {
 
         Ok(Self {
             surface: Some(surface),
+            #[cfg(not(target_arch = "wasm32"))]
+            origin: Some(super::window_surface::Origin { instance, adapter }),
             device,
             queue,
             config,
@@ -155,6 +157,8 @@ impl GpuContext {
         let targets = TargetSupport::of(&adapter, device.features(), config.format);
         Some(Self {
             surface: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            origin: None,
             device,
             queue,
             format: config.format,

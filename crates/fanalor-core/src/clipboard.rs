@@ -12,22 +12,26 @@ use std::sync::Arc;
 use winit::event_loop::ActiveEventLoop;
 use winit::window::Window;
 
-#[cfg(all(not(target_arch = "wasm32"), not(target_os = "linux")))]
+#[cfg(target_os = "android")]
+use self::app as platform;
+#[cfg(not(any(target_arch = "wasm32", target_os = "linux", target_os = "android")))]
 use self::desktop as platform;
 #[cfg(target_os = "linux")]
 use self::linux as platform;
 #[cfg(target_arch = "wasm32")]
 use self::page as platform;
 
+#[cfg(target_os = "android")]
+mod app;
 #[cfg(target_os = "linux")]
 mod deadline;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod desktop;
 #[cfg(target_os = "linux")]
 mod linux;
 #[cfg(target_arch = "wasm32")]
 mod page;
-#[cfg(not(target_arch = "wasm32"))]
+#[cfg(not(any(target_arch = "wasm32", target_os = "android")))]
 mod system;
 
 /// The clipboard: `tick.clipboard`.
@@ -46,6 +50,8 @@ mod system;
 ///   `localhost`, soon after a key or a click — but may not read it, so
 ///   [`text`](Self::text) is always `None`; a text field still takes
 ///   Ctrl+V, whose text the browser hands over.
+/// - **An Android app**: one of its own, in memory; the system's is not
+///   reached yet.
 /// - **Without a window** ([`Headless`](crate::Headless), a test, a
 ///   dedicated server): one of its own, in memory, empty at first.
 ///
