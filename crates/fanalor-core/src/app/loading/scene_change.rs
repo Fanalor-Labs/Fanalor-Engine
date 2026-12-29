@@ -27,7 +27,7 @@
 use std::collections::HashSet;
 
 use fanalor_assets::AssetPath;
-use fanalor_ecs::Entity;
+use fanalor_ecs::{Entity, World};
 use fanalor_scene::{hierarchy, prefab, Persistent, Transform2D};
 
 use super::budget::FrameBudget;
@@ -83,6 +83,14 @@ pub(super) struct SceneChange {
     started: bool,
 }
 
+impl SceneChange {
+    /// What it has put in `world` and not brought in step
+    /// ([`SceneBuild::unsynced`]).
+    pub(super) fn unsynced(&self, world: &World) -> Vec<Entity> {
+        self.build.unsynced(world)
+    }
+}
+
 impl Tick<'_> {
     /// Changes to the scene at `path` over the frames to come, with the
     /// prefab at `loading` on screen until it is in — see the module.
@@ -133,8 +141,9 @@ impl App {
                 path.as_str()
             );
             self.take_down(&previous.screen);
-            let entities = previous.build.entities().to_vec();
-            self.take_down(&entities);
+            let left = previous.unsynced(&self.world);
+            self.take_back(previous.build.entities());
+            self.sync_left(&left);
         }
         let screen = match loading_screen {
             Some(screen) => self.spawn_loading_screen(screen),
@@ -249,7 +258,8 @@ impl App {
     fn sweep_for_change(&mut self, screen: &[Entity], streaming: &mut Streaming) {
         let keep: HashSet<Entity> = screen.iter().copied().collect();
         self.sweep_roots(&keep);
-        streaming.forget();
+        let left = streaming.forget(&self.world);
+        self.sync_left(&left);
     }
 
     /// Spawns the loading screen prefab, its assets resolved this frame.
@@ -276,9 +286,21 @@ impl App {
         }
     }
 
-    /// Despawns `roots` and what is under them, but for a root marked
-    /// persistent — a loading screen, or what a replaced change had brought
-    /// so far.
+    /// Despawns what a replaced change had brought so far, but for what a
+    /// persistent root keeps: itself and everything under it, as a sweep
+    /// leaves it.
+    fn take_back(&mut self, entities: &[Entity]) {
+        for &entity in entities {
+            let above = hierarchy::ancestors(&self.world, entity);
+            let root = above.last().copied().unwrap_or(entity);
+            if self.world.is_alive(entity) && self.world.get::<Persistent>(root).is_none() {
+                hierarchy::despawn_recursive(&mut self.world, entity);
+            }
+        }
+    }
+
+    /// Despawns a loading screen's `roots` and what is under them, but for
+    /// one marked persistent.
     fn take_down(&mut self, roots: &[Entity]) {
         for &root in roots {
             if self.world.is_alive(root) && self.world.get::<Persistent>(root).is_none() {

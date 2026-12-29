@@ -1,15 +1,56 @@
 //! A load's prefab instances brought in step with their prefabs, as a
-//! scene change brings the whole world's.
+//! scene change brings the ones it read: one a unit — and, for a load given
+//! up before it got to them, those that stay in the world all the same.
 
-use fanalor_ecs::Entity;
+use std::collections::HashSet;
+
+use fanalor_ecs::{Entity, World};
 use fanalor_scene::{hierarchy, prefab, PrefabInstance};
+
+use super::{Phase, SceneBuild};
 
 use crate::app::spawning::prefab_store;
 use crate::app::App;
 
+impl SceneBuild {
+    /// The entities it put in `world` in no instance it has brought in step.
+    /// Whoever gives it up before it is done owes those that stay — a
+    /// persistent one, with what hangs under it — the sync it did not get
+    /// to ([`App::sync_left`]).
+    pub(in crate::app::loading) fn unsynced(&self, world: &World) -> Vec<Entity> {
+        let synced: HashSet<Entity> = match &self.phase {
+            Phase::Syncing {
+                instances, done, ..
+            } => instances[..*done].iter().copied().collect(),
+            Phase::Done(_) => return Vec::new(),
+            _ => HashSet::new(),
+        };
+        self.entities()
+            .iter()
+            .copied()
+            .filter(|&entity| world.is_alive(entity) && !synced.contains(&entity))
+            .filter(|&entity| {
+                synced.is_empty()
+                    || hierarchy::ancestors(world, entity)
+                        .iter()
+                        .all(|above| !synced.contains(above))
+            })
+            .collect()
+    }
+}
+
 impl App {
+    /// Brings in step the instances among `left`, what a load given up
+    /// leaves in the world unsynced ([`SceneBuild::unsynced`]).
+    pub(in crate::app::loading) fn sync_left(&mut self, left: &[Entity]) {
+        if !left.is_empty() {
+            self.sync_arrived_instances(left);
+            self.resolve_spawned();
+        }
+    }
+
     /// The prefab instances among `entities` not inside another of them:
-    /// what syncing walks, as a scene change syncs the whole world.
+    /// what syncing walks.
     pub(super) fn instance_roots(&self, entities: &[Entity]) -> Vec<Entity> {
         entities
             .iter()

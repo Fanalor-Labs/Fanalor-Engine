@@ -20,6 +20,7 @@
 mod budget;
 mod build;
 mod decodes;
+mod level_records;
 mod scene_change;
 mod streaming;
 mod unload;
@@ -29,6 +30,7 @@ mod tests;
 
 use std::time::Duration;
 
+use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
 use fanalor_replication::Replication;
 
@@ -113,15 +115,21 @@ impl Default for Loading {
 }
 
 impl Loading {
-    /// A scene change that sweeps the world at once (`load_scene`): any
-    /// change underway is dropped and the streamed world forgotten, its
-    /// entities swept with the rest.
-    pub(super) fn swept(&mut self) {
-        self.change = None;
+    /// A scene change that swept `world` at once (`load_scene`): any change
+    /// underway is dropped and the streamed world forgotten, its entities
+    /// swept with the rest. Answers what is left in the world of the loads
+    /// given up — what is persistent — that they had not brought in step
+    /// with its prefabs.
+    pub(super) fn swept(&mut self, world: &World) -> Vec<Entity> {
+        let mut left = Vec::new();
+        if let Some(change) = self.change.take() {
+            left = change.unsynced(world);
+        }
         if self.status.is_some_and(SceneChangeStatus::is_loading) {
             self.status = None;
         }
-        self.streaming.forget();
+        left.extend(self.streaming.forget(world));
+        left
     }
 
     /// Asks for `world` — or none — to be streamed.
@@ -196,11 +204,13 @@ impl App {
 
     /// On a replication client, sets aside the replicated entities of the
     /// level it is loading, for the server's copies to be spawned from as
-    /// they arrive (`ReplicationClient::keep_level`).
+    /// they arrive (`ReplicationClient::keep_level`) — their prefab
+    /// instances in step already, for no sync of the world will see them.
     pub(in crate::app) fn keep_level(&mut self, records: Vec<fanalor_scene::format::EntityRecord>) {
-        if records.is_empty() {
+        if records.is_empty() || !self.is_replication_client() {
             return;
         }
+        let records = self.in_step(records);
         if let Some(client) = self.net.replication_mut().and_then(Replication::client_mut) {
             client.keep_level(&self.world, &self.registry, records);
         }
