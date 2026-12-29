@@ -8,10 +8,9 @@
 //! `FANALOR_REQUIRE_GPU=1`; the emitter also without compute shaders.
 
 use std::path::Path;
-use std::time::{Duration, Instant};
 
 use fanalor_assets::AssetPath;
-use fanalor_core::{App, Headless, Screenshot, ScreenshotError, WindowConfig};
+use fanalor_core::{logging, App, Headless, Screenshot, ScreenshotError, WindowConfig};
 use fanalor_render::glam::Vec2;
 use fanalor_render::wgpu;
 use fanalor_scene::hierarchy::set_parent;
@@ -29,6 +28,7 @@ const REQUIRE_GPU: &str = "FANALOR_REQUIRE_GPU";
 
 /// The session's first, healthy frame; `None` without an adapter.
 fn healthy(session: &mut Headless) -> Option<Screenshot> {
+    logging::init_captured();
     match session.screenshot(SIZE, SIZE) {
         Ok(shot) => Some(shot),
         Err(ScreenshotError::NoDevice) if std::env::var_os(REQUIRE_GPU).is_none() => {
@@ -39,26 +39,24 @@ fn healthy(session: &mut Headless) -> Option<Screenshot> {
     }
 }
 
-/// Destroys the session's device and screenshots until one draws again,
-/// within a second: that frame.
+/// Destroys the session's device and screenshots until one draws again:
+/// that frame. The screenshot that notices the loss makes the device
+/// again and draws nothing, and the very next one draws. Counted, not
+/// timed: how long making a device takes is the machine's.
 fn lose_and_redraw(session: &mut Headless) -> Screenshot {
     let gpu = session.gpu().expect("a screenshot made the device");
     gpu.device().destroy();
     let _ = gpu.poll(wgpu::PollType::Poll);
     assert!(gpu.is_lost(), "lost after one poll");
-    let start = Instant::now();
-    loop {
-        match session.screenshot(SIZE, SIZE) {
-            Ok(shot) => return shot,
-            Err(ScreenshotError::DeviceLost) => {}
-            Err(e) => panic!("after the loss: {e}"),
-        }
-        assert!(
-            start.elapsed() < Duration::from_secs(1),
-            "nothing drawn a second after the loss"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
+    assert_eq!(
+        session.screenshot(SIZE, SIZE),
+        Err(ScreenshotError::DeviceLost),
+        "the screenshot noticing the loss draws nothing"
+    );
+    session.screenshot(SIZE, SIZE).unwrap_or_else(|e| {
+        let logs = session.take_logs();
+        panic!("the very next screenshot draws: {e}; the engine said {logs:#?}")
+    })
 }
 
 /// How many pixels differ between two shots of one size.

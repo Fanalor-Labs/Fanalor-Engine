@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de cambios — Fanalor Engine</title>
-  <meta name="description" content="Qué publicaron Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="description" content="Qué publicaron Fanalor 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Registro de cambios — Fanalor Engine">
-  <meta property="og:description" content="Qué publicaron Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta property="og:description" content="Qué publicaron Fanalor 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Registro de cambios — Fanalor Engine">
-  <meta name="twitter:description" content="Qué publicaron Fanalor 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="twitter:description" content="Qué publicaron Fanalor 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,14 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.5">0.6.5</a> — 2026-12-29</h2>
+          <p>Un juego funciona en un teléfono Android, y un solo comando lo empaqueta. No hay etapa nueva; mantiene la API y solo añade, y los archivos de escena no cambian. Se ha visto funcionar en un teléfono emulado, todavía no en uno real. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.5.md">Notas completas</a>.</p>
+          <ul>
+            <li><strong>Android.</strong> Una línea en la biblioteca del juego, <code>android_main!(start)</code>, lo convierte en una app. Ocupa toda la pantalla, se juega con los dedos, guarda en la carpeta de la app y sigue donde estaba tras pasar por otra app.</li>
+            <li><strong>Empaquetado.</strong> <code>cargo xtask dist --android</code> crea un APK para teléfonos de 64 bits con Android 9 o posterior, firmado y listo para instalar, sin Java, Gradle ni Android Studio.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.4">0.6.4</a> — 2026-12-29</h2>
           <p>Correcciones y pequeñas novedades tras la 0.6.3, sin etapa nueva, a partir de lo que pidió un juego: un jugador predicho se dibuja donde está, un suelo de malla es sólido en un mundo sin cuerpos, un cambio de escena no toca las instancias de prefab que se quedan, y un juego puede ocultar una contraseña, guardar al cerrarse su ventana y preguntar qué tamaño tiene la pantalla. Mantiene la API y solo añade; los archivos de escena no cambian. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.4.md">Notas completas</a>.</p>
@@ -199,7 +207,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.4 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.6.5 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
