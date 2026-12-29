@@ -6,6 +6,7 @@
 //! docs/decisions/d166-a-field-copies-and-pastes-by-the-system-s-keys.md.
 
 use super::edit::Edited;
+use super::privacy::Privacy;
 use super::{Edit, EditKey, TextInput, UiTextField};
 
 /// The most characters one paste leaves in a field that sets no
@@ -115,8 +116,8 @@ impl<'a> ClipboardInput<'a> {
 /// The clipboard through one frame of one field.
 struct Board<'a> {
     clipboard: &'a mut dyn UiClipboard,
-    /// Whether what the field copies is a secret.
-    secret: bool,
+    /// What the field keeps to itself of what is copied.
+    privacy: Privacy,
     /// What it holds, once this frame has read or copied it: a clipboard
     /// may take its time to answer, and a second press asks nothing new.
     held: Option<Option<String>>,
@@ -129,11 +130,12 @@ impl Board<'_> {
             .as_deref()
     }
 
+    /// Puts `text` on it, if the field gives its text away; whether it did.
     fn copy(&mut self, text: &str) -> bool {
-        let copied = if self.secret {
-            self.clipboard.set_secret_text(text)
-        } else {
-            self.clipboard.set_text(text)
+        let copied = match self.privacy {
+            Privacy::Open => self.clipboard.set_text(text),
+            Privacy::SecretCopy => self.clipboard.set_secret_text(text),
+            Privacy::Hidden => false,
         };
         if copied {
             self.held = Some(Some(text.to_owned()));
@@ -144,20 +146,20 @@ impl Board<'_> {
 
 impl UiTextField {
     /// [`take_measured`](Self::take_measured) with the frame's clipboard
-    /// keys, each applied after the typing that came before it; `secret`,
-    /// what it copies marked as one.
+    /// keys, each applied after the typing that came before it; what it
+    /// copies as `privacy` says.
     pub(crate) fn take_with_clipboard(
         &mut self,
         input: &TextInput,
         clipboard: &mut ClipboardInput<'_>,
-        secret: bool,
+        privacy: Privacy,
         measure: &dyn Fn(&str) -> Option<Vec<f32>>,
     ) -> Edited {
         let mut edited = Edited::default();
         let (mut typed, mut keys) = (0, 0);
         let mut board = Board {
             clipboard: &mut *clipboard.clipboard,
-            secret,
+            privacy,
             held: None,
         };
         for press in &clipboard.keys.presses {
@@ -166,7 +168,7 @@ impl UiTextField {
                 keys: input.keys.get(keys..press.keys).unwrap_or(&[]).to_vec(),
                 preedit: None,
             };
-            edited.add(self.take_measured(&before, measure));
+            edited.add(self.take_private(&before, privacy, measure));
             edited.add(self.press(&press.key, &mut board));
             (typed, keys) = (press.typed, press.keys);
         }
@@ -175,7 +177,7 @@ impl UiTextField {
             keys: input.keys.get(keys..).unwrap_or(&[]).to_vec(),
             preedit: input.preedit.clone(),
         };
-        edited.add(self.take_measured(&rest, measure));
+        edited.add(self.take_private(&rest, privacy, measure));
         edited
     }
 

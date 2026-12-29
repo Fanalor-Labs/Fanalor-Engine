@@ -1,6 +1,7 @@
 //! The editing a field takes: typing, deleting, moving and selecting, in
 //! characters rather than bytes so a caret never lands inside one.
 
+use super::privacy::Privacy;
 use super::{visual, Edit, EditKey, Preedit, TextInput, UiTextField};
 
 /// What an edit did.
@@ -22,7 +23,7 @@ impl Edited {
 
 /// Whether a one-line field keeps `c`: no control character, and neither of
 /// Unicode's line and paragraph separators, which break a line as `\n` does.
-fn kept(c: &char) -> bool {
+pub(super) fn kept(c: &char) -> bool {
     !c.is_control() && !matches!(c, '\u{2028}' | '\u{2029}')
 }
 
@@ -116,9 +117,19 @@ impl UiTextField {
     /// right arrow goes right on screen. A word at a time, Home and End stay
     /// logical, as browsers have them.
     pub fn apply_measured(&mut self, key: EditKey, stops: Option<&[f32]>) -> Edited {
+        self.apply_private(key, stops, Privacy::Open)
+    }
+
+    /// [`apply_measured`](Self::apply_measured), as `privacy` has the keys
+    /// that go by words.
+    fn apply_private(&mut self, key: EditKey, stops: Option<&[f32]>, privacy: Privacy) -> Edited {
         self.settle();
         let mut edited = Edited::default();
-        let chars: Vec<char> = self.text.chars().collect();
+        let mut chars: Vec<char> = self.text.chars().collect();
+        if privacy == Privacy::Hidden {
+            // One word: where the caret stopped would tell its spaces.
+            chars.fill('*');
+        }
         match key.edit {
             Edit::Left | Edit::Right if !key.extend && !self.selection().is_empty() => {
                 // An arrow collapses a selection to its side, as everywhere.
@@ -202,6 +213,17 @@ impl UiTextField {
         input: &TextInput,
         measure: &dyn Fn(&str) -> Option<Vec<f32>>,
     ) -> Edited {
+        self.take_private(input, Privacy::Open, measure)
+    }
+
+    /// [`take_measured`](Self::take_measured) in a field that keeps to
+    /// itself what `privacy` says.
+    pub(crate) fn take_private(
+        &mut self,
+        input: &TextInput,
+        privacy: Privacy,
+        measure: &dyn Fn(&str) -> Option<Vec<f32>>,
+    ) -> Edited {
         let mut edited = Edited::default();
         if let Some(preedit) = &input.preedit {
             self.set_preedit(preedit.clone());
@@ -215,7 +237,7 @@ impl UiTextField {
             let stops = matches!(key.edit, Edit::Left | Edit::Right)
                 .then(|| measure(&self.text))
                 .flatten();
-            let one = self.apply_measured(key, stops.as_deref());
+            let one = self.apply_private(key, stops.as_deref(), privacy);
             edited.add(one);
         }
         edited
