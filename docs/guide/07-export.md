@@ -56,9 +56,23 @@ test -f "target/guide-dist/My 3D Game-web/game_bg.wasm"
 test -f "target/guide-dist/My 3D Game-web/game.pak"
 ```
 
+## Android
+
+```sh
+cargo xtask dist --android --manifest games/my-game/build.ron
+adb install -r "dist/My Game-android/My Game.apk"
+```
+
+One APK for 64-bit phones with Android 9 or newer, signed with a debug key
+so it installs on your own. It needs the Android SDK and NDK, and says how
+to install what is missing; the setup, the game's icon, id and orientation,
+and signing with your own key are in [ANDROID.md](../ANDROID.md).
+
+## A dedicated server
+
 A networked game whose `build.ron` names its dedicated server — `game:
 (package: "courtyard", server: "courtyard-server")` — ships the server
 too, built with the same profile into `dist/<name>-server/` beside the
 game's folder with its own copy of the assets, natively and with `--web`
-alike: a browser cannot host, so a web build's players join a server like
-that one over WebSocket (chapter 8, *Trying it*).
+or `--android` alike: a browser cannot host, so a web build's players join a
+server like that one over WebSocket (chapter 8, *Trying it*).
