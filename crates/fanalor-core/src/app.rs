@@ -46,6 +46,7 @@ mod side_world;
 mod simulation;
 mod simulation_controls;
 mod skinned_meshes;
+mod solid_meshes;
 mod sorting_layers;
 mod spawning;
 mod startup;
@@ -261,6 +262,9 @@ pub struct App {
     /// impulses warm starting reads. It steps in the same fixed tick as the
     /// 2D one, after it, and only while the world holds a 3D body.
     physics_world_3d: PhysicsWorld3D,
+    /// How far the 3D colliders' writes were read for new mesh ones, whose
+    /// models are then loaded; see `app/solid_meshes.rs`.
+    mesh_colliders: fanalor_ecs::ChangeCursor,
     /// The 3D world's gravity, in metres per second squared; y is up.
     pub gravity_3d: Vec3,
     /// Whether bodies, characters and `InterpolatedPose` entities are drawn

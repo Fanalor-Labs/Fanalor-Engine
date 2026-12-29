@@ -70,6 +70,10 @@ pub(super) fn play(seed: u64) -> Vec<String> {
         for walker in game.level.walkers.clone() {
             game.walk(walker);
         }
+        // As the app does before each tick, and now and then not.
+        if game.below(4) > 0 {
+            game.physics.read_meshes(&game.meshes);
+        }
         // Not every tick: a world that only holds still colliders is not
         // stepped at all.
         if game.below(3) > 0 {
@@ -126,7 +130,7 @@ impl Game {
                     Vec3::new(0.1, 0.2, size),
                 ],
             },
-            // What only a step can build, and one that is reloaded.
+            // What is built from the store, and one that is reloaded.
             5 => ColliderShape3D::Mesh {
                 mesh: MeshPath::File(AssetPath::new(MODEL).expect("a path")),
                 convex: self.below(2) == 0,

@@ -465,6 +465,7 @@ its line here, in order.
 - [A surface material has eight textures of its own, and one of four binds what it did](decisions/d169-a-surface-material-has-eight-textures-of-its-own.md)
 - [A closed window gives the game one last frame](decisions/d170-a-closed-window-gives-the-game-one-last-frame.md)
 - [A field hides its text by a mark beside it, and shows a sign for each letter](decisions/d171-a-field-hides-its-text-by-a-mark-beside-it.md)
+- [A mesh is solid whether or not a step runs: the query that meets it builds it](decisions/d172-a-mesh-is-solid-whether-or-not-a-step-runs.md)
 
 ### API notes
 

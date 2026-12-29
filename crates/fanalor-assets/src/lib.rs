@@ -47,7 +47,7 @@ pub use material::{
     SurfaceSource, SurfaceTexturePaths, VERTEX_OFFSET_MAX,
 };
 pub use materials::{read_material_file, Materials};
-pub use meshes::{BuiltinMesh, MeshPath, Meshes, ResolvedMesh};
+pub use meshes::{BuiltinMesh, MeshPath, MeshSnapshot, Meshes, ResolvedMesh};
 pub use models::{
     read_animations, read_model_files, read_outline, read_skins, AnimationLabel, AnimationsRead,
     ClipEvent, ClipSound, ImageSink, ModelAsset, ModelColliders, ModelImport, ModelLabel,

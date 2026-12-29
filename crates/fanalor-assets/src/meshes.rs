@@ -10,14 +10,17 @@
 
 pub mod builtin;
 pub mod mesh_path;
+pub mod snapshot;
 
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+use std::sync::Arc;
 
 use fanalor_render::render3d::{Aabb3, Mesh3D, MeshData3D, MeshDataError, SkinBounds3D};
 use fanalor_render::wgpu;
 
 pub use builtin::BuiltinMesh;
 pub use mesh_path::{MeshPath, MeshPathError, BUILTIN_PREFIX};
+pub use snapshot::MeshSnapshot;
 
 use crate::handle::Handle;
 use crate::path::AssetPath;
@@ -41,7 +44,7 @@ pub struct ResolvedMesh {
 /// share of them), and its GPU buffers once uploaded.
 #[derive(Debug)]
 struct Entry {
-    data: MeshData3D,
+    data: Arc<MeshData3D>,
     bounds: Aabb3,
     skin: Option<SkinBounds3D>,
     gpu: Option<Mesh3D>,
@@ -56,8 +59,9 @@ pub struct Meshes {
     store: Assets<Entry>,
     /// Each built-in mesh's handle, in [`BuiltinMesh::ALL`]'s order.
     builtins: [Handle<Entry>; BuiltinMesh::ALL.len()],
-    /// The primitives models provided, by their sub-asset path.
-    files: HashMap<AssetPath, Handle<Entry>>,
+    /// Every mesh by its path: the built-in ones, and the primitives models
+    /// provided by their sub-asset path.
+    named: MeshSnapshot,
     /// Paths already warned about, so a missing mesh is said once.
     warned: HashSet<AssetPath>,
     /// The revision the next stored triangles get.
@@ -74,24 +78,26 @@ impl Meshes {
     /// A store holding every built-in mesh, on the CPU.
     pub fn new() -> Self {
         let mut store = Assets::new();
+        let mut named = MeshSnapshot::default();
         let builtins = BuiltinMesh::ALL.map(|mesh| {
-            let data = mesh.generate();
+            let data = Arc::new(mesh.generate());
             let bounds = data.bounds().expect("a built-in mesh has vertices");
             let label = format!("{BUILTIN_PREFIX}{}", mesh.name());
-            let entry = Entry {
-                data,
+            let handle = store.insert(Entry {
+                data: Arc::clone(&data),
                 bounds,
                 skin: None,
                 gpu: None,
                 label,
                 revision: 0,
-            };
-            store.insert(entry)
+            });
+            named.put(MeshPath::Builtin(mesh), data, 0, handle);
+            handle
         });
         Self {
             store,
             builtins,
-            files: HashMap::new(),
+            named,
             warned: HashSet::new(),
             next_revision: 1,
         }
@@ -110,10 +116,13 @@ impl Meshes {
         data.check()?;
         let bounds = data.bounds().ok_or(MeshDataError::Empty)?;
         let skin = data.skin_bounds();
+        let data = Arc::new(data);
         let revision = self.next_revision;
         self.next_revision += 1;
-        if let Some(&handle) = self.files.get(path) {
+        let name = MeshPath::File(path.clone());
+        if let Some(handle) = self.named.handle_of(&name) {
             if let Some(entry) = self.store.get_mut(handle) {
+                self.named.put(name, Arc::clone(&data), revision, handle);
                 entry.data = data;
                 entry.bounds = bounds;
                 entry.skin = skin;
@@ -123,14 +132,14 @@ impl Meshes {
             }
         }
         let handle = self.store.insert(Entry {
-            data,
+            data: Arc::clone(&data),
             bounds,
             skin,
             gpu: None,
             label: path.as_str().to_owned(),
             revision,
         });
-        self.files.insert(path.clone(), handle);
+        self.named.put(name, data, revision, handle);
         Ok(typed(handle))
     }
 
@@ -148,7 +157,7 @@ impl Meshes {
     /// has: an instance naming it draws the magenta cube from then on.
     /// Whether there was one.
     pub fn remove_file(&mut self, path: &AssetPath) -> bool {
-        let Some(handle) = self.files.remove(path) else {
+        let Some(handle) = self.named.take(&MeshPath::File(path.clone())) else {
             return false;
         };
         self.store.remove(handle);
@@ -165,7 +174,7 @@ impl Meshes {
                 missing: false,
             },
             MeshPath::File(file) => {
-                if let Some(&handle) = self.files.get(file) {
+                if let Some(handle) = self.named.handle_of(path) {
                     return ResolvedMesh {
                         handle: typed(handle),
                         missing: false,
@@ -195,19 +204,13 @@ impl Meshes {
     /// (yet, or at all), so a caller falls back to the box of the magenta
     /// cube it is drawn as. Reads only: nothing is loaded or warned about.
     pub fn bounds_of(&self, path: &MeshPath) -> Option<Aabb3> {
-        match path {
-            MeshPath::Builtin(mesh) => self.bounds(self.builtin(*mesh)),
-            MeshPath::File(file) => self.bounds(typed(*self.files.get(file)?)),
-        }
+        self.bounds(typed(self.named.handle_of(path)?))
     }
 
     /// The triangles of the mesh `path` names, when they are stored: a
     /// built-in's, a loaded model's primitive's. Reads only.
     pub fn data_of(&self, path: &MeshPath) -> Option<&MeshData3D> {
-        match path {
-            MeshPath::Builtin(mesh) => self.data(self.builtin(*mesh)),
-            MeshPath::File(file) => self.data(typed(*self.files.get(file)?)),
-        }
+        self.named.data_of(path)
     }
 
     /// Which triangles the mesh `path` names holds now, when stored: a
@@ -216,11 +219,16 @@ impl Meshes {
     /// back. What a cache of something built from a mesh — a collider's
     /// geometry — is keyed by, so a hot reload rebuilds it.
     pub fn revision_of(&self, path: &MeshPath) -> Option<u64> {
-        let handle = match path {
-            MeshPath::Builtin(mesh) => self.builtin(*mesh),
-            MeshPath::File(file) => typed(*self.files.get(file)?),
-        };
-        self.entry(handle).map(|entry| entry.revision)
+        self.named.revision_of(path)
+    }
+
+    /// Every mesh stored now, by path, for a reader that keeps them while
+    /// this store is out of its reach: the 3D physics, whose queries build
+    /// a mesh collider's geometry in the middle of a game's tick. It stays
+    /// as it is when a mesh is stored or removed after, and
+    /// [`MeshSnapshot::is`] says whether one was.
+    pub fn snapshot(&self) -> &MeshSnapshot {
+        &self.named
     }
 
     /// The handle of a built-in mesh.
@@ -243,13 +251,13 @@ impl Meshes {
 
     /// `handle`'s triangles, if it is current.
     pub fn data(&self, handle: Handle<Mesh3D>) -> Option<&MeshData3D> {
-        self.entry(handle).map(|entry| &entry.data)
+        self.entry(handle).map(|entry| &*entry.data)
     }
 
     /// Uploads every mesh not on the GPU yet. Cheap when all are.
     pub fn upload(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        for handle in self.builtins.iter().chain(self.files.values()) {
-            let Some(entry) = self.store.get_mut(*handle) else {
+        for handle in self.named.handles() {
+            let Some(entry) = self.store.get_mut(handle) else {
                 continue;
             };
             if entry.gpu.is_some() {
@@ -267,8 +275,8 @@ impl Meshes {
     /// device, after the old one was lost. Answers how many were on the GPU.
     pub fn forget_gpu(&mut self) -> usize {
         let mut forgotten = 0;
-        for handle in self.builtins.iter().chain(self.files.values()) {
-            if let Some(entry) = self.store.get_mut(*handle) {
+        for handle in self.named.handles() {
+            if let Some(entry) = self.store.get_mut(handle) {
                 forgotten += usize::from(entry.gpu.take().is_some());
             }
         }

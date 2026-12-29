@@ -1,6 +1,6 @@
 //! The shape a character is cast as: its collider grown by the skin.
 
-use fanalor_ecs::Entity;
+use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_scene::{Collider3D, ColliderShape3D};
 use parry3d::shape::SharedShape;
@@ -15,6 +15,7 @@ use crate::{shape, PhysicsWorld3D};
 /// and one that ends nearer overlaps the grown shape and is pushed out.
 /// A triangle mesh is refused: it has no inside to keep out of anything.
 pub(super) fn inflated(
+    world: &World,
     physics: &PhysicsWorld3D,
     entity: Entity,
     collider: &Collider3D,
@@ -25,11 +26,11 @@ pub(super) fn inflated(
         ColliderShape3D::Mesh { convex: false, .. } => {
             return Err("its own collider is a triangle mesh; a character's must be convex".into());
         }
-        // A hull of a model's mesh needs the store: the step built it.
+        // A hull of a model's mesh needs the store the physics was handed.
         ColliderShape3D::Mesh { convex: true, .. } => physics
             .shapes()
-            .lookup(entity, collider, scale)
-            .ok_or("its convex mesh collider is not built yet")?,
+            .mesh_now(world, entity, collider, scale)
+            .ok_or("its convex mesh collider cannot be built, or its model is not read yet")?,
         other => shape::build_unstored(other, scale)
             .expect("only a mesh needs the store")
             .map_err(|why| why.to_string())?,

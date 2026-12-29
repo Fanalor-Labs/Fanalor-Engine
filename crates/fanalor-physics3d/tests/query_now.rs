@@ -7,7 +7,6 @@
 mod common;
 
 use common::Scene;
-use fanalor_assets::{AssetPath, BuiltinMesh, MeshPath};
 use fanalor_ecs::{Entity, World};
 use fanalor_physics3d::query3d::{overlap, QueryFilter};
 use fanalor_physics3d::PhysicsWorld3D;
@@ -184,55 +183,6 @@ fn one_resized_reaches_as_far_as_it_does_now() {
     assert_eq!(scene.at(HERE), [], "taken off");
     scene.world.insert(cube, Collider3D::default());
     assert_eq!(scene.at(THERE), [cube], "and put back");
-}
-
-#[test]
-fn a_mesh_is_found_from_the_step_that_builds_it() {
-    let (mut scene, _) = one_cube();
-    let mesh = scene.node(HERE);
-    let shape = ColliderShape3D::Mesh {
-        mesh: MeshPath::Builtin(BuiltinMesh::Cube),
-        convex: false,
-    };
-    scene.world.insert(mesh, Collider3D::new(shape));
-    assert_eq!(scene.at(HERE), [], "a query has no store to build it from");
-    scene.step();
-    assert_eq!(scene.at(HERE), [mesh]);
-    // Scaled, it is another shape, and waits for the next step again.
-    let transform = scene.world.get_mut::<Transform3D>(mesh).expect("one");
-    transform.scale = Vec3::splat(2.0);
-    assert_eq!(scene.at(HERE), []);
-    scene.step();
-    assert_eq!(scene.at(HERE), [mesh]);
-}
-
-#[test]
-fn a_reloaded_mesh_is_found_where_its_new_triangles_are() {
-    let (mut scene, _) = one_cube();
-    let path = AssetPath::new("models/rock.glb#mesh0").expect("a path");
-    let cube = MeshPath::Builtin(BuiltinMesh::Cube);
-    let small = scene.meshes.data_of(&cube).expect("a built-in").clone();
-    let mut large = small.clone();
-    for vertex in &mut large.vertices {
-        vertex.position = vertex.position.map(|at| at * 100.0);
-    }
-    scene.meshes.insert_file(&path, small).expect("a cube");
-    let mesh = scene.node(Vec3::Y * 20.0);
-    let shape = ColliderShape3D::Mesh {
-        mesh: MeshPath::File(path.clone()),
-        convex: true,
-    };
-    scene.world.insert(mesh, Collider3D::new(shape));
-    scene.step();
-    assert_eq!(scene.at(HERE), []);
-    scene.meshes.insert_file(&path, large).expect("a cube");
-    assert_eq!(scene.at(HERE), [], "the step has not read it");
-    // Nothing of the world was written: the step says so itself.
-    scene.step();
-    assert_eq!(scene.at(HERE), [mesh]);
-    assert!(scene.meshes.remove_file(&path));
-    scene.step();
-    assert_eq!(scene.at(HERE), [], "no longer there to collide with");
 }
 
 #[test]

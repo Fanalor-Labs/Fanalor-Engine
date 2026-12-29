@@ -38,8 +38,9 @@ is part of the answer.
   each says so: its `Collider3D`; its `Transform3D` and every one above it
   (a map from each ancestor to the colliders under it finds them); its
   `Parent` and every one above it; and its geometry in the cache, which
-  only a step builds. Nothing written, nothing to do; written a thousand
-  times, looked at once.
+  a step builds, or since d172 the query itself for a mesh no step has.
+  Nothing written, nothing to do; written a thousand times, looked at
+  once.
 - **Much moved at once is refitted, not put back.** Past an eighth of the
   tree (and 32 boxes), the leaves that still touch where they were are
   moved in place, the branches fitted to them in one pass, and a part of

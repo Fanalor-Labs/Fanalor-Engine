@@ -91,8 +91,8 @@ impl PhysicsWorld3D {
         self.steps
     }
 
-    /// Every collider's geometry as the last step built it: what a query
-    /// ([`crate::query3d`]) casts against between steps.
+    /// Every collider's geometry as the last step built it, or the queries
+    /// since: what a query ([`crate::query3d`]) casts against.
     pub fn shapes(&self) -> &crate::colliders::ShapeCache {
         &self.state.shapes
     }
@@ -107,8 +107,22 @@ impl PhysicsWorld3D {
         self.state.narrow.len()
     }
 
+    /// Hands over the triangles mesh colliders are built from, as `meshes`
+    /// has them now: with them a query or a character's move builds a mesh
+    /// collider no step has — in a world with nothing to move none ever
+    /// runs — and meets a mesh replaced since as it is. What could not be
+    /// built is said here, once.
+    ///
+    /// A step reads its own; the app calls this before the ticks that ask.
+    /// It costs a comparison while no mesh is stored or removed.
+    pub fn read_meshes(&mut self, meshes: &Meshes) {
+        self.state.shapes.read(meshes);
+    }
+
     /// Whether `world` has anything for a 3D step to move: a 3D body. A
-    /// scene of colliders alone, or a 2D scene, is not stepped at all.
+    /// scene of colliders alone, or a 2D scene, is not stepped at all; its
+    /// colliders are solid to a character and found by a query all the
+    /// same ([`PhysicsWorld3D::read_meshes`]).
     pub fn has_bodies(world: &World) -> bool {
         world.query::<RigidBody3D>().next().is_some()
     }
