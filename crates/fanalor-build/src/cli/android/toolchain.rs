@@ -114,7 +114,7 @@ impl Toolchain {
             .or_else(|| folder("ANDROID_SDK_ROOT"))
             .ok_or(format!(
                 "no Android SDK: set ANDROID_HOME to its folder (docs/ANDROID.md). \
-                 What it needs: {}",
+                 What a build needs in it: {}",
                 install(&[PLATFORM, BUILD_TOOLS, NDK])
             ))?;
 
@@ -147,7 +147,7 @@ impl Toolchain {
             Some(ndk) if ndk.join(&clang).is_file() => Some(ndk),
             Some(ndk) => {
                 return Err(format!(
-                    "ANDROID_NDK_HOME is {}, which has no {}; unset it, or {}",
+                    "ANDROID_NDK_HOME is {}, which has no {}; unset it, or install one with {}",
                     ndk.display(),
                     clang.display(),
                     install(&[NDK])
@@ -166,7 +166,7 @@ impl Toolchain {
             (platform, build_tools, ndk)
         else {
             return Err(format!(
-                "the Android SDK at {} lacks what a build needs: {}",
+                "the Android SDK at {} lacks what a build needs; install it with {}",
                 sdk.display(),
                 install(&missing)
             ));
@@ -201,7 +201,7 @@ impl Toolchain {
 /// The command that installs `parts`.
 fn install(parts: &[&str]) -> String {
     let quoted: Vec<_> = parts.iter().map(|part| format!("\"{part}\"")).collect();
-    format!("install it with `sdkmanager {}`", quoted.join(" "))
+    format!("`sdkmanager {}`", quoted.join(" "))
 }
 
 /// The entry of `folder` with the highest version, as `version` reads it

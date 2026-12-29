@@ -78,9 +78,11 @@ pub fn assemble(
     Ok(aligned)
 }
 
-/// `aapt`'s arguments before the APK: add, compressing no library and no
-/// pack, both of which are mapped from the APK.
-const ADD_STORED: [&str; 5] = ["add", "-0", "so", "-0", "pak"];
+/// `aapt`'s arguments before the APK: add, compressing nothing (an empty
+/// suffix is every file's). The pack and the libraries are mapped from the
+/// APK, and Android refuses to install a compressed library that is not to
+/// be extracted.
+const ADD_STORED: [&str; 3] = ["add", "-0", ""];
 
 /// `zipalign`'s before its two files: libraries on 16 KB pages, everything
 /// else on 4 bytes.
