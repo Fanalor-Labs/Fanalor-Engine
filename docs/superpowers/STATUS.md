@@ -26,12 +26,12 @@ a pull request with its changelog fragment:
   frame as the window closes (decision d170).
 - **#282** (`feature/screen-in-points`): `tick.ui.screen()` and
   `tick.ui.pixels_per_point()` (decision d168, extended).
-- **`fix/mesh-collider-without-bodies`**: a 3D mesh collider is solid in a
-  world with no 3D body, built by the query that meets it (decision d172).
-- **`fix/persistent-prefab-instances`**: a scene change syncs only the
+- **#283** (`fix/persistent-prefab-instances`): a scene change syncs only the
   prefab instances it brings, a `Persistent` entity keeps its children
   when what brought it goes, and a replication client's level is synced
   before it is set aside (decisions d086, d137 and d151, extended).
+- **#284** (`fix/mesh-collider-without-bodies`): a 3D mesh collider is solid in a
+  world with no 3D body, built by the query that meets it (decision d172).
 
 The release PR, from `release/0.6.4`, is the version bump, the changelog,
 the README, the bug template, the site in both languages, the guide's
@@ -227,11 +227,13 @@ and `UiSettings` is folded into `Settings` (173a).
   when the PPA goes and the version check stays. The web test
   `pointerlock.mjs` failed once on WebGPU beside a second Chromium and
   passed alone three times (decision 186): load-dependent. The sandbox's
-  wasm is 21 854 bytes under its budget after #282, built with Rust 1.101
-  as CI builds it (29 105 at 0.6.3, `docs/WEB.md`). The compiler is most
-  of that room: a local build with an older Rust can read over the budget
+  wasm is 4 744 bytes under its budget, built with Rust 1.101 as CI
+  builds it (29 105 at 0.6.3, `docs/WEB.md`); syncing a client's level
+  records (#283) is the most of what grew. The compiler is most of what
+  room there is: a local build with an older Rust reads over the budget
   (1.97 makes some 6 882 650 bytes of 6 863 507), so measure with CI's.
-  The next growth may need the budget raised on purpose. CI's Rust floats on
+  The next growth will need the budget raised on purpose, or bytes saved
+  first. CI's Rust floats on
   `stable`: 1.101 arrived in the middle of 0.6.3 and its clippy broke
   `main` (#273); pinning it is undecided (below).
 - **The API** (173b): older event records (`CollisionEvent2D`/`3D`,
