@@ -78,8 +78,13 @@ in a process's life. The activity is finished when the game returns, and the
 process ends half a second later, after a panic too. Unity's `Application.Quit` ends its process
 too.
 
+**Tried by hand.** The courtyard's APK on one real phone, on 2026-12-30,
+found nothing wrong: its colours, leaving and coming back, the sound as
+headphones change, a change of the phone's language, both thumbs.
+
 **Not yet**
 
+- The on-screen keyboard tried: the courtyard has no text field.
 - An `.aab` for the Play shop, any processor but arm64, a build with scenes
   and no code.
 - Sound held while a system window covers the game without taking the
