@@ -16,10 +16,11 @@ added to (decision 173b). One pull request with its changelog fragment:
 - **#287** (`feature/android`): a game runs on an Android phone and
   `cargo xtask dist --android` packages it (decision d173, issue #286).
 
-Open after it: **a real phone, with Vulkan** (only an emulated one, on
-OpenGL ES, has run it; `courtyard`'s APK is the one to try); seeing the
-sound follow the headphones, the language change while a game runs and the
-on-screen keyboard come up; what d173's **Not yet** lists.
+`courtyard`'s APK was tried by hand on a real phone on 2026-12-30: its
+colours, leaving and coming back, the sound as headphones change, a change
+of the phone's language, both thumbs. Open after it: the on-screen
+keyboard, which the courtyard has no field for; other phones; what d173's
+**Not yet** lists.
 
 The release PR, from `release/0.6.5`, is the version bump, the changelog,
 the README, the bug template, the site in both languages, the guide's

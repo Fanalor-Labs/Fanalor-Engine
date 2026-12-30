@@ -493,8 +493,8 @@ the system opens, and `cargo xtask dist --android` packages it as an APK
 for 64-bit phones with Android 9 or newer, with no Java, Gradle or Android
 Studio (d173, `docs/ANDROID.md`). It has the whole screen, plays by touch,
 saves in the app's own folder and goes on from where it was when its player
-comes back from another app. It was seen working on an emulated phone, on
-OpenGL ES; on a real one, with Vulkan, not yet.
+comes back from another app. The courtyard was tried by hand on a real
+phone, and on an emulated one with OpenGL ES.
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy.
