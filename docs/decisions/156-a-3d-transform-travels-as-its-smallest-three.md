@@ -94,11 +94,15 @@ are what the budget per snapshot spends.
     finds its body. So a body's compound (a character's limbs) is
     rewound with the body, each piece at its own pose. 2D has no
     compounds.
-  - Found from each marked entity down (one pass over the parent links
-    when anything is parented), not from every collider up: a level of
-    ten thousand colliders and two marked players walks the players.
-    The record and every rewind do this; so does interest's hiding,
-    from each unsent replicated entity down.
+  - Found from each marked entity down, not from every collider up: a
+    level of ten thousand colliders and two marked players walks the
+    players. The record and every rewind do this; so does interest's
+    hiding, from each unsent replicated entity down. Until 0.6.6 each of
+    them first read every parent link of the world, which in a town of
+    some thousand parented entities was most of what they cost (issue
+    #290); now each keeps the children from one look to the next
+    (`fanalor_scene::hierarchy::KeptChildren`) and reads only the links
+    written since, by the ECS's log of writes (decision d165).
   - The collider's shape is recorded with its pose, so a crouch is
     tested at the capsule it had. One unchanged since the tick before
     shares that tick's copy (`Arc`), so a convex hull is not cloned

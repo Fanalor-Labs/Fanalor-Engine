@@ -69,12 +69,18 @@ fn body(world: &mut World, x: f32) -> (Entity, Entity) {
     world.insert(body, RigidBody3D::new_kinematic());
     world.insert(body, Collider3D::cuboid(Vec3::splat(HALF)));
     world.insert(body, LagCompensated);
+    let arm = arm_of(world, body, ARM);
+    (body, arm)
+}
+
+/// A collider on a new child of `body`, `z` along z from it.
+fn arm_of(world: &mut World, body: Entity, z: f32) -> Entity {
     let arm = world.spawn();
     world.insert(arm, SceneId::new());
-    world.insert(arm, Transform3D::from_translation(Vec3::new(0.0, 0.0, ARM)));
+    world.insert(arm, Transform3D::from_translation(Vec3::new(0.0, 0.0, z)));
     world.insert(arm, Collider3D::cuboid(Vec3::splat(HALF)));
     hierarchy::set_parent(world, arm, body).expect("a piece of the body");
-    (body, arm)
+    arm
 }
 
 fn link(latency: u64) -> LinkConditions {
@@ -101,6 +107,7 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
     let spawned: Rc<RefCell<Option<Compounds>>> = Rc::default();
     let (recorded, bodies) = (shots.clone(), spawned.clone());
     let mut time = 0.0_f32;
+    let mut late = None;
     let mut server = Headless::new(
         App::default()
             .with_replication(config.clone())
@@ -122,6 +129,11 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                     tick.world.remove::<LagCompensated>(far_crate.0);
                     [body(tick.world, 0.0), body(tick.world, FAR), far_crate]
                 });
+                // A piece the far crate gets half way, after many a shot.
+                if time > 4.0 && late.is_none() {
+                    let piece = arm_of(tick.world, far_crate.0, -ARM);
+                    late = Some(piece);
+                }
                 let peers: Vec<_> = tick
                     .world
                     .query::<NetOwner>()
@@ -146,7 +158,8 @@ fn play(config: ReplicationConfig, latency: u64) -> Vec<Shot> {
                         far: down(&rewound, FAR, 0.0) == Some(far.0)
                             || down(&rewound, FAR, ARM) == Some(far.1),
                         far_crate: down(&rewound, -FAR, 0.0) == Some(far_crate.0)
-                            || down(&rewound, -FAR, ARM) == Some(far_crate.1),
+                            || down(&rewound, -FAR, ARM) == Some(far_crate.1)
+                            || late.is_some_and(|late| down(&rewound, -FAR, -ARM) == Some(late)),
                     });
                 }
                 time += tick.delta;

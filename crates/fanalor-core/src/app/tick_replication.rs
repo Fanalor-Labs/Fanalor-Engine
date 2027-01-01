@@ -146,6 +146,7 @@ impl Net {
         }
         self.lag = None;
         self.lag_3d = None;
+        self.children_3d = Default::default();
         self.replication = Some(if endpoint.is_server() {
             self.lag_3d = config
                 .lag_compensation

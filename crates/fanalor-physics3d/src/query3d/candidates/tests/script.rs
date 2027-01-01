@@ -10,7 +10,7 @@ use fanalor_scene::{
 };
 
 use crate::query3d::{self, gather, gather_body, QueryFilter};
-use crate::rewind::{PoseHistory3D, Rewound3D};
+use crate::rewind::{compensated, PoseHistory3D, Rewound3D};
 use crate::{move_and_slide, refresh_contact, PhysicsWorld3D};
 use fanalor_scene::particles::rng::Rng;
 
@@ -431,6 +431,22 @@ impl Game {
         let body = self.any();
         let tick = f64::from(self.rng.between(0.0, TICKS as f32));
         let (world, physics) = (&self.level.world, &self.physics);
+
+        // Found down from the marks, by links kept since the last look: the
+        // same as asked of each collider up, whatever the game did.
+        let marked: std::collections::BTreeSet<Entity> = world
+            .query::<Collider3D>()
+            .map(|(entity, _)| entity)
+            .filter(|&entity| compensated(world, entity))
+            .collect();
+        let past = self.history.rewound(world, physics, 0.0);
+        if past.tick().is_some() {
+            assert_eq!(
+                past.compensated()
+                    .collect::<std::collections::BTreeSet<_>>(),
+                marked
+            );
+        }
 
         let mut found = Vec::new();
         let around = parry3d::bounding_volume::Aabb::new(from - Vec3::splat(3.0), from + Vec3::ONE);
