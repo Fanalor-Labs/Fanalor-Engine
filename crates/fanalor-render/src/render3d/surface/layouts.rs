@@ -26,6 +26,13 @@ pub const CUSTOM_BLOCK_BINDING: u32 = 2 + SURFACE_TEXTURES;
 /// follow, [`MAX_CUSTOM_TEXTURES`](super::MAX_CUSTOM_TEXTURES) at most.
 pub const CUSTOM_TEXTURE_BINDING: u32 = CUSTOM_BLOCK_BINDING + 1;
 
+/// The most texels along its slope a surface's texture is averaged over
+/// where nothing chooses: Godot's default.
+pub const DEFAULT_ANISOTROPY: u32 = 4;
+
+/// The most any API takes, and what an adapter that has the filter offers.
+pub const MAX_ANISOTROPY: u32 = 16;
+
 /// The group layouts the surface pipelines are built with and the
 /// materials bound against, the sampler every surface texture is read
 /// through, and the white texture standing in for one not given.
@@ -49,7 +56,8 @@ pub struct SurfaceLayouts {
     /// Every binding of it is visible to the vertex stage as well, for a
     /// `vertex_offset()`.
     pub material: wgpu::BindGroupLayout,
-    /// Linear, repeating: a UV transform may tile.
+    /// Linear within a level and between them, repeating: a UV transform
+    /// may tile. Made by [`set_anisotropy`](Self::set_anisotropy).
     pub sampler: wgpu::Sampler,
     /// 1 × 1 white: every factor's texture where none is named. White
     /// reads 1 through either view, so one stands for colour and data.
@@ -79,27 +87,42 @@ impl SurfaceLayouts {
                 entries: &entries,
             })
         };
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some("surface"),
-            address_mode_u: wgpu::AddressMode::Repeat,
-            address_mode_v: wgpu::AddressMode::Repeat,
-            address_mode_w: wgpu::AddressMode::Repeat,
-            mag_filter: wgpu::FilterMode::Linear,
-            min_filter: wgpu::FilterMode::Linear,
-            // One mip level: textures have no chain yet.
-            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-            ..Default::default()
-        });
         Self {
             skin: layout("surface-skin-layout", entries::skin()),
             frame: layout("surface-frame-layout", entries::frame()),
             shadow_frame: layout("surface-shadow-frame-layout", entries::shadow_frame()),
             material: layout("surface-material-layout", entries::material(OwnSlots::Four)),
-            sampler,
+            sampler: surface_sampler(device, DEFAULT_ANISOTROPY),
             white: Texture::white(device, queue).view().clone(),
             shadow_sampler: ShadowMap3D::sampler(device),
             no_shadow: ShadowMap3D::new(device, 1, 1).array().clone(),
             sky: SkyLayouts::new(device, queue),
         }
     }
+
+    /// Reads surface textures at up to `anisotropy` places along the way
+    /// a surface leans from the view, so a floor seen from low over it keeps
+    /// its detail where the smaller levels alone would blur it: 1 to
+    /// [`MAX_ANISOTROPY`], and 1 reads none. A device without the filter
+    /// draws as with 1. A material bound before is remade to take it
+    /// ([`SurfaceMaterial3D::is_current`](super::SurfaceMaterial3D::is_current)).
+    pub fn set_anisotropy(&mut self, device: &wgpu::Device, anisotropy: u32) {
+        self.sampler = surface_sampler(device, anisotropy);
+    }
+}
+
+fn surface_sampler(device: &wgpu::Device, anisotropy: u32) -> wgpu::Sampler {
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("surface"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
+        address_mode_w: wgpu::AddressMode::Repeat,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        mipmap_filter: wgpu::MipmapFilterMode::Linear,
+        // wgpu makes it 1 where the device has no such filter, and refuses
+        // 0, and more than 1 with any filter above not linear.
+        anisotropy_clamp: anisotropy.clamp(1, MAX_ANISOTROPY) as u16,
+        ..Default::default()
+    })
 }

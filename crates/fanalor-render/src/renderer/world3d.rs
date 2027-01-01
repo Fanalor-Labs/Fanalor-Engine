@@ -8,7 +8,7 @@ use crate::lights::Lighting2D;
 use crate::post::{Grade, PictureAlpha};
 use crate::render3d::{
     CustomImage, CustomShading, Hdr3D, Look3D, Pass3D, Scene3D, StandardSurface, SurfaceLayouts,
-    SurfaceMaterial3D, SurfaceTextures,
+    SurfaceMaterial3D, SurfaceTextures, MAX_ANISOTROPY,
 };
 use crate::target::RenderTarget;
 
@@ -59,13 +59,39 @@ impl Renderer {
         hdr
     }
 
+    /// Sets how many places along its slope a surface's texture is read at:
+    /// 4, the default, 1 for none, at most 16 — what is past either end is
+    /// taken as that end ([`SurfaceLayouts::set_anisotropy`];
+    /// `default.render.ron`'s `anisotropy`). At once: a material kept is no
+    /// longer current and is remade before it is next drawn.
+    pub fn set_anisotropy(&mut self, anisotropy: u32) {
+        let anisotropy = anisotropy.clamp(1, MAX_ANISOTROPY);
+        if self.state3d.anisotropy == anisotropy {
+            return;
+        }
+        self.state3d.anisotropy = anisotropy;
+        if let Some(layouts) = self.state3d.layouts.as_mut() {
+            layouts.set_anisotropy(self.ctx.device(), anisotropy);
+        }
+    }
+
+    /// The anisotropy asked for: see [`set_anisotropy`](Self::set_anisotropy).
+    pub fn anisotropy(&self) -> u32 {
+        self.state3d.anisotropy
+    }
+
     /// What surface materials are bound against: made the first time it is
-    /// asked for, and the same for the renderer's life.
+    /// asked for, and the same for the renderer's life but for its
+    /// [`sampler`](SurfaceLayouts::sampler), another when the
+    /// [`anisotropy`](Self::set_anisotropy) changes.
     pub fn surface_layouts(&mut self) -> &SurfaceLayouts {
         let (device, queue) = (self.ctx.device(), self.ctx.queue());
-        self.state3d
-            .layouts
-            .get_or_insert_with(|| SurfaceLayouts::new(device, queue))
+        let anisotropy = self.state3d.anisotropy;
+        self.state3d.layouts.get_or_insert_with(|| {
+            let mut layouts = SurfaceLayouts::new(device, queue);
+            layouts.set_anisotropy(device, anisotropy);
+            layouts
+        })
     }
 
     /// `surface` with `textures`, made for this renderer's 3D pass: what a

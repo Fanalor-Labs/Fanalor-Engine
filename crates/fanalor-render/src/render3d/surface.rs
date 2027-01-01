@@ -21,6 +21,7 @@ mod shader;
 mod slots;
 mod standard;
 mod uniform;
+mod uses;
 mod vertex_offset;
 
 pub use bank::SurfaceBank;
@@ -30,7 +31,10 @@ pub use compose::{
 };
 pub use custom::{CustomImage, CustomShading, TextureSpace};
 pub use key::{AlphaClass, SurfaceKey, SurfacePass, SurfaceVertex};
-pub use layouts::{SurfaceLayouts, CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, SURFACE_TEXTURES};
+pub use layouts::{
+    SurfaceLayouts, CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, DEFAULT_ANISOTROPY,
+    MAX_ANISOTROPY, SURFACE_TEXTURES,
+};
 pub use material::{SurfaceMaterial3D, SurfaceTextures, SURFACE_VIEWS};
 pub use shader::SurfaceShader;
 pub use standard::{AlphaMode, StandardSurface, UvTransform};

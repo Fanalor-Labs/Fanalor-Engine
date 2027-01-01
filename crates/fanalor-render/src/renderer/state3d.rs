@@ -4,7 +4,7 @@
 
 use std::collections::HashSet;
 
-use crate::render3d::{Hdr3D, HdrDegraded, Pass3D, SurfaceLayouts, Targets3D};
+use crate::render3d::{Hdr3D, HdrDegraded, Pass3D, SurfaceLayouts, Targets3D, DEFAULT_ANISOTROPY};
 
 /// How many shots' targets are kept at most, by size: a split screen and a
 /// picture in a picture are three. The backstop to the age rule
@@ -27,6 +27,8 @@ pub(super) struct State3D {
     pub(super) frame: u64,
     /// The samples a pixel asked for: 1 or 4.
     pub(super) samples: u32,
+    /// How many places along its slope a surface's texture is read at.
+    pub(super) anisotropy: u32,
     /// What has been said about the device falling short, once each.
     pub(super) warned: HashSet<HdrDegraded>,
     /// The shadow map sizes asked for past the device's limit, said once
@@ -49,6 +51,7 @@ impl Default for State3D {
             targets: Vec::new(),
             frame: 0,
             samples: Hdr3D::DEFAULT_SAMPLES,
+            anisotropy: DEFAULT_ANISOTROPY,
             warned: HashSet::new(),
             shadow_warned: HashSet::new(),
             radiance_warned: HashSet::new(),
