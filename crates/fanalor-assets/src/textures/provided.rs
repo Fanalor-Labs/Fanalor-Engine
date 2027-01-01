@@ -1,11 +1,11 @@
 //! Pixels that do not come from their path's own file: an image inside a
 //! model, cached under its sub-asset path.
 
-use fanalor_render::texture::DecodedImage;
+use fanalor_render::texture::{DecodedImage, TextureUse};
 use fanalor_render::wgpu::{Device, Queue};
 use fanalor_render::Texture;
 
-use super::Textures;
+use super::{Picture, Textures};
 use crate::error::AssetError;
 use crate::handle::Handle;
 use crate::path::AssetPath;
@@ -26,8 +26,30 @@ impl Textures {
         path: &AssetPath,
         image: Result<DecodedImage, AssetError>,
     ) -> Handle<Texture> {
+        let uses = self.level_uses(path);
+        let picture = image.map(|image| Picture::of(image, &uses));
+        self.provide_picture(device, queue, path, picture)
+    }
+
+    /// The uses `path`'s texture holds levels for: none for one not
+    /// loaded.
+    pub(crate) fn level_uses(&self, path: &AssetPath) -> Vec<TextureUse> {
+        self.by_path_handle(path)
+            .map(|handle| self.get(handle).level_uses().collect())
+            .unwrap_or_default()
+    }
+
+    /// [`provide`](Self::provide), the levels its model's materials read
+    /// made with it.
+    pub(crate) fn provide_picture(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        path: &AssetPath,
+        picture: Result<Picture, AssetError>,
+    ) -> Handle<Texture> {
         let texture: Result<Texture, AssetError> =
-            image.and_then(|image| self.upload(device, queue, path, &image));
+            picture.and_then(|picture| self.upload(device, queue, path, &picture));
         let Some(&handle) = self.by_path.get(path) else {
             let handle = self.admit(device, queue, path, texture);
             self.provided.insert(handle);

@@ -6,7 +6,10 @@ use std::collections::BTreeMap;
 
 use fanalor_render::material::Uniform;
 use fanalor_render::render3d::SurfaceLighting;
+use fanalor_render::texture::TextureUse;
 use serde::{Deserialize, Serialize};
+
+use crate::path::AssetPath;
 
 mod checked;
 mod custom;
@@ -144,6 +147,17 @@ impl MaterialFile {
         let mut paths = self.standard.textures()?;
         paths.custom = custom_texture_paths(&self.textures)?;
         Ok(paths)
+    }
+
+    /// Every image a surface material names and what it reads each as, as
+    /// the material it loads to does
+    /// ([`SurfaceSource::image_uses`]): what a loader makes the smaller
+    /// levels for before the material is drawn.
+    pub fn surface_image_uses(&self) -> Result<Vec<(AssetPath, TextureUse)>, String> {
+        let paths = self.surface_texture_paths()?;
+        let surface = self.standard.finite().0.surface();
+        let uses = paths.uses(&surface);
+        Ok(uses.map(|(at, read_as)| (at.clone(), read_as)).collect())
     }
 
     /// The file's text, as the editor writes it: pretty, one field a line.

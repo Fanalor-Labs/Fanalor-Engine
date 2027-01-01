@@ -1,5 +1,6 @@
 //! A texture read again from its file, under the handle it already has.
 
+use fanalor_render::texture::TextureUse;
 use fanalor_render::wgpu::{Device, Queue};
 
 use super::{is_render_texture, Textures};
@@ -26,7 +27,9 @@ impl Textures {
             return self.reload_render_texture(device, handle, path);
         }
 
-        let texture = match self.read(device, queue, path) {
+        // The levels it had: what draws it wants the same of the new pixels.
+        let uses: Vec<TextureUse> = self.get(handle).level_uses().collect();
+        let texture = match self.read(device, queue, path, &uses) {
             Ok(texture) => texture,
             Err(e) => {
                 // The previous pixels stay on screen. An image editor's save

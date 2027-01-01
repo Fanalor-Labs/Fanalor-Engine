@@ -2,9 +2,13 @@
 
 use std::path::Path;
 
-use fanalor_render::texture::{decode_image, DecodedImage};
+use fanalor_gltf::Limits;
+use fanalor_render::texture::{
+    decode_image, decode_image_within, DecodedImage, TextureLevels, TextureUse, MAX_DECODE_SIDE,
+};
 
 use crate::error::AssetError;
+use crate::models::{prepare, ModelLabel};
 use crate::path::AssetPath;
 
 /// Reads and decodes `path` under `root`: the only place textures touch the
@@ -25,6 +29,65 @@ pub(crate) fn decode_file(root: &Path, path: &AssetPath) -> Result<DecodedImage,
         source,
     })?;
     decode_image(&bytes).map_err(|source| AssetError::Decode { path: full, source })
+}
+
+/// A picture's pixels and the levels of it each use asked for: everything
+/// of a texture that is made off the GPU, on any thread.
+#[derive(Debug)]
+pub(crate) struct Picture {
+    pub image: DecodedImage,
+    pub levels: Vec<TextureLevels>,
+}
+
+impl Picture {
+    /// `image` with its levels made for each of `uses`.
+    pub fn of(image: DecodedImage, uses: &[TextureUse]) -> Self {
+        Self {
+            levels: TextureLevels::of_each(&image, uses),
+            image,
+        }
+    }
+}
+
+/// [`decode_file`], and the levels each of `uses` reads.
+pub(crate) fn decode_picture(
+    root: &Path,
+    path: &AssetPath,
+    uses: &[TextureUse],
+) -> Result<Picture, AssetError> {
+    decode_file(root, path).map(|image| Picture::of(image, uses))
+}
+
+/// A picture already in the store read a second time, for levels it was
+/// loaded without: its file's, or for an image inside a model the model's
+/// bytes of it — the whole model parsed for them, off the frame.
+pub(super) fn read_again(
+    root: &Path,
+    path: &AssetPath,
+    uses: &[TextureUse],
+) -> Result<Picture, AssetError> {
+    let Some((model, ModelLabel::Image(index))) = ModelLabel::split(path) else {
+        return decode_picture(root, path, uses);
+    };
+    let full = || root.join(path.as_str());
+    let missing = |why: String| AssetError::Read {
+        path: full(),
+        source: std::io::Error::other(why),
+    };
+    let prepared =
+        prepare(root, &model, &Limits::DEFAULT).map_err(|refused| missing(refused.reason))?;
+    let bytes = prepared
+        .images
+        .into_iter()
+        .nth(index)
+        .and_then(|image| image.encoded)
+        .ok_or_else(|| missing(format!("the model holds no image {index}")))?;
+    let image =
+        decode_image_within(&bytes, MAX_DECODE_SIDE).map_err(|source| AssetError::Decode {
+            path: full(),
+            source,
+        })?;
+    Ok(Picture::of(image, uses))
 }
 
 #[cfg(test)]
