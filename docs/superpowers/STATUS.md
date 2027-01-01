@@ -1,44 +1,48 @@
-# After 0.6.5 — where to pick up
+# After 0.6.6 — where to pick up
 
 Working file. It holds what is next and what the user still has to
 decide; what 0.6.0 built is in `changelog/0.x/0.6/0.6.0.md` (with
 "Migrating from 0.5"), the README's 0.6.0 paragraph and roadmap rows
-173a–186, and `docs/decisions/` 173a–186; what 0.6.1 to 0.6.5 fixed and
-added is in `changelog/0.x/0.6/0.6.1.md` to `0.6.5.md` and the README's
+173a–186, and `docs/decisions/` 173a–186; what 0.6.1 to 0.6.6 fixed and
+added is in `changelog/0.x/0.6/0.6.1.md` to `0.6.6.md` and the README's
 paragraphs for each. Rewrite it when 0.7 starts; delete it when nothing
 here is open.
 
-## 0.6.5: done
+## 0.6.6: done
 
-A patch with no stages, as 0.6.1 to 0.6.4 were, the API kept and only
-added to (decision 173b). One pull request with its changelog fragment:
+A patch with no stages, as 0.6.1 to 0.6.5 were, the API kept and only
+added to (decision 173b). Three pull requests, each with its changelog
+fragment:
 
-- **#287** (`feature/android`): a game runs on an Android phone and
-  `cargo xtask dist --android` packages it (decision d173, issue #286).
+- **#293** (`perf/lag-compensation-children`): 3D lag compensation keeps the
+  children it asks for (decision 156, issue #290).
+- **#294** (`fix/touch-buttons-while-typing`): a touch button hears a tap
+  while a field is typed in (decision 170a, issue #292).
+- **#295** (`fix/apk-on-an-emulator`): `dist --android-emulator` (decision
+  d173, issue #291).
 
-`courtyard`'s APK was tried by hand on a real phone on 2026-12-30: its
-colours, leaving and coming back, the sound as headphones change, a change
-of the phone's language, both thumbs. Open after it: the on-screen
-keyboard, which the courtyard has no field for; other phones; what d173's
-**Not yet** lists.
+Open after it: why an optimised arm64 APK dies on an emulator that
+translates it, never reproduced here; what d173's **Not yet** lists.
 
-The release PR, from `release/0.6.5`, is the version bump, the changelog,
+The release PR, from `release/0.6.6`, is the version bump, the changelog,
 the README, the bug template, the site in both languages, the guide's
 standalone tag and this file. CI's `semver` job compares it with the
 newest `v0.6` tag.
 
 **By hand, the user's:**
 
-- **The tags and the GitHub releases: done** on 2026-12-30, `v0.6.4` and
-  `v0.6.5`, each on the head of its release branch, whose tree is its
-  merge's on `main`.
+- **The tag `v0.6.6`** and its GitHub release, on the release's merge
+  commit on `main`. `v0.6.4` and `v0.6.5` are out, since 2026-12-30.
 - **Fanalor Hub on the release**: publishing it runs
   `.github/workflows/hub-release.yml`; check both archives
-  (`fanalor-hub-v0.6.5-windows-x86_64.zip`,
-  `fanalor-hub-v0.6.5-linux-x86_64.tar.gz`) are attached and its run is
+  (`fanalor-hub-v0.6.6-windows-x86_64.zip`,
+  `fanalor-hub-v0.6.6-linux-x86_64.tar.gz`) are attached and its run is
   green.
-- **Branches to delete** once 0.6.5 is out: the release's own
-  (`feature/android`, `release/0.6.5`), 0.6.4's
+- **Branches to delete** once 0.6.6 is out: the release's own
+  (`perf/lag-compensation-children`, `fix/touch-buttons-while-typing`,
+  `fix/apk-on-an-emulator`, `release/0.6.6`), 0.6.5's
+  (`feature/android`, `docs/android-on-a-real-phone`, `release/0.6.5`),
+  0.6.4's
   (`fix/predicted-entity-in-the-past`, `feature/hidden-text-field`,
   `feature/surface-textures`, `feature/close-requested`,
   `feature/screen-in-points`, `fix/mesh-collider-without-bodies`,
@@ -94,7 +98,7 @@ newest `v0.6` tag.
   portal, and `zenity` without one); the tests drive a stand-in dialog.
 - **The plain standalone form on the published tag**: `cargo xtask
   new-game my-game --standalone ../my-game` with no `--engine-path`
-  builds from `v0.6.5` (decision 184's Not yet: CI builds a standalone
+  builds from `v0.6.6` (decision 184's Not yet: CI builds a standalone
   game by path only).
 - **The phone** (RELEASE.md §4): the courtyard on the Android phone in
   Brave (as on 2026-12-13) and an iPhone in Safari, decision 171's
@@ -430,7 +434,7 @@ and `UiSettings` is folded into `Settings` (173a).
 
 Carried over from 0.5's spec and kept through 0.5.1's and 0.6's; the
 specs are deleted now that their decisions are in `docs/decisions/`. A
-patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 to 0.6.5, has no spec:
+patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 to 0.6.6, has no spec:
 its pull requests carry their changelog fragments, and the release
 assembles them.
 

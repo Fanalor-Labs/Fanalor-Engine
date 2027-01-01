@@ -8,7 +8,7 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.6.5 — animation and interaction.** It has an editor, a
+> **Status: 0.6.6 — animation and interaction.** It has an editor, a
 > player, native and web export, multiplayer over UDP and WebSocket, and
 > games written as Rust crates the editor hot reloads. 0.5 added 3D as a
 > parallel subsystem in the same engine and the same `World`: its own
@@ -495,6 +495,13 @@ Studio (d173, `docs/ANDROID.md`). It has the whole screen, plays by touch,
 saves in the app's own folder and goes on from where it was when its player
 comes back from another app. The courtyard was tried by hand on a real
 phone, and on an emulated one with OpenGL ES.
+
+**Version 0.6.6 answers three requests from a game** (no stages), the API
+kept and only added to. A server's lag compensation in 3D costs by the
+characters it marks, not by everything that stands in the world (decision
+156). An on-screen button hears a tap while a text field is typed in (170a).
+`cargo xtask dist --android-emulator` packages a game for the Android
+emulator on a PC (d173).
 
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy.
