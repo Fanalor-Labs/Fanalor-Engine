@@ -43,6 +43,9 @@ pub struct Net {
     pub(super) lag: Option<fanalor_physics2d::PoseHistory2D>,
     /// The same for 3D colliders (stage 156), made and read beside it.
     pub(super) lag_3d: Option<fanalor_physics3d::PoseHistory3D>,
+    /// Who hangs from whom, for what a 3D rewind hides of a peer: kept, as
+    /// every shot asks. Behind a lock because a rewind has the net by `&`.
+    pub(super) children_3d: std::sync::Mutex<fanalor_scene::hierarchy::KeptChildren>,
     /// The connection totals the last frame's counters were taken from.
     pub(super) counted: fanalor_net::ConnectionStats,
     /// Whether the profiler's net counters are left alone.

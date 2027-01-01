@@ -378,8 +378,10 @@ CI holds the sandbox player's wasm to a size kept in the tree,
 `build.ron` (the web job sets `FANALOR_DIST_PROFILE=release`), compressed
 at gzip's level 9, as a host serving it gzipped sends it. Past it the web
 job fails, naming the size, the budget and how far over. Stage 164 set it
-at 6 863 507 bytes, 5 % above the 6 536 673 measured then (22 061 677 raw);
-the check's encoder is `flate2`'s, which comes out 0.2 % under `gzip -9`.
+at 6 863 507 bytes, 5 % above the 6 536 673 measured then (22 061 677 raw).
+0.6 and its patches used that up, 2 581 bytes to spare on `main` after
+0.6.5, and 3D lag compensation's kept children (#290) went 6 948 over: it is
+7 213 978 since, 5 % above the 6 870 455 measured with them. The check's encoder is `flate2`'s, which comes out 0.2 % under `gzip -9`.
 The same check by hand, after a build:
 
 ```sh

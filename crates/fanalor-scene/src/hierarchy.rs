@@ -31,6 +31,7 @@ pub mod child_index;
 mod compose;
 pub mod dimension;
 mod drawn;
+pub mod kept_children;
 pub mod link;
 pub mod parent;
 pub mod resolve;
@@ -47,6 +48,7 @@ pub use drawn::{
     drawn_matrix_2d, drawn_matrix_3d, drawn_parent_matrix_2d, drawn_parent_matrix_3d,
     set_drawn_world_transform_3d,
 };
+pub use kept_children::KeptChildren;
 pub use link::{can_parent, clear_parent, set_parent, HierarchyError};
 pub use walk::{
     ancestors, children_of, depth, descendants, despawn_recursive, is_ancestor, parent_of, roots,

@@ -220,8 +220,8 @@ and `UiSettings` is folded into `Settings` (173a).
   records (#283) is the most of what grew. The compiler is most of what
   room there is: a local build with an older Rust reads over the budget
   (1.97 makes some 6 882 650 bytes of 6 863 507), so measure with CI's.
-  The next growth will need the budget raised on purpose, or bytes saved
-  first. CI's Rust floats on
+  That budget is used up, and raised on purpose in #293 to 7 213 978, 5 %
+  above what the sandbox then measured. CI's Rust floats on
   `stable`: 1.101 arrived in the middle of 0.6.3 and its clippy broke
   `main` (#273); pinning it is undecided (below).
 - **The API** (173b): older event records (`CollisionEvent2D`/`3D`,

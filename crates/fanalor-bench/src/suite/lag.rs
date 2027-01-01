@@ -1,11 +1,15 @@
 //! Lag compensation at a hundred lag-compensated colliders: a rewound ray
 //! (the past poses put together, then the ray), the same ray at the live
-//! world, and a tick's recording.
+//! world, and a tick's recording; and a tick's recording in 3D of the few
+//! marked among the many parented.
 
+use fanalor_assets::Meshes;
 use fanalor_ecs::World;
 use fanalor_physics2d::{query2d, PoseHistory2D, QueryFilter};
-use fanalor_render::glam::Vec2;
-use fanalor_scene::{Collider2D, LagCompensated, Transform2D};
+use fanalor_physics3d::{PhysicsWorld3D, PoseHistory3D, QueryFilter as QueryFilter3D};
+use fanalor_render::glam::{Vec2, Vec3};
+use fanalor_scene::hierarchy::set_parent;
+use fanalor_scene::{Collider2D, Collider3D, LagCompensated, SceneId, Transform2D, Transform3D};
 
 use super::Bench;
 use crate::harness::{iter, measure};
@@ -66,7 +70,68 @@ pub(super) fn benches() -> Vec<Bench> {
             )
             .into()
         }),
+        Bench::new("lag/record-3d/30-of-5000", 15.0, |config| {
+            let (world, mut history) = town();
+            let mut tick = 1;
+            measure(
+                &config.steady(),
+                1,
+                iter(|| {
+                    tick += 1;
+                    history.record(&world, tick);
+                }),
+            )
+            .into()
+        }),
+        Bench::new("lag/rewound-ray-3d/30-of-5000", 15.0, |config| {
+            let (mut world, mut history) = town();
+            history.record(&world, 2);
+            // Stepped once: a query reads the shapes a step built.
+            let mut physics = PhysicsWorld3D::new();
+            physics.step_once(&mut world, &Meshes::new(), Vec3::ZERO, 1.0 / 60.0);
+            let (from, filter) = (Vec3::new(-1.0, 0.0, 0.0), QueryFilter3D::new());
+            measure(
+                &config.steady(),
+                1,
+                iter(|| {
+                    let past = history.rewound(&world, &physics, 1.5);
+                    past.ray(from, Vec3::X, 120.0, filter)
+                }),
+            )
+            .into()
+        }),
     ]
+}
+
+/// Thirty lag-compensated characters, each with a piece under it, among five
+/// thousand entities parented to a few hundred houses that nobody rewinds:
+/// what a step records has to cost the thirty.
+fn town() -> (World, PoseHistory3D) {
+    let mut world = World::new();
+    let spawn = |world: &mut World, n: usize| {
+        let entity = world.spawn();
+        world.insert(entity, SceneId::new());
+        let at = Vec3::new((n % 100) as f32, 0.0, (n / 100) as f32);
+        world.insert(entity, Transform3D::from_translation(at));
+        world.insert(entity, Collider3D::cuboid(Vec3::splat(0.3)));
+        entity
+    };
+    let under = |world: &mut World, n: usize, parent| {
+        let entity = spawn(world, n);
+        set_parent(world, entity, parent).expect("both are alive, and neither is above");
+    };
+    for house in 0..250 {
+        let root = spawn(&mut world, house);
+        (0..20).for_each(|piece| under(&mut world, piece, root));
+    }
+    for character in 0..30 {
+        let body = spawn(&mut world, character);
+        world.insert(body, LagCompensated);
+        under(&mut world, 0, body);
+    }
+    let mut history = PoseHistory3D::new(TICKS as usize + 1);
+    history.record(&world, 1);
+    (world, history)
 }
 
 /// A hundred lag-compensated boxes in a row, moved and recorded for a
