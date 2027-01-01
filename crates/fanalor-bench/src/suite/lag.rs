@@ -3,6 +3,7 @@
 //! world, and a tick's recording; and a tick's recording in 3D of the few
 //! marked among the many parented.
 
+use fanalor_assets::Meshes;
 use fanalor_ecs::World;
 use fanalor_physics2d::{query2d, PoseHistory2D, QueryFilter};
 use fanalor_physics3d::{PhysicsWorld3D, PoseHistory3D, QueryFilter as QueryFilter3D};
@@ -83,9 +84,11 @@ pub(super) fn benches() -> Vec<Bench> {
             .into()
         }),
         Bench::new("lag/rewound-ray-3d/30-of-5000", 15.0, |config| {
-            let (world, mut history) = town();
+            let (mut world, mut history) = town();
             history.record(&world, 2);
-            let physics = PhysicsWorld3D::new();
+            // Stepped once: a query reads the shapes a step built.
+            let mut physics = PhysicsWorld3D::new();
+            physics.step_once(&mut world, &Meshes::new(), Vec3::ZERO, 1.0 / 60.0);
             let (from, filter) = (Vec3::new(-1.0, 0.0, 0.0), QueryFilter3D::new());
             measure(
                 &config.steady(),
