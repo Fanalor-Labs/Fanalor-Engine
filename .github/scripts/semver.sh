@@ -91,7 +91,8 @@ fi
 status=0
 check "$base" "the pull request's base" || status=1
 
-tag=$(git -C "$root" tag --merged HEAD --list "v$minor.*" | grep -v -- - | sort -V | tail -n 1 || true)
+tags=$(git -C "$root" tag --merged HEAD --list "v$minor.*")
+tag=$(echo "$tags" | grep -v -- - | sort -V | tail -n 1 || true)
 if [ -z "$tag" ]; then
     echo "::notice::no v$minor.* tag in HEAD's history yet: only the pull request's own change is checked"
 elif [[ $head_ref == release/* ]] || [ "v$version" != "$tag" ]; then
