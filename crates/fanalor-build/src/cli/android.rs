@@ -1,7 +1,7 @@
 //! `cargo xtask dist --android`: an APK `adb install` puts on a phone.
 //!
 //! The Android half of `dist`: the same manifest, the game's *library*
-//! built for `aarch64-linux-android` — it carries the entry point
+//! built for a phone, or for the emulator (`machine.rs`) — it carries the entry point
 //! (`fanalor_core::android_main!`), which Android's own `NativeActivity`
 //! loads — beside the pack a web build ships too (`pack.rs`). No Java, no
 //! Kotlin, and so no Gradle: the SDK's own tools (`aapt2`, `aapt`,
@@ -12,11 +12,13 @@
 //! dist/<name>-android/<name>.apk
 //!   AndroidManifest.xml          generated (`manifest.rs`)
 //!   lib/arm64-v8a/lib<game>.so   stored, aligned to 16 KB pages
+//!                                (x86_64 in <name>-emulator.apk)
 //!   assets/game.pak              stored: the engine maps it
 //! ```
 
 mod apk;
 mod library;
+mod machine;
 mod manifest;
 mod settings;
 mod signing;
@@ -28,6 +30,7 @@ use std::path::{Path, PathBuf};
 
 use crate::cli::dist::Plan;
 use crate::cli::{pack, profile};
+pub use machine::Machine;
 use manifest::App;
 use settings::Settings;
 use signing::Key;
@@ -45,7 +48,9 @@ const TARGET_SDK: u32 = 35;
 /// Where an Android build lands and what it is built from.
 #[derive(Debug, PartialEq)]
 pub struct AndroidPlan {
-    /// `<out>/<name>-android/<name>.apk`.
+    /// What it is built for.
+    machine: Machine,
+    /// `<out>/<name>-android/<name>.apk`, or `<name>-emulator.apk` there.
     apk: PathBuf,
     /// The package whose library is the game.
     package: String,
@@ -57,9 +62,14 @@ pub struct AndroidPlan {
     icon: Option<PathBuf>,
 }
 
-/// Lays the Android build of `plan`, read from `manifest_path`, out under
-/// `out`.
-pub fn plan(plan: &Plan, manifest_path: &Path, out: &Path) -> Result<AndroidPlan, String> {
+/// Lays the Android build of `plan` for `machine`, read from
+/// `manifest_path`, out under `out`.
+pub fn plan(
+    plan: &Plan,
+    machine: Machine,
+    manifest_path: &Path,
+    out: &Path,
+) -> Result<AndroidPlan, String> {
     let game = plan.manifest.game.as_ref().ok_or(
         "an Android build needs a game with code: the manifest names no `game: (package: …)`, \
          and the player that runs a scene alone has no Android library",
@@ -77,9 +87,8 @@ pub fn plan(plan: &Plan, manifest_path: &Path, out: &Path) -> Result<AndroidPlan
     let icon = settings.icon_beside(&path)?;
     let name = plan.manifest.file_name();
     Ok(AndroidPlan {
-        apk: out
-            .join(format!("{name}-android"))
-            .join(format!("{name}.apk")),
+        machine,
+        apk: out.join(format!("{name}-android")).join(machine.apk(&name)),
         package: game.package.clone(),
         id,
         settings,
@@ -90,17 +99,18 @@ pub fn plan(plan: &Plan, manifest_path: &Path, out: &Path) -> Result<AndroidPlan
 /// Builds the library and writes the APK `android` describes.
 pub fn run(plan: &Plan, android: &AndroidPlan, workspace: &Path) -> Result<(), String> {
     // Before the long build: everything missing is cheap to report first.
-    let tools = Toolchain::find()?;
-    toolchain::check_rust_target(workspace)?;
+    let tools = Toolchain::find(android.machine)?;
+    toolchain::check_rust_target(android.machine, workspace)?;
     let key = Key::from_env()?;
     let version = version::Version::resolve(&android.settings, &android.package, workspace)?;
     let chosen = profile::chosen()?;
 
     println!(
-        "building {}'s library for Android ({chosen} profile)…",
-        android.package
+        "building {}'s library for {} ({chosen} profile)…",
+        android.package,
+        android.machine.describe()
     );
-    let library = library::build(&tools, workspace, chosen, &android.package)?;
+    let library = library::build(android.machine, &tools, workspace, chosen, &android.package)?;
     let app = App {
         id: &android.id,
         label: android
@@ -148,17 +158,17 @@ mod tests {
     use super::*;
     use crate::cli::dist;
 
-    fn planned(manifest: &str) -> Result<AndroidPlan, String> {
+    fn planned(manifest: &str, machine: Machine) -> Result<AndroidPlan, String> {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("../..")
             .join(manifest);
         let native = dist::plan(&path, Path::new("out")).expect("plans");
-        plan(&native, &path, Path::new("out"))
+        plan(&native, machine, &path, Path::new("out"))
     }
 
     #[test]
     fn a_game_without_settings_gets_an_id_of_its_package() {
-        let android = planned("platformer.build.ron").expect("plans");
+        let android = planned("platformer.build.ron", Machine::Phone).expect("plans");
         assert_eq!(
             android.apk,
             Path::new("out/Fanalor Platformer-android/Fanalor Platformer.apk")
@@ -170,8 +180,20 @@ mod tests {
     }
 
     #[test]
+    fn the_emulator_s_apk_lands_beside_the_phone_s() {
+        let [phone, emulator] = [Machine::Phone, Machine::Emulator]
+            .map(|machine| planned("platformer.build.ron", machine).expect("plans"));
+        assert_eq!(
+            emulator.apk,
+            Path::new("out/Fanalor Platformer-android/Fanalor Platformer-emulator.apk")
+        );
+        assert_eq!(emulator.apk.parent(), phone.apk.parent());
+        assert_eq!(emulator.id, phone.id, "the same game, with its saves");
+    }
+
+    #[test]
     fn a_scene_build_has_no_library_to_ship() {
-        let error = planned("build.ron").expect_err("refused");
+        let error = planned("build.ron", Machine::Phone).expect_err("refused");
         assert!(error.contains("game: (package"), "{error}");
     }
 }

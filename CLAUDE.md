@@ -68,6 +68,7 @@ cargo test -p platformer --test hot_reload -- --ignored     # hot reload end to 
 cargo xtask dist                                            # package build.ron into dist/
 cargo xtask dist --web                                      # the same for the browser (docs/WEB.md)
 cargo xtask dist --android                                  # an APK for a phone (docs/ANDROID.md)
+cargo xtask dist --android-emulator                         # the same game for the emulator on a PC
 cargo xtask new-game my-game [--3d]                         # a game crate in games/ (docs/decisions/d110-a-new-game-is-a-crate-in-the-engines-workspace.md, stage 78)
 cargo xtask new-game my-game --standalone ../my-game [--3d] [--engine-path .]  # a game in a repository of its own, the engine by tag (stage 184)
 cargo run -p fanalor-hub                                    # Fanalor Hub: create, open, upgrade standalone projects (stage 185)
