@@ -222,9 +222,8 @@ and `UiSettings` is folded into `Settings` (173a).
   room there is: a local build with an older Rust reads over the budget
   (1.97 makes some 6 882 650 bytes of 6 863 507), so measure with CI's.
   That budget is used up, and raised on purpose in #293 to 7 213 978, 5 %
-  above what the sandbox then measured. CI's Rust floats on
-  `stable`: 1.101 arrived in the middle of 0.6.3 and its clippy broke
-  `main` (#273); pinning it is undecided (below).
+  above what the sandbox then measured. CI's Rust is
+  pinned at 1.101 since (decision d174).
 - **The API** (173b): older event records (`CollisionEvent2D`/`3D`,
   `JointBroken2D`/`3D`, …) stay exhaustive; structs games do not build
   (`Settings`, `RenderSettings`, `SolverParams`, `Limits`, …) have no
@@ -423,9 +422,6 @@ and `UiSettings` is folded into `Settings` (173a).
   should a finger that lands on an interactive `UiPanel3D`'s control
   take it from the zone, as 170a lets a HUD control? It reverses 179b's
   pinned test, so it waits for the user's call.
-- **CI's Rust**: pin the toolchain, and move it on purpose, or keep
-  floating on `stable` and meet each new clippy when it arrives, as
-  1.101's in 0.6.3 (#273)?
 
 ## How a release is built
 
