@@ -34,7 +34,7 @@ pub(in crate::app) fn resolve_world_textures(
         )
         .chain(
             world
-                .query::<fanalor_scene::ParticleEmitter>()
+                .query::<fanalor_scene::ParticleEmitter2D>()
                 .filter_map(|(_, emitter)| emitter.texture.clone()),
         )
         .chain(
@@ -60,7 +60,7 @@ pub(in crate::app) fn resolve_world_textures(
         let normal = map.normal_map.clone();
         map.set_normal_map(normal, textures, device, queue);
     }
-    for (_, emitter) in world.query_mut::<fanalor_scene::ParticleEmitter>() {
+    for (_, emitter) in world.query_mut::<fanalor_scene::ParticleEmitter2D>() {
         let path = emitter.texture.clone();
         emitter.set_texture(path, textures, device, queue);
     }
@@ -113,7 +113,7 @@ pub(in crate::app) fn resolve_world_atlases(world: &mut World, atlases: &mut Atl
         let path = map.atlas.clone();
         map.set_atlas(path, atlases);
     }
-    for (_, emitter) in world.query_mut::<fanalor_scene::ParticleEmitter>() {
+    for (_, emitter) in world.query_mut::<fanalor_scene::ParticleEmitter2D>() {
         emitter.resolve_atlas(atlases);
     }
 }

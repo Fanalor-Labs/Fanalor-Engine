@@ -7,7 +7,9 @@ use fanalor_render::ParticleCollider;
 
 use super::collide::{collide, Space};
 use super::rng::Rng;
-use super::{births, shape, EmitShape, Obstacles, Particle, ParticleEmitter, Simulation, MAX_STEP};
+use super::{
+    births, shape, EmitShape2D, Obstacles, Particle2D, ParticleEmitter2D, Simulation, MAX_STEP,
+};
 use crate::hierarchy::WorldTransforms2D;
 use crate::Collider2D;
 
@@ -17,7 +19,7 @@ use crate::Collider2D;
 /// `gpu` says whether the renderer can step particles: without it an
 /// emitter set to [`Simulation::Gpu`](super::Simulation::Gpu) runs on the
 /// CPU instead. A GPU emitter's step is planned here and dispatched by the
-/// renderer — see [`ParticleEmitter::take_gpu_step`].
+/// renderer — see [`ParticleEmitter2D::take_gpu_step`].
 pub fn advance(world: &mut World, dt: f32, gpu: bool) -> Vec<Entity> {
     advance_where(world, dt, gpu, |_| true)
 }
@@ -39,7 +41,7 @@ pub fn advance_where(
     // Gathered only when some emitter collides: a scene of plain fountains
     // pays nothing for the tiles it never looks at.
     let obstacles = if world
-        .query::<ParticleEmitter>()
+        .query::<ParticleEmitter2D>()
         .any(|(entity, emitter)| emitter.collision.is_some() && which(entity))
     {
         Obstacles::gather(world)
@@ -49,8 +51,8 @@ pub fn advance_where(
     // The outlines born on, read before the emitters are borrowed: an
     // emitter's collider is its own entity's, wherever it now is.
     let outlines: Vec<(Entity, Vec<[f32; 4]>)> = world
-        .query::<ParticleEmitter>()
-        .filter(|(entity, emitter)| emitter.shape == EmitShape::Outline && which(*entity))
+        .query::<ParticleEmitter2D>()
+        .filter(|(entity, emitter)| emitter.shape == EmitShape2D::Outline && which(*entity))
         .map(|(entity, _)| {
             (
                 entity,
@@ -59,17 +61,17 @@ pub fn advance_where(
         })
         .collect();
     for (entity, outline) in outlines {
-        if let Some(emitter) = world.get_mut::<ParticleEmitter>(entity) {
+        if let Some(emitter) = world.get_mut::<ParticleEmitter2D>(entity) {
             emitter.state.outline = outline;
         }
     }
     let mut scratch = Scratch::default();
     let mut finished = Vec::new();
-    for (entity, emitter) in world.query_mut::<ParticleEmitter>() {
+    for (entity, emitter) in world.query_mut::<ParticleEmitter2D>() {
         if !which(entity) {
             continue;
         }
-        if emitter.shape != EmitShape::Outline && !emitter.state.outline.is_empty() {
+        if emitter.shape != EmitShape2D::Outline && !emitter.state.outline.is_empty() {
             emitter.state.outline.clear();
         }
         let matrix = transforms.matrix(entity);
@@ -90,7 +92,7 @@ struct Scratch {
 }
 
 fn step(
-    emitter: &mut ParticleEmitter,
+    emitter: &mut ParticleEmitter2D,
     entity: Entity,
     matrix: Mat3,
     dt: f32,
@@ -177,7 +179,7 @@ fn step(
         if !(position.is_finite() && velocity.is_finite() && lifetime.is_finite()) {
             continue;
         }
-        state.particles.push(Particle {
+        state.particles.push(Particle2D {
             position,
             velocity,
             age: 0.0,

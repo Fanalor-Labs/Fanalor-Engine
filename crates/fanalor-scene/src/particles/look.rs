@@ -6,31 +6,31 @@ use fanalor_assets::Atlases;
 use fanalor_render::particles::TABLE_SAMPLES;
 use fanalor_render::ParticleTables;
 
-use super::{over_life, ParticleEmitter};
+use super::{over_life, ParticleEmitter2D};
 use crate::curve::{table, Curve};
 
 /// Side of a particle's square `t` of the way through its life: the size
 /// range blended, times the size curve.
-pub fn size_at(emitter: &ParticleEmitter, t: f32) -> f32 {
+pub fn size_at(emitter: &ParticleEmitter2D, t: f32) -> f32 {
     over_life::size(emitter.size, emitter.size_curve.as_ref(), t)
 }
 
 /// What a particle's distance travelled is scaled by, `t` of the way
 /// through its life: the speed curve, `1` without one.
-pub fn speed_at(emitter: &ParticleEmitter, t: f32) -> f32 {
+pub fn speed_at(emitter: &ParticleEmitter2D, t: f32) -> f32 {
     over_life::factor(emitter.speed_curve.as_ref(), t)
 }
 
 /// A particle's linear RGBA `t` of the way through its life: the gradient
 /// (or the start/end colours without one), its alpha times the alpha curve.
-pub fn color_at(emitter: &ParticleEmitter, t: f32) -> [f32; 4] {
+pub fn color_at(emitter: &ParticleEmitter2D, t: f32) -> [f32; 4] {
     let mut color = base_color_at(emitter, t);
     color[3] *= over_life::factor(emitter.alpha_curve.as_ref(), t);
     color
 }
 
 /// The colour before the alpha curve.
-fn base_color_at(emitter: &ParticleEmitter, t: f32) -> [f32; 4] {
+fn base_color_at(emitter: &ParticleEmitter2D, t: f32) -> [f32; 4] {
     over_life::color(
         emitter.color_start,
         emitter.color_end,
@@ -42,7 +42,7 @@ fn base_color_at(emitter: &ParticleEmitter, t: f32) -> [f32; 4] {
 /// The tables a GPU emitter reads in place of the curves: the same
 /// functions, sampled; the flipbook's frames from `atlases`; the outline it
 /// was last stepped with.
-pub fn tables(emitter: &ParticleEmitter, atlases: Option<&Atlases>) -> ParticleTables {
+pub fn tables(emitter: &ParticleEmitter2D, atlases: Option<&Atlases>) -> ParticleTables {
     ParticleTables {
         color: table(TABLE_SAMPLES, |t| base_color_at(emitter, t)),
         curves: table(TABLE_SAMPLES, |t| {
@@ -63,7 +63,7 @@ pub fn tables(emitter: &ParticleEmitter, atlases: Option<&Atlases>) -> ParticleT
 
 /// The most the size and the speed reach over a life, for the GPU's
 /// culling box.
-pub(crate) fn peaks(emitter: &ParticleEmitter) -> (f32, f32) {
+pub(crate) fn peaks(emitter: &ParticleEmitter2D) -> (f32, f32) {
     let peak = |curve: Option<&Curve>| {
         curve.map_or(1.0, |curve| {
             let (lo, hi) = curve.range();
@@ -82,9 +82,9 @@ mod tests {
 
     #[test]
     fn without_curves_a_particle_blends_its_ranges() {
-        let emitter = ParticleEmitter {
+        let emitter = ParticleEmitter2D {
             size: (2.0, 0.0),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         };
         assert_eq!(size_at(&emitter, 0.25), 1.5);
         assert_eq!(speed_at(&emitter, 0.5), 1.0);
@@ -93,12 +93,12 @@ mod tests {
 
     #[test]
     fn curves_and_a_gradient_shape_the_ranges() {
-        let emitter = ParticleEmitter {
+        let emitter = ParticleEmitter2D {
             size: (2.0, 2.0),
             size_curve: Some(Curve::linear(0.0, 1.0)),
             alpha_curve: Some(Curve::new(vec![CurveKey::new(0.0, 0.5)])),
             gradient: Some(Gradient::linear([1.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0])),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         };
         assert_eq!(size_at(&emitter, 0.5), 1.0);
         assert_eq!(color_at(&emitter, 0.5), [0.5, 0.0, 0.5, 0.5]);

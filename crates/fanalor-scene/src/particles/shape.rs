@@ -15,7 +15,7 @@ use crate::{Collider2D, Transform2D};
 
 /// The area or line an emitter's newborns are spread over, in its space.
 #[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
-pub enum EmitShape {
+pub enum EmitShape2D {
     /// Every one at the emitter's origin.
     #[default]
     Point,
@@ -47,7 +47,7 @@ pub enum EmitShape {
     Outline,
 }
 
-impl EmitShape {
+impl EmitShape2D {
     /// Every kind, as an editor lists them, with their default sizes.
     pub const ALL: [Self; 6] = [
         Self::Point,
@@ -233,7 +233,7 @@ mod tests {
     fn an_outline_with_no_length_is_none() {
         assert!(outline_table(&[Vec2::ONE, Vec2::ONE]).is_empty());
         assert!(outline_table(&[Vec2::ONE]).is_empty());
-        assert_eq!(EmitShape::Outline.offset(&[], 0.3, 0.3), Vec2::ZERO);
+        assert_eq!(EmitShape2D::Outline.offset(&[], 0.3, 0.3), Vec2::ZERO);
     }
 
     #[test]
@@ -246,7 +246,7 @@ mod tests {
 
     #[test]
     fn shapes_place_their_newborns_inside_themselves() {
-        let ring = EmitShape::Ring {
+        let ring = EmitShape2D::Ring {
             inner: 1.0,
             outer: 2.0,
         };
@@ -254,9 +254,9 @@ mod tests {
             let r = ring.offset(&[], a, b).length();
             assert!((1.0 - 1e-5..=2.0 + 1e-5).contains(&r), "{r}");
         }
-        let edge = EmitShape::Edge { half_length: 3.0 };
+        let edge = EmitShape2D::Edge { half_length: 3.0 };
         assert_eq!(edge.offset(&[], 1.0, 0.7), Vec2::new(3.0, 0.0));
-        let boxed = EmitShape::Box {
+        let boxed = EmitShape2D::Box {
             half_extents: Vec2::new(1.0, 2.0),
         };
         assert_eq!(boxed.offset(&[], 0.0, 1.0), Vec2::new(-1.0, 2.0));
@@ -271,7 +271,7 @@ mod tests {
         let table = collider_outline(Some(&collider));
         assert_eq!(table.len(), 4);
         assert_eq!(
-            EmitShape::Outline.extent(&table),
+            EmitShape2D::Outline.extent(&table),
             Vec2::new(2.0, 1.0).length()
         );
         assert!(collider_outline(None).is_empty());

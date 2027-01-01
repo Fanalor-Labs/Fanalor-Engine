@@ -1,6 +1,8 @@
 use super::*;
 use crate::format::SceneError;
-use crate::{Camera2D, Collider2D, RigidBody2D, Sprite2D, Transform2D, TwoBoneIk2D};
+use crate::{
+    Camera2D, Collider2D, ParticleEmitter2D, RigidBody2D, Sprite2D, Transform2D, TwoBoneIk2D,
+};
 
 /// A version 1 file holding `components` (name, RON) on one entity.
 fn v1(components: &[(&str, &str)]) -> String {
@@ -38,7 +40,8 @@ fn every_rename_reaches_a_registered_name() {
             Sprite2D::NAME,
             RigidBody2D::NAME,
             Collider2D::NAME,
-            TwoBoneIk2D::NAME
+            TwoBoneIk2D::NAME,
+            ParticleEmitter2D::NAME
         ],
         [
             "Transform2D",
@@ -46,7 +49,8 @@ fn every_rename_reaches_a_registered_name() {
             "Sprite2D",
             "RigidBody2D",
             "Collider2D",
-            "TwoBoneIk2D"
+            "TwoBoneIk2D",
+            "ParticleEmitter2D"
         ]
     );
 }
@@ -159,13 +163,63 @@ fn a_version_two_file_s_two_bone_ik_reads_as_the_2d_one() {
 }
 
 #[test]
+fn a_version_three_file_s_emitter_reads_as_the_2d_one() {
+    // Stage 192a: `ParticleEmitter` became `ParticleEmitter2D`, its 3D twin
+    // landing in 192b, in the records and in an override naming it.
+    let emitter = ron::ser::to_string(&ParticleEmitter2D {
+        rate: 7.0,
+        ..ParticleEmitter2D::default()
+    })
+    .expect("an emitter writes");
+    let text = of_version(
+        3,
+        &[
+            ("ParticleEmitter", &emitter),
+            (
+                "PrefabPart",
+                "(record: \"019fe300-0000-7000-8000-0000000000aa\", \
+                 overridden: [\"ParticleEmitter\", \"Transform2D\"])",
+            ),
+        ],
+    );
+    let (file, written) = parse_versioned(&text).expect("a version 3 file reads");
+    assert_eq!((written, file.version), (3, VERSION));
+    let components = &file.entities[0].components;
+    assert!(!components.contains_key("ParticleEmitter"));
+    assert_eq!(components[ParticleEmitter2D::NAME].get_ron(), emitter);
+    let read: ParticleEmitter2D = components[ParticleEmitter2D::NAME]
+        .into_rust()
+        .expect("the 2D component's fields");
+    assert_eq!(read.rate, 7.0);
+    let part: PrefabPart = components[PrefabPart::NAME].into_rust().expect("a part");
+    let overridden: Vec<&str> = part.overridden.iter().map(String::as_str).collect();
+    assert_eq!(overridden, ["ParticleEmitter2D", "Transform2D"]);
+    // A version 1 file is taken through every step.
+    let file = parse(&v1(&[("ParticleEmitter", &emitter), ("Transform", "()")])).expect("reads");
+    let keys: Vec<&str> = file.entities[0]
+        .components
+        .keys()
+        .map(String::as_str)
+        .collect();
+    assert_eq!(keys, ["ParticleEmitter2D", "Transform2D"]);
+}
+
+#[test]
 fn a_current_file_comes_back_as_it_was() {
-    let text = of_version(VERSION, &[("Transform", "()"), ("TwoBoneIk", "()")]);
+    let text = of_version(
+        VERSION,
+        &[
+            ("ParticleEmitter", "()"),
+            ("Transform", "()"),
+            ("TwoBoneIk", "()"),
+        ],
+    );
     let file = parse(&text).expect("reads");
-    // Not renamed: the current version has neither old name, so they are
-    // unknown.
-    assert!(file.entities[0].components.contains_key("Transform"));
-    assert!(file.entities[0].components.contains_key("TwoBoneIk"));
+    // Not renamed: the current version has none of the old names, so they
+    // are unknown.
+    for old in ["ParticleEmitter", "Transform", "TwoBoneIk"] {
+        assert!(file.entities[0].components.contains_key(old), "{old}");
+    }
     let borrowed = current(&file).expect("current");
     assert!(matches!(borrowed, Cow::Borrowed(_)));
 }

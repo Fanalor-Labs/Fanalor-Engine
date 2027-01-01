@@ -8,7 +8,7 @@ use super::{gpu, over_life};
 
 /// One particle.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Particle {
+pub struct Particle2D {
     /// In world space for a world-space emitter, in the emitter's space
     /// otherwise.
     pub position: Vec2,
@@ -24,7 +24,7 @@ pub struct Particle {
     pub spin: f32,
 }
 
-impl Particle {
+impl Particle2D {
     /// How far through its life, `0` at birth to `1` at death.
     pub fn progress(&self) -> f32 {
         over_life::progress(self.age, self.lifetime)
@@ -34,8 +34,8 @@ impl Particle {
 /// An emitter's live particles, the births it owes and the generator picking
 /// every random value.
 #[derive(Debug, Clone, Default, PartialEq)]
-pub struct Particles {
-    pub(crate) particles: Vec<Particle>,
+pub struct Particles2D {
+    pub(crate) particles: Vec<Particle2D>,
     pub(crate) births: Births,
     pub(crate) rng: Option<Rng>,
     pub(crate) gpu: gpu::GpuPlan,

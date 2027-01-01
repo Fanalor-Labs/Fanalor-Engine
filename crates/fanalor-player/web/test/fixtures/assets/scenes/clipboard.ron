@@ -2,7 +2,7 @@
 // A 2D camera, and one empty field on a flat orange box. What
 // crates/fanalor-player/web/test/clipboard.mjs types in.
 (
-    version: 3,
+    version: 4,
     entities: [
         (
             id: "019fe300-0166-7000-8000-000000000101",

@@ -18,7 +18,7 @@ use fanalor_render::particles::MAX_GPU_PARTICLES;
 use fanalor_render::wgpu;
 use fanalor_scene::particles::presets::Preset;
 use fanalor_scene::particles::{ParticleCollision, Simulation, MAX_PARTICLES};
-use fanalor_scene::ParticleEmitter;
+use fanalor_scene::ParticleEmitter2D;
 
 use super::active;
 use super::collision::bits;
@@ -38,7 +38,7 @@ pub(super) struct Stores<'a> {
 /// applies it to every selected emitter ([`apply_preset`]).
 pub(super) fn show(
     ui: &mut Ui,
-    emitter: &mut ParticleEmitter,
+    emitter: &mut ParticleEmitter2D,
     stores: Stores<'_>,
 ) -> (Option<&'static str>, Option<Preset>) {
     ui.label(RichText::new("Particles").strong());
@@ -59,7 +59,7 @@ pub(super) fn show(
     ));
     claim = claim.or(flipbook_edit::show(
         ui,
-        ParticleEmitter::NAME,
+        ParticleEmitter2D::NAME,
         &mut emitter.flipbook,
         stores.atlases,
     ));
@@ -82,7 +82,7 @@ pub(super) fn show(
 /// `preset` applied to `entity`'s own emitter — its texture, flipbook and
 /// layers kept; whether it has one.
 pub(super) fn apply_preset(world: &mut World, entity: Entity, preset: Preset) -> bool {
-    match world.get_mut::<ParticleEmitter>(entity) {
+    match world.get_mut::<ParticleEmitter2D>(entity) {
         Some(emitter) => {
             *emitter = preset.apply(emitter);
             true
@@ -92,7 +92,7 @@ pub(super) fn apply_preset(world: &mut World, entity: Entity, preset: Preset) ->
 }
 
 /// How many, how long, which way and how fast.
-fn motion(ui: &mut Ui, emitter: &mut ParticleEmitter) -> Option<&'static str> {
+fn motion(ui: &mut Ui, emitter: &mut ParticleEmitter2D) -> Option<&'static str> {
     let mut claim = None;
     ui.label("emitting");
     if ui.checkbox(&mut emitter.emitting, "").changed() {
@@ -142,7 +142,7 @@ fn motion(ui: &mut Ui, emitter: &mut ParticleEmitter) -> Option<&'static str> {
 }
 
 /// Where and how it is simulated, what it hits, and where it draws.
-fn drawing(ui: &mut Ui, emitter: &mut ParticleEmitter) -> Option<&'static str> {
+fn drawing(ui: &mut Ui, emitter: &mut ParticleEmitter2D) -> Option<&'static str> {
     let mut claim = None;
     ui.label("simulation");
     let before = emitter.simulation;
@@ -154,7 +154,7 @@ fn drawing(ui: &mut Ui, emitter: &mut ParticleEmitter) -> Option<&'static str> {
                     .selectable_value(&mut emitter.simulation, option, name(option))
                     .clicked()
                 {
-                    mixed::touch(ui, ParticleEmitter::NAME, vec![Step::Field("simulation")]);
+                    mixed::touch(ui, ParticleEmitter2D::NAME, vec![Step::Field("simulation")]);
                 }
             }
         })
@@ -209,7 +209,7 @@ fn drawing(ui: &mut Ui, emitter: &mut ParticleEmitter) -> Option<&'static str> {
     claim
 }
 
-/// A field of `ParticleEmitter`, dragged.
+/// A field of `ParticleEmitter2D`, dragged.
 fn drag(
     ui: &mut Ui,
     value: &mut f32,
@@ -249,10 +249,10 @@ mod tests {
     #[test]
     fn a_preset_is_applied_to_each_emitter_keeping_its_own_texture() {
         let mut world = World::new();
-        let textured = |path: &str| ParticleEmitter {
+        let textured = |path: &str| ParticleEmitter2D {
             texture: AssetPath::new(path).ok(),
             sorting_layer: format!("{path} layer"),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         };
         let here = world.spawn();
         let there = world.spawn();
@@ -266,7 +266,7 @@ mod tests {
         assert!(!apply_preset(&mut world, nothing, Preset::Rain));
 
         for (each, path) in [(here, "smoke.png"), (there, "spark.png")] {
-            let emitter = world.get::<ParticleEmitter>(each).expect("e");
+            let emitter = world.get::<ParticleEmitter2D>(each).expect("e");
             let want = Preset::Rain.apply(&textured(path));
             assert_eq!(emitter.texture, want.texture, "its own texture");
             assert_eq!(emitter.sorting_layer, want.sorting_layer, "its own layer");

@@ -15,7 +15,7 @@ use fanalor_core::{App, Headless, Screenshot, ScreenshotError, WindowConfig};
 use fanalor_render::glam::Vec2;
 use fanalor_scene::particles::{Flipbook, FlipbookTiming, Simulation};
 use fanalor_scene::{
-    Camera2D, Collider2D, Curve, CurveKey, Gradient, ParticleEmitter, Transform2D,
+    Camera2D, Collider2D, Curve, CurveKey, Gradient, ParticleEmitter2D, Transform2D,
 };
 
 /// 64 × 64 pixels over four units: sixteen pixels a unit, the origin at
@@ -29,7 +29,7 @@ const FRAME: f32 = 1.0 / 60.0;
 /// `None` without an adapter that can run GPU particles.
 fn shoot(
     root: &Path,
-    emitter: &ParticleEmitter,
+    emitter: &ParticleEmitter2D,
     collider: Option<Collider2D>,
     simulation: Simulation,
     frames: u32,
@@ -48,7 +48,7 @@ fn shoot(
     }
     world.insert(
         entity,
-        ParticleEmitter {
+        ParticleEmitter2D {
             simulation,
             ..emitter.clone()
         },
@@ -71,7 +71,7 @@ fn shoot(
     }
     let on_gpu = session
         .world()
-        .query::<ParticleEmitter>()
+        .query::<ParticleEmitter2D>()
         .any(|(_, emitter)| emitter.gpu_capacity().is_some());
     if simulation == Simulation::Gpu && !on_gpu {
         eprintln!("the adapter cannot run GPU particles; skipping");
@@ -83,7 +83,7 @@ fn shoot(
 /// Both shots, or `None` to skip.
 fn both(
     root: &Path,
-    emitter: &ParticleEmitter,
+    emitter: &ParticleEmitter2D,
     collider: Option<Collider2D>,
     frames: u32,
 ) -> Option<(Screenshot, Screenshot)> {
@@ -97,8 +97,8 @@ fn root() -> fanalor_testkit::Scratch {
 }
 
 /// One particle at the origin that does not move, living two seconds.
-fn still() -> ParticleEmitter {
-    let mut emitter = ParticleEmitter {
+fn still() -> ParticleEmitter2D {
+    let mut emitter = ParticleEmitter2D {
         emitting: false,
         lifetime: (2.0, 2.0),
         speed: (0.0, 0.0),
@@ -108,7 +108,7 @@ fn still() -> ParticleEmitter {
         size: (1.0, 1.0),
         color_start: [1.0; 4],
         color_end: [1.0; 4],
-        ..ParticleEmitter::default()
+        ..ParticleEmitter2D::default()
     };
     emitter.burst(1);
     emitter
@@ -164,7 +164,7 @@ fn width(shot: &Screenshot) -> u32 {
 
 #[test]
 fn a_size_curve_draws_the_same_size_both_ways() {
-    let emitter = ParticleEmitter {
+    let emitter = ParticleEmitter2D {
         // Two units wide at birth, a quarter of that at death: half-way at
         // one second, a unit and a quarter — twenty pixels.
         size: (2.0, 2.0),
@@ -184,7 +184,7 @@ fn a_size_curve_draws_the_same_size_both_ways() {
 
 #[test]
 fn a_speed_curve_slows_the_same_way_both_ways() {
-    let emitter = ParticleEmitter {
+    let emitter = ParticleEmitter2D {
         speed: (1.0, 1.0),
         size: (0.25, 0.25),
         // Full speed to a stop over the life: after one second of two, at
@@ -209,7 +209,7 @@ fn a_speed_curve_slows_the_same_way_both_ways() {
 
 #[test]
 fn an_alpha_curve_and_a_gradient_colour_the_same_both_ways() {
-    let emitter = ParticleEmitter {
+    let emitter = ParticleEmitter2D {
         gradient: Some(Gradient::linear([1.0, 0.0, 0.0, 1.0], [0.0, 0.0, 1.0, 1.0])),
         alpha_curve: Some(Curve::new(vec![
             CurveKey::new(0.0, 1.0),
@@ -234,7 +234,7 @@ fn an_alpha_curve_and_a_gradient_colour_the_same_both_ways() {
 fn rotation_and_spin_turn_the_same_both_ways() {
     // Born at 30°, turning 15° a second: at 45° after one second, a
     // diamond whose corners reach √2 / 2 of a unit out.
-    let emitter = ParticleEmitter {
+    let emitter = ParticleEmitter2D {
         rotation: (30f32.to_radians(), 30f32.to_radians()),
         angular_velocity: (15f32.to_radians(), 15f32.to_radians()),
         ..still()
@@ -254,12 +254,12 @@ fn rotation_and_spin_turn_the_same_both_ways() {
 /// Many still, small particles over `shape`: the same region, about as
 /// densely, both ways, and nothing outside `inside`.
 fn assert_shape(
-    shape: fanalor_scene::particles::EmitShape,
+    shape: fanalor_scene::particles::EmitShape2D,
     collider: Option<Collider2D>,
     min_lit: usize,
     inside: impl Fn(Vec2) -> bool,
 ) {
-    let mut emitter = ParticleEmitter {
+    let mut emitter = ParticleEmitter2D {
         shape,
         size: (0.125, 0.125),
         max_particles: 600,
@@ -306,12 +306,12 @@ const SLACK: f32 = 0.15;
 
 #[test]
 fn each_emission_shape_covers_the_same_region_both_ways() {
-    use fanalor_scene::particles::EmitShape;
-    assert_shape(EmitShape::Circle { radius: 1.0 }, None, 200, |p| {
+    use fanalor_scene::particles::EmitShape2D;
+    assert_shape(EmitShape2D::Circle { radius: 1.0 }, None, 200, |p| {
         p.length() <= 1.0 + SLACK
     });
     assert_shape(
-        EmitShape::Ring {
+        EmitShape2D::Ring {
             inner: 1.0,
             outer: 1.25,
         },
@@ -320,18 +320,18 @@ fn each_emission_shape_covers_the_same_region_both_ways() {
         |p| (1.0 - SLACK..=1.25 + SLACK).contains(&p.length()),
     );
     assert_shape(
-        EmitShape::Box {
+        EmitShape2D::Box {
             half_extents: Vec2::new(1.5, 0.5),
         },
         None,
         200,
         |p| p.x.abs() <= 1.5 + SLACK && p.y.abs() <= 0.5 + SLACK,
     );
-    assert_shape(EmitShape::Edge { half_length: 1.5 }, None, 60, |p| {
+    assert_shape(EmitShape2D::Edge { half_length: 1.5 }, None, 60, |p| {
         p.x.abs() <= 1.5 + SLACK && p.y.abs() <= SLACK
     });
     assert_shape(
-        EmitShape::Outline,
+        EmitShape2D::Outline,
         Some(Collider2D::Box {
             half_extents: Vec2::new(1.0, 0.75),
         }),
@@ -343,7 +343,7 @@ fn each_emission_shape_covers_the_same_region_both_ways() {
         },
     );
     // A point: everything in one place.
-    assert_shape(EmitShape::Point, None, 1, |p| p.length() <= SLACK);
+    assert_shape(EmitShape2D::Point, None, 1, |p| p.length() <= SLACK);
 }
 
 /// A sheet of two 8 × 8 frames, red then green, and its slicing.
@@ -369,7 +369,7 @@ fn flipbook_root() -> fanalor_testkit::Scratch {
 #[test]
 fn a_flipbook_shows_the_same_frame_both_ways() {
     let root = flipbook_root();
-    let flipbook = |timing| ParticleEmitter {
+    let flipbook = |timing| ParticleEmitter2D {
         texture: Some(AssetPath::new("sheet.png").expect("a path")),
         flipbook: Some(Flipbook {
             timing,

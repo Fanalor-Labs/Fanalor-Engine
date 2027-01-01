@@ -9,7 +9,7 @@
 
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::particles;
-use fanalor_scene::ParticleEmitter;
+use fanalor_scene::ParticleEmitter2D;
 
 /// Which emitter is being previewed.
 #[derive(Debug, Default)]
@@ -29,7 +29,7 @@ impl ParticlePreview {
         dt: f32,
         gpu: bool,
     ) {
-        let selected = selected.filter(|&e| world.get::<ParticleEmitter>(e).is_some());
+        let selected = selected.filter(|&e| world.get::<ParticleEmitter2D>(e).is_some());
         if self.playing != selected {
             self.stop(world);
             self.playing = selected;
@@ -45,7 +45,7 @@ impl ParticlePreview {
         if let Some(emitter) = self
             .playing
             .take()
-            .and_then(|entity| world.get_mut::<ParticleEmitter>(entity))
+            .and_then(|entity| world.get_mut::<ParticleEmitter2D>(entity))
         {
             emitter.restart();
         }
@@ -63,10 +63,10 @@ mod tests {
         world.insert(entity, Transform2D::default());
         world.insert(
             entity,
-            ParticleEmitter {
+            ParticleEmitter2D {
                 rate: 60.0,
                 lifetime: (10.0, 10.0),
-                ..ParticleEmitter::default()
+                ..ParticleEmitter2D::default()
             },
         );
         entity
@@ -74,8 +74,8 @@ mod tests {
 
     fn alive(world: &World, entity: Entity) -> usize {
         world
-            .get::<ParticleEmitter>(entity)
-            .map_or(0, ParticleEmitter::alive)
+            .get::<ParticleEmitter2D>(entity)
+            .map_or(0, ParticleEmitter2D::alive)
     }
 
     #[test]
@@ -98,7 +98,7 @@ mod tests {
     fn a_finished_one_shot_is_kept() {
         let mut world = World::new();
         let entity = emitter(&mut world);
-        if let Some(emitter) = world.get_mut::<ParticleEmitter>(entity) {
+        if let Some(emitter) = world.get_mut::<ParticleEmitter2D>(entity) {
             emitter.one_shot = true;
             emitter.emitting = false;
         }

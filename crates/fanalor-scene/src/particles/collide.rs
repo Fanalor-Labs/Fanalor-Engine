@@ -16,7 +16,7 @@
 use fanalor_render::glam::{Mat3, Vec2};
 use fanalor_render::{ParticleCollider, ParticleResponse};
 
-use super::Particle;
+use super::Particle2D;
 
 /// How far outside a surface a hit particle is put, so its next step
 /// starts clear of it. Must match `SKIN` in `particles_sim.wgsl`.
@@ -61,7 +61,7 @@ impl Space {
 /// Tests `particle`'s step from `before` against `shapes` and answers the
 /// earliest hit with `response`, which is clamped already.
 pub(crate) fn collide(
-    particle: &mut Particle,
+    particle: &mut Particle2D,
     before: Vec2,
     shapes: &[ParticleCollider],
     response: &ParticleResponse,

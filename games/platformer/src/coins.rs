@@ -3,7 +3,7 @@
 use fanalor_core::{PlayParams, Tick, Touch};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::{hierarchy, AudioSource, ParticleEmitter, Text, Transform2D, UiRect};
+use fanalor_scene::{hierarchy, AudioSource, ParticleEmitter2D, Text, Transform2D, UiRect};
 
 use crate::components::{Coin, CoinCounter};
 
@@ -62,7 +62,7 @@ pub fn take(tick: &mut Tick<'_>, walker: Entity) -> u32 {
 fn sparks(tick: &mut Tick<'_>, at: Vec2) {
     let sparks = tick.world.spawn();
     tick.world.insert(sparks, Transform2D::from_translation(at));
-    let mut emitter = ParticleEmitter {
+    let mut emitter = ParticleEmitter2D {
         emitting: false,
         one_shot: true,
         lifetime: (0.3, 0.6),
@@ -73,7 +73,7 @@ fn sparks(tick: &mut Tick<'_>, at: Vec2) {
         color_start: [1.0, 0.9, 0.3, 1.0],
         color_end: [1.0, 0.5, 0.1, 0.0],
         sort_order: 12,
-        ..ParticleEmitter::default()
+        ..ParticleEmitter2D::default()
     };
     emitter.burst(18);
     tick.world.insert(sparks, emitter);

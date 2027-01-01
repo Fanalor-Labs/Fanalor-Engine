@@ -4,7 +4,7 @@
 use fanalor_assets::{AssetPath, Textures};
 use fanalor_core::egui::{self, DragValue, Ui};
 use fanalor_render::wgpu;
-use fanalor_scene::{Gradient, ParticleEmitter};
+use fanalor_scene::{Gradient, ParticleEmitter2D};
 
 use super::super::active;
 use super::super::curve_edit;
@@ -14,7 +14,7 @@ use super::drag;
 
 pub(super) fn show(
     ui: &mut Ui,
-    emitter: &mut ParticleEmitter,
+    emitter: &mut ParticleEmitter2D,
     textures: &mut Textures,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -93,7 +93,7 @@ pub(super) fn show(
 /// The image every particle draws, by path.
 fn texture(
     ui: &mut Ui,
-    emitter: &mut ParticleEmitter,
+    emitter: &mut ParticleEmitter2D,
     textures: &mut Textures,
     device: &wgpu::Device,
     queue: &wgpu::Queue,

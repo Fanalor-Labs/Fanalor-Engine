@@ -4,7 +4,7 @@ use fanalor_assets::Atlases;
 use fanalor_render::glam::{Mat3, Vec2};
 
 use super::look::{color_at, size_at};
-use super::ParticleEmitter;
+use super::ParticleEmitter2D;
 use crate::batch::{SpriteBatch, Surface};
 use crate::sprite::quad::WHOLE;
 
@@ -17,7 +17,7 @@ use crate::sprite::quad::WHOLE;
 pub fn push(
     batch: &mut SpriteBatch,
     matrix: Mat3,
-    emitter: &ParticleEmitter,
+    emitter: &ParticleEmitter2D,
     atlases: Option<&Atlases>,
 ) {
     if emitter.particles().is_empty() {

@@ -1,5 +1,5 @@
 (
-    version: 3,
+    version: 4,
     entities: [
         (
             id: "019fe400-0000-7000-8000-0000000000b1",

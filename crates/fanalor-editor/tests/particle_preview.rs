@@ -79,7 +79,7 @@ fn a_curve_edited_through_the_bridge_changes_the_preview_as_one_undo_entry() {
         &mut client,
         Command::ComponentSet {
             entity: "Fx".to_owned(),
-            component: "ParticleEmitter".to_owned(),
+            component: "ParticleEmitter2D".to_owned(),
             ron: emitter(1.5),
         },
     );
