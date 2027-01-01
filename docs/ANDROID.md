@@ -49,6 +49,27 @@ It builds a game with code (`game: (package: …)` in its `build.ron`), not a
 scene alone. A dedicated server the manifest names is built beside it, as
 with `--web`.
 
+## On the emulator
+
+The emulator on a PC is an x86-64 Android, so it has an APK of its own:
+
+```sh
+rustup target add x86_64-linux-android
+cargo xtask dist --android-emulator --manifest games/my-game/build.ron
+adb install -r "dist/My Game-android/My Game-emulator.apk"
+```
+
+It is the same game, built with the same profile and signed with the same
+key. Hand over the other one: a phone refuses this.
+
+Android's images with Google's services also open a phone's APK, by
+translating its ARM code. Do not try a game that way: an optimised one was
+seen to die there as it opens, with `Expected an exception after
+ExceptionCheck`, which says nothing of a phone.
+
+On a Mac with Apple silicon the emulator is a 64-bit ARM Android, and the
+phone's APK is the one to install.
+
 ## Settings
 
 An optional `android.ron` beside `build.ron` (`x.android.ron` beside

@@ -19,18 +19,22 @@ use std::process::ExitCode;
 
 use fanalor_player::PACK_FILE;
 
+use android::Machine;
 use packaging::Platform;
 pub use workspace::Workspace;
 
 /// The game tasks' lines of a usage text, under its `Tasks:`.
-pub const USAGE: &str = "  dist [--web | --android] [--manifest FILE] [--out DIR]
+pub const USAGE: &str =
+    "  dist [--web | --android | --android-emulator] [--manifest FILE] [--out DIR]
         Build the player with the `dist` profile (release, fat LTO, one
         codegen unit) and package it with its assets and manifest into
         DIR/<name> (default: the workspace's build.ron, dist/). With --web,
         build it for the browser into DIR/<name>-web: the page, the wasm
         and the pack, for any static server. With --android, build the
         game's library for 64-bit phones and sign it into
-        DIR/<name>-android/<name>.apk (docs/ANDROID.md). A game whose
+        DIR/<name>-android/<name>.apk (docs/ANDROID.md); with
+        --android-emulator, the same for the emulator on a PC (x86-64),
+        as <name>-emulator.apk. A game whose
         manifest names its server (`game: (package: …, server: BIN)`)
         ships it too, whichever way, natively into DIR/<name>-server with its assets
   pack [--manifest FILE] [--out FILE]
@@ -110,13 +114,16 @@ fn dist_command(
         match arg.as_str() {
             "--manifest" => manifest = PathBuf::from(value()?),
             "--out" => out = PathBuf::from(value()?),
-            "--web" | "--android" if platform != Platform::Native => {
+            "--web" | "--android" | "--android-emulator" if platform != Platform::Native => {
                 return Err(
-                    "`--web` and `--android` are two builds; run one, then the other".into(),
+                    "`--web`, `--android` and `--android-emulator` are a build each; run one, \
+                     then the other"
+                        .into(),
                 )
             }
             "--web" => platform = Platform::Web,
-            "--android" => platform = Platform::Android,
+            "--android" => platform = Platform::Android(Machine::Phone),
+            "--android-emulator" => platform = Platform::Android(Machine::Emulator),
             other => return Err(format!("unknown option `{other}`\n\n{usage}")),
         }
     }
@@ -161,11 +168,13 @@ mod tests {
                 .expect_err("unknown option");
             assert!(error.ends_with("THE WHOLE USAGE"), "{task}: {error}");
         }
-        let both = ["--web", "--android"].map(str::to_owned).into_iter();
-        let error = run("dist", both, &workspace, "")
-            .expect("a game task")
-            .expect_err("one at a time");
-        assert!(error.contains("two builds"), "{error}");
+        for both in [["--web", "--android"], ["--android", "--android-emulator"]] {
+            let both = both.map(str::to_owned).into_iter();
+            let error = run("dist", both, &workspace, "")
+                .expect("a game task")
+                .expect_err("one at a time");
+            assert!(error.contains("a build each"), "{error}");
+        }
         assert!(run("bench", std::iter::empty(), &workspace, "").is_none());
     }
 }

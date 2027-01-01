@@ -8,6 +8,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use super::machine::Machine;
 use super::{library, MIN_SDK, TARGET_SDK};
 
 /// The parts named when none is installed: the ones this was built with.
@@ -59,7 +60,7 @@ impl Host {
 }
 
 /// Every program a build runs.
-#[derive(Debug, PartialEq)]
+#[derive(Debug, Default, PartialEq)]
 pub struct Toolchain {
     /// The platform's `android.jar`, which `aapt2` links against.
     pub android_jar: PathBuf,
@@ -86,9 +87,10 @@ pub struct Toolchain {
 }
 
 impl Toolchain {
-    /// The toolchain this process's environment names, Java included.
-    pub fn find() -> Result<Self, String> {
-        let tools = Self::find_in(Host::current(), |key| {
+    /// The toolchain this process's environment names, Java included, with
+    /// the compilers for `machine`.
+    pub fn find(machine: Machine) -> Result<Self, String> {
+        let tools = Self::find_in(Host::current(), machine, |key| {
             // From the root of the disk: some tools run in another folder.
             let folder = std::env::var_os(key).filter(|value| !value.is_empty())?;
             let whole = std::path::absolute(&folder);
@@ -107,7 +109,11 @@ impl Toolchain {
     }
 
     /// [`find`](Self::find)'s SDK and NDK, on `host` with `env`'s variables.
-    fn find_in(host: Host, env: impl Fn(&str) -> Option<OsString>) -> Result<Self, String> {
+    fn find_in(
+        host: Host,
+        machine: Machine,
+        env: impl Fn(&str) -> Option<OsString>,
+    ) -> Result<Self, String> {
         let folder = |key: &str| {
             env(key)
                 .filter(|value| !value.is_empty())
@@ -146,7 +152,7 @@ impl Toolchain {
         }
 
         let prebuilt = Path::new("toolchains/llvm/prebuilt").join(host.tag);
-        let compiler = format!("{}{MIN_SDK}-clang", library::TARGET);
+        let compiler = format!("{}{MIN_SDK}-clang", machine.target());
         let clang = prebuilt.join("bin").join(host.file(&compiler, ".cmd"));
         let ndk = match folder("ANDROID_NDK_HOME") {
             Some(ndk) if ndk.join(&clang).is_file() => Some(ndk),
@@ -195,7 +201,7 @@ impl Toolchain {
             cpp_shared: ndk
                 .join(&prebuilt)
                 .join("sysroot/usr/lib")
-                .join(library::TARGET)
+                .join(machine.target())
                 .join(library::CPP_SHARED),
         })
     }
@@ -231,8 +237,8 @@ fn numbers(version: &str) -> Option<Vec<u32>> {
 
 /// Refuses a Rust toolchain without the Android target, before the build
 /// that would fail on the first crate.
-pub fn check_rust_target(workspace: &Path) -> Result<(), String> {
-    let target = library::TARGET;
+pub fn check_rust_target(machine: Machine, workspace: &Path) -> Result<(), String> {
+    let target = machine.target();
     let rustc = std::env::var_os("RUSTC").unwrap_or_else(|| "rustc".into());
     let output = Command::new(rustc)
         .current_dir(workspace)
@@ -297,7 +303,7 @@ mod tests {
                 "ndk/27.2.1/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android28-clang",
             ],
         );
-        let tools = Toolchain::find_in(LINUX, at(&sdk)).expect("finds");
+        let tools = Toolchain::find_in(LINUX, Machine::Phone, at(&sdk)).expect("finds");
         assert!(tools.android_jar.ends_with("android-35/android.jar"));
         assert_eq!(tools.aapt2, sdk.join("build-tools/35.0.0/aapt2"));
         assert!(tools.clang.starts_with(sdk.join("ndk/27.2.1")));
@@ -322,7 +328,7 @@ mod tests {
                 "elsewhere/toolchains/llvm/prebuilt/windows-x86_64/bin/aarch64-linux-android28-clang.cmd",
             ],
         );
-        let tools = Toolchain::find_in(WINDOWS, |key| match key {
+        let tools = Toolchain::find_in(WINDOWS, Machine::Phone, |key| match key {
             "ANDROID_SDK_ROOT" => Some(sdk.as_os_str().to_owned()),
             "ANDROID_NDK_HOME" => Some(ndk.clone().into()),
             "JAVA_HOME" => Some("jdk".into()),
@@ -339,8 +345,36 @@ mod tests {
     }
 
     #[test]
+    fn the_emulator_s_build_has_the_compilers_and_the_runtime_of_its_processor() {
+        let sdk = sdk();
+        let bin = "ndk/27.2.1/toolchains/llvm/prebuilt/linux-x86_64/bin";
+        let clang = format!("{bin}/x86_64-linux-android28-clang");
+        put(
+            &sdk,
+            &[
+                "platforms/android-35/android.jar",
+                "build-tools/35.0.0/aapt2",
+                "build-tools/35.0.0/aapt",
+                "build-tools/35.0.0/zipalign",
+                "build-tools/35.0.0/apksigner",
+                &clang,
+            ],
+        );
+        let tools = Toolchain::find_in(LINUX, Machine::Emulator, at(&sdk)).expect("finds");
+        assert_eq!(tools.clang, sdk.join(&clang));
+        assert_eq!(tools.clang_cpp, sdk.join(format!("{clang}++")));
+        assert!(tools
+            .cpp_shared
+            .ends_with("sysroot/usr/lib/x86_64-linux-android/libc++_shared.so"));
+        assert!(
+            Toolchain::find_in(LINUX, Machine::Phone, at(&sdk)).is_err(),
+            "the phone's are not there"
+        );
+    }
+
+    #[test]
     fn what_is_missing_is_named_with_its_install_command() {
-        let none = Toolchain::find_in(LINUX, |_| None).expect_err("no SDK");
+        let none = Toolchain::find_in(LINUX, Machine::Phone, |_| None).expect_err("no SDK");
         assert!(none.contains("ANDROID_HOME"), "{none}");
 
         let sdk = sdk();
@@ -355,7 +389,7 @@ mod tests {
                 "build-tools/34.0.0/apksigner",
             ],
         );
-        let error = Toolchain::find_in(LINUX, at(&sdk)).expect_err("lacks two");
+        let error = Toolchain::find_in(LINUX, Machine::Phone, at(&sdk)).expect_err("lacks two");
         assert!(
             error.ends_with("`sdkmanager \"build-tools;35.0.0\" \"ndk;27.2.12479018\"`"),
             "{error}"
@@ -365,7 +399,7 @@ mod tests {
     #[test]
     fn a_wrong_ndk_home_is_an_error_not_a_guess() {
         let sdk = sdk();
-        let error = Toolchain::find_in(LINUX, |key| match key {
+        let error = Toolchain::find_in(LINUX, Machine::Phone, |key| match key {
             "ANDROID_HOME" => Some(sdk.as_os_str().to_owned()),
             "ANDROID_NDK_HOME" => Some("no/ndk/here".into()),
             _ => None,

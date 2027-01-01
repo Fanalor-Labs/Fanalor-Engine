@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use crate::cli::android::{self, AndroidPlan};
+use crate::cli::android::{self, AndroidPlan, Machine};
 use crate::cli::dist::{self, Plan};
 use crate::cli::server::{self, ServerPlan};
 use crate::cli::web::{self, WebPlan};
@@ -20,8 +20,8 @@ pub enum Platform {
     Native,
     /// A browser (`--web`).
     Web,
-    /// A phone (`--android`).
-    Android,
+    /// A phone (`--android`), or the emulator (`--android-emulator`).
+    Android(Machine),
 }
 
 /// The game's own build: a native folder, a web one, or an APK.
@@ -54,7 +54,7 @@ pub fn plan(manifest: &Path, out: &Path, platform: Platform) -> Result<Packaging
     let build = match platform {
         Platform::Native => Build::Native,
         Platform::Web => Build::Web(web::plan(&plan, out)),
-        Platform::Android => Build::Android(android::plan(&plan, manifest, out)?),
+        Platform::Android(machine) => Build::Android(android::plan(&plan, machine, manifest, out)?),
     };
     let server = server::plan(&plan, out);
     Ok(Packaging {
@@ -128,7 +128,12 @@ mod tests {
     #[test]
     fn a_manifest_that_cannot_ship_fails_before_anything_is_planned() {
         let missing = Path::new("no/such/build.ron");
-        for platform in [Platform::Native, Platform::Web, Platform::Android] {
+        for platform in [
+            Platform::Native,
+            Platform::Web,
+            Platform::Android(Machine::Phone),
+            Platform::Android(Machine::Emulator),
+        ] {
             assert!(plan(missing, Path::new("out"), platform).is_err());
         }
     }

@@ -5,16 +5,10 @@ use std::process::{Command, Stdio};
 
 use serde::Deserialize;
 
+use super::machine::Machine;
 use super::tool;
 use super::toolchain::Toolchain;
 use crate::cli::profile;
-
-/// The Rust target, and the NDK's name for it: 64-bit ARM, which every
-/// phone Google Play still serves new games to has.
-pub const TARGET: &str = "aarch64-linux-android";
-
-/// Android's name for it: the library's folder in an APK.
-const ABI: &str = "arm64-v8a";
 
 /// The NDK's C++ runtime, which is not on the phone.
 pub const CPP_SHARED: &str = "libc++_shared.so";
@@ -35,6 +29,8 @@ pub struct Library {
     pub name: String,
     /// The `.so`.
     path: PathBuf,
+    /// What it was built for.
+    machine: Machine,
 }
 
 /// What `cargo build --message-format json` says of each thing it built.
@@ -50,10 +46,10 @@ struct Message {
 /// `cargo rustc` for its `--crate-type`: the library alone as a `cdylib`,
 /// which the `dist` profile's LTO needs — a crate that is an `rlib` too is
 /// built without it.
-fn cargo_args(package: &str) -> [&str; 12] {
+fn cargo_args(machine: Machine, package: &str) -> [&str; 12] {
     [
         "--target",
-        TARGET,
+        machine.target(),
         "--package",
         package,
         "--lib",
@@ -69,35 +65,38 @@ fn cargo_args(package: &str) -> [&str; 12] {
 
 /// The variables that hand cargo, and the `cc` crate in build scripts, the
 /// NDK's compilers.
-fn environment(tools: &Toolchain) -> [(&'static str, &Path); 4] {
+fn environment(machine: Machine, tools: &Toolchain) -> [(String, &Path); 4] {
+    let target = machine.target().replace('-', "_");
     [
         (
-            "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER",
+            format!("CARGO_TARGET_{}_LINKER", target.to_uppercase()),
             tools.clang.as_path(),
         ),
-        ("CC_aarch64_linux_android", &tools.clang),
-        ("CXX_aarch64_linux_android", &tools.clang_cpp),
-        ("AR_aarch64_linux_android", &tools.ar),
+        (format!("CC_{target}"), &tools.clang),
+        (format!("CXX_{target}"), &tools.clang_cpp),
+        (format!("AR_{target}"), &tools.ar),
     ]
 }
 
-/// Builds `package`'s library with `chosen`, its own workspace `workspace`.
+/// Builds `package`'s library for `machine` with `chosen`, its own
+/// workspace `workspace`.
 pub fn build(
+    machine: Machine,
     tools: &Toolchain,
     workspace: &Path,
     chosen: &str,
     package: &str,
 ) -> Result<Library, String> {
     let output = profile::cargo(workspace, "rustc", chosen)
-        .args(cargo_args(package))
-        .envs(environment(tools))
+        .args(cargo_args(machine, package))
+        .envs(environment(machine, tools))
         .stderr(Stdio::inherit())
         .output()
         .map_err(|e| format!("could not run cargo: {e}"))?;
     if !output.status.success() {
         return Err(format!("the Android build failed ({})", output.status));
     }
-    let library = built(&String::from_utf8_lossy(&output.stdout))
+    let library = built(machine, &String::from_utf8_lossy(&output.stdout))
         .ok_or(format!("cargo built no library for `{package}`"))?;
     let mut readelf = Command::new(&tools.readelf);
     readelf.args(["--dyn-syms", "--wide"]).arg(&library.path);
@@ -107,7 +106,7 @@ pub fn build(
 
 /// The library among cargo's messages: the last `.so`, as a package is
 /// built after everything it depends on.
-fn built(messages: &str) -> Option<Library> {
+fn built(machine: Machine, messages: &str) -> Option<Library> {
     messages
         .lines()
         .filter_map(|line| serde_json::from_str::<Message>(line).ok())
@@ -116,7 +115,11 @@ fn built(messages: &str) -> Option<Library> {
         .filter_map(|path| {
             let name = path.file_name()?.to_str()?;
             let name = name.strip_prefix("lib")?.strip_suffix(".so")?.to_owned();
-            Some(Library { name, path })
+            Some(Library {
+                name,
+                path,
+                machine,
+            })
         })
         .next_back()
 }
@@ -168,6 +171,7 @@ impl Library {
     /// The libraries the APK ships, each with its entry there: this one,
     /// and the C++ runtime if it links it.
     pub fn entries(&self, tools: &Toolchain) -> Result<Vec<(PathBuf, String)>, String> {
+        let entry = |file: &str| format!("lib/{}/{file}", self.machine.abi());
         let mut entries = vec![(self.path.clone(), entry(&format!("lib{}.so", self.name)))];
         let mut readelf = Command::new(&tools.readelf);
         readelf.arg("-d").arg(&self.path);
@@ -178,11 +182,6 @@ impl Library {
     }
 }
 
-/// Where a library's `file` is in an APK.
-fn entry(file: &str) -> String {
-    format!("lib/{ABI}/{file}")
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -190,9 +189,33 @@ mod tests {
     #[test]
     fn cargo_builds_the_library_alone_on_16_kb_pages() {
         assert_eq!(
-            cargo_args("my-game").join(" "),
+            cargo_args(Machine::Phone, "my-game").join(" "),
             "--target aarch64-linux-android --package my-game --lib --crate-type cdylib \
              --message-format json-render-diagnostics -- -C link-arg=-Wl,-z,max-page-size=16384"
+        );
+        assert!(cargo_args(Machine::Emulator, "my-game").contains(&"x86_64-linux-android"));
+    }
+
+    #[test]
+    fn cargo_and_cc_are_handed_the_compilers_of_the_target_built() {
+        let keys = |machine| environment(machine, &Toolchain::default()).map(|(key, _)| key);
+        assert_eq!(
+            keys(Machine::Phone),
+            [
+                "CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER",
+                "CC_aarch64_linux_android",
+                "CXX_aarch64_linux_android",
+                "AR_aarch64_linux_android",
+            ]
+        );
+        assert_eq!(
+            keys(Machine::Emulator),
+            [
+                "CARGO_TARGET_X86_64_LINUX_ANDROID_LINKER",
+                "CC_x86_64_linux_android",
+                "CXX_x86_64_linux_android",
+                "AR_x86_64_linux_android",
+            ]
         );
     }
 
@@ -203,13 +226,15 @@ mod tests {
 {"reason":"compiler-artifact","filenames":["/t/libmy_game.so"]}
 {"reason":"build-finished","success":true}"#;
         assert_eq!(
-            built(messages),
+            built(Machine::Phone, messages),
             Some(Library {
                 name: "my_game".to_owned(),
                 path: PathBuf::from("/t/libmy_game.so"),
+                machine: Machine::Phone,
             })
         );
-        assert_eq!(built(r#"{"reason":"build-finished","success":true}"#), None);
+        let nothing = r#"{"reason":"build-finished","success":true}"#;
+        assert_eq!(built(Machine::Phone, nothing), None);
     }
 
     #[test]
