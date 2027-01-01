@@ -467,6 +467,7 @@ its line here, in order.
 - [A field hides its text by a mark beside it, and shows a sign for each letter](decisions/d171-a-field-hides-its-text-by-a-mark-beside-it.md)
 - [A mesh is solid whether or not a step runs: the query that meets it builds it](decisions/d172-a-mesh-is-solid-whether-or-not-a-step-runs.md)
 - [An Android app is the game's library, and outlives its surface](decisions/d173-an-android-app-is-the-games-library.md)
+- [CI builds with a Rust moved on purpose, not with the newest](decisions/d174-ci-builds-with-a-rust-moved-on-purpose.md)
 
 ### API notes
 
