@@ -19,6 +19,7 @@ mod fragment;
 mod guard;
 pub mod index;
 mod kind;
+mod next;
 mod problem;
 mod release;
 mod today;
