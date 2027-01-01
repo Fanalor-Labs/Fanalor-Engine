@@ -82,10 +82,26 @@ too.
 found nothing wrong: its colours, leaving and coming back, the sound as
 headphones change, a change of the phone's language, both thumbs.
 
+**The emulator has an APK of its own** (0.6.6, issue #291). A game's
+optimised arm64 APK died as it opened on x86-64 emulators that translate
+it, in `jni`'s first lookup of a class: `ExceptionCheck` said there was an
+exception and `ExceptionOccurred` gave none. It ran there with `jni`,
+`android-activity`, `winit` and `cpal` unoptimised. What is known of it:
+the courtyard, optimised alike, runs on a real arm64 phone, and its
+compiled code reads only the lowest bit of `ExceptionCheck`'s answer, as
+it should, so the guess that it reads past the byte is wrong. The cause was
+not found: no image that translates would stay up on the build machine,
+which has no virtualisation. `dist --android-emulator` builds for
+`x86_64-linux-android`, so nothing is translated and what is tried is the
+same code and the same profile. A build of its own and not one APK with
+both: it would take every phone twice the size and every build twice the
+time. Turning the four crates' optimisation off for the phone's build was
+not done: it would be for an emulator alone, and no phone asks for it.
+
 **Not yet**
 
 - The on-screen keyboard tried: the courtyard has no text field.
-- An `.aab` for the Play shop, any processor but arm64, a build with scenes
+- An `.aab` for the Play shop, a phone that is not arm64, a build with scenes
   and no code.
 - Sound held while a system window covers the game without taking the
   surface: winit does not hand `Pause` on.
