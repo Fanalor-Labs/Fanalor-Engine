@@ -22,6 +22,7 @@ mod keyframes;
 mod lag;
 mod lights3d;
 mod mesh_ray;
+mod mipmaps;
 mod panel_pointer;
 mod physics;
 mod physics3d;
@@ -113,6 +114,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(character3d::benches());
     benches.extend(pick3d::benches());
     benches.extend(mesh_ray::benches());
+    benches.extend(mipmaps::benches());
     benches.extend(ui::benches());
     benches.extend(panel_pointer::benches());
     benches.extend(text::benches());
