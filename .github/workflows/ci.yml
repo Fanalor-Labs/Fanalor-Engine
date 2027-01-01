@@ -1,8 +1,11 @@
 name: CI
 
+# Pushes to main and to a supported minor's branch, support/X.Y
+# (docs/RELEASE.md, "A patch while the next minor is built"); pull requests
+# to any branch, each job comparing with that branch, its base.
 on:
   push:
-    branches: [main]
+    branches: [main, "support/**"]
   pull_request:
 
 env:
@@ -188,15 +191,16 @@ jobs:
 
   # From 0.6.0 a 0.6.x patch keeps the API (stage 173b,
   # docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md): every pull
-  # request to main is compared, as a patch, with its own base, and a patch
-  # release also with the newest tag of its minor; .github/scripts/semver.sh
+  # request to main or to a support/X.Y branch is compared, as a patch, with
+  # its own base, and a patch release also with the newest tag of its minor
+  # that it holds; .github/scripts/semver.sh
   # says which and why, and leaves out the sample games and any crate the
   # baseline lacks. Before the workspace's version reaches 0.6.0 nothing is
   # compared. A pull request that breaks the API on purpose (the next
   # minor's work) expects this red and says so (docs/RELEASE.md, "In CI").
   semver:
     name: API kept (cargo semver-checks)
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    if: github.event_name == 'pull_request' && (github.base_ref == 'main' || startsWith(github.base_ref, 'support/'))
     runs-on: ubuntu-latest
     env:
       # A baseline's code is built by this compiler, whose new warnings are
