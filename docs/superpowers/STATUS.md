@@ -141,13 +141,10 @@ newest `v0.6` tag.
 
 ## Next: 0.7
 
-Planned, not specified: **0.7 is visual quality** — post-processing
-(bloom, ambient occlusion, tone mapping), decals and 3D particles. Its
-spec is written first, after a look at Godot, Unity, Unreal and Bevy,
-and shown to the user before any stage starts. **Mipmaps for textures**
-suit it: a game asked for them, and for texture arrays, beside d169's
-eight textures, and both are larger than a patch (below, under Surface
-textures). **0.8** is big worlds: a 3D navigation mesh, LOD, occlusion
+**0.7 is visual quality**, specified in
+[`specs/0.7-visual-quality.md`](specs/0.7-visual-quality.md) and agreed with
+the user on 2027-01-01: stages 187 to 195, and its "Execution" says which
+wait for which. **0.8** is big worlds: a 3D navigation mesh, LOD, occlusion
 culling and terrain. Issue #250's second idea, one palette for the skins
 that share a root, is below under Skinning; it can wait for a game that
 needs it.
