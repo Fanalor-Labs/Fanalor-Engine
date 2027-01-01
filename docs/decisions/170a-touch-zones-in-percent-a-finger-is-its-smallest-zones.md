@@ -233,6 +233,23 @@ it crossed.
   zone and on no control is that zone's, and never hovers, presses or
   lets go of a control, wherever it slides. One down in neither is the
   UI's, as every finger was before.
+- **Since 0.6.6 an on-screen button hears a tap off a field typed in**
+  (issue #292), which the bullet above kept from every zone. That was
+  right for a stick and wrong for a button that is an action: a chat's
+  close button took two taps, and none sufficed where the game gives the
+  field the focus back each frame. Such a finger is the UI's pointer in
+  the frame it goes down, so the typing ends, and has its smallest zone
+  too if that is an `Area` the map binds only to `Hold`; from the next
+  frame it is that zone's, and another finger has the UI. A mouse button
+  bound to an action is heard the same way, typing or not. A zone also
+  slid in (a stick, a drag) stays deaf, and so does a half or a quarter
+  of the screen: the default map jumps by the bottom right one, which no
+  player sees, and a tap to put the keyboard away would jump. Under a
+  control, or while a list is open, every zone is deaf as before.
+  Weighed: a mark on the zone or the action, which every game with a
+  chat would have to find out about, and a new field of `Binding` that a
+  patch cannot add. Pinned by `input/touch/pointer.rs` and
+  `touch_tests/edges.rs`.
 - **The pointer is the first finger down that no bound zone has**, still
   on the screen this frame (a lift in it included, so it is seen):
   earliest down, not lowest id — an id a platform reuses lower must not

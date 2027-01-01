@@ -28,6 +28,15 @@ impl UiControls {
         self.takes_every_press(world, layout) || control_at(world, layout, at).is_some()
     }
 
+    /// Whether a press at `at`, in points, would be the controls' for one
+    /// reason alone: a text field is typed in, and a press off it ends the
+    /// typing. On a control, or with a list open, it is not.
+    pub fn only_typing_takes_press_at(&self, world: &World, layout: &UiLayout, at: Vec2) -> bool {
+        !self.list_open(world, layout)
+            && self.typed_in(world, layout)
+            && control_at(world, layout, at).is_none()
+    }
+
     /// Whether the HUD stops a pointer at `at`, in points, from reaching
     /// what is behind it — the 3D world's pickables (stage 178): where its
     /// controls [take a press](Self::takes_press_at), or over a drawn
@@ -46,17 +55,27 @@ impl UiControls {
     /// the list or the field is laid out on; on another root's layout,
     /// neither counts.
     pub fn takes_every_press(&self, world: &World, layout: &UiLayout) -> bool {
-        let live = |e: Entity| world.is_alive(e) && focus::usable(world, layout, e);
-        let list_open = self
-            .open_list
-            .filter(|&owner| live(owner))
-            .is_some_and(|owner| {
-                world
-                    .get::<UiDropdown>(owner)
-                    .is_some_and(|dropdown| dropdown.open)
-            });
-        list_open || self.editing(world).is_some_and(live)
+        self.list_open(world, layout) || self.typed_in(world, layout)
     }
+
+    /// Whether a dropdown's list is open, its dropdown usable on `layout`.
+    fn list_open(&self, world: &World, layout: &UiLayout) -> bool {
+        self.open_list
+            .filter(|&owner| live(world, layout, owner))
+            .and_then(|owner| world.get::<UiDropdown>(owner))
+            .is_some_and(|dropdown| dropdown.open)
+    }
+
+    /// Whether a text field usable on `layout` is typed in.
+    fn typed_in(&self, world: &World, layout: &UiLayout) -> bool {
+        self.editing(world)
+            .is_some_and(|field| live(world, layout, field))
+    }
+}
+
+/// Whether `entity` is there and takes input now.
+fn live(world: &World, layout: &UiLayout, entity: Entity) -> bool {
+    world.is_alive(entity) && focus::usable(world, layout, entity)
 }
 
 /// The usable control a pointer at `at` is over: the topmost element

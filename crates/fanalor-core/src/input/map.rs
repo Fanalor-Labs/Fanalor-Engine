@@ -1,10 +1,10 @@
 //! Named actions and the controls bound to each: Godot's `InputMap`, as a
 //! file.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
-use super::binding::{Binding, TouchZone};
+use super::binding::{Binding, TouchDir, TouchZone};
 
 mod check;
 mod error;
@@ -202,6 +202,27 @@ impl ActionMap {
         self.actions
             .values()
             .flat_map(|action| action.bindings.iter().filter_map(Binding::touch_zone))
+    }
+
+    /// The zones that are on-screen buttons, each once: a rectangle of the
+    /// map's own ([`TouchZone::Area`]) that is only held. A half or a
+    /// quarter of the screen is no button a player sees, and a zone also
+    /// slid in is a stick or a look.
+    pub(super) fn button_zones(&self) -> BTreeSet<TouchZone> {
+        let touched = |held: bool| {
+            self.actions
+                .values()
+                .flat_map(|action| &action.bindings)
+                .filter(move |b| matches!(b, Binding::Touch(_, TouchDir::Hold)) == held)
+                .filter_map(Binding::touch_zone)
+        };
+        let mut buttons: BTreeSet<_> = touched(true)
+            .filter(|zone| matches!(zone, TouchZone::Area { .. }))
+            .collect();
+        for zone in touched(false) {
+            buttons.remove(&zone);
+        }
+        buttons
     }
 
     /// Every action name, in order.

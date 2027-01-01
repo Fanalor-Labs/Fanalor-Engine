@@ -1,7 +1,9 @@
 //! Fingers on the screen: where each went down, where it is and was when
 //! the frame began, whether it went down or up this frame, and the bound
-//! zones it belongs to (`touch/owner.rs`) — or the UI, which is the only
-//! one a zone's finger never points for (`touch/pointer.rs`).
+//! zones it belongs to (`touch/owner.rs`), or whether the UI took it
+//! (`touch/pointer.rs`).
+
+use std::collections::BTreeSet;
 
 use fanalor_render::glam::Vec2;
 
@@ -12,6 +14,7 @@ mod owner;
 mod pointer;
 
 use owner::Owner;
+pub(crate) use pointer::TakenBy;
 
 /// One finger, in physical pixels from the window's top-left: the game's
 /// screen, standalone.
@@ -41,10 +44,9 @@ pub struct Touch {
     /// the window lost the focus, or its id came down again with no lift
     /// seen. Its end then clicks nothing (`app/pointer3d.rs`).
     cancelled: bool,
-    /// It went down on what the UI takes — a control, or anywhere while a
-    /// dropdown's list is open — so no zone is given it
-    /// (`touch/pointer.rs`).
-    ui: bool,
+    /// What of the UI it went down on, if on any: no zone is then given
+    /// it, or only a button's (`touch/pointer.rs`).
+    ui: Option<TakenBy>,
     /// The screen changed size since it last moved: its next report is
     /// where the same finger is on the new screen, and places it rather
     /// than moves it.
@@ -120,7 +122,7 @@ impl Touches {
                     ended: false,
                     cancelled: false,
                     owner: None,
-                    ui: false,
+                    ui: None,
                     resized: false,
                 });
             }
@@ -161,9 +163,16 @@ impl Touches {
 
     /// Keeps `bound`, the zones the map binds, and chooses the owner of
     /// every finger that has none yet among them, where it went down on
-    /// `screen` — none for a finger the UI took. A screen of no size has
-    /// no zones: those fingers wait for one.
-    pub(super) fn choose_owners(&mut self, bound: impl Iterator<Item = TouchZone>, screen: Vec2) {
+    /// `screen` — none for a finger the UI took, but that one down off a
+    /// text field typed in is heard by the smallest zone it is in where
+    /// that is one of `buttons`. A screen of no size has no zones: those
+    /// fingers wait for one.
+    pub(super) fn choose_owners(
+        &mut self,
+        bound: impl Iterator<Item = TouchZone>,
+        buttons: &BTreeSet<TouchZone>,
+        screen: Vec2,
+    ) {
         self.bound.clear();
         self.bound.extend(bound);
         self.bound.sort_unstable();
@@ -172,10 +181,19 @@ impl Touches {
             return;
         }
         for touch in self.list.iter_mut().filter(|t| t.owner.is_none()) {
-            // The UI's finger is in no bound zone: it went down on top of
-            // them.
-            let bound = self.bound.iter().copied().filter(|_| !touch.ui);
-            touch.owner = Some(Owner::choose(touch.start, screen, bound));
+            let bound = self.bound.iter().copied();
+            let owner = Owner::choose(touch.start, screen, bound);
+            let has_it = match touch.ui {
+                None => true,
+                // It went down on top of them.
+                Some(TakenBy::Control) => false,
+                Some(TakenBy::Typing) => buttons.iter().any(|&zone| owner.holds(zone)),
+            };
+            touch.owner = Some(if has_it {
+                owner
+            } else {
+                Owner::choose(touch.start, screen, std::iter::empty())
+            });
         }
     }
 
@@ -205,6 +223,7 @@ impl Touches {
         finger.resized = false;
         if has_size(screen) {
             finger.owner = Some(Owner::given(start, screen, zone));
+            finger.ui = None;
         }
     }
 

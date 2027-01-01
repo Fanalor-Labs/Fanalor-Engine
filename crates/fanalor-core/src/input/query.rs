@@ -14,7 +14,8 @@ impl Input {
     /// smallest zone `map` binds that it went down in, for its life
     /// (`input/touch/owner.rs`).
     pub fn update_actions(&mut self, map: &ActionMap) {
-        self.touches.choose_owners(map.touch_zones(), self.screen);
+        self.touches
+            .choose_owners(map.touch_zones(), &map.button_zones(), self.screen);
         let mut actions = std::mem::take(&mut self.actions);
         actions.update(map, self);
         self.actions = actions;
