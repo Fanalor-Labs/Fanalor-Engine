@@ -107,7 +107,7 @@ and mitigates by those numbers.
   6 536 673 (22 061 677 raw; `gzip -9` makes it 6 549 339, 0.2 % more)
   plus 5 %. A `dist` build is smaller and is not what the job builds.
   Raising the budget is an edit of that file with the reason in the
-  commit (`docs/WEB.md`, "The size budget").
+  commit (`docs/WEB.md`, "The size budget"); 7 213 978 since 0.6.6.
 - **The soak, and the mitigation it decides.**
   `.github/workflows/gpu-soak.yml` runs the courtyard's `tv` and
   `screenshot` tests on `ubuntu-26.04` with CI's lavapipe, 30 times with
