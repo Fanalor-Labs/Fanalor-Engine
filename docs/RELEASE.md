@@ -21,6 +21,10 @@ bench job's crash under lavapipe) after it: the tag goes on the commit
 whose CI on `main` is green, bench included, which is not always the
 release PR's merge.
 
+These steps release from `main`. A patch of the last minor, once `main`
+holds work it may not ship, takes the same steps on the minor's own
+branch: ["A patch while the next minor is built"](#a-patch-while-the-next-minor-is-built).
+
 ## 1. Before the release PR
 
 - **Every stage merged.** Each stage of the release is a row in the
@@ -117,9 +121,12 @@ verifies.
   It adds the release's line to `CHANGELOG.md`'s list, the
   `[X.Y.Z]: …/releases/tag/vX.Y.Z` link (in the index, and at the end of
   the release's file so its heading is a link), `[Unreleased]` comparing
-  from `vX.Y.Z`, and deletes the fragments; it refuses, writing nothing,
-  a version that is not X.Y.Z or not newer than the last, a file that
-  exists, no fragment, or a changelog `check` fails on. A fragment merged
+  from the newest release, and deletes the fragments. X.Y.Z is the next
+  patch of a minor already released (the newest, or an older one, whose
+  line then goes in its place in the list) or the next minor or major
+  after the newest release; it refuses, writing nothing, any other
+  version (one released, one that skips), a file that exists, no
+  fragment, or a changelog `check` fails on. A fragment merged
   to `main` while the release PR is open fails its "no fragment left"
   item: freeze `main` while the release PR is open, or merge `main` into
   the release branch and fold the new fragments in by hand (`changelog
@@ -181,7 +188,9 @@ verifies.
   `git push origin vX.Y.Z`. The check reads origin's tags
   (`git ls-remote --tags origin`) and fails on a version already tagged
   there; `--offline` reads the local ones instead.
-- **The GitHub release**, by hand on the tag: titled
+- **The GitHub release**, by hand on the tag, set as the latest release
+  (the site's buttons open `releases/latest`) unless a newer minor is
+  out: titled
   `Fanalor X.Y.Z`, notes **short and in English** (from 0.6.2 on;
   0.5.1's to 0.6.1's were in Spanish, 0.5.0's in English) — a paragraph
   saying what the release is, then **What's new**, a few bold-led
@@ -223,6 +232,75 @@ verifies.
   branches, on GitHub and locally (`git branch -d`).
 - **Close the checklist issue** once every box is ticked.
 
+## A patch while the next minor is built
+
+From 0.6 a patch keeps the API, so once a break of 0.7 is on `main` no
+0.6.7 can be cut there. It is cut from `support/0.6`
+([decision 187](decisions/187-the-last-minor-is-patched-on-its-own-branch.md));
+0.6 and 0.7 stand below for any minor and the next.
+
+**Cut the branch** just before the next minor's first break merges:
+
+- Off the newest tag of the minor, not off `main`:
+  `git push origin "v0.6.6^{commit}:refs/heads/support/0.6"`.
+- CI runs the workflows, `.github/scripts/` and `crates/xtask/` **of the
+  branch**. What `main`'s have gained since the tag and the branch needs
+  comes as its first pull request, by merging the topic branches that
+  added it; one that forked after other work is cherry-picked instead
+  (`git cherry-pick -x`).
+
+**Fix on it.** A fix for games on 0.6 is a pull request to `support/0.6`,
+from a `fix/<topic>` branch off it, with its test and its fragment. It
+reaches `main` by the merge below only: never the same fix on both by
+hand. Every CI job compares with the pull request's own base, and the
+`semver` job fails a break. A fix already on `main` comes as the tools do
+above.
+
+**Release on it**: sections 1 to 4 above with `support/0.6` for `main`.
+`release/0.6.7` branches off it, its pull request goes to it, `v0.6.7`
+tags its commit once the push's CI on `support/0.6` is green. Two
+differences: the site deploys from `main`, so it shows 0.6.7 after the
+merge below; and with 0.7.0 out, the GitHub release is not set as the
+latest.
+
+**Merge the release into `main`**, at once, and always before the release
+PR of 0.7.0. Merge the tag, so what the branch holds unreleased stays
+there; the newest tag brings the ones before it:
+
+```sh
+git switch -c merge/0.6.7 origin/main
+git merge --no-ff v0.6.7
+```
+
+| Conflict | Settled by |
+| --- | --- |
+| `Cargo.toml`'s `version` | the newer: 0.6.7 until 0.7.0 is released, then `main`'s |
+| `Cargo.lock` | `main`'s (`git checkout --ours Cargo.lock`), then `cargo update --workspace`; a dependency the patch moved only there is moved again (`cargo update -p NAME --precise VERSION`) |
+| `CHANGELOG.md` | both sides' lines and links, newest first; `[Unreleased]` compares from the newest of them all |
+| `changelog/unreleased/` | `main`'s fragments, less any whose entry is in 0.6.7's file |
+| README, the site, the guide's tag, the bug template | 0.6.7's words until 0.7.0 is released; then `main`'s, with 0.6.7's paragraph and its entry on the changelog pages added |
+| `docs/superpowers/STATUS.md` | `main`'s, with what the patch found still open |
+| Code | the fix in the shape `main` has now, its test kept; where 0.7 took away what it fixed, `main`'s, the merge's message saying so |
+
+Files the patch wrote in an older format are brought to `main`'s by
+`cargo xtask migrate`. `cargo xtask changelog check` and the tests of what
+conflicted pass before the merge is committed. Its message ends with the
+trailers the changelog guard asks for, one for the minor's folder and one
+for each fragment deleted:
+
+```
+Changelog-Edit: changelog/0.x/0.6/ 0.6.7 was released on support/0.6
+Changelog-Edit: changelog/unreleased/some-fix.md it is in 0.6.7
+```
+
+The pull request is merged **with a merge commit**, never squashed or
+rebased: the next merge, and the `semver` job, tell what `main` holds by
+the tag in its history.
+
+**It ends** when 0.7.0 is released and 0.6's last tag is merged:
+SECURITY.md supports the latest minor only. Delete the branch; the tags
+keep its commits. To support a minor for longer, say so there first.
+
 ## The rules file
 
 `docs/release-check.ron` is the data the check reads, so a release edits
@@ -260,6 +338,9 @@ named for what it is — rather than a page excepted whole.
 
 ## In CI
 
+CI runs on every pull request, whatever its base, and on pushes of `main`
+and of `support/**`.
+
 `cargo xtask changelog check` runs on every pull request, in the Linux
 `clippy + tests` job beside `migrate --check`: each fragment under
 `changelog/unreleased/` holds only Keep a Changelog sections of entries,
@@ -282,11 +363,12 @@ holds; the checklist issue holds the rest.
 `.github/workflows/ci.yml`'s `semver` job (stage 173b,
 [decision 173b](decisions/173b-from-0-6-a-patch-keeps-the-api.md),
 `.github/scripts/semver.sh`) runs `cargo semver-checks --release-type
-patch` on pull requests to `main` once the workspace's version is 0.6.0
-or later; before that it says so and passes. Every pull request is
-compared with its own base, so it answers for exactly its change. A
-patch's release PR (a `release/*` branch, or a version other than the
-newest tag's) is also compared with the newest tag of its minor, so
+patch` on pull requests to `main` and to `support/X.Y` once the
+workspace's version is 0.6.0 or later; before that it says so and passes.
+Every pull request is compared with its own base, so it answers for
+exactly its change. A patch's release PR (a `release/*` branch, or a
+version other than the newest tag's) is also compared with the newest tag
+of its minor in its history, so
 everything merged since that release is checked at once; with no such
 tag it says so. The sample games, and any crate the baseline does not
 have yet, are left out by name. Adding a field to a marked type or a

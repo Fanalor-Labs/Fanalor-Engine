@@ -345,8 +345,11 @@ and thin LTO here. CI's own runners are the judge on the pull request.
   …) stay exhaustive; whether every record a frame hands a game joins
   the rule, as 175's and `Overlaps` did, is for review.
 - **A patch after a minor's break has landed on `main`** cannot come
-  from `main`: its release PR would be red against the tag. It is cut
-  from a branch off the tag; RELEASE.md has no such branch's steps yet.
+  from `main`: its release PR would be red against the tag. Stage 187
+  cuts it from a branch off the tag, `support/0.6`
+  ([decision 187](187-the-last-minor-is-patched-on-its-own-branch.md)),
+  runs this job on pull requests to it, and takes the newest tag from
+  HEAD's own history, as `main` is no patch of a tag it does not hold.
 - **Setters for structs games do not build** (`Limits`, `SolverParams`,
   `Settings`, `RenderSettings`, `PackOptions`, `ServerOptions`, …): built
   from `Default` and changed field by field, as the test does. A setter
