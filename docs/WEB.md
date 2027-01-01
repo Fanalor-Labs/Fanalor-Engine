@@ -106,7 +106,10 @@ a bucket behind a CDN. What the server should do:
   the same sandbox about 6 882 650, over the budget). 0.6.5 (games on
   Android, none of it in a browser's build) left the sandbox player at
   23 003 051 (6 872 168), its budget's check reading 6 858 397, 5 110 bytes
-  to spare; the other two were not measured. Those are
+  to spare; the other two were not measured. 0.6.6 (the children lag
+  compensation keeps, touch buttons while typing) took the sandbox player
+  to 23 047 660 (6 883 455, +0.2 % and +0.2 %), its budget's check reading
+  6 870 892 of the 7 213 978 it was raised to. Those are
   `--release` builds; since d154
   `dist` builds with its own profile (fat LTO, one codegen unit), which
   took dodge from 22 177 288 to 18 813 343 bytes (−15.2 %) and 6 566 170
