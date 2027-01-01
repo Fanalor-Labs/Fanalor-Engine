@@ -19,8 +19,9 @@
 //! its history keeps the marked entity's own collider; here the pieces
 //! are found down the hierarchy from each mark, no deeper than a collider
 //! looks up for its body. A game with nothing marked pays one
-//! count a tick; one with marks pays for the marked, their pieces, and,
-//! when anything is parented, one pass over the parent links.
+//! count a tick; one with marks pays for the marked, their pieces, and the
+//! parent links written since it last looked (`marked.rs`), not for what
+//! stands in the world.
 //!
 //! A collider unchanged since the tick before shares that tick's copy,
 //! so a convex hull is not cloned every tick, nor on every rewind.
@@ -46,17 +47,18 @@ use std::collections::VecDeque;
 use std::sync::Arc;
 use std::time::Duration;
 
-use fanalor_ecs::hash::FastSet;
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::hierarchy::{self, ChildIndex, Parent, MAX_DEPTH};
+use fanalor_scene::hierarchy::{self, MAX_DEPTH};
 use fanalor_scene::interpolate::Interpolate;
 use fanalor_scene::{Collider3D, LagCompensated, Transform3D};
 
 use crate::query3d::Poses3D;
 use crate::usable;
 
+mod marked;
 mod rewound;
 
+use marked::Marked;
 pub use rewound::Rewound3D;
 
 /// One tick's poses, sorted by collider entity.
@@ -81,6 +83,7 @@ impl Entry {
 pub struct PoseHistory3D {
     capacity: usize,
     entries: VecDeque<Entry>,
+    marked: Marked,
 }
 
 impl PoseHistory3D {
@@ -91,6 +94,7 @@ impl PoseHistory3D {
         Self {
             capacity,
             entries: VecDeque::with_capacity(capacity),
+            marked: Marked::default(),
         }
     }
 
@@ -158,7 +162,8 @@ impl PoseHistory3D {
         };
         let last = self.entries.back();
         poses.extend(
-            compensated_colliders(world)
+            self.marked
+                .colliders(world)
                 .into_iter()
                 .filter_map(|entity| {
                     let collider = world.get::<Collider3D>(entity)?;
@@ -215,7 +220,7 @@ impl PoseHistory3D {
         });
 
         let mut poses = Poses3D::default();
-        for entity in compensated_colliders(world) {
+        for entity in self.marked.colliders(world) {
             let pose = from.find(entity).map(|(_, collider, before)| {
                 let at = match to.and_then(|to| to.find(entity)) {
                     Some((_, _, after)) if t > 0.0 => before.interpolate(after, t),
@@ -227,45 +232,6 @@ impl PoseHistory3D {
         }
         Rewound3D::past(world, physics, poses, tick)
     }
-}
-
-/// Every entity with a [`Collider3D`] that is lag-compensated, sorted:
-/// each [`LagCompensated`] entity's own and every one under it, at most
-/// [`MAX_DEPTH`] links down — those [`compensated`] answers yes for,
-/// found from the marks down rather than from every collider up.
-fn compensated_colliders(world: &World) -> Vec<Entity> {
-    let mut found = Vec::new();
-    if world.component_count::<LagCompensated>() == 0 {
-        return found;
-    }
-    let children = (world.component_count::<Parent>() > 0).then(|| ChildIndex::new(world));
-    let mut seen = FastSet::default();
-    let mut frontier = Vec::new();
-    for (marked, _) in world.query::<LagCompensated>() {
-        // Under a mark walked already: found from there, its links counted
-        // from itself.
-        if !seen.insert(marked) {
-            continue;
-        }
-        frontier.push((marked, 0));
-        while let Some((entity, depth)) = frontier.pop() {
-            if world.get::<Collider3D>(entity).is_some() {
-                found.push(entity);
-            }
-            let Some(children) = children.as_ref().filter(|_| depth < MAX_DEPTH) else {
-                continue;
-            };
-            for &child in children.children(entity) {
-                if seen.insert(child) {
-                    // Links are counted from the nearest mark above.
-                    let marked = world.get::<LagCompensated>(child).is_some();
-                    frontier.push((child, if marked { 0 } else { depth + 1 }));
-                }
-            }
-        }
-    }
-    found.sort_unstable();
-    found
 }
 
 /// Whether `entity`'s collider is lag-compensated: it, or an entity above

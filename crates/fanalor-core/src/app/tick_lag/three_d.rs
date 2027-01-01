@@ -7,12 +7,14 @@
 //! [`Net::rewound_3d`] where a 2D one asks [`Net::rewound`], and both
 //! answer the same tick.
 
+use std::sync::{Mutex, PoisonError};
+
 use fanalor_ecs::hash::FastSet;
 use fanalor_ecs::{Entity, World};
 use fanalor_net::PeerId;
 use fanalor_physics3d::{PhysicsWorld3D, PoseHistory3D, Rewound3D};
 use fanalor_replication::{Replication, ReplicationServer};
-use fanalor_scene::hierarchy::{ChildIndex, Parent, MAX_DEPTH};
+use fanalor_scene::hierarchy::{KeptChildren, MAX_DEPTH};
 use fanalor_scene::Collider3D;
 
 use crate::app::tick_net::Net;
@@ -41,7 +43,7 @@ impl Net {
             _ => Rewound3D::live(world, physics),
         };
         if let Some(server) = self.replication.as_ref().and_then(Replication::server) {
-            hide_unsent(server, peer, &mut rewound);
+            hide_unsent(server, peer, &self.children_3d, &mut rewound);
         }
         rewound
     }
@@ -90,8 +92,13 @@ impl Net {
 ///
 /// Found from each unsent replicated entity down, at most [`MAX_DEPTH`]
 /// links, never into a replicated child (its own root), rather than from
-/// every collider up.
-fn hide_unsent(server: &ReplicationServer, peer: PeerId, rewound: &mut Rewound3D<'_>) {
+/// every collider up; `kept` is brought up to date, not made, each time.
+fn hide_unsent(
+    server: &ReplicationServer,
+    peer: PeerId,
+    kept: &Mutex<KeptChildren>,
+    rewound: &mut Rewound3D<'_>,
+) {
     if server.interest().is_none() || server.stats(peer).is_none() {
         return;
     }
@@ -101,8 +108,16 @@ fn hide_unsent(server: &ReplicationServer, peer: PeerId, rewound: &mut Rewound3D
         .filter(|&root| world.is_alive(root) && !server.is_relevant(peer, root))
         .map(|root| (root, 0))
         .collect();
-    let children = (!frontier.is_empty() && world.component_count::<Parent>() > 0)
-        .then(|| ChildIndex::new(world));
+    if frontier.is_empty() {
+        return;
+    }
+    let mut children = kept.lock().unwrap_or_else(|poisoned| {
+        let mut children = PoisonError::into_inner(poisoned);
+        *children = KeptChildren::default();
+        kept.clear_poison();
+        children
+    });
+    children.refresh(world);
     let mut unsent = Vec::new();
     let mut seen = FastSet::default();
     while let Some((entity, depth)) = frontier.pop() {
@@ -112,9 +127,9 @@ fn hide_unsent(server: &ReplicationServer, peer: PeerId, rewound: &mut Rewound3D
         if world.get::<Collider3D>(entity).is_some() {
             unsent.push(entity);
         }
-        let Some(children) = children.as_ref().filter(|_| depth < MAX_DEPTH) else {
+        if depth >= MAX_DEPTH {
             continue;
-        };
+        }
         frontier.extend(
             children
                 .children(entity)
