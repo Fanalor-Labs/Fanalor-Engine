@@ -49,9 +49,10 @@ decided 0.6 is patched while 0.7 is built.
   resolution delete 0.7's fragments unseen.
 - **The branch brings its own tools.** GitHub runs the workflows of the
   branch, and `v0.6.6` has CI for `main` only. The first pull request to
-  `support/0.6` merges the topic branches of this stage and of the pinned
-  Rust (d174), both forked from `v0.6.6`'s commit, and nothing else of
-  0.7. Cutting it from `main` instead would ship whatever had landed.
+  `support/0.6` cherry-picks this stage's commits and the pinned Rust's
+  (d174), and nothing else of 0.7. Cutting it from `main` instead would
+  ship whatever had landed, and so would merging a topic branch that had
+  merged `main`.
 
 ## Tried
 
@@ -75,6 +76,8 @@ breaking change with its fragment on `main`; `semver.sh` with `DRY_RUN=1`:
 - `cargo semver-checks` itself was not run for this stage, only which
   baselines it is given; the first real run is the first pull request to
   `support/0.6`.
+- Nothing fails a fragment left on `main` whose entry a 0.6 release
+  already has: deleting it is a step of the merge.
 - Nothing fails a release left unmerged: `main` does not know of a tag it
   does not hold. The release checklist has a box for it.
 - A `release/*` branch sent to the wrong base (0.7.0 to `support/0.6`) is
