@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Where it stands</p>
         <h1>Roadmap</h1>
-        <p class="lede">Version 0.6.5 is the current release: animation and interaction, with the fixes and small additions of its patches. A character reaches, looks, falls as a ragdoll and hears its own steps; a game is clicked in its 3D world and shows UI in it; the 3D editor snaps to surfaces, floors and vertices, edits 3D prefabs and shows thumbnails; and a game can live in a repository of its own, with Fanalor Hub, and run on an Android phone. 0.7 and 0.8 come next.</p>
+        <p class="lede">Version 0.6.6 is the current release: animation and interaction, with the fixes and small additions of its patches. A character reaches, looks, falls as a ragdoll and hears its own steps; a game is clicked in its 3D world and shows UI in it; the 3D editor snaps to surfaces, floors and vertices, edits 3D prefabs and shows thumbnails; and a game can live in a repository of its own, with Fanalor Hub, and run on an Android phone. 0.7 and 0.8 come next.</p>
       </div>
     </section>
     <article class="section prose">
@@ -104,6 +104,7 @@
         <p>0.6.3 is a patch with no stage of its own, and keeps the API, only adding to it, for what online games asked for. Text fields copy, cut and paste, in the browser too, and <code>tick.clipboard</code> gives a game the clipboard; <code>tick.measure_text</code> says how large a text is drawn and how many lines it takes, for a chat or a name’s tag; a game can wrap the engine’s sockets in a transport of its own, one that encrypts for example, on the dedicated server too; and a 3D character’s move and the 3D queries look only at the colliders near them, with the same answers.</p>
         <p>0.6.4 is a patch with no stage of its own, and keeps the API, only adding to it, for what a game asked for. A predicted entity is no longer drawn in the past between two fixed steps; a 3D mesh collider is solid in a world with no body; a scene change leaves the prefab instances that stay as the game has them, and a client’s level brings its own whole; <code>UiHiddenText</code> hides what is written in a text field, for a password; <code>tick.close_requested()</code> gives a game one last frame to save in as its window closes; <code>tick.ui.screen()</code> says how big the screen is in the HUD’s points; and a surface material may name eight textures of its own, in the browser too.</p>
         <p>0.6.5 is a patch with no stage of its own, and keeps the API, only adding to it. A game runs on an Android phone: <code>android_main!</code> makes its library an app the system opens, and <code>cargo xtask dist --android</code> packages it as an APK, with no Java or Gradle. It has been tried on a real Android phone.</p>
+        <p>0.6.6 is a patch with no stage of its own, and keeps the API, only adding to it. Lag compensation on a 3D server costs by the characters it marks, an on-screen button hears a tap while a text field is typed in, and <code>cargo xtask dist --android-emulator</code> packages a game for the emulator on a PC.</p>
         <h2>Next — 0.7 and 0.8</h2>
         <p>Planned, not built. Each release gets a spec of its own, after a look at how Godot, Unity, Unreal and Bevy do the same, and the stages start once it is agreed.</p>
         <p><strong>0.7</strong> is visual quality: post-processing (bloom, ambient occlusion, tone mapping), decals and 3D particles.</p>
@@ -114,7 +115,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.5 · MIT · 2D and 3D, side by side.</p>
+      <p>Fanalor Engine 0.6.6 · MIT · 2D and 3D, side by side.</p>
       <p>
         <a href="https://fanalor.dev">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Source</a>

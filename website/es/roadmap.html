@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Dónde está</p>
         <h1>Hoja de ruta</h1>
-        <p class="lede">La versión 0.6.5 es la actual: animación e interacción, con las correcciones y pequeñas novedades de sus parches. Un personaje alcanza, mira, cae como un ragdoll y oye sus propios pasos; un juego recibe clics en su mundo 3D y muestra interfaz en él; el editor 3D coloca lo que se mueve sobre superficies, suelos y vértices, edita prefabs 3D y muestra miniaturas; y un juego puede vivir en su propio repositorio, con Fanalor Hub, y funcionar en un teléfono Android. Después vienen la 0.7 y la 0.8.</p>
+        <p class="lede">La versión 0.6.6 es la actual: animación e interacción, con las correcciones y pequeñas novedades de sus parches. Un personaje alcanza, mira, cae como un ragdoll y oye sus propios pasos; un juego recibe clics en su mundo 3D y muestra interfaz en él; el editor 3D coloca lo que se mueve sobre superficies, suelos y vértices, edita prefabs 3D y muestra miniaturas; y un juego puede vivir en su propio repositorio, con Fanalor Hub, y funcionar en un teléfono Android. Después vienen la 0.7 y la 0.8.</p>
       </div>
     </section>
     <article class="section prose">
@@ -104,6 +104,7 @@
         <p>La 0.6.3 es un parche sin etapa propia, y mantiene la API, a la que solo añade, para lo que pidieron los juegos en línea. Los campos de texto copian, cortan y pegan, también en el navegador, y <code>tick.clipboard</code> da al juego el portapapeles; <code>tick.measure_text</code> dice qué tamaño tiene un texto dibujado y cuántas líneas ocupa, para un chat o la etiqueta de un nombre; un juego puede envolver los sockets del motor con un transporte propio, uno que cifre por ejemplo, también en el servidor dedicado; y el movimiento de un personaje 3D y las consultas 3D miran solo los colisionadores que tienen cerca, con las mismas respuestas.</p>
         <p>La 0.6.4 es un parche sin etapa propia, y mantiene la API, a la que solo añade, para lo que pidió un juego. Una entidad predicha ya no se dibuja en el pasado entre dos pasos fijos; un colisionador 3D de malla es sólido en un mundo sin cuerpos; un cambio de escena deja las instancias de prefab que se quedan como las tiene el juego, y el nivel de un cliente trae las suyas completas; <code>UiHiddenText</code> oculta lo que se escribe en un campo de texto, para una contraseña; <code>tick.close_requested()</code> da al juego un último fotograma para guardar al cerrarse su ventana; <code>tick.ui.screen()</code> dice qué tamaño tiene la pantalla en los puntos del HUD; y un material de superficie puede nombrar ocho texturas propias, también en el navegador.</p>
         <p>La 0.6.5 es un parche sin etapa propia, y mantiene la API, a la que solo añade. Un juego funciona en un teléfono Android: <code>android_main!</code> convierte su biblioteca en una app que abre el sistema, y <code>cargo xtask dist --android</code> la empaqueta como APK, sin Java ni Gradle. Se ha probado en un teléfono Android real.</p>
+        <p>La 0.6.6 es un parche sin etapa propia, y mantiene la API, a la que solo añade. La compensación de lag de un servidor 3D cuesta según los personajes que marca, un botón en pantalla oye el toque mientras se escribe en un campo de texto, y <code>cargo xtask dist --android-emulator</code> empaqueta un juego para el emulador de un PC.</p>
         <h2>Después — la 0.7 y la 0.8</h2>
         <p>Planeado, no construido. Cada versión tiene su propia especificación, escrita tras ver cómo lo hacen Godot, Unity, Unreal y Bevy, y sus etapas empiezan cuando se acuerda.</p>
         <p><strong>La 0.7</strong> es calidad visual: posprocesado (bloom, oclusión ambiental, mapeo de tonos), calcomanías y partículas 3D.</p>
@@ -114,7 +115,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.5 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.6.6 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
