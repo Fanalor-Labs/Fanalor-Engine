@@ -9,6 +9,7 @@
 //! speed and alpha along curves over a life, a colour gradient, spin and
 //! flipbook frames.
 
+pub(crate) mod births;
 mod collide;
 pub mod collision;
 pub mod flipbook;
@@ -16,6 +17,7 @@ pub mod gpu;
 pub mod look;
 pub mod mesh;
 pub mod obstacles;
+pub(crate) mod over_life;
 mod particle;
 pub mod presets;
 pub mod rng;
@@ -40,6 +42,10 @@ pub use simulation::Simulation;
 
 /// The most particles one emitter may hold, whatever its file says.
 pub const MAX_PARTICLES: u32 = 10_000;
+
+/// The longest step simulated at once. A frame that stalls for a second must
+/// not fire a second's worth of particles in one place.
+pub(crate) const MAX_STEP: f32 = 0.1;
 
 /// Emits particles from its entity's position.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -191,7 +197,7 @@ impl ParticleEmitter {
     /// Emits `count` particles at once on the next advance, on top of the
     /// rate — an explosion, a coin's sparkle.
     pub fn burst(&mut self, count: u32) {
-        self.state.burst = self.state.burst.saturating_add(count);
+        self.state.births.burst(count);
     }
 
     /// How many particles are alive — for a GPU emitter, the most that can
@@ -209,7 +215,7 @@ impl ParticleEmitter {
     pub fn is_finished(&self) -> bool {
         self.one_shot
             && !self.emitting
-            && self.state.burst == 0
+            && !self.state.births.has_burst()
             && self.state.particles.is_empty()
             && self.state.gpu.is_empty()
     }

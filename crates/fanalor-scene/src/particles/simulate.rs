@@ -7,13 +7,9 @@ use fanalor_render::ParticleCollider;
 
 use super::collide::{collide, Space};
 use super::rng::Rng;
-use super::{shape, EmitShape, Obstacles, Particle, ParticleEmitter, Simulation, MAX_PARTICLES};
+use super::{births, shape, EmitShape, Obstacles, Particle, ParticleEmitter, Simulation, MAX_STEP};
 use crate::hierarchy::WorldTransforms2D;
 use crate::Collider2D;
-
-/// The longest step simulated at once. A frame that stalls for a second must
-/// not fire a second's worth of particles in one place.
-const MAX_STEP: f32 = 0.1;
 
 /// Advances every emitter by `dt` seconds. Returns the one-shot emitters
 /// that have finished, for the caller to despawn.
@@ -142,18 +138,7 @@ fn step(
     }
     state.particles.retain(|p| p.age < p.lifetime);
 
-    let rate = if emitter.rate.is_finite() {
-        emitter.rate.max(0.0)
-    } else {
-        0.0
-    };
-    let mut births = std::mem::take(&mut state.burst);
-    if emitter.emitting {
-        state.owed += rate * dt;
-        let whole = state.owed.floor();
-        state.owed -= whole;
-        births = births.saturating_add(whole as u32);
-    }
+    let births = state.births.take(emitter.emitting, emitter.rate, dt);
     if gpu && emitter.simulation == Simulation::Gpu {
         // Whatever the CPU still holds from before the switch dies out
         // above; every birth from here on is the GPU's.
@@ -167,13 +152,11 @@ fn step(
         emitter.state.gpu = Default::default();
     }
     let state = &mut emitter.state;
-    let cap = emitter.max_particles.min(MAX_PARTICLES) as usize;
-    let room = cap.saturating_sub(state.particles.len());
-    let births = (births as usize).min(room);
+    let births = births::that_fit(births, state.particles.len(), emitter.max_particles);
 
     let rng = state
         .rng
-        .get_or_insert_with(|| Rng::new(u64::from(entity.index()) << 32 | 0x5eed));
+        .get_or_insert_with(|| Rng::for_emitter(entity.index()));
     for _ in 0..births {
         let lifetime = rng.between(emitter.lifetime.0, emitter.lifetime.1).max(0.0);
         let speed = rng.between(emitter.speed.0, emitter.speed.1);

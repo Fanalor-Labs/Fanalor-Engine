@@ -6,38 +6,37 @@ use fanalor_assets::Atlases;
 use fanalor_render::particles::TABLE_SAMPLES;
 use fanalor_render::ParticleTables;
 
-use super::ParticleEmitter;
+use super::{over_life, ParticleEmitter};
 use crate::curve::{table, Curve};
 
 /// Side of a particle's square `t` of the way through its life: the size
 /// range blended, times the size curve.
 pub fn size_at(emitter: &ParticleEmitter, t: f32) -> f32 {
-    lerp(emitter.size.0, emitter.size.1, t) * curve_at(emitter.size_curve.as_ref(), t)
+    over_life::size(emitter.size, emitter.size_curve.as_ref(), t)
 }
 
 /// What a particle's distance travelled is scaled by, `t` of the way
 /// through its life: the speed curve, `1` without one.
 pub fn speed_at(emitter: &ParticleEmitter, t: f32) -> f32 {
-    curve_at(emitter.speed_curve.as_ref(), t)
+    over_life::factor(emitter.speed_curve.as_ref(), t)
 }
 
 /// A particle's linear RGBA `t` of the way through its life: the gradient
 /// (or the start/end colours without one), its alpha times the alpha curve.
 pub fn color_at(emitter: &ParticleEmitter, t: f32) -> [f32; 4] {
     let mut color = base_color_at(emitter, t);
-    color[3] *= curve_at(emitter.alpha_curve.as_ref(), t);
+    color[3] *= over_life::factor(emitter.alpha_curve.as_ref(), t);
     color
 }
 
 /// The colour before the alpha curve.
 fn base_color_at(emitter: &ParticleEmitter, t: f32) -> [f32; 4] {
-    emitter
-        .gradient
-        .as_ref()
-        .and_then(|gradient| gradient.sample(t))
-        .unwrap_or_else(|| {
-            std::array::from_fn(|i| lerp(emitter.color_start[i], emitter.color_end[i], t))
-        })
+    over_life::color(
+        emitter.color_start,
+        emitter.color_end,
+        emitter.gradient.as_ref(),
+        t,
+    )
 }
 
 /// The tables a GPU emitter reads in place of the curves: the same
@@ -50,7 +49,7 @@ pub fn tables(emitter: &ParticleEmitter, atlases: Option<&Atlases>) -> ParticleT
             [
                 size_at(emitter, t),
                 speed_at(emitter, t),
-                curve_at(emitter.alpha_curve.as_ref(), t),
+                over_life::factor(emitter.alpha_curve.as_ref(), t),
                 0.0,
             ]
         }),
@@ -73,14 +72,6 @@ pub(crate) fn peaks(emitter: &ParticleEmitter) -> (f32, f32) {
     };
     let size = emitter.size.0.abs().max(emitter.size.1.abs()) * peak(emitter.size_curve.as_ref());
     (size, peak(emitter.speed_curve.as_ref()))
-}
-
-fn curve_at(curve: Option<&Curve>, t: f32) -> f32 {
-    curve.map_or(1.0, |curve| curve.sample(t))
-}
-
-fn lerp(a: f32, b: f32, t: f32) -> f32 {
-    a + (b - a) * t
 }
 
 #[cfg(test)]
