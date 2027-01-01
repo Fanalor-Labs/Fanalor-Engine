@@ -245,16 +245,18 @@ From 0.6 a patch keeps the API, so once a break of 0.7 is on `main` no
   `git push origin "v0.6.6^{commit}:refs/heads/support/0.6"`.
 - CI runs the workflows, `.github/scripts/` and `crates/xtask/` **of the
   branch**. What `main`'s have gained since the tag and the branch needs
-  comes as its first pull request, by merging the topic branches that
-  added it; one that forked after other work is cherry-picked instead
-  (`git cherry-pick -x`).
+  comes as its first pull request, by cherry-picking the commits that
+  added it (`git cherry-pick -x`). Merge a topic branch only when `git log
+  v0.6.6..TOPIC` lists its own commits and nothing else: one that merged
+  `main` before its pull request, as most do, brings `main`'s work too, and
+  the `semver` job sees a break of the API, not a feature.
 
 **Fix on it.** A fix for games on 0.6 is a pull request to `support/0.6`,
 from a `fix/<topic>` branch off it, with its test and its fragment. It
 reaches `main` by the merge below only: never the same fix on both by
 hand. Every CI job compares with the pull request's own base, and the
-`semver` job fails a break. A fix already on `main` comes as the tools do
-above.
+`semver` job fails a break. A fix already on `main` is cherry-picked as
+the tools are above, with its fragment.
 
 **Release on it**: sections 1 to 4 above with `support/0.6` for `main`.
 `release/0.6.7` branches off it, its pull request goes to it, `v0.6.7`
@@ -269,15 +271,19 @@ there; the newest tag brings the ones before it:
 
 ```sh
 git switch -c merge/0.6.7 origin/main
-git merge --no-ff v0.6.7
+git merge --no-ff --no-commit v0.6.7
 ```
+
+Then, **conflicts or none**: delete from `changelog/unreleased/` every
+fragment whose entry is in 0.6.7's file. Git says nothing of one that was
+on `main` first and cherry-picked, and 0.7.0 would list it again.
 
 | Conflict | Settled by |
 | --- | --- |
 | `Cargo.toml`'s `version` | the newer: 0.6.7 until 0.7.0 is released, then `main`'s |
 | `Cargo.lock` | `main`'s (`git checkout --ours Cargo.lock`), then `cargo update --workspace`; a dependency the patch moved only there is moved again (`cargo update -p NAME --precise VERSION`) |
 | `CHANGELOG.md` | both sides' lines and links, newest first; `[Unreleased]` compares from the newest of them all |
-| `changelog/unreleased/` | `main`'s fragments, less any whose entry is in 0.6.7's file |
+| `changelog/unreleased/` | `main`'s fragments, less those deleted above |
 | README, the site, the guide's tag, the bug template | 0.6.7's words until 0.7.0 is released; then `main`'s, with 0.6.7's paragraph and its entry on the changelog pages added |
 | `docs/superpowers/STATUS.md` | `main`'s, with what the patch found still open |
 | Code | the fix in the shape `main` has now, its test kept; where 0.7 took away what it fixed, `main`'s, the merge's message saying so |
