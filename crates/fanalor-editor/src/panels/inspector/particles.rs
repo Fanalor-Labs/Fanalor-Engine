@@ -4,16 +4,12 @@
 //! effect is built: start from a preset, say how many and how they move,
 //! where they are born, then what they look like over their life. Each
 //! section is a file under `particles/`; this one lays them out and holds
-//! the plain fields.
+//! the plain fields. The curve, gradient and flipbook editors know no
+//! emitter and sit beside it.
 
-mod curve_edit;
 mod emission;
-mod flipbook_edit;
-mod gradient_edit;
 mod looks;
 mod preview;
-
-pub(super) use curve_edit::show as curve;
 
 use fanalor_assets::{Atlases, Textures};
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
@@ -26,6 +22,7 @@ use fanalor_scene::ParticleEmitter;
 
 use super::active;
 use super::collision::bits;
+use super::flipbook_edit;
 use super::mixed;
 use fanalor_scene::format::serial_tree::Step;
 
@@ -60,7 +57,12 @@ pub(super) fn show(
         stores.device,
         stores.queue,
     ));
-    claim = claim.or(flipbook_edit::show(ui, emitter, stores.atlases));
+    claim = claim.or(flipbook_edit::show(
+        ui,
+        ParticleEmitter::NAME,
+        &mut emitter.flipbook,
+        stores.atlases,
+    ));
     ui.separator();
     egui::Grid::new("particles_drawing")
         .num_columns(3)

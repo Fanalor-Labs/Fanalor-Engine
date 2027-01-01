@@ -84,7 +84,7 @@ pub(super) fn line(ui: &mut Ui, line: &mut Line2D, cx: Context<'_>) -> Option<&'
         claim = claim.or(Some("Edit curve"));
     }
     if let Some(curve) = &mut line.width_curve {
-        claim = claim.or(super::particles::curve(ui, "line_width_curve", curve, 1.0));
+        claim = claim.or(super::curve_edit::show(ui, "line_width_curve", curve, 1.0));
     }
     let path = texture(ui, "line_texture", line.texture.as_ref());
     if let Some(path) = path {
