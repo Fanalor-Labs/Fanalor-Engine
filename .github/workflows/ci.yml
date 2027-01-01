@@ -9,6 +9,9 @@ on:
   pull_request:
 
 env:
+  # The Rust CI builds and lints with, moved on purpose and in all four
+  # workflows at once (docs/decisions/d174-ci-builds-with-a-rust-moved-on-purpose.md).
+  CI_RUST: "1.101.0"
   CARGO_TERM_COLOR: always
   # Fail on warnings everywhere, not just where clippy is invoked explicitly.
   RUSTFLAGS: -D warnings
@@ -28,8 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           components: rustfmt
       - run: cargo fmt --all --check
 
@@ -41,8 +45,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           components: clippy
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
@@ -67,8 +72,9 @@ jobs:
       FANALOR_DIST_PROFILE: release
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
@@ -175,7 +181,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.CI_RUST }}
       # The web job's cache: it builds xtask natively too.
       - uses: Swatinem/rust-cache@v2
         with:
@@ -266,8 +274,9 @@ jobs:
         with:
           fetch-depth: ${{ matrix.os == 'ubuntu-latest' && '0' || '1' }}
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
@@ -497,8 +506,9 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}/../standalone-target
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
@@ -567,7 +577,9 @@ jobs:
         with:
           # The base's commit, timed beside the head on this runner.
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.CI_RUST }}
       - uses: Swatinem/rust-cache@v2
         with:
           key: physics3d-gate
@@ -683,7 +695,9 @@ jobs:
         with:
           # The base's commit, for its own copy of the suite.
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.CI_RUST }}
       # The bench flags (crates/fanalor-bench/rustflags.txt, every function
       # on 64 bytes; decision d160) on top of the workflow's -D warnings,
       # for every later step: both sides' builds below, and rust-cache,

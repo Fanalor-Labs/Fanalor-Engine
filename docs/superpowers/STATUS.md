@@ -141,13 +141,10 @@ newest `v0.6` tag.
 
 ## Next: 0.7
 
-Planned, not specified: **0.7 is visual quality** — post-processing
-(bloom, ambient occlusion, tone mapping), decals and 3D particles. Its
-spec is written first, after a look at Godot, Unity, Unreal and Bevy,
-and shown to the user before any stage starts. **Mipmaps for textures**
-suit it: a game asked for them, and for texture arrays, beside d169's
-eight textures, and both are larger than a patch (below, under Surface
-textures). **0.8** is big worlds: a 3D navigation mesh, LOD, occlusion
+**0.7 is visual quality**, specified in
+[`specs/0.7-visual-quality.md`](specs/0.7-visual-quality.md) and agreed with
+the user on 2027-01-01: stages 187 to 195, and its "Execution" says which
+wait for which. **0.8** is big worlds: a 3D navigation mesh, LOD, occlusion
 culling and terrain. Issue #250's second idea, one palette for the skins
 that share a root, is below under Skinning; it can wait for a game that
 needs it.
@@ -225,9 +222,8 @@ and `UiSettings` is folded into `Settings` (173a).
   room there is: a local build with an older Rust reads over the budget
   (1.97 makes some 6 882 650 bytes of 6 863 507), so measure with CI's.
   That budget is used up, and raised on purpose in #293 to 7 213 978, 5 %
-  above what the sandbox then measured. CI's Rust floats on
-  `stable`: 1.101 arrived in the middle of 0.6.3 and its clippy broke
-  `main` (#273); pinning it is undecided (below).
+  above what the sandbox then measured. CI's Rust is
+  pinned at 1.101 since (decision d174).
 - **The API** (173b): older event records (`CollisionEvent2D`/`3D`,
   `JointBroken2D`/`3D`, …) stay exhaustive; structs games do not build
   (`Settings`, `RenderSettings`, `SolverParams`, `Limits`, …) have no
@@ -426,9 +422,6 @@ and `UiSettings` is folded into `Settings` (173a).
   should a finger that lands on an interactive `UiPanel3D`'s control
   take it from the zone, as 170a lets a HUD control? It reverses 179b's
   pinned test, so it waits for the user's call.
-- **CI's Rust**: pin the toolchain, and move it on purpose, or keep
-  floating on `stable` and meet each new clippy when it arrives, as
-  1.101's in 0.6.3 (#273)?
 
 ## How a release is built
 
