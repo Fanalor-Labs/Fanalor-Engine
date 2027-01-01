@@ -2,16 +2,17 @@
 //! text field over a zone, an id reused within a frame, a finger landing
 //! on a button's edge and sliding off it in that frame.
 
+use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{Text, UiTextField};
 
-use super::{button, map, Game, ON_LEFT_BUTTON, STICK};
-use crate::input::TouchPhase;
+use super::{button, map, Game, ON_LEFT_BUTTON, ON_RIGHT_BUTTON, STICK};
+use crate::input::{ActionMap, Binding, TouchDir, TouchPhase, TouchZone};
 
-#[test]
-fn a_tap_off_a_field_being_typed_in_ends_the_typing_over_the_stick() {
-    let mut game = Game::new(map());
-    // A name field in the right half, in no zone: 1000..1200 × 300..500.
+/// A game of `map` whose player typed in a name field in the right half, in
+/// no zone: 1000..1200 × 300..500.
+fn typing(map: ActionMap) -> (Game, Entity) {
+    let mut game = Game::new(map);
     let field = button(&mut game.app, Vec2::new(1000.0, 300.0));
     game.app.world.remove::<fanalor_scene::UiButton>(field);
     game.app.world.insert(field, UiTextField::default());
@@ -20,6 +21,56 @@ fn a_tap_off_a_field_being_typed_in_ends_the_typing_over_the_stick() {
     game.touch(1, TouchPhase::Started, on_field).frame().end();
     game.touch(1, TouchPhase::Ended, on_field).frame().end();
     assert_eq!(game.app.ui_controls.editing(&game.app.world), Some(field));
+    (game, field)
+}
+
+/// A chat's closing button, an action on a corner that is only held: one
+/// tap presses it and ends the typing, and presses it again where the game
+/// gives the field the focus back (issue #292).
+#[test]
+fn a_tap_off_a_field_on_a_button_s_zone_presses_it_and_ends_the_typing() {
+    let corner = TouchZone::Area {
+        left: 80,
+        top: 80,
+        width: 20,
+        height: 20,
+    };
+    let mut map = map();
+    map.bind("close", Binding::Touch(corner, TouchDir::Hold));
+    let (mut game, field) = typing(map);
+    let on_close = Vec2::new(1200.0, 700.0);
+    for finger in [2, 3] {
+        game.touch(finger, TouchPhase::Started, on_close).frame();
+        assert!(game.app.input.action("close").pressed(), "{finger}");
+        game.end();
+        assert_eq!(game.app.ui_controls.editing(&game.app.world), None);
+        game.touch(finger, TouchPhase::Ended, on_close)
+            .frame()
+            .end();
+        game.app.ui_controls.focus(Some(field));
+    }
+    assert_eq!(game.clicks, [0, 0]);
+    // Held on, it leaves the UI to the next finger.
+    game.touch(5, TouchPhase::Started, on_close).frame().end();
+    game.touch(6, TouchPhase::Started, ON_RIGHT_BUTTON)
+        .frame()
+        .end();
+    game.touch(6, TouchPhase::Ended, ON_RIGHT_BUTTON)
+        .frame()
+        .end();
+    assert!(game.app.input.action("close").is_held());
+    assert_eq!(game.clicks, [0, 1]);
+    game.touch(5, TouchPhase::Ended, on_close).frame().end();
+    game.app.ui_controls.focus(Some(field));
+    // On the field itself it is the field's alone.
+    let on_field = Vec2::new(1100.0, 400.0);
+    game.touch(4, TouchPhase::Started, on_field).frame();
+    assert!(!game.app.input.action("close").pressed());
+}
+
+#[test]
+fn a_tap_off_a_field_being_typed_in_ends_the_typing_over_the_stick() {
+    let (mut game, _) = typing(map());
     // A tap on the background in the stick's half, slid a radius and more.
     game.touch(2, TouchPhase::Started, STICK).frame().end();
     assert_eq!(game.app.ui_controls.editing(&game.app.world), None);

@@ -100,8 +100,18 @@ fn a_field_typed_in_takes_a_press_anywhere_until_it_is_hidden() {
         takes(&world, &state, 700.0, 500.0),
         "off it ends the typing"
     );
+    let alone = |world: &World, state: &UiControls, x: f32, y: f32| {
+        let layout = UiLayout::from_world(world, SCREEN);
+        state.only_typing_takes_press_at(world, &layout, Vec2::new(x, y))
+    };
+    assert!(alone(&world, &state, 700.0, 500.0));
+    assert!(!alone(&world, &state, 50.0, 30.0), "on the field itself");
+    let ok = button(&mut world, Vec2::new(400.0, 300.0));
+    assert!(!alone(&world, &state, 450.0, 320.0), "on another control");
+    world.despawn(ok);
     world.insert(field, UiHidden);
     assert!(!takes(&world, &state, 700.0, 500.0), "hidden");
+    assert!(!alone(&world, &state, 700.0, 500.0), "nor for that");
 }
 
 #[test]
