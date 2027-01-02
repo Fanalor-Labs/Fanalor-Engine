@@ -191,3 +191,23 @@ fn two_cameras_in_a_window_are_each_as_it_is_alone() {
         }
     }
 }
+
+#[test]
+fn another_world_drawn_between_two_frames_darkens_nothing_of_this_one() {
+    let root = fanalor_testkit::scratch_root();
+    fanalor_testkit::copy_workspace_asset(&root, "scenes/lamps3d.ron");
+    let mut session = room(root.path());
+    let Some(alone) = shoot(&mut session, "occlusion-alone") else {
+        return;
+    };
+    // A scene's thumbnail: a world, an eye and a size of its own.
+    let sample = [AssetPath::new("scenes/lamps3d.ron").expect("valid")];
+    let limit = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    while session.thumbnails(&sample).shown < 1 {
+        assert!(std::time::Instant::now() < limit, "no thumbnail");
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+    assert!(session.occlusions_drawn() > 1, "it has its own");
+    let after = shoot(&mut session, "occlusion-after").expect("drawn");
+    assert_eq!(furthest(&alone, &after).0, 0);
+}
