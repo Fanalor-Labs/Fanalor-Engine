@@ -1,4 +1,4 @@
-use fanalor_assets::{AssetPath, CustomTexturePath, StandardFile, SurfaceSource};
+use fanalor_assets::{AssetPath, CustomImages, CustomTexturePath, StandardFile, SurfaceSource};
 use fanalor_render::read_rgba8;
 use fanalor_render::render3d::TextureSpace;
 
@@ -27,6 +27,7 @@ fn a_preview_is_drawn_once_lit_on_a_sphere_and_again_when_it_changes() {
     let mut textures = Textures::new(&device, &queue, renderer.texture_layout(), root.path());
     let mut meshes = Meshes::new();
     let mut previews = SurfacePreviews::default();
+    let jobs = JobPool::new(0);
     let mut ids = 0;
     let mut register = |_: &RenderTarget| {
         ids += 1;
@@ -46,6 +47,7 @@ fn a_preview_is_drawn_once_lit_on_a_sphere_and_again_when_it_changes() {
         &mut meshes,
         &mut register,
         &mut free,
+        &jobs,
     );
     assert_eq!(drawn, 1);
     assert_eq!(
@@ -58,7 +60,8 @@ fn a_preview_is_drawn_once_lit_on_a_sphere_and_again_when_it_changes() {
             &mut textures,
             &mut meshes,
             &mut register,
-            &mut free
+            &mut free,
+            &jobs,
         ),
         0,
         "unchanged: not drawn again"
@@ -108,7 +111,8 @@ fn a_preview_is_drawn_once_lit_on_a_sphere_and_again_when_it_changes() {
             &mut textures,
             &mut meshes,
             &mut register,
-            &mut free
+            &mut free,
+            &jobs,
         ),
         1
     );
@@ -120,6 +124,7 @@ fn a_preview_is_drawn_once_lit_on_a_sphere_and_again_when_it_changes() {
             &mut meshes,
             &mut register,
             &mut free,
+            &jobs,
         );
     }
     assert!(
@@ -133,13 +138,14 @@ fn a_preview_is_drawn_once_lit_on_a_sphere_and_again_when_it_changes() {
         &mut meshes,
         &mut register,
         &mut free,
+        &jobs,
     );
     assert!(previews.target("gold", size).is_none(), "let go");
     assert_eq!(*freed.borrow(), [TextureId::User(1)]);
 }
 
 #[test]
-fn a_preview_is_drawn_again_when_its_eighth_image_changes() {
+fn a_preview_is_drawn_again_when_a_layer_of_its_fourth_texture_changes() {
     let Some(mut renderer) = Renderer::headless(64, 64) else {
         eprintln!("no adapter: skipping");
         return;
@@ -150,13 +156,19 @@ fn a_preview_is_drawn_again_when_its_eighth_image_changes() {
     let mut textures = Textures::new(&device, &queue, renderer.texture_layout(), root.path());
     let mut meshes = Meshes::new();
     let mut previews = SurfacePreviews::default();
+    let jobs = JobPool::new(0);
     let mut source = gold();
-    for nth in 0..8 {
-        let name = format!("t{nth}.png");
-        fanalor_testkit::write_png(root.path(), &name, 2, 2);
+    let image = |name: &str| {
+        fanalor_testkit::write_png(root.path(), name, 2, 2);
+        Some(AssetPath::new(name).expect("a path"))
+    };
+    for nth in 0..4 {
         source.textures.custom.push(CustomTexturePath {
             name: format!("t{nth}"),
-            path: Some(AssetPath::new(&name).expect("a path")),
+            images: match nth {
+                3 => CustomImages::Layers(vec![image("t3.png"), image("t4.png")]),
+                _ => CustomImages::Picture(image(&format!("t{nth}.png"))),
+            },
             space: TextureSpace::Color,
         });
     }
@@ -169,12 +181,14 @@ fn a_preview_is_drawn_again_when_its_eighth_image_changes() {
             &mut meshes,
             &mut register,
             &mut |_| {},
+            &jobs,
         )
     };
     assert_eq!(draw(&mut textures), 1);
     assert_eq!(draw(&mut textures), 0, "unchanged");
-    let eighth = AssetPath::new("t7.png").expect("a path");
-    fanalor_testkit::write_png_rgba(root.path(), "t7.png", 2, 2, [0, 0, 255, 255]);
-    assert!(textures.reload(&device, &queue, &eighth));
-    assert_eq!(draw(&mut textures), 1, "its eighth image is another");
+    let layer = AssetPath::new("t4.png").expect("a path");
+    fanalor_testkit::write_png_rgba(root.path(), "t4.png", 2, 2, [0, 0, 255, 255]);
+    assert!(textures.reload(&device, &queue, &layer));
+    assert_eq!(draw(&mut textures), 1, "its layer is another");
+    assert_eq!(draw(&mut textures), 0);
 }

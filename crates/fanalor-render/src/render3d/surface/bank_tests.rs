@@ -66,7 +66,7 @@ fn a_shader_the_gpu_refuses_is_marked_broken_and_drawn_as_the_standard() {
 }
 
 #[test]
-fn a_refused_shader_of_eight_textures_draws_the_standard_with_its_own_group() {
+fn a_refused_shader_with_layers_draws_the_standard_with_its_own_group() {
     let Some(mut renderer) = crate::Renderer::headless(16, 16) else {
         eprintln!("no adapter: skipping");
         return;
@@ -74,10 +74,10 @@ fn a_refused_shader_of_eight_textures_draws_the_standard_with_its_own_group() {
     // Unmultisampled, straight to a colour the picture is read back as.
     renderer.set_msaa(1);
     let layout = Layout::new(&BTreeMap::new()).expect("nothing fits");
-    let names = ["a", "b", "c", "d", "e", "f", "g", "h"];
+    let slots = [CustomSlot::picture("a"), CustomSlot::layers("b", 3)];
     let compose = |source: &str| {
         let source =
-            compose_surface(source, &layout, &names, SurfaceLighting::Unlit).expect("composes");
+            compose_surface(source, &layout, &slots, SurfaceLighting::Unlit).expect("composes");
         CustomShading {
             shader: Arc::new(SurfaceShader::unchecked(source)),
             block: [0; crate::material::BLOCK_SIZE],
@@ -91,7 +91,7 @@ fn a_refused_shader_of_eight_textures_draws_the_standard_with_its_own_group() {
         ..StandardSurface::UNLIT
     };
     let material = renderer.custom_surface_material(&red, &SurfaceTextures::NONE, Some(&refused));
-    assert_eq!(material.more_views().len(), 4, "the larger group");
+    assert!(refused.shader.slots().is_layered(1), "a group of its own");
     let (device, queue) = (
         renderer.context().device().clone(),
         renderer.context().queue().clone(),
@@ -132,7 +132,7 @@ fn a_refused_shader_of_eight_textures_draws_the_standard_with_its_own_group() {
     };
     let format = renderer.context().format();
     let target = crate::RenderTarget::new(&device, "refused", format, 16, 16, Default::default());
-    // Bound with the four-texture standard's layout, the draw would be a
+    // Bound with the standard's own layout, the draw would be a
     // validation error — a panic, on a headless device.
     renderer.render_3d_into(&target, &scene, &Look3D::NEUTRAL, crate::Layer::EMPTY);
     let pixels = crate::read_rgba8(renderer.context(), target.texture(), 16, 16).expect("read");

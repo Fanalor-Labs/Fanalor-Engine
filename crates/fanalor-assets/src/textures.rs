@@ -18,6 +18,7 @@ mod access;
 mod decode;
 mod generated;
 mod image_size;
+mod layers;
 mod levels;
 mod made_target;
 mod preload;
@@ -28,6 +29,7 @@ mod render_texture;
 
 pub(crate) use decode::{decode_file, decode_picture, Picture};
 pub use image_size::image_size;
+pub use layers::TextureLayers;
 pub use preload::DecodedTexture;
 pub use render_texture::{
     is_render_texture, RenderTexture, RenderTextureFile, RENDER_TEXTURE_SUFFIX,
@@ -86,6 +88,8 @@ pub struct Textures {
     revisions: HashMap<Handle<Texture>, u64>,
     /// The levels asked for of pictures loaded without them.
     levels: levels::LateLevels,
+    /// The textures with layers.
+    layers: layers::Layers,
 }
 
 impl Textures {
@@ -127,6 +131,7 @@ impl Textures {
             provided: HashMap::new(),
             revisions: HashMap::new(),
             levels: levels::LateLevels::default(),
+            layers: layers::Layers::default(),
         }
     }
 

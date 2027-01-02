@@ -10,7 +10,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::Path;
 
-use fanalor_assets::{AssetPath, MaterialDomain};
+use fanalor_assets::{AssetPath, MaterialDomain, MaterialFile, TextureLayers};
 use fanalor_render::texture::TextureUse;
 
 use super::save::EntityRecord;
@@ -75,24 +75,39 @@ pub fn texture_paths<'a>(records: impl IntoIterator<Item = &'a EntityRecord>) ->
 
 /// Every image the surface materials of `records`' meshes name, each
 /// once: each material file read from `root` (once), its `standard`
-/// block's texture paths listed, colour and data alike. A material that
-/// will not read, or is a sprite's, names nothing here; the frame says why
-/// when it draws the mesh.
+/// block's texture paths listed and its own after, each layer of one among
+/// them, colour and data alike. A material that will not read, or is a
+/// sprite's, names nothing here; the frame says why when it draws the mesh.
 pub fn surface_texture_paths<'a>(
     records: impl IntoIterator<Item = &'a EntityRecord>,
     root: &Path,
 ) -> Vec<AssetPath> {
     let mut images = ImageUses::default();
-    add_surfaces(&mut images, records, root);
+    for file in surface_files(records, root) {
+        let paths = file.surface_texture_paths();
+        for path in paths.iter().flat_map(|paths| paths.iter()) {
+            images.add(path.clone(), None);
+        }
+    }
     images.list.into_iter().map(|(path, _)| path).collect()
 }
 
-/// Every image `records` name — [`texture_paths`] and
-/// [`surface_texture_paths`], each once — and what 3D surfaces read it as:
-/// the smaller levels it is to be decoded with
-/// ([`DecodedTexture::decode_for`](fanalor_assets::DecodedTexture::decode_for)).
-/// None for one only 2D draws, or a 3D sprite or emitter cuts frames from.
-pub fn image_uses(records: &[EntityRecord], root: &Path) -> Vec<(AssetPath, Vec<TextureUse>)> {
+/// What a scene's textures are loaded from: [`image_uses`].
+#[derive(Debug, Clone, PartialEq, Default)]
+pub struct NamedImages {
+    /// Every image that is a texture of its own, each once, and what 3D
+    /// surfaces read it as: the smaller levels it is to be decoded with
+    /// ([`DecodedTexture::decode_for`](fanalor_assets::DecodedTexture::decode_for)).
+    /// None for one only 2D draws, or a 3D sprite or emitter cuts
+    /// frames from.
+    pub pictures: Vec<(AssetPath, Vec<TextureUse>)>,
+    /// Every texture whose layers are images, each once
+    /// ([`Textures::load_ahead`](fanalor_assets::Textures::load_ahead)).
+    pub layers: Vec<TextureLayers>,
+}
+
+/// Every image `records` name: [`texture_paths`] and the surface materials'.
+pub fn image_uses(records: &[EntityRecord], root: &Path) -> NamedImages {
     let mut images = ImageUses::default();
     for path in texture_paths(records) {
         images.add(path, None);
@@ -110,8 +125,21 @@ pub fn image_uses(records: &[EntityRecord], root: &Path) -> Vec<(AssetPath, Vec<
             images.add(path.clone(), Some(read_as));
         }
     }
-    add_surfaces(&mut images, records, root);
-    images.list
+    let mut layers = Vec::new();
+    for file in surface_files(records, root) {
+        for (path, read_as) in file.surface_image_uses().unwrap_or_default() {
+            images.add(path, Some(read_as));
+        }
+        for of in file.surface_layer_uses().unwrap_or_default() {
+            if !layers.contains(&of) {
+                layers.push(of);
+            }
+        }
+    }
+    NamedImages {
+        pictures: images.list,
+        layers,
+    }
 }
 
 /// Images in the order first named, each with every use named.
@@ -135,12 +163,14 @@ impl ImageUses {
     }
 }
 
-fn add_surfaces<'a>(
-    images: &mut ImageUses,
+/// The surface material files `records`' meshes name, each once: one that
+/// will not read is left out.
+fn surface_files<'a>(
     records: impl IntoIterator<Item = &'a EntityRecord>,
     root: &Path,
-) {
+) -> Vec<MaterialFile> {
     let mut materials = HashSet::new();
+    let mut files = Vec::new();
     for record in records {
         let Some(value) = record.components.get(MeshInstance3D::NAME) else {
             continue;
@@ -158,16 +188,11 @@ fn add_surfaces<'a>(
         let Ok(file) = fanalor_assets::read_material_file(root, &material) else {
             continue;
         };
-        if file.domain != MaterialDomain::Surface {
-            continue;
-        }
-        let Ok(uses) = file.surface_image_uses() else {
-            continue;
-        };
-        for (path, read_as) in uses {
-            images.add(path, Some(read_as));
+        if file.domain == MaterialDomain::Surface {
+            files.push(file);
         }
     }
+    files
 }
 
 #[cfg(test)]
@@ -284,7 +309,7 @@ mod tests {
         let registry = ComponentRegistry::with_defaults();
         let file = to_scene_file(&world, &registry).expect("saved");
 
-        let mut found = image_uses(&file.entities, &root);
+        let mut found = image_uses(&file.entities, &root).pictures;
         found.sort_by(|a, b| a.0.as_str().cmp(b.0.as_str()));
         let cut = TextureUse::cut_out(0.5);
         let sprite3d = Sprite3D::new(path("leaf.png"));
@@ -297,5 +322,36 @@ mod tests {
         assert_eq!(found[3], (path("smoke.png"), vec![]), "cut into frames");
         assert_eq!(found[4], (path("walk.png"), vec![]), "cut into frames");
         assert_eq!(found.len(), 5);
+    }
+
+    #[test]
+    fn the_layers_of_a_texture_are_one_to_load_and_each_an_image_named() {
+        let root = fanalor_testkit::scratch_root();
+        let ground = r#"(version: 1, domain: Surface, shader: "g.wgsl", textures: {
+            "albedo": Layers(Color, ["grass.png", "", "rock.png"]),
+            "normals": Layers(Data, []),
+            "weights": Data("weights.png"),
+        })"#;
+        let mut world = World::new();
+        // Two materials of the same layers: one texture.
+        for name in ["a.material.ron", "b.material.ron"] {
+            std::fs::write(root.join(name), ground).expect("written");
+            let entity = world.spawn();
+            world.insert(entity, SceneId::new());
+            let cube = MeshInstance3D::new(fanalor_assets::BuiltinMesh::Cube);
+            world.insert(entity, cube.with_material(path(name)));
+        }
+        let registry = ComponentRegistry::with_defaults();
+        let file = to_scene_file(&world, &registry).expect("saved");
+        let found = image_uses(&file.entities, &root);
+        let weights = (path("weights.png"), vec![TextureUse::Data]);
+        assert_eq!(found.pictures, [weights]);
+        let albedo = TextureLayers {
+            images: vec![Some(path("grass.png")), None, Some(path("rock.png"))],
+            read_as: TextureUse::Color,
+        };
+        assert_eq!(found.layers, [albedo]);
+        let named = ["grass.png", "rock.png", "weights.png"].map(path);
+        assert_eq!(surface_texture_paths(&file.entities, &root), named);
     }
 }

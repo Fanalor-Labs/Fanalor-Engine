@@ -2,6 +2,7 @@
 //! stages see it: what the layouts are made of, and what the budgets are
 //! counted from.
 
+use super::super::compose::CUSTOM_TEXTURES;
 use super::super::slots::OwnSlots;
 use super::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, SURFACE_TEXTURES};
 use crate::render3d::skin::PALETTE_BYTES;
@@ -77,19 +78,26 @@ pub fn shadow_frame() -> Vec<wgpu::BindGroupLayoutEntry> {
     vec![entry(0, BOTH, BLOCK)]
 }
 
-/// Group 1, with `slots` for textures of a material's own: the standard
-/// block, the sampler, the standard five, the material's block, then
-/// those.
+/// Group 1, whose textures of a material's own are as `slots` says: the
+/// standard block, the sampler, the standard five, the material's block,
+/// then those.
 ///
 /// Every binding of it is seen by the vertex stage too: a material's
 /// `vertex_offset()` may read any of them (#259).
 pub fn material(slots: OwnSlots) -> Vec<wgpu::BindGroupLayoutEntry> {
     let image = texture(FILTERED, wgpu::TextureViewDimension::D2);
+    let layers = texture(FILTERED, wgpu::TextureViewDimension::D2Array);
     let mut entries = vec![entry(0, BOTH, BLOCK), entry(1, BOTH, FILTERING)];
     entries.extend((0..SURFACE_TEXTURES).map(|i| entry(2 + i, BOTH, image)));
     entries.push(entry(CUSTOM_BLOCK_BINDING, BOTH, BLOCK));
-    entries
-        .extend((0..slots.count() as u32).map(|i| entry(CUSTOM_TEXTURE_BINDING + i, BOTH, image)));
+    entries.extend((0..CUSTOM_TEXTURES).map(|slot| {
+        let image = if slots.is_layered(slot) {
+            layers
+        } else {
+            image
+        };
+        entry(CUSTOM_TEXTURE_BINDING + slot as u32, BOTH, image)
+    }));
     entries
 }
 

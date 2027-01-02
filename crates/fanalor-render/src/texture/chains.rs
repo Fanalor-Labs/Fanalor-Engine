@@ -220,7 +220,7 @@ fn beside(
     all_levels(&texture, format)
 }
 
-fn format_of(read_as: TextureUse) -> wgpu::TextureFormat {
+pub(super) fn format_of(read_as: TextureUse) -> wgpu::TextureFormat {
     if read_as.is_color() {
         FORMAT
     } else {

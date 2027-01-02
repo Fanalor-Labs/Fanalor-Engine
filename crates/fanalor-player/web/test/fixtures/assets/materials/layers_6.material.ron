@@ -1,0 +1,10 @@
+// 6 layers, a colour each: scenes/layers3d.ron.
+(
+    version: 1,
+    domain: Surface,
+    shader: "materials/layers.wgsl",
+    textures: {
+        "own": Layers(Color, ["textures/layers/0.png", "textures/layers/1.png", "textures/layers/2.png", "textures/layers/3.png", "textures/layers/4.png", "textures/layers/5.png"]),
+    },
+    lighting: Unlit,
+)

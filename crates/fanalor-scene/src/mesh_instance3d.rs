@@ -1,9 +1,10 @@
 //! A mesh drawn in the 3D world.
 
-use std::collections::HashSet;
-
 use fanalor_assets::{AssetPath, MeshPath};
-use fanalor_render::texture::TextureUse;
+
+mod resolve;
+
+pub use resolve::{resolve_materials, resolve_world, WantedImages};
 
 /// Draws a mesh at its entity's [`Transform3D`](crate::Transform3D):
 /// Godot's `MeshInstance3D`, Unity's `MeshFilter` + `MeshRenderer`.
@@ -101,60 +102,6 @@ impl MeshInstance3D {
         self.color = color;
         self
     }
-}
-
-/// Loads the material every mesh in `world` names, and the images each
-/// surface material names, with the smaller levels it reads — before a
-/// frame draws them, so the draw list and the frame read the stores without
-/// changing them. A hash lookup for what is loaded already.
-///
-/// A render texture named as a surface's image is made as any texture is:
-/// the camera drawing into it fills it earlier in the frame, and the
-/// surface shows its picture — 2D on a 3D surface.
-pub fn resolve_world(
-    world: &fanalor_ecs::World,
-    materials: &mut fanalor_assets::Materials,
-    textures: &mut fanalor_assets::Textures,
-    device: &fanalor_render::wgpu::Device,
-    queue: &fanalor_render::wgpu::Queue,
-) {
-    for (path, read_as) in resolve_materials(world, materials, textures) {
-        textures.load_for(device, queue, &path, &[read_as]);
-    }
-}
-
-/// The first half of [`resolve_world`]: loads the materials, and answers
-/// the images they name that `textures` has not loaded, or not with the
-/// smaller levels they read, for
-/// [`load_all_for`](fanalor_assets::Textures::load_all_for) to load across
-/// a pool. Empty, and nothing allocated for it, on all but the first frame
-/// that draws them.
-pub fn resolve_materials(
-    world: &fanalor_ecs::World,
-    materials: &mut fanalor_assets::Materials,
-    textures: &mut fanalor_assets::Textures,
-) -> Vec<(AssetPath, TextureUse)> {
-    let mut wanted = Vec::new();
-    let mut seen = HashSet::new();
-    for (_, instance) in world.query::<MeshInstance3D>() {
-        let Some(path) = &instance.material else {
-            continue;
-        };
-        let handle = materials.load(path);
-        // Many meshes share one.
-        if !seen.insert(handle) {
-            continue;
-        }
-        let Some(surface) = materials.get(handle).and_then(|m| m.surface()) else {
-            continue;
-        };
-        for (image, read_as) in surface.image_uses() {
-            if !textures.is_ready_for(image, read_as) {
-                wanted.push((image.clone(), read_as));
-            }
-        }
-    }
-    wanted
 }
 
 #[cfg(test)]

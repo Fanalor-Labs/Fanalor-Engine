@@ -13,9 +13,10 @@ use common::*;
 use fanalor_render::glam::{Quat, UVec2, Vec2, Vec3};
 use fanalor_render::material::Uniform;
 use fanalor_render::render3d::{
-    CustomImage, IdScene3D, Mesh3D, MeshDraw3D, PickWindow, StandardSurface, SurfaceLighting,
-    SurfaceMaterial3D, SurfaceTextures, TextureSpace, Winding, PICK_NONE,
+    CustomImage, CustomSlot, IdScene3D, Mesh3D, MeshDraw3D, PickWindow, StandardSurface,
+    SurfaceLighting, SurfaceMaterial3D, SurfaceTextures, TextureSpace, Winding, PICK_NONE,
 };
+use fanalor_render::texture::TextureUse;
 
 /// The standard surface, then the hook.
 const STANDARD: &str =
@@ -213,31 +214,36 @@ fn the_id_pass_picks_a_moved_mesh_where_it_was_moved_to() {
 }
 
 #[test]
-fn the_hook_reads_the_eighth_texture_in_every_pass() {
+fn the_hook_reads_a_layer_of_the_fourth_texture_in_every_pass() {
     let Some(mut gpu) = gpu() else {
         eprintln!("skipped: no adapter");
         return;
     };
-    let full = common::surface::strip(&gpu, &[[255, 255, 255, 255]]);
+    let pixels = [[0, 0, 0, 255], [255; 4]].map(|texel| texel.to_vec());
+    let full = layered(&gpu, TextureUse::Data, (1, 1), &pixels);
     let push = |metres: &str| {
-        shading(
+        shading_of(
             &moved(&format!(
-                "vec3<f32>(textureSampleLevel(push, surface_sampler, in.uv, 0.0).r * {metres}, 0.0, 0.0)"
+                "vec3<f32>(textureSampleLevel(push, surface_sampler, in.uv, 1, 0.0).r * {metres}, 0.0, 0.0)"
             )),
             &[],
-            &["b1", "b2", "b3", "b4", "b5", "b6", "b7", "push"],
+            &[
+                CustomSlot::picture("b1"),
+                CustomSlot::picture("b2"),
+                CustomSlot::picture("b3"),
+                CustomSlot::layers("push", 2),
+            ],
             SurfaceLighting::Unlit,
         )
     };
-    let image = CustomImage {
-        texture: &full,
-        space: TextureSpace::Data,
+    let textures = SurfaceTextures {
+        custom: [None, None, None, Some(CustomImage::Layers(&full))],
+        ..SurfaceTextures::NONE
     };
     let mut material = |metres| {
-        gpu.renderer.custom_surface_material_with_more(
+        gpu.renderer.custom_surface_material(
             &StandardSurface::UNLIT,
-            &SurfaceTextures::NONE,
-            &[None, None, None, Some(image)],
+            &textures,
             Some(&push(metres)),
         )
     };

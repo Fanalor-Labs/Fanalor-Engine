@@ -230,7 +230,9 @@ made. A 3D game can add 2D scenes — a menu, a level of its own — and a 2D
 game 3D ones. A 3D game has the 2D game's `sprites/checker.png` too, so
 the 2D game's first scene works in it as it is; a 2D game taking the 3D
 scene adds the four `look_*` actions to its input map for the camera to
-turn. The editor opens a scene with 3D in it in the 3D view, any
+turn. It has a ground of grass, earth, rock and sand too,
+`materials/ground.material.ron`, for a plane of your level (chapter 13, *A
+ground of layers*). The editor opens a scene with 3D in it in the 3D view, any
 other in `editor.ron`'s view (2D without one), and every scene after in
 the view it was last shown in. Chapter 13 has the rest of 3D, chapter 4
 its physics.

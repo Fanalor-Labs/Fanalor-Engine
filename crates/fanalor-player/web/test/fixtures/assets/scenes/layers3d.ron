@@ -1,0 +1,84 @@
+// Textures with layers, drawn: a web-test fixture, not a sample. A camera
+// straight above seven strips, one a material whose texture has 1, 2, 5, 6, 7,
+// 8 and 12 layers — one and the multiples of six are what GL takes for a plain
+// texture or a cube — each strip a band a layer, and under them the engine's
+// ground of eight layers, each where its weight is 1. What
+// crates/fanalor-player/web/test/layers3d.mjs and
+// crates/fanalor-core/tests/layers3d.rs draw.
+(
+    version: 4,
+    entities: [
+        (
+            id: "019fe300-0189-7000-8000-000000000001",
+            components: {
+                "Camera3D": (projection:Orthographic(size:2.7),priority:0,active:true),
+                "Name": "Camera",
+                "Transform3D": (translation:(0.0,5.0,0.0),rotation:(-0.70710677,0.0,0.0,0.70710677),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0189-7000-8000-000000000002",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/layers_1.material.ron"))),
+                "Name": "Layers 1",
+                "Transform3D": (translation:(0.0,0.0,-2.35),rotation:(0.0,0.0,0.0,1.0),scale:(9.0,1.0,0.5)),
+            },
+        ),
+        (
+            id: "019fe300-0189-7000-8000-000000000003",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/layers_2.material.ron"))),
+                "Name": "Layers 2",
+                "Transform3D": (translation:(0.0,0.0,-1.8),rotation:(0.0,0.0,0.0,1.0),scale:(9.0,1.0,0.5)),
+            },
+        ),
+        (
+            id: "019fe300-0189-7000-8000-000000000004",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/layers_5.material.ron"))),
+                "Name": "Layers 5",
+                "Transform3D": (translation:(0.0,0.0,-1.25),rotation:(0.0,0.0,0.0,1.0),scale:(9.0,1.0,0.5)),
+            },
+        ),
+        (
+            id: "019fe300-0189-7000-8000-000000000005",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/layers_6.material.ron"))),
+                "Name": "Layers 6",
+                "Transform3D": (translation:(0.0,0.0,-0.7),rotation:(0.0,0.0,0.0,1.0),scale:(9.0,1.0,0.5)),
+            },
+        ),
+        (
+            id: "019fe300-0189-7000-8000-000000000006",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/layers_7.material.ron"))),
+                "Name": "Layers 7",
+                "Transform3D": (translation:(0.0,0.0,-0.15),rotation:(0.0,0.0,0.0,1.0),scale:(9.0,1.0,0.5)),
+            },
+        ),
+        (
+            id: "019fe300-0189-7000-8000-000000000007",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/layers_8.material.ron"))),
+                "Name": "Layers 8",
+                "Transform3D": (translation:(0.0,0.0,0.4),rotation:(0.0,0.0,0.0,1.0),scale:(9.0,1.0,0.5)),
+            },
+        ),
+        (
+            id: "019fe300-0189-7000-8000-000000000008",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/layers_12.material.ron"))),
+                "Name": "Layers 12",
+                "Transform3D": (translation:(0.0,0.0,0.95),rotation:(0.0,0.0,0.0,1.0),scale:(9.0,1.0,0.5)),
+            },
+        ),
+        (
+            id: "019fe300-0189-7000-8000-000000000009",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",material:Some(Path("materials/ground.material.ron"))),
+                "Name": "Ground",
+                "Transform3D": (translation:(0.0,0.0,2.0),rotation:(0.0,0.0,0.0,1.0),scale:(9.0,1.0,1.0)),
+            },
+        ),
+    ],
+)

@@ -99,8 +99,18 @@ const COPIED_2D: [&str; 2] = ["default.input.ron", "sprites/checker.png"];
 
 /// The engine's assets a 3D game adds: the 2D game's texture, unused by the
 /// 3D scene, so a 2D scene made from the 2D game's — its first scene as it
-/// is, a menu — finds its sprite in a 3D game too. 710 bytes.
-const COPIED_3D: [&str; 1] = ["sprites/checker.png"];
+/// is, a menu — finds its sprite in a 3D game too, 710 bytes; and a ground of
+/// layers to lay under a level (stage 189), which the scene does not name.
+const COPIED_3D: [&str; 8] = [
+    "sprites/checker.png",
+    "materials/ground.material.ron",
+    "materials/ground.wgsl",
+    "textures/ground/earth.png",
+    "textures/ground/grass.png",
+    "textures/ground/rock.png",
+    "textures/ground/sand.png",
+    "textures/ground/weights.png",
+];
 
 impl Dimension {
     /// The text files a game of this dimension is made of.

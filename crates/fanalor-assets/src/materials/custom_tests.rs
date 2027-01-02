@@ -7,7 +7,9 @@ use fanalor_render::render3d::{SurfaceLighting, TextureSpace};
 use fanalor_testkit::scratch_root;
 
 use super::*;
-use crate::material::CustomTextureFile;
+use fanalor_render::texture::TextureUse;
+
+use crate::material::{CustomImages, CustomTextureFile};
 
 fn write(root: &std::path::Path, name: &str, text: &str) {
     let path = root.join(name);
@@ -149,17 +151,14 @@ fn a_missing_shader_file_reloads_once_written() {
     assert_eq!(materials.get(handle).and_then(|m| m.error.clone()), None);
 }
 
-/// A surface material naming `count` textures of its own, written and loaded.
-fn with_textures(count: usize) -> (Materials, crate::Handle<crate::Material>) {
+/// A surface material whose `textures` are as written, loaded.
+fn with_textures(textures: &str) -> (Materials, crate::Handle<crate::Material>) {
     let root = scratch_root();
     write(
         &root,
         "materials/ground.wgsl",
         "fn surface(in: SurfaceInput) -> Surface { return standard_surface(in); }\n",
     );
-    let textures: String = (0..count)
-        .map(|i| format!("\"t{i}\": Data(\"t/{i}.png\"),"))
-        .collect();
     write(
         &root,
         "materials/ground.material.ron",
@@ -173,8 +172,10 @@ fn with_textures(count: usize) -> (Materials, crate::Handle<crate::Material>) {
 }
 
 #[test]
-fn eight_textures_of_its_own_load_in_the_order_of_their_names() {
-    let (materials, handle) = with_textures(8);
+fn four_textures_of_its_own_load_in_the_order_of_their_names() {
+    let (materials, handle) = with_textures(
+        r#""t1": Data("t/1.png"), "t0": Layers(Color, ["t/a.png", "", "t/b.png"]), "t3": Color("t/3.png"), "t2": Layers(Data, [])"#,
+    );
     let material = materials.get(handle).expect("a handle");
     assert_eq!(material.error, None);
     let surface = material.surface().expect("a surface");
@@ -185,23 +186,63 @@ fn eight_textures_of_its_own_load_in_the_order_of_their_names() {
         .iter()
         .map(|t| t.name.as_str())
         .collect();
-    assert_eq!(names, ["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"]);
-    // Every one is an image the scene's prefetch, the watch and the frame
-    // are told of.
-    assert_eq!(surface.textures.iter().count(), 8);
+    assert_eq!(names, ["t0", "t1", "t2", "t3"]);
+    let named: Vec<&str> = surface.textures.iter().map(AssetPath::as_str).collect();
+    assert_eq!(named, ["t/a.png", "t/b.png", "t/1.png", "t/3.png"]);
+    // What the frame is told to load: two pictures, and one texture of three.
+    let pictures: Vec<_> = surface.image_uses().collect();
+    assert_eq!(
+        pictures,
+        [
+            (&path("t/1.png"), TextureUse::Data),
+            (&path("t/3.png"), TextureUse::Color)
+        ]
+    );
+    let layers: Vec<_> = surface.layer_uses().collect();
+    let three = [Some(path("t/a.png")), None, Some(path("t/b.png"))];
+    assert_eq!(layers, [(&three[..], TextureUse::Color)]);
+    assert!(materials.names_layers(&three) && !materials.names_layers(&three[..2]));
 }
 
+/// A material of 0.6 with a ground's textures in slots of their own: refused
+/// with what to write instead, from its own file, rather than cut to four.
 #[test]
-fn a_ninth_texture_is_refused_and_the_standard_block_drawn() {
-    let (materials, handle) = with_textures(9);
+fn a_fifth_texture_is_refused_with_how_to_write_it_and_the_standard_block_drawn() {
+    let (materials, handle) = with_textures(
+        r#""dirt": Color("t/dirt.png"), "grass": Color("t/grass.png"), "rock": Color("t/rock.png"), "sand": Color("t/sand.png"), "weights": Data("t/w.png")"#,
+    );
     let material = materials.get(handle).expect("a handle");
     let error = material.error.as_deref().unwrap_or_default();
-    assert!(
-        error.contains("9 textures") && error.contains("at most 8") && error.contains("16"),
-        "{error}"
-    );
+    for says in [
+        "5 textures",
+        "at most 4",
+        r#"To have 2, instead of dirt, grass, rock, sand write one of them, "dirt": Layers(Color, ["t/dirt.png", "t/grass.png", "t/rock.png", "t/sand.png"])"#,
+        r#"textureSample(dirt, surface_sampler, uv, 1) for "grass""#,
+        "docs/guide/13-3d.md",
+    ] {
+        assert!(error.contains(says), "{says}: {error}");
+    }
     let surface = material.surface().expect("the standard block");
     assert!(surface.custom.is_none() && surface.textures.custom.is_empty());
+}
+
+/// Four colours and four of data: the layers of one would leave five.
+#[test]
+fn both_kinds_are_put_in_layers_where_one_is_not_enough() {
+    let (materials, handle) = with_textures(
+        r#""a": Color("a.png"), "b": Color("b.png"), "c": Color("c.png"), "d": Color("d.png"),
+           "e": Data("e.png"), "f": Data("f.png"), "g": Data("g.png"), "h": Data("h.png")"#,
+    );
+    let material = materials.get(handle).expect("a handle");
+    let error = material.error.as_deref().unwrap_or_default();
+    for says in [
+        "8 textures",
+        "To have 2, ",
+        r#""a": Layers(Color, ["a.png", "b.png", "c.png", "d.png"]), and instead of e, f, g, h"#,
+        r#""e": Layers(Data, ["e.png", "f.png", "g.png", "h.png"])"#,
+    ] {
+        assert!(error.contains(says), "{says}: {error}");
+    }
 }
 
 #[test]
@@ -285,6 +326,9 @@ fn a_texture_named_with_no_image_yet_is_a_white_slot_not_an_error() {
     let surface = material.surface().expect("a surface");
     assert!(surface.custom.is_some(), "its own shading");
     assert_eq!(surface.textures.custom.len(), 1, "the slot kept, in order");
-    assert_eq!(surface.textures.custom[0].path, None);
+    assert_eq!(
+        surface.textures.custom[0].images,
+        CustomImages::Picture(None)
+    );
     assert_eq!(surface.textures.iter().count(), 0, "nothing to load");
 }

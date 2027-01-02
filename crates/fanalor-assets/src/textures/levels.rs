@@ -23,11 +23,11 @@ use crate::error::AssetError;
 use crate::handle::Handle;
 use crate::path::AssetPath;
 use asks::Ask;
-pub(super) use asks::LateLevels;
+pub(super) use asks::{LateLevels, STILL_FOR};
 
 /// How many pictures are read at once: each is held whole until it is
 /// uploaded.
-const AT_ONCE: usize = 4;
+pub(super) const AT_ONCE: usize = 4;
 
 /// How many sets of levels a picture keeps before those no surface has
 /// asked for lately are let go, and as many cutoffs of one picture as are
@@ -133,7 +133,7 @@ impl Textures {
     }
 
     /// The caps `handle`'s model was read under, for an image inside one.
-    fn limits_of(&self, handle: Handle<Texture>) -> Limits {
+    pub(super) fn limits_of(&self, handle: Handle<Texture>) -> Limits {
         let provided = self.provided.get(&handle).copied();
         provided.unwrap_or(Limits::DEFAULT)
     }
@@ -148,6 +148,9 @@ impl Textures {
     /// A mask's cutoff another set can stand in for is made its own only
     /// once it has been asked for through half a second of calls: one in
     /// motion — a dissolve — reads nothing and draws through the nearest.
+    ///
+    /// The textures with layers asked for are made here too, a layer at most
+    /// a call ([`load_layers`](Self::load_layers)).
     pub fn update_levels(&mut self, device: &Device, queue: &Queue, jobs: &JobPool) {
         self.levels.clock += 1;
         self.levels.hold();
@@ -157,6 +160,7 @@ impl Textures {
         if let Some((ask, picture)) = self.levels.take_done() {
             self.admit_levels(device, queue, ask, picture);
         }
+        self.update_layers(device, queue, jobs);
     }
 
     /// Makes the levels of `wanted` that are missing now, waiting for them
@@ -190,10 +194,10 @@ impl Textures {
         }
     }
 
-    /// Whether levels asked for are not in yet: under way, in line, or a
-    /// cutoff's that has not held still.
+    /// Whether levels asked for are not in yet, or a texture with layers is
+    /// not: under way, in line, or a cutoff's that has not held still.
     pub fn awaits_levels(&self) -> bool {
-        !self.levels.asks.is_empty()
+        !self.levels.asks.is_empty() || self.awaits_layers()
     }
 
     fn admit_levels(

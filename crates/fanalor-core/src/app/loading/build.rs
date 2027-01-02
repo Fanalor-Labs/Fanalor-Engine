@@ -8,7 +8,8 @@
 //!    worked out and the textures it names listed — everything that needs
 //!    no world. A file that fails here has touched nothing.
 //! 2. **Decoding**, on the pool: each texture not in the store yet,
-//!    inflated (see `decodes.rs`); uploaded on the frame, one a unit.
+//!    inflated (see `decodes.rs`); uploaded on the frame, one a unit. Then
+//!    each texture with layers, one layer a unit.
 //! 3. **Spawning**, on the frame: one entity a unit, complete when it lands
 //!    — components read, parent linked, assets resolved.
 //! 4. **Syncing**, on the frame: each prefab instance the file placed
@@ -22,11 +23,10 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use fanalor_assets::AssetPath;
+use fanalor_assets::{AssetPath, TextureLayers};
 use fanalor_ecs::Entity;
 use fanalor_jobs::{JobPool, Task};
-use fanalor_render::texture::TextureUse;
-use fanalor_scene::format::{image_uses, EntityRecord};
+use fanalor_scene::format::{image_uses, EntityRecord, NamedImages};
 use fanalor_scene::prefab::StagedScene;
 use fanalor_scene::{ComponentRegistry, Replicated, SceneError, SceneId};
 
@@ -53,7 +53,7 @@ pub(super) enum Step {
 struct Parsed {
     staged: StagedScene,
     /// Each image it names, and what its 3D surfaces read it as.
-    textures: Vec<(AssetPath, Vec<TextureUse>)>,
+    images: NamedImages,
     /// The replicated records set aside ([`Replicas::SetAside`]).
     set_aside: Vec<EntityRecord>,
 }
@@ -79,6 +79,8 @@ enum Phase {
         staged: StagedScene,
         textures: Vec<AssetPath>,
         done: usize,
+        /// The textures with layers still being made, the next one last.
+        layers: Vec<TextureLayers>,
     },
     Spawning(StagedScene),
     Syncing {
@@ -140,10 +142,10 @@ impl SceneBuild {
             // A surface material's images too, read from its file here on
             // the worker: decoding them, and making the smaller levels it
             // reads of them, is as costly as a sprite's.
-            let textures = image_uses(staged.records(), &root);
+            let images = image_uses(staged.records(), &root);
             Ok(Parsed {
                 staged,
-                textures,
+                images,
                 set_aside,
             })
         });
@@ -184,7 +186,12 @@ impl SceneBuild {
         }
         match &self.phase {
             Phase::Reading(_) | Phase::Failed => 0.0,
-            Phase::Decoding { textures, done, .. } => 0.25 + 0.25 * part(*done, textures.len()),
+            Phase::Decoding {
+                textures,
+                done,
+                layers,
+                ..
+            } => 0.25 + 0.25 * part(*done, textures.len() + layers.len()),
             Phase::Spawning(staged) => 0.5 + 0.4 * part(staged.spawned(), staged.len()),
             Phase::Syncing {
                 instances, done, ..

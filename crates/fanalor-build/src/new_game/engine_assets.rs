@@ -4,7 +4,7 @@
 //! with no engine checkout to copy from.
 
 /// Each asset by its path under the asset root.
-const ASSETS: [(&str, &[u8]); 8] = [
+const ASSETS: [(&str, &[u8]); 15] = [
     (
         "default.layers.ron",
         include_bytes!("../../../../assets/default.layers.ron"),
@@ -36,6 +36,34 @@ const ASSETS: [(&str, &[u8]); 8] = [
     (
         "sprites/checker.png",
         include_bytes!("../../../../assets/sprites/checker.png"),
+    ),
+    (
+        "materials/ground.material.ron",
+        include_bytes!("../../../../assets/materials/ground.material.ron"),
+    ),
+    (
+        "materials/ground.wgsl",
+        include_bytes!("../../../../assets/materials/ground.wgsl"),
+    ),
+    (
+        "textures/ground/earth.png",
+        include_bytes!("../../../../assets/textures/ground/earth.png"),
+    ),
+    (
+        "textures/ground/grass.png",
+        include_bytes!("../../../../assets/textures/ground/grass.png"),
+    ),
+    (
+        "textures/ground/rock.png",
+        include_bytes!("../../../../assets/textures/ground/rock.png"),
+    ),
+    (
+        "textures/ground/sand.png",
+        include_bytes!("../../../../assets/textures/ground/sand.png"),
+    ),
+    (
+        "textures/ground/weights.png",
+        include_bytes!("../../../../assets/textures/ground/weights.png"),
     ),
 ];
 

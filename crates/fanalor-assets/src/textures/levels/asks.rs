@@ -20,7 +20,7 @@ use crate::path::AssetPath;
 /// have stopped: half a second of frames. A set is a whole picture read,
 /// averaged and uploaded; the nearest cutoff's is off by a few leaves far
 /// away.
-const STILL_FOR: u32 = 30;
+pub(in crate::textures) const STILL_FOR: u32 = 30;
 
 /// What is asked for, and what is known of what was.
 #[derive(Debug, Default)]

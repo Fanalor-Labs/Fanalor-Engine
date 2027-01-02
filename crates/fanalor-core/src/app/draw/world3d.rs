@@ -166,7 +166,7 @@ impl World3D {
         }
         let wanted = fanalor_scene::mesh_instance3d::resolve_materials(world, materials, textures);
         if !wanted.is_empty() {
-            textures.load_all_for(device, queue, wanted, loading.jobs());
+            wanted.load(textures, device, queue, loading.jobs());
         }
     }
 

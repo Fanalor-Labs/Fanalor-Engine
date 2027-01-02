@@ -54,11 +54,15 @@ impl App {
     }
 
     /// Brings in what the worlds resolved this frame asked for of pictures
-    /// loaded without their smaller levels, a picture at most
+    /// loaded without their smaller levels, and of textures with layers, a
+    /// picture of each at most
     /// ([`Textures::update_levels`](fanalor_assets::Textures::update_levels)).
-    /// Once a frame, after every resolve.
+    /// Once a frame, after every resolve, which is when a texture with layers
+    /// nothing asked for is let go.
     pub(in crate::app) fn update_texture_levels(&mut self) {
         if let (Some(textures), Some(renderer)) = (self.textures.as_mut(), self.renderer.as_ref()) {
+            let materials = self.materials.as_ref();
+            textures.sweep_layers(|images| materials.is_some_and(|m| m.names_layers(images)));
             // Without one asked for, no thread is started to make it.
             if textures.awaits_levels() {
                 let context = renderer.context();
@@ -132,10 +136,10 @@ pub(in crate::app) fn finish_texture_levels(
         .chain(emitters.filter_map(|(_, emitter)| emitter.whole_image()));
     for (path, read_as) in whole {
         if !textures.is_ready_for(path, read_as) {
-            wanted.push((path.clone(), read_as));
+            wanted.pictures.push((path.clone(), read_as));
         }
     }
     if !wanted.is_empty() {
-        textures.finish_levels(gpu.device(), gpu.queue(), &wanted, loading.jobs());
+        wanted.finish(textures, gpu.device(), gpu.queue(), loading.jobs());
     }
 }

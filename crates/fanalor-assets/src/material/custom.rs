@@ -1,5 +1,6 @@
-//! A surface material's own shading: its WGSL `surface()`, its uniforms
-//! and its named textures, as the file writes them and as they resolve.
+//! A surface material's own shading: its WGSL `surface()` composed with its
+//! uniforms and its named textures ([`custom_textures`](super::custom_textures)),
+//! and checked.
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -7,11 +8,10 @@ use std::sync::Arc;
 use fanalor_render::material::{Layout, Uniform, BLOCK_SIZE};
 use fanalor_render::render3d::{
     compose_surface, defines_vertex_offset, CustomShading, SurfaceLighting, SurfaceShader,
-    TextureSpace,
+    CUSTOM_TEXTURES,
 };
-use serde::{Deserialize, Serialize};
 
-use crate::path::AssetPath;
+use super::custom_textures::{in_layers, CustomTextureFile};
 
 /// The uniform naming how far, in metres, a surface material's
 /// `vertex_offset()` may move a vertex in the world: `"vertex_offset_max":
@@ -22,62 +22,6 @@ use crate::path::AssetPath;
 /// may bound its offset by it. A `Float` of 0 or more; left out, 0. A
 /// shader without the hook reads none: there it is any uniform (#259).
 pub const VERTEX_OFFSET_MAX: &str = "vertex_offset_max";
-
-/// One of a custom surface's textures in the file, by how its bytes are
-/// read: `"noise": Data("textures/noise.png")`, `"decal":
-/// Color("textures/decal.png")`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub enum CustomTextureFile {
-    /// A picture, decoded from sRGB.
-    Color(String),
-    /// Numbers, read as stored.
-    Data(String),
-}
-
-impl CustomTextureFile {
-    /// The path as written.
-    pub fn path(&self) -> &str {
-        match self {
-            Self::Color(path) | Self::Data(path) => path,
-        }
-    }
-
-    /// The path, to edit.
-    pub fn path_mut(&mut self) -> &mut String {
-        match self {
-            Self::Color(path) | Self::Data(path) => path,
-        }
-    }
-
-    /// How it is read.
-    pub fn space(&self) -> TextureSpace {
-        match self {
-            Self::Color(_) => TextureSpace::Color,
-            Self::Data(_) => TextureSpace::Data,
-        }
-    }
-
-    /// The same path read as `space`.
-    pub fn with_space(&self, space: TextureSpace) -> Self {
-        let path = self.path().to_owned();
-        match space {
-            TextureSpace::Color => Self::Color(path),
-            TextureSpace::Data => Self::Data(path),
-        }
-    }
-}
-
-/// A custom texture resolved: its WGSL name, its image and how it is read.
-#[derive(Debug, Clone, PartialEq)]
-pub struct CustomTexturePath {
-    /// What the shader calls it.
-    pub name: String,
-    /// The image, from the asset root; `None` for a slot named with no
-    /// image yet (white, as a standard slot left empty).
-    pub path: Option<AssetPath>,
-    /// Colour or data.
-    pub space: TextureSpace,
-}
 
 /// A surface material's own shading, composed and checked: what the frame
 /// turns into a [`CustomShading`].
@@ -122,33 +66,6 @@ impl CustomSurfaceSource {
     }
 }
 
-/// The textures `textures` names, checked as asset paths, in name order —
-/// the order the shader binds them. One with no path yet is a slot with no
-/// image: it reads white, and the shading still compiles.
-pub fn custom_texture_paths(
-    textures: &BTreeMap<String, CustomTextureFile>,
-) -> Result<Vec<CustomTexturePath>, String> {
-    textures
-        .iter()
-        .map(|(name, file)| {
-            let raw = file.path().trim();
-            let path = if raw.is_empty() {
-                None
-            } else {
-                Some(
-                    AssetPath::new(raw)
-                        .map_err(|e| format!("texture {name:?} {:?}: {e}", file.path()))?,
-                )
-            };
-            Ok(CustomTexturePath {
-                name: name.clone(),
-                path,
-                space: file.space(),
-            })
-        })
-        .collect()
-}
-
 /// `fragment` — a surface material's WGSL — composed with `uniforms`, the
 /// textures named in `textures` and `lighting`, and checked: the shading,
 /// or what is wrong and where. Composing is cheap, checking is not;
@@ -172,7 +89,8 @@ pub fn build_custom(
 
 /// The composed source and the uniforms' layout, not yet checked: `Err`
 /// too for a [`VERTEX_OFFSET_MAX`] that is no `Float` of 0 or more when
-/// `fragment` has a `vertex_offset()` — without one it is any uniform.
+/// `fragment` has a `vertex_offset()` — without one it is any uniform — and
+/// for more textures than a surface has, with how to write them in fewer.
 pub fn compose_custom(
     fragment: &str,
     uniforms: &BTreeMap<String, Uniform>,
@@ -193,8 +111,17 @@ pub fn compose_custom(
         }
     }
     let layout = Layout::new(uniforms)?;
-    let names: Vec<&str> = textures.keys().map(String::as_str).collect();
-    let source = compose_surface(fragment, &layout, &names, lighting)?;
+    let slots: Vec<_> = textures
+        .iter()
+        .map(|(name, file)| file.slot(name))
+        .collect();
+    let source = compose_surface(fragment, &layout, &slots, lighting).map_err(|e| {
+        if textures.len() > CUSTOM_TEXTURES {
+            format!("{e}. {}", in_layers(textures))
+        } else {
+            e
+        }
+    })?;
     Ok((source, layout))
 }
 

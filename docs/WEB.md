@@ -231,10 +231,9 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   offered; a browser without it draws as with 1.
 - **Custom surface materials compile for both** (stage 138): the
   composed module goes through naga to WGSL for WebGPU and to GLSL for
-  WebGL2; group 1 binds 9 sampled textures (5 standard, 4 custom), or 13
-  for a material naming more than four of its own (eight at most, d169:
-  with group 0's three, all 16 a fragment stage has on either backend), and
-  three uniform blocks a fragment stage. WebGL2 refuses a uniform binding
+  WebGL2; group 1 binds 9 sampled textures (5 standard, 4 custom, each of
+  which may hold layers), with group 0's three 12 of the 16 a fragment stage
+  has on either backend, and three uniform blocks a fragment stage. WebGL2 refuses a uniform binding
   whose type is not a multiple of 16 bytes
   (`DownlevelFlags::BUFFER_BINDINGS_NOT_16_BYTE_ALIGNED`, checked when the
   pipeline is made), so a custom surface's `struct Material` is aligned
@@ -252,10 +251,15 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   through `onuncapturederror` on WebGPU.
   Sprite materials take the same scope: refused, their sprites draw
   plainly. `refusals.mjs` pins both on a web-test fixture
-  (`web/test/fixtures/`, not a sample), beside a sphere reading eight
-  textures of its own on both: a branchy sphere and bar drawn as
+  (`web/test/fixtures/`, not a sample), beside a sphere reading four
+  textures of its own on both, two of them with layers: a branchy sphere and bar drawn as
   their fallbacks on WebGPU, as written on WebGL2, the plain ones beside
   them drawn on both.
+- **Textures with layers** (stage 189) are `TEXTURE_2D_ARRAY` on WebGL2. wgpu's
+  GL takes one layer for a plain texture and a square one of a multiple of six
+  for cubes, which read black, so the engine gives those counts a layer more.
+  `layers3d.mjs` reads back every layer of textures of 1, 2, 5, 6, 7, 8 and 12,
+  and the engine's ground of eight, on both.
 - `custom3d.mjs` requires the native frame's colours for a data texture
   read unlit and a dissolve's rim on both.
 - `lights3d.mjs` requires, on both, three point lights' glows and the
@@ -295,9 +299,9 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   — no compute, and GL samples nothing it draws into — `Rgba16Float`
   where the device can draw it (WebGL2 with `EXT_color_buffer_float`),
   else 8 bits clipped at 1, said once; group 0 holds 12 of WebGL2's 16
-  textures with a custom surface's (16 with one of eight, d169); the light block with the SH and the lamps' tiles is 8 480
-  bytes. A panorama past the device's `max_texture_dimension_2d` is
-  halved to fit as it loads.
+  textures with a custom surface's; the light block with the SH and the
+  lamps' tiles is 8 480 bytes. A panorama past the device's
+  `max_texture_dimension_2d` is halved to fit as it loads.
 - **Automatic exposure** (stage 142) meters and adapts by fragment passes
   — a 256² `Rgba16Float` meter reduced by fours to 1 × 1, then two 1 × 1
   targets the adaptation walks between — and the tone curve reads the
@@ -367,6 +371,7 @@ node crates/fanalor-player/web/test/shapes3d.mjs      # a 3D scene, and WebGL2's
 node crates/fanalor-player/web/test/mixed3d.mjs       # 3D through AgX, a 2D overlay and the HUD over it
 node crates/fanalor-player/web/test/materials3d.mjs   # surface materials lit as natively, on both
 node crates/fanalor-player/web/test/custom3d.mjs      # custom surface materials, on both
+node crates/fanalor-player/web/test/layers3d.mjs      # textures with layers and the ground, on both
 node crates/fanalor-player/web/test/lights3d.mjs      # point lights, the sky and fog, on both
 node crates/fanalor-player/web/test/shadows3d.mjs     # cascaded sun shadows and cut-outs, on both
 node crates/fanalor-player/web/test/lamps3d.mjs       # a torch's and a lamp's shadows, on both

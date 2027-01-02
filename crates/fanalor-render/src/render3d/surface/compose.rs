@@ -14,28 +14,24 @@ use std::sync::LazyLock;
 
 use serde::{Deserialize, Serialize};
 
-use super::layouts::{
-    CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, FRAME_TEXTURES, SURFACE_TEXTURES,
-};
+use super::custom::CustomSlot;
+use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING};
 use super::vertex_offset;
 use super::words::tokens;
 use crate::material::Layout;
+use crate::texture::MAX_TEXTURE_LAYERS;
 
 /// The function a surface material's WGSL defines.
 pub const SURFACE_ENTRY: &str = "surface";
 
-/// How many of a custom surface's textures
-/// [`SurfaceTextures::custom`](super::SurfaceTextures::custom) holds, and
-/// how many slots a material has that names no more. The most one may name
-/// is [`MAX_CUSTOM_TEXTURES`].
+/// How many textures of its own a custom surface may sample, beside the
+/// standard five, each of them a picture or up to
+/// [`MAX_TEXTURE_LAYERS`] in layers. WebGL2 guarantees a shader stage 16, as
+/// WebGPU's default limits do: with the shadow array, the specular cube and
+/// the BRDF table this leaves four, for what a lit surface reads that is not
+/// its material's
+/// (docs/decisions/189-a-materials-texture-may-hold-layers.md).
 pub const CUSTOM_TEXTURES: usize = 4;
-
-/// How many named textures a custom surface may sample, beside the
-/// standard five: WebGL2 guarantees a shader stage 16, as WebGPU's default
-/// limits do, and with the shadow array, the specular cube and the BRDF
-/// table every one of them is taken
-/// (docs/decisions/d169-a-surface-material-has-eight-textures-of-its-own.md).
-pub const MAX_CUSTOM_TEXTURES: usize = 8;
 
 /// Whether the engine lights what a material's `surface()` returns.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
@@ -166,9 +162,14 @@ pub(super) fn reads_the_frame(source: &str) -> bool {
 }
 
 /// The whole WGSL for a surface material whose own source is `source`,
-/// whose uniforms are laid out as `layout`, sampling the named `textures`
-/// (each a WGSL name the source reads, at most [`MAX_CUSTOM_TEXTURES`]), lit as
+/// whose uniforms are laid out as `layout`, sampling `textures` (each a
+/// WGSL name the source reads, at most [`CUSTOM_TEXTURES`]), lit as
 /// `lighting` says.
+///
+/// A texture with layers is a `texture_2d_array`, read as
+/// `textureSample(<name>, surface_sampler, uv, layer)`, and `<name>_layers`
+/// is a constant of the shader's, how many it holds. `textureNumLayers`
+/// would count the GPU's, which may be one more, and is refused.
 ///
 /// The source sees everything in the prelude — `frame`, `standard`,
 /// `surface_sampler`, `SurfaceInput`, `Surface`, `standard_surface(in)`,
@@ -183,38 +184,15 @@ pub(super) fn reads_the_frame(source: &str) -> bool {
 /// (`textureSampleLevel`, not `textureSample`, in a vertex stage). Its
 /// text comes first, so naga reports an error in it at the material
 /// file's own line numbers. `Err` when there
-/// are too many textures or a name is no WGSL identifier; whether the result compiles is
+/// are too many textures or layers, or a name is no WGSL identifier; whether the result compiles is
 /// [`SurfaceShader::new`](super::SurfaceShader::new)'s to say.
 pub fn compose_surface(
     source: &str,
     layout: &Layout,
-    textures: &[&str],
+    textures: &[CustomSlot<'_>],
     lighting: SurfaceLighting,
 ) -> Result<String, String> {
-    if textures.len() > MAX_CUSTOM_TEXTURES {
-        return Err(format!(
-            "{} textures; a surface material samples at most {MAX_CUSTOM_TEXTURES} of its own: \
-             with the standard block's {SURFACE_TEXTURES} and the {FRAME_TEXTURES} of the shadows \
-             and the sky, the 16 a shader may sample in WebGL2 and WebGPU",
-            textures.len()
-        ));
-    }
-    let mut declared = String::new();
-    for (i, name) in textures.iter().enumerate() {
-        if !crate::material::is_identifier(name) {
-            return Err(format!("texture {name:?} is not a name WGSL takes"));
-        }
-        if engine_names().contains(*name) {
-            return Err(format!(
-                "texture {name:?} is a name the engine's prelude declares; call it something \
-                 else"
-            ));
-        }
-        declared.push_str(&format!(
-            "@group(1) @binding({}) var {name}: texture_2d<f32>;\n",
-            CUSTOM_TEXTURE_BINDING + i as u32
-        ));
-    }
+    let declared = declare(textures)?;
     let color = match lighting {
         SurfaceLighting::Lit => "light_surface(s, in)",
         SurfaceLighting::Unlit => "unlit_surface(s)",
@@ -227,6 +205,55 @@ pub fn compose_surface(
         hook = vertex_offset::glue(source),
         block = layout.wgsl_struct_aligned(),
     ))
+}
+
+/// The declarations of `textures`, each at its binding, and of how many
+/// layers those with layers hold.
+fn declare(textures: &[CustomSlot<'_>]) -> Result<String, String> {
+    if textures.len() > CUSTOM_TEXTURES {
+        return Err(format!(
+            "{} textures; a surface material samples at most {CUSTOM_TEXTURES} of its own, each \
+             of which may hold layers: pictures read as one thing go in one, and a browser or a \
+             phone reads no more than 16 in all with the engine's",
+            textures.len()
+        ));
+    }
+    let mut declared = String::new();
+    let mut names = HashSet::new();
+    for (i, CustomSlot { name, layers }) in textures.iter().enumerate() {
+        if !crate::material::is_identifier(name) {
+            return Err(format!("texture {name:?} is not a name WGSL takes"));
+        }
+        let counted = layers.map(|_| format!("{name}_layers"));
+        for name in std::iter::once(*name).chain(counted.as_deref()) {
+            if engine_names().contains(name) {
+                return Err(format!(
+                    "texture {name:?} is a name the engine's prelude declares; call it \
+                     something else"
+                ));
+            }
+            if !names.insert(name.to_owned()) {
+                return Err(format!(
+                    "{name:?} is two things: a texture with layers declares `<name>_layers`, \
+                     how many; call one of them something else"
+                ));
+            }
+        }
+        let binding = CUSTOM_TEXTURE_BINDING + i as u32;
+        declared.push_str(&format!("@group(1) @binding({binding}) var {name}: "));
+        match layers {
+            None => declared.push_str("texture_2d<f32>;\n"),
+            Some(layers @ 0..=MAX_TEXTURE_LAYERS) => declared.push_str(&format!(
+                "texture_2d_array<f32>;\nconst {name}_layers: u32 = {layers}u;\n"
+            )),
+            Some(layers) => {
+                return Err(format!(
+                    "texture {name:?} has {layers} layers: one holds at most {MAX_TEXTURE_LAYERS}"
+                ))
+            }
+        }
+    }
+    Ok(declared)
 }
 
 /// Every module-scope name the composer declares around a material's

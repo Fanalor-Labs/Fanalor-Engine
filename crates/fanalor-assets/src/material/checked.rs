@@ -6,7 +6,8 @@ use std::collections::BTreeMap;
 use fanalor_render::material::{compose, validate, Layout, Uniform};
 use fanalor_render::render3d::SurfaceLighting;
 
-use super::custom::{build_custom, custom_texture_paths, VERTEX_OFFSET_MAX};
+use super::custom::{build_custom, VERTEX_OFFSET_MAX};
+use super::custom_textures::custom_texture_paths;
 use super::{MaterialDomain, MaterialFile, SurfaceSource, MATERIAL_VERSION};
 use crate::path::AssetPath;
 

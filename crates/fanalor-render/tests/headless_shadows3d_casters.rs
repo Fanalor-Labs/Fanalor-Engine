@@ -104,28 +104,52 @@ fn a_masked_surface_casts_only_what_it_keeps() {
         },
     );
     half_plate_casts(&mut gpu, &plane, &white, &mask, "shadow3d_mask");
-    // The same cut read from the eighth of a surface's own textures.
+    // The same cut read from the fourth of a surface's own textures.
     let custom = common::custom::shading(
         "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.alpha = textureSample(cut, surface_sampler, in.uv).a;\n    return s;\n}\n",
         &[],
-        &["b1", "b2", "b3", "b4", "b5", "b6", "b7", "cut"],
+        &["b1", "b2", "b3", "cut"],
         fanalor_render::render3d::SurfaceLighting::Lit,
     );
-    let image = fanalor_render::render3d::CustomImage {
-        texture: &cut,
-        space: fanalor_render::render3d::TextureSpace::Color,
-    };
-    let eighth = gpu.renderer.custom_surface_material_with_more(
+    let image = fanalor_render::render3d::CustomImage::color(&cut);
+    let fourth = gpu.renderer.custom_surface_material(
         &StandardSurface {
             alpha: AlphaMode::Mask(0.5),
             double_sided: true,
             ..StandardSurface::DEFAULT
         },
-        &SurfaceTextures::NONE,
-        &[None, None, None, Some(image)],
+        &SurfaceTextures {
+            custom: [None, None, None, Some(image)],
+            ..SurfaceTextures::NONE
+        },
         Some(&custom),
     );
-    half_plate_casts(&mut gpu, &plane, &white, &eighth, "shadow3d_mask_eighth");
+    half_plate_casts(&mut gpu, &plane, &white, &fourth, "shadow3d_mask_fourth");
+    // And from the second of a texture's layers.
+    let custom = common::custom::shading_of(
+        "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.alpha = textureSample(cuts, surface_sampler, in.uv, 1).a;\n    return s;\n}\n",
+        &[],
+        &[fanalor_render::render3d::CustomSlot::layers("cuts", 2)],
+        fanalor_render::render3d::SurfaceLighting::Lit,
+    );
+    let clear = [0; 4].repeat(4);
+    let half = [[255; 4], [255; 4], [255, 255, 255, 0], [255, 255, 255, 0]].concat();
+    let cuts = common::custom::layered(
+        &gpu,
+        fanalor_render::texture::TextureUse::cut_out(0.5),
+        (4, 1),
+        &[clear, half],
+    );
+    let second = gpu.renderer.custom_surface_material(
+        &StandardSurface {
+            alpha: AlphaMode::Mask(0.5),
+            double_sided: true,
+            ..StandardSurface::DEFAULT
+        },
+        &common::custom::with_layers(&[&cuts]),
+        Some(&custom),
+    );
+    half_plate_casts(&mut gpu, &plane, &white, &second, "shadow3d_mask_layer");
 }
 
 /// A 2 m plate 2 m up through `cut` (its first half of u kept), its u

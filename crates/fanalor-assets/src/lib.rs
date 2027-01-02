@@ -42,9 +42,9 @@ pub use error::AssetError;
 pub use fonts::{Font, Fonts, DEFAULT_FONT};
 pub use handle::Handle;
 pub use material::{
-    build_custom, check_custom, compose_custom, custom_texture_paths, CustomSurfaceSource,
-    CustomTextureFile, CustomTexturePath, Material, MaterialDomain, MaterialFile, StandardFile,
-    SurfaceSource, SurfaceTexturePaths, VERTEX_OFFSET_MAX,
+    build_custom, check_custom, compose_custom, custom_texture_paths, CustomImages,
+    CustomSurfaceSource, CustomTextureFile, CustomTexturePath, Material, MaterialDomain,
+    MaterialFile, StandardFile, SurfaceSource, SurfaceTexturePaths, VERTEX_OFFSET_MAX,
 };
 pub use materials::{read_material_file, Materials};
 pub use meshes::{BuiltinMesh, MeshPath, MeshSnapshot, Meshes, ResolvedMesh};
@@ -60,7 +60,7 @@ pub use root::{default_root, ROOT_ENV};
 pub use silhouette::Silhouettes;
 pub use size::TextureSizes;
 pub use store::Assets;
-pub use textures::{image_size, DecodedTexture, RenderTexture, Textures};
+pub use textures::{image_size, DecodedTexture, RenderTexture, TextureLayers, Textures};
 pub use watch::AssetWatcher;
 
 /// The rasterizer, for a caller that needs a face's own metrics. Only this

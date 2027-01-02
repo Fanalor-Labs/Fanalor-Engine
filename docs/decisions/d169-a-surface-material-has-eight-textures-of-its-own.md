@@ -1,5 +1,9 @@
 # A surface material has eight textures of its own, and one of four binds what it did
 
+**Undone by 189 (0.7)**: a material's own textures are four again, each of
+which may hold layers, and the larger group 1 and the `_with_more` are gone.
+The count of a stage's textures below still holds.
+
 A game's request: a ground that blends several pictures by maps needs more
 textures than the four stage 138 gave a custom surface. The one way around
 it was to read the *standard block's* slots as if they were the material's
@@ -111,7 +115,7 @@ Godot: below.
 
 ## Not yet
 
-- **Texture arrays** (`texture_2d_array`): one of the sixteen for all the
+- ~~**Texture arrays**~~ (built in 189) (`texture_2d_array`): one of the sixteen for all the
   layers of a ground. A slot's view dimension is part of the layout, so
   group 1 would vary by which slots are arrays, not by a count of two; the
   file needs a new kind of texture (`CustomTextureFile` is an exhaustive

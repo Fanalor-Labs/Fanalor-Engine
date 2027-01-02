@@ -11,6 +11,9 @@
 //! model provided has no file of its own: it holds the checker, marked
 //! broken, until the model is imported again and provides it
 //! ([`provide`](Textures::provide) swaps under the same handle).
+//!
+//! A texture with layers has no handle: it is let go, and made again by the
+//! next frame that draws it.
 
 use fanalor_jobs::JobPool;
 use fanalor_render::texture::TextureUse;
@@ -73,6 +76,8 @@ impl Textures {
         jobs: &JobPool,
     ) -> usize {
         self.layout = layout.clone();
+        // Nothing holds one but by its files: made again where it is drawn.
+        self.layers.clear();
         let handles: Vec<Handle<Texture>> = self.bind_groups.keys().copied().collect();
         let mut files: Vec<FileSlot> = Vec::new();
         let mut render_textures = Vec::new();

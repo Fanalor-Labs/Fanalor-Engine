@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use wgpu::naga;
 
+use super::slots::OwnSlots;
 use super::*;
 use crate::material::{Layout, Uniform};
 
@@ -25,8 +26,20 @@ fn checked(
     textures: &[&str],
     lighting: SurfaceLighting,
 ) -> Result<SurfaceShader, String> {
+    layered(source, &pictures(textures), lighting)
+}
+
+fn layered(
+    source: &str,
+    textures: &[CustomSlot<'_>],
+    lighting: SurfaceLighting,
+) -> Result<SurfaceShader, String> {
     let composed = compose_surface(source, &layout(), textures, lighting)?;
     SurfaceShader::new(composed, textures.len())
+}
+
+fn pictures<'a>(names: &[&'a str]) -> Vec<CustomSlot<'a>> {
+    names.iter().copied().map(CustomSlot::picture).collect()
 }
 
 fn module(source: &str) -> naga::Module {
@@ -118,46 +131,78 @@ fn a_broken_surface_says_what_and_where() {
 }
 
 #[test]
-fn a_ninth_texture_or_a_bad_name_is_refused() {
-    let nine = ["a", "b", "c", "d", "e", "f", "g", "h", "i"];
-    let error =
-        compose_surface(TINTED, &layout(), &nine, SurfaceLighting::Lit).expect_err("nine textures");
-    assert!(
-        error.contains("9 textures") && error.contains("at most 8") && error.contains("the 16"),
-        "{error}"
-    );
-    assert!(compose_surface(TINTED, &layout(), &["not a name"], SurfaceLighting::Lit).is_err());
-    assert!(compose_surface(TINTED, &layout(), &["__x"], SurfaceLighting::Lit).is_err());
+fn a_fifth_texture_or_a_bad_name_is_refused() {
+    let compose =
+        |names: &[&str]| compose_surface(TINTED, &layout(), &pictures(names), SurfaceLighting::Lit);
+    let error = compose(&["a", "b", "c", "d", "e"]).expect_err("five textures");
+    for says in ["5 textures", "at most 4", "may hold layers", "16"] {
+        assert!(error.contains(says), "{says}: {error}");
+    }
+    assert!(compose(&["not a name"]).is_err());
+    assert!(compose(&["__x"]).is_err());
+    let twice = compose(&["a", "a"]).expect_err("one name for two");
+    assert!(twice.contains("\"a\" is two things"), "{twice}");
     // One composed by hand past the composer's check is refused too, not
     // left to the pipeline.
-    let own = "@group(1) @binding(16) var ninth: texture_2d<f32>;\nfn surface(in: SurfaceInput) -> Surface { return standard_surface(in); }\n";
+    let own = "@group(1) @binding(12) var fifth: texture_2d<f32>;\nfn surface(in: SurfaceInput) -> Surface { return standard_surface(in); }\n";
     let composed = compose_surface(own, &layout(), &[], SurfaceLighting::Lit).expect("composes");
-    let error = SurfaceShader::new(composed, 9).expect_err("no such slot");
-    assert!(error.contains("ninth"), "{error}");
+    let error = SurfaceShader::new(composed, 5).expect_err("no such slot");
+    assert!(error.contains("fifth"), "{error}");
 }
 
 #[test]
-fn a_material_takes_the_larger_group_only_past_four_textures() {
-    let names = ["a", "b", "c", "d", "e", "f", "g", "h"];
-    let source = "fn surface(in: SurfaceInput) -> Surface { return standard_surface(in); }\n";
-    for count in 0..=names.len() {
-        let shader = checked(source, &names[..count], SurfaceLighting::Lit).expect("valid");
-        let slots = shader.slots();
-        assert_eq!(slots.count(), if count > 4 { 8 } else { 4 }, "{count}");
-        assert_eq!(slots.more(), slots.count() - CUSTOM_TEXTURES);
-        // A shader reads its fourth texture at the binding it had.
-        let module = module(shader.source());
-        for (i, name) in names[..count].iter().enumerate() {
-            let (_, global) = module
-                .global_variables
-                .iter()
-                .find(|(_, g)| g.name.as_deref() == Some(*name))
-                .expect("declared");
-            let at = global.binding.expect("bound");
-            assert_eq!((at.group, at.binding), (1, 8 + i as u32));
-        }
+fn a_texture_with_layers_is_an_array_and_says_how_many() {
+    let source = "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    for (var i = 0u; i < ground_layers; i += 1u) {\n        s.base_color += textureSample(ground, surface_sampler, in.uv, i).rgb;\n    }\n    return s;\n}\n";
+    for count in [0, 1, 6, 256] {
+        let slots = [
+            CustomSlot::picture("noise"),
+            CustomSlot::layers("ground", count),
+        ];
+        let shader = layered(source, &slots, SurfaceLighting::Lit)
+            .unwrap_or_else(|e| panic!("{count}: {e}"));
+        let text = shader.source();
+        assert!(text.contains("@group(1) @binding(8) var noise: texture_2d<f32>;"));
+        assert!(text.contains("@group(1) @binding(9) var ground: texture_2d_array<f32>;"));
+        assert!(text.contains(&format!("const ground_layers: u32 = {count}u;")));
+        let is = [0, 1, 2, 3].map(|slot| shader.slots().is_layered(slot));
+        assert_eq!(is, [false, true, false, false]);
     }
-    assert_eq!(SurfaceShader::standard().slots().count(), CUSTOM_TEXTURES);
+    let too_many = [CustomSlot::layers("ground", 257)];
+    let error = layered(source, &too_many, SurfaceLighting::Lit).expect_err("past the most");
+    assert!(error.contains("257") && error.contains("256"), "{error}");
+    assert_eq!(SurfaceShader::standard().slots(), OwnSlots::PICTURES);
+}
+
+#[test]
+fn the_name_of_a_count_is_taken() {
+    let source = "fn surface(in: SurfaceInput) -> Surface { return standard_surface(in); }\n";
+    for slots in [
+        [
+            CustomSlot::layers("ground", 2),
+            CustomSlot::picture("ground_layers"),
+        ],
+        [
+            CustomSlot::picture("ground_layers"),
+            CustomSlot::layers("ground", 2),
+        ],
+    ] {
+        let error = layered(source, &slots, SurfaceLighting::Lit).expect_err("two of a name");
+        assert!(error.contains("\"ground_layers\" is two things"), "{error}");
+    }
+    // Two pictures of those names are two names.
+    let pictures = pictures(&["ground", "ground_layers"]);
+    layered(source, &pictures, SurfaceLighting::Lit).expect("valid");
+}
+
+#[test]
+fn asking_a_texture_how_many_layers_it_has_is_refused() {
+    let slots = [CustomSlot::layers("ground", 6)];
+    let source = "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    s.roughness = f32(textureNumLayers(ground));\n    return s;\n}\n";
+    let error = layered(source, &slots, SurfaceLighting::Lit).expect_err("one more, maybe");
+    assert!(
+        error.contains("wgsl:3:") && error.contains("`<name>_layers`"),
+        "{error}"
+    );
 }
 
 #[test]
@@ -245,7 +290,7 @@ fn a_texture_named_as_the_prelude_names_a_thing_is_refused_by_name() {
         "fs_mask",
         "material",
     ] {
-        let error = compose_surface(TINTED, &layout(), &[name], SurfaceLighting::Lit)
+        let error = compose_surface(TINTED, &layout(), &pictures(&[name]), SurfaceLighting::Lit)
             .expect_err("the engine's name");
         assert!(error.contains(name) && error.contains("prelude"), "{error}");
     }

@@ -6,7 +6,7 @@ use std::sync::{Arc, LazyLock, Once};
 
 use wgpu::naga;
 
-use super::compose::{reads_the_frame, standard_source, CUSTOM_TEXTURES, MAX_CUSTOM_TEXTURES};
+use super::compose::{reads_the_frame, standard_source, CUSTOM_TEXTURES};
 use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, SURFACE_TEXTURES};
 use super::slots::OwnSlots;
 use super::vertex_offset;
@@ -29,7 +29,7 @@ pub struct SurfaceShader {
     reads_frame: bool,
     slots: OwnSlots,
     /// Said once a shader: a material is made again at each change.
-    short: Once,
+    unlike: Once,
 }
 
 static STANDARD: LazyLock<Arc<SurfaceShader>> = LazyLock::new(|| {
@@ -45,7 +45,9 @@ impl SurfaceShader {
     /// — a material's own `@group` / `@binding` is refused, since the
     /// pipeline's layout is the engine's; it declares no `override` (the
     /// engine sets no pipeline constants, and one left unset fails the
-    /// pipeline); and every entry point writes as WebGL2's GLSL ES 300,
+    /// pipeline); it asks no texture how many layers it has, since the GPU's
+    /// may have one more than the material's
+    /// (`<name>_layers` is the count); and every entry point writes as WebGL2's GLSL ES 300,
     /// so what WebGL2 cannot run (`textureNumLevels`, `pack4x8unorm`) is
     /// refused on every platform rather than on a browser's. `Err` says
     /// what and where.
@@ -60,6 +62,7 @@ impl SurfaceShader {
             vertex_offset::check_shape(&module, &source)?;
         }
         check_bindings(&module, textures)?;
+        check_counts(&module, &source)?;
         if !module.overrides.is_empty() {
             return Err(
                 "a surface material declares an `override`: the engine sets no pipeline \
@@ -84,7 +87,7 @@ impl SurfaceShader {
             moves_vertices: vertex_offset::is_called(&source),
             reads_frame: reads_the_frame(&source),
             slots: OwnSlots::of(&module),
-            short: Once::new(),
+            unlike: Once::new(),
             source,
         })
     }
@@ -100,7 +103,7 @@ impl SurfaceShader {
             moves_vertices: vertex_offset::is_called(&source),
             reads_frame: reads_the_frame(&source),
             slots: OwnSlots::of(&naga::front::wgsl::parse_str(&source).expect("parses")),
-            short: Once::new(),
+            unlike: Once::new(),
             source,
         }
     }
@@ -140,13 +143,18 @@ impl SurfaceShader {
         self.slots
     }
 
-    /// Says, once, that a material of it was made without its textures past
-    /// the first four: they are drawn white.
-    pub(super) fn say_short(&self) {
-        self.short.call_once(|| {
+    /// Says, once, that a material of it was handed a picture where it
+    /// reads layers, or layers where it reads a picture: drawn white.
+    pub(super) fn say_unlike(&self, slot: usize) {
+        self.unlike.call_once(|| {
+            let (read, given) = if self.slots.is_layered(slot) {
+                ("layers", "one picture")
+            } else {
+                ("one picture", "layers")
+            };
             log::warn!(
-                "a surface shader reads more than {CUSTOM_TEXTURES} textures of its own and \
-                 was given no others: they are white (`SurfaceMaterial3D::with_more`)"
+                "a surface shader reads {read} in its texture {slot} and was given {given}: \
+                 it is white (`CustomSlot::layers` and `CustomImage` go together)"
             );
         });
     }
@@ -159,6 +167,34 @@ impl PartialEq for SurfaceShader {
     }
 }
 
+/// Nothing of `module` asks a texture how many layers it has: an array of 1,
+/// 6, 12, … has one more on the GPU
+/// ([`texture_array`](crate::texture::array::texture_array)).
+fn check_counts(module: &naga::Module, source: &str) -> Result<(), String> {
+    let functions = module.functions.iter().map(|(_, function)| function);
+    let entries = module.entry_points.iter().map(|entry| &entry.function);
+    for function in functions.chain(entries) {
+        let asks = function.expressions.iter().find(|(_, expression)| {
+            matches!(
+                expression,
+                naga::Expression::ImageQuery {
+                    query: naga::ImageQuery::NumLayers,
+                    ..
+                }
+            )
+        });
+        if let Some((handle, _)) = asks {
+            let at = function.expressions.get_span(handle).location(source);
+            return Err(format!(
+                "wgsl:{}: `textureNumLayers` may count one layer more than the material has: \
+                 `<name>_layers` is how many its texture `<name>` holds",
+                at.line_number
+            ));
+        }
+    }
+    Ok(())
+}
+
 /// Every resource `module` binds is one the composer declared, once: the
 /// frame, its lights, the shadow map and its sampler, the sky's cube, the
 /// BRDF table and their sampler (group 0), the standard block, its sampler
@@ -168,9 +204,8 @@ fn check_bindings(module: &naga::Module, textures: usize) -> Result<(), String> 
     let mut allowed: Vec<(u32, u32)> = (0..7).map(|b| (0, b)).collect();
     allowed.extend((0..2 + SURFACE_TEXTURES).map(|b| (1, b)));
     allowed.push((1, CUSTOM_BLOCK_BINDING));
-    allowed.extend(
-        (0..textures.min(MAX_CUSTOM_TEXTURES) as u32).map(|i| (1, CUSTOM_TEXTURE_BINDING + i)),
-    );
+    allowed
+        .extend((0..textures.min(CUSTOM_TEXTURES) as u32).map(|i| (1, CUSTOM_TEXTURE_BINDING + i)));
     let mut seen = Vec::new();
     for (_, global) in module.global_variables.iter() {
         let Some(binding) = &global.binding else {

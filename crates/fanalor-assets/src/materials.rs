@@ -176,6 +176,16 @@ impl Materials {
         self.by_path.get(path).copied()
     }
 
+    /// Whether a surface material holds `images` in the layers of one
+    /// texture: what keeps that texture though nothing draws it now
+    /// ([`Textures::sweep_layers`](crate::Textures::sweep_layers)).
+    pub fn names_layers(&self, images: &[Option<AssetPath>]) -> bool {
+        let materials = self.by_path.values().filter_map(|h| self.store.get(*h));
+        materials
+            .filter_map(Material::surface)
+            .any(|surface| surface.textures.names_layers(images))
+    }
+
     /// The directory every asset path is resolved against.
     pub fn root(&self) -> &Path {
         &self.root

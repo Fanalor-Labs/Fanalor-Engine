@@ -245,6 +245,25 @@ mod tests {
     }
 
     #[test]
+    fn a_ground_is_read_with_every_layer_of_its_textures() {
+        let root = fanalor_testkit::scratch_root();
+        std::fs::write(
+            root.join("ground.material.ron"),
+            r#"(version: 1, domain: Surface, shader: "ground.wgsl", textures: {
+                "albedo": Layers(Color, ["grass.png", "", "rock.png"]),
+                "weights": Layers(Data, ["weights.png"]),
+            })"#,
+        )
+        .expect("written");
+        let material = AssetPath::new("ground.material.ron").expect("valid");
+        let files = walk(&root, &material);
+        let names: Vec<&str> = files.iter().map(AssetPath::as_str).collect();
+        let named = ["ground.wgsl", "grass.png", "rock.png", "weights.png"];
+        // A shader is a file that is there or nothing.
+        assert_eq!(names[1..], named[1..]);
+    }
+
+    #[test]
     fn a_model_is_read_with_its_import_settings_there_or_not() {
         let root = fanalor_testkit::scratch_root();
         let mut builder = fanalor_testkit::gltf::GltfBuilder::new();

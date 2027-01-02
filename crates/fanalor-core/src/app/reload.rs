@@ -156,7 +156,7 @@ impl App {
                 continue;
             }
             // A model, or a buffer one reads: its parts swap in under
-            // their handles.
+            // their handles, and an image of it that is a layer in its place.
             if let Some(materials) = self.materials.as_mut() {
                 if let Some(images) = self.world3d.reload_model(
                     &path,
@@ -167,6 +167,7 @@ impl App {
                         queue: renderer.context().queue(),
                     }),
                 ) {
+                    textures.reload_layers(device, renderer.context().queue(), &path);
                     // Each embedded image's view was swapped like a
                     // texture's: a thumbnail of it must follow.
                     if let Some(egui) = self.egui.as_mut() {

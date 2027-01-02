@@ -10,11 +10,14 @@
 mod coverage;
 mod encoding;
 mod pyramid;
+mod resize;
 
 use super::{DecodedImage, TextureUse};
 use coverage::Coverage;
 use encoding::Encoding;
 use pyramid::{feed, Level};
+
+pub use resize::resized;
 
 /// Every level of `image` under its own, largest first, down to one texel:
 /// half a side each, rounded down, as the GPU counts them. Averaged for a
