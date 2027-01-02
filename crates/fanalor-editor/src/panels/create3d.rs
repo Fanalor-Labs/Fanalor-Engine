@@ -89,9 +89,9 @@ mod tests {
             .filter(|item| !item.is_particles())
             .map(Item3D::label)
             .collect();
-        assert_eq!(table.len(), 13);
+        assert_eq!(table.len(), 14);
         // The presets are behind their submenu's button, before the meshes.
-        table.insert(8, PARTICLES);
+        table.insert(9, PARTICLES);
         let drawn: Vec<&str> = drawn
             .iter()
             .map(|text| text.trim_matches(['⏵', ' ']))

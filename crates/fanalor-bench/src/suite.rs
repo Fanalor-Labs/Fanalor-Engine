@@ -14,6 +14,7 @@ use crate::stats::Stats;
 mod batch;
 mod character3d;
 mod courtyard;
+mod decals3d;
 mod draw3d;
 mod frame;
 mod ik3d;
@@ -111,6 +112,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(lights3d::benches());
     benches.extend(shadows3d::benches());
     benches.extend(lamps3d::benches());
+    benches.extend(decals3d::benches());
     benches.extend(particles3d::benches());
     benches.extend(skinning3d::benches());
     benches.extend(physics::benches());

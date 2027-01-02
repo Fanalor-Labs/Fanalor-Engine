@@ -298,7 +298,7 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   prefiltered by fragment passes from the panorama into a separate cube
   — no compute, and GL samples nothing it draws into — `Rgba16Float`
   where the device can draw it (WebGL2 with `EXT_color_buffer_float`),
-  else 8 bits clipped at 1, said once; group 0 holds 12 of WebGL2's 16
+  else 8 bits clipped at 1, said once; group 0 holds 13 of WebGL2's 16
   textures with a custom surface's; the light block with the SH and the
   lamps' tiles is 8 480 bytes. A panorama past the device's
   `max_texture_dimension_2d` is halved to fit as it loads.
@@ -338,6 +338,14 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   `scenes/particles3d.ron` as natively drawn: a green ring before a wall,
   none of the cyan one behind it, and two additive rings adding up to
   violet, each within a few pixels of the native frame's place.
+- **Decals** (stage 191) are one uniform block of 15 360 bytes, under the
+  16 KiB a block may be, and the lit stage's thirteenth texture of sixteen:
+  an atlas their pictures are drawn into, a pass a level, each through a view
+  of that level alone. `decals3d.mjs` requires, on both,
+  `scenes/decals3d.ron` as natively drawn: an area's ring over the floor and
+  a step (4 452 pixels round (578, 282)), its inside, and a scorch's black on
+  the floor by a crate, each within a few pixels of the native frame's
+  place.
 - **A UI panel in the 3D world** (stage 179a) adds nothing WebGL2 lacks:
   its UI is drawn with the HUD's pipeline into a render target, then
   straightened by a full-screen pass that reads it with `textureLoad`
@@ -381,6 +389,7 @@ node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes fr
 node crates/fanalor-player/web/test/skinned3d.mjs     # a skinned leg bent by its walk, on both
 node crates/fanalor-player/web/test/sprites3d.mjs     # sprites, 2D on a 3D screen, a tag, on both
 node crates/fanalor-player/web/test/particles3d.mjs   # 3D emitters hidden, shown and added, on both
+node crates/fanalor-player/web/test/decals3d.mjs      # a ring, its inside and a scorch on 3D surfaces, on both
 node crates/fanalor-player/web/test/ui_panel3d.mjs    # a UI panel in the 3D world, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 node crates/fanalor-player/web/test/pointerlock.mjs   # pointer lock after a click, its release read back

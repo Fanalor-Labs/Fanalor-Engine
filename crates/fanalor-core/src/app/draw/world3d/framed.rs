@@ -29,6 +29,7 @@ pub(in crate::app) struct Framed3D {
     light_warned: HashSet<(Option<Entity>, &'static str)>,
     lamps: super::lamps::LampEyes,
     crowded_warned: bool,
+    decals_warned: super::decals::DecalWarnings,
     /// The view the last draw was seen through.
     #[cfg(test)]
     drawn: Option<fanalor_render::render3d::View3D>,
@@ -80,6 +81,7 @@ impl World3D {
         std::mem::swap(&mut self.light_warned, &mut own.light_warned);
         std::mem::swap(&mut self.lamps, &mut own.lamps);
         std::mem::swap(&mut self.crowded_warned, &mut own.crowded_warned);
+        std::mem::swap(&mut self.decals_warned, &mut own.decals_warned);
     }
 
     /// [`draw_framed`](Self::draw_framed), its world's own list in place;

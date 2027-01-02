@@ -442,6 +442,7 @@ its line here, in order.
 - [A surface asks for a picture's levels by what it reads (stage 188)](decisions/188-a-surface-asks-for-a-pictures-levels-by-what-it-reads.md)
 - [A material's texture may hold layers (stage 189)](decisions/189-a-materials-texture-may-hold-layers.md)
 - [Point and spot lights cast through tiles of one layer (stage 190)](decisions/190-point-and-spot-lights-cast-through-tiles.md)
+- [A decal is read in the lit shader, before the light (stage 191)](decisions/191-a-decal-is-read-in-the-lit-shader-before-the-light.md)
 - [What particles of both dimensions share (stage 192a)](decisions/192a-what-particles-of-both-dimensions-share.md)
 - [A 3D emitter is one instanced draw among the blended (stage 192b)](decisions/192b-a-3d-emitter-is-one-instanced-draw-among-the-blended.md)
 - [A new project is made for the engines that read it (stage 195a)](decisions/195a-a-new-project-is-made-for-the-engines-that-read-it.md)

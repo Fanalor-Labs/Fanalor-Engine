@@ -5,7 +5,7 @@ use fanalor_render::glam::{Affine3A, Vec3};
 use fanalor_scene::particles3d::EmitShape3D;
 use fanalor_scene::ParticleEmitter3D;
 
-use super::{circle, Segment3D, EMITTER};
+use super::{circle, cuboid, Segment3D, EMITTER};
 
 /// The direction arrow's length, in the emitter's space.
 const ARROW: f32 = 0.5;
@@ -24,7 +24,7 @@ pub(super) fn shape(out: &mut Vec<Segment3D>, emitter: &ParticleEmitter3D, matri
                 circle(out, Vec3::ZERO, u * radius, v * radius, EMITTER);
             }
         }
-        EmitShape3D::Box { half_extents } => cuboid(out, half_extents),
+        EmitShape3D::Box { half_extents } => cuboid(out, half_extents, EMITTER),
         EmitShape3D::Cone { radius, height } => {
             let top = Vec3::Y * height;
             level(out, top, radius);
@@ -63,22 +63,6 @@ pub(super) fn shape(out: &mut Vec<Segment3D>, emitter: &ParticleEmitter3D, matri
 /// A circle of `radius` round `centre`, flat.
 fn level(out: &mut Vec<Segment3D>, centre: Vec3, radius: f32) {
     circle(out, centre, Vec3::X * radius, Vec3::Z * radius, EMITTER);
-}
-
-/// The twelve edges of a box about the origin.
-fn cuboid(out: &mut Vec<Segment3D>, half: Vec3) {
-    let corner = |i: usize| {
-        let side = |bit: usize| if i >> bit & 1 == 0 { -1.0 } else { 1.0 };
-        half * Vec3::new(side(0), side(1), side(2))
-    };
-    for from in 0..8 {
-        for bit in 0..3 {
-            let to = from | 1 << bit;
-            if to != from {
-                out.push((corner(from), corner(to), EMITTER));
-            }
-        }
-    }
 }
 
 #[cfg(test)]

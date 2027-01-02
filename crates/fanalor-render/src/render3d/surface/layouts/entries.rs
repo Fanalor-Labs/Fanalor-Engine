@@ -70,6 +70,9 @@ pub fn frame() -> Vec<wgpu::BindGroupLayoutEntry> {
         entry(4, FRAGMENT, texture(FILTERED, Cube)),
         entry(5, FRAGMENT, texture(FILTERED, D2)),
         entry(6, FRAGMENT, FILTERING),
+        // The decals and the atlas of their pictures (`render3d::decals`).
+        entry(7, FRAGMENT, BLOCK),
+        entry(8, FRAGMENT, texture(FILTERED, D2)),
     ]
 }
 

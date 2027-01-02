@@ -10,7 +10,7 @@ use fanalor_render::render3d::{DEFAULT_ANISOTROPY, LAMP_TILES, MAX_ANISOTROPY};
 ///
 /// ```ron
 /// (version: 1, msaa: 4, anisotropy: 4, shadow_resolution: 2048,
-///  lamp_shadow_tiles: 16, radiance_size: Some(256),
+///  lamp_shadow_tiles: 16, decal_limit: 256, radiance_size: Some(256),
 ///  light_units: Physical, physics_interpolation: true,
 ///  ui_scaling: (shorter_side: 540, grow: false))
 /// ```
@@ -18,13 +18,14 @@ use fanalor_render::render3d::{DEFAULT_ANISOTROPY, LAMP_TILES, MAX_ANISOTROPY};
 /// A convention beside `default.input.ron` and `default.layers.ron`, edited
 /// in the editor's Project Settings. Missing means the defaults. Read at
 /// startup for `physics_interpolation` and `ui_scaling`, which 2D games
-/// have too, and by the first frame that draws a 3D camera for the rest.
+/// have too, and for `decal_limit`, and by the first frame that draws a 3D camera for the rest.
 pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
 /// The format version this build reads. `shadow_resolution` (stage 140),
 /// `radiance_size` (stage 141), `light_units` (stage 142),
 /// `physics_interpolation` (stage 150), `ui_scaling` (d155), `anisotropy`
-/// (stage 188) and `lamp_shadow_tiles` (stage 190) came with defaults, so a
+/// (stage 188), `lamp_shadow_tiles` (stage 190) and `decal_limit` (stage
+/// 191) came with defaults, so a
 /// file written before them reads as it did: no new version.
 const VERSION: u32 = 1;
 
@@ -54,6 +55,7 @@ const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 ///         anisotropy: s.anisotropy,
 ///         shadow_resolution: s.shadow_resolution,
 ///         lamp_shadow_tiles: s.lamp_shadow_tiles,
+///         decal_limit: s.decal_limit,
 ///         radiance_size: s.radiance_size,
 ///         light_units: s.light_units,
 ///         physics_interpolation: s.physics_interpolation,
@@ -79,6 +81,10 @@ pub struct RenderSettings {
     /// wide: a spot light takes one, a point light six. 16, the default,
     /// is all there are; 0 turns their shadows off.
     pub lamp_shadow_tiles: u32,
+    /// How many of the decals [`Tick::decal`](crate::Tick::decal) left stand
+    /// at once, the oldest making room for the next: 256 by default; 0
+    /// leaves none. A view lays the 64 most in its eye whatever this says.
+    pub decal_limit: u32,
     /// The side, in texels, of the cube a panorama sky is prefiltered into
     /// for its reflections; `None`, the default, is the renderer's — 256
     /// natively, 128 on WebGL2.
@@ -106,6 +112,7 @@ impl Default for RenderSettings {
             anisotropy: DEFAULT_ANISOTROPY,
             shadow_resolution: 2048,
             lamp_shadow_tiles: LAMP_TILES as u32,
+            decal_limit: 256,
             radiance_size: None,
             light_units: fanalor_scene::LightUnits::Simple,
             physics_interpolation: false,
@@ -126,6 +133,8 @@ struct RenderFile {
     shadow_resolution: u32,
     #[serde(default = "default_lamp_shadow_tiles")]
     lamp_shadow_tiles: u32,
+    #[serde(default = "default_decal_limit")]
+    decal_limit: u32,
     #[serde(default)]
     radiance_size: Option<u32>,
     #[serde(default)]
@@ -174,6 +183,10 @@ fn default_shadow_resolution() -> u32 {
 
 fn default_lamp_shadow_tiles() -> u32 {
     RenderSettings::default().lamp_shadow_tiles
+}
+
+fn default_decal_limit() -> u32 {
+    RenderSettings::default().decal_limit
 }
 
 /// The settings a render file's `text` holds, or why it holds none: it
@@ -237,6 +250,7 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
         anisotropy: usable_anisotropy(file.anisotropy),
         shadow_resolution: shadows,
         lamp_shadow_tiles: file.lamp_shadow_tiles,
+        decal_limit: file.decal_limit,
         radiance_size: file.radiance_size,
         light_units: file.light_units,
         physics_interpolation: file.physics_interpolation.unwrap_or_default(),

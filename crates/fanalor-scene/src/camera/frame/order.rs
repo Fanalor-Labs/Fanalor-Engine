@@ -30,8 +30,8 @@ pub(super) fn shown_by_2d(world: &World) -> HashSet<Handle<Texture>> {
 }
 
 /// The render textures the 3D world shows: those a surface material of
-/// its meshes samples, or its sprites or particles name — each found by path in
-/// `images`, its materials in `materials`.
+/// its meshes samples, or its sprites, particles or decals name — each found
+/// by path in `images`, its materials in `materials`.
 pub fn shown_by_3d(
     world: &World,
     materials: Option<&fanalor_assets::Materials>,
@@ -52,6 +52,11 @@ pub fn shown_by_3d(
     };
     for (_, sprite) in world.query::<crate::Sprite3D>() {
         if let Some(path) = &sprite.texture {
+            add(path);
+        }
+    }
+    for (_, decal) in world.query::<crate::Decal3D>() {
+        if let Some((path, _)) = decal.whole_image() {
             add(path);
         }
     }

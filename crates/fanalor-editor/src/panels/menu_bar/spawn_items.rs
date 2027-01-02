@@ -211,7 +211,7 @@ mod tests {
             .map(Item3D::label)
             .chain([create3d::PARTICLES])
             .collect();
-        assert_eq!(table.len(), 14);
+        assert_eq!(table.len(), 15);
         for label in &table {
             assert!(drawn.contains(label), "{label} in {drawn:?}");
         }

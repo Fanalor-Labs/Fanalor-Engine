@@ -15,7 +15,8 @@ use super::winding::Winding;
 /// is defined for a flattened model too — as another `3×vec4`, a linear
 /// RGBA tint, and its [`LightList3D`] as one `Uint32x3`: eight `u8`
 /// point and spot light indices in two words, the directional lights'
-/// bits in the third — and above them, [`RECEIVES_SHADOWS`](Self::RECEIVES_SHADOWS).
+/// bits in the third — and above them, [`RECEIVES_SHADOWS`](Self::RECEIVES_SHADOWS)
+/// and the set of decals that fall on it ([`set_decals`](Self::set_decals)).
 ///
 /// **The WebGL2 attribute budget** (16 attributes, a 255-byte stride per
 /// buffer) is laid out for everything 0.5 adds: [`Vertex3D`]'s 4, these
@@ -37,7 +38,7 @@ pub struct Instance3D {
     pub tint: [f32; 4],
     /// [`LightList3D::packed`]: which of the frame's lights reach it; the
     /// third word's [`RECEIVES_SHADOWS`](Self::RECEIVES_SHADOWS) bit says
-    /// whether shadows fall on it.
+    /// whether shadows fall on it, its upper half which decals do.
     pub lights: [u32; 3],
 }
 
@@ -46,6 +47,10 @@ impl Instance3D {
     /// lights' bits, saying shadows fall on the instance: set unless
     /// [`set_receives_shadows`](Self::set_receives_shadows) clears it.
     pub const RECEIVES_SHADOWS: u32 = 1 << 8;
+
+    /// Where the number of the instance's set of decals starts in the light
+    /// attribute's third word: its upper half.
+    const DECALS_SHIFT: u32 = 16;
 
     /// The shader locations, 4 to 11: after [`Vertex3D`](super::Vertex3D)'s.
     pub const ATTRIBUTES: [wgpu::VertexAttribute; 8] = wgpu::vertex_attr_array![
@@ -122,9 +127,24 @@ impl Instance3D {
     }
 
     /// Lights it by `lights`: which of the frame's lights reach it.
-    /// Whether it receives shadows is kept.
+    /// Whether it receives shadows, and its decals, are kept.
     pub fn set_lights(&mut self, lights: &LightList3D) {
+        let decals = self.decals();
         self.lights = with_shadows(lights.packed(), self.receives_shadows());
+        self.set_decals(decals);
+    }
+
+    /// Lays the decals of the set numbered `set` on it: a number
+    /// [`DecalSets3D::number_of`](super::DecalSets3D::number_of) gave, 0 —
+    /// what it starts with — for none.
+    pub fn set_decals(&mut self, set: u16) {
+        let others = self.lights[2] & ((1 << Self::DECALS_SHIFT) - 1);
+        self.lights[2] = others | u32::from(set) << Self::DECALS_SHIFT;
+    }
+
+    /// The number of its set of decals, 0 for none.
+    pub fn decals(&self) -> u16 {
+        (self.lights[2] >> Self::DECALS_SHIFT) as u16
     }
 
     /// Lets shadows fall on it, or not (`MeshInstance3D::receive_shadows`).

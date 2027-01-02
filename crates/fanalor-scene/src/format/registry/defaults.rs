@@ -70,6 +70,9 @@ impl ComponentRegistry {
             .register::<crate::ParticleEmitter3D>(crate::ParticleEmitter3D::NAME)
             .with_template();
         registry
+            .register::<crate::Decal3D>(crate::Decal3D::NAME)
+            .with_template();
+        registry
             .register::<crate::Skin3D>(crate::Skin3D::NAME)
             .with_template();
         registry

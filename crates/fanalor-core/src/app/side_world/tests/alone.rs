@@ -113,3 +113,42 @@ fn a_2d_world_however_large_or_small_is_fitted_whole() {
         assert_eq!(middle[3], 255, "{size} units: the middle {middle:?}");
     }
 }
+
+/// A prefab's picture has its decals — their images looked up in the app's
+/// stores — in the first picture taken of it.
+#[test]
+fn a_side_world_s_decals_are_on_its_meshes() {
+    let root = fanalor_testkit::scratch_root();
+    let blue = fanalor_testkit::png_bytes_with(32, 32, |_, _| [0, 0, 255, 255]);
+    std::fs::write(root.join("mark.png"), blue).expect("written");
+    let app = App::default().with_asset_root(root.to_path_buf());
+    let mut session = Headless::new(app);
+    let file = loaded(&session, |world: &mut World| {
+        let block = world.spawn();
+        let cube = fanalor_scene::MeshInstance3D::new(fanalor_assets::BuiltinMesh::Cube);
+        world.insert(block, cube);
+        world.insert(block, fanalor_scene::Transform3D::default());
+        let mark = world.spawn();
+        let path = AssetPath::new("mark.png").expect("valid");
+        let size = fanalor_render::glam::Vec3::splat(2.0);
+        let decal = fanalor_scene::Decal3D {
+            normal_fade: 0.0,
+            ..fanalor_scene::Decal3D::picture(path, size)
+        };
+        world.insert(mark, decal);
+        world.insert(mark, fanalor_scene::Transform3D::default());
+    });
+    let side = session
+        .open_side_world(&SideWorldSource::Loaded(file))
+        .expect("a scene read opens");
+    let Some(shot) = ready(session.side_world_screenshot(side, SIZE, SIZE)) else {
+        return;
+    };
+    let shot = shot.expect("open, so drawn");
+    let [r, g, b, a] = shot.pixel(SIZE / 2, SIZE / 2).expect("on the picture");
+    assert!(
+        a == 255 && b > 60 && r < b / 2 && g < b / 2,
+        "{:?}",
+        [r, g, b, a]
+    );
+}

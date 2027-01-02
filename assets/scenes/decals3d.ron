@@ -1,0 +1,177 @@
+// Decals on 3D surfaces: a trail of footprints, a scorch on the floor and
+// over a crate, another on the wall, and an area's ring over a step, its line
+// glowing and its inside tinted, in the sun and the shadows. What
+// crates/fanalor-core/tests/decals3d_scene.rs and
+// crates/fanalor-player/web/test/decals3d.mjs draw.
+(
+    version: 4,
+    entities: [
+        (
+            id: "019fe300-0191-7000-8000-000000000001",
+            components: {
+                "Camera3D": (projection:Perspective(fov_y_degrees:42.0,near:0.1),priority:0,active:true),
+                "Name": "Camera",
+                "Transform3D": (translation:(0.0,6.2,8.4),rotation:(-0.317305,-0.0,-0.0,0.948324),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000002",
+            components: {
+                "Environment3D": (ambient:(0.1,0.12,0.17),background:Color((0.05,0.06,0.09))),
+                "Name": "Environment",
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000003",
+            components: {
+                "DirectionalLight3D": (color:(1.0,0.95,0.86),energy:1.6,shadows:Some(())),
+                "Name": "Sun",
+                "Transform3D": (translation:(0.0,8.0,0.0),rotation:(-0.356951,0.374403,0.158925,0.840923),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000004",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cube",color:(0.3,0.27,0.23,1.0)),
+                "Name": "Floor",
+                "Transform3D": (translation:(0.0,-0.1,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(14.0,0.2,10.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000005",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cube",color:(0.36,0.32,0.27,1.0)),
+                "Name": "Wall",
+                "Transform3D": (translation:(0.0,1.5,-4.1),rotation:(0.0,0.0,0.0,1.0),scale:(14.0,3.0,0.2)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000006",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cube",color:(0.3,0.27,0.23,1.0)),
+                "Name": "Step",
+                "Transform3D": (translation:(2.9,0.15,-2.0),rotation:(0.0,0.0,0.0,1.0),scale:(3.0,0.3,3.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000007",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cube",color:(0.5,0.33,0.18,1.0)),
+                "Name": "Crate",
+                "Transform3D": (translation:(-3.4,0.5,-1.6),rotation:(0.0,0.173648,0.0,0.984808),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000008",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cylinder",color:(0.62,0.6,0.56,1.0)),
+                "Name": "Pillar",
+                "Transform3D": (translation:(4.9,1.2,-2.6),rotation:(0.0,0.0,0.0,1.0),scale:(0.5,2.4,0.5)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000009",
+            components: {
+                "Decal3D": (size:(5.0,2.0,5.0),color:(1.0,0.16,0.02),opacity:0.3,order:1),
+                "Name": "Area",
+                "Transform3D": (translation:(1.4,0.15,-0.4),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000010",
+            components: {
+                "Decal3D": (size:(5.0,2.0,5.0),mark:Ring(width:0.12),color:(1.0,0.22,0.02),emission:0.7,order:2),
+                "Name": "Area Edge",
+                "Transform3D": (translation:(1.4,0.15,-0.4),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000011",
+            components: {
+                "Decal3D": (size:(3.2,1.6,3.2),mark:Picture(Path("textures/scorch.png"))),
+                "Name": "Scorch",
+                "Transform3D": (translation:(-3.0,0.4,-0.8),rotation:(0.0,0.34202,0.0,0.939693),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000012",
+            components: {
+                "Decal3D": (size:(2.0,0.4,2.0),mark:Picture(Path("textures/scorch.png")),opacity:0.85),
+                "Name": "Wall Scorch",
+                "Transform3D": (translation:(-0.6,1.7,-4.0),rotation:(0.707107,0.0,0.0,0.707107),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000013",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 1",
+                "Transform3D": (translation:(-5.018541,0.0,3.241078),rotation:(-0.0,-0.664876,-0.0,0.746954),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000014",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 2",
+                "Transform3D": (translation:(-4.229285,0.0,3.467662),rotation:(-0.0,-0.659748,-0.0,0.751487),scale:(-1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000015",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 3",
+                "Transform3D": (translation:(-3.526866,0.0,3.039927),rotation:(-0.0,-0.645015,-0.0,0.76417),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000016",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 4",
+                "Transform3D": (translation:(-2.714072,0.0,3.204321),rotation:(-0.0,-0.622677,-0.0,0.782479),scale:(-1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000017",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 5",
+                "Transform3D": (translation:(-2.046329,0.0,2.695852),rotation:(-0.0,-0.596004,-0.0,0.802982),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000018",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 6",
+                "Transform3D": (translation:(-1.193614,0.0,2.743869),rotation:(-0.0,-0.569028,-0.0,0.822318),scale:(-1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000019",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 7",
+                "Transform3D": (translation:(-0.56472,0.0,2.139903),rotation:(-0.0,-0.545664,-0.0,0.838004),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000020",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 8",
+                "Transform3D": (translation:(0.320468,0.0,2.078714),rotation:(-0.0,-0.528949,-0.0,0.848654),scale:(-1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0191-7000-8000-000000000021",
+            components: {
+                "Decal3D": (size:(0.32,0.5,0.64),mark:Picture(Path("textures/footprint.png"))),
+                "Name": "Footprint 9",
+                "Transform3D": (translation:(0.926782,0.0,1.414184),rotation:(-0.0,-0.520762,-0.0,0.853702),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)
