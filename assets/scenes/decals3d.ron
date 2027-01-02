@@ -1,5 +1,5 @@
-// Decals on 3D surfaces: a trail of footprints, a scorch on the floor and up
-// a crate, another on the wall, and an area's ring over a step, its line
+// Decals on 3D surfaces: a trail of footprints, a scorch on the floor and
+// over a crate, another on the wall, and an area's ring over a step, its line
 // glowing and its inside tinted, in the sun and the shadows. What
 // crates/fanalor-core/tests/decals3d_scene.rs and
 // crates/fanalor-player/web/test/decals3d.mjs draw.
@@ -88,7 +88,7 @@
         (
             id: "019fe300-0191-7000-8000-000000000011",
             components: {
-                "Decal3D": (size:(3.2,1.6,3.2),mark:Picture(Path("textures/scorch.png")),normal_fade:0.0),
+                "Decal3D": (size:(3.2,1.6,3.2),mark:Picture(Path("textures/scorch.png"))),
                 "Name": "Scorch",
                 "Transform3D": (translation:(-3.0,0.4,-0.8),rotation:(0.0,0.34202,0.0,0.939693),scale:(1.0,1.0,1.0)),
             },

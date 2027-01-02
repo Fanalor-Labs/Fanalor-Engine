@@ -70,8 +70,8 @@ fn the_sample_draws_its_ring_its_footprints_and_its_scorches() {
     assert!((43_000..45_500).contains(&inside), "{inside} of the area");
     assert!(near(at, [574.7, 261.2]), "{at:?}");
     let (scorch, at) = find(&shot, [28, 27, 30]);
-    assert!((2_000..2_700).contains(&scorch), "{scorch} of the scorch");
-    assert!(near(at, [288.4, 227.2]), "{at:?}");
+    assert!((1_600..2_200).contains(&scorch), "{scorch} of the scorch");
+    assert!(near(at, [292.0, 235.3]), "{at:?}");
     assert_eq!(find(&shot, [255, 0, 255]).0, 0, "nothing missing");
 
     // Without the footprints the floor under them is the floor: each darkened

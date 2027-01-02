@@ -22,7 +22,7 @@ const colours = {
   ring: [217, 151, 89],
   // The floor and the step's top in the area (natively 44 185).
   inside: [143, 108, 96],
-  // A picture's black, on the floor and up the crate (natively 2 343).
+  // A picture's black, on the floor by the crate (natively 1 900).
   scorch: [28, 27, 30],
   // A texture that would not load.
   magenta: [255, 0, 255],
@@ -39,7 +39,7 @@ try {
         colours,
         (f) => f.ring.count > 4_000 && f.ring.count < 4_900 && at(f.ring, 578, 282)
           && f.inside.count > 42_000 && f.inside.count < 46_000 && at(f.inside, 575, 261)
-          && f.scorch.count > 1_900 && f.scorch.count < 2_800 && at(f.scorch, 288, 227),
+          && f.scorch.count > 1_500 && f.scorch.count < 2_300 && at(f.scorch, 292, 235),
       );
       console.log(`on screen: ${JSON.stringify(found)}`);
       if (!ok) return "the ring, the area or the scorch did not draw as natively";
