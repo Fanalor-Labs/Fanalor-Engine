@@ -52,6 +52,45 @@ fn an_open_floor_keeps_its_light_out_to_the_distance() {
     }
 }
 
+/// What a depth's last bit does to a flat floor, and a device does by how it
+/// rounds, done on purpose: boards a tenth of a millimetre over or under each
+/// other, so a neighbour is a hair over the plane of half of them.
+#[test]
+fn a_floor_uneven_by_a_hair_keeps_its_light() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let size = (960, 1080);
+    let eye = Affine3A::from_translation(Vec3::new(0.0, 1.5, 0.0));
+    let fov = 60f32.to_radians();
+    let view = View3D::perspective(eye, fov, 960.0 / 1080.0, 0.1, None);
+    let flat = Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2);
+    let wide = 0.2;
+    for hair in [1.0e-5, 1.0e-4, 3.0e-4] {
+        let boards: Vec<Instance3D> = (0..800)
+            .map(|board| {
+                let at = Vec3::new(
+                    (board as f32 - 399.5) * wide,
+                    [0.0, hair, -hair][board % 3],
+                    -61.0,
+                );
+                scaled(at, flat, Vec3::new(wide * 0.5, 60.0, 1.0), WHITE)
+            })
+            .collect();
+        let of = (&stage.square, &stage.white);
+        let (kept, off) = kept_of(&mut gpu, of, (size, view), &boards);
+        let shown = kept.iter().zip(&off).filter(|(_, off)| off[1] > 100);
+        let (seen, least) = shown.fold((0, f32::MAX), |(seen, least), (kept, _)| {
+            (seen + 1, least.min(*kept))
+        });
+        println!("uneven by {hair}: {least:.3} at least of {seen} pixels");
+        assert!(seen > 300_000, "{seen}");
+        assert!(least >= 0.98, "{hair}: {least}");
+    }
+}
+
 /// Leaves and twigs one to three pixels wide with the sky round them, which
 /// has no depth to tell a slope by.
 #[test]
