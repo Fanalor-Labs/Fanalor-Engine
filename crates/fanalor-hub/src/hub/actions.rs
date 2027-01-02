@@ -10,6 +10,7 @@ use super::queue::{Purpose, Task, Work};
 use super::versions::ENGINE_REPOSITORY;
 use super::Hub;
 use crate::build::{self, BuildFolders, BuildPlan};
+use crate::by_hand;
 use crate::engine::EngineSource;
 use crate::generator::{self, NewProject};
 use crate::git;
@@ -50,6 +51,7 @@ impl Hub {
             task.cancel_waiting();
         }
         self.list.remove(folder);
+        self.left.remove(folder);
         self.save_list();
         self.refresh();
         Ok(())
@@ -223,8 +225,16 @@ impl Hub {
             _ => format!("Building {}", layout.name),
         };
         let build_folder = plan.folders.build.clone();
+        let asks = !self.by_hand(folder).is_empty();
         let work: Work = Box::new(move |reporter| {
-            build::run(reporter, &toolchain.cargo, &plan).map(Finished::Editor)
+            let cargo = &toolchain.cargo;
+            let built = if asks {
+                let ask = |_: &_| by_hand::ask_again(reporter, cargo, &plan);
+                build::run_with(reporter, cargo, &plan, ask)
+            } else {
+                build::run(reporter, cargo, &plan)
+            };
+            built.map(Finished::Editor)
         });
         self.push(Task::new(title, folder, purpose, &build_folder, work));
     }

@@ -11,6 +11,7 @@ mod poller;
 mod queue;
 mod versions;
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -73,6 +74,10 @@ pub struct Hub {
     editors: Vec<RunningEditor>,
     versions: Versions,
     notice: Option<Notice>,
+    /// What each project's upgrade left to change by hand ([`by_hand`]).
+    ///
+    /// [`by_hand`]: crate::by_hand
+    left: HashMap<PathBuf, Vec<String>>,
     /// The project whose job the window's job panel shows.
     pub focus: Option<PathBuf>,
     /// Arguments every editor it launches is given after `--game`.
@@ -125,6 +130,7 @@ impl Hub {
             editors: Vec::new(),
             versions: Versions::default(),
             notice,
+            left: HashMap::new(),
             focus: None,
             editor_args: Vec::new(),
         };
@@ -201,6 +207,12 @@ impl Hub {
         self.focus.as_deref().and_then(|folder| self.task(folder))
     }
 
+    /// What is left to change by hand in the project at `folder` since its
+    /// upgrade, `<file>: <why>` each, as of its last build.
+    pub fn by_hand(&self, folder: &Path) -> &[String] {
+        self.left.get(folder).map_or(&[], Vec::as_slice)
+    }
+
     /// The editor this Hub started for the project at `folder`, while it
     /// is open.
     pub fn editor(&self, folder: &Path) -> Option<&RunningEditor> {
@@ -243,6 +255,12 @@ impl Hub {
     fn on_event(&mut self, project: &Path, purpose: Purpose, opens: bool, event: JobEvent) {
         match event {
             JobEvent::Created(folder) => self.listed(&folder),
+            JobEvent::ByHand(left) if left.is_empty() => {
+                self.left.remove(project);
+            }
+            JobEvent::ByHand(left) => {
+                self.left.insert(project.to_owned(), left);
+            }
             JobEvent::Finished(Ok(crate::jobs::Finished::Editor(editor))) => {
                 self.refresh();
                 if purpose == Purpose::Open || opens {

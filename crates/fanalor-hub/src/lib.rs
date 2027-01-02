@@ -14,6 +14,7 @@
 #![warn(missing_docs)]
 
 pub mod build;
+pub mod by_hand;
 pub mod engine;
 pub mod generator;
 pub mod git;
