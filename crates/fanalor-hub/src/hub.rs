@@ -6,6 +6,7 @@
 //! and acts on it — a project made is listed, an editor built is launched.
 
 mod actions;
+mod new_engines;
 mod poller;
 mod queue;
 mod versions;
@@ -14,6 +15,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 pub use actions::{absolute, NOT_IN_GIT};
+pub use new_engines::{release, NewEngines};
 pub use poller::keep_polling;
 pub use queue::{Purpose, Task};
 pub use versions::{own_tag, Versions, ENGINE_REPOSITORY};

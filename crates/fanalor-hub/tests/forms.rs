@@ -4,13 +4,19 @@
 
 mod ui_frames;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use fanalor_core::egui;
-use fanalor_hub::ui::{Dialog, NewForm};
+use fanalor_hub::engine::EngineSource;
+use fanalor_hub::generator::{Dimension, EngineTemplate, Generator, NewProject};
+use fanalor_hub::git::Version;
+use fanalor_hub::hub::own_tag;
+use fanalor_hub::ui::{Dialog, HubWindow, NewForm};
 use fanalor_testkit::scratch_root;
 use ui_frames::{
-    asked, click, count, frame, has, new_form, new_form_mut, settle, window, Recorded,
+    asked, click, count, frame, has, hub_with, new_form, new_form_mut, settle, window, NoDialog,
+    Recorded,
 };
 
 #[test]
@@ -167,4 +173,64 @@ fn the_engine_checkout_is_folded_under_advanced_and_named_on_the_fold_when_on() 
         has(&texts, "Advanced (local engine on)"),
         "the fold says it: {texts:?}"
     );
+}
+
+/// The engine's template, which refuses an engine, writing nothing.
+struct Template(Recorded);
+
+impl Generator for Template {
+    fn check_name(&self, name: &str, dimension: Dimension) -> Result<(), String> {
+        self.0.check_name(name, dimension)
+    }
+
+    fn check_engine(&self, engine: &EngineSource) -> Result<(), String> {
+        EngineTemplate.check_engine(engine)
+    }
+
+    fn generate(&self, request: &NewProject) -> Result<PathBuf, String> {
+        self.0.generate(request)
+    }
+}
+
+#[test]
+fn an_engine_that_cannot_read_a_new_project_says_so_and_create_waits_for_another() {
+    let root = scratch_root();
+    let hub = hub_with(&root, Arc::new(Template(Recorded::default())));
+    let mut window = HubWindow::with_picker(hub, Arc::new(NoDialog));
+    window.open_form(Dialog::New(NewForm::new(&root, "v0.6.6")));
+    new_form_mut(&mut window).name = "Feudo".to_owned();
+    let ctx = egui::Context::default();
+    let texts = settle(&ctx, &mut window);
+    assert!(has(&texts, "v0.6.6's own tools"), "{texts:?}");
+    click(&ctx, &mut window, "Create");
+    assert_eq!(new_form(&window).error, None, "Create is disabled");
+
+    // An older checkout is read when Create is pressed, and named there.
+    let old = root.join("engine-0.6");
+    std::fs::create_dir_all(&old).expect("folder");
+    std::fs::write(
+        old.join("Cargo.toml"),
+        "[workspace.package]\nversion = \"0.6.6\"\n",
+    )
+    .expect("written");
+    let form = new_form_mut(&mut window);
+    form.local_engine = true;
+    form.engine_path = old.display().to_string();
+    let texts = settle(&ctx, &mut window);
+    assert!(!has(&texts, "own tools"), "the tag is not used: {texts:?}");
+    click(&ctx, &mut window, "Create");
+    let error = new_form(&window).error.clone().expect("refused");
+    assert!(error.contains("is v0.6.6: it is older"), "{error}");
+    assert!(!root.join("feudo").exists());
+
+    // The patch after this Hub's release reads what it writes.
+    let mut next = Version::parse(&own_tag()).expect("a release");
+    (next.patch, next.pre) = (next.patch + 1, None);
+    let form = new_form_mut(&mut window);
+    form.local_engine = false;
+    form.tag = next.tag();
+    let texts = settle(&ctx, &mut window);
+    assert!(!has(&texts, "own tools"), "{texts:?}");
+    click(&ctx, &mut window, "Create");
+    assert!(matches!(window.dialog, Dialog::None), "{:?}", window.dialog);
 }

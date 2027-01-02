@@ -5,15 +5,17 @@
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
 
+use fanalor_build::new_game::standalone;
+
 use crate::git::{self, Version};
 
 /// The engine's repository, as this Hub was built from it.
 pub const ENGINE_REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
-/// The engine version this Hub was built from: the tag a new project is
-/// pinned to unless another is chosen.
+/// The engine version this Hub is from: the tag a new project is pinned to
+/// unless another is chosen. Built on the way to a release, that release's.
 pub fn own_tag() -> String {
-    format!("v{}", env!("CARGO_PKG_VERSION"))
+    standalone::release_tag()
 }
 
 /// Where the list of versions is.
@@ -104,6 +106,17 @@ impl Versions {
             _ => vec![own.to_owned()],
         }
     }
+
+    /// Whether `url`'s tags are read and `tag` is one of them.
+    pub fn lists(&self, url: &str, tag: &str) -> bool {
+        match self {
+            Self::Ready {
+                url: read,
+                versions,
+            } => read == url && versions.iter().any(|version| version.tag() == tag),
+            _ => false,
+        }
+    }
 }
 
 #[cfg(test)]
@@ -123,6 +136,10 @@ mod tests {
             versions: git::parse_ls_remote("a\trefs/tags/v0.6.1\nb\trefs/tags/v0.6.0\n"),
         };
         assert_eq!(ready.offered("v0.6.0"), ["v0.6.1", "v0.6.0"]);
+        assert!(ready.lists("https://e", "v0.6.1"));
+        assert!(!ready.lists("https://e", "v0.7.0"));
+        assert!(!ready.lists("https://another", "v0.6.1"));
+        assert!(!failed.lists("https://e", "v0.6.0"));
     }
 
     #[test]

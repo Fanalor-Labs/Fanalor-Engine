@@ -7,6 +7,7 @@ use std::sync::Arc;
 use fanalor_build::new_game::standalone;
 
 use super::queue::{Purpose, Task, Work};
+use super::versions::ENGINE_REPOSITORY;
 use super::Hub;
 use crate::build::{self, BuildFolders, BuildPlan};
 use crate::engine::EngineSource;
@@ -79,7 +80,7 @@ impl Hub {
     /// Makes `request`'s project, lists it, and prepares its editor in the
     /// background. Refused before anything is written: no Rust, a folder
     /// that exists, a folder inside a path engine's repository, a name the
-    /// template refuses.
+    /// template refuses, an engine [`Hub::check_engine`] refuses.
     pub fn create(&mut self, mut request: NewProject) -> Result<(), String> {
         self.writable()?;
         let cargo = self
@@ -100,6 +101,7 @@ impl Hub {
             return Err(format!("{} is there already", folder.display()));
         }
         self.generator.check_request(&request)?;
+        self.check_engine(&request.engine)?;
         let folders = BuildFolders::for_project(&folder, &request.engine, &self.paths);
         let (generator, paths) = (Arc::clone(&self.generator), self.paths.clone());
         let work: Work = Box::new(move |reporter| {
@@ -186,7 +188,7 @@ impl Hub {
     /// Starts reading the engine's versions from `url` (the Hub's own
     /// repository when `None`), for the New project and Upgrade forms.
     pub fn fetch_versions(&mut self, url: Option<&str>) {
-        let url = url.unwrap_or(super::versions::ENGINE_REPOSITORY).to_owned();
+        let url = url.unwrap_or(ENGINE_REPOSITORY).to_owned();
         self.versions.fetch(&self.git, &url);
     }
 
