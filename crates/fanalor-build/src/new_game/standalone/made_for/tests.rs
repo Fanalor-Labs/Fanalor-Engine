@@ -49,7 +49,7 @@ fn checkout(scratch: &Scratch, at: &str, since: Option<&str>) -> Engine {
 /// root manifest takes from the engine's — says here which release it ships in: the next one's, in `template/since.txt` and
 /// beside the digest. Leaving the release as it is says that every engine
 /// from it on reads the change too.
-const PINNED: (&str, u64) = ("0.7.0", 0x423d_48bb_a3a9_a766);
+const PINNED: (&str, u64) = ("0.7.0", 0x92b3_7949_7b4e_55d6);
 
 #[test]
 fn a_change_to_what_a_project_is_made_of_says_which_release_it_ships_in() {
