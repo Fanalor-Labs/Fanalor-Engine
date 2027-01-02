@@ -503,3 +503,44 @@ fn a_disc_fills_its_box_however_it_is_placed() {
         }
     }
 }
+
+/// Twenty pictures half the atlas' first side across are more than fit it
+/// whole: smaller, each is there and its own.
+#[test]
+fn an_atlas_that_fills_up_still_has_every_picture() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let mesh = floor_mesh(&gpu);
+    let unlit = unlit(&mut gpu.renderer);
+    const SIDE: u32 = 512;
+    let colour = |i: u32| [i * 12, 255 - i * 12, (i * 97) % 256].map(|c| c as u8);
+    let pictures: Vec<Texture> = (0..20)
+        .map(|i| {
+            let [r, g, b] = colour(i);
+            let pixels = [r, g, b, 255].repeat((SIDE * SIDE) as usize);
+            let (device, queue) = (&gpu.device, &gpu.queue);
+            Texture::from_rgba8(device, queue, "one", &pixels, SIDE, SIDE, Filter::Linear)
+                .expect("a picture")
+        })
+        .collect();
+    let pictures: Vec<&Texture> = pictures.iter().collect();
+    for i in 0..20 {
+        let shows = DecalShows3D::Picture(i);
+        let picture = Shot {
+            view: from_above(1.0),
+            lighting: Lighting3D::DARK,
+            material: &unlit,
+            instances: floor(),
+            decals: &[decal(Vec3::ZERO, Vec3::new(1.5, 1.0, 1.5), shows)],
+            pictures: &pictures,
+        }
+        .draw(&mut gpu, &mesh);
+        let (got, wanted) = (at(&picture, 64, 64), colour(i));
+        let near = (0..3).all(|c| got[c].abs_diff(wanted[c]) <= 1);
+        assert!(near, "{i}: {got:?} {wanted:?}");
+        let filled = picture.iter().filter(|p| p[..3] == got[..3]).count();
+        assert!((9000..=9300).contains(&filled), "{i}: {filled} pixels");
+    }
+}
