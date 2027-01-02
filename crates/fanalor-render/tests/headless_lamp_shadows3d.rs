@@ -17,7 +17,8 @@ use fanalor_render::render3d::{
     PunctualLight, Scene3D, ShadowCasters3D, SkinVertex3D, SpotCone, StandardSurface,
     SurfaceLighting, SurfaceMaterial3D, SurfaceTextures, Winding,
 };
-use fanalor_render::{read_rgba8, Filter, Layer, RenderTarget};
+use fanalor_render::texture::{DecodedImage, TextureLevels, TextureUse};
+use fanalor_render::{read_rgba8, Filter, Layer, RenderTarget, Texture};
 
 const SIDE: u32 = 64;
 
@@ -201,8 +202,8 @@ fn a_cut_out_by_a_picture_a_camera_draws_into_is_live() {
     };
     let format = gpu.renderer.context().format();
     let screen = RenderTarget::new(&gpu.device, "screen", format, 8, 8, Filter::Linear);
-    let screen = fanalor_render::Texture::of_target(&gpu.device, &screen, Filter::Linear);
-    let still = fanalor_render::Texture::white(&gpu.device, &gpu.queue);
+    let screen = Texture::of_target(&gpu.device, &screen, Filter::Linear);
+    let still = Texture::white(&gpu.device, &gpu.queue);
     let cut = StandardSurface {
         alpha: AlphaMode::Mask(0.5),
         ..StandardSurface::DEFAULT
@@ -219,6 +220,96 @@ fn a_cut_out_by_a_picture_a_camera_draws_into_is_live() {
         let material = gpu.renderer.surface_material(&surface, &textures);
         assert_eq!(material.shadow_is_live(), live);
     }
+    // A frame cut from it is drawn into as it is.
+    let frame = screen.one_level();
+    assert!(frame.is_drawn_into() && !still.one_level().is_drawn_into());
+}
+
+#[test]
+fn a_cut_out_casts_by_its_cutoff_and_by_the_levels_it_reads_now() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let sheet = Mesh3D::new(&gpu.device, &gpu.queue, "sheet", &square(0.5)).expect("a sheet");
+    // Alpha alternating 255 and 51 a texel, so what passes a cutoff far
+    // away is what the levels were made to keep.
+    let side = 256;
+    let image = DecodedImage {
+        rgba: (0..side * side)
+            .flat_map(|i| {
+                [
+                    255,
+                    255,
+                    255,
+                    if (i % side + i / side) % 2 == 0 {
+                        255
+                    } else {
+                        51
+                    },
+                ]
+            })
+            .collect(),
+        width: side,
+        height: side,
+    };
+    let of = |cutoff: f32| TextureUse::cut_out(cutoff);
+    let first = TextureLevels::of(&image, of(0.5));
+    let mut texture = Texture::from_levels(
+        &gpu.device,
+        &gpu.queue,
+        "leaf",
+        &image,
+        &[first],
+        Filter::Linear,
+    )
+    .expect("a texture");
+    // The material a frame draws: the last while it is current, as the
+    // engine keeps it.
+    let mut kept: Option<SurfaceMaterial3D> = None;
+    let mut shot = |gpu: &mut Gpu, texture: &Texture, cutoff: f32| {
+        let surface = StandardSurface {
+            alpha: AlphaMode::Mask(cutoff),
+            double_sided: true,
+            ..StandardSurface::DEFAULT
+        };
+        let textures = SurfaceTextures {
+            base_color: Some(texture),
+            ..SurfaceTextures::NONE
+        };
+        let layouts = gpu.renderer.surface_layouts().clone();
+        let material = kept
+            .take()
+            .filter(|m| m.is_current(&layouts, &surface, &textures, None))
+            .unwrap_or_else(|| gpu.renderer.surface_material(&surface, &textures));
+        let caster = Caster {
+            mesh: &sheet,
+            material: &material,
+            at: canopy(),
+            pose: None,
+        };
+        let out = floor(gpu, 0.0, &caster);
+        kept = Some(material);
+        out
+    };
+    assert_eq!(shot(&mut gpu, &texture, 0.5).1, 1);
+    assert_eq!(shot(&mut gpu, &texture, 0.5).1, 0, "nothing changed");
+    // A cutoff that moves, its levels the nearest there are.
+    assert_eq!(shot(&mut gpu, &texture, 0.9).1, 1, "another cutoff");
+    let (stand_in, drawn) = shot(&mut gpu, &texture, 0.9);
+    assert_eq!(drawn, 0);
+    // Its own levels arrive.
+    let late = TextureLevels::of(&image, of(0.9));
+    texture
+        .add_levels(&gpu.device, &gpu.queue, "leaf", &image, &late)
+        .expect("its own levels");
+    let (own, drawn) = shot(&mut gpu, &texture, 0.9);
+    assert_eq!(drawn, 1, "the levels it reads changed");
+    assert!(own != stand_in, "and with them its shadow");
+    assert_eq!(shot(&mut gpu, &texture, 0.9).1, 0);
+    // And go, and it reads the others again.
+    texture.drop_levels(of(0.9));
+    assert!(shot(&mut gpu, &texture, 0.9).0 == stand_in);
 }
 
 #[test]

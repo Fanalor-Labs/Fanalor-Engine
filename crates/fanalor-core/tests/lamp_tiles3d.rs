@@ -14,7 +14,8 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_render::wgpu;
 use fanalor_scene::{
-    Camera3D, Environment3D, MeshInstance3D, PointLight3D, SpotLight3D, Transform3D,
+    Camera3D, Environment3D, MeshInstance3D, ParticleEmitter3D, PointLight3D, SpotLight3D,
+    Transform3D,
 };
 use lamps::*;
 
@@ -312,6 +313,81 @@ fn a_cut_out_that_reads_the_time_is_drawn_every_frame_and_a_still_one_once() {
     let settled = session.lamp_tiles_drawn();
     shoot(&mut session, "tiles-cut-1").expect("drawn");
     assert_eq!(session.lamp_tiles_drawn(), settled);
+}
+
+#[test]
+fn a_cutoff_that_moves_casts_as_a_session_started_there() {
+    let root = fanalor_testkit::scratch_root();
+    // Its alpha rises from one side to the other.
+    let png = fanalor_testkit::png_bytes_with(128, 128, |x, _| [255, 255, 255, (x * 2) as u8]);
+    std::fs::write(root.join("fade.png"), png).expect("written");
+    let cut_at = |cutoff: f32| {
+        let material = format!(
+            "(version: 1, domain: Surface, standard: (alpha: Mask({cutoff}), \
+             base_color_texture: \"fade.png\"))"
+        );
+        std::fs::write(root.join("fade.material.ron"), material).expect("written");
+    };
+    cut_at(0.2);
+    let path = AssetPath::new("fade.material.ron").expect("a path");
+    let start = || {
+        let mut session = empty(root.path());
+        let world = session.world_mut();
+        cube(world, Vec3::new(0.0, -0.5, 0.0), Vec3::new(20.0, 1.0, 20.0));
+        let sheet = cube(world, Vec3::new(0.0, 2.0, 0.0), Vec3::new(2.0, 0.1, 2.0));
+        mesh(world, sheet).material = Some(path.clone());
+        spot(world, (Vec3::new(0.0, 4.0, 0.0), Vec3::ZERO), 40.0, 8.0);
+        camera(world, (Vec3::new(0.0, 3.0, 6.0), Vec3::ZERO), 60.0);
+        session
+    };
+    let mut session = start();
+    let Some(mut last) = shoot(&mut session, "tiles-fade") else {
+        return;
+    };
+    for cutoff in [0.4, 0.6, 0.8] {
+        cut_at(cutoff);
+        session.reload(&path);
+        session.step(1, 1.0 / 60.0);
+        let moved = shoot(&mut session, "tiles-fade").expect("drawn");
+        assert!(furthest(&last, &moved).0 > 20, "{cutoff}: less casts");
+        let there = shoot(&mut start(), "tiles-fade-anew").expect("drawn");
+        assert_eq!(furthest(&moved, &there).0, 0, "{cutoff}");
+        last = moved;
+    }
+    let drawn = session.lamp_tiles_drawn();
+    assert_eq!(drawn, 4, "once a cutoff");
+    shoot(&mut session, "tiles-fade").expect("drawn");
+    assert_eq!(session.lamp_tiles_drawn(), drawn);
+}
+
+#[test]
+fn particles_under_a_light_cast_nothing_and_draw_no_tile() {
+    let Some((mut session, hall)) = open("tiles-no-particles") else {
+        return;
+    };
+    // Under the second spot, large, dark and between it and the floor.
+    let world = session.world_mut();
+    let at = world
+        .get::<Transform3D>(hall.spots[1])
+        .expect("placed")
+        .translation;
+    let emitter = place(world, Transform3D::from_translation(at - Vec3::Y * 2.0));
+    world.insert(
+        emitter,
+        ParticleEmitter3D {
+            rate: 200.0,
+            lifetime: (1.0, 1.0),
+            ..ParticleEmitter3D::default()
+        },
+    );
+    for _ in 0..5 {
+        session.step(3, 1.0 / 60.0);
+        shoot(&mut session, "tiles-particles").expect("drawn");
+    }
+    let world = session.world_mut();
+    let alive = world.get::<ParticleEmitter3D>(emitter).expect("lit");
+    assert!(alive.alive() > 10, "there are some");
+    assert_eq!(session.lamp_tiles_drawn(), 16, "moving as they do");
 }
 
 #[test]
