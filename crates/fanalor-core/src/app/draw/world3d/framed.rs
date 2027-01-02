@@ -19,13 +19,15 @@ use framing::framing;
 pub(super) mod framing;
 
 /// What one world drawn alone keeps from one draw to the next: its draw
-/// list, and what was said about its meshes, sprites and lights. Its own,
-/// not the app's world's, as its entities share their indices: a problem
-/// of one is said once, and never taken for the other's.
+/// list, which of its lights cast, and what was said about its meshes,
+/// sprites and lights. Its own, not the app's world's, as its entities share
+/// their indices: a problem of one is said once, and never taken for the
+/// other's.
 #[derive(Debug, Default)]
 pub(in crate::app) struct Framed3D {
     list: DrawList3D,
     light_warned: HashSet<(Option<Entity>, &'static str)>,
+    lamps: super::lamps::LampEyes,
     crowded_warned: bool,
     /// The view the last draw was seen through.
     #[cfg(test)]
@@ -72,10 +74,11 @@ impl World3D {
         let _ = drawn;
     }
 
-    /// Puts `own`'s list and warnings in place of the frame's, or back.
+    /// Puts `own`'s list, lights and warnings in place of the frame's, or back.
     fn swap_framed(&mut self, own: &mut Framed3D) {
         std::mem::swap(&mut self.list, &mut own.list);
         std::mem::swap(&mut self.light_warned, &mut own.light_warned);
+        std::mem::swap(&mut self.lamps, &mut own.lamps);
         std::mem::swap(&mut self.crowded_warned, &mut own.crowded_warned);
     }
 

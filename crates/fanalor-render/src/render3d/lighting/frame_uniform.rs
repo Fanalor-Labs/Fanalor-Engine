@@ -114,6 +114,16 @@ impl FrameUniform3D {
             ..Self::zeroed()
         }
     }
+
+    /// What a point or spot light's tile is drawn with: `view_proj` its
+    /// world to clip space, a perspective from `position` along `direction`,
+    /// at `time` seconds; nothing else, as [`shadow`](Self::shadow).
+    pub fn lamp(view_proj: Mat4, position: Vec3, direction: Vec3, time: f32) -> Self {
+        Self {
+            eye: position.extend(1.0).to_array(),
+            ..Self::shadow(view_proj, direction, time)
+        }
+    }
 }
 
 /// `time` wrapped at [`FrameUniform3D::TIME_WRAP`]; 0 when not finite.
@@ -208,5 +218,8 @@ mod tests {
         assert_eq!(cascade.eye[3], 0.0, "orthographic");
         assert_eq!(cascade.forward, [0.0, -1.0, 0.0, 0.0]);
         assert_eq!(cascade.ambient, [0.0, 0.0, 0.0, 0.25]);
+        let lamp = FrameUniform3D::lamp(Mat4::IDENTITY, Vec3::ONE, Vec3::X, 1.0);
+        assert_eq!(lamp.eye, [1.0; 4], "a perspective, from the light");
+        assert_eq!(lamp.forward, [1.0, 0.0, 0.0, 0.0]);
     }
 }

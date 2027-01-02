@@ -283,6 +283,10 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   sampler at level 0 — `textureGrad` in GLSL ES 300. `shadow_resolution`
   past the device's limit (2048 is what WebGL2 promises) is drawn at the
   limit, said once.
+- `lamps3d.mjs` requires, on both, a torch's and a lamp's shadows in the
+  native frame's colours: seven tiles of one more layer of that array
+  (never six layers, which GL takes for a cube), each a viewport of its
+  depth attachment.
 - `sky3d.mjs` requires, on both, a panorama sky's ground and the chrome
   sphere's reflection of it in the native frame's colours: the `.hdr`
   read from the asset pack and its harmonics projected on the main
@@ -291,7 +295,7 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   — no compute, and GL samples nothing it draws into — `Rgba16Float`
   where the device can draw it (WebGL2 with `EXT_color_buffer_float`),
   else 8 bits clipped at 1, said once; group 0 holds 12 of WebGL2's 16
-  textures with a custom surface's (16 with one of eight, d169); the light block with the SH is 6 784
+  textures with a custom surface's (16 with one of eight, d169); the light block with the SH and the lamps' tiles is 8 480
   bytes. A panorama past the device's `max_texture_dimension_2d` is
   halved to fit as it loads.
 - **Automatic exposure** (stage 142) meters and adapts by fragment passes
@@ -365,6 +369,7 @@ node crates/fanalor-player/web/test/materials3d.mjs   # surface materials lit as
 node crates/fanalor-player/web/test/custom3d.mjs      # custom surface materials, on both
 node crates/fanalor-player/web/test/lights3d.mjs      # point lights, the sky and fog, on both
 node crates/fanalor-player/web/test/shadows3d.mjs     # cascaded sun shadows and cut-outs, on both
+node crates/fanalor-player/web/test/lamps3d.mjs       # a torch's and a lamp's shadows, on both
 node crates/fanalor-player/web/test/sky3d.mjs         # an HDR sky drawn and lighting, on both
 node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure metered, on both
 node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both

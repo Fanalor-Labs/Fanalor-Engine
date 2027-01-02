@@ -160,7 +160,7 @@ shadow map has no 2D twin — and changes no 2D type.
   receiver as Bevy does — so neither needs a pipeline per light or
   touches the caster pass — the normal one scaled by the sine, the exact
   slope of a texel's error.
-- **Not yet**: point and spot light shadows; blending between cascades (the seam is a step in
+- **Not yet**: ~~point and spot light shadows~~ (built in 190); blending between cascades (the seam is a step in
   sharpness); a fade knob (fixed at the last tenth); softer filters
   (Castaño's, PCSS) and a per-light filter quality; transparent
   coloured shadows; shadow resolution on the options screen (the

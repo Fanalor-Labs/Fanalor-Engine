@@ -23,6 +23,7 @@ mod standard;
 mod uniform;
 mod uses;
 mod vertex_offset;
+mod words;
 
 pub use bank::SurfaceBank;
 pub use compose::{

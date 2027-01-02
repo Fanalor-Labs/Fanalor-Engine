@@ -9,7 +9,7 @@ use super::mixed::{self, Fields};
 use super::point_light3d::{problem, shared};
 
 /// The light's colour, energy and range, its cone's inner and outer
-/// angles in degrees from the axis, and its layers; a field the selection
+/// angles in degrees from the axis, its layers and its shadow; a field the selection
 /// differs on shows `—` or a marked label.
 pub(super) fn show(
     ui: &mut Ui,
@@ -63,6 +63,11 @@ pub(super) fn show(
         "lights these layers",
         "lights only meshes on one of these",
         &mut light.layers,
+    ));
+    claim = claim.or(super::light_shadows3d::show(
+        ui,
+        "spot_light3d_shadows",
+        &mut light.shadows,
     ));
     problem(ui, light.problem());
     claim

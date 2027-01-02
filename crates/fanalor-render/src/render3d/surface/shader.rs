@@ -6,8 +6,7 @@ use std::sync::{Arc, LazyLock, Once};
 
 use wgpu::naga;
 
-use super::compose::standard_source;
-use super::compose::{CUSTOM_TEXTURES, MAX_CUSTOM_TEXTURES};
+use super::compose::{reads_the_frame, standard_source, CUSTOM_TEXTURES, MAX_CUSTOM_TEXTURES};
 use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, SURFACE_TEXTURES};
 use super::slots::OwnSlots;
 use super::vertex_offset;
@@ -27,6 +26,7 @@ pub struct SurfaceShader {
     revision: u64,
     source: String,
     moves_vertices: bool,
+    reads_frame: bool,
     slots: OwnSlots,
     /// Said once a shader: a material is made again at each change.
     short: Once,
@@ -82,6 +82,7 @@ impl SurfaceShader {
         Ok(Self {
             revision: hasher.finish(),
             moves_vertices: vertex_offset::is_called(&source),
+            reads_frame: reads_the_frame(&source),
             slots: OwnSlots::of(&module),
             short: Once::new(),
             source,
@@ -97,6 +98,7 @@ impl SurfaceShader {
         Self {
             revision: hasher.finish(),
             moves_vertices: vertex_offset::is_called(&source),
+            reads_frame: reads_the_frame(&source),
             slots: OwnSlots::of(&naga::front::wgsl::parse_str(&source).expect("parses")),
             short: Once::new(),
             source,
@@ -124,6 +126,13 @@ impl SurfaceShader {
     /// drawn through it grows its bounds for.
     pub fn moves_vertices(&self) -> bool {
         self.moves_vertices
+    }
+
+    /// Whether its material's own text reads what changes from frame to
+    /// frame, the time above all — `in.time`, `frame` — by the words it
+    /// uses, so one that only might counts.
+    pub fn reads_frame(&self) -> bool {
+        self.reads_frame
     }
 
     /// The slots for textures of its own its group 1 has.

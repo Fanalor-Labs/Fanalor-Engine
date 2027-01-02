@@ -5,7 +5,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
 
 use super::{Lighting3D, MAX_DIRECTIONAL, MAX_PUNCTUAL};
-use crate::render3d::shadow::ShadowGpu;
+use crate::render3d::shadow::{LampsGpu, ShadowGpu};
 
 /// One directional light: toward it (unit length) and its colour times
 /// its energy.
@@ -42,8 +42,8 @@ struct SkyLightGpu {
 
 /// The uniform holding every light of a frame: how many of each, then up
 /// to [`MAX_DIRECTIONAL`] directional and [`MAX_PUNCTUAL`] point and spot
-/// lights, then the shadowed light's cascades and the sky's light.
-/// 6 784 bytes — under WebGL2's 16 KiB block (a test holds it there).
+/// lights, then the shadowed light's cascades, the sky's light and the
+/// point and spot lights' shadow tiles. 8 480 bytes — under WebGL2's 16 KiB block (a test holds it there).
 #[repr(C)]
 #[derive(Debug, Clone, Copy, PartialEq, Pod, Zeroable)]
 pub struct LightsUniform3D {
@@ -52,6 +52,7 @@ pub struct LightsUniform3D {
     punctual: [PunctualGpu; MAX_PUNCTUAL],
     shadow: ShadowGpu,
     sky: SkyLightGpu,
+    lamps: LampsGpu,
 }
 
 impl LightsUniform3D {
@@ -61,7 +62,10 @@ impl LightsUniform3D {
     /// nothing, but keeps its slot so an instance's indices still point at
     /// the light they were chosen for.
     pub fn new(lighting: &Lighting3D) -> Self {
-        let mut out = Self::zeroed();
+        let mut out = Self {
+            lamps: LampsGpu::NONE,
+            ..Self::zeroed()
+        };
         let finite3 = |c: [f32; 3]| c.map(|c| if c.is_finite() { c.max(0.0) } else { 0.0 });
         let energy = |e: f32| if e.is_finite() { e.max(0.0) } else { 0.0 };
         let directional = lighting.directional.iter().take(MAX_DIRECTIONAL);
@@ -133,6 +137,13 @@ impl LightsUniform3D {
         self
     }
 
+    /// Itself with the point and spot lights shadowed through `lamps`: the
+    /// tiles the shadow pass drew them into.
+    pub(crate) fn with_lamps(mut self, lamps: &LampsGpu) -> Self {
+        self.lamps = *lamps;
+        self
+    }
+
     /// Itself with every lit surface tinted by the shadow cascade it reads
     /// when `tint`: the editor's cascade debug view
     /// ([`Overlay3D::cascade_tint`](crate::render3d::Overlay3D::cascade_tint)).
@@ -153,16 +164,20 @@ mod tests {
         assert!(size_of::<PunctualGpu>() <= 64, "the plan's budget a light");
         // The lights, then 140's four cascades: a matrix each, their
         // splits, both biases, the light and count, the fade and texel;
-        // then 141's nine harmonics and the sky's numbers.
+        // then 141's nine harmonics and the sky's numbers; then 190's
+        // sixteen tiles — a matrix, a rectangle and the biases each — and
+        // the lights' table of them.
         let cascades = size_of::<ShadowGpu>();
         assert_eq!(cascades, 4 * 64 + 5 * 16);
         let sky = size_of::<SkyLightGpu>();
         assert_eq!(sky, 9 * 16 + 16);
+        let lamps = size_of::<LampsGpu>();
+        assert_eq!(lamps, 16 * 96 + 128 + 32);
         assert_eq!(
             size_of::<LightsUniform3D>(),
-            16 + 4 * 32 + 128 * 48 + cascades + sky
+            16 + 4 * 32 + 128 * 48 + cascades + sky + lamps
         );
-        assert_eq!(size_of::<LightsUniform3D>(), 6784);
+        assert_eq!(size_of::<LightsUniform3D>(), 8480);
         let limits = wgpu::Limits::downlevel_webgl2_defaults();
         assert_eq!(limits.max_uniform_buffer_binding_size, 16 << 10);
         assert!(size_of::<LightsUniform3D>() as u64 <= limits.max_uniform_buffer_binding_size);
