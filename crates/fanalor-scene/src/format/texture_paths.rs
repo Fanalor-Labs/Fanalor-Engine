@@ -4,7 +4,8 @@
 //! entities naming them arrive: the decode is most of a texture's cost, and
 //! the entity's own resolve then finds the texture already in the store.
 //! The same components the loop resolves textures for (`spawning.rs`
-//! in `fanalor-core`, and a `Sprite3D`'s and a 3D emitter's on the frame); one this list misses is still drawn — its texture is
+//! in `fanalor-core`, and a `Sprite3D`'s, a 3D emitter's and a decal's on
+//! the frame); one this list misses is still drawn — its texture is
 //! decoded where it is resolved, on the frame, as before.
 
 use std::collections::{HashMap, HashSet};
@@ -15,7 +16,8 @@ use fanalor_render::texture::TextureUse;
 
 use super::save::EntityRecord;
 use crate::{
-    MeshInstance3D, ParticleEmitter2D, ParticleEmitter3D, PointLight2D, Sprite2D, Sprite3D, Tilemap,
+    Decal3D, MeshInstance3D, ParticleEmitter2D, ParticleEmitter3D, PointLight2D, Sprite2D,
+    Sprite3D, Tilemap,
 };
 
 /// Every texture `records` name, each once, in the order first named.
@@ -59,6 +61,11 @@ pub fn texture_paths<'a>(records: impl IntoIterator<Item = &'a EntityRecord>) ->
                 ParticleEmitter3D::NAME => {
                     if let Ok(emitter) = value.into_rust::<ParticleEmitter3D>() {
                         add(emitter.texture);
+                    }
+                }
+                Decal3D::NAME => {
+                    if let Ok(decal) = value.into_rust::<Decal3D>() {
+                        add(decal.whole_image().map(|(path, _)| path.clone()));
                     }
                 }
                 PointLight2D::NAME => {
@@ -117,9 +124,12 @@ pub fn image_uses(records: &[EntityRecord], root: &Path) -> NamedImages {
         let sprite = sprite.and_then(|value| value.into_rust::<Sprite3D>().ok());
         let emitter = record.components.get(ParticleEmitter3D::NAME);
         let emitter = emitter.and_then(|value| value.into_rust::<ParticleEmitter3D>().ok());
+        let decal = record.components.get(Decal3D::NAME);
+        let decal = decal.and_then(|value| value.into_rust::<Decal3D>().ok());
         let whole = [
             sprite.as_ref().and_then(Sprite3D::whole_image),
             emitter.as_ref().and_then(ParticleEmitter3D::whole_image),
+            decal.as_ref().and_then(Decal3D::whole_image),
         ];
         for (path, read_as) in whole.into_iter().flatten() {
             images.add(path.clone(), Some(read_as));
@@ -281,7 +291,7 @@ mod tests {
             entity
         };
         let (mesh, flat, whole, framed) = (spawn(), spawn(), spawn(), spawn());
-        let (puff, smoke) = (spawn(), spawn());
+        let (puff, smoke, print) = (spawn(), spawn(), spawn());
         let cube = MeshInstance3D::new(fanalor_assets::BuiltinMesh::Cube);
         world.insert(mesh, cube.with_material(path("leaf.material.ron")));
         let sprite = Sprite2D {
@@ -306,6 +316,8 @@ mod tests {
         };
         world.insert(puff, puffs);
         world.insert(smoke, frames);
+        let foot = Decal3D::picture(path("foot.png"), fanalor_render::glam::Vec3::ONE);
+        world.insert(print, foot);
         let registry = ComponentRegistry::with_defaults();
         let file = to_scene_file(&world, &registry).expect("saved");
 
@@ -314,14 +326,15 @@ mod tests {
         let cut = TextureUse::cut_out(0.5);
         let sprite3d = Sprite3D::new(path("leaf.png"));
         let (_, read_as) = sprite3d.whole_image().expect("its image");
-        assert!(found[0].1.contains(&cut) && found[0].1.contains(&read_as));
-        assert_eq!(found[0].0, path("leaf.png"));
-        assert_eq!(found[1], (path("leaf_n.png"), vec![TextureUse::Normal]));
-        let read_as = vec![TextureUse::Translucent];
-        assert_eq!(found[2], (path("puff.png"), read_as));
-        assert_eq!(found[3], (path("smoke.png"), vec![]), "cut into frames");
-        assert_eq!(found[4], (path("walk.png"), vec![]), "cut into frames");
-        assert_eq!(found.len(), 5);
+        let translucent = || vec![TextureUse::Translucent];
+        assert_eq!(found[0], (path("foot.png"), translucent()));
+        assert_eq!(found[1].0, path("leaf.png"));
+        assert!(found[1].1.contains(&cut) && found[1].1.contains(&read_as));
+        assert_eq!(found[2], (path("leaf_n.png"), vec![TextureUse::Normal]));
+        assert_eq!(found[3], (path("puff.png"), translucent()));
+        assert_eq!(found[4], (path("smoke.png"), vec![]), "cut into frames");
+        assert_eq!(found[5], (path("walk.png"), vec![]), "cut into frames");
+        assert_eq!(found.len(), 6);
     }
 
     #[test]
