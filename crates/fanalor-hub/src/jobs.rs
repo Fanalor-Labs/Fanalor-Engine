@@ -36,6 +36,9 @@ pub enum JobEvent {
     },
     /// A compiler error, as a terminal shows it.
     Error(String),
+    /// What `cargo xtask migrate` leaves to change by hand in the project, as
+    /// of now: all of it, in place of what was said before.
+    ByHand(Vec<String>),
     /// A project was made in this folder (before it is built).
     Created(PathBuf),
     /// The job ended.
@@ -64,17 +67,6 @@ pub struct JobState {
     pub output: Vec<String>,
     /// How it ended, once it has.
     pub outcome: Option<Result<Finished, String>>,
-}
-
-impl JobState {
-    /// What its `cargo xtask migrate` could not do and asks for by hand
-    /// (`by hand: <file>: <why>` lines): an upgrade that builds is not done
-    /// with while there is one, and its build's output buries it.
-    pub fn by_hand(&self) -> impl Iterator<Item = &str> {
-        self.output
-            .iter()
-            .filter_map(|line| line.strip_prefix("by hand: "))
-    }
 }
 
 /// A job running, or ended.
@@ -181,7 +173,7 @@ impl Job {
             }
             JobEvent::Progress { done, total } => (state.done, state.total) = (*done, *total),
             JobEvent::Error(error) => state.errors.push(error.clone()),
-            JobEvent::Created(_) => {}
+            JobEvent::Created(_) | JobEvent::ByHand(_) => {}
             JobEvent::Finished(outcome) => state.outcome = Some(outcome.clone()),
         }
     }

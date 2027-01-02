@@ -170,8 +170,11 @@ files); or everything (`git checkout -- .`, or every file of the
 backup). Test:
 `a_lock_git_does_not_track_is_backed_up_and_a_tracked_one_is_not`.
 What `migrate` cannot do it prints as `by hand:` lines (a material the new engine
-refuses), and the panel repeats them under the outcome (`JobState::by_hand`): an
-upgrade that says Built would hide them among the build's lines.
+refuses), and the panel lists them under the outcome (`Hub::by_hand`): an upgrade
+that says Built would hide them among the build's lines. They are apart from the
+output, which drops its oldest, and outlast the build: a later one of the project
+runs `migrate --check` first while there is any, and replaces them by its answer.
+They are not saved: a Hub started again does not know them, and the command does.
 
 **The lock follows 184's decision: never `cargo update`**, which would
 move every third-party crate past what the release was tested with.

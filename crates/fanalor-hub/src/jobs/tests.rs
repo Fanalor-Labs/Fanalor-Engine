@@ -181,18 +181,3 @@ fn an_upgrade_of_a_dirty_tree_is_refused_and_changes_0_bytes() {
         manifest
     );
 }
-
-#[test]
-fn what_migrate_asks_for_by_hand_is_found_among_the_output_of_the_build_after_it() {
-    let mut job = Job::spawn("upgrades", Path::new("."), |reporter| {
-        reporter.line("by hand: game/assets/ground.material.ron: 6 textures");
-        reporter.line("1 of 3 scene, prefab and clip files rewritten");
-        for i in 0..600 {
-            reporter.line(format!("   Compiling crate-{i} v1.0.0"));
-        }
-        Ok(Finished::Editor(PathBuf::from("/x")))
-    });
-    wait(&mut job, Duration::from_secs(30));
-    let by_hand: Vec<&str> = job.state().by_hand().collect();
-    assert_eq!(by_hand, ["game/assets/ground.material.ron: 6 textures"]);
-}
