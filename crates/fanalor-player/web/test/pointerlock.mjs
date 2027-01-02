@@ -29,7 +29,9 @@ const colours = { floor: encode([0.35, 0.37, 0.4]) };
 
 const lockElement = (page) => page.evaluate(() => document.pointerLockElement?.tagName ?? null);
 
-async function until(read, wanted, timeout = 5000) {
+// Patient: on a software adapter with the machine busy, the game's next
+// tick — what reads the lock back — came 11 s after the click (stage 196).
+async function until(read, wanted, timeout = 30_000) {
   const deadline = Date.now() + timeout;
   let now = await read();
   while (now !== wanted && Date.now() < deadline) {

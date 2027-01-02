@@ -23,6 +23,7 @@ last release: the fragments in `changelog/unreleased/`, and
 
 ## Releases
 
+- [0.7.0](changelog/0.x/0.7/0.7.0.md) — 2027-01-02 · [tag][0.7.0]
 - [0.6.6](changelog/0.x/0.6/0.6.6.md) — 2027-01-01 · [tag][0.6.6]
 - [0.6.5](changelog/0.x/0.6/0.6.5.md) — 2026-12-29 · [tag][0.6.5]
 - [0.6.4](changelog/0.x/0.6/0.6.4.md) — 2026-12-29 · [tag][0.6.4]
@@ -38,7 +39,8 @@ last release: the fragments in `changelog/unreleased/`, and
 - [0.3.0](changelog/0.x/0.3/0.3.0.md) — 2026-11-24 · [tag][0.3.0]
 - [0.1.0](changelog/0.x/0.1/0.1.0.md) — 2026-11-24 · [tag][0.1.0]
 
-[Unreleased]: https://github.com/Fanalor-Labs/Fanalor-Engine/compare/v0.6.6...HEAD
+[Unreleased]: https://github.com/Fanalor-Labs/Fanalor-Engine/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.7.0
 [0.6.6]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.6
 [0.6.5]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.5
 [0.6.4]: https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.4

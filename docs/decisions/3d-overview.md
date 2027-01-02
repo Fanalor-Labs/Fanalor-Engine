@@ -1,8 +1,9 @@
 # 3D: a parallel subsystem (stage 132+)
 
 **Built in 0.5** (stages 132–161, played together in 162), **grown in
-0.6** (stages 173a–183, played together in 186). This is the shape 0.5
-built and 0.6 extended. Each part below says which stage built it, and
+0.6** (stages 173a–183, played together in 186) and **made to look better
+in 0.7** (stages 188–195, played together in 196). This is the shape 0.5
+built and the two after it extended. Each part below says which stage built it, and
 the stage's decision holds the detail and its **Not yet** list; what is
 still left out is under "Not in 0.5" at the end. It replaces the direction
 recorded in "When 3D arrives: one world, two render paths", which it keeps
@@ -27,6 +28,15 @@ floors and vertices, gives a model a variant to add components to, edits
 a prefab where it stands in its scene and shows every asset as a
 thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 0.4 names are gone ("Naming").
+
+With 0.7 a ground does not shimmer far away and blends up to eight painted
+layers in one material; a torch and a spot light cast shadows; a footprint,
+a scorch or the ring of an area is a `Decal3D` over whatever is there; fire,
+smoke, dust and sparks are `ParticleEmitter3D`s; corners and contacts keep
+out the sky's light; and the player picks low, medium or high, a phone
+starting at low. The lit stage reads 14 of WebGL2's 16 textures with all of
+it. Its cost on a real GPU is not measured: every figure in those decisions
+is a software rasterizer's.
 
 | Stage | What, and where it is below | Decision |
 | --- | --- | --- |
@@ -83,15 +93,16 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 189 (0.7) | A material's four textures, each of which may hold layers; the ground that ships ("Materials") | [A material's texture may hold layers](189-a-materials-texture-may-hold-layers.md) |
 | 190 (0.7) | Point and spot lights cast shadows through tiles of one more layer ("Lights, shadows and the environment") | [Point and spot lights cast through tiles of one layer](190-point-and-spot-lights-cast-through-tiles.md) |
 | 191 (0.7) | `Decal3D`: pictures, discs and rings laid over the surfaces in a box, read before the light ("The 3D pass") | [A decal is read in the lit shader, before the light](191-a-decal-is-read-in-the-lit-shader-before-the-light.md) |
+| 192a (0.7) | What 2D's particles and 3D's will share, as functions of values; `ParticleEmitter2D`, scene format version 4 ("Naming", "The migration") | [What particles of both dimensions share](192a-what-particles-of-both-dimensions-share.md) |
+| 192b (0.7) | `ParticleEmitter3D`: simulated on the CPU, one instanced draw an emitter among the blended ("The 3D pass") | [A 3D emitter is one instanced draw among the blended](192b-a-3d-emitter-is-one-instanced-draw-among-the-blended.md) |
 | 193 (0.7) | Ambient occlusion from a depth drawn first; particles that fade by the same depth ("The 3D pass", "Lights, shadows and the environment", "Where settings live") | [Corners darken by the depth drawn first](193-corners-darken-by-the-depth-drawn-first.md) |
 | 194 (0.7) | The player picks low, medium or high: what each draws of the project's settings, on the options screen and from a tick ("Where settings live") | [A lower quality is the most a level draws](194-a-lower-quality-is-the-most-a-level-draws.md) |
 | 195 (0.7) | The courtyard with all of it: a ground of layers, a torch, footprints, dust, the tag's ring, the options ("The sample") | [The courtyard uses what 0.7 added, together](195-the-courtyard-uses-what-0-7-added-together.md) |
+| 196 (0.7) | Everything in 0.7, played together: one scene with all of it, as a test | [The 0.7 stages played together](196-the-0-7-stages-played-together.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken; undone by 189 ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
 | d172 (0.6.4) | A mesh collider in a world with no body: built by the query that meets it ("Physics", "Models: glTF") | [A mesh is solid whether or not a step runs](d172-a-mesh-is-solid-whether-or-not-a-step-runs.md) |
-| 192a (0.7) | What 2D's particles and 3D's will share, as functions of values; `ParticleEmitter2D`, scene format version 4 ("Naming", "The migration") | [What particles of both dimensions share](192a-what-particles-of-both-dimensions-share.md) |
-| 192b (0.7) | `ParticleEmitter3D`: simulated on the CPU, one instanced draw an emitter among the blended ("The 3D pass") | [A 3D emitter is one instanced draw among the blended](192b-a-3d-emitter-is-one-instanced-draw-among-the-blended.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -568,8 +579,9 @@ loads); `domain: Surface` is a 3D material.
   bridges").
 - **Fragment textures** stay inside WebGL2's 16: five standard, the shadow
   array, the specular cube and the BRDF table, a material's own four, each
-  of which may hold layers (stage 189, decision 189), and the decals' atlas
-  (stage 191): 13 in all. Three are free for what the lit stage gains.
+  of which may hold layers (stage 189, decision 189), the decals' atlas
+  (stage 191) and the ambient occlusion (stage 193): 14 in all. Two are
+  free for what the lit stage gains.
 - Rejected: a separate `.material3d.ron` (two asset kinds a user must tell
   apart in the browser, two loaders), a shader graph (as in stage 83), and
   materials writing the whole vertex stage (Bevy's `vertex_shader`):

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Hoja de ruta — Fanalor Engine</title>
-  <meta name="description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D con ajuste a superficies, suelos y vértices, y Fanalor Hub. Después: la 0.7 y la 0.8.">
+  <meta name="description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6, animación e interacción. La 0.7 es calidad visual para el 3D: suelos de capas, sombras de las lámparas, calcomanías, partículas, oclusión ambiental y una calidad que elige el jugador. Después: mundos grandes en la 0.8.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Hoja de ruta — Fanalor Engine">
-  <meta property="og:description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D con ajuste a superficies, suelos y vértices, y Fanalor Hub. Después: la 0.7 y la 0.8.">
+  <meta property="og:description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6, animación e interacción. La 0.7 es calidad visual para el 3D: suelos de capas, sombras de las lámparas, calcomanías, partículas, oclusión ambiental y una calidad que elige el jugador. Después: mundos grandes en la 0.8.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/roadmap.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Hoja de ruta — Fanalor Engine">
-  <meta name="twitter:description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6 trae animación e interacción: cinemática inversa, ragdolls, eventos en los clips, clics e interfaz en el mundo 3D, un editor 3D con ajuste a superficies, suelos y vértices, y Fanalor Hub. Después: la 0.7 y la 0.8.">
+  <meta name="twitter:description" content="Fanalor 0.5 añadió el 3D junto al 2D en un solo motor; la 0.6, animación e interacción. La 0.7 es calidad visual para el 3D: suelos de capas, sombras de las lámparas, calcomanías, partículas, oclusión ambiental y una calidad que elige el jugador. Después: mundos grandes en la 0.8.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -58,7 +58,7 @@
       <div class="wrap">
         <p class="kicker">Dónde está</p>
         <h1>Hoja de ruta</h1>
-        <p class="lede">La versión 0.6.6 es la actual: animación e interacción, con las correcciones y pequeñas novedades de sus parches. Un personaje alcanza, mira, cae como un ragdoll y oye sus propios pasos; un juego recibe clics en su mundo 3D y muestra interfaz en él; el editor 3D coloca lo que se mueve sobre superficies, suelos y vértices, edita prefabs 3D y muestra miniaturas; y un juego puede vivir en su propio repositorio, con Fanalor Hub, y funcionar en un teléfono Android. Después vienen la 0.7 y la 0.8.</p>
+        <p class="lede">La versión 0.7.0 es la actual: calidad visual para el 3D. Un suelo mezcla capas pintadas y no centellea a lo lejos, las lámparas proyectan sombras, las huellas y las quemaduras se posan en cualquier superficie, el fuego y el humo arden en el mundo 3D, los rincones son más oscuros y el jugador elige cuánto se dibuja. Un juego hecho con la 0.6 pasa a ella con un comando y una guía corta. Después viene la 0.8.</p>
       </div>
     </section>
     <article class="section prose">
@@ -85,7 +85,7 @@
         <p>La 0.5.1 reúne las etapas 164 a 172 y salda la deuda que dejó la 0.5, sin ningún subsistema nuevo. La GPU por software de la CI vuelve a ser fiable, y una prueba de GPU que falla deja sus capturas y su registro. Un dispositivo de GPU perdido detiene el dibujo y lo dice en lugar de cerrar el juego. Un servidor sin ventana construye los colisionadores de malla de un modelo. La vista de juego del editor es la pantalla del juego que se ejecuta, con su cursor y una interfaz que responde. Las zonas táctiles y el arrastre de un dedo permiten jugar con los dedos (probados después en un móvil Android en Courtyard, aún no en las plantillas ni en un iPhone) a las dos plantillas de <code>cargo xtask new-game</code> y a Courtyard, y las plantillas saltan. <code>cargo xtask new-game</code> rechaza un nombre que ya usa el espacio de trabajo. La etapa 172 lo jugó todo junto antes de la versión.</p>
         <p>La 0.5.2 es un parche sin etapas propias: corrige lo que encontró la primera prueba del motor en un móvil Android real. Las cajas de los juegos del sitio caben en un móvil, con un botón de pantalla completa que lo mantiene en horizontal; la interfaz se encoge en una pantalla pequeña; dos sólidos 2D a un pelo de distancia se tocan, así que los ladrillos de Breakout se rompen cuando la bola los golpea; los pasos de Courtyard se oyen en un móvil; y un cuerpo 2D dormido se despierta cuando cambia su colisionador. Estas correcciones se probaron en el mismo móvil Android después de la versión y funcionan; aún no se han probado en un iPhone. También añade una lista de comprobación de versión con <code>cargo xtask release-check</code>, y convierte el registro de cambios en un archivo por versión.</p>
         <p>La 0.5.3 es otro parche sin etapas propias, y no rompe ninguna API. Un dispositivo de GPU perdido se crea de nuevo y el juego sigue dibujando, donde la 0.5.1 dejaba de dibujar; un juego elige el tamaño de su HUD mientras se ejecuta, y la pantalla de opciones tiene un control deslizante para ese tamaño; un pulgar en un stick virtual ya no pulsa los botones por los que se desliza; la sala de Courtyard está pensada para un móvil, y su línea de ayuda nombra los controles del mando. <code>cargo xtask conventions</code> comprueba las convenciones del código en cada pull request, y <code>cargo xtask new-game</code> rechaza un nombre que el propio Rust usa. La sala en un móvil y la corrección táctil aún no se han probado en un móvil real.</p>
-        <h2>Ahora — 0.6, animación e interacción</h2>
+        <h2>0.6 — animación e interacción</h2>
         <p>La 0.6 hace que un personaje reaccione y que el mundo responda. La 0.6.0 reúne las etapas 173 a 186; los capítulos <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/09-effects-and-animation.md">Efectos y animación</a>, <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/14-models.md">Modelos</a> de la guía describen lo que hay, y <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/00-hub.md">Empezar con Fanalor Hub</a>, el gestor de proyectos.</p>
         <p>Las etapas 173a y 173b ordenan la API antes de fijarla. Desaparecen los nombres de la 0.4, que la 0.5 mantenía como alias obsoletos; el tamaño del HUD se une al resto de opciones en un solo archivo; los demás tipos 2D que tienen gemelo 3D llevan <code>2D</code>; y los tipos de ajustes y de error pueden crecer sin romper un juego. Desde la 0.6.0, un parche mantiene la API, y la CI lo comprueba en cada pull request.</p>
         <p>La etapa 174 deja que un modelo diga qué colisiona con el nombre de sus partes, como los leen Godot y Unreal: una parte llamada <code>-col</code> colisiona con sus triángulos, <code>-convcol</code> con su envolvente, <code>-colonly</code> sin dibujarse, y las partes <code>UCX_</code>, <code>UBX_</code>, <code>USP_</code> y <code>UCP_</code> son una envolvente, una caja, una esfera y una cápsula ajustadas a su malla. El escenario de Courtyard colisiona ahora con sus propias mallas, sin ningún colisionador colocado a mano.</p>
@@ -105,9 +105,20 @@
         <p>La 0.6.4 es un parche sin etapa propia, y mantiene la API, a la que solo añade, para lo que pidió un juego. Una entidad predicha ya no se dibuja en el pasado entre dos pasos fijos; un colisionador 3D de malla es sólido en un mundo sin cuerpos; un cambio de escena deja las instancias de prefab que se quedan como las tiene el juego, y el nivel de un cliente trae las suyas completas; <code>UiHiddenText</code> oculta lo que se escribe en un campo de texto, para una contraseña; <code>tick.close_requested()</code> da al juego un último fotograma para guardar al cerrarse su ventana; <code>tick.ui.screen()</code> dice qué tamaño tiene la pantalla en los puntos del HUD; y un material de superficie puede nombrar ocho texturas propias, también en el navegador.</p>
         <p>La 0.6.5 es un parche sin etapa propia, y mantiene la API, a la que solo añade. Un juego funciona en un teléfono Android: <code>android_main!</code> convierte su biblioteca en una app que abre el sistema, y <code>cargo xtask dist --android</code> la empaqueta como APK, sin Java ni Gradle. Se ha probado en un teléfono Android real.</p>
         <p>La 0.6.6 es un parche sin etapa propia, y mantiene la API, a la que solo añade. La compensación de lag de un servidor 3D cuesta según los personajes que marca, un botón en pantalla oye el toque mientras se escribe en un campo de texto, y <code>cargo xtask dist --android-emulator</code> empaqueta un juego para el emulador de un PC.</p>
-        <h2>Después — la 0.7 y la 0.8</h2>
+        <h2>Ahora — 0.7, calidad visual</h2>
+        <p>La 0.7 hace que el mundo 3D se vea mejor, en WebGPU y en WebGL2, y deja que cada jugador diga cuánto se dibuja. La 0.7.0 reúne las etapas 187 a 196; el capítulo <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/guide/13-3d.md">3D</a> de la guía describe lo que hay. El bloom, las curvas de tono y la exposición automática ya estaban en el motor. Se ha construido y probado con renderizadores por software, así que lo que cuesta en una GPU real está por medir.</p>
+        <p>La etapa 187 mantiene viva la versión menor anterior mientras se construye la siguiente: la 0.6 se puede corregir desde una rama propia, y cada una de sus versiones vuelve a la rama principal.</p>
+        <p>La etapa 188 acaba con el centelleo de las superficies lejanas. Una textura tiene copias más pequeñas de sí misma, promediadas según lo que su material lee en ella: un color como luz, un mapa de normales como direcciones y un recorte sin perder sus hojas a ninguna distancia. Un suelo visto casi de canto sigue nítido, y el 2D se dibuja como antes.</p>
+        <p>La etapa 189 permite que una textura de un material lleve muchas imágenes en capas, y trae un shader de suelo que mezcla hasta ocho según unos pesos pintados, cada una repetida a su tamaño. Así un material se queda en cuatro texturas propias, y queda sitio para todo lo que sigue, también en un navegador.</p>
+        <p>La etapa 190 permite que las luces puntuales y los focos proyecten sombras. Las luces que más ocupan en pantalla se reparten dieciséis casillas del mapa de sombras, y una casilla solo se vuelve a dibujar cuando cambia su luz o algo a su alcance.</p>
+        <p>La etapa 191 añade las calcomanías: una huella, una quemadura o el anillo nítido que marca una zona, puestos sobre las superficies que caen dentro de una caja e iluminados con ellas. Un juego deja una con una sola llamada, y se borra cuando pasa su tiempo.</p>
+        <p>Las etapas 192a y 192b llevan las partículas al 3D: fuego, humo, polvo y chispas, que nacen de un punto, una esfera, una caja, un cono o un anillo, y miran a la cámara, se mantienen en pie, se tumban en el suelo o se estiran al moverse. Cada emisor es un solo dibujo en todos los backends, y comparte curvas, degradados y secuencias de imágenes con el emisor 2D.</p>
+        <p>La etapa 193 añade la oclusión ambiental: los rincones y los contactos dejan fuera la luz del cielo, mientras que la del sol y la de las lámparas no cambian. Con esa misma profundidad, el humo puede desvanecerse al tocar el suelo.</p>
+        <p>La etapa 194 deja la elección al jugador: baja, media o alta, en la pantalla de opciones, desde el fotograma siguiente y guardada para la próxima vez. Mientras no elige, un ordenador dibuja en alta, su navegador en media y un teléfono en baja, y cada proyecto dice qué dibuja cada nivel.</p>
+        <p>La etapa 195 lo reúne todo en Courtyard: losas y musgo, una antorcha que parpadea, huellas que se borran, polvo, el anillo donde caería un toque y la pantalla de opciones. La etapa 195a crea un proyecto nuevo solo para los motores que saben leerlo.</p>
+        <p>La etapa 196 lo prueba todo junto antes de la versión.</p>
+        <h2>Después — la 0.8</h2>
         <p>Planeado, no construido. Cada versión tiene su propia especificación, escrita tras ver cómo lo hacen Godot, Unity, Unreal y Bevy, y sus etapas empiezan cuando se acuerda.</p>
-        <p><strong>La 0.7</strong> es calidad visual: posprocesado (bloom, oclusión ambiental, mapeo de tonos), calcomanías y partículas 3D.</p>
         <p><strong>La 0.8</strong> es mundos grandes: una malla de navegación 3D, niveles de detalle, descarte por oclusión y terreno.</p>
         <p>Cada etapa se anota, cuando llega, en la hoja de ruta del README y como un archivo en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/tree/main/docs/decisions">docs/decisions</a>, con su índice en <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/docs/ARCHITECTURE.md">docs/ARCHITECTURE.md</a>.</p>
       </div>
@@ -115,7 +126,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.6 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.7.0 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
