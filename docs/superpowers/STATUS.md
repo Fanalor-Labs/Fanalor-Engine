@@ -19,10 +19,11 @@ when nothing here is open.
   offer `v0.7.0` too, and write 0.6's template under that tag; nothing here
   can change a Hub already handed out. Opening and upgrading a project with an older Hub
   works, but it lists nothing that is left to do by hand.
-- **0.6.x is patched from `support/0.6`** (RELEASE.md, "Patching the last
-  minor", decision 187). Protect `support/**` in the repository's settings,
-  as `main` is, and never mark a 0.6.x release as the latest once 0.7.0 is
-  out: the site's buttons open `releases/latest`.
+- **`support/0.6` ends with 0.7.0** (RELEASE.md, "A patch while the next
+  minor is built"): SECURITY.md supports the latest minor only. To patch 0.6
+  for longer, say so there first, protect `support/**` in the repository's
+  settings as `main` is, and never mark a 0.6.x release as the latest: the
+  site's buttons open `releases/latest`. Otherwise delete the branch.
 - Delete merged branches: `git branch -r --merged origin/main` lists them.
   About 140 older ones are not ancestors of `main`; each is read first.
 
@@ -129,8 +130,9 @@ In no decision:
 - Benchmarks: `ui/panels-20` takes ~445 µs or ~800 µs by process on one
   binary, the cause not found; `batch/upload-fresh`'s threshold is tight on
   lavapipe.
-- Tests that a loaded machine can fail: the netplay round trip's bound, and
-  `pointerlock.mjs` on WebGPU beside a second Chromium.
+- A test that a loaded machine can fail: the netplay round trip's bound.
+- The render settings' line, and a warning about their file, is logged four
+  times as a 3D game starts (196).
 - CI: `fanalor-render`'s and `fanalor-core`'s GPU tests skip where they run
   before lavapipe is installed (164); only the sandbox's wasm has a size
   budget, and a build with another Rust than CI's 1.101 reads otherwise
