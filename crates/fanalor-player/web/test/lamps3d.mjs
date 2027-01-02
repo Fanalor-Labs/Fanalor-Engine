@@ -35,6 +35,7 @@ try {
     site,
     url: server.url,
     name: "lamps3d",
+    paced: true,
     check: async (page) => {
       const { ok, found } = await waitFor(
         page,

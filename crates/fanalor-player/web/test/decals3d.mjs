@@ -33,6 +33,7 @@ try {
     site,
     url: server.url,
     name: "decals3d",
+    paced: true,
     check: async (page) => {
       const { ok, found } = await waitFor(
         page,
