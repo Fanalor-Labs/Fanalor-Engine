@@ -18,6 +18,7 @@ use fanalor_scene::{DrawList3D, MeshInstance3D};
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
+mod draws;
 mod editor_view;
 mod framed;
 pub(in crate::app) use framed::Framed3D;

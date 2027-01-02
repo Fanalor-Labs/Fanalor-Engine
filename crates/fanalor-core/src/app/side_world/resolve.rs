@@ -58,6 +58,13 @@ impl App {
                 device,
                 queue,
             );
+            fanalor_scene::particles3d::resolve_world(
+                world,
+                textures,
+                self.atlases.as_mut(),
+                device,
+                queue,
+            );
             if let Some(atlases) = self.atlases.as_mut() {
                 fanalor_scene::text::icons::resolve_world(world, atlases, textures, device, queue);
             }

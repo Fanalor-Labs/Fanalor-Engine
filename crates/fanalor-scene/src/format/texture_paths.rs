@@ -4,7 +4,7 @@
 //! entities naming them arrive: the decode is most of a texture's cost, and
 //! the entity's own resolve then finds the texture already in the store.
 //! The same components the loop resolves textures for (`spawning.rs`
-//! in `fanalor-core`, and a `Sprite3D`'s on the frame); one this list misses is still drawn — its texture is
+//! in `fanalor-core`, and a `Sprite3D`'s and a 3D emitter's on the frame); one this list misses is still drawn — its texture is
 //! decoded where it is resolved, on the frame, as before.
 
 use std::collections::HashSet;
@@ -13,7 +13,9 @@ use std::path::Path;
 use fanalor_assets::{AssetPath, MaterialDomain};
 
 use super::save::EntityRecord;
-use crate::{MeshInstance3D, ParticleEmitter2D, PointLight2D, Sprite2D, Sprite3D, Tilemap};
+use crate::{
+    MeshInstance3D, ParticleEmitter2D, ParticleEmitter3D, PointLight2D, Sprite2D, Sprite3D, Tilemap,
+};
 
 /// Every texture `records` name, each once, in the order first named.
 /// A component that will not read names nothing here; spawning it is what
@@ -50,6 +52,11 @@ pub fn texture_paths<'a>(records: impl IntoIterator<Item = &'a EntityRecord>) ->
                 }
                 ParticleEmitter2D::NAME => {
                     if let Ok(emitter) = value.into_rust::<ParticleEmitter2D>() {
+                        add(emitter.texture);
+                    }
+                }
+                ParticleEmitter3D::NAME => {
+                    if let Ok(emitter) = value.into_rust::<ParticleEmitter3D>() {
                         add(emitter.texture);
                     }
                 }

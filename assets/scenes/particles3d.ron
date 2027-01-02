@@ -1,0 +1,91 @@
+// Particles in the 3D world: a fire and its smoke before a wall, sparks
+// beside it, and three still puffs that read back in their own colours — a
+// green ring before the wall, a cyan one behind it that must not show, and
+// two of one emitter adding up to violet on black. What
+// crates/fanalor-core/tests/particles3d_scene.rs and
+// crates/fanalor-player/web/test/particles3d.mjs draw.
+(
+    version: 4,
+    entities: [
+        (
+            id: "019fe300-0192-7000-8000-000000000001",
+            components: {
+                "Camera3D": (projection:Perspective(fov_y_degrees:60.0,near:0.1),priority:0,active:true,clear:Color((0.0,0.0,0.0,1.0)),tonemap:r#None),
+                "Name": "Camera",
+                "Transform3D": (translation:(0.0,1.5,6.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000002",
+            components: {
+                "DirectionalLight3D": (color:(1.0,0.97,0.9),energy:1.5),
+                "Name": "Sun",
+                "Transform3D": (translation:(0.0,8.0,0.0),rotation:(-0.3535534,-0.3535534,-0.1464466,0.8535534),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000003",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:plane",color:(0.35,0.35,0.37,1.0)),
+                "Name": "Floor",
+                "Transform3D": (translation:(-1.5,0.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(6.0,1.0,6.0)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000004",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cube",color:(0.45,0.3,0.22,1.0)),
+                "Name": "Wall",
+                "Transform3D": (translation:(-1.5,2.0,-1.0),rotation:(0.0,0.0,0.0,1.0),scale:(6.0,4.0,0.2)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000005",
+            components: {
+                "Name": "Fire",
+                "ParticleEmitter3D": (emitting:true,rate:70.0,max_particles:128,lifetime:(0.6,1.2),speed:(0.8,1.7),direction:(0.0,1.0,0.0),spread:0.3,acceleration:(0.0,1.0,0.0),drag:0.6,shape:Ring(inner:0.0,outer:0.18),size:(0.5,0.1),size_curve:Some([(t:0.0,value:0.4,ease:EaseOut),(t:0.25,value:1.0)]),color_start:(1.0,1.0,1.0,1.0),color_end:(1.0,1.0,1.0,0.0),gradient:Some([(t:0.0,color:(2.0,1.0,0.3,0.0)),(t:0.12,color:(2.0,0.85,0.2,0.3)),(t:0.5,color:(1.6,0.42,0.06,0.28)),(t:1.0,color:(0.6,0.06,0.01,0.0))]),blend:Additive,world_space:true),
+                "Transform3D": (translation:(-0.4,0.15,1.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000006",
+            components: {
+                "Name": "Smoke",
+                "ParticleEmitter3D": (emitting:true,rate:14.0,max_particles:128,lifetime:(3.0,4.5),speed:(0.5,0.9),direction:(0.0,1.0,0.0),spread:0.4,acceleration:(0.12,0.25,0.0),drag:0.5,shape:Sphere(radius:0.15),size:(0.5,1.9),color_start:(1.0,1.0,1.0,1.0),color_end:(1.0,1.0,1.0,0.0),gradient:Some([(t:0.0,color:(0.34,0.34,0.36,0.0)),(t:0.12,color:(0.34,0.34,0.36,0.45)),(t:0.5,color:(0.34,0.34,0.36,0.25)),(t:1.0,color:(0.34,0.34,0.36,0.0))]),rotation:(0.0,6.2831855),angular_velocity:(-0.4,0.4),lit:true,world_space:true),
+                "Transform3D": (translation:(-0.4,1.0,0.9),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000007",
+            components: {
+                "Name": "Sparks",
+                "ParticleEmitter3D": (emitting:true,rate:40.0,max_particles:256,lifetime:(0.5,1.2),speed:(2.0,4.5),direction:(0.0,1.0,0.0),spread:1.0471976,acceleration:(0.0,-9.81,0.0),drag:0.4,size:(0.035,0.015),color_start:(1.0,1.0,1.0,1.0),color_end:(1.0,1.0,1.0,0.0),gradient:Some([(t:0.0,color:(4.0,3.0,1.5,1.0)),(t:0.4,color:(3.0,1.2,0.25,1.0)),(t:1.0,color:(0.8,0.1,0.02,0.0))]),facing:Motion(stretch:0.04),blend:Additive,world_space:true),
+                "Transform3D": (translation:(-0.4,0.2,1.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000008",
+            components: {
+                "Name": "Before The Wall",
+                "ParticleEmitter3D": (emitting:true,rate:1000.0,max_particles:1,lifetime:(3600.0,3600.0),speed:(0.0,0.0),direction:(0.0,1.0,0.0),spread:0.5,acceleration:(0.0,0.0,0.0),size:(1.5,1.5),color_start:(0.1,0.8,0.1,1.0),color_end:(0.1,0.8,0.1,1.0),texture:Some(Path("sprites/ring.png")),world_space:true),
+                "Transform3D": (translation:(-3.0,2.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000009",
+            components: {
+                "Name": "Behind The Wall",
+                "ParticleEmitter3D": (emitting:true,rate:1000.0,max_particles:1,lifetime:(3600.0,3600.0),speed:(0.0,0.0),direction:(0.0,1.0,0.0),spread:0.5,acceleration:(0.0,0.0,0.0),size:(1.5,1.5),color_start:(0.2,0.9,1.0,1.0),color_end:(0.2,0.9,1.0,1.0),texture:Some(Path("sprites/ring.png")),world_space:true),
+                "Transform3D": (translation:(-1.5,2.0,-2.5),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0192-7000-8000-000000000010",
+            components: {
+                "Name": "Added Up",
+                "ParticleEmitter3D": (emitting:true,rate:1000.0,max_particles:2,lifetime:(3600.0,3600.0),speed:(0.0,0.0),direction:(0.0,1.0,0.0),spread:0.5,acceleration:(0.0,0.0,0.0),size:(1.5,1.5),color_start:(0.3,0.0,0.4,1.0),color_end:(0.3,0.0,0.4,1.0),texture:Some(Path("sprites/ring.png")),blend:Additive,world_space:true),
+                "Transform3D": (translation:(3.6,2.0,0.0),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+    ],
+)
