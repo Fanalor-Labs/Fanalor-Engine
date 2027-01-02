@@ -119,8 +119,9 @@ fn what_is_cut_out_of_a_surface_darkens_nothing() {
         };
         let (gone, whole, opaque) = (with(&gone), with(&whole), with(&white));
         let empty = picture(&mut gpu, &[]);
-        assert_eq!(apart(&gone, &empty), 0, "all of it cut out");
-        assert_eq!(apart(&whole, &opaque), 0, "none of it cut out");
+        // Another pipeline than what it is held to: a level of rounding.
+        assert!(apart(&gone, &empty) <= 1, "all of it cut out");
+        assert!(apart(&whole, &opaque) <= 1, "none of it cut out");
         let round = unlike(&whole, &empty);
         assert!(round > 200, "the wall behind darkens round it: {round}");
     }
@@ -220,7 +221,9 @@ fn vertex_offset(in: VertexInput) -> vec3<f32> {
     let to = |other: &[[u8; 4]]| unlike(&round(&moved), &round(other));
     let (as_high, whole, empty) = (to(&as_high), to(&whole), to(&empty));
     println!("unlike: {as_high}, {whole}, {empty}");
-    assert_eq!(as_high, 0);
+    // Its vertices come to the box's by other sums, and a rasterizer may give
+    // a pixel of an edge to one and not the other.
+    assert!(as_high <= 8, "{as_high}");
     assert!(whole > 100 && empty > 100, "{whole}, {empty}");
 }
 
