@@ -1,434 +1,150 @@
-# After 0.6.6 — where to pick up
+# After 0.7.0 — where to pick up
 
-Working file. It holds what is next and what the user still has to
-decide; what 0.6.0 built is in `changelog/0.x/0.6/0.6.0.md` (with
-"Migrating from 0.5"), the README's 0.6.0 paragraph and roadmap rows
-173a–186, and `docs/decisions/` 173a–186; what 0.6.1 to 0.6.6 fixed and
-added is in `changelog/0.x/0.6/0.6.1.md` to `0.6.6.md` and the README's
-paragraphs for each. Rewrite it when 0.7 starts; delete it when nothing
-here is open.
+Working file: what is done by hand, what is next, what is still open. What
+0.7.0 built is in `changelog/0.x/0.7/0.7.0.md`, the README's rows 187–196
+and `docs/decisions/` 187–196. Rewrite it at the next release; delete it
+when nothing here is open.
 
-## 0.6.6: done
+## By hand, the user's
 
-A patch with no stages, as 0.6.1 to 0.6.5 were, the API kept and only
-added to (decision 173b). Three pull requests, each with its changelog
-fragment:
+**The release** (RELEASE.md §3 and §4):
 
-- **#293** (`perf/lag-compensation-children`): 3D lag compensation keeps the
-  children it asks for (decision 156, issue #290).
-- **#294** (`fix/touch-buttons-while-typing`): a touch button hears a tap
-  while a field is typed in (decision 170a, issue #292).
-- **#295** (`fix/apk-on-an-emulator`): `dist --android-emulator` (decision
-  d173, issue #291).
+- The tag `v0.7.0` on the merge commit, then the GitHub release, which the
+  Hub's workflow gives its archives.
+- After the tag: `cargo xtask new-game my-game --standalone ../my-game`, 2D
+  and `--3d`, with no `--engine-path`, builds from it; CI builds a
+  standalone game by path only. Until the tag is out, `main` refuses to make
+  one (decision 195a).
+- **New 0.7 projects are made with 0.7's own Hub.** 0.6.6's and older Hubs
+  offer `v0.7.0` too, and write 0.6's template under that tag; nothing here
+  can change a Hub already handed out. Opening and upgrading a project with an older Hub
+  works, but it lists nothing that is left to do by hand.
+- **0.6.x is patched from `support/0.6`** (RELEASE.md, "Patching the last
+  minor", decision 187). Protect `support/**` in the repository's settings,
+  as `main` is, and never mark a 0.6.x release as the latest once 0.7.0 is
+  out: the site's buttons open `releases/latest`.
+- Delete merged branches: `git branch -r --merged origin/main` lists them.
+  About 140 older ones are not ancestors of `main`; each is read first.
 
-Open after it: why an optimised arm64 APK dies on an emulator that
-translates it, never reproduced here; what d173's **Not yet** lists.
+**A real GPU**, where nothing of 0.7 has run:
 
-The release PR, from `release/0.6.6`, is the version bump, the changelog,
-the README, the bug template, the site in both languages, the guide's
-standalone tag and this file. CI's `semver` job compares it with the
-newest `v0.6` tag.
+- What 0.7 costs there is not measured: the occlusion added about half to
+  the courtyard's frame on a software rasterizer (decision 193), lamps'
+  shadows and decals have figures from there alone (190, 191). Measure the
+  courtyard at low, medium and high; the defaults of 194 rest on it.
+- ANGLE over Direct3D 11, Chrome's WebGL2 on Windows: lamps' shadows and
+  decals were not seen on it.
+- The editor: a decal's and an emitter's shape and preview, a material's
+  layers in the inspector; of 0.6's, Create ragdoll, a model's variant, Open
+  in context, thumbnails on a big folder, snapping.
+- A driver's own reset (a Windows TDR) under the editor and the player: the
+  recovery ran on llvmpipe only (d158).
 
-**By hand, the user's:**
+**A phone** (RELEASE.md §4), an Android one and an iPhone in Safari, which
+has not been tried at all:
 
-- **Protect `support/**`** in the repository's settings, as `main` is,
-  and once 0.7.0 is out do not mark a 0.6.x release as the latest (the
-  site's buttons open `releases/latest`).
-- **Branches to delete**: the release's own
-  (`perf/lag-compensation-children`, `fix/touch-buttons-while-typing`,
-  `fix/apk-on-an-emulator`, `release/0.6.6`), 0.6.5's
-  (`feature/android`, `docs/android-on-a-real-phone`, `release/0.6.5`),
-  0.6.4's
-  (`fix/predicted-entity-in-the-past`, `feature/hidden-text-field`,
-  `feature/surface-textures`, `feature/close-requested`,
-  `feature/screen-in-points`, `fix/mesh-collider-without-bodies`,
-  `fix/persistent-prefab-instances`, `release/0.6.4`), 0.6.3's
-  (`feature/server-transport`, `fix/clippy-new-stable`,
-  `feature/measure-text`, `feature/clipboard`,
-  `perf/query3d-broad-phase`, `release/0.6.3`), 0.6.2's
-  (`fix/scene-open-syncs-prefabs`, `perf/skin-joints-cached`,
-  `feature/game-close`, `fix/far-loops-free-voices`,
-  `feature/options-language`, `feature/material-vertex-offset`,
-  `fix/test-port-races`, `perf/bench-interest-layout`,
-  `fix/streaming-walk-test`, `release/0.6.2`), 0.6.1's
-  (`fix/capsule-box-diagonal`, `fix/hub-first-user`,
-  `fix/hot-reload-windows`, `fix/template-ci-disk`, `release/0.6.1`),
-  and the ones merged into `main` before them, 0.6.0's included:
-  `release/0.5.1`–`release/0.6.0`, `feature/173a-api-cleanup` through
-  `feature/186-dogfood`, `fix/165-device-lost` through
-  `fix/169-names`, `feat/170a-touch-input`, `feat/170b-phone-templates`,
-  `feat/171-courtyard-phone`, `feat/release-checklist`,
-  `fix/courtyard-lobby-phone`, `fix/device-recovery`,
-  `fix/hud-scale-runtime`, `fix/new-game-reserved-names`,
-  `fix/phone-hud-sound`, `fix/touch-pointer-zones`,
-  `fix/web-phone-layout`, `perf/release-profile`, `ci/164-gpu-trust`,
-  `ci/gpu-soak-mesa`, `ci/mesa-26-3`, `ci/pages-demo-cache`,
-  `docs/changelog-split`, `docs/claude-md-0.6`, `docs/conventions-audit`,
-  `docs/phone-tried`, `docs/spec-0.5.1`, `docs/spec-0.6`,
-  `docs/status-0.5.1-debt`, `docs/status-hub-ux` (52 of them ancestors
-  of `main` on 2026-12-22). About 140 more are not ancestors of `main`:
-  branches from before the history was rewritten, squash merges and
-  experiments (`feature/ecs` …, `feature/3d-149` …, `cursor/*`,
-  `release/0.5.0`, `fix/windows-hardware-pass`); each is the user's to
-  read before deleting.
-- **Hot reload on Windows** (#244, #246), on a real Windows machine with
-  0.6.1 or later: an editor opened from the Hub, a game edited while it
-  plays, a `git pull` that relinks the editor and then a reload, Play
-  after a reload, and the Game menu's retired-copies line. 0.6.1's tests
-  ran on Linux; #244's Windows behaviour rests on cargo's `--lib`
-  semantics, checked in a scratch workspace. The developer of the game
-  that found it checks it.
-- **Copy and paste** (decision d166) on Windows and on macOS, compiled
-  and not run by hand, and in Safari and Firefox: a text copied in
-  another program and pasted in a game's text field, and back.
-- **Closing the window** (decision d170) on Windows, on macOS (its cross,
-  and Quit, which arrives another way) and on Wayland: a game that saves
-  in `tick.close_requested()`, closed by its cross, by Alt+F4 and from the
-  task bar, shown and minimised, finds its last frame saved in the next
-  run. By hand it ran on X11 and in Chromium alone; Safari, Firefox and a
-  phone are untried too.
-- **A hidden text field's input method** (decision d171) on Windows, macOS
-  and Wayland: a password typed with a dead key and with an input method
-  on, and the next field taking the focus while something is composed.
-- **Fanalor Hub's Browse…** on Windows and on a Linux desktop (the
-  portal, and `zenity` without one); the tests drive a stand-in dialog.
-- **The plain standalone form on the published tag**: `cargo xtask
-  new-game my-game --standalone ../my-game` with no `--engine-path`
-  builds from `v0.6.6` (decision 184's Not yet: CI builds a standalone
-  game by path only).
-- **The phone** (RELEASE.md §4): the courtyard on the Android phone in
-  Brave (as on 2026-12-13) and an iPhone in Safari, decision 171's
-  items 1–7, now with 0.6's taps — the TV switched on by a tap (178),
-  the door panel's Open and Close pressed by a thumb (179b; from the
-  screen's top-left quarter, the right half being the look zone, decision
-  186), a tagged player falling (177b); the templates' phone controls
-  (170b). Still open from 0.5.2 and 0.5.3:
-  - *an iPhone at all*, on the hosted page: each game's box whole in
-    portrait and landscape under the header, the HUD readable at its
-    shrunk size, the courtyard's footsteps over the fountain, breakout's
-    bricks breaking on every hit, 171's items 1–6;
-  - *the lobby on a phone* (171's item 8): a local networked courtyard,
-    a `courtyard-server` on the LAN and the phone at
-    `?join=ws://HOST:7778` — the room whole in landscape, portrait and
-    turned between, Ready and Start pressed by a thumb at once, Leave
-    and the menu whole;
-  - *the pointer against the stick* (170a), on that lobby: a thumb set
-    in the stick's quarter and slid over buttons presses none; a tap
-    presses once; a second finger taps once while a thumb holds the
-    stick; a tap off the name field ends the typing and steers nothing;
-  - *the networked courtyard* (171's item 7), a `courtyard-server` on
-    the LAN beside a desktop player.
-- **The pad line** (171's item 9), on a desktop or a pad paired to the
-  phone: the first stick push or button turns the help line to the
-  pad's, a key turns it back, a touch to the touch line.
-- **The HUD size slider** (decision d159) by a person, on a desktop: the
-  platformer's pause menu (Escape or a pad's Start), Options, Display —
-  the HUD grows and shrinks at once, and the size is back on the next
-  run, kept in `Settings::ui_scale` (173a). A phone cannot open that
-  menu by touch (d159's Not yet).
-- **A real GPU's loss** (decision d158): the windowed recovery was
-  checked under Xvfb on llvmpipe only; a real driver reset (a Windows
-  TDR) under the editor and the player has not been tried — now with
-  183's thumbnails, read back from disk after a rebuild.
-- **The editor on a real GPU**: a 2D and a 3D project; 0.6's own —
-  Create ragdoll on a skinned model, a variant from a model's tile, Open
-  in context, the asset browser's thumbnails on a big folder, snapping
-  (Ctrl+Shift drag, End, V).
+- The courtyard at low: what it costs and how it looks, the options by the
+  HUD's button, another quality picked by a finger.
+- The games' boxes whole in portrait and landscape; decision 171's items
+  1–8, the networked courtyard and its lobby among them; the TV and the door
+  panel by a thumb (178, 179b); a thumb on the stick beside a second finger
+  (170a); both templates' touch controls (170b).
+- A pad paired to it, and its help line (171's item 9).
 
-## Next: 0.7
+**Other systems**, compiled and not run by hand: hot reload in an editor
+opened by the Hub on Windows (#244, #246); copy and paste on Windows, macOS,
+Safari and Firefox (d166); a game closed by its cross, by Alt+F4 and from the
+task bar on Windows, macOS and Wayland (d170); a hidden field's input method
+there (d171); the Hub's Browse… on Windows and a Linux desktop.
 
-**0.7 is visual quality**, specified in
-[`specs/0.7-visual-quality.md`](specs/0.7-visual-quality.md) and agreed with
-the user on 2027-01-01: stages 187 to 195, and its "Execution" says which
-wait for which. **0.8** is big worlds: a 3D navigation mesh, LOD, occlusion
-culling and terrain. Issue #250's second idea, one palette for the skins
-that share a root, is below under Skinning; it can wait for a game that
-needs it.
+## Next
 
-## Carried Not yets
-
-Each is in its decision's **Not yet**; these are the ones a user is
-likely to meet. 0.6 closed three of 0.5.3's: the thumbnails' order
-after a rebuild is pinned (183, `headless/recovery_tests.rs`),
-`continuous.rs` is split with the bench profile measuring it (173b),
-and `UiSettings` is folded into `Settings` (173a).
-
-- **UI scaling** (decisions d155, d159): the options panel does not fit
-  every screen — the HUD size slider stops at 115 % for a 1280 × 720
-  window, and a phone's 540-point landscape screen overflows it at
-  100 % already.
-- **The changelog** (decision d156): the site's changelog pages and the
-  GitHub release notes are written by hand from the release's file; a
-  fragment's words are checked only by a reviewer; a backport (a 0.5.4
-  after 0.6.0) is refused by `changelog release` and written by hand.
-- **A lost device** (decisions 165, d158): a loss during the stores'
-  rebuild, after the new device's first poll, panics on the strict
-  headless device (only a loss before the install is pinned), and the
-  poll that first meets a driver's own loss can still panic inside wgpu;
-  a lost WebGL2 context (`webglcontextlost`) is not handled (no callback
-  in wgpu's GL backend); the windowed recovery path has no test (no test
-  drives the winit loop); a GPU emitter's particles, a pick in flight
-  and a render texture's last picture start over.
-- **Models** (decision 166): loading off the frame thread; a server
-  still copies a model's embedded images and charges them to
-  `Limits::image_bytes`, so a heavily textured model can be refused on a
-  server for images it never draws; a refused `install_images` waits for
-  the file to change.
-- **The editor's game view** (decision 167): a finger is still read in
-  the window's pixels; paused or on the scene view `Input::screen` is the
-  window's size; a game's saves go to the editor's folder. Started with
-  `--game` and no scene, the editor opens an empty scene, not the game's
-  first scene (decision 172), and Fanalor Hub opens every project so
-  (decision 186: the game names its first scene in code, not in
-  `build.ron`).
-- **Names** (decision 169): a client calls a listen server's own player
-  "the server", seen again in stage 172's logs; a peer's name is a
-  number, not its lobby name.
-- **Touch** (decisions 170a, 170b, 171): no on-screen drawing of touch
-  controls (an engine control component was 0.5.1's non-goal, and 0.6's
-  spec kept it out); the UI's pointer is one finger, so two buttons are
-  not pressed at once; the courtyard's lobby's text fields cannot be
-  typed in on a phone's browser — winit 0.30's web backend raises no
-  soft keyboard (`set_ime_allowed` does nothing there), so a phone joins
-  by `?join=` and presses the room's buttons; the 2D template's camera
-  does not follow and its floor ends; no short hop, buffered jump or
-  coyote time. A finger cannot press a world panel (`UiPanel3D`) inside
-  a touch zone: the zone takes it (decision 179b), so the courtyard's
-  door panel is pressed by touch only in the screen's free top-left
-  quarter (decision 186).
-- **Conventions** (decision d157): one concept per file, names, the
-  dimension suffixes, the error shape and comments that explain why are
-  a reviewer's; `print` and `unwrap` are read line by line, not as
-  syntax, so a macro that prints or an `unwrap` behind a helper is not
-  seen; integration tests over 400 lines are unchecked.
-- **Benchmarks** (decisions d150, 173b): the regression check still
-  measures the linker as well as the engine; one codegen unit and thin
-  LTO took the layout effect out here, and CI's runners are the judge.
-- **CI** (decision 164): `fanalor-render`'s and `fanalor-core`'s
-  headless GPU tests run in CI before lavapipe is installed and skip
-  there (the courtyard's frame tests draw); only the sandbox player's
-  wasm has a size budget, and `wasm-opt` is not run; CI's Mesa comes
-  from the kisak-mesa PPA until the runner image ships 26.3 or later,
-  when the PPA goes and the version check stays. The web test
-  `pointerlock.mjs` failed once on WebGPU beside a second Chromium and
-  passed alone three times (decision 186): load-dependent. The sandbox's
-  wasm is 4 744 bytes under its budget, built with Rust 1.101 as CI
-  builds it (29 105 at 0.6.3, `docs/WEB.md`); syncing a client's level
-  records (#283) is the most of what grew. The compiler is most of what
-  room there is: a local build with an older Rust reads over the budget
-  (1.97 makes some 6 882 650 bytes of 6 863 507), so measure with CI's.
-  That budget is used up, and raised on purpose in #293 to 7 213 978, 5 %
-  above what the sandbox then measured. CI's Rust is
-  pinned at 1.101 since (decision d174).
-- **The API** (173b): older event records (`CollisionEvent2D`/`3D`,
-  `JointBroken2D`/`3D`, …) stay exhaustive; structs games do not build
-  (`Settings`, `RenderSettings`, `SolverParams`, `Limits`, …) have no
-  setters; a patch of 0.6 after 0.7's first break is cut from `support/0.6`
-  (RELEASE.md, decision 187).
-- **Clip events** (175): points only, no notify states; one string
-  argument; only a sound built in; not replicated; no bridge command.
-- **IK** (176): no chains (FABRIK, CCD), no twist or joint limits, no
-  foot angle to the ground, no IK in the editor's preview; a foot's
-  target jumps to a new step's height in one frame.
-- **Ragdolls** (177a, 177b): switching off snaps to the clip (no blend
-  back, no get-up), no partial or powered ragdolls, not replicated (each
-  end falls its own); Create ragdoll guesses bones (no humanoid map);
-  a listening host's own screen shows no fall in the courtyard.
-- **Picking** (178): 3D colliders only — no 2D picking, no drawn mesh
-  without a collider, no drag events, no bubbling up the hierarchy.
-- **World UI** (179a, 179b): no pad navigation into a panel, the IME
-  window placed for HUD fields only, a panel in a merged side world not
-  drawn, no mipmaps for a far panel.
-- **Snapping** (180): a skinned mesh met in its bind pose; no BVH for big
-  meshes; no edge or midpoint snaps; no MCP tool for `snap_3d`.
-- **Side worlds, variants, context** (181, 182): in context only in the
-  3D view; a side world is a copy and does not follow edits made below
-  it; a merged world's own lights are not drawn.
-- **Thumbnails** (183): a readback waits a frame; a long sound decoded
-  on the frame its tile is drawn; stale pictures stay on disk until the
-  cache's 64 MB cap; one view per kind.
-- **A game of its own** (184): upgrading is the tag edited by hand (or
-  the Hub); no Windows or web CI job for a standalone game.
-- **Fanalor Hub** (decisions 185, 186): old build folders are never
-  cleaned; no prebuilt engine download; no macOS
-  archive. Open starts the editor on an empty scene (above); the Hub is
-  an `App` and opens an audio stream and reads an input map, sorting
-  layers and render settings it never uses; its crate count is cargo's
-  estimate until the build ends.
-- **Fanalor Hub, by its first user** (decision 185, "Names and
-  folders", 0.6.1): the Browse… dialog is not parented to the Hub's
-  window (a parent needs the window's raw handle, which `UiFrame` does
-  not hand out, and a new field there would change a published API in a
-  patch); a portal that fails slowly, or answers its error code, reads
-  as a cancel and is not said (`docs/api-notes/rfd.md`).
-- **Hot reload** (decision d109, 0.6.1):
-  - `split-debuginfo = "unpacked"` on Linux, which would make a debug
-    game's retired copy a few MB instead of ~180 MB, changes the dev
-    profile for the whole workspace and what debuggers read, so it is a
-    decision of its own;
-  - editors of 0.6.0 and 0.6.1 sharing the temporary folder's
-    `fanalor-games/` (on Windows, the fallback's name; on Unix 0.6.1's
-    is per user, `fanalor-games-<uid>`, `0700`, its owner checked)
-    remove each other's copies;
-  - a game that runs a network session of its own, not the editor's
-    network play, is still swapped in at once, and its players lose
-    their owners (`NetOwner` is a session's);
-  - a pause pressed in the very frame a session was told to end still
-    loses the peers' leaves; any other pause parks the rebuilt game
-    until Play resumes (`game/waiting.rs`);
-  - from #249's own notes: the network play restart on reload is pinned
-    by `games/arena/tests/reload_netplay.rs` but the editor's window
-    around it was checked by hand only; the MCP `run_cargo` pair build
-    still builds executables, so on Windows with the editor open cargo's
-    own error goes back to the client; commit `5f9a0daa` does not build
-    alone (history is not rewritten).
-- **3D physics** (0.6.1, #245): parry's EPA can still answer wrong for a
-  pose where it fails in both orders at once; no walk found one. The
-  weakness could be reported upstream.
-- **A replicated level's prefab instances on a client** (decision d137;
-  0.6.4 brings them in step before they are set aside, which closes
-  #253's): the level's records are synced in the one frame its load ends
-  in, not a unit at a time; a prefab saved while a client plays does not
-  reach the instances of the level still set aside; a replicated part
-  whose instance's root is *not* replicated is set aside as the level
-  saved it.
-- **Prefab instances** (decision d086): what a tick changes on an instance
-  is not recorded as an override, so a prefab saved while the game plays
-  puts every instance of it back to the file, a `Persistent` one the game
-  changed included (kept on purpose in 0.6.4); a part moved out of its
-  instance comes back at the next sync; a root a variant's base gains
-  later is not added to the variant, and a base's edit to its root's
-  rotation or scale does not reach it.
-- **Streamed regions** (decision d151): a region's state does not survive
-  its unload, saving it is the game's; the assets it loaded are not freed.
-- **Prediction** (decision d139): `predict` is for every fixed step, and a
-  game that calls it in one of two sees the past in the other; one that
-  takes its corrections itself (`take_correction`) has nothing held back;
-  what only the server writes on a predicted entity is seen a frame or two
-  later than before; a misprediction snaps, with no smoothing on screen;
-  no rollback of the whole world.
-- **Skinning** (decision 155, #250): one palette for the skins that
-  share a root (a character's pieces of equipment), posed and uploaded
-  once — each piece still makes its own, which is what is left of the
-  1.1 ms; finding again only the skins under what changed — any change
-  to the hierarchy finds every skin's joints again that frame; every
-  skinned mesh posed every frame, still or not.
-- **The engine's words** (decision d161): the lobby screen is English
-  still — the same shape fits it, a stage of its own.
-- **Quitting** (decision d162): the options screen has no Quit row (a
-  game adds its own button; on the web it should not have one); no test
-  runs the editor's half end to end — the two lines in `Editor::ui` that
-  answer a quit with `stop_play`, and `netplay::step`'s drop of a client
-  that quit, are not run by a test.
-- **Closing the window** (decision d170): a tick is told and cannot refuse
-  (a "leave without saving?" prompt, `tick.cancel_close()`), which only an
-  egui UI's `with_close_guard` does; a process ended by a signal or by the
-  Windows session ending tells no one; a dedicated server's `shut_down`
-  tells its clients, not its game; the editor closing does not tell the
-  game in Play; a page left by a link or the back button may be kept, and
-  a phone may end one in the background, with nothing said, nor is a tick
-  told that its page goes to the background. The event loop's few lines
-  that reach the last frame are not run by a test.
-- **Voices** (decision d163): no `priority` on `AudioSource` and no
-  limit on voices per clip; a voice the mixer stole from (or refused to)
-  a scene source still in earshot is not taken back until the source
-  passes 1.1 times its range and returns (the mixer does not say when a
-  voice ends); `play_at` one-shots are not virtualised; far sources'
-  places are checked every frame.
-- **Moving vertices** (decision d164): no normal hook; no per-instance
-  values or margin for the hook; no motion vectors; the editor's preview
-  sphere is drawn at time 0, not animated or framed by the margin; CPU
-  queries (picking by collider, snapping) do not follow the offset.
-- **Surface textures** (decisions 188 and 189): a material's own take four of
-  the sixteen a fragment stage has, which leaves four for the engine's still
-  to come there (point-light shadows, a decal atlas, ambient occlusion); no
-  sampler of a texture's own (clamped, nearest); a render texture is no
-  layer and has no smaller levels, nor has an atlas's frame; a normal map
-  declared `Data`, as a custom surface's is, is averaged as numbers; a bumpy
-  metal far away is a little too shiny; no compressed textures; a sprite
-  material still has no texture but its sprite's.
-- **Mesh colliders** (decision d172): a query of the past (`Rewound3D`)
-  meets a mesh scaled since only where a step built it at that scale; a
-  box or a hull that cannot be built is silent in a world with no body
-  (the inspector says it); the first query pays for building all the
-  level's meshes at once, about 15 ms for one of 20 000 triangles in a
-  test build; a mesh whose model a tick is the first to name is solid
-  from the next tick.
-- **3D queries** (decision d165): what was written since the last query
-  is measured again by the next, so a `query_mut` over `Transform3D`,
-  `Collider3D` or `Parent`, a move of what every collider hangs under,
-  or one `PhysicsWorld3D` asked about two worlds in turn costs about
-  what every query did before 0.6.3, and up to three times it where the
-  colliders jumped past their own size, as under a teleported root. The
-  guide's physics page says how to keep it to once a tick.
-- **2D queries** (decision d165): they have the cost far colliders gave
-  3D — 800 far boxes make a 2D move 41 µs against 0.4 alone. They take
-  `&World` and nothing else, so a tree has nowhere to be kept without
-  new API: a minor's. The log of writes serves 2D as it is.
-- **The clipboard** (decision d166): in a browser no Paste button
-  (`text()` is `None` there), no copy on a page not served over `https`,
-  and a copy only shortly after a gesture; Safari and Firefox untested;
-  the Windows and macOS halves compiled and not run by hand, and a read
-  has no deadline there; no primary selection on X11, no context menu on
-  a field, no Paste key drawn for a pad or a touch screen. On Wayland,
-  losing the last keyboard with something copied can close the game:
-  `smithay-clipboard`'s race, seen 4 times in some 700 tries, and the
-  fix is theirs.
-- **Transports** (decision d167): no encrypted transport in the engine
-  (a key exchange, a server identity the client can check, a replay
-  window, all inside the web's size budget); no fragments smaller than
-  1024 bytes, so a transport carries 1050 at least, until the next
-  protocol version; LAN discovery and a WebSocket's handshake are not
-  wrapped.
-- **Bursts of messages** (`fanalor-net`, older than 0.6.3): a flush may
-  send 64 packets (`max_packets_per_flush`) while an ack covers 33, so
-  sustained bursts can answer `ChannelFull`.
-- **Measuring text** (decision d168): no element that fits its own text
-  (`UiFitText`, designed there, waits for a second game to ask); a rich
-  text in the world is not measured at its own `pixels_per_em`; where a
-  letter is — a caret's stop, a link's box — is not answered. Nor has
-  `tick.ui` an element's rect: a game lays the UI out itself at
-  `tick.ui.screen()` (`UiLayout::from_world`), a whole layout a call.
-- **Hidden text** (decision d171): no secure event input on macOS, and
-  X11's candidate window shows what is composed; no role for a screen
-  reader (the UI has no accessibility tree); no on-screen keyboard on a
-  phone's browser, for any field; no warning for Caps Lock, and the button
-  that shows the text is the game's to make; the text is not wiped from
-  memory.
-- **Seen in 0.6.2's CI and release pass**:
-  - `batch/upload-fresh`'s bench threshold is too tight on lavapipe;
-  - `ui/panels-20` is bimodal per process: ~445 µs or ~800 µs on the same
-    binary, on both sides of a comparison, with ASLR off too (measured
-    locally 2026-12-23); it failed #266 once at +50 % and passed on a
-    re-run. Cause not found: possibly per-process hash seeds
-    (`controls.rs`, `follow.rs` and `theme/apply.rs` use `HashMap`) or
-    CPU placement;
-  - the netplay round-trip bound is flaky under load;
-  - stale streaming reads behind the anchor hold in-flight slots.
-- **Seen in 186, older**: the editor logs egui's "widget rect changed
-  id between passes" around play, stop and the prefab bar (decision
-  162); `cargo xtask guide` leaves the guide's `games/my-game` and
-  `games/my-3d-game` behind, as a reader following it would.
+**0.8 is big worlds**: a 3D navigation mesh, LOD, occlusion culling and
+terrain. Planned, with no spec yet: the spec comes first, agreed with the
+user.
 
 ## Open questions for the user
 
-- **A finger on a world panel inside a touch zone** (decision 186):
-  should a finger that lands on an interactive `UiPanel3D`'s control
-  take it from the zone, as 170a lets a HUD control? It reverses 179b's
-  pinned test, so it waits for the user's call.
+- **A finger that scrolls a list.** The options screen's lists (the
+  volumes past the eleventh, the keys) move by the wheel, the keys and a pad,
+  not by a finger. Doing it changes the public `Pointer` and decision 170a,
+  by which a finger on a control presses it.
+- **A finger on a world panel inside a touch zone** (186): should it take
+  the finger from the zone, as 170a lets a HUD control? It reverses 179b's
+  pinned test.
+
+## Not yet, of 0.7
+
+Each is in its decision's **Not yet**. The lit stage reads 14 of the 16
+textures WebGL2 gives it: two are free, for everything still to come.
+
+- **Patching the last minor** (187): fragments left behind by a merge are a
+  reviewer's to see.
+- **Levels** (188): none for a render texture, a UI panel in the world or an
+  atlas's frame; no roughness from a normal map's spread, so a bumpy metal far
+  away is a little too shiny; no sampler of a texture's own; no compressed
+  textures.
+- **Layers** (189): a render texture is no layer; every layer takes the
+  first one's size.
+- **Lamps' shadows** (190): one tile size for every lamp; a shadow comes and
+  goes at once as a lamp gains or loses its tiles; no light cookies; a spot
+  light's shadow stops 80° from its axis.
+- **Decals** (191): no clip track on a colour or an opacity; no roughness or
+  normals of their own; no fade by distance; a prefab of a decal alone has no
+  thumbnail; a client that joins late is not sent a mark's age.
+- **3D particles** (192b): on the CPU; no mesh particles, trails, collision
+  or emitters born of particles; lit ones take the sun and the ambient, not a
+  lamp or a shadow; two emitters that share a place are drawn one after the
+  other; on a body physics moves, a trail has gaps on a screen faster than
+  the ticks; a prefab of an emitter alone has no thumbnail.
+- **Occlusion** (193): the scene's opaque meshes are drawn twice; normal maps
+  do not turn it.
+- **Quality** (194): cascades, counts of lights, the view's distance and its
+  scale are not a level's; the level is the platform's, not measured; one
+  row, not one a setting.
+- **New projects** (195a): between a version's bump and its tag, a build of
+  `main` is refused its own tag; the template's digest says that it changed,
+  not whether the change breaks.
+
+## Not yet, older
+
+In the decisions of each, and worth knowing before the area is touched: a
+lost device (165, d158); a model's loading on the frame's thread and its
+images on a server (166); the editor's game view and its empty first scene
+(167, 172, 186); touch controls with nothing drawn and no keyboard on a
+phone's browser (170a, 170b, 171); clip events (175), IK (176), ragdolls
+(177a, 177b), picking (178), world UI (179a, 179b), snapping (180), side
+worlds (181, 182), thumbnails (183); standalone games and the Hub (184, 185:
+no macOS archive, old build folders kept); prefab instances (d086), hot
+reload (d109), a replicated level's instances (d137), prediction (d139),
+streamed regions (d151); a palette a skin where pieces could share one (155,
+issue #250); 2D queries with no tree of bounds (d165); no encrypted transport
+(d167); closing a window that a game cannot refuse (d170). Why an optimised
+arm64 APK dies on an emulator that translates it was never reproduced (d173).
+
+In no decision:
+
+- `fanalor-net`: a flush may send 64 packets (`max_packets_per_flush`) while
+  an ack covers 33, so sustained bursts can answer `ChannelFull`.
+- Benchmarks: `ui/panels-20` takes ~445 µs or ~800 µs by process on one
+  binary, the cause not found; `batch/upload-fresh`'s threshold is tight on
+  lavapipe.
+- Tests that a loaded machine can fail: the netplay round trip's bound, and
+  `pointerlock.mjs` on WebGPU beside a second Chromium.
+- CI: `fanalor-render`'s and `fanalor-core`'s GPU tests skip where they run
+  before lavapipe is installed (164); only the sandbox's wasm has a size
+  budget, and a build with another Rust than CI's 1.101 reads otherwise
+  (d174, `docs/WEB.md`).
+- The editor logs egui's "widget rect changed id between passes" around play
+  and stop (162).
 
 ## How a release is built
 
-Carried over from 0.5's spec and kept through 0.5.1's and 0.6's; the
-specs are deleted now that their decisions are in `docs/decisions/`. A
-patch with no stages, as 0.5.2, 0.5.3 and 0.6.1 to 0.6.6, has no spec:
-its pull requests carry their changelog fragments, and the release
-assembles them.
+A minor has a spec in `docs/superpowers/specs/`: goal, non-goals, the rules
+every stage follows, the stages with their acceptance points, and which wait
+for which. It is deleted once the release ships and its decisions are in
+`docs/decisions/`. A patch has none: its pull requests carry their fragments.
 
-- **A spec per release** in `docs/superpowers/specs/`: goal, non-goals,
-  the rules every stage follows, the stages with their acceptance points,
-  and how they are executed. Deleted once the release ships and every
-  decision in it is a file in `docs/decisions/`.
 - **Each stage ends with**, in the tree: code and tests, every acceptance
   point a test with a number in it (a tolerance, a pixel, a millisecond);
   its decision `docs/decisions/NNN-slug.md` with its ARCHITECTURE.md
@@ -440,9 +156,8 @@ assembles them.
   path; every new field `#[serde(default)]` and `cargo xtask migrate
   --check` clean; `docs/WEB.md` when the web build's abilities change;
   `cargo fmt`, the touched crates' tests and workspace clippy clean.
-- **Execution**: from 0.6 (decided 2026-12-14), independent stages run
-  in parallel, at most 3 at a time, each in its own worktree, branch and
-  `CARGO_TARGET_DIR`; the spec's "Execution" says which wait for which.
+- **Execution**: independent stages run in parallel, at most 3 at a time,
+  each in its own worktree, branch and `CARGO_TARGET_DIR`; the spec's "Execution" says which wait for which.
   Before its PR a stage merges `main` (never a rebase) and reruns its
   tests; PRs merge one at a time. For each stage, an implementer builds it
   and commits; a reviewer starting cold reviews its commits against the
@@ -456,7 +171,7 @@ assembles them.
   splits at a named seam with a letter suffix (`153a`, `153b`), and its
   README row follows.
 - **A dogfood pass** before each release plays everything together, as
-  stages 130, 162, 172 and 186 did.
+  stages 162, 186 and 196 did.
 
 ## Building in the container
 
