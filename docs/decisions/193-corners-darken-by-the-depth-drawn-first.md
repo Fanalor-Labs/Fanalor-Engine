@@ -20,14 +20,24 @@ it into the ambient alone. Particles fade by the same depth.
   sampler is right on Vulkan, GL, WebGPU and WebGL2. So the depth is not
   written a second time as a colour, which was the plan's other way.
 - **Ground truth occlusion at half the size** (Jimenez 2016, what Bevy's
-  and Unity's HDRP's are): two planes through the eye, four reads either side, turned
-  sixteen ways over each four by four texels; then a mean of five texels
-  across and down. Normals come from the depth, by the neighbour on whose
-  side it runs straight, so no second target of normals. Every read, the
-  blur's and the lit pass's included, is held against the plane of the
-  surface it is for: a texel of another surface is not taken, so nothing
-  dark bleeds from a box to the wall behind it, and a floor seen along it
-  finds its own. Each texel carries its depth in its other three bytes:
+  and Unity's HDRP's are): two planes through the eye, four reads either
+  side, turned sixteen ways over each four by four texels; then a mean of
+  five texels across and down. Normals come from the depth, by the neighbour
+  on whose side the surface runs on, so no second target of normals. The
+  blur and the lit pass hold each texel against the plane of the surface it
+  is for: one of another surface is not taken, so nothing dark bleeds from a
+  box to the wall behind it, and a floor seen along it finds its own.
+  - *A wire has no slope*: where the surface runs on to no side, which two
+    texels tell and one cannot, it is taken as level with the picture, and
+    a pixel none of the texels round it is for keeps all its light.
+    Otherwise a cable takes the dark of the wall behind it, and a leaf
+    against the sky the slope to the sky, whose distance squared twice is
+    past a float: black specks that come and go as the camera moves. The
+    sky is no surface, at a far plane or without one.
+  - *What is read counts by its height over the surface's plane*, and not by
+    the angle it is seen at, as the paper has it: reads are at whole pixels,
+    a little off the plane looked along, and a floor seen along it took that
+    for a rise, 3.5 % of its light at most. Each texel carries its depth in its other three bytes:
   `Rgba8Unorm`, which every backend draws, and one texture in the lit stage.
   Rejected: Bevy's own, which needs compute and no MSAA; a hemisphere of
   random points, which needs many more reads to be as quiet.
@@ -39,11 +49,12 @@ it into the ambient alone. Particles fade by the same depth.
   a corner; what the product costs is that a texture baked with the same
   corner darkens it twice.
 - **Off the picture nothing is known.** The nearest pixel of the edge stands
-  for what is past it, by its height over the surface's plane: taking it as
+  for what is past it: taking it as
   open left a corner at the edge 16 % darker instead of over 30.
 - **Each view has its own**: three textures in its `Targets3D`, of its size,
   let go of when the setting goes off or the view does. The frame's group
-  (bindings 10 and 11) is kept per shadow map and per view's textures.
+  (bindings 10 and 11) is kept by the sky and the view's textures it binds, and let go of with the
+  shadow map or the decals' atlas.
   Off, there is no pass and no texture but a white one of one texel; the
   lit shader multiplies by 1.
 - **The setting** is the project's, re-read like the others when the file
@@ -56,7 +67,8 @@ it into the ambient alone. Particles fade by the same depth.
 - **Soft particles**: `ParticleEmitter3D::soft`, metres; a particle's
   coverage is its distance to the surface behind it over that, in metres
   along the view, for both blends. It rides in the instance's flags as
-  1024ths of a metre, so the instance has not grown. Without the depth it
+  1024ths of a metre, so the instance has not grown. A hard particle reads
+  nothing, a soft one before the sky is whole. Without the depth it
   does nothing: a hard edge, as before. `intensity: 0` draws the depth and
   nothing else, for a game that wants one without the other.
 
@@ -72,6 +84,11 @@ it into the ambient alone. Particles fade by the same depth.
   last level.
 - A box off the floor, before a wall far behind: the wall round it keeps all
   of its light. Under a sun and a lamp, or an emission: 0 levels apart.
+- A floor of six kilometres seen from 1.5 m up, at 1080 rows, turned three
+  ways: every pixel keeps all its light (0.988 at the least on GL). Nearly
+  three hundred leaves and twigs one to three pixels wide against the sky,
+  and a cable two pixels wide before the corner's seam at eight heights: none
+  darkened.
 - Off, and turned off after having been on: the same picture to the bit, no
   pass, no texture.
 - A cut-out, a moved surface and a custom cut against meshes of that shape:
