@@ -13,7 +13,7 @@ use fanalor_render::texture::TextureUse;
 use serde::{Deserialize, Serialize};
 
 pub use age::advance;
-pub use leave::leave;
+pub use leave::{hold_to, leave};
 pub use resolve::resolve_world;
 
 use crate::light::{all_light_layers, is_all_light_layers};

@@ -158,8 +158,8 @@ pub struct ParticleEmitter3D {
     /// length of a particle is a good start.
     ///
     /// **Without effect where the project's ambient occlusion is off**
-    /// (`default.render.ron`'s `ambient_occlusion`), as it is on phones and
-    /// the web unless asked for: what is behind is told by the depth drawn
+    /// (`default.render.ron`'s `ambient_occlusion`), as it is at the lower
+    /// qualities phones and browsers start at unless asked for: what is behind is told by the depth drawn
     /// for it. Cut-out surfaces count as opaque; sprites, water and glass do
     /// not. Particles lying flat on the ground are all of them that near it:
     /// leave those at 0.
