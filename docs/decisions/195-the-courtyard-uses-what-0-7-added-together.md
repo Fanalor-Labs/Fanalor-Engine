@@ -15,8 +15,9 @@ editor writes and calls a game's `Tick` has. Each is a file of its own in
 - **A step asks for the ground under its foot** (`steps.rs`), the ray the
   feet's IK already casts (`feet/ground.rs`), rather than taking the player's
   own height: on the tower's flights a print lies along the slope. None is
-  left on a crate, which would be pushed away from under it: the print would
-  stay in the air.
+  left on a body that is not static — a crate, dynamic where the match is
+  decided and kinematic on a joined client — which would be moved from under
+  it: the print would stay in the air.
 - **The players take no decal.** A footprint's box reaches the boot that
   leaves it. The character's meshes are on a light layer of their own, which
   changes no light, and the decals name the scenery's.
@@ -25,6 +26,8 @@ editor writes and calls a game's `Tick` has. Each is a file of its own in
   prints. The squares are primitives of one glTF mesh, so they are still one
   node and one material; the collision meshes are `-colonly` boxes, so a
   capsule meets no seam between squares.
+- **The ring has a higher `order` than the prints**, which is also what is
+  kept where a square of the floor has more than its 16 (decision 191).
 - **60 decals at once** (`decal_limit`), not the engine's 256: a view lays 64,
   and past them the farthest go, which would be seen going. 60 and the ring
   are all drawn.
@@ -38,7 +41,9 @@ editor writes and calls a game's `Tick` has. Each is a file of its own in
 - **The options open over a game that goes on.** A match cannot pause for one
   player, and alone the yard has nothing to lose by going on. `Pilot::Still`
   steers this screen's player meanwhile, so the input a client sends is
-  nobody's, rather than each action being asked whether a menu is open.
+  nobody's, rather than each action being asked whether a menu is open. The
+  camera's rig has its look actions taken from it until the screen closes, for
+  the stick and the finger it reads by itself.
 - **Escape is two things, a step each.** With the cursor held it lets go, as
   it did; with it free it opens the options. A pad's Start opens them either
   way. The Escape that closes the lobby's screen is not also the one that

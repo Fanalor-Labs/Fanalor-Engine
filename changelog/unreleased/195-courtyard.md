@@ -10,11 +10,17 @@
 ### Changed
 - In the courtyard, Escape with the cursor free opens the options; with the
   cursor held it lets it go, as before.
+- **Where more `Decal3D`s are in view or on a mesh than are drawn, the higher
+  `order` is kept first**, and the nearest among equals: a crowd of footprints
+  no longer pushes the ring of an aim off the floor. Before, only the distance
+  decided.
 
 ### Fixed
 - **An open dropdown follows the keys and the gamepad while the mouse lies
   still over its list.** The highlight went back under the cursor every frame,
   so nothing else could be chosen. It follows the mouse again once it moves.
+- In the courtyard and the platformer, a reload of the game's code in the
+  editor no longer leaves an open menu whose buttons do nothing.
 - The guide's example of a model's import settings had its `materials` as
   plain text, which the file does not read as: it is
   `"Wood": Path("materials/oak.material.ron")`.
