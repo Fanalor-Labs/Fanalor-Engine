@@ -248,6 +248,20 @@ export async function measure(page, colours) {
   }, { data: png.toString("base64"), colours });
 }
 
+/// The colour at each of `points` of a fresh screenshot, red, green and blue.
+export async function pixels(page, points) {
+  const png = await page.screenshot();
+  return page.evaluate(async ({ data, points }) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const context = new OffscreenCanvas(image.width, image.height).getContext("2d");
+    context.drawImage(image, 0, 0);
+    const all = context.getImageData(0, 0, image.width, image.height);
+    return points.map(({ x, y }) => [...all.data.slice((y * all.width + x) * 4).slice(0, 3)]);
+  }, { data: png.toString("base64"), points });
+}
+
 /// Measures until `ready(found)` holds or `timeout` ms pass; the last
 /// measurement either way, and whether it held.
 export async function waitFor(page, colours, ready, timeout = 60_000) {

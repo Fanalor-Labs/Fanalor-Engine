@@ -120,6 +120,8 @@ jobs:
         run: node crates/fanalor-player/web/test/materials3d.mjs
       - name: Custom surface materials on both backends
         run: node crates/fanalor-player/web/test/custom3d.mjs
+      - name: Textures with layers and the engine's ground on both backends
+        run: node crates/fanalor-player/web/test/layers3d.mjs
       - name: Point and spot lights, the sky and fog on both backends
         run: node crates/fanalor-player/web/test/lights3d.mjs
       - name: Cascaded directional shadows on both backends

@@ -1,0 +1,10 @@
+// Textures with layers on both backends: fixtures/assets/scenes/
+// layers3d.ron. A web-test fixture, built only by
+// crates/fanalor-player/web/test/layers3d.mjs — not a sample.
+(
+    version: 1,
+    name: "Fanalor Layers 3D",
+    scene: "scenes/layers3d.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)

@@ -1,0 +1,25 @@
+// The engine's ground (assets/materials/ground.wgsl) of eight layers by two
+// pictures of weights, each layer whole in its own eighth across:
+// scenes/layers3d.ron.
+(
+    version: 1,
+    domain: Surface,
+    shader: "materials/ground.wgsl",
+    uniforms: {
+        "normal_scale": Float(1.0),
+        "tiling_0": Float(1.0),
+        "tiling_1": Float(2.0),
+        "tiling_2": Float(3.0),
+        "tiling_3": Float(4.0),
+        "tiling_4": Float(5.0),
+        "tiling_5": Float(6.0),
+        "tiling_6": Float(7.0),
+        "tiling_7": Float(8.0),
+    },
+    textures: {
+        "albedo": Layers(Color, ["textures/layers/0.png", "textures/layers/1.png", "textures/layers/2.png", "textures/layers/3.png", "textures/layers/4.png", "textures/layers/5.png", "textures/layers/6.png", "textures/layers/7.png"]),
+        "normals": Layers(Data, []),
+        "weights": Layers(Data, ["textures/layers/weights_a.png", "textures/layers/weights_b.png"]),
+    },
+    lighting: Unlit,
+)
