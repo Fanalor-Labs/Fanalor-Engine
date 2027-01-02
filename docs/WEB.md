@@ -344,7 +344,7 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   of that level alone. `decals3d.mjs` requires, on both,
   `scenes/decals3d.ron` as natively drawn: an area's ring over the floor and
   a step (4 452 pixels round (578, 282)), its inside, and a scorch's black on
-  the floor and up a crate, each within a few pixels of the native frame's
+  the floor by a crate, each within a few pixels of the native frame's
   place.
 - **A UI panel in the 3D world** (stage 179a) adds nothing WebGL2 lacks:
   its UI is drawn with the HUD's pipeline into a render target, then

@@ -52,12 +52,21 @@ and the fog come after it, and MSAA holds.
   largest, and whose counts of 1 and 6 GL reads as something else (189); a
   texture a decal, of which the stage has three left. A picture still loading
   waits rather than showing the checker; a camera's is copied each frame.
+  The copy blends the texels itself, each **premultiplied first**: a sampler
+  blends colour and alpha apart, and the clear texels round a white logo, black
+  in most files, gave it a grey rim wherever its size was not its cell's. The
+  atlas goes, with the pictures it holds, after 600 shots with none.
 - **A disc and a ring are formulas**, their edge one pixel wide by the
   derivatives of the surface's own position: sharp from any distance, with no
-  picture. A ring of 2 m is the game's first wish, and the default is a disc:
+  picture. **What is smaller than a pixel covers what it is of one**: never
+  more than the whole decal's share, and a round one as the box of its area
+  from where a pixel is as wide as half of it. Footprints far off fade; before
+  that they were dashes, drawn out to whole pixels. A ring of 2 m is the game's first wish, and the default is a disc:
   `()` shows something.
 - **It covers the paint**: base colour, metal and glow by its alpha, and adds
-  its `emission`. Roughness and normals stay the surface's, so wet stone under
+  its `emission`. On an unlit surface, which shows its colour as it is and no glow
+  of its own, a decal's is added to that colour: an area's ring is as plain
+  there as on a lit one. Roughness and normals stay the surface's, so wet stone under
   a footprint is wet.
 - **`normal_fade`** is all there up to 60° from the box's top and gone at 90°
   at 1, the default. Godot's default is 0; an area's ring smeared down the
@@ -88,6 +97,9 @@ and the fog come after it, and MSAA holds.
   circle**, at 0.039, 0.125 and 0.033 m a pixel, and its area within 1 %
   (`headless_decals3d`). At `normal_fade` 1 a decal at a wall's edge has no
   pixel on the face turned away.
+- **A decal of 0.32 by 0.64 m covers its area** within 0.9 % as a picture, 1.6 %
+  as a disc and 3.1 % as a ring, from 5 mm to 1.4 m a pixel, in the mean of four
+  places among the pixels.
 - **No decal, no cost**: 176 pictures of the core crate's tests are the same
   to the bit as before this stage. Frames in turns with the last commit's,
   five or six runs each, the median of the medians: the lamps' hall standing
