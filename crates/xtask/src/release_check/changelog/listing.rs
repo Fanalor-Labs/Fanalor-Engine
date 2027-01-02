@@ -1,6 +1,6 @@
 //! The release in the index, `CHANGELOG.md`: its line, linking its file
 //! with its file's date, its tag's link and `[Unreleased]` comparing from
-//! it.
+//! the newest release: it, or a newer minor's when it patches an older one.
 
 use crate::changelog::index;
 use crate::changelog::layout::INDEX;
@@ -9,11 +9,13 @@ use crate::version::Version;
 use super::super::finding::{At, Finding, Section};
 use super::super::repo::Repo;
 
-/// The index's items. `date` is the release file's, when it has a real
-/// one.
+/// The index's items. `newest` is the newest release, `release` itself
+/// but when it patches an older minor; `date` is the release file's, when
+/// it has a real one.
 pub fn check(
     repo: &Repo,
     release: &Version,
+    newest: &Version,
     date: Option<&str>,
     repository: &str,
     prefix: &str,
@@ -23,7 +25,7 @@ pub fn check(
         Err(error) => return vec![Finding::fail(Section::Changelog, None, error)],
     };
     let mut findings = vec![line(&text, release, date)];
-    findings.extend(links(&text, release, repository, prefix));
+    findings.extend(links(&text, release, newest, repository, prefix));
     findings
 }
 
@@ -54,17 +56,22 @@ fn line(text: &str, release: &Version, date: Option<&str>) -> Finding {
 }
 
 /// The reference links: the release's tag, and `[Unreleased]` comparing
-/// from it.
-fn links(text: &str, release: &Version, repository: &str, prefix: &str) -> Vec<Finding> {
-    let tag = format!("{prefix}{release}");
+/// from the newest.
+fn links(
+    text: &str,
+    release: &Version,
+    newest: &Version,
+    repository: &str,
+    prefix: &str,
+) -> Vec<Finding> {
     let wanted = [
         (
             release.to_string(),
-            format!("{repository}/releases/tag/{tag}"),
+            format!("{repository}/releases/tag/{prefix}{release}"),
         ),
         (
             "Unreleased".to_owned(),
-            format!("{repository}/compare/{tag}...HEAD"),
+            format!("{repository}/compare/{prefix}{newest}...HEAD"),
         ),
     ];
     wanted

@@ -31,14 +31,10 @@ newest `v0.6` tag.
 
 **By hand, the user's:**
 
-- **The tag `v0.6.6`** and its GitHub release, on the release's merge
-  commit on `main`. `v0.6.4` and `v0.6.5` are out, since 2026-12-30.
-- **Fanalor Hub on the release**: publishing it runs
-  `.github/workflows/hub-release.yml`; check both archives
-  (`fanalor-hub-v0.6.6-windows-x86_64.zip`,
-  `fanalor-hub-v0.6.6-linux-x86_64.tar.gz`) are attached and its run is
-  green.
-- **Branches to delete** once 0.6.6 is out: the release's own
+- **Protect `support/**`** in the repository's settings, as `main` is,
+  and once 0.7.0 is out do not mark a 0.6.x release as the latest (the
+  site's buttons open `releases/latest`).
+- **Branches to delete**: the release's own
   (`perf/lag-compensation-children`, `fix/touch-buttons-while-typing`,
   `fix/apk-on-an-emulator`, `release/0.6.6`), 0.6.5's
   (`feature/android`, `docs/android-on-a-real-phone`, `release/0.6.5`),
@@ -229,8 +225,8 @@ and `UiSettings` is folded into `Settings` (173a).
   (`Settings`, `RenderSettings`, `SolverParams`, `Limits`, …) have no
   setters; `CUSTOM_TEXTURES` stays 4 and the textures past it go through
   `_with_more` calls, which 0.7 can fold into one array of eight (d169);
-  a patch after a minor's break has landed on `main` cannot be cut from
-  `main` (RELEASE.md has no branch-off-the-tag steps yet).
+  a patch of 0.6 after 0.7's first break is cut from `support/0.6`
+  (RELEASE.md, decision 187).
 - **Clip events** (175): points only, no notify states; one string
   argument; only a sound built in; not replicated; no bridge command.
 - **IK** (176): no chains (FABRIK, CCD), no twist or joint limits, no
