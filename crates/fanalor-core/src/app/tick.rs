@@ -167,6 +167,8 @@ pub struct Tick<'a> {
     pub(super) prefabs: &'a mut Prefabs,
     pub(super) registry: &'a ComponentRegistry,
     pub(super) spawned: &'a mut Vec<Entity>,
+    /// Reached through [`Tick::decal`].
+    pub(super) decal_limit: super::tick_decals::DecalLimit,
 }
 
 /// A hook the game installs on the loop.
@@ -310,6 +312,7 @@ impl App {
                 ),
                 registry: &self.registry,
                 spawned: &mut self.spawned,
+                decal_limit: self.decal_limit,
             };
             if let Some(hook) = hook.as_mut() {
                 hook(&mut tick);
