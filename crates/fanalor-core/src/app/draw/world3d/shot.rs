@@ -165,7 +165,7 @@ impl World3D {
         let mut gathered = self.lighting(world, seer, &view).with_preview(eye.preview);
         // Asked of the device only when a light casts, so a project's size
         // past the device's limit is said where a shadow would show it.
-        let settings = self.settings.unwrap_or_default();
+        let settings = self.settings_drawn();
         let tiles = settings.lamp_shadow_tiles as usize;
         let lamps = tiles > 0 && !gathered.casting_lamps.is_empty();
         if gathered.shadow.is_some() || lamps {

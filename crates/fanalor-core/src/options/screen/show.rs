@@ -5,7 +5,7 @@
 use fanalor_scene::{Text, UiDropdown, UiSlider, UiToggle};
 
 use super::rows::say;
-use super::{display, labels, OptionsScreen, CLASH_COLOR};
+use super::{display, labels, quality, OptionsScreen, CLASH_COLOR};
 use crate::app::Tick;
 
 impl OptionsScreen {
@@ -33,6 +33,9 @@ impl OptionsScreen {
         let vsync = self.settings.vsync || !can_vsync;
         if let Some(toggle) = self.vsync.and_then(|e| world.get_mut::<UiToggle>(e)) {
             toggle.on = vsync;
+        }
+        if let Some(dropdown) = self.quality.and_then(|e| world.get_mut::<UiDropdown>(e)) {
+            dropdown.selected = quality::index_of(tick.graphics.quality());
         }
         if let Some(dropdown) = self.language.and_then(|e| world.get_mut::<UiDropdown>(e)) {
             let now = locale.language();

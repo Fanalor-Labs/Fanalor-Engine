@@ -5,6 +5,7 @@ use fanalor_scene::{UiButton, UiDropdown};
 
 use super::{display, labels, OptionsScreen};
 use crate::app::Tick;
+use crate::graphics::GraphicsQuality;
 
 impl OptionsScreen {
     /// The size picked on the resolution row, else the windowed size.
@@ -41,7 +42,8 @@ impl OptionsScreen {
         self.settings.language = Some(language.clone());
     }
 
-    /// The dropdowns' lists: the modes, the sizes and the languages, as
+    /// The dropdowns' lists: the modes, the sizes, the graphics' qualities and
+    /// the languages, as
     /// words in the current language — written again whenever it changes.
     /// Where the size is not the game's (the web) the resolution row says
     /// so and takes no clicks.
@@ -57,6 +59,12 @@ impl OptionsScreen {
                 .modes
                 .iter()
                 .map(|&m| labels::mode(locale, m))
+                .collect();
+        }
+        if let Some(dropdown) = self.quality.and_then(|e| world.get_mut::<UiDropdown>(e)) {
+            dropdown.options = GraphicsQuality::ALL
+                .iter()
+                .map(|&q| labels::quality(locale, q))
                 .collect();
         }
         if let Some(dropdown) = self.language.and_then(|e| world.get_mut::<UiDropdown>(e)) {

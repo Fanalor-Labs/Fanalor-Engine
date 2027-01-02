@@ -55,7 +55,16 @@ impl Surfaces {
         textures: &Textures,
         lists: &[&[Draw3D]],
     ) {
-        if self.default.is_none() {
+        let layouts = renderer.surface_layouts().clone();
+        let current = self.default.as_ref().is_some_and(|gpu| {
+            gpu.is_current(
+                &layouts,
+                &StandardSurface::DEFAULT,
+                &SurfaceTextures::NONE,
+                None,
+            )
+        });
+        if !current {
             self.default =
                 Some(renderer.surface_material(&StandardSurface::DEFAULT, &SurfaceTextures::NONE));
         }
@@ -72,7 +81,6 @@ impl Surfaces {
                 continue;
             };
             let images = images(textures, source);
-            let layouts = renderer.surface_layouts().clone();
             let custom = source.custom.as_ref().map(|c| c.shading());
             let current = self.by_material.get(&handle).is_some_and(|gpu| {
                 gpu.is_current(&layouts, &source.standard, &images, custom.as_ref())

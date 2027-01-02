@@ -247,7 +247,7 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
         &mut app.game,
         &mut app.game_window,
         &mut app.ui_controls,
-        &mut app.quit,
+        (&mut app.quit, &mut app.graphics),
         Some(Box::new(Looks(false))),
         Session::Ends,
     );
@@ -263,7 +263,7 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
         &mut app.game,
         &mut app.game_window,
         &mut app.ui_controls,
-        &mut app.quit,
+        (&mut app.quit, &mut app.graphics),
         None,
         Session::Ends,
     );
@@ -275,7 +275,7 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
         &mut app.game,
         &mut app.game_window,
         &mut app.ui_controls,
-        &mut app.quit,
+        (&mut app.quit, &mut app.graphics),
         Some(Box::new(Quiet)),
         Session::Ends,
     );
@@ -284,25 +284,29 @@ fn a_stopped_game_s_cursor_wish_is_not_the_next_play_s() {
 }
 
 #[test]
-fn a_hot_reload_keeps_the_hud_size_and_stop_does_not() {
+fn a_hot_reload_keeps_the_hud_size_and_the_quality_and_stop_does_not() {
     let mut app = App::default().with_simulation().with_ui(|_, _| {});
     let replace = |app: &mut App, game: Option<Box<dyn crate::Game>>, session| {
         super::super::ui_frame::replace_game(
             &mut app.game,
             &mut app.game_window,
             &mut app.ui_controls,
-            &mut app.quit,
+            (&mut app.quit, &mut app.graphics),
             game,
             session,
         );
     };
     replace(&mut app, Some(Box::new(Quiet)), Session::Ends);
     app.ui_controls.set_scale(1.25);
+    let low = crate::GraphicsQuality::Low;
+    app.graphics.set_quality(low);
     // The editor's reload: the old game's turns end, the new code's begin
     // — or the old code's again when the swap failed.
     replace(&mut app, None, Session::GoesOn);
     replace(&mut app, Some(Box::new(Quiet)), Session::GoesOn);
     assert_eq!(app.ui_controls.scale(), 1.25, "kept over the reload");
+    assert_eq!(app.graphics.quality(), low);
     replace(&mut app, None, Session::Ends);
     assert_eq!(app.ui_controls.scale(), 1.0, "Stop puts it back");
+    assert_eq!(app.graphics.quality(), crate::GraphicsQuality::High);
 }

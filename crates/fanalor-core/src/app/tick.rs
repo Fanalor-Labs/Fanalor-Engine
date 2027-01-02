@@ -148,6 +148,9 @@ pub struct Tick<'a> {
     /// The window: fullscreen, its size, vsync and the monitors' modes,
     /// read as the loop last saw them and changed from the next frame on.
     pub window: &'a mut crate::window::GameWindow,
+    /// How good the 3D picture is: the level the player picked, read and set
+    /// as the game runs.
+    pub graphics: &'a mut crate::Graphics,
     /// The clipboard: copy an invitation, or paste one from a button. A
     /// `UiTextField` copies, cuts and pastes on it by the system's keys on
     /// its own.
@@ -227,6 +230,7 @@ impl App {
         let mut game = self.game.take();
         if hook.is_some() || game.is_some() {
             self.closing.note_tick();
+            self.graphics.look_at(&self.world);
             let stores = self.take_text_stores();
             type Handed<'h> = (
                 &'h [CollisionEvent2D],
@@ -280,6 +284,7 @@ impl App {
                 ui: &mut self.ui_controls,
                 net: &mut self.net,
                 window: &mut self.game_window,
+                graphics: &mut self.graphics,
                 clipboard: &mut self.clipboard,
                 measuring: super::measure_text::Measuring {
                     stores: &stores,

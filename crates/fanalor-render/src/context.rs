@@ -9,6 +9,8 @@ mod create;
 mod errors;
 mod formats;
 mod init_error;
+#[cfg(not(target_arch = "wasm32"))]
+mod live;
 mod lost;
 mod poll;
 #[cfg(not(target_arch = "wasm32"))]
@@ -17,6 +19,8 @@ mod window_surface;
 use adapter::present_mode;
 pub use formats::TargetSupport;
 pub use init_error::GpuInitError;
+#[cfg(not(target_arch = "wasm32"))]
+pub use live::LiveResources;
 pub use lost::DeviceLoss;
 pub use poll::PollError;
 
@@ -34,6 +38,10 @@ pub struct GpuContext {
     /// without a window. A page never loses its canvas.
     #[cfg(not(target_arch = "wasm32"))]
     origin: Option<window_surface::Origin>,
+    /// What the device was asked of, to count what is alive on it. A page's
+    /// browser does not say.
+    #[cfg(not(target_arch = "wasm32"))]
+    instance: wgpu::Instance,
     /// The format frames are drawn in: the surface's own when it is sRGB,
     /// else its sRGB view — see [`srgb_format`].
     format: wgpu::TextureFormat,

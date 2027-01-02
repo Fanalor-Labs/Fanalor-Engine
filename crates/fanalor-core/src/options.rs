@@ -9,10 +9,10 @@
 //! player changes as they change it (`tick.window`, the buses, the action
 //! map), and keeps it when closed: the controls through
 //! [`Tick::save_controls`](crate::Tick::save_controls), the rest — the
-//! display, the volumes and the HUD's size — as [`Settings`], both in the
-//! player's folder, `localStorage` on the web. [`Settings::apply_saved`]
-//! puts the display, the volumes and the HUD's size back when the game
-//! starts; the controls the loop lays over the map on its own.
+//! display, the graphics' quality, the volumes and the HUD's size — as
+//! [`Settings`], both in the player's folder, `localStorage` on the web.
+//! [`Settings::apply_saved`] puts them back when the game starts; the controls
+//! the loop lays over the map on its own.
 //!
 //! The shape of Unity's and Godot's sample options menus — a scene the game
 //! instances, with a script behind it — rather than an engine-drawn dialog:

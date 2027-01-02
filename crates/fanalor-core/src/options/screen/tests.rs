@@ -275,4 +275,5 @@ fn a_volume_slider_sets_its_bus() {
 
 mod hud_size;
 mod language;
+mod quality;
 mod words;

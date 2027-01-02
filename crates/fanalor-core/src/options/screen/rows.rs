@@ -2,9 +2,10 @@
 //! slider per bus, one row per action.
 
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::{hierarchy, Name, Text, UiRect, UiStack};
+use fanalor_scene::{hierarchy, Name, Text, UiDropdown, UiRect, UiStack};
 
 use crate::app::Tick;
+use crate::prefab_parts::Parts;
 
 /// One copy of the template row.
 #[derive(Debug)]
@@ -84,6 +85,21 @@ fn fit(world: &mut World, list: Entity, height: f32, count: usize) {
     if let Some(rect) = world.get_mut::<UiRect>(list) {
         rect.offset_max.y = rect.offset_min.y + needed;
     }
+}
+
+/// The dropdown called `part`, of a row a prefab may be without and is never
+/// warned about: a game's copy from before there was one has none, and a game
+/// that does not want it deletes it. A part of that name that is no dropdown
+/// is the game's own (a label, from before there was a row): it is left as it
+/// is, said at debug, and there is no row.
+pub(super) fn optional_dropdown(world: &World, parts: &Parts, part: &str) -> Option<Entity> {
+    parts.find(part).filter(|&entity| {
+        let dropdown = world.get::<UiDropdown>(entity).is_some();
+        if !dropdown {
+            log::debug!("the options prefab's {part:?} is no dropdown: the game's, left as it is");
+        }
+        dropdown
+    })
 }
 
 /// Sets the text of `label`, if there is one.

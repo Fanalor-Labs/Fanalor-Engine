@@ -29,7 +29,9 @@ impl UiFrame<'_> {
     ///
     /// What the game before asked of the cursor goes with it: the next Play
     /// holds nothing until its own game asks. So does the UI scale it set
-    /// (`tick.ui.set_scale`): the HUD is drawn at one again. A hot reload,
+    /// (`tick.ui.set_scale`) and the graphics quality it or its player chose
+    /// (`tick.graphics.set_quality`): the HUD is drawn at one again, and 3D
+    /// as this platform starts. A hot reload,
     /// the same session's game in new code, is
     /// [`reload_game`](Self::reload_game).
     ///
@@ -41,7 +43,7 @@ impl UiFrame<'_> {
             self.game,
             self.game_window,
             self.ui_controls,
-            self.quit,
+            (self.quit, self.graphics),
             game,
             Session::Ends,
         );
@@ -53,13 +55,14 @@ impl UiFrame<'_> {
     /// swap failed) after. The cursor is let go of as `set_game` does — the
     /// new game asks again — but the UI scale the session's game set stays:
     /// a HUD size the player chose and has not kept yet is not lost to a
-    /// reload. Only Stop, `set_game`, puts it back to one.
+    /// reload. Only Stop, `set_game`, puts it back to one. The graphics
+    /// quality stays the same way.
     pub fn reload_game(&mut self, game: Option<Box<dyn crate::Game>>) {
         replace_game(
             self.game,
             self.game_window,
             self.ui_controls,
-            self.quit,
+            (self.quit, self.graphics),
             game,
             Session::GoesOn,
         );
@@ -105,17 +108,17 @@ pub(in crate::app) enum Session {
     /// Stop, or another game: what the game set of the UI goes too, and a
     /// quit it asked for.
     Ends,
-    /// A hot reload: the UI's scale stays.
+    /// A hot reload: the UI's scale and the graphics quality stay.
     GoesOn,
 }
 
 /// [`UiFrame::set_game`]'s and [`UiFrame::reload_game`]'s work, on the
-/// four things they touch.
+/// five things they touch.
 pub(in crate::app) fn replace_game(
     running: &mut Option<crate::game::Running>,
     window: &mut crate::window::GameWindow,
     controls: &mut fanalor_scene::UiControls,
-    quit: &mut crate::app::quit::QuitRequest,
+    (quit, graphics): (&mut crate::app::quit::QuitRequest, &mut crate::Graphics),
     game: Option<Box<dyn crate::Game>>,
     session: Session,
 ) {
@@ -123,6 +126,7 @@ pub(in crate::app) fn replace_game(
     window.forget_cursor();
     if session == Session::Ends {
         controls.set_scale(1.0);
+        graphics.end_session();
         // The session's quit, not the next one's.
         quit.take();
     }

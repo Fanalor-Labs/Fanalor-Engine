@@ -10,6 +10,7 @@ use super::update::{Painter, Unpainted};
 use super::{face, sky, waveform, Kind, Picture, SIZE};
 use crate::app::ui_views::UiViews;
 use crate::app::App;
+use crate::graphics::GraphicsQuality;
 use crate::ui::TextureId;
 
 /// The app drawing thumbnails, and the UI they are shown in.
@@ -35,6 +36,13 @@ impl Painter for AppPainter<'_> {
     fn draw(&mut self, path: &AssetPath, kind: Kind) -> Result<Vec<u8>, Unpainted> {
         let root = self.root();
         let failed = Unpainted::Failed;
+        // Kept on disk as the project's own settings draw it: a game being
+        // played at a lower quality would leave a picture of that one there.
+        if matches!(kind, Kind::World | Kind::Material)
+            && self.app.graphics.quality() != GraphicsQuality::High
+        {
+            return Err(Unpainted::NotYet);
+        }
         match kind {
             Kind::World => self.app.draw_world_thumbnail(path),
             Kind::Material => self.app.draw_material_thumbnail(path),

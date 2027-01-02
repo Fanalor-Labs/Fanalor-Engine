@@ -17,6 +17,7 @@ use fanalor_scene::{DrawList3D, MeshInstance3D};
 
 use super::super::loading::Loading;
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
+use crate::graphics::GraphicsQuality;
 
 mod clear;
 mod decals;
@@ -66,8 +67,13 @@ pub(in crate::app) struct World3D {
     list: DrawList3D,
     /// Threads to cull a long list across; made with the first long one.
     jobs: Option<JobPool>,
-    /// `default.render.ron`, read with the first 3D frame.
+    /// `default.render.ron`, read with the first 3D frame: the project's
+    /// own, whatever the quality.
     settings: Option<RenderSettings>,
+    /// The level the frame is drawn at.
+    pub quality: GraphicsQuality,
+    /// The level and the settings last drawn by and said.
+    drawn_at: Option<(GraphicsQuality, RenderSettings)>,
     /// The cameras whose projection problem was said, and which: once per
     /// camera and problem this session.
     projection_warned: HashSet<(Entity, &'static str)>,
@@ -131,21 +137,43 @@ impl World3D {
 
     /// Reads `default.render.ron` under `root` the first time a frame has a
     /// 3D camera, and hands the renderer its MSAA, its anisotropy and its
-    /// ambient occlusion, each as it is now (the shadow resolution,
-    /// the lamps' tiles and the sky cube's size are read by each shot);
+    /// ambient occlusion, each as it is now at the frame's quality (the
+    /// shadow resolution, the lamps' tiles and the sky cube's size are read
+    /// by each shot);
     /// starts the frame's skies, read from `root`. May be called several
     /// times a frame: the editor does for the scene's render textures, its
     /// own view and each side world.
     pub fn prepare(&mut self, renderer: &mut Renderer, root: &Path) {
-        let settings = *self
-            .settings
-            .get_or_insert_with(|| render_settings::read_render_settings(root));
-        renderer.set_msaa(settings.msaa);
-        renderer.set_anisotropy(settings.anisotropy);
-        renderer.set_ambient_occlusion(settings.ambient_occlusion.look());
+        self.settings.get_or_insert_with(|| read_settings(root));
+        let settings = self.hand_settings(renderer);
+        self.say_settings(settings);
         renderer.set_exposure_seconds(self.frame_seconds);
         self.skies.tick(root);
         self.lamps.start(renderer.frames_begun());
+    }
+
+    /// Hands `renderer` what it keeps of the settings from one shot to the
+    /// next, as they are at the frame's quality; answers them.
+    fn hand_settings(&self, renderer: &mut Renderer) -> RenderSettings {
+        let settings = self.settings_drawn();
+        renderer.set_msaa(settings.msaa);
+        renderer.set_anisotropy(settings.anisotropy);
+        renderer.set_ambient_occlusion(settings.ambient_occlusion.look());
+        settings
+    }
+
+    /// The project's settings as the frame's quality draws them: its
+    /// defaults before the file was read.
+    fn settings_drawn(&self) -> RenderSettings {
+        self.settings.unwrap_or_default().at(self.quality)
+    }
+
+    /// Says what 3D is drawn by, once until it is something else.
+    fn say_settings(&mut self, drawn: RenderSettings) {
+        if self.drawn_at != Some((self.quality, drawn)) {
+            self.drawn_at = Some((self.quality, drawn));
+            log::info!("3D at {:?} quality: {}", self.quality, drawn.summary());
+        }
     }
 
     /// Reads `path` again if it is a panorama a sky was drawn from — the
@@ -182,7 +210,7 @@ impl World3D {
             return false;
         }
         if self.settings.is_some() {
-            self.settings = Some(render_settings::read_render_settings(root));
+            self.settings = Some(read_settings(root));
             log::info!("reloaded {DEFAULT_RENDER_SETTINGS}");
         }
         true
@@ -203,6 +231,16 @@ impl World3D {
             }
         }
     }
+}
+
+/// The project's settings under `root`, what a level of them asks for in
+/// vain said.
+fn read_settings(root: &Path) -> RenderSettings {
+    let settings = render_settings::read_render_settings(root);
+    for line in settings.past_the_level_above() {
+        log::warn!("{DEFAULT_RENDER_SETTINGS}: {line}; taken as that");
+    }
+    settings
 }
 
 /// The eye an automatic exposure adapts for `camera`: its index and

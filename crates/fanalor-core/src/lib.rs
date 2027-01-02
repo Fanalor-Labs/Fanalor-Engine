@@ -8,6 +8,7 @@
 pub mod app;
 mod clipboard;
 pub mod game;
+mod graphics;
 pub mod input;
 pub mod lobby;
 pub mod logging;
@@ -21,8 +22,8 @@ pub mod ui;
 pub mod window;
 
 pub use app::draw::render_settings::{
-    parse_render_settings, read_render_settings, AmbientOcclusionSettings, RenderSettings,
-    DEFAULT_RENDER_SETTINGS,
+    parse_render_settings, read_render_settings, AmbientOcclusionSettings, QualityLevel,
+    QualityLevels, RenderSettings, DEFAULT_RENDER_SETTINGS,
 };
 pub use app::draw::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 pub use app::headless::{Headless, HeadlessError, Screenshot, ScreenshotError};
@@ -35,6 +36,7 @@ pub use app::{
 };
 pub use clipboard::Clipboard;
 pub use game::Game;
+pub use graphics::{Graphics, GraphicsQuality};
 pub use input::{
     ActionMap, ActionState, Binding, Direction, Input, MouseAxis, MouseButton, PadAxis, PadButton,
     CURSOR_OUTSIDE,

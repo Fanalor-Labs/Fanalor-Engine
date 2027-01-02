@@ -222,6 +222,11 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   MSAA, is core in WebGL2. `materials3d.mjs` requires the native frame's
   colours to the byte's neighbourhood on WebGPU and WebGL2 — a normal map
   read as sRGB would tilt the whole floor off its colour.
+- **A browser starts below a computer's quality** (stage 194): at *medium*
+  where the page is pointed at with a mouse, at *low* where with a finger
+  (`matchMedia("(pointer: coarse)")`), until the player picks another on the
+  options screen. What each draws of the project's `default.render.ron` is in
+  `docs/guide/13-3d.md`, "The player's graphics quality".
 - **A surface's textures have smaller levels on both** (stage 188), made
   on the CPU before the upload. With no worker threads a picture's are
   made in the frame that decodes it, and one picture is decoded a frame, as
@@ -298,8 +303,11 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   particle's fade at the floor: the scene's depth drawn first into a
   `Depth32Float` texture and sampled by the passes after it, through a
   nearest sampler (a `textureLoad` of it is 0 on WebGL2), the occlusion
-  kept in `Rgba8Unorm`. Ambient occlusion is **off by default** on the web;
-  the fixture's `default.render.ron` asks for it.
+  kept in `Rgba8Unorm`. A browser starts at a quality **without** ambient
+  occlusion; the fixture's `default.render.ron` asks for it at that one.
+- `quality3d.mjs` requires, on both, that page drawn at the quality each
+  browser starts at: a computer's at medium — the fixture's darkened corner,
+  the lamp's shadow — and a phone's at low, with neither.
 - `sky3d.mjs` requires, on both, a panorama sky's ground and the chrome
   sphere's reflection of it in the native frame's colours: the `.hdr`
   read from the asset pack and its harmonics projected on the main
@@ -393,6 +401,7 @@ node crates/fanalor-player/web/test/lights3d.mjs      # point lights, the sky an
 node crates/fanalor-player/web/test/shadows3d.mjs     # cascaded sun shadows and cut-outs, on both
 node crates/fanalor-player/web/test/lamps3d.mjs       # a torch's and a lamp's shadows, on both
 node crates/fanalor-player/web/test/occlusion3d.mjs   # a room's corners darkened and a soft particle, on both
+node crates/fanalor-player/web/test/quality3d.mjs     # the quality a computer's browser and a phone's start at, on both
 node crates/fanalor-player/web/test/sky3d.mjs         # an HDR sky drawn and lighting, on both
 node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure metered, on both
 node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both

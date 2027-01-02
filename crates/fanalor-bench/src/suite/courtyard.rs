@@ -6,14 +6,14 @@
 //! Two numbers of the same frame: the wall clock of tick and draw, and the
 //! GPU's own time for the frame's passes, read with the renderer's GPU
 //! timer (timestamp queries), so a regression in the shaders shows apart
-//! from one on the CPU.
+//! from one on the CPU. Each at the three qualities a player may pick.
 
 use std::path::PathBuf;
 use std::time::Instant;
 
 use courtyard::{Courtyard, FIRST_SCENE};
 use fanalor_assets::AssetPath;
-use fanalor_core::{App, Headless, ScreenshotError, WindowConfig};
+use fanalor_core::{App, GraphicsQuality, Headless, ScreenshotError, WindowConfig};
 use fanalor_render::glam::Vec2;
 
 use super::{Bench, Outcome};
@@ -28,55 +28,77 @@ const FRAME: f32 = 1.0 / 60.0;
 
 pub(super) fn benches() -> Vec<Bench> {
     vec![
-        // A software rasterizer on every core, as `frame/` is: as noisy.
-        Bench::new("courtyard_frame/headless/640x360", 65.0, |config| {
-            let mut session = match open() {
-                Ok(session) => session,
-                Err(skip) => return skip,
-            };
-            // A frame that would not draw mid-run fails the run, rather
-            // than timing the error.
-            let mut broke = None;
-            let stats = measure(
-                config,
-                1,
-                iter(|| {
-                    session.step(1, FRAME);
-                    match session.screenshot(WIDTH, HEIGHT) {
-                        Ok(shot) => Some(shot.width),
-                        Err(e) => {
-                            broke.get_or_insert(e);
-                            None
-                        }
-                    }
-                }),
-            );
-            match broke {
-                Some(e) => drawing_failed(e),
-                None => stats.into(),
-            }
-        }),
-        Bench::new("courtyard_frame/gpu/640x360", 65.0, |config| {
-            let mut session = match open() {
-                Ok(session) => session,
-                Err(skip) => return skip,
-            };
-            if session.gpu_timing_supported() != Some(true) {
-                return Outcome::Skipped("the adapter has no timestamp queries".to_owned());
-            }
-            session.set_gpu_timing(true);
-            gpu_frames(&mut session, config)
-        }),
+        // The project's own settings: a computer's until its player picks.
+        headless("courtyard_frame/headless/640x360", GraphicsQuality::High),
+        headless(
+            "courtyard_frame/headless/medium/640x360",
+            GraphicsQuality::Medium,
+        ),
+        headless("courtyard_frame/headless/low/640x360", GraphicsQuality::Low),
+        gpu("courtyard_frame/gpu/640x360", GraphicsQuality::High),
+        gpu(
+            "courtyard_frame/gpu/medium/640x360",
+            GraphicsQuality::Medium,
+        ),
+        gpu("courtyard_frame/gpu/low/640x360", GraphicsQuality::Low),
     ]
 }
 
-/// The courtyard loaded with its game, one frame drawn: the device made
-/// and the textures uploaded, a one-off kept off the clock.
+/// The frame on the wall clock at `quality`: its tick, its steps, its draw
+/// and the picture read back.
+fn headless(name: &'static str, quality: GraphicsQuality) -> Bench {
+    // A software rasterizer on every core, as `frame/` is: as noisy.
+    Bench::new(name, 65.0, move |config| {
+        let mut session = match open(quality) {
+            Ok(session) => session,
+            Err(skip) => return skip,
+        };
+        // A frame that would not draw mid-run fails the run, rather
+        // than timing the error.
+        let mut broke = None;
+        let stats = measure(
+            config,
+            1,
+            iter(|| {
+                session.step(1, FRAME);
+                match session.screenshot(WIDTH, HEIGHT) {
+                    Ok(shot) => Some(shot.width),
+                    Err(e) => {
+                        broke.get_or_insert(e);
+                        None
+                    }
+                }
+            }),
+        );
+        match broke {
+            Some(e) => drawing_failed(e),
+            None => stats.into(),
+        }
+    })
+}
+
+/// The GPU's own time for the same frame's passes.
+fn gpu(name: &'static str, quality: GraphicsQuality) -> Bench {
+    Bench::new(name, 65.0, move |config| {
+        let mut session = match open(quality) {
+            Ok(session) => session,
+            Err(skip) => return skip,
+        };
+        if session.gpu_timing_supported() != Some(true) {
+            return Outcome::Skipped("the adapter has no timestamp queries".to_owned());
+        }
+        session.set_gpu_timing(true);
+        gpu_frames(&mut session, config)
+    })
+}
+
+/// The courtyard loaded with its game, one frame drawn at `quality`: the
+/// device made and the textures uploaded, a one-off kept off the clock.
 ///
 /// Only a machine with no GPU adapter skips. A scene that will not load
 /// or a frame that will not draw is the sample broken, and fails: a skip
 /// would pass CI's comparison silently.
-fn open() -> Result<Headless, Outcome> {
+fn open(quality: GraphicsQuality) -> Result<Headless, Outcome> {
     let root = PathBuf::from(concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../../games/courtyard/assets"
@@ -88,6 +110,8 @@ fn open() -> Result<Headless, Outcome> {
     let mut session = Headless::open(app, &scene)
         .map_err(|e| Outcome::Failed(format!("{scene:?} would not load: {e}")))?
         .with_screen(Vec2::new(WIDTH as f32, HEIGHT as f32));
+    session.graphics_mut().set_quality(quality);
+    session.step(1, FRAME);
     match session.screenshot(WIDTH, HEIGHT) {
         Ok(_) => Ok(session),
         Err(e) => Err(drawing_failed(e)),

@@ -72,8 +72,10 @@ it into the ambient alone. Particles fade by the same depth.
   change it between two frames. Its default is the platform's — the first
   that is: on, and off for `wasm32` and Android, where drawing the scene
   twice is dear — said by `cfg!` in one place, as the web's smaller
-  `radiance_size` is. `Renderer`'s own default is none: a program that
-  draws by itself asks.
+  `radiance_size` is. (Since
+  [194](194-a-lower-quality-is-the-most-a-level-draws.md) it is on everywhere,
+  and the level a browser and a phone start at turns it off.) `Renderer`'s own
+  default is none: a program that draws by itself asks.
 - **Soft particles**: `ParticleEmitter3D::soft`, metres; a particle's
   coverage is its distance to the surface behind it over that, in metres
   along the view, for both blends. It rides in the instance's flags as

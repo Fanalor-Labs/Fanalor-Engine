@@ -50,7 +50,7 @@ fn stepping_to_the_top_keeps_the_panel_on_screen_and_back_keeps_it() {
     assert_eq!(hud_size(&h), 1.15, "to a ten-thousandth: exactly 1.15");
     assert_eq!(label(h.session.world(), "HUD size"), "HUD size 115%");
 
-    // At 1.15 the 520 × 620-point panel is 598 × 713 pixels, inside the
+    // At 1.15 the 520 × 524-point panel is 598 × 603 pixels, inside the
     // 1280 × 720 window: Back and the tabs with it.
     let screen = fanalor_scene::ui::Rect::new(Vec2::ZERO, DESKTOP);
     for part in ["Options", "Back", "Display tab", "Controls tab"] {

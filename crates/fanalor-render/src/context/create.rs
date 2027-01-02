@@ -109,6 +109,8 @@ impl GpuContext {
         Ok(Self {
             surface: Some(surface),
             #[cfg(not(target_arch = "wasm32"))]
+            instance: instance.clone(),
+            #[cfg(not(target_arch = "wasm32"))]
             origin: Some(super::window_surface::Origin { instance, adapter }),
             device,
             queue,
@@ -162,6 +164,8 @@ impl GpuContext {
             surface: None,
             #[cfg(not(target_arch = "wasm32"))]
             origin: None,
+            #[cfg(not(target_arch = "wasm32"))]
+            instance,
             device,
             queue,
             format: config.format,

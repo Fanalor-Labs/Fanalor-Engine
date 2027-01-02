@@ -56,6 +56,9 @@ web-sys = { workspace = true, features = [
     "DataTransfer",
     "EventTarget",
     "KeyboardEvent",
+    # What points at the page: the quality a phone's browser starts at
+    # (`graphics/platform.rs`).
+    "MediaQueryList",
     "Navigator",
     "Window",
     "Storage",

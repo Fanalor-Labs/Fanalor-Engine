@@ -172,13 +172,12 @@ fn the_shipped_file_reads() {
 }
 
 #[test]
-fn ambient_occlusion_is_on_here_unless_the_file_says_otherwise() {
+fn ambient_occlusion_is_on_unless_the_file_says_otherwise() {
     let of = |text: &str| {
         let text = format!("(version: 1{text})");
         let settings = parse_render_settings(&text).expect("reads");
         settings.ambient_occlusion
     };
-    // No browser and no phone runs this test.
     let default = of("");
     assert!(default.enabled);
     assert_eq!(default, AmbientOcclusionSettings::default());
