@@ -389,9 +389,9 @@ jobs:
       # The courtyard's first frame against its lavapipe reference, its TV
       # showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
       # and tv.rs), its torch's shadow (stage 195, tests/torch.rs), and the
-      # witness that reports them (stage 164, tests/witness.rs). The workspace tests above ran before the driver
-      # was installed, so there they skipped; here they draw, and
-      # FANALOR_REQUIRE_GPU turns a missing adapter into a failure instead
+      # witness that reports them (stage 164, tests/witness.rs). The
+      # workspace tests above ran before the driver was installed, so there
+      # they skipped; here they draw, and FANALOR_REQUIRE_GPU turns a missing adapter into a failure instead
       # of a skip. A failed test prints its adapter and log and writes its
       # shots under FANALOR_TEST_ARTIFACTS, uploaded below.
       - name: The courtyard's frames on lavapipe
