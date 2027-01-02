@@ -346,6 +346,70 @@ fn a_cable_before_a_corner_does_not_take_its_dark() {
     }
 }
 
+/// A box's top seen along it, one to four rows of it: the surface goes on to
+/// the front's edge, if not as straight as two rows would show.
+#[test]
+fn a_top_a_few_rows_high_keeps_its_light() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let view = ((SIZE, SIZE), at_the_wall(1.0));
+    for step in 0..12 {
+        let top = 1.5 - 0.03 - step as f32 * 0.02;
+        let at = Vec3::new(0.1, top - 0.5, 2.0);
+        let boxed = scaled(at, Quat::IDENTITY, Vec3::new(1.2, 1.0, 0.25), WHITE);
+        let of = (&stage.cube, &stage.white);
+        let (kept, off) = kept_of(&mut gpu, of, view, &[boxed]);
+        // By itself and off the ground: nothing stands over any of it.
+        let shown = kept.iter().zip(&off).filter(|(_, off)| off[1] > 100);
+        let least = shown.fold(f32::MAX, |least, (k, _)| least.min(*k));
+        println!("top {step}: {least:.3}");
+        assert!(least >= 0.97, "{step}: {least}");
+    }
+}
+
+/// The wall between two boxes against it, seen through a gap of a pixel or
+/// three: dark, and not as if nothing were near. (One pixel wide, a gap between
+/// two texels is seen by none.)
+#[test]
+fn a_gap_a_pixel_wide_is_dark() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let pixel = 4.0 * 2.0 * 30f32.to_radians().tan() / SIZE as f32;
+    for (gap, aside) in [(1.0, 0.1), (1.0, 0.6), (2.0, 0.3), (2.0, 1.3), (3.0, 0.2)] {
+        let half = gap * 0.5 * pixel;
+        let boxes = [-1.0, 1.0].map(|side| {
+            let at = Vec3::new(side * (half + 0.25) + aside * pixel, 1.5, 0.15);
+            let size = Vec3::new(0.5, 1.0, 0.3);
+            scaled(at, Quat::IDENTITY, size, [1.0, 0.5, 0.5, 1.0])
+        });
+        let view = ((SIZE, SIZE), at_the_wall(1.0));
+        let off = room(&mut gpu, &stage, view, ambient(), &boxes, None);
+        let dark = room(&mut gpu, &stage, view, ambient(), &boxes, on());
+        let kept = kept(&dark, &off);
+        let wall = |at: usize| off[at][0].abs_diff(off[at][1]) < 5;
+        // The middle of the boxes' height, between them.
+        let (mut seen, mut most) = (0, 0.0f32);
+        for y in 110..146 {
+            for x in 120..136 {
+                let at = y * SIZE as usize + x;
+                if wall(at) {
+                    seen += 1;
+                    most = most.max(kept[at]);
+                }
+            }
+        }
+        println!("gap {gap}, {aside}: {most:.3} at most of {seen}");
+        assert!(seen >= 30, "{gap}, {aside}: {seen}");
+        assert!(most <= 0.75, "{gap}, {aside}: {most}");
+    }
+}
+
 #[test]
 fn off_draws_no_pass_keeps_no_texture_and_changes_nothing() {
     let Some(mut gpu) = gpu() else {

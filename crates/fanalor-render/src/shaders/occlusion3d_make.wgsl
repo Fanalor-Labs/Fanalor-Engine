@@ -66,8 +66,10 @@ fn runs_on(here: f32, near: f32, far: f32) -> bool {
 
 // The way along the surface at `pixel` from it to the next along `axis`, by
 // the neighbour on whose side the surface runs on, so a point by a crease
-// takes the side it is on; and level with the picture where it does on
-// neither: a wire, a leaf of a pixel or two.
+// takes the side it is on. Where it does on neither, a row or two being all
+// that is seen of it, by the nearer neighbour within the radius — a step's
+// top goes on to its edge —, and level with the picture past that: a wire, a
+// leaf before the sky.
 fn along(pixel: vec2<i32>, axis: vec2<i32>, here: vec3<f32>, depth: f32, size: vec2<i32>) -> vec3<f32> {
     let before = depth_at(pixel - axis, size);
     let after = depth_at(pixel + axis, size);
@@ -83,7 +85,22 @@ fn along(pixel: vec2<i32>, axis: vec2<i32>, here: vec3<f32>, depth: f32, size: v
     if on_after {
         return place(pixel + axis, after, size) - here;
     }
-    return place(pixel + axis, depth, size) - here;
+    let step_before = step_to(before, depth, any(pixel < axis));
+    let step_after = step_to(after, depth, any(pixel + axis >= size));
+    if min(step_before, step_after) > occlusion3d_view.params.x {
+        return place(pixel + axis, depth, size) - here;
+    }
+    if step_before < step_after {
+        return here - place(pixel - axis, before, size);
+    }
+    return place(pixel + axis, after, size) - here;
+}
+
+// How many metres nearer or farther than `here` a neighbour is: past counting
+// for the sky, and for one off the picture.
+fn step_to(other: f32, here: f32, off_it: bool) -> f32 {
+    let step = abs(occlusion3d_metres(other) - occlusion3d_metres(here));
+    return select(step, 1.0e6, other <= 0.0 || off_it);
 }
 
 // An angle whose cosine may be a rounding past one.
