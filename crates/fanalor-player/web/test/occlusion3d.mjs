@@ -48,6 +48,7 @@ try {
     site,
     url: server.url,
     name: "occlusion3d",
+    paced: true,
     check: async (page) => {
       const deadline = Date.now() + 60_000;
       let colours;
