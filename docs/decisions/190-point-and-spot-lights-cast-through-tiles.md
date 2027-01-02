@@ -33,13 +33,19 @@ of the sun's array**, cut in tiles.
   as 1.25 times its size: a still view always chooses the same, a light loses
   its tiles only to one clearly larger, and two of one size do not trade a
   shadow back and forth as the camera sways. What was chosen is kept per eye
-  (`LampEyes`), the editor's view and each side world their own. Those left
+  (`LampEyes`), the editor's view and each side world their own, and aged by
+  the renderer's frame number: an editor frame prepares the 3D several times.
+  Those left
   out light without a shadow and are said once a camera, as a second sun is.
 - **A tile is drawn when what it would hold is not in the map.** The pass
   hashes, per tile, every input of its pixels: the matrix it looks through
-  and the light's place, and for each caster its mesh's and material's
-  identity on the GPU, the shader it is really drawn with, its sides and
-  winding, its matrix and tint, and its palette's bytes. Nothing says "this
+  and the light's place, and for each caster its mesh's identity on the GPU,
+  its sides and winding, its matrix and its palette's bytes; for one cut out
+  or that moves its vertices, its material's identity too, its tint and the
+  shader it is really drawn with. An opaque one that moves none casts with
+  no fragment stage, so a colour or a glow that pulses draws no tile; a
+  cut-out's cutoff, and the mipmap levels it reads (188) as they arrive,
+  each make another material. Nothing says "this
   changed", so nothing can forget to. A tile whose hash is in a cell of the
   layer is read there; another takes the cell unused the longest. The
   content is the key, so the cells need no owner: two cameras of one world
@@ -92,9 +98,14 @@ of the sun's array**, cut in tiles.
   runs, the best in brackets): 46 ms (41) with no lamp casting, 51 ms (46)
   standing still, which is the reads alone, and 80 ms (61) with something
   moving in all sixteen tiles. A GPU was not measured.
+- **Its shader names have `3d` in them** (`lamp3d_shadow`, `Lamps3DGpu`,
+  `shadow3d_clip`), as the skinning's do (155): a custom surface's own source
+  is in their scope, and a game may well have a `cube_face`.
 - **The setting** is one number, `lamp_shadow_tiles`, 0 to 16: off and how
   many at once, for stage 194's quality levels.
 - **Not yet**: tiles of several sizes; a fade when a light loses or gains
   its tiles (it steps); a bias of its own for each tile's slope; softer or
   sharper filters; cookies; shadows for lights past the 80° a flat tile can
-  look from a spot's axis.
+  look from a spot's axis. **Not seen**: a comparison read in a branch inside
+  a loop on ANGLE over D3D11, which is WebGL2 on Windows; the web test runs
+  it on SwiftShader alone.
