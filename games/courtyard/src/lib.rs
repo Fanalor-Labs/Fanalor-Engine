@@ -230,6 +230,9 @@ impl Game for Courtyard {
     }
 
     fn update(&mut self, tick: &mut Tick<'_>) {
+        // The frame the lobby closes too: the Escape that backed out of it
+        // is not the one that opens the options.
+        let lobby = self.screen.is_open();
         match self.pilot {
             Pilot::Keys => self.screen.update(tick),
             Pilot::Bot => self.bot.update(tick),
@@ -240,7 +243,7 @@ impl Game for Courtyard {
         } else {
             remote::hold_remote_bodies(tick.world);
         }
-        if !self.menu.update(tick, self.screen.is_open()) {
+        if !self.menu.update(tick, lobby) {
             look::grab_cursor(tick);
             look::turn_by_mouse(tick);
         }

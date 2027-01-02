@@ -6,6 +6,7 @@
 use std::path::Path;
 
 use courtyard::menu::BUTTON;
+use courtyard::{Courtyard, Pilot, Session};
 use fanalor_core::input::{PadButton, TouchPhase};
 use fanalor_core::{CursorGrab, GraphicsQuality, Headless, KeyCode, MouseButton};
 use fanalor_ecs::{Entity, World};
@@ -13,6 +14,8 @@ use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::ui::Rect;
 use fanalor_scene::{Name, Transform3D, UiDropdown, UiHidden, UiLayout};
 
+#[path = "support/netplay.rs"]
+mod netplay;
 #[path = "support/session.rs"]
 mod session;
 
@@ -132,10 +135,11 @@ fn the_mouse_opens_them_chooses_a_quality_and_the_next_run_keeps_it() {
 fn a_finger_opens_them_and_chooses_on_a_phone() {
     let saves = fanalor_testkit::scratch_root();
     let mut session = yard(&saves, PHONE);
-    // A finger's size, and clear of the tag button and the minimap.
+    // 48 CSS pixels, a finger's size, where the phone is 390 of them tall
+    // (`lobby.rs`), and clear of the tag button and the minimap.
     let button = rect(&session, PHONE, BUTTON);
-    let side = button.max - button.min;
-    assert!(side.x >= 44.0 && side.y >= 44.0, "{side}");
+    let side = (button.max - button.min) * 390.0 / PHONE.y;
+    assert!(side.x >= 48.0 && side.y >= 48.0, "{side}");
     assert!(button.max.y <= PHONE.y * 0.55, "{button:?}");
     assert!(button.min.y >= 216.0 && button.max.x <= PHONE.x);
     by_pointing(&mut session, PHONE, 1, touch);
@@ -219,4 +223,48 @@ fn the_player_stands_while_they_are_open_and_walks_again_after() {
     session.input_mut().on_key(KeyCode::KeyW, true, false);
     session.step(60, FRAME);
     assert!(at(&session).distance(stood) > 1.0, "walks");
+}
+
+#[test]
+fn in_a_match_the_player_stands_on_the_server_too() {
+    let mut game = netplay::Match::with_screens(WINDOW);
+    game.start();
+    let player = game.on_server(game.peer(0));
+    game.clients[0].press("move_back");
+    game.step(30);
+    for down in [true, false] {
+        let input = game.clients[0].input_mut();
+        input.on_key(KeyCode::Escape, down, false);
+        game.step(1);
+    }
+    assert!(is_open(&game.clients[0]));
+    // What was held is let go on the server a trip later.
+    game.step(60);
+    let stood = netplay::at(&game.server, player);
+    game.step(60);
+    let now = netplay::at(&game.server, player);
+    assert!(now.distance(stood) < 0.05, "{stood}, then {now}");
+    assert!(!is_open(&game.clients[1]), "on that screen alone");
+}
+
+#[test]
+fn the_escape_that_backs_out_of_the_lobby_opens_nothing_and_the_next_does() {
+    let saves = fanalor_testkit::scratch_root();
+    let app = session::app()
+        .with_save_dir(&*saves)
+        .with_game(Courtyard::new(Session::Menu, Pilot::Keys));
+    let mut session = session::open(app, WINDOW.x as u32, WINDOW.y as u32);
+    session.step(5, FRAME);
+    let covered = |session: &Headless| {
+        let world = session.world();
+        world.get::<UiHidden>(named(world, BUTTON)).is_some()
+    };
+    assert!(covered(&session), "the lobby is over the button");
+    pad(&mut session, PadButton::Start);
+    assert!(find(session.world(), BACK).is_none());
+    key(&mut session, KeyCode::Escape);
+    assert!(!is_open(&session), "out of the lobby, to the yard");
+    assert!(!covered(&session));
+    key(&mut session, KeyCode::Escape);
+    assert!(is_open(&session));
 }
