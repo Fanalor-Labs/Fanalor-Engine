@@ -35,7 +35,8 @@ impl DrawList3D {
                 continue;
             };
             // Sorted once a light, then each of its tiles takes what it
-            // sees of them in that order.
+            // sees of them in that order. The range is each tile's to say
+            // too: here it only spares sorting what none will take.
             let range = reach.range * reach.range;
             sort_casters(&self.candidates, &mut self.caster_keys, |c| {
                 let bounds = &c.world_bounds;
