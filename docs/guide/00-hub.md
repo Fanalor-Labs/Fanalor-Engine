@@ -166,7 +166,9 @@ project's editor to be closed and its build to end. It:
    changed: when a release moves one of them a major version, change
    yours to match, or both versions are built;
 4. runs the project's `cargo xtask migrate`, which brings its scenes and
-   prefabs to the new format;
+   prefabs to the new format. What it cannot do — a material the new
+   version refuses — it says in `by hand:` lines, which the panel repeats
+   under the build, whether that ends well or not;
 5. builds the editor on the new version.
 
 When a step fails the panel shows the failure and how to go back from

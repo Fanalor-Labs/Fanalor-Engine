@@ -169,6 +169,9 @@ plus the backup's path for an untracked lock; or the backup's two
 files); or everything (`git checkout -- .`, or every file of the
 backup). Test:
 `a_lock_git_does_not_track_is_backed_up_and_a_tracked_one_is_not`.
+What `migrate` cannot do it prints as `by hand:` lines (a material the new engine
+refuses), and the panel repeats them under the outcome (`JobState::by_hand`): an
+upgrade that says Built would hide them among the build's lines.
 
 **The lock follows 184's decision: never `cargo update`**, which would
 move every third-party crate past what the release was tested with.

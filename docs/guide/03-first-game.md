@@ -339,7 +339,8 @@ removed them, so code still on a 0.4 name no longer compiles — the
 compiler's "cannot find" is the line to rename, to the name above.
 
 0.5's scene files were version 2: the same file with the components
-under their new names (0.6's are version 3, below). A 0.4 scene, prefab
+under their new names. 0.6's are version 3 and 0.7's version 4, which is
+what `migrate` writes, whatever version a file was. A 0.4 scene, prefab
 or clip still loads — renamed as it is read, overrides included — and the
 editor says in the Console that its next save writes the current version.
 To rewrite a whole project at once:
@@ -380,8 +381,9 @@ with every edit, before and after; in short:
 
 - Rebuild the game's library with the editor (`cargo build -p
   fanalor-editor -p my-game`): the editor refuses one built for 0.5.
-- `cargo xtask migrate`: scene files are version 3, `TwoBoneIk` read as
-  `TwoBoneIk2D`.
+- `cargo xtask migrate`: 0.6's scene files were version 3, with `TwoBoneIk`
+  read as `TwoBoneIk2D`. The current ones are version 4 (below), and one run
+  brings a file from either.
 - The 0.4 names above no longer compile, and the other 2D types whose 3D
   twin exists carry `2D` too: `JointKind2D`, `ContactPoint2D`,
   `Touching2D`, `Shot2D`, `TwoBoneIk2D`, and the `query2d` module.
@@ -394,6 +396,89 @@ with every edit, before and after; in short:
 - A model whose node names end in `-col` or start with `UCX_` (chapter
   14, "Colliders by name") now collides by them; `collision_names: false`
   in its import settings keeps it as it was.
+
+## Coming from 0.6
+
+0.7 changes how 3D looks and breaks only what that needed. **A 2D game changes
+one name**, `ParticleEmitter`, and only if its code says it. In order:
+
+**1. Move the engine.** In Fanalor Hub, commit the project and press
+**Upgrade engine…**, `v0.7.0` ([chapter 0](00-hub.md#upgrading-the-engine)): it
+moves the version, migrates and builds. A project just added is being built on
+0.6 first, for nothing: **Cancel** that. By hand, it is the steps of
+[Upgrading the engine](#upgrading-the-engine) above. A game in the engine's own
+`games/` pulls the engine and starts from step 2.
+
+If the build stops, it is at what step 3 is about: change that and press **Open**,
+which builds again. The Hub says so, and how to go back instead.
+
+**2. `cargo xtask migrate`**, which the Hub has run for you. Scenes and prefabs
+become version 4, `"ParticleEmitter"` in them `"ParticleEmitter2D"`. 0.6 refuses a
+version 4 file, so move everyone who works on the game at once. It also prints a
+`by hand:` line, which the Hub repeats under its build, for each material that
+step 3 is about; `cargo xtask migrate --check` fails until there is none.
+
+**3. What no longer compiles**, or is drawn plainly with an error in the console:
+
+- **The 2D emitter's names.** Each of these four gains `2D`, in code and wherever a
+  string names the component:
+
+  ```rust
+  use fanalor_scene::ParticleEmitter;                          // 0.6
+  use fanalor_scene::particles::{EmitShape, Particle, Particles};
+
+  use fanalor_scene::ParticleEmitter2D;                        // 0.7
+  use fanalor_scene::particles::{EmitShape2D, Particle2D, Particles2D};
+  ```
+
+- **A light written out in code, every field named** (`missing field
+  `shadows``), gains one, as does a `StandardSurface` (`missing field
+  `ambient_occlusion``). End it with the defaults and the next release's field is
+  no error:
+
+  ```rust
+  PointLight3D { color, energy, range, layers: 1 }                     // 0.6
+  PointLight3D { color, energy, range, ..Default::default() }          // 0.7; SpotLight3D too
+  StandardSurface { metallic: 1.0, ..StandardSurface::DEFAULT }        // 0.7; in a const too
+  ```
+
+- **A surface material with five to eight textures of its own** has four now, each
+  of which may hold many pictures. Put the ones read alike in one and read each by its
+  number; the `by hand:` line writes the list for you, and chapter 13 has a
+  whole [before and after](13-3d.md#textures-with-layers):
+
+  ```ron
+  "grass": Color("textures/grass.png"), "rock": Color("textures/rock.png"),   // 0.6
+  "albedo": Layers(Color, ["textures/grass.png", "textures/rock.png"]),       // 0.7
+  ```
+
+  ```wgsl
+  textureSample(rock, surface_sampler, in.uv)          // 0.6
+  textureSample(albedo, surface_sampler, in.uv, 1)     // 0.7
+  ```
+
+- **A surface shader or texture called as something of the engine's.** New in 0.7
+  are `shadow3d_clip`, `decals3d` and whatever starts `lamp3d_`, `decal3d_`,
+  `occlusion3d_`, `Lamp3D`, `Lamps3D`, `Decal3D`, `Decals3D` or `Occlusion3D`. Call yours
+  something else, without `3d` in it, and no later release will take it.
+
+- **A program that fills `fanalor-render`'s `Scene3D` itself**, which few games do:
+  the changelog of 0.7.0 lists the fields, each with the value that draws what was
+  drawn.
+
+**4. What looks different with no error**, and the line that keeps the old look. All
+but the last two are of 3D, in `default.render.ron`:
+
+| What | To keep 0.6's |
+| --- | --- |
+| On a computer corners and contacts are a little darker: [ambient occlusion](13-3d.md#ambient-occlusion) | `ambient_occlusion: (enabled: false)` |
+| A phone starts at low [quality](13-3d.md#the-players-graphics-quality): edges not smoothed, a shadow map of 1024 | `quality: (low: (msaa: 4, shadow_resolution: 2048))` |
+| A computer's browser starts at medium: a shadow map over 2048 is drawn at 2048 | `quality: (medium: (shadow_resolution: 4096))`, or what yours is |
+| A texture far away is smooth, not shimmering. A shader that jumps in its coordinates, as `fract(uv)` does, may show a line at the jump | `textureSampleGrad` there ([chapter 13](13-3d.md#one-frame-both-worlds)) |
+| The options screen has a **Graphics** row, and is shorter | nothing: a game's own copy of `options.prefab.ron` stays as it is. For the row, copy the `Graphics quality` entity from the engine's |
+| A dropdown's label is in the middle of its button's height, not at the top | a `UiRect` as tall as its text |
+
+Then `cargo test`, and play it in the editor.
 
 ## Test it
 
