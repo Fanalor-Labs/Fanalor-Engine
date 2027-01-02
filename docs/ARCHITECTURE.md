@@ -118,22 +118,22 @@ version bump is a one-line change.
 | `fanalor-jobs` | The worker pool and scoped jobs that borrow from their caller. Standard library only | `JobPool`, `Scope` |
 | `fanalor-profile` | Where a frame's time goes: named scopes and counters, recorded per thread, summarised as a tree. Standard library only | `scope`, `count`, `end_frame`, `Summary`, `Recorder` |
 | `fanalor-gltf` | glTF 2.0 bytes into engine-neutral model data: checked accessors, caps, URIs judged, refusals with reasons, MikkTSpace tangents. No file system, no GPU. Owns `gltf` and `bevy_mikktspace` | `parse`, `Model`, `Limits`, `GltfError` |
-| `fanalor-assets` | Asset identity, the texture, atlas, clip, mesh and model caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips`, `Meshes`, `Models` |
+| `fanalor-assets` | Asset identity, the texture, atlas, clip, mesh and model caches, loading from the asset root | `Handle`, `Assets`, `AssetPath`, `Textures`, `Atlases`, `Clips`, `Meshes`, `Models`, `Materials`, `TextureLayers` |
 | `fanalor-audio` | The mixer, decoding, and the output device | `Audio`, `Mixer`, `Voice`, `Clip`, `PlayParams`, `VoiceId`, `decode`, `spatial` |
 | `fanalor-render` | GPU device, swapchain, frame recording, the 2D painter's-order pass and the 3D depth-tested pass, the egui backend | `GpuContext`, `Renderer`, `RenderTarget`, `View2D`, `render3d::View3D`, `material::MaterialBank`, `render3d::SurfaceBank`, `EguiBackend` |
-| `fanalor-scene` | Scene components of both dimensions and their geometry: the 2D batch, the 3D draw list, models as prefabs | `AudioSource`, `AudioListener`, `Transform2D`, `Transform3D`, `Sprite2D`, `Sprite3D`, `SpriteBatch`, `DrawList3D`, `MeshInstance3D`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody2D`, `Collider2D`, `RigidBody3D`, `Collider3D`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms2D`, `WorldTransforms3D`, `Placement`, `ik3d::{TwoBoneIk3D, LookAt3D}`, `ragdoll3d::Ragdoll3D`, `Pickable`, `UiPanel3D`, `mesh_ray` |
+| `fanalor-scene` | Scene components of both dimensions and their geometry: the 2D batch, the 3D draw list, models as prefabs | `AudioSource`, `AudioListener`, `Transform2D`, `Transform3D`, `Sprite2D`, `Sprite3D`, `SpriteBatch`, `DrawList3D`, `MeshInstance3D`, `PointLight3D`, `SpotLight3D`, `LightShadows3D`, `Decal3D`, `ParticleEmitter2D`, `ParticleEmitter3D`, `pick::sprite_at`, `SceneFile`, `ComponentRegistry`, `SceneId`, `RigidBody2D`, `Collider2D`, `RigidBody3D`, `Collider3D`, `PhysicsMaterial`, `CollisionLayers`, `Sensor`, `Name`, `Parent`, `WorldTransforms2D`, `WorldTransforms3D`, `Placement`, `ik3d::{TwoBoneIk3D, LookAt3D}`, `ragdoll3d::Ragdoll3D`, `Pickable`, `UiPanel3D`, `mesh_ray` |
 | `fanalor-physics2d` | Simulation over those components: integration, contact detection, the solver that resolves them, and the questions a game asks of them — now or as they were | `PhysicsWorld2D`, `PhysicsClock`, `candidate_pairs`, `Contact2D`, `Overlaps`, `step`, `SolverParams`, `ImpulseCache`, `Touching2D`, `CollisionEvent2D`, `query2d::ray`, `QueryFilter`, `RayHit2D`, `PoseHistory2D`, `Rewound2D` |
 | `fanalor-physics3d` | The 3D simulation over `parry3d` geometry — the only crate naming `parry3d`: shapes from `Collider3D`, compounds, a sweep-and-prune broad phase, parry's manifolds, TGS Soft with two-tangent friction, sleeping islands, continuous collision, characters, joints; stepped after 2D; queries now or as they were | `PhysicsWorld3D`, `SolverParams`, `Contact3D`, `CollisionEvent3D`, `JointBroken3D`, `step::step`, `broad::sweep`, `narrow::Narrow`, `cache::ImpulseCache`, `query3d`, `move_and_slide`, `PoseHistory3D`, `Rewound3D` |
 | `fanalor-nav` | Navigation grids baked from the scene's colliders, A* paths through them | `NavGrid`, `NavSettings`, `Path` |
 | `fanalor-net` | Every socket: datagram transports (UDP, WebSocket native and in the browser, in-memory, conditioned) and the connections over them. Owns `tungstenite` | `Transport`, `Address`, `UdpTransport`, `WebSocketServer`, `WebSocketClient`, `BrowserWebSocket`, `MemoryNetwork`, `Conditioned`, `MultiTransport`, `Endpoint`, `NetConfig`, `ChannelKind`, `ChannelId`, `PeerId`, `NetEvent`, `DisconnectReason`, `Message` |
 | `fanalor-bridge` | The editor bridge: commands to a running editor and their answers, JSON lines over a loopback socket. No MCP, no async runtime | `BridgeServer`, `BridgeClient`, `Command`, `Pending` |
 | `fanalor-mcp` | The MCP server: a project's scenes, assets and runs — and a running editor, through the bridge — for an AI client, over stdio; a binary, and a library a standalone game's `<name>-mcp` calls | `FanalorMcp`, `Project`, `tools::*`, `cli::main` |
-| `fanalor-core` | Event loop, OS window, input, frame timing, the egui seam, the game's network session and its replication, 3D pointer events, side worlds and asset thumbnails | `App`, `Game`, `Tick`, `UiFrame`, `EguiLayer`, `Input`, `Clock`, `Net`, `Pointer3D`, `PointerEvent3D`, `SideWorldId` |
+| `fanalor-core` | Event loop, OS window, input, frame timing, the egui seam, the game's network session and its replication, 3D pointer events, side worlds and asset thumbnails, the project's render settings and the quality the player picks of them | `App`, `Game`, `Tick`, `UiFrame`, `EguiLayer`, `Input`, `Clock`, `Net`, `Pointer3D`, `PointerEvent3D`, `SideWorldId`, `RenderSettings`, `Graphics` |
 | `fanalor-editor` | The editor and its panels: a library, and the binary that calls it | `main` |
 | `fanalor-player` | Player binary: a scene, a window, no editor | `main`, `args::Args`, `scene::load` |
 | `fanalor-replication` | The server's world sent to its clients: snapshots and deltas within a per-client budget, interpolation of remote entities, prediction of the owned one, the view time lag compensation rewinds to | `ReplicationServer`, `ReplicationClient`, `ReplicationConfig`, `Timeline`, `Prediction`, `NetOwner`, `LagCompensation`, `ViewTime` |
 | `fanalor-server` | A dedicated server: a scene headless at a fixed tick, hosted over UDP and WebSockets; a library a game's own server binary is built on | `Server`, `ServerOptions`, `Pacer` |
-| `fanalor-build` | A game's build tasks wherever it lives — `dist`, `dist --web`, `dist --android`, `pack`, `pack-atlas`, `migrate` — and `new-game`'s templates, the in-workspace crate and the standalone workspace (stage 184). Never shipped in a game | `cli::main`, `cli::Workspace`, `new_game::create`, `new_game::standalone::create`, `new_game::Names` |
+| `fanalor-build` | A game's build tasks wherever it lives — `dist`, `dist --web`, `dist --android`, `pack`, `pack-atlas`, `migrate` — and `new-game`'s templates, the in-workspace crate and the standalone workspace (stage 184). Never shipped in a game | `cli::main`, `cli::Workspace`, `new_game::create`, `new_game::standalone::create`, `new_game::Names`, `version::Version` |
 | `fanalor-hub` | Fanalor Hub, the project manager: a list of standalone projects, each made from 184's template, built with its editor in a build folder shared per engine version, opened in its editor, upgraded to another engine tag. Shipped on each GitHub release | `Hub`, `HubWindow`, `ProjectList`, `EngineSource`, `BuildPlan`, `Job`, `Generator` |
 | `fanalor-bench` | The hot paths timed headless, written as JSON, and the comparer that fails a run past each benchmark's threshold; run through `cargo xtask bench`. Never shipped | `harness::measure`, `compare::compare`, `suite`, `report`, `noise` |
 | `fanalor-testkit` | Headless GPU scaffolding for tests. `publish = false`, and only ever a `[dev-dependencies]` entry | `headless_device`, `read_texture`, `read_buffer`, `scratch_root`, `write_png` |
@@ -149,7 +149,7 @@ ones only the engine has (`bench`, `guide`, `web-size`, `conventions`,
 Added only when there is code to put in them. None is planned now: 0.5's
 two, `fanalor-gltf` (stage 143) and `fanalor-physics3d` (stage 148), and
 0.6's two, `fanalor-build` (stage 184) and `fanalor-hub` (stage 185), are
-built, and a later spec adds a row here when it names one.
+built, 0.7 added none, and a later spec adds a row here when it names one.
 
 | Crate | For | Stage |
 | --- | --- | --- |
@@ -217,7 +217,11 @@ leftovers). 0.6 (stages 173a–186) grew it without a new 3D crate: a
 model's collision meshes by name, 3D IK and ragdolls, clicks on 3D
 surfaces and UI panels in the 3D world, and in the editor 3D snapping, a
 model's variant (a prefab file), and a prefab edited in its scene and
-asset thumbnails, both drawn through worlds of their own.
+asset thumbnails, both drawn through worlds of their own. 0.7 (stages
+187–196) is how it looks, with no new crate either: smaller levels and
+layers in a surface's textures, shadows from point and spot lights, decals,
+3D particles and ambient occlusion, all in the one forward pass and inside
+what WebGL2 holds, at the quality the player picks.
 
 ## Index
 

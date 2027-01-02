@@ -30,7 +30,7 @@ branch, `support/X.Y`; older minors are not patched.
 | Version | Supported |
 | --- | --- |
 | `main` | yes |
-| latest release (0.6.x) | yes |
+| latest release (0.7.x) | yes |
 | older | no |
 
 ## Scope
