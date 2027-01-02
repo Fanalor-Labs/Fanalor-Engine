@@ -87,7 +87,7 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
         let (found, files) = survey(folder, &registry)?;
         seen += found;
         outdated.extend(files);
-        refused.extend(materials::refused_in(folder)?);
+        refused.extend(materials::refused_in(folder, workspace.root())?);
         if check {
             stale.extend(stale::stale_in(folder, &registry)?);
         }

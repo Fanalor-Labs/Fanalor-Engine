@@ -39,8 +39,8 @@ fn refused(text: &str, folder: &Path) -> Option<String> {
 }
 
 /// A problem line, `path: why`, for every such material under `folder`, in path
-/// order.
-pub fn refused_in(folder: &Path) -> Result<Vec<String>, String> {
+/// order, the path from `root` when it is under it.
+pub fn refused_in(folder: &Path, root: &Path) -> Result<Vec<String>, String> {
     let mut files = Vec::new();
     super::ron_files(folder, &mut files);
     files.sort();
@@ -53,7 +53,8 @@ pub fn refused_in(folder: &Path) -> Result<Vec<String>, String> {
         let text =
             std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
         if let Some(why) = refused(&text, folder) {
-            found.push(format!("{}: {why}", path.display()));
+            let shown = path.strip_prefix(root).unwrap_or(&path);
+            found.push(format!("{}: {why}", shown.display()));
         }
     }
     Ok(found)
@@ -78,9 +79,9 @@ mod tests {
         write("four.material.ron", surface, 4);
         write("sprite.material.ron", "shader: \"x.wgsl\"", 5);
         std::fs::write(root.join("broken.material.ron"), "(version: 1").expect("written");
-        let found = refused_in(&root).expect("read");
+        let found = refused_in(&root, &root).expect("read");
         assert_eq!(found.len(), 1, "{found:?}");
-        assert!(found[0].contains("five.material.ron: "), "{found:?}");
+        assert!(found[0].starts_with("five.material.ron: "), "{found:?}");
         assert!(found[0].contains("Layers(Color, [\"0.png\","), "{found:?}");
     }
 
@@ -99,7 +100,7 @@ mod tests {
                 format!("(version: 1, domain: Surface, shader: \"materials/{shader}.wgsl\")");
             write(&format!("{shader}.material.ron"), &text);
         }
-        let found = refused_in(&root).expect("read");
+        let found = refused_in(&root, &root).expect("read");
         assert_eq!(found.len(), 1, "{found:?}");
         assert!(
             found[0]
