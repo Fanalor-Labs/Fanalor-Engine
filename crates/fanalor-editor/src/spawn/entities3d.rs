@@ -1,10 +1,11 @@
 //! The 3D entities the Create menu makes — an empty, a camera, the
-//! lights, the environment, a sprite, the built-in meshes — each placed
+//! lights, the environment, a sprite, an emitter, the built-in meshes — each placed
 //! where it is found.
 
 use fanalor_assets::BuiltinMesh;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::{Quat, Vec3};
+use fanalor_scene::particles3d::presets::Preset3D;
 use fanalor_scene::{
     Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, Name, PointLight3D, SceneId,
     SpotLight3D, Sprite3D, Transform3D, UiPanel3D,
@@ -79,6 +80,21 @@ pub(crate) fn ui_panel_3d(world: &mut fanalor_ecs::World) -> Entity {
     let at = Transform3D::from_translation(Vec3::new(0.0, 1.0, 0.0));
     let entity = named_3d(world, UiPanel3D::NAME, at);
     world.insert(entity, UiPanel3D::default());
+    entity
+}
+
+/// An emitter started from `preset`, where what it makes shows: a fire on
+/// the ground, a haze in the air.
+pub(crate) fn particles_3d(world: &mut fanalor_ecs::World, preset: Preset3D) -> Entity {
+    let (name, height) = match preset {
+        Preset3D::Fire => ("Fire", 0.1),
+        Preset3D::Smoke => ("Smoke", 0.2),
+        Preset3D::Dust => ("Dust", 1.0),
+        Preset3D::Sparks => ("Sparks", 0.1),
+    };
+    let at = Transform3D::from_translation(Vec3::Y * height);
+    let entity = named_3d(world, name, at);
+    world.insert(entity, preset.emitter());
     entity
 }
 

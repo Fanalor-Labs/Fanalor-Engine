@@ -1,5 +1,5 @@
-//! The 3D view's icons: a mark at each light, camera, sound source and
-//! listener, which have no mesh to click. Screen-space handles, as the gizmo's are —
+//! The 3D view's icons: a mark at each light, camera, emitter, sound
+//! source and listener, which have no mesh to click. Screen-space handles, as the gizmo's are —
 //! projected, drawn with egui over the picture at a constant size, and
 //! tested before the ID pass, so a light inside a wall is still clicked
 //! (Unity's and Godot's gizmo icons).
@@ -10,8 +10,8 @@ use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_render::render3d::View3D;
 use fanalor_scene::hierarchy::{self, Dimension};
 use fanalor_scene::{
-    audio_listener, AudioListener, AudioSource, Camera3D, DirectionalLight3D, PointLight3D,
-    SceneId, SpotLight3D, Transform3D,
+    audio_listener, AudioListener, AudioSource, Camera3D, DirectionalLight3D, ParticleEmitter3D,
+    PointLight3D, SceneId, SpotLight3D, Transform3D,
 };
 
 /// An icon's radius, points: what a click within lands on.
@@ -26,6 +26,8 @@ pub enum IconKind {
     Lamp,
     /// A [`Camera3D`].
     Camera,
+    /// A [`ParticleEmitter3D`]: nothing of it shows but while it plays.
+    Particles,
     /// An [`AudioSource`] on a 3D entity.
     Sound,
     /// An [`AudioListener`] on a 3D entity, with none of the above: the
@@ -39,6 +41,7 @@ impl IconKind {
             Self::Sun => "☀",
             Self::Lamp => "💡",
             Self::Camera => "📷",
+            Self::Particles => "🔥",
             Self::Sound => "🔊",
             // In both of egui's default emoji faces (checked against their
             // character maps, docs/api-notes/egui.md).
@@ -79,7 +82,7 @@ pub fn project(view: &View3D, rect: Rect, point: Vec3) -> Option<(Pos2, f32)> {
     Some((Pos2::new(x, y), view.depth(point)))
 }
 
-/// Every 3D light, camera, sound source and listener of the scene in `world` in
+/// Every 3D light, camera, emitter, sound source and listener of the scene in `world` in
 /// front of the eye, placed in `rect` through `view`, furthest first — the
 /// order they are drawn in. An entity with no [`SceneId`] is not the
 /// scene's (an editor helper, a runtime spawn) and gets none, as the
@@ -125,7 +128,7 @@ pub fn icons(world: &World, view: &View3D, rect: Rect) -> Vec<Icon> {
     out
 }
 
-/// What `entity` is marked as, if anything: a light or a camera only
+/// What `entity` is marked as, if anything: a light, a camera or an emitter only
 /// with its own `Transform3D` (`own`), a source or a listener wherever it
 /// is heard in 3D.
 fn kind(world: &World, entity: Entity, own: bool) -> Option<IconKind> {
@@ -139,6 +142,9 @@ fn kind(world: &World, entity: Entity, own: bool) -> Option<IconKind> {
         }
         if world.get::<Camera3D>(entity).is_some() {
             return Some(IconKind::Camera);
+        }
+        if world.get::<ParticleEmitter3D>(entity).is_some() {
+            return Some(IconKind::Particles);
         }
     }
     if audio_listener::heard_in(world, entity) != Dimension::D3 {

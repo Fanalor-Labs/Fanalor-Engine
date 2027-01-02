@@ -9,14 +9,17 @@
 //! stand-in's: the built-in's shape, or the 1 m cube a file is drawn as. A
 //! [`Sprite3D`] is boxed as a 1 m square about its origin — its texels are
 //! the frame's to read — deep as wide when it turns to the camera; a
-//! [`UiPanel3D`] as its quad. An entity with none is a point, which the
+//! [`UiPanel3D`] as its quad; a [`ParticleEmitter3D`] as the shape its
+//! particles are born in. An entity with none is a point, which the
 //! camera frames as a small sphere.
 
 use fanalor_assets::{BuiltinMesh, MeshPath};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_render::render3d::Aabb3;
-use fanalor_scene::{hierarchy, Billboard3D, MeshInstance3D, Sprite3D, Transform3D, UiPanel3D};
+use fanalor_scene::{
+    hierarchy, Billboard3D, MeshInstance3D, ParticleEmitter3D, Sprite3D, Transform3D, UiPanel3D,
+};
 
 /// What F frames in a world with no 3D entity: the origin, 5 m round —
 /// where a first entity will be made.
@@ -57,7 +60,7 @@ pub fn framed(
     Some((all.center(), all.half_extents().length()))
 }
 
-/// The box `entity`'s mesh, sprite and UI panel fill about its origin,
+/// The box `entity`'s mesh, sprite, UI panel and emitter's shape fill about its origin,
 /// together: what F frames and the marquee takes.
 pub fn entity_box(world: &World, entity: Entity, bounds: MeshBounds<'_>) -> Aabb3 {
     let mesh = world
@@ -65,7 +68,8 @@ pub fn entity_box(world: &World, entity: Entity, bounds: MeshBounds<'_>) -> Aabb
         .map(|mesh| local_box(Some(mesh), bounds));
     let sprite = world.get::<Sprite3D>(entity).map(sprite_box);
     let panel = world.get::<UiPanel3D>(entity).map(panel_box);
-    [mesh, sprite, panel]
+    let emitter = world.get::<ParticleEmitter3D>(entity).map(emitter_box);
+    [mesh, sprite, panel, emitter]
         .into_iter()
         .flatten()
         .reduce(|a, b| Aabb3::new(a.min.min(b.min), a.max.max(b.max)))
@@ -81,6 +85,15 @@ pub fn panel_box(panel: &UiPanel3D) -> Aabb3 {
     } else {
         Aabb3::new(Vec3::ZERO, Vec3::ZERO)
     }
+}
+
+/// An emitter's box: where its particles are born, and at least half a
+/// metre round its origin — a point's would have the camera inside the
+/// flame.
+pub fn emitter_box(emitter: &ParticleEmitter3D) -> Aabb3 {
+    let (half, middle) = emitter.shape.bounds();
+    let least = Vec3::splat(0.5);
+    Aabb3::new((middle - half).min(-least), (middle + half).max(least))
 }
 
 /// A sprite's stand-in box: a 1 m square facing +Z, as deep as wide
@@ -216,6 +229,28 @@ mod tests {
         let broken = |_: &MeshPath| Some(Aabb3::new(Vec3::NAN, Vec3::NAN));
         let (_, fallback) = framed(&world, [e], &broken).expect("framed");
         assert!((fallback - cube).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn an_emitter_is_framed_by_its_shape() {
+        use fanalor_scene::particles3d::EmitShape3D;
+        let mut world = World::new();
+        let e = spawn(&mut world, Vec3::ZERO, 1.0, None);
+        world.insert(e, ParticleEmitter3D::default());
+        let (_, radius) = framed(&world, [e], &no_bounds).expect("framed");
+        assert!((radius - Vec3::splat(0.5).length()).abs() < 1.0e-5);
+        world.insert(
+            e,
+            ParticleEmitter3D {
+                shape: EmitShape3D::Cone {
+                    radius: 1.0,
+                    height: 4.0,
+                },
+                ..ParticleEmitter3D::default()
+            },
+        );
+        let (center, _) = framed(&world, [e], &no_bounds).expect("framed");
+        assert!((center - Vec3::Y * 1.75).length() < 1.0e-5, "{center}");
     }
 
     #[test]
