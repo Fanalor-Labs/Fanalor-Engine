@@ -66,6 +66,17 @@ pub struct JobState {
     pub outcome: Option<Result<Finished, String>>,
 }
 
+impl JobState {
+    /// What its `cargo xtask migrate` could not do and asks for by hand
+    /// (`by hand: <file>: <why>` lines): an upgrade that builds is not done
+    /// with while there is one, and its build's output buries it.
+    pub fn by_hand(&self) -> impl Iterator<Item = &str> {
+        self.output
+            .iter()
+            .filter_map(|line| line.strip_prefix("by hand: "))
+    }
+}
+
 /// A job running, or ended.
 #[derive(Debug)]
 pub struct Job {

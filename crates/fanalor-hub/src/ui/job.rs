@@ -60,6 +60,16 @@ fn running(task: &Task, state: &JobState, ui: &mut Ui) {
         }
         None => {}
     }
+    if state.by_hand().next().is_some() {
+        ui.label("To change by hand, in the project (guide, chapter 3, Coming from…):");
+        for line in state.by_hand() {
+            ui.add(
+                egui::Label::new(RichText::new(line).color(PROBLEM))
+                    .selectable(true)
+                    .wrap(),
+            );
+        }
+    }
     ui.horizontal(|ui| {
         if !state.errors.is_empty() && ui.button("Copy errors").clicked() {
             ui.ctx().copy_text(state.errors.join("\n"));
