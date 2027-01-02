@@ -64,13 +64,20 @@ fn runs_on(here: f32, near: f32, far: f32) -> bool {
     return near > 0.0 && far > 0.0 && comes_to > 0.0 && apart < occlusion3d_tolerance(metres);
 }
 
-// The way along the surface at `pixel` from it to the next along `axis`, by
-// the neighbour on whose side the surface runs on, so a point by a crease
+// The ways along the surface at a pixel from it to the next along an axis:
+// one where the surface is seen to run on, and two it may have where not.
+struct Ways {
+    level: vec3<f32>,
+    steep: vec3<f32>,
+    sure: bool,
+};
+
+// By the neighbour on whose side the surface runs on, so a point by a crease
 // takes the side it is on. Where it does on neither, a row or two being all
-// that is seen of it, by the nearer neighbour within the radius — a step's
-// top goes on to its edge —, and level with the picture past that: a wire, a
-// leaf before the sky.
-fn along(pixel: vec2<i32>, axis: vec2<i32>, here: vec3<f32>, depth: f32, size: vec2<i32>) -> vec3<f32> {
+// that is seen of it, it may be level with the picture, a wire or a leaf, or
+// go on to the nearer neighbour within the radius, as a step's top does to its
+// edge.
+fn along(pixel: vec2<i32>, axis: vec2<i32>, here: vec3<f32>, depth: f32, size: vec2<i32>) -> Ways {
     let before = depth_at(pixel - axis, size);
     let after = depth_at(pixel + axis, size);
     let before_that = depth_at(pixel - axis * 2, size);
@@ -79,21 +86,21 @@ fn along(pixel: vec2<i32>, axis: vec2<i32>, here: vec3<f32>, depth: f32, size: v
     let on_after = runs_on(depth, after, after_that) && !any(pixel + axis * 2 >= size);
     let bent_before = abs(2.0 * before - before_that - depth);
     let bent_after = abs(2.0 * after - after_that - depth);
+    let from_before = here - place(pixel - axis, before, size);
+    let to_after = place(pixel + axis, after, size) - here;
     if on_before && (bent_before < bent_after || !on_after) {
-        return here - place(pixel - axis, before, size);
+        return Ways(from_before, from_before, true);
     }
     if on_after {
-        return place(pixel + axis, after, size) - here;
+        return Ways(to_after, to_after, true);
     }
+    let level = place(pixel + axis, depth, size) - here;
     let step_before = step_to(before, depth, any(pixel < axis));
     let step_after = step_to(after, depth, any(pixel + axis >= size));
     if min(step_before, step_after) > occlusion3d_view.params.x {
-        return place(pixel + axis, depth, size) - here;
+        return Ways(level, level, true);
     }
-    if step_before < step_after {
-        return here - place(pixel - axis, before, size);
-    }
-    return place(pixel + axis, after, size) - here;
+    return Ways(level, select(to_after, from_before, step_before < step_after), false);
 }
 
 // How many metres nearer or farther than `here` a neighbour is: past counting
@@ -143,28 +150,19 @@ fn arc(h: f32, n: f32) -> f32 {
     return 0.25 * (cos(n) + 2.0 * h * sin(n) - cos(2.0 * h - n));
 }
 
-@fragment
-fn fs_occlusion(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
-    let size = vec2<i32>(textureDimensions(depth_map));
-    let texel = vec2<i32>(at.xy);
+// The share of the ambient a surface at `here` gets, whose ways over the
+// picture are `right` and `down`.
+fn seen_by(texel: vec2<i32>, here: vec3<f32>, right: vec3<f32>, down: vec3<f32>, size: vec2<i32>) -> f32 {
     let pixel = texel * 2;
-    let depth = depth_at(pixel, size);
-    if depth <= 0.0 {
-        return occlusion3d_texel(1.0, 0.0);
-    }
-    let here = place(pixel, depth, size);
     let flat_view = occlusion3d_view.view.w > 0.5;
     let view = select(-normalize(here), vec3<f32>(0.0, 0.0, 1.0), flat_view);
-    let right = along(pixel, vec2<i32>(1, 0), here, depth, size);
-    let down = along(pixel, vec2<i32>(0, 1), here, depth, size);
     var normal = cross(down, right);
     normal = normal * inverseSqrt(max(dot(normal, normal), 1.0e-30));
     normal = normal * select(-1.0, 1.0, dot(normal, view) >= 0.0);
 
     // How many pixels the radius covers here, and no more than the most.
     let a_metre = occlusion3d_view.view.z / select(-here.z, 1.0, flat_view);
-    let asked = occlusion3d_view.params.x * a_metre;
-    let reach = min(asked, MOST_HEIGHT * f32(size.y));
+    let reach = min(occlusion3d_view.params.x * a_metre, MOST_HEIGHT * f32(size.y));
     let radius = reach / a_metre;
     // Nothing to see within a pixel or two: none of it from four on.
     let shown = clamp(reach * 0.5 - 1.0, 0.0, 1.0);
@@ -204,7 +202,27 @@ fn fs_occlusion(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         open = open + share * (arc(n - PI * 0.5, n) + arc(n + PI * 0.5, n));
     }
     let share_seen = select(1.0, clamp(seen / max(open, 1.0e-6), 0.0, 1.0), open > 1.0e-3);
-    return occlusion3d_texel(mix(1.0, pow(share_seen, occlusion3d_view.params.y), shown), depth);
+    return mix(1.0, pow(share_seen, occlusion3d_view.params.y), shown);
+}
+
+@fragment
+fn fs_occlusion(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
+    let size = vec2<i32>(textureDimensions(depth_map));
+    let texel = vec2<i32>(at.xy);
+    let pixel = texel * 2;
+    let depth = depth_at(pixel, size);
+    if depth <= 0.0 {
+        return occlusion3d_texel(1.0, 0.0);
+    }
+    let here = place(pixel, depth, size);
+    let right = along(pixel, vec2<i32>(1, 0), here, depth, size);
+    let down = along(pixel, vec2<i32>(0, 1), here, depth, size);
+    var seen = seen_by(texel, here, right.level, down.level, size);
+    // A slope that is a guess does not darken: the lighter of the two.
+    if !right.sure || !down.sure {
+        seen = max(seen, seen_by(texel, here, right.steep, down.steep, size));
+    }
+    return occlusion3d_texel(seen, depth);
 }
 
 fn raw_at(texel: vec2<i32>, last: vec2<i32>) -> vec4<f32> {

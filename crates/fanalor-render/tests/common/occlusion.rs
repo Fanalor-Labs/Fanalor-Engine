@@ -7,7 +7,8 @@ use std::ops::Range;
 use super::surface::{decode, WHITE};
 use super::*;
 use fanalor_render::render3d::{
-    AmbientOcclusion3D, Decals3D, JointPalette3D, Overlay3D, ParticleDraws3D, ShadowCasters3D,
+    AmbientOcclusion3D, Decals3D, JointPalette3D, LightList3D, Overlay3D, ParticleDraws3D,
+    ShadowCasters3D,
 };
 
 /// An ambient of a half and nothing else.
@@ -103,4 +104,89 @@ pub fn of<'a>(
         winding: Winding::CounterClockwise,
         skin: None,
     }
+}
+
+pub const SIZE: u32 = 256;
+
+pub fn on() -> Option<AmbientOcclusion3D> {
+    Some(AmbientOcclusion3D::default())
+}
+
+pub struct Stage {
+    pub square: Mesh3D,
+    pub cube: Mesh3D,
+    pub white: SurfaceMaterial3D,
+}
+
+pub fn stage(gpu: &mut Gpu) -> Stage {
+    let mesh = |data| Mesh3D::new(&gpu.device, &gpu.queue, "mesh", &data).expect("a mesh");
+    Stage {
+        square: mesh(square(1.0)),
+        cube: mesh(cube()),
+        white: shadows::white(&mut gpu.renderer),
+    }
+}
+
+/// The corner, and what of `boxes` stands in it, lit by `lighting`.
+pub fn room(
+    gpu: &mut Gpu,
+    stage: &Stage,
+    (size, view): ((u32, u32), View3D),
+    lighting: Lighting3D,
+    boxes: &[Instance3D],
+    look: Option<AmbientOcclusion3D>,
+) -> Vec<[u8; 4]> {
+    let mut instances = [&corner(), boxes].concat();
+    if !lighting.punctual.is_empty() {
+        for instance in &mut instances {
+            instance.set_lights(&LightList3D::new(1, &[0]));
+        }
+    }
+    let count = instances.len() as u32;
+    let draws = [
+        of(&stage.square, &stage.white, 0..2),
+        of(&stage.cube, &stage.white, 2..count),
+    ];
+    let drawn = if boxes.is_empty() { 1 } else { 2 };
+    let shot = Shot {
+        size,
+        view,
+        lighting,
+        instances: &instances,
+        draws: &draws[..drawn],
+        particles: ParticleDraws3D::NONE,
+        skins: &[],
+        decals: Decals3D::NONE,
+    };
+    gpu.occluded(&shot, look)
+}
+
+/// How much of `off`'s light is left in `on`, pixel by pixel.
+pub fn kept(on: &[[u8; 4]], off: &[[u8; 4]]) -> Vec<f32> {
+    let lights = on.iter().zip(off);
+    lights
+        .map(|(on, off)| light(*on) / light(*off).max(1.0e-3))
+        .collect()
+}
+
+/// `instances` of `mesh` in the ambient, with the occlusion over without.
+pub fn kept_of(
+    gpu: &mut Gpu,
+    (mesh, material): (&Mesh3D, &SurfaceMaterial3D),
+    (size, view): ((u32, u32), View3D),
+    instances: &[Instance3D],
+) -> (Vec<f32>, Vec<[u8; 4]>) {
+    let shot = Shot {
+        size,
+        view,
+        lighting: ambient(),
+        instances,
+        draws: &[of(mesh, material, 0..instances.len() as u32)],
+        particles: ParticleDraws3D::NONE,
+        skins: &[],
+        decals: Decals3D::NONE,
+    };
+    let off = gpu.occluded(&shot, None);
+    let dark = gpu.occluded(&shot, on());
+    (kept(&dark, &off), off)
 }
