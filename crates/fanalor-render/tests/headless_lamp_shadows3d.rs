@@ -426,7 +426,7 @@ fn a_cut_out_casts_by_the_layers_it_has_now() {
     let mut leaves = layers(&gpu, [255, 0]);
     let (gone, drawn) = shot(&mut gpu, Some(&leaves));
     assert_eq!(drawn, 1, "its layers arrived");
-    assert!(gone != whole, "and cut it all out");
+    assert!(!nearly(&gone, &whole), "and cut it all out");
     assert_eq!(shot(&mut gpu, Some(&leaves)).1, 0, "nothing changed");
     // One written again in the texture there is.
     let white = DecodedImage {
@@ -435,10 +435,24 @@ fn a_cut_out_casts_by_the_layers_it_has_now() {
         height: 1,
     };
     leaves.write(&gpu.queue, 1, &white, &[]).expect("a texel");
-    assert!(shot(&mut gpu, Some(&leaves)) == (whole, 1), "a layer more");
+    let (again, drawn) = shot(&mut gpu, Some(&leaves));
+    assert_eq!(drawn, 1, "a layer written again");
+    assert!(nearly(&again, &whole), "white once more");
     // And another texture in its place.
     let others = layers(&gpu, [255, 0]);
-    assert!(shot(&mut gpu, Some(&others)) == (gone, 1), "others");
+    let (again, drawn) = shot(&mut gpu, Some(&others));
+    assert_eq!(drawn, 1, "others in their place");
+    assert!(nearly(&again, &gone), "and cut out again");
+}
+
+/// Whether `a` and `b` are one picture, but for the level a tile drawn again
+/// into another cell may round to.
+fn nearly(a: &[[u8; 4]], b: &[[u8; 4]]) -> bool {
+    a.len() == b.len()
+        && a.iter()
+            .flatten()
+            .zip(b.iter().flatten())
+            .all(|(a, b)| a.abs_diff(*b) <= 1)
 }
 
 #[test]

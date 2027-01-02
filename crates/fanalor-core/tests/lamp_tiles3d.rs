@@ -419,7 +419,8 @@ fn a_surface_shaped_by_a_layer_casts_as_a_session_started_with_it() {
             let now = shoot(&mut session, "tiles-layers").expect("drawn");
             assert_eq!(session.lamp_tiles_drawn(), drawn, "{what}: {changed}");
             let there = shoot(&mut start(), "tiles-layers-anew").expect("drawn");
-            assert_eq!(furthest(&now, &there).0, 0, "{what}: {changed}");
+            // One level apart where its tile is in another cell, as above.
+            assert!(furthest(&now, &there).0 <= 1, "{what}: {changed}");
             let same = furthest(&now, &first).0 < 20;
             assert_eq!(same, like_the_first, "{what}: {changed}");
         };
