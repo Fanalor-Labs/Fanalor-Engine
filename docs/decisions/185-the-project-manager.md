@@ -500,9 +500,10 @@ new tag is a new folder, plus compiling the project's xtask for
 
 - Old build folders are never cleaned: a version no listed project uses
   keeps its `build/<V>/` until deleted by hand.
-- A New project on a version other than the Hub's own is written from
-  the Hub's template, pinned to that version, with no `Cargo.lock`;
-  a template that changed between the two versions is not fetched.
+- A New project on another patch than the Hub's own gets no `Cargo.lock`.
+  (It was written from the Hub's template whatever the version until
+  [decision 195a](195a-a-new-project-is-made-for-the-engines-that-read-it.md),
+  which refuses one that may not read it.)
 - An upgrade whose target tag's lock cannot be read keeps the project's
   lock (above): a crate new in the target release resolves to the
   newest version its requirement allows, not the one the release was

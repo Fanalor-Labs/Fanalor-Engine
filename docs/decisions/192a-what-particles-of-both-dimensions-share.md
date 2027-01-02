@@ -82,8 +82,6 @@ does beside `joint3d`.
 - What tells the two emitters apart in the editor's words: the inspector
   still heads the section "Particles" and the menu says "Spawn particles";
   192b names both when there are two.
-- **A project on an engine older than its template.** Fanalor Hub writes a
-  new project from its own template whatever version is picked (185's Not
-  yet), so a 0.7 Hub asked for a 0.6 tag writes a version 4 scene, which 0.6
-  refuses; until 0.7.0 is tagged, so does `new-game --standalone` without
-  `--engine-path`. The Hub of the version wanted makes a project that opens.
+- A project on an engine older than its template was this stage's too, its
+  scenes being version 4: closed by
+  [decision 195a](195a-a-new-project-is-made-for-the-engines-that-read-it.md).
