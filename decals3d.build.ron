@@ -1,0 +1,9 @@
+// Decals on 3D surfaces: scenes/decals3d.ron. What
+// crates/fanalor-player/web/test/decals3d.mjs builds for the web.
+(
+    version: 1,
+    name: "Fanalor Decals 3D",
+    scene: "scenes/decals3d.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)
