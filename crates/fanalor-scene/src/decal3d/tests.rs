@@ -63,7 +63,20 @@ fn it_fades_at_the_end_of_its_life_and_ends() {
     assert_eq!(advance(&mut world, 1.0), [fading]);
     assert_eq!(opacity(&world, fading), 0.0);
     assert_eq!(opacity(&world, kept), 0.8);
+    // What `problem` says of it: it never ends, and is there.
     assert!(!world.get::<Decal3D>(broken).expect("there").is_finished());
+    assert_eq!(opacity(&world, broken), 0.8);
+    for (lifetime, fade_out) in [
+        (f32::INFINITY, 1.0),
+        (f32::INFINITY, f32::INFINITY),
+        (4.0, f32::INFINITY),
+        (4.0, f32::NAN),
+        (4.0, -1.0),
+    ] {
+        let odd = spawn(&mut world, Some(lifetime), fade_out);
+        advance(&mut world, 1.0);
+        assert_eq!(opacity(&world, odd), 0.8, "{lifetime} {fade_out}");
+    }
 }
 
 #[test]
@@ -125,13 +138,14 @@ fn it_lies_on_a_surface_with_its_top_where_it_is_told() {
 fn what_it_cannot_draw_with_is_said() {
     assert_eq!(Decal3D::ring(2.0, 0.2).problem(), None);
     assert_eq!(Decal3D::ring(2.0, 0.2).size, Vec3::new(4.0, 2.0, 4.0));
-    let broken: [fn(&mut Decal3D); 6] = [
+    let broken: [fn(&mut Decal3D); 7] = [
         |d| d.size.x = f32::NAN,
         |d| d.size.y = 0.0,
         |d| d.color[1] = -1.0,
         |d| d.opacity = f32::INFINITY,
         |d| d.mark = DecalMark3D::Ring { width: f32::NAN },
         |d| d.lifetime = Some(f32::NAN),
+        |d| d.fade_out = f32::NAN,
     ];
     for (at, breaks) in broken.iter().enumerate() {
         let mut decal = Decal3D::default();

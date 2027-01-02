@@ -77,7 +77,8 @@ pub struct Decal3D {
     pub opacity: f32,
     /// How many times its colour it gives off as light: 0, the default and
     /// not written, leaves it to the lights, and above 0 it shows in the
-    /// dark. In the units of a surface's `emissive`.
+    /// dark. In the units of a surface's `emissive`; on an `unlit` surface,
+    /// over the colour that shows there anyway.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub emission: f32,
     /// How much a face loses of it for being turned away from the box's +Y:
@@ -229,9 +230,11 @@ impl Decal3D {
             .is_some_and(|lifetime| self.state.age >= lifetime)
     }
 
-    /// Its opacity now: what `fade_out` has left of it near its end.
+    /// Its opacity now: what `fade_out` has left of it near its end. All of
+    /// it with a lifetime or a fade that is no number, or has no end.
     pub fn opacity_now(&self) -> f32 {
-        let Some(lifetime) = self.lifetime.filter(|_| self.fade_out > 0.0) else {
+        let fades = self.fade_out > 0.0 && self.fade_out.is_finite();
+        let Some(lifetime) = self.lifetime.filter(|l| fades && l.is_finite()) else {
             return self.opacity;
         };
         self.opacity * ((lifetime - self.state.age) / self.fade_out).clamp(0.0, 1.0)
@@ -254,8 +257,10 @@ impl Decal3D {
             Some("one of its numbers is not one; drawn as 0")
         } else if self.size.abs().min_element() == 0.0 {
             Some("a side of its box is 0; it is not drawn")
-        } else if self.lifetime.is_some_and(f32::is_nan) || self.fade_out.is_nan() {
+        } else if self.lifetime.is_some_and(f32::is_nan) {
             Some("its lifetime is not a number; it never ends")
+        } else if !self.fade_out.is_finite() {
+            Some("its fade out is not a number; it goes at once")
         } else {
             None
         }
