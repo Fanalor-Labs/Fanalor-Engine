@@ -18,7 +18,7 @@ pub use actions::{absolute, NOT_IN_GIT};
 pub use new_engines::{release, NewEngines};
 pub use poller::keep_polling;
 pub use queue::{Purpose, Task};
-pub use versions::{own_tag, Versions, ENGINE_REPOSITORY};
+pub use versions::{own_tag, released_tag, Versions, ENGINE_REPOSITORY};
 
 use crate::generator::{EngineTemplate, Generator};
 use crate::git::GIT;

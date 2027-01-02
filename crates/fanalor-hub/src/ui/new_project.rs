@@ -35,7 +35,7 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
         .show(ui.ctx(), |ui| {
             pressed = fields(form, hub, browsing, &engines.tags, ui);
             if !form.local_engine {
-                pressed.again = versions_note(hub.versions(), ui);
+                pressed.again = versions_note(hub.versions(), &engines.tags, ui);
                 if engines.others {
                     ui.weak(others_note());
                 }
@@ -220,9 +220,9 @@ fn advanced(form: &mut NewForm, browsing: &Browsing, ui: &mut Ui) -> Option<Fold
 }
 
 /// What is known of the engine's versions, under a version field: being
-/// read, or why they could not be, with a button to ask again; whether it
-/// was pressed.
-pub(super) fn versions_note(versions: &Versions, ui: &mut Ui) -> bool {
+/// read, or why they could not be and what is `offered` all the same, with a
+/// button to ask again; whether it was pressed.
+pub(super) fn versions_note(versions: &Versions, offered: &[String], ui: &mut Ui) -> bool {
     match versions {
         Versions::Loading { .. } => {
             ui.horizontal(|ui| {
@@ -232,9 +232,13 @@ pub(super) fn versions_note(versions: &Versions, ui: &mut Ui) -> bool {
             false
         }
         Versions::Failed { error, .. } => {
+            let known = offered.first().map_or_else(
+                || "None is offered; one can be typed".to_owned(),
+                |tag| format!("{tag} is offered; another can be typed"),
+            );
             ui.colored_label(
                 super::WARNING,
-                format!("The engine's versions could not be read: {error}. This Hub's own is offered; another can be typed."),
+                format!("The engine's versions could not be read: {error}. {known}."),
             );
             ui.button("Ask again").clicked()
         }
