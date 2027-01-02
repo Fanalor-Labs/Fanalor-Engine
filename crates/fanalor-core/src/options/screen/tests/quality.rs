@@ -103,6 +103,25 @@ fn back_without_a_choice_keeps_no_quality() {
 }
 
 #[test]
+fn back_with_a_later_versions_level_in_the_file_keeps_the_rest() {
+    let dir = fanalor_testkit::scratch_root();
+    let saves = crate::Saves::in_dir(&dir);
+    let later = "(version: 2, windowed_size: Some((1600, 900)), quality: Some(Ultra), \
+                 ui_scale: Some(0.75), language: Some(\"es\"))";
+    saves
+        .write_text(crate::options::OPTIONS_FILE, later)
+        .expect("writes");
+    let mut h = game_3d(&dir, Vec2::new(1280.0, 720.0));
+    press(&mut h, "VSync");
+    press(&mut h, "Back");
+    let kept = Settings::load(&saves).expect("reads").expect("kept");
+    assert_eq!(kept.windowed_size, Some((1600, 900)));
+    assert_eq!(kept.ui_scale, Some(0.75));
+    assert_eq!(kept.language.as_deref(), Some("es"));
+    assert_eq!(kept.quality, None);
+}
+
+#[test]
 fn a_mouse_a_finger_and_a_pad_pick_a_level() {
     let size = PHONE;
     // A list opens under its row, or over it, a line a choice: where the

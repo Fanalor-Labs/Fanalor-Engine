@@ -134,6 +134,61 @@ fn a_file_goes_from_0_6_to_this_and_back() {
 }
 
 #[test]
+fn a_word_not_known_is_passed_over_and_the_rest_is_kept() {
+    crate::logging::init(false);
+    let scratch = fanalor_testkit::scratch_root();
+    let saves = Saves::in_dir(&scratch);
+    let rest = Settings {
+        windowed_size: Some((1600, 900)),
+        vsync: false,
+        volumes: BTreeMap::from([("music".to_owned(), 0.4)]),
+        ui_scale: Some(0.75),
+        language: Some("es".to_owned()),
+        ..Settings::default()
+    };
+    // As a later version may write them, and as a hand may: a word, one with
+    // a value in it, a value of another kind.
+    for (fullscreen, quality, unknown) in [
+        ("Borderless", "Some(Ultra)", "Ultra"),
+        ("Borderless", "Some(Custom(msaa: 2))", "Custom"),
+        ("Borderless", "Some(low)", "low"),
+        ("Borderless", "7", "7"),
+        ("Sideways", "Some(Low)", "Sideways"),
+        ("Exclusive((width: 1))", "Some(Low)", "Exclusive"),
+        ("Span(monitors: [0, 1])", "Some(Low)", "Span"),
+    ] {
+        let text = format!(
+            "(version: 2, fullscreen: {fullscreen}, windowed_size: Some((1600, 900)), \
+             quality: {quality}, vsync: false, volumes: {{\"music\": 0.4}}, \
+             ui_scale: Some(0.75), language: Some(\"es\"))"
+        );
+        saves.write_text(OPTIONS_FILE, &text).expect("writes");
+        let mut capture = crate::logging::capture();
+        let kept = Settings::load(&saves).expect("reads").expect("kept");
+        let said = capture
+            .drain()
+            .into_iter()
+            .filter(|l| l.level == log::Level::Warn && l.message.contains("options file's"))
+            .map(|l| l.message)
+            .collect::<Vec<_>>();
+        assert_eq!(said.len(), 1, "{text}: {said:?}");
+        assert!(said[0].contains(unknown), "{said:?}");
+        let want = if quality == "Some(Low)" {
+            Settings {
+                quality: Some(GraphicsQuality::Low),
+                ..rest.clone()
+            }
+        } else {
+            Settings {
+                fullscreen: Fullscreen::Borderless,
+                ..rest.clone()
+            }
+        };
+        assert_eq!(kept, want, "{text}");
+    }
+}
+
+#[test]
 fn a_language_chosen_is_kept_and_none_is_not_written() {
     let scratch = fanalor_testkit::scratch_root();
     let saves = Saves::in_dir(&scratch);

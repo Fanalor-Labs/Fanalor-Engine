@@ -101,7 +101,7 @@ fn a_0_5_options_file_alone_keeps_the_games_1_25() {
 fn a_ui_file_kept_alone_is_applied_as_0_5_did() {
     // No options file, then one that will not read: either way the
     // `ui.settings.ron` alone is the player's HUD size.
-    for options in [None, Some("(version: 1, fullscreen: Sideways)")] {
+    for options in [None, Some("(version: 1, vsync: Sideways)")] {
         let scratch = fanalor_testkit::scratch_root();
         let saves = Saves::in_dir(&scratch);
         if let Some(text) = options {

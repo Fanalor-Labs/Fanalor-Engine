@@ -56,7 +56,10 @@ phone, medium in a browser, high on a computer.
 - **In the options file it is `quality: Some(Low)`**, written once picked.
   The file's version stays 2, as when the language came: a file without it
   reads, and 0.6 reads a file with it and passes over it — its next save
-  leaves it out, so a player who goes back and forth picks again.
+  leaves it out, so a player who goes back and forth picks again. A level
+  this build does not know — a later version's, one typed wrong — is said and
+  read as none picked, and so is a `fullscreen` it does not know, as a window:
+  the word is lost, and not the rest of the file with it.
 - **The row is hidden in a 2D game** — until a `Camera3D` has been in the world
   of the run, or as `OptionsConfig::quality` says. The engine's own 2D is the
   same at every level, and a row that does nothing is worse than none. It is a

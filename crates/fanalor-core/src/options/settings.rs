@@ -2,6 +2,7 @@
 //! graphics' quality, the volumes, the HUD's size and the language, one file
 //! in the player's folder, applied when the game starts.
 
+mod known;
 mod v1;
 
 use std::collections::BTreeMap;
@@ -52,8 +53,9 @@ pub const VERSION: u32 = 2;
 pub struct Settings {
     /// The format version; [`VERSION`] once read.
     pub version: u32,
-    /// How the window fills the screen.
-    #[serde(default)]
+    /// How the window fills the screen: a window if the file names a way this
+    /// build does not know, which is said, and the rest of it is read.
+    #[serde(default, deserialize_with = "known::or_default")]
     pub fullscreen: Fullscreen,
     /// The windowed size chosen, in physical pixels; `None` keeps the size
     /// the window opens at.
@@ -83,8 +85,14 @@ pub struct Settings {
     /// sets [`tick.graphics`](crate::Tick::graphics) to it. `None` — the
     /// player never chose one — leaves the platform's, or the one the game
     /// set, and is never written here: a file from before 0.7 reads as one,
-    /// and 0.6 reads a file that has one and passes over it.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
+    /// and 0.6 reads a file that has one and passes over it. A level this
+    /// build does not know — a later version's, a typing mistake — is `None`
+    /// too, which is said, and the rest of the file is read.
+    #[serde(
+        default,
+        deserialize_with = "known::or_default",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub quality: Option<GraphicsQuality>,
 }
 
@@ -235,9 +243,9 @@ impl Settings {
 
     /// Asks the window for the display, sets every bus kept, the UI's
     /// scale if one is — from the next frame on, as `tick.window` and
-    /// `tick.ui` do — and the graphics' quality if one is, and switches `tick.locale` to the language kept, if
-    /// one is and its table is still there (one that is gone is said, and
-    /// the game's language stays). A volume out of `0..=1`, or not a
+    /// `tick.ui` do — and the graphics' quality if one is, and switches
+    /// `tick.locale` to the language kept, if one is and its table is still
+    /// there (one that is gone is said, and the game's language stays). A volume out of `0..=1`, or not a
     /// number, is kept in range. A `ui_scale` of `None` leaves the UI's
     /// scale as the game set it; one [`UiControls::check_scale`](fanalor_scene::UiControls::check_scale)
     /// refuses — a file edited by hand — is said once, and the scale stays.
