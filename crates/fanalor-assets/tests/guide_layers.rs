@@ -4,7 +4,11 @@
 
 use fanalor_assets::{check_custom, compose_custom, MaterialFile};
 
-const GUIDE: &str = include_str!("../../../docs/guide/13-3d.md");
+/// The chapter, its lines ended by `\n` whatever the checkout gave it (Git for
+/// Windows converts them).
+fn guide() -> String {
+    include_str!("../../../docs/guide/13-3d.md").replace("\r\n", "\n")
+}
 
 /// The first block of `language` after `mark`, and the guide after it.
 fn block<'a>(guide: &'a str, mark: &str, language: &str) -> (&'a str, &'a str) {
@@ -28,7 +32,8 @@ fn compose(textures: &str, body: &str) -> Result<(), String> {
 
 #[test]
 fn the_guide_s_textures_with_layers_are_read_as_it_says() {
-    let (textures, after) = block(GUIDE, "### Textures with layers", "ron");
+    let guide = guide();
+    let (textures, after) = block(&guide, "### Textures with layers", "ron");
     let (body, _) = block(after, "", "wgsl");
     let body = format!("{body}s.base_color = rock + last;\n");
     compose(textures, &body).expect("the first example");
@@ -36,7 +41,8 @@ fn the_guide_s_textures_with_layers_are_read_as_it_says() {
 
 #[test]
 fn the_guide_s_material_of_seven_is_refused_before_and_composes_after() {
-    let (textures, after) = block(GUIDE, "**From eight textures to layers.**", "ron");
+    let guide = guide();
+    let (textures, after) = block(&guide, "**From eight textures to layers.**", "ron");
     let (body, after) = block(after, "", "wgsl");
     let refused = compose(textures, body).expect_err("seven textures");
     assert!(refused.contains("Layers(Color, ["), "{refused}");
