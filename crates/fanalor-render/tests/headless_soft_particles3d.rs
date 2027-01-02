@@ -175,3 +175,26 @@ fn a_soft_particle_is_hard_where_nothing_draws_the_depth() {
     );
     assert_eq!(middle(&sky, (64, 64)), 1.0);
 }
+
+/// A view with an end: the sky is not a surface at it.
+#[test]
+fn a_soft_particle_near_the_far_plane_is_whole_against_the_sky() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let eye = Affine3A::from_rotation_translation(
+        Quat::from_rotation_y(std::f32::consts::PI),
+        Vec3::new(0.0, 1.5, 1.0),
+    );
+    let puffs = [puff(Vec3::new(0.0, 1.5, 10.9), 4.0, 0.5)];
+    for view in [
+        View3D::orthographic(eye, 2.0, 1.0, 0.0, 10.0),
+        View3D::perspective(eye, 1.0, 1.0, 0.1, Some(10.0)),
+    ] {
+        let look = Some(AmbientOcclusion3D::default());
+        let shot = (&puffs[..], ParticleBlend3D::Alpha);
+        let sky = smoke(&mut gpu, ((64, 64), view), shot, look);
+        assert_eq!(middle(&sky, (64, 64)), 1.0);
+    }
+}

@@ -96,12 +96,19 @@ fn vs_particle(particle: ParticleIn, @builtin(vertex_index) index: u32) -> Parti
 }
 
 // How much of a particle is left at a pixel: all of it, but for a soft one
-// within reach of what is opaque behind it.
+// within reach of what is opaque behind it — the sky is not. Nothing is read
+// for a hard one, nor where there is no depth: an explicit level may be, past
+// a branch.
 fn particle_left(at: vec4<f32>, soft: f32) -> f32 {
+    if soft <= 0.0 || occlusion3d_view.params.w < 0.5 {
+        return 1.0;
+    }
     let uv = at.xy / vec2<f32>(textureDimensions(scene_depth));
-    let behind = occlusion3d_metres(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).r);
-    let left = clamp((behind - occlusion3d_metres(at.z)) / max(soft, 1.0e-6), 0.0, 1.0);
-    return select(1.0, left, soft > 0.0 && occlusion3d_view.params.w > 0.5);
+    let behind = textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).r;
+    if behind <= 0.0 {
+        return 1.0;
+    }
+    return clamp((occlusion3d_metres(behind) - occlusion3d_metres(at.z)) / soft, 0.0, 1.0);
 }
 
 // The particle's colour and coverage at a pixel, before the fog.
