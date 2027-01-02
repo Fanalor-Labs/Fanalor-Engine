@@ -41,6 +41,8 @@ mod webgpu_errors;
 
 pub use bloom::{BloomPass, BloomSettings};
 pub use camera::{screen_projection, CameraBinding, View2D};
+#[cfg(not(target_arch = "wasm32"))]
+pub use context::LiveResources;
 pub use context::{DeviceLoss, GpuContext, GpuInitError, PollError, TargetSupport};
 pub use egui_backend::{EguiBackend, ScreenDescriptor};
 pub use frame_buffers::FrameBuffers;
