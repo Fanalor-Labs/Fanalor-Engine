@@ -48,7 +48,7 @@ fn the_git_form_names_this_release_s_tag_on_every_engine_crate() {
             .filter(|name| name.starts_with("fanalor-"))
             .collect();
         assert_eq!(engine, ENGINE_CRATES);
-        let tag = format!("v{}", env!("CARGO_PKG_VERSION"));
+        let tag = super::super::release_tag();
         for name in ENGINE_CRATES {
             let dependency = &dependencies[name];
             assert_eq!(

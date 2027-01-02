@@ -22,11 +22,16 @@ impl Version {
     /// `tag` as a version: `v` and three numbers, an optional `-pre`.
     /// `None` for any other tag.
     pub fn parse(tag: &str) -> Option<Self> {
-        let rest = tag.strip_prefix('v')?;
-        let (numbers, pre) = match rest.split_once('-') {
+        Self::parse_number(tag.strip_prefix('v')?)
+    }
+
+    /// `text` as a manifest writes a version, without the tag's `v`:
+    /// `0.7.0-rc.1`.
+    pub fn parse_number(text: &str) -> Option<Self> {
+        let (numbers, pre) = match text.split_once('-') {
             Some((numbers, pre)) if !pre.is_empty() => (numbers, Some(pre.to_owned())),
             Some(_) => return None,
-            None => (rest, None),
+            None => (text, None),
         };
         let mut parts = numbers.split('.').map(|n| {
             (!n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
@@ -43,6 +48,14 @@ impl Version {
             patch,
             pre,
         })
+    }
+
+    /// The release it is, or is a pre-release of.
+    pub fn release(&self) -> Self {
+        Self {
+            pre: None,
+            ..self.clone()
+        }
     }
 
     /// The tag it was read from.

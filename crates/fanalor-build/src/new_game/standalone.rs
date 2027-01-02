@@ -26,6 +26,7 @@
 mod folder;
 mod format;
 mod lock;
+mod made_for;
 mod manifest;
 
 use std::path::{Path, PathBuf};
@@ -33,6 +34,7 @@ use std::path::{Path, PathBuf};
 pub use folder::{absolute, outside};
 pub(super) use lock::ENGINE_LOCK;
 pub use lock::{reseed_lock, reseed_lock_from};
+pub use made_for::{engines, refuses_engine};
 
 use super::{copy_assets, write, Dimension, Names, Taken};
 
@@ -52,8 +54,7 @@ pub enum Engine {
 }
 
 impl Engine {
-    /// This engine's release: its repository at `v<its version>`, the tag
-    /// the release is published under (docs/RELEASE.md).
+    /// This engine's release: its repository at [`release_tag`].
     pub fn release() -> Self {
         Self::Git {
             url: env!("CARGO_PKG_REPOSITORY").to_owned(),
@@ -71,9 +72,12 @@ impl Engine {
     }
 }
 
-/// The tag this release of the engine is published under: `v<version>`.
-fn release_tag() -> String {
-    format!("v{}", env!("CARGO_PKG_VERSION"))
+/// The tag the release this library is from is published under,
+/// `v<version>` (docs/RELEASE.md). Built on the way to a release, once the
+/// template is that one's, it is the release's to come, which has no tag
+/// yet: [`Engine::released`] refuses it.
+pub fn release_tag() -> String {
+    made_for::Tree::this().release().tag()
 }
 
 /// The workspace's own files, beside the game, and where each goes. The
@@ -186,7 +190,8 @@ pub fn refuses(names: &Names, dimension: Dimension) -> Result<(), String> {
 /// release's, or a checkout's own; for another tag none is written, and
 /// cargo resolves afresh (logged). Refuses, writing nothing, a folder that
 /// is there already or inside the engine's checkout ([`outside`]), a name
-/// [`refuses`] refuses, and an engine path with no engine crate where the
+/// [`refuses`] refuses, an engine that may not read what it writes
+/// ([`refuses_engine`]), and an engine path with no engine crate where the
 /// workspace needs one.
 pub fn create(
     dir: &Path,
@@ -202,6 +207,7 @@ pub fn create(
         outside(dir, root)?;
     }
     refuses(names, dimension)?;
+    refuses_engine(engine)?;
     let root = manifest::root(&manifests(dimension), engine)?;
     let engine_lock = lock::of(engine)?;
     let owned = placeholders(dimension, engine);
@@ -256,9 +262,9 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
         Dimension::D2 => ("move_right", fanalor_scene::Transform2D::NAME),
         Dimension::D3 => ("move_up", fanalor_scene::Transform3D::NAME),
     };
-    // The step names no release: the game is pinned to whatever tag it
-    // was made on (Fanalor Hub offers any) and moved later by rewriting
-    // the pins, not this text, so a release named here would go stale.
+    // The step names no release: the game is pinned to the tag it was made
+    // on and moved later by rewriting the pins, not this text, so a release
+    // named here would go stale.
     let (kind, pin, step) = match engine {
         Engine::Git { tag, .. } => (
             "tag",
@@ -274,6 +280,10 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
             ),
         ),
     };
+    let version = match engine {
+        Engine::Git { tag, .. } => tag.trim_start_matches('v'),
+        Engine::Path(_) => env!("CARGO_PKG_VERSION"),
+    };
     vec![
         ("{{game_dir}}", GAME_DIR.to_owned()),
         ("{{walk}}", walk.to_owned()),
@@ -282,7 +292,7 @@ fn placeholders(dimension: Dimension, engine: &Engine) -> Vec<(&'static str, Str
         ("{{engine_pin}}", pin),
         ("{{engine_move}}", step),
         ("{{engine_url}}", env!("CARGO_PKG_REPOSITORY").to_owned()),
-        ("{{engine_version}}", env!("CARGO_PKG_VERSION").to_owned()),
+        ("{{engine_version}}", version.to_owned()),
     ]
 }
 
