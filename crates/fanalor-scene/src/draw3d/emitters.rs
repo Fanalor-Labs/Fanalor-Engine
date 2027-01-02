@@ -27,6 +27,9 @@ use crate::particles3d::{bounds, write, ParticleEmitter3D, Placed};
 pub struct EmitterDraw3D {
     /// The image they show; `None` for the soft round dot.
     pub texture: Option<Handle<Texture>>,
+    /// Whether each shows the image whole, from its smaller levels far
+    /// away, rather than a frame of it.
+    pub whole: bool,
     /// How they blend.
     pub blend: ParticleBlend3D,
     /// Which of the list's particles it draws.
@@ -107,6 +110,7 @@ pub(super) fn gather(
             key: 0,
             draw: EmitterDraw3D {
                 texture,
+                whole: emitter.shows_whole(),
                 blend: emitter.blend,
                 instances,
                 before: 0,

@@ -218,12 +218,14 @@ impl World3D {
             sources.textures,
             &[&self.list.draws, &self.list.caster_draws],
         );
+        self.pictures
+            .prepare(renderer, sources.textures, &self.list.particle_draws);
         // A handle of it, as the renderer is drawn with below.
         let white = renderer.white_bind_group().clone();
         let (draws, particles) = view_draws(
             &self.list,
             (meshes, &self.surfaces),
-            (sources.textures, &white),
+            (&self.pictures, &white),
         );
         let (caster_draws, cascades) = shadows::caster_draws(&self.list, meshes, &self.surfaces);
         // Drawn only by a shot clearing to it (`clear`'s rule).

@@ -2,16 +2,17 @@
 //! meshes with their GPU buffers and materials, its emitters with their
 //! textures.
 
-use fanalor_assets::{Meshes, Textures};
+use fanalor_assets::Meshes;
 use fanalor_render::render3d::{MeshDraw3D, ParticleDraw3D};
 use fanalor_render::wgpu;
 use fanalor_scene::{Draw3D, DrawList3D};
 
+use super::particle_pictures::ParticlePictures;
 use super::surfaces::Surfaces;
 
 /// The draws of `list`'s view — its meshes from `meshes`, its materials
-/// from `surfaces` — and of its emitters' particles, their textures from
-/// `textures`, `white` where there is none. A draw whose mesh is not on the
+/// from `surfaces` — and of its emitters' particles, their images from
+/// `pictures`, `white` where there is none. A draw whose mesh is not on the
 /// GPU yet is left out, and the emitters' places counted over what is kept.
 ///
 /// One per mesh, material and winding, not per instance: made each shot,
@@ -19,7 +20,7 @@ use super::surfaces::Surfaces;
 pub(super) fn view_draws<'a>(
     list: &DrawList3D,
     (meshes, surfaces): (&'a Meshes, &'a Surfaces),
-    (textures, white): (&'a Textures, &'a wgpu::BindGroup),
+    (pictures, white): (&'a ParticlePictures, &'a wgpu::BindGroup),
 ) -> (Vec<MeshDraw3D<'a>>, Vec<ParticleDraw3D<'a>>) {
     let mesh = |draw: &Draw3D| {
         Some(MeshDraw3D {
@@ -36,9 +37,7 @@ pub(super) fn view_draws<'a>(
     for at in 0..=list.draws.len() {
         while let Some(emitter) = emitters.next_if(|emitter| emitter.before as usize <= at) {
             particles.push(ParticleDraw3D {
-                texture: emitter
-                    .texture
-                    .map_or(white, |texture| textures.bind_group(texture)),
+                texture: pictures.get(emitter, white),
                 blend: emitter.blend,
                 instances: emitter.instances.clone(),
                 before: draws.len() as u32,

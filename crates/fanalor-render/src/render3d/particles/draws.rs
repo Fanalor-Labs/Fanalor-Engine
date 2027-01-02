@@ -21,8 +21,9 @@ pub enum ParticleBlend3D {
 /// One emitter's draw: every particle of `instances`, in order.
 #[derive(Debug, Clone)]
 pub struct ParticleDraw3D<'a> {
-    /// The picture each quad shows a part of, bound against the texture
-    /// layout ([`Renderer::texture_layout`](crate::Renderer::texture_layout)):
+    /// The picture each quad shows a part of: a
+    /// [`ParticlePicture3D`](super::ParticlePicture3D)'s, or any other bound
+    /// against [`Renderer::texture_layout`](crate::Renderer::texture_layout);
     /// the white one
     /// ([`Renderer::white_bind_group`](crate::Renderer::white_bind_group))
     /// for particles with none.

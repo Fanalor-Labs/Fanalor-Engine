@@ -75,9 +75,6 @@ pub struct SurfaceLayouts {
     /// palette, a [`PALETTE_BYTES`](crate::render3d::PALETTE_BYTES) window of one buffer at a dynamic
     /// offset ([`JointPalettes3D`](crate::render3d::JointPalettes3D)).
     pub skin: wgpu::BindGroupLayout,
-    /// Group 1 of the particle pipelines: one picture and its sampler, as
-    /// the sprite pass binds them ([`bind_group_layout`](crate::texture::bind_group_layout)).
-    pub picture: wgpu::BindGroupLayout,
 }
 
 impl SurfaceLayouts {
@@ -92,7 +89,6 @@ impl SurfaceLayouts {
         };
         Self {
             skin: layout("surface-skin-layout", entries::skin()),
-            picture: crate::texture::bind_group_layout(device),
             frame: layout("surface-frame-layout", entries::frame()),
             shadow_frame: layout("surface-shadow-frame-layout", entries::shadow_frame()),
             material: layout("surface-material-layout", entries::material(OwnSlots::Four)),
@@ -102,13 +98,6 @@ impl SurfaceLayouts {
             no_shadow: ShadowMap3D::new(device, 1, 1).array().clone(),
             sky: SkyLayouts::new(device, queue),
         }
-    }
-
-    /// The same, a particle's picture bound against `picture`: the layout
-    /// a renderer's textures are already bound with.
-    pub(crate) fn with_picture(mut self, picture: wgpu::BindGroupLayout) -> Self {
-        self.picture = picture;
-        self
     }
 
     /// Reads surface textures at up to `anisotropy` places along the way

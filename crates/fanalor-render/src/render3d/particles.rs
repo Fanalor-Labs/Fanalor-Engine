@@ -15,8 +15,10 @@
 mod draws;
 mod instance;
 mod light;
+mod picture;
 mod pipeline;
 
 pub use draws::{ParticleBlend3D, ParticleDraw3D, ParticleDraws3D};
 pub use instance::ParticleInstance3D;
+pub use picture::ParticlePicture3D;
 pub(super) use pipeline::ParticlePipeline;

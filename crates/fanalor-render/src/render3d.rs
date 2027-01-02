@@ -58,7 +58,9 @@ pub use lighting::{
 };
 pub use mesh::Mesh3D;
 pub use mesh_data::{MeshData3D, MeshDataError};
-pub use particles::{ParticleBlend3D, ParticleDraw3D, ParticleDraws3D, ParticleInstance3D};
+pub use particles::{
+    ParticleBlend3D, ParticleDraw3D, ParticleDraws3D, ParticleInstance3D, ParticlePicture3D,
+};
 pub use pass::Pass3D;
 pub use pick::{
     unproject, IdScene3D, Outline3D, OutlinePass3D, PickLost, PickPass3D, PickPixels, PickTexel,

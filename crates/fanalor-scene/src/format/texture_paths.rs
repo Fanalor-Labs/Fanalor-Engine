@@ -91,20 +91,22 @@ pub fn surface_texture_paths<'a>(
 /// [`surface_texture_paths`], each once — and what 3D surfaces read it as:
 /// the smaller levels it is to be decoded with
 /// ([`DecodedTexture::decode_for`](fanalor_assets::DecodedTexture::decode_for)).
-/// None for one only 2D draws, or a 3D sprite cuts frames from.
+/// None for one only 2D draws, or a 3D sprite or emitter cuts frames from.
 pub fn image_uses(records: &[EntityRecord], root: &Path) -> Vec<(AssetPath, Vec<TextureUse>)> {
     let mut images = ImageUses::default();
     for path in texture_paths(records) {
         images.add(path, None);
     }
     for record in records {
-        let Some(value) = record.components.get(Sprite3D::NAME) else {
-            continue;
-        };
-        let Ok(sprite) = value.into_rust::<Sprite3D>() else {
-            continue;
-        };
-        if let Some((path, read_as)) = sprite.whole_image() {
+        let sprite = record.components.get(Sprite3D::NAME);
+        let sprite = sprite.and_then(|value| value.into_rust::<Sprite3D>().ok());
+        let emitter = record.components.get(ParticleEmitter3D::NAME);
+        let emitter = emitter.and_then(|value| value.into_rust::<ParticleEmitter3D>().ok());
+        let whole = [
+            sprite.as_ref().and_then(Sprite3D::whole_image),
+            emitter.as_ref().and_then(ParticleEmitter3D::whole_image),
+        ];
+        for (path, read_as) in whole.into_iter().flatten() {
             images.add(path.clone(), Some(read_as));
         }
     }
@@ -254,6 +256,7 @@ mod tests {
             entity
         };
         let (mesh, flat, whole, framed) = (spawn(), spawn(), spawn(), spawn());
+        let (puff, smoke) = (spawn(), spawn());
         let cube = MeshInstance3D::new(fanalor_assets::BuiltinMesh::Cube);
         world.insert(mesh, cube.with_material(path("leaf.material.ron")));
         let sprite = Sprite2D {
@@ -267,6 +270,17 @@ mod tests {
             ..Sprite3D::new(path("walk.png"))
         };
         world.insert(framed, sheet);
+        let puffs = ParticleEmitter3D {
+            texture: Some(path("puff.png")),
+            ..ParticleEmitter3D::default()
+        };
+        let frames = ParticleEmitter3D {
+            texture: Some(path("smoke.png")),
+            flipbook: Some(crate::particles::Flipbook::new(path("smoke.atlas.ron"))),
+            ..ParticleEmitter3D::default()
+        };
+        world.insert(puff, puffs);
+        world.insert(smoke, frames);
         let registry = ComponentRegistry::with_defaults();
         let file = to_scene_file(&world, &registry).expect("saved");
 
@@ -278,7 +292,10 @@ mod tests {
         assert!(found[0].1.contains(&cut) && found[0].1.contains(&read_as));
         assert_eq!(found[0].0, path("leaf.png"));
         assert_eq!(found[1], (path("leaf_n.png"), vec![TextureUse::Normal]));
-        assert_eq!(found[2], (path("walk.png"), vec![]), "cut into frames");
-        assert_eq!(found.len(), 3);
+        let read_as = vec![TextureUse::Translucent];
+        assert_eq!(found[2], (path("puff.png"), read_as));
+        assert_eq!(found[3], (path("smoke.png"), vec![]), "cut into frames");
+        assert_eq!(found[4], (path("walk.png"), vec![]), "cut into frames");
+        assert_eq!(found.len(), 5);
     }
 }

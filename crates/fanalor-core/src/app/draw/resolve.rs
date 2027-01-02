@@ -4,7 +4,7 @@
 use fanalor_assets::{ImageSink, Materials, Textures};
 use fanalor_ecs::World;
 use fanalor_render::GpuContext;
-use fanalor_scene::Sprite3D;
+use fanalor_scene::{ParticleEmitter3D, Sprite3D};
 
 use super::super::loading::Loading;
 use super::super::App;
@@ -110,7 +110,7 @@ impl App {
     }
 }
 
-/// Makes the smaller levels `world`'s surfaces read and lack, waiting for
+/// Makes the smaller levels `world`'s surfaces and particles read and lack, waiting for
 /// those alone: a picture kept — a screenshot, a thumbnail — must not
 /// depend on what was loaded before it. After its resolve, which loads what
 /// is not loaded at all.
@@ -125,11 +125,14 @@ pub(in crate::app) fn finish_texture_levels(
         return;
     }
     let mut wanted = fanalor_scene::mesh_instance3d::resolve_materials(world, materials, textures);
-    for (_, sprite) in world.query::<Sprite3D>() {
-        if let Some((path, read_as)) = sprite.whole_image() {
-            if !textures.is_ready_for(path, read_as) {
-                wanted.push((path.clone(), read_as));
-            }
+    let sprites = world.query::<Sprite3D>();
+    let emitters = world.query::<ParticleEmitter3D>();
+    let whole = sprites
+        .filter_map(|(_, sprite)| sprite.whole_image())
+        .chain(emitters.filter_map(|(_, emitter)| emitter.whole_image()));
+    for (path, read_as) in whole {
+        if !textures.is_ready_for(path, read_as) {
+            wanted.push((path.clone(), read_as));
         }
     }
     if !wanted.is_empty() {

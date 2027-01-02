@@ -25,6 +25,8 @@ mod write;
 use fanalor_assets::{AssetPath, Atlases};
 use fanalor_render::glam::Vec3;
 pub use fanalor_render::render3d::ParticleBlend3D;
+use fanalor_render::render3d::ParticlePicture3D;
+use fanalor_render::texture::TextureUse;
 use serde::{Deserialize, Serialize};
 
 use crate::curve::Curve;
@@ -119,12 +121,15 @@ pub struct ParticleEmitter3D {
     /// A newborn's spin, in radians per second, picked between the two.
     #[serde(skip_serializing_if = "is_zero_range")]
     pub angular_velocity: (f32, f32),
-    /// The image every particle draws, by path. `None` is a soft round dot,
-    /// full in the middle and nothing at the edge.
+    /// The image every particle draws, by path: smoothly, whatever filter
+    /// the project gives 2D, and far away from its smaller levels, as a
+    /// [`Sprite3D`](crate::Sprite3D) does. `None` is a soft round dot, full
+    /// in the middle and nothing at the edge.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub texture: Option<AssetPath>,
     /// Frames of an atlas each particle steps through, drawn from
-    /// `texture`. `None` draws the whole texture.
+    /// `texture`, which then has no smaller levels: they would mix the
+    /// frames. `None` draws the whole texture.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub flipbook: Option<Flipbook>,
     /// Which way each particle's quad is turned: toward the camera by
@@ -241,6 +246,19 @@ impl ParticleEmitter3D {
     /// edit.
     pub fn restart(&mut self) {
         self.state = Particles3D::default();
+    }
+
+    /// The image its particles show whole and what they read it as, for its
+    /// smaller levels; `None` with a flipbook, which cuts frames from a
+    /// sheet: a level of it would mix in the frames beside each.
+    pub fn whole_image(&self) -> Option<(&AssetPath, TextureUse)> {
+        let path = self.texture.as_ref().filter(|_| self.shows_whole())?;
+        Some((path, ParticlePicture3D::READ_AS))
+    }
+
+    /// Whether each particle shows its picture whole, not a frame of it.
+    pub(crate) fn shows_whole(&self) -> bool {
+        self.flipbook.is_none()
     }
 
     /// The flipbook's frames as parts of the texture, as loaded in

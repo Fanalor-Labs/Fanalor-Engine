@@ -39,6 +39,9 @@ impl ParticlePipeline {
     pub fn new(device: &wgpu::Device, layouts: &SurfaceLayouts, hdr: Hdr3D) -> Self {
         let module =
             crate::shader::create_module(device, "particles-3d", crate::shader::PARTICLES_3D);
+        // Alike in every entry, so what a renderer's textures and a
+        // `ParticlePicture3D` are bound against binds here.
+        let picture_layout = crate::texture::bind_group_layout(device);
         let light_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("particle-light-3d-layout"),
             entries: &[wgpu::BindGroupLayoutEntry {
@@ -70,7 +73,7 @@ impl ParticlePipeline {
             label: Some("particles-3d-layout"),
             bind_group_layouts: &[
                 Some(&layouts.frame),
-                Some(&layouts.picture),
+                Some(&picture_layout),
                 Some(&light_layout),
             ],
             immediate_size: 0,
