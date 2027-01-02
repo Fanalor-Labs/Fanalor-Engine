@@ -181,8 +181,9 @@ fn emission_shows_in_the_dark_and_a_mesh_off_its_layers_has_none() {
     assert!(is(at(&shot, session.world(), right), RED));
 }
 
-/// A game's own surface has them over what it returned, lit or not; a
-/// blended one has none.
+/// A game's own surface has them over what it returned, lit or not, an
+/// unlit one with what they give off added to their colour; a blended one
+/// has none.
 #[test]
 fn a_custom_surface_takes_decals_and_a_blended_one_does_not() {
     let root = scratch_root();
@@ -201,23 +202,30 @@ fn a_custom_surface_takes_decals_and_a_blended_one_does_not() {
         let text = format!("(version: 1, domain: Surface, {body})");
         std::fs::write(root.join(format!("{name}.material.ron")), text).expect("written");
     }
-    let middle = |name: &str| {
+    let middle = |name: &str, emission: f32| {
         let mut session = floor(&root, Some(&format!("{name}.material.ron")));
-        lay(session.world_mut(), Vec3::ZERO, glowing(1.0, RED));
+        let mut decal = glowing(1.0, RED);
+        decal.emission = emission;
+        lay(session.world_mut(), Vec3::ZERO, decal);
         let shot = shoot(&mut session, &format!("decals-on-{name}"))?;
         let beside = at(&shot, session.world(), Vec3::X * 2.0);
         Some((at(&shot, session.world(), Vec3::ZERO), beside))
     };
-    let Some((own, beside)) = middle("own") else {
+    let Some((own, beside)) = middle("own", 0.0) else {
         return;
     };
     assert!(
         is(own, RED) && is(beside, [0.0, 0.4, 0.0]),
         "{own:?} {beside:?}"
     );
-    let (plain, _) = middle("plain").expect("a device");
+    let (plain, _) = middle("plain", 0.0).expect("a device");
     assert!(is(plain, RED), "{plain:?}");
-    let (glass, beside) = middle("glass").expect("a device");
+    let brighter = RED.map(|c| c * 1.1);
+    for name in ["own", "plain"] {
+        let (glows, _) = middle(name, 0.1).expect("a device");
+        assert!(is(glows, brighter), "{name}: {glows:?}");
+    }
+    let (glass, beside) = middle("glass", 1.0).expect("a device");
     assert_eq!(glass, beside, "what blends has none");
 }
 
