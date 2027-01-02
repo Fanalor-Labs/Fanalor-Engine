@@ -77,7 +77,13 @@ impl Engine {
 /// template is that one's, it is the release's to come, which has no tag
 /// yet: [`Engine::released`] refuses it.
 pub fn release_tag() -> String {
-    made_for::Tree::this().release().tag()
+    let this = made_for::Tree::this();
+    if this.is_released() {
+        // As written: a fork's may end in build metadata.
+        format!("v{}", env!("CARGO_PKG_VERSION"))
+    } else {
+        this.release().tag()
+    }
 }
 
 /// The workspace's own files, beside the game, and where each goes. The

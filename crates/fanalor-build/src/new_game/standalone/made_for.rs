@@ -37,6 +37,16 @@ const FIRST: Version = Version {
     pre: None,
 };
 
+/// A crate every engine a project can be made on has: what tells its
+/// checkout from a game's folder, a Cargo workspace with a version too.
+const ENGINE_CRATE: &str = "fanalor-core";
+
+/// `text` as a version, without the build metadata it may end in
+/// (`0.7.0+studio`), which orders nothing.
+fn number(text: &str) -> Option<Version> {
+    Version::parse_number(text.split('+').next()?)
+}
+
 /// An engine tree as its own files name it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Tree {
@@ -50,37 +60,36 @@ pub(super) struct Tree {
 impl Tree {
     /// The one this library was built from.
     pub(super) fn this() -> Self {
-        // The version may end in build metadata (`0.7.0+studio`), which
-        // orders nothing.
-        let version = env!("CARGO_PKG_VERSION").split('+').next();
         Self {
-            version: version
-                .and_then(Version::parse_number)
-                .expect("cargo takes semver versions only"),
+            version: number(env!("CARGO_PKG_VERSION")).expect("cargo takes semver versions only"),
             since: Version::parse_number(SINCE.trim()).expect("since.txt is X.Y.Z, by a test"),
         }
     }
 
     /// The one checked out at `root`.
     fn checked_out(root: &Path) -> Result<Self, String> {
+        let engine_crate = root.join("crates").join(ENGINE_CRATE).join("Cargo.toml");
+        if !engine_crate.is_file() {
+            return Err(format!(
+                "{} is not the engine's: it has no crate {ENGINE_CRATE} ({} is not there)",
+                root.display(),
+                engine_crate.display()
+            ));
+        }
         let manifest = root.join("Cargo.toml");
-        let text = std::fs::read_to_string(&manifest).map_err(|e| {
-            format!(
-                "{} is not the engine's repository: cannot read its Cargo.toml: {e}",
-                root.display()
-            )
-        })?;
+        let text = std::fs::read_to_string(&manifest)
+            .map_err(|e| format!("cannot read the engine's {}: {e}", manifest.display()))?;
         let version = text
             .trim_start_matches('\u{feff}')
             .parse::<DocumentMut>()
             .ok()
             .and_then(|document| {
                 let package = document.get("workspace")?.get("package")?;
-                Version::parse_number(package.get("version").and_then(Item::as_str)?)
+                number(package.get("version").and_then(Item::as_str)?)
             })
             .ok_or_else(|| {
                 format!(
-                    "{} is not the engine's: it gives its workspace no version",
+                    "{} gives the engine no version: [workspace.package] has no X.Y.Z",
                     manifest.display()
                 )
             })?;
@@ -112,7 +121,7 @@ impl Tree {
     }
 
     /// Whether it is that release, and not a tree on its way there.
-    fn is_released(&self) -> bool {
+    pub(super) fn is_released(&self) -> bool {
         self.version == *self.release()
     }
 
@@ -135,7 +144,7 @@ impl Tree {
         let engines = self.engines();
         if *engine < FIRST {
             return Some(format!(
-                "a project of its own needs engine {FIRST} or later; this makes them for {engines}"
+                "a project of its own needs engine {FIRST} or later, and here it is {engines}"
             ));
         }
         let side = if engine < oldest { "older" } else { "newer" };
@@ -148,7 +157,7 @@ impl Tree {
     fn refuses(&self, engine: &Engine) -> Result<(), String> {
         match engine {
             Engine::Git { tag, .. } => {
-                let version = Version::parse(tag).ok_or_else(|| {
+                let version = tag.strip_prefix('v').and_then(number).ok_or_else(|| {
                     format!(
                         "`{tag}` is not a release's tag (vX.Y.Z), so whether that engine reads a new project cannot be told: check it out and take the engine from that folder"
                     )
@@ -165,6 +174,10 @@ impl Tree {
                 let tree = Self::checked_out(root)?;
                 let version = tree.release();
                 match self.refusal(version) {
+                    Some(why) if *version < FIRST => Err(format!(
+                        "the engine in {} is {version}: {why}",
+                        root.display()
+                    )),
                     Some(why) => Err(format!(
                         "the engine in {} is {version}: {why}. Run that checkout's own `cargo xtask new-game`",
                         root.display()

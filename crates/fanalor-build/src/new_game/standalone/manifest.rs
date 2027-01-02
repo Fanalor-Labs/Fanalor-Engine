@@ -19,7 +19,7 @@ use crate::new_game::taken::manifest::dependencies;
 const ENGINE_MANIFEST: &str = include_str!("../../../../../Cargo.toml");
 
 /// The root manifest's template.
-pub(super) const TEMPLATE: &str = include_str!("../../../template/standalone/Cargo.toml.tpl");
+const TEMPLATE: &str = include_str!("../../../template/standalone/Cargo.toml.tpl");
 
 /// The profiles a game's workspace needs from the engine's.
 const PROFILES: [&str; 2] = ["dev", "dist"];

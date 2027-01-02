@@ -1,7 +1,7 @@
 use fanalor_testkit::Scratch;
 
 use super::*;
-use crate::new_game::standalone::{create, manifest, Engine, GAME_README, WORKSPACE};
+use crate::new_game::standalone::{create, manifest, manifests, Engine, GAME_README, WORKSPACE};
 use crate::new_game::tests::digest;
 use crate::new_game::{engine_assets, Dimension, Names};
 
@@ -28,6 +28,9 @@ fn checkout(scratch: &Scratch, at: &str, since: Option<&str>) -> Engine {
     let root = scratch.join(at);
     let template = root.join("crates/fanalor-build/template");
     std::fs::create_dir_all(&template).expect("folders");
+    let core = root.join("crates/fanalor-core");
+    std::fs::create_dir_all(&core).expect("folders");
+    std::fs::write(core.join("Cargo.toml"), "[package]\n").expect("written");
     std::fs::write(
         root.join("Cargo.toml"),
         format!("[workspace]\n\n[workspace.package]\nversion = \"{at}\"\n"),
@@ -42,11 +45,11 @@ fn checkout(scratch: &Scratch, at: &str, since: Option<&str>) -> Engine {
 /// What a new project is made of, and the release it last changed in.
 ///
 /// A project is refused on an engine older than that release, so a change
-/// to any of it — the template, an asset copied from the engine — says here
-/// which release it ships in: the next one's, in `template/since.txt` and
+/// to any of it — the template, an asset copied from the engine, what the
+/// root manifest takes from the engine's — says here which release it ships in: the next one's, in `template/since.txt` and
 /// beside the digest. Leaving the release as it is says that every engine
 /// from it on reads the change too.
-const PINNED: (&str, u64) = ("0.7.0", 0x9bf8_83e7_af83_96d9);
+const PINNED: (&str, u64) = ("0.7.0", 0x423d_48bb_a3a9_a766);
 
 #[test]
 fn a_change_to_what_a_project_is_made_of_says_which_release_it_ships_in() {
@@ -60,12 +63,15 @@ fn a_change_to_what_a_project_is_made_of_says_which_release_it_ships_in() {
             Err(_) => made_of.extend_from_slice(bytes),
         }
     };
-    add("Cargo.toml", manifest::TEMPLATE.as_bytes());
     add("game/README.md", GAME_README.as_bytes());
     for (path, text) in WORKSPACE {
         add(path, text.as_bytes());
     }
     for dimension in [Dimension::D2, Dimension::D3] {
+        // As written, the engine's versions, profiles and edition in it, on
+        // a tag that no release moves.
+        let root = manifest::root(&manifests(dimension), &tagged("v0.0.0")).expect("made");
+        add("Cargo.toml", root.text.as_bytes());
         for (path, text) in dimension.files() {
             add(path, text.as_bytes());
         }
@@ -76,8 +82,9 @@ fn a_change_to_what_a_project_is_made_of_says_which_release_it_ships_in() {
     let now = (SINCE.trim(), digest(&made_of));
     assert_eq!(
         now, PINNED,
-        "what a new project is made of changed (now {:#x}): write the release this ships in to \
-         template/since.txt, and pin both here",
+        "what a new project is made of (now {:#x}) or template/since.txt is not what PINNED \
+         says: the file names the release the other last changed in, so write there the one a \
+         change ships in, and pin both",
         now.1
     );
 }
@@ -128,8 +135,31 @@ fn an_engine_from_before_projects_of_their_own_is_not_sent_to_a_hub_it_never_had
     let why = tree("0.7.0", "0.7.0")
         .refuses(&tagged("v0.5.3"))
         .expect_err("refused");
-    assert!(why.contains("needs engine v0.6.0 or later"), "{why}");
+    assert!(
+        why.contains("needs engine v0.6.0 or later, and here it is v0.7.0"),
+        "{why}"
+    );
     assert!(!why.contains("own tools"), "{why}");
+
+    let scratch = Scratch::new("fanalor-build-made-for-first");
+    let why = tree("0.7.0", "0.7.0")
+        .refuses(&checkout(&scratch, "0.5.3", None))
+        .expect_err("refused");
+    assert!(
+        why.contains("is v0.5.3: a project of its own needs"),
+        "{why}"
+    );
+    assert!(!why.contains("own `cargo"), "it has no --standalone: {why}");
+}
+
+#[test]
+fn a_fork_s_build_metadata_orders_nothing() {
+    let scratch = Scratch::new("fanalor-build-made-for-fork");
+    let this = tree("0.7.0", "0.7.0");
+    let fork = checkout(&scratch, "0.7.0+studio", Some("0.7.0"));
+    assert_eq!(this.refuses(&fork), Ok(()));
+    assert_eq!(this.refuses(&tagged("v0.7.0+studio")), Ok(()));
+    assert!(this.refuses(&tagged("v0.6.6+studio")).is_err());
 }
 
 #[test]
@@ -195,13 +225,28 @@ fn a_checkout_is_taken_by_what_it_says_it_is() {
 }
 
 #[test]
-fn a_folder_that_is_no_engine_says_so() {
+fn a_game_s_own_folder_is_no_engine_and_an_engine_with_no_version_says_so() {
     let scratch = Scratch::new("fanalor-build-made-for-none");
-    let why = refuses_engine(&Engine::Path(scratch.to_path_buf())).expect_err("empty");
-    assert!(why.contains("is not the engine's repository"), "{why}");
-    std::fs::write(scratch.join("Cargo.toml"), "[package]\nname = \"x\"\n").expect("written");
-    let why = refuses_engine(&Engine::Path(scratch.to_path_buf())).expect_err("a crate");
-    assert!(why.contains("gives its workspace no version"), "{why}");
+    let manifest = scratch.join("Cargo.toml");
+    let game = Engine::Path(scratch.to_path_buf());
+    let why = refuses_engine(&game).expect_err("empty");
+    assert!(why.contains("is not the engine's"), "{why}");
+    // A standalone game's root is a workspace with a version as well.
+    std::fs::write(&manifest, "[workspace.package]\nversion = \"0.1.0\"\n").expect("written");
+    let why = refuses_engine(&game).expect_err("a game");
+    assert!(
+        why.contains("is not the engine's: it has no crate"),
+        "{why}"
+    );
+    assert!(!why.contains("v0.1.0"), "{why}");
+
+    let engine = checkout(&scratch, "0.7.0", None);
+    let Engine::Path(root) = &engine else {
+        panic!("a path");
+    };
+    std::fs::write(root.join("Cargo.toml"), "[workspace]\n").expect("written");
+    let why = refuses_engine(&engine).expect_err("no version");
+    assert!(why.contains("gives the engine no version"), "{why}");
 }
 
 #[test]
