@@ -26,10 +26,10 @@ mod vertex_offset;
 
 pub use bank::SurfaceBank;
 pub use compose::{
-    compose_surface, standard_source, SurfaceLighting, CUSTOM_TEXTURES, MAX_CUSTOM_TEXTURES,
-    SURFACE_ENTRIES, SURFACE_ENTRY,
+    compose_surface, standard_source, SurfaceLighting, CUSTOM_TEXTURES, SURFACE_ENTRIES,
+    SURFACE_ENTRY,
 };
-pub use custom::{CustomImage, CustomShading, TextureSpace};
+pub use custom::{CustomImage, CustomShading, CustomSlot, TextureSpace};
 pub use key::{AlphaClass, SurfaceKey, SurfacePass, SurfaceVertex};
 pub use layouts::{
     SurfaceLayouts, CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, DEFAULT_ANISOTROPY,

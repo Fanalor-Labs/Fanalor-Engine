@@ -1,7 +1,7 @@
 //! A load's textures: decodes asked for on the pool, and uploaded as they
 //! arrive.
 
-use fanalor_assets::AssetPath;
+use fanalor_assets::{AssetPath, TextureLayers};
 use fanalor_jobs::JobPool;
 use fanalor_render::texture::TextureUse;
 
@@ -32,6 +32,26 @@ impl App {
                 })
             })
             .collect()
+    }
+
+    /// Starts making the textures with `layers` there are none of; answers
+    /// them. None without a texture store.
+    pub(super) fn request_layers(&mut self, layers: Vec<TextureLayers>) -> Vec<TextureLayers> {
+        let Some(textures) = self.textures.as_mut() else {
+            return Vec::new();
+        };
+        for of in &layers {
+            textures.load_ahead(of.clone());
+        }
+        layers
+    }
+
+    /// Goes on making the texture with the layers `of`: `None` once it is
+    /// there, or the device it was for is not; otherwise whether one came in.
+    pub(super) fn continue_layers(&mut self, of: &TextureLayers, jobs: &JobPool) -> Option<bool> {
+        let textures = self.textures.as_mut()?;
+        let context = self.renderer.as_ref()?.context();
+        textures.continue_ahead(context.device(), context.queue(), of, jobs)
     }
 
     /// Uploads pixels decoded on the pool, if there is still a device.

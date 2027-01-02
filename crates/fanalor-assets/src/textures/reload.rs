@@ -19,7 +19,15 @@ impl Textures {
     /// root, so most events name files no scene has asked for; loading them
     /// here would upload every PNG in the project the first time one of them
     /// was touched.
+    ///
+    /// A texture it is a layer of takes it too
+    /// ([`reload_layers`](Self::reload_layers)).
     pub fn reload(&mut self, device: &Device, queue: &Queue, path: &AssetPath) -> bool {
+        let layers = self.reload_layers(device, queue, path);
+        self.reload_picture(device, queue, path) || layers
+    }
+
+    fn reload_picture(&mut self, device: &Device, queue: &Queue, path: &AssetPath) -> bool {
         let Some(&handle) = self.by_path.get(path) else {
             return false;
         };

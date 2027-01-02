@@ -10,15 +10,19 @@ use fanalor_render::texture::TextureUse;
 use serde::{Deserialize, Serialize};
 
 use crate::path::AssetPath;
+use crate::textures::TextureLayers;
 
 mod checked;
 mod custom;
+mod custom_textures;
 mod surface;
 
 pub use checked::Material;
 pub use custom::{
-    build_custom, check_custom, compose_custom, custom_texture_paths, CustomSurfaceSource,
-    CustomTextureFile, CustomTexturePath, VERTEX_OFFSET_MAX,
+    build_custom, check_custom, compose_custom, CustomSurfaceSource, VERTEX_OFFSET_MAX,
+};
+pub use custom_textures::{
+    custom_texture_paths, CustomImages, CustomTextureFile, CustomTexturePath,
 };
 pub use surface::{StandardFile, SurfaceSource, SurfaceTexturePaths};
 
@@ -76,7 +80,8 @@ pub enum MaterialDomain {
 ///
 /// See [`StandardFile`] for the block. A custom surface adds a shader
 /// defining `fn surface(in: SurfaceInput) -> Surface`, its uniforms as a
-/// sprite material's, up to four named textures, and whether it is lit:
+/// sprite material's, up to four named textures — each a picture, or several
+/// in layers ([`CustomTextureFile`]) — and whether it is lit:
 ///
 /// ```ron
 /// (
@@ -106,8 +111,8 @@ pub struct MaterialFile {
     /// Default values by uniform name; a sprite's own values override them.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub uniforms: BTreeMap<String, Uniform>,
-    /// A custom surface's own textures by WGSL name, at most eight
-    /// ([`MAX_CUSTOM_TEXTURES`](fanalor_render::render3d::MAX_CUSTOM_TEXTURES)).
+    /// A custom surface's own textures by WGSL name, at most four
+    /// ([`CUSTOM_TEXTURES`](fanalor_render::render3d::CUSTOM_TEXTURES)).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub textures: BTreeMap<String, CustomTextureFile>,
     /// Whether a custom surface is lit; `Lit` when left out.
@@ -149,7 +154,17 @@ impl MaterialFile {
         Ok(paths)
     }
 
-    /// Every image a surface material names and what it reads each as, as
+    /// Every texture with layers a surface material names, as the material it
+    /// loads to does ([`SurfaceSource::layer_uses`]), for a loader to make
+    /// before the material is drawn.
+    pub fn surface_layer_uses(&self) -> Result<Vec<TextureLayers>, String> {
+        let paths = self.surface_texture_paths()?;
+        let surface = self.standard.finite().0.surface();
+        let uses = paths.layer_uses(&surface).map(TextureLayers::of);
+        Ok(uses.collect())
+    }
+
+    /// Every picture a surface material names and what it reads each as, as
     /// the material it loads to does
     /// ([`SurfaceSource::image_uses`]): what a loader makes the smaller
     /// levels for before the material is drawn.

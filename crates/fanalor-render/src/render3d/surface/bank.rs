@@ -36,10 +36,10 @@ use layouts::PipelineLayouts;
 /// shot). The standard shader's variants are few (3 alpha classes × 2
 /// sides × 3 windings) and kept for the bank's life.
 ///
-/// **A material with more than four textures of its own** has a larger
-/// group 1, so its pipelines have another layout, and so has the standard
-/// one its draws fall back on: that is the standard's pipeline made once
-/// more, only when such a material is drawn.
+/// **A material with layers in one of its textures** has another layout of
+/// group 1, and so of its pipelines, and so has the standard one its draws
+/// fall back on: that is the standard's pipeline made once more, for each
+/// way a game's materials hold layers, only when such a material is drawn.
 #[derive(Debug)]
 pub struct SurfaceBank {
     pass: SurfacePass,
@@ -54,7 +54,7 @@ pub struct SurfaceBank {
 }
 
 /// A pipeline's key and the slots of the group 1 it is drawn with: the
-/// standard shader's may be made for either.
+/// standard shader's may be made for any.
 type Variant = (SurfaceKey, OwnSlots);
 
 #[derive(Debug)]
@@ -246,7 +246,7 @@ impl SurfaceBank {
         // Kept while a material holds the shader, refused or not, so what
         // stands in for it has the layout of that material's group 1.
         let module = self.modules.get(&key.shader);
-        let slots = module.map_or(OwnSlots::Four, |module| module.slots);
+        let slots = module.map_or(OwnSlots::PICTURES, |module| module.slots);
         let ready = !self.broken.contains(&key.shader)
             && module.is_some_and(|module| module.check.passed())
             && self

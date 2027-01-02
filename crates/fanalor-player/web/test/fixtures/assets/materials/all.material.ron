@@ -1,0 +1,19 @@
+// Four textures of its own, the most a surface material takes, two of them with
+// layers (materials/all.wgsl): a black surface glowing its fourth's sixth and
+// last layer, violet. Lit, so its pipeline reads the shadow map, the sky and
+// the BRDF table too.
+(
+    version: 1,
+    domain: Surface,
+    shader: "materials/all.wgsl",
+    textures: {
+        "a": Color(""),
+        "b": Data(""),
+        "c": Layers(Data, [""]),
+        "d": Layers(Color, ["", "", "", "", "", "textures/violet.png"]),
+    },
+    standard: (
+        base_color: (0.0, 0.0, 0.0, 1.0),
+        roughness: 1.0,
+    ),
+)

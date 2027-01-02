@@ -78,9 +78,9 @@ pub use sky_light::{
 };
 pub use surface::{
     compose_surface, defines_vertex_offset, AlphaClass, AlphaMode, CustomImage, CustomShading,
-    StandardSurface, SurfaceBank, SurfaceKey, SurfaceLayouts, SurfaceLighting, SurfaceMaterial3D,
-    SurfacePass, SurfaceShader, SurfaceTextures, SurfaceVertex, TextureSpace, UvTransform,
-    CUSTOM_TEXTURES, DEFAULT_ANISOTROPY, MAX_ANISOTROPY, MAX_CUSTOM_TEXTURES, VERTEX_OFFSET_ENTRY,
+    CustomSlot, StandardSurface, SurfaceBank, SurfaceKey, SurfaceLayouts, SurfaceLighting,
+    SurfaceMaterial3D, SurfacePass, SurfaceShader, SurfaceTextures, SurfaceVertex, TextureSpace,
+    UvTransform, CUSTOM_TEXTURES, DEFAULT_ANISOTROPY, MAX_ANISOTROPY, VERTEX_OFFSET_ENTRY,
 };
 pub use targets::Targets3D;
 pub use tonemap::Tonemap;

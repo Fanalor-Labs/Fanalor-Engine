@@ -1,7 +1,7 @@
 // A shader WebGPU refuses (materials/branchy.wgsl): yellow where it runs,
-// its standard block — flat red — where it does not. It names eight
-// textures, all white and unread, so the standard that stands in for it is
-// drawn with the larger group such a material binds. scenes/refusals.ron;
+// its standard block — flat red — where it does not. It names a texture with
+// layers, all white and unread, so the standard that stands in for it is drawn
+// with the group such a material binds. scenes/refusals.ron;
 // what crates/fanalor-player/web/test/refusals.mjs checks on both backends.
 (
     version: 1,
@@ -10,13 +10,7 @@
     lighting: Unlit,
     textures: {
         "a": Color(""),
-        "b": Color(""),
-        "c": Color(""),
-        "d": Color(""),
-        "e": Data(""),
-        "f": Data(""),
-        "g": Data(""),
-        "h": Data(""),
+        "b": Layers(Color, ["", ""]),
     },
     standard: (
         base_color: (0.8, 0.08, 0.06, 1.0),

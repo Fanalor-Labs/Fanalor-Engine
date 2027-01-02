@@ -240,51 +240,53 @@ fn a_broken_shader_draws_the_standard_block_and_mends_on_reload() {
 }
 
 #[test]
-fn a_material_s_eighth_texture_is_loaded_drawn_and_reloaded() {
+fn a_material_s_layers_are_loaded_drawn_and_reloaded() {
     let root = sample_root();
-    // The bands sphere through a shader of eight textures, unlit in the
-    // eighth's colour: seven named with no image yet, which read white.
+    // The bands sphere through a shader of four textures, unlit in the colour
+    // of the last one's third layer: the others named with no image yet,
+    // which read white.
     std::fs::write(
         root.join("materials/bands.wgsl"),
-        "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    let others = textureSample(a, surface_sampler, in.uv).rgb\n        * textureSample(b, surface_sampler, in.uv).rgb\n        * textureSample(c, surface_sampler, in.uv).rgb\n        * textureSample(d, surface_sampler, in.uv).rgb\n        * textureSample(e, surface_sampler, in.uv).rgb\n        * textureSample(f, surface_sampler, in.uv).rgb\n        * textureSample(g, surface_sampler, in.uv).rgb;\n    s.base_color = others * textureSample(h, surface_sampler, in.uv).rgb;\n    return s;\n}\n",
+        "fn surface(in: SurfaceInput) -> Surface {\n    var s = standard_surface(in);\n    let others = textureSample(a, surface_sampler, in.uv).rgb\n        * textureSample(b, surface_sampler, in.uv, 0).rgb\n        * textureSample(c, surface_sampler, in.uv, 1).rgb;\n    s.base_color = others * textureSample(d, surface_sampler, in.uv, i32(d_layers) - 1).rgb;\n    return s;\n}\n",
     )
     .expect("written");
     std::fs::write(
         root.join("materials/bands.material.ron"),
         r#"(version: 1, domain: Surface, shader: "materials/bands.wgsl", lighting: Unlit, textures: {
-            "a": Color(""), "b": Color(""), "c": Color(""), "d": Color(""),
-            "e": Data(""), "f": Data(""), "g": Data(""), "h": Color("textures/eighth.png"),
+            "a": Color(""), "b": Layers(Color, []), "c": Layers(Data, ["", ""]),
+            "d": Layers(Color, ["textures/first.png", "textures/gone.png", "textures/third.png"]),
         })"#,
     )
     .expect("written");
-    let image = AssetPath::new("textures/eighth.png").expect("valid");
+    let image = AssetPath::new("textures/third.png").expect("valid");
     let agx = |rgb: [u8; 3]| encode(fanalor_render::render3d::Tonemap::AgX.apply(rgb.map(decode)));
     let green = [30, 200, 60];
     let blue = [40, 60, 220];
-    fanalor_testkit::write_png_rgba(
-        &root,
-        image.as_str(),
-        4,
-        4,
-        [green[0], green[1], green[2], 255],
-    );
+    let paint = |name: &str, side, [r, g, b]: [u8; 3]| {
+        fanalor_testkit::write_png_rgba(&root, name, side, side, [r, g, b, 255]);
+    };
+    paint("textures/first.png", 4, [255, 0, 0]);
+    // Twice as large as the first: resized, and said.
+    paint(image.as_str(), 8, green);
     let mut session = open(&root);
-    let Some(shot) = shoot(&mut session, "custom3d-eighth") else {
+    let Some(shot) = shoot(&mut session, "custom3d-layer") else {
         return;
     };
     let bands = pixel_of(session.world(), centre_of(session.world(), "Bands"));
     let drawn = at(&shot, bands);
     assert!(near(drawn, agx(green), 2), "{drawn:?}, {:?}", agx(green));
+    let _ = shoot(&mut session, "custom3d-layer-again");
+    let logs = session.take_logs();
+    let said = |what: &str| {
+        let logs = logs.iter().filter(|l| l.level == log::Level::Warn);
+        logs.filter(|l| l.message.contains(what)).count()
+    };
+    assert_eq!(said("textures/third.png is 8x8, resized to 4x4"), 1);
+    assert_eq!(said("layer 1 is the missing-texture checker"), 1);
     // Painted over on disk, as the watch hears it: drawn the next frame.
-    fanalor_testkit::write_png_rgba(
-        &root,
-        image.as_str(),
-        4,
-        4,
-        [blue[0], blue[1], blue[2], 255],
-    );
+    paint(image.as_str(), 4, blue);
     session.reload(&image);
-    let Some(shot) = shoot(&mut session, "custom3d-eighth-repainted") else {
+    let Some(shot) = shoot(&mut session, "custom3d-layer-repainted") else {
         return;
     };
     let drawn = at(&shot, bands);

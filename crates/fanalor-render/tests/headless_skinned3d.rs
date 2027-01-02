@@ -6,15 +6,15 @@
 
 mod common;
 
-use common::custom::shading;
+use common::custom::shading_of;
 use common::shadows::{shadow_layer, sun};
 use common::*;
 use fanalor_render::glam::{Affine3A, Quat, UVec2, Vec2, Vec3};
 use fanalor_render::render3d::{
-    deform, IdScene3D, Instance3D, JointPalette3D, Lighting3D, Look3D, Mesh3D, MeshData3D,
-    MeshDraw3D, Overlay3D, PickPixels, PickWindow, Scene3D, ShadowCasters3D, ShadowSettings3D,
-    SkinVertex3D, StandardSurface, SurfaceLighting, SurfaceMaterial3D, SurfaceTextures, Vertex3D,
-    View3D, Winding, MAX_CASCADES, PICK_NONE, SHADOW_CLEAR,
+    deform, CustomSlot, IdScene3D, Instance3D, JointPalette3D, Lighting3D, Look3D, Mesh3D,
+    MeshData3D, MeshDraw3D, Overlay3D, PickPixels, PickWindow, Scene3D, ShadowCasters3D,
+    ShadowSettings3D, SkinVertex3D, StandardSurface, SurfaceLighting, SurfaceMaterial3D,
+    SurfaceTextures, Vertex3D, View3D, Winding, MAX_CASCADES, PICK_NONE, SHADOW_CLEAR,
 };
 use fanalor_render::{read_rgba8, Filter, Layer, RenderTarget};
 
@@ -200,32 +200,31 @@ fn each_skin_binds_its_own_palette_in_one_frame() {
 }
 
 #[test]
-fn a_skin_is_posed_through_a_material_of_eight_textures() {
+fn a_skin_is_posed_through_a_material_with_layers() {
     let Some(mut gpu) = gpu() else {
         eprintln!("no adapter: skipping");
         return;
     };
     let data = strip();
     let mesh = Mesh3D::new(&gpu.device, &gpu.queue, "strip", &data).expect("a skinned mesh");
-    // Its eighth texture, white, times the instance's colour.
-    let eight = shading(
+    // A layer of its texture, white, times the instance's colour.
+    let layered = shading_of(
         "fn surface(in: SurfaceInput) -> Surface {
     var s = standard_surface(in);
-    s.base_color *= textureSample(t7, surface_sampler, in.uv).rgb;
+    s.base_color *= textureSample(layers, surface_sampler, in.uv, 1).rgb;
     return s;
 }
 ",
         &[],
-        &["t0", "t1", "t2", "t3", "t4", "t5", "t6", "t7"],
+        &[CustomSlot::layers("layers", 2)],
         SurfaceLighting::Unlit,
     );
-    let eight = gpu.renderer.custom_surface_material_with_more(
+    let layered = gpu.renderer.custom_surface_material(
         &StandardSurface::UNLIT,
         &SurfaceTextures::NONE,
-        &[None; 4],
-        Some(&eight),
+        Some(&layered),
     );
-    let four = unlit(&mut gpu.renderer);
+    let plain = unlit(&mut gpu.renderer);
     let view = looking_down_minus_z(60.0, None);
     let (left, right) = (Vec3::new(-1.8, 0.0, -4.0), Vec3::new(0.2, 0.0, -4.0));
     let instances = [
@@ -233,10 +232,10 @@ fn a_skin_is_posed_through_a_material_of_eight_textures() {
         instance(right, Quat::IDENTITY, 1.0, GREEN),
     ];
     let up = [bent(std::f32::consts::FRAC_PI_2)];
-    // The two sizes of group 1 in one frame, one palette bound for both.
+    // The two layouts of group 1 in one frame, one palette bound for both.
     let draws = [
-        draw(&mesh, &eight, 0, Some(0)),
-        draw(&mesh, &four, 1, Some(0)),
+        draw(&mesh, &layered, 0, Some(0)),
+        draw(&mesh, &plain, 1, Some(0)),
     ];
     let shot = picture(&mut gpu, view, &instances, &draws, &up);
     let raised = |place| at(&shot, pixel(&view, place + Vec3::new(1.0, 0.9, 0.0)));

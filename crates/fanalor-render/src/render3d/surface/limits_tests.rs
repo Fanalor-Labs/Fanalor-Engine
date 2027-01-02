@@ -13,36 +13,55 @@ use super::*;
 use crate::material::Layout;
 use crate::render3d::Winding;
 
-const NAMES: [&str; MAX_CUSTOM_TEXTURES] = ["a", "b", "c", "d", "e", "f", "g", "h"];
+/// What a surface of two arrays, a picture and another array samples.
+const SLOTS: [CustomSlot<'_>; CUSTOM_TEXTURES] = [
+    CustomSlot::layers("a", 8),
+    CustomSlot::layers("b", 2),
+    CustomSlot::picture("c"),
+    CustomSlot::layers("d", 1),
+];
 
 /// A shader that reads everything a surface can: the standard block, the
-/// lights, the shadows, the sky and `count` textures of its own, and in
-/// the vertex stage every texture there is to read.
-fn greedy(count: usize) -> Arc<SurfaceShader> {
-    let names = &NAMES[..count];
-    let own: String = names
+/// lights, the shadows, the sky and the textures of its own, and in the
+/// vertex stage every texture there is to read.
+fn greedy() -> Arc<SurfaceShader> {
+    let of = |slot: &CustomSlot<'_>| slot.layers.map_or("", |_| ", 0");
+    let own: String = SLOTS
         .iter()
-        .map(|n| format!("    s.base_color += textureSample({n}, surface_sampler, in.uv).rgb;\n"))
+        .map(|slot| {
+            format!(
+                "    s.base_color += textureSample({}, surface_sampler, in.uv{}).rgb;\n",
+                slot.name,
+                of(slot)
+            )
+        })
         .collect();
-    let moved: String = names
+    let mine: String = SLOTS
         .iter()
-        .copied()
-        .chain([
-            "base_color_texture",
-            "metallic_roughness_texture",
-            "normal_texture",
-            "occlusion_texture",
-            "emissive_texture",
-        ])
-        .map(|n| format!("    by += textureSampleLevel({n}, surface_sampler, in.uv, 0.0).rgb;\n"))
+        .map(|slot| {
+            format!(
+                "    by += textureSampleLevel({}, surface_sampler, in.uv{}, 0.0).rgb;\n",
+                slot.name,
+                of(slot)
+            )
+        })
         .collect();
+    let moved: String = [
+        "base_color_texture",
+        "metallic_roughness_texture",
+        "normal_texture",
+        "occlusion_texture",
+        "emissive_texture",
+    ]
+    .map(|n| format!("    by += textureSampleLevel({n}, surface_sampler, in.uv, 0.0).rgb;\n"))
+    .concat();
     let source = format!(
-        "fn surface(in: SurfaceInput) -> Surface {{\n    var s = standard_surface(in);\n{own}    return s;\n}}\nfn vertex_offset(in: VertexInput) -> vec3<f32> {{\n    var by = vec3<f32>(0.0);\n{moved}    return by * 0.001;\n}}\n"
+        "fn surface(in: SurfaceInput) -> Surface {{\n    var s = standard_surface(in);\n{own}    return s;\n}}\nfn vertex_offset(in: VertexInput) -> vec3<f32> {{\n    var by = vec3<f32>(0.0);\n{mine}{moved}    return by * 0.001;\n}}\n"
     );
     let layout = Layout::new(&BTreeMap::new()).expect("nothing fits");
     let composed =
-        compose_surface(&source, &layout, names, SurfaceLighting::Lit).expect("composes");
-    Arc::new(SurfaceShader::new(composed, count).unwrap_or_else(|e| panic!("{e}")))
+        compose_surface(&source, &layout, &SLOTS, SurfaceLighting::Lit).expect("composes");
+    Arc::new(SurfaceShader::new(composed, SLOTS.len()).unwrap_or_else(|e| panic!("{e}")))
 }
 
 /// The sampled textures, samplers and uniform blocks `stage` sees through
@@ -69,36 +88,15 @@ fn every_variant_binds_within_what_a_stage_is_guaranteed() {
     let fragment = wgpu::ShaderStages::FRAGMENT;
     // [textures, samplers, uniform blocks] a stage, each variant counted
     // plain; a skin adds its palette, a block of the vertex stage's.
-    for (what, frame, slots, in_vertex, in_fragment) in [
-        (
-            "main",
-            entries::frame(),
-            OwnSlots::Four,
-            [9, 1, 3],
-            [12, 3, 4],
-        ),
-        (
-            "main",
-            entries::frame(),
-            OwnSlots::Eight,
-            [13, 1, 3],
-            [16, 3, 4],
-        ),
-        (
-            "shadow, ID",
-            entries::shadow_frame(),
-            OwnSlots::Four,
-            [9, 1, 3],
-            [9, 1, 3],
-        ),
-        (
-            "shadow, ID",
-            entries::shadow_frame(),
-            OwnSlots::Eight,
-            [13, 1, 3],
-            [13, 1, 3],
-        ),
-    ] {
+    // Layers or pictures, a slot is one texture.
+    let mut made = Vec::new();
+    for layered in 0..=CUSTOM_TEXTURES {
+        let slots = OwnSlots::first(layered);
+        made.push(("main", entries::frame(), slots, [9, 1, 3], [12, 3, 4]));
+        let shadow = entries::shadow_frame();
+        made.push(("shadow, ID", shadow, slots, [9, 1, 3], [9, 1, 3]));
+    }
+    for (what, frame, slots, in_vertex, in_fragment) in made {
         let plain = [frame.clone(), entries::material(slots)];
         let skinned = [frame, entries::material(slots), entries::skin()];
         assert_eq!(seen(&plain, vertex), in_vertex, "{what} {slots:?}");
@@ -118,48 +116,42 @@ fn every_variant_binds_within_what_a_stage_is_guaranteed() {
             }
         }
     }
-    // Eight is the most: the main pass's fragment stage has no other.
-    let [textures, ..] = seen(
-        &[entries::frame(), entries::material(OwnSlots::Eight)],
-        fragment,
-    );
-    assert_eq!(
-        textures,
-        wgpu::Limits::downlevel_webgl2_defaults().max_sampled_textures_per_shader_stage
-    );
 }
 
 #[test]
-fn an_eight_texture_shader_reads_sixteen_in_the_fragment_and_thirteen_in_the_vertex() {
-    let shader = greedy(MAX_CUSTOM_TEXTURES);
-    let module = naga::front::wgsl::parse_str(shader.source()).expect("parses");
+fn a_shader_reading_all_there_is_reads_twelve_in_the_fragment_and_nine_in_the_vertex() {
+    let shader = greedy();
+    let read = |name: &str| textures_read(shader.source(), name);
+    assert_eq!(read("fs_opaque"), 12);
+    assert_eq!(read("vs_main"), 9);
+    // GL counts both stages of a program together: 32 units on WebGL2
+    // (GLES 3.0's MAX_COMBINED_TEXTURE_IMAGE_UNITS).
+    assert!(read("fs_opaque") + read("vs_main_skinned") <= 32);
+}
+
+/// How many textures entry point `entry` of `source` reads.
+fn textures_read(source: &str, entry: &str) -> usize {
+    let module = naga::front::wgsl::parse_str(source).expect("parses");
     let info = naga::valid::Validator::new(
         naga::valid::ValidationFlags::all(),
         naga::valid::Capabilities::empty(),
     )
     .validate(&module)
     .expect("valid");
-    let read = |name: &str| {
-        let index = module
-            .entry_points
-            .iter()
-            .position(|e| e.name == name)
-            .expect("an entry point");
-        let used = info.get_entry_point(index);
-        module
-            .global_variables
-            .iter()
-            .filter(|(handle, global)| {
-                !used[*handle].is_empty()
-                    && matches!(module.types[global.ty].inner, naga::TypeInner::Image { .. })
-            })
-            .count()
-    };
-    assert_eq!(read("fs_opaque"), 16);
-    assert_eq!(read("vs_main"), 13);
-    // GL counts both stages of a program together: 32 units on WebGL2
-    // (GLES 3.0's MAX_COMBINED_TEXTURE_IMAGE_UNITS).
-    assert!(read("fs_opaque") + read("vs_main_skinned") <= 32);
+    let index = module
+        .entry_points
+        .iter()
+        .position(|e| e.name == entry)
+        .expect("an entry point");
+    let used = info.get_entry_point(index);
+    module
+        .global_variables
+        .iter()
+        .filter(|(handle, global)| {
+            !used[*handle].is_empty()
+                && matches!(module.types[global.ty].inner, naga::TypeInner::Image { .. })
+        })
+        .count()
 }
 
 /// A device with WebGL2's limits and not one binding more.
@@ -178,40 +170,115 @@ fn webgl2_device() -> Option<(wgpu::Device, wgpu::Queue)> {
     .ok()
 }
 
+/// Every variant of `shader` and of the standard its draws fall back on,
+/// made by `bank`, none of them refused.
+fn every_variant(device: &wgpu::Device, bank: &mut SurfaceBank, shader: &Arc<SurfaceShader>) {
+    bank.begin();
+    for vertex in [SurfaceVertex::Plain, SurfaceVertex::Skinned] {
+        for alpha in [AlphaClass::Opaque, AlphaClass::Mask, AlphaClass::Blend] {
+            let key = SurfaceKey {
+                shader: shader.revision(),
+                vertex,
+                alpha,
+                double_sided: false,
+                winding: Winding::CounterClockwise,
+                pass: bank.pass(),
+            };
+            bank.prepare(device, key, shader);
+            // Its own, and the standard it would fall back on.
+            assert_eq!(bank.len() % 2, 0, "{key:?}");
+        }
+    }
+    assert!(!bank.is_broken(shader.revision()), "{:?}", bank.pass());
+    assert_eq!(bank.len(), 12, "{:?}", bank.pass());
+}
+
+const HDR: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
+
 #[test]
-fn every_variant_of_eight_textures_is_made_on_a_device_with_webgl2_s_limits() {
+fn every_variant_with_layers_is_made_on_a_device_with_webgl2_s_limits() {
     let Some((device, queue)) = webgl2_device() else {
         eprintln!("no adapter: skipping");
         return;
     };
     let layouts = SurfaceLayouts::new(&device, &queue);
     let mut banks = [
-        SurfaceBank::new(&device, &layouts, wgpu::TextureFormat::Rgba8Unorm, 1),
+        SurfaceBank::new(&device, &layouts, HDR, 1),
         SurfaceBank::shadow(&device, &layouts),
         SurfaceBank::id(&device, &layouts, crate::render3d::PICK_FORMAT),
     ];
-    let eight = greedy(MAX_CUSTOM_TEXTURES);
-    let mut made = 0;
+    let shader = greedy();
     for bank in &mut banks {
-        bank.begin();
-        for vertex in [SurfaceVertex::Plain, SurfaceVertex::Skinned] {
-            for alpha in [AlphaClass::Opaque, AlphaClass::Mask, AlphaClass::Blend] {
-                let key = SurfaceKey {
-                    shader: eight.revision(),
-                    vertex,
-                    alpha,
-                    double_sided: false,
-                    winding: Winding::CounterClockwise,
-                    pass: bank.pass(),
-                };
-                bank.prepare(&device, key, &eight);
-                made += 1;
-                // Its own, and the standard it would fall back on.
-                assert_eq!(bank.len() % 2, 0, "{key:?}");
-            }
-        }
-        assert!(!bank.is_broken(eight.revision()), "{:?}", bank.pass());
-        assert_eq!(bank.len(), 12, "{:?}", bank.pass());
+        every_variant(&device, bank, &shader);
     }
-    assert_eq!(made, 18);
+}
+
+/// The shipped ground with eight layers and a picture of its own beside its
+/// three textures, in a frame that lights it from two textures more than
+/// there are now: what the lit stage is to hold once a light's shadow and the
+/// shade of corners are read there.
+#[test]
+fn a_ground_of_eight_layers_leaves_two_textures_to_light_it_by() {
+    let Some((device, queue)) = webgl2_device() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let uniforms: BTreeMap<String, crate::material::Uniform> = (0..8)
+        .map(|i| format!("tiling_{i}"))
+        .chain(["normal_scale".to_owned()])
+        .map(|name| (name, crate::material::Uniform::Float(1.0)))
+        .collect();
+    let layout = Layout::new(&uniforms).expect("fits");
+    let slots = [
+        CustomSlot::layers("albedo", 8),
+        CustomSlot::layers("normals", 8),
+        CustomSlot::layers("weights", 2),
+        CustomSlot::picture("wear"),
+    ];
+    let ground = include_str!("../../../../../assets/materials/ground.wgsl").replace(
+        "    return s;",
+        "    s.roughness *= textureSample(wear, surface_sampler, in.uv).r;\n    s.occlusion *= textureLoad(corners, vec2<i32>(in.position.xy), 0).r * textureLoad(atlas, vec2<i32>(in.position.xy), 1, 0);\n    return s;",
+    );
+    let source = format!(
+        "@group(0) @binding(20) var atlas: texture_depth_2d_array;\n@group(0) @binding(21) var corners: texture_2d<f32>;\n{ground}"
+    );
+    let composed =
+        compose_surface(&source, &layout, &slots, SurfaceLighting::Lit).expect("composes");
+    assert_eq!(textures_read(&composed, "fs_opaque"), 14);
+    // The two are no frame's yet, which the check says; the bank is given a
+    // frame that has them.
+    let shader = Arc::new(SurfaceShader::unchecked(composed));
+    let mut frame = entries::frame();
+    let more = |binding, sample_type, view_dimension| wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::FRAGMENT,
+        ty: wgpu::BindingType::Texture {
+            sample_type,
+            view_dimension,
+            multisampled: false,
+        },
+        count: None,
+    };
+    let unfiltered = wgpu::TextureSampleType::Float { filterable: false };
+    frame.extend([
+        more(
+            20,
+            wgpu::TextureSampleType::Depth,
+            wgpu::TextureViewDimension::D2Array,
+        ),
+        more(21, unfiltered, wgpu::TextureViewDimension::D2),
+    ]);
+    let groups = [frame.clone(), entries::material(shader.slots())];
+    let [textures, samplers, _] = seen(&groups, wgpu::ShaderStages::FRAGMENT);
+    assert_eq!((textures, samplers), (14, 3));
+    let mut layouts = SurfaceLayouts::new(&device, &queue);
+    layouts.frame = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("frame-with-two-more"),
+        entries: &frame,
+    });
+    every_variant(
+        &device,
+        &mut SurfaceBank::new(&device, &layouts, HDR, 1),
+        &shader,
+    );
 }

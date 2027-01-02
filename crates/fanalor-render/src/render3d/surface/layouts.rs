@@ -8,22 +8,18 @@ pub(super) mod entries;
 use super::slots::OwnSlots;
 use crate::render3d::shadow::ShadowMap3D;
 use crate::render3d::sky_light::SkyLayouts;
-use crate::texture::Texture;
+use crate::texture::{LayeredTexture, Texture};
 
 /// How many textures a standard surface samples: base colour,
 /// metallic-roughness, normal, occlusion, emissive.
 pub const SURFACE_TEXTURES: u32 = 5;
-
-/// How many textures the frame's group 0 holds for the fragment stage: the
-/// shadow map, the sky's cube and the BRDF table.
-pub(super) const FRAME_TEXTURES: u32 = 3;
 
 /// Where a custom surface's uniform block is bound in group 1, after the
 /// standard block, its sampler and its five textures.
 pub const CUSTOM_BLOCK_BINDING: u32 = 2 + SURFACE_TEXTURES;
 
 /// Where a custom surface's first texture is bound in group 1; the rest
-/// follow, [`MAX_CUSTOM_TEXTURES`](super::MAX_CUSTOM_TEXTURES) at most.
+/// follow, [`CUSTOM_TEXTURES`](super::CUSTOM_TEXTURES) at most.
 pub const CUSTOM_TEXTURE_BINDING: u32 = CUSTOM_BLOCK_BINDING + 1;
 
 /// The most texels along its slope a surface's texture is averaged over
@@ -51,8 +47,8 @@ pub struct SurfaceLayouts {
     /// Group 1: a material's numbers, the sampler and its five textures,
     /// then a custom surface's uniform block and its four textures — bound
     /// by every material, a standard one's empty (a zeroed block, white),
-    /// but one naming more than four textures, whose group 1 is this with
-    /// eight.
+    /// but one with layers in some of its textures, whose group 1 is this
+    /// with an array in those.
     /// Every binding of it is visible to the vertex stage as well, for a
     /// `vertex_offset()`.
     pub material: wgpu::BindGroupLayout,
@@ -62,6 +58,8 @@ pub struct SurfaceLayouts {
     /// 1 × 1 white: every factor's texture where none is named. White
     /// reads 1 through either view, so one stands for colour and data.
     pub white: wgpu::TextureView,
+    /// [`white`](Self::white) as a layer, for an empty slot of layers.
+    pub white_layers: wgpu::TextureView,
     /// Compares a receiver's depth with the shadow map's, filtered
     /// bilinearly: four texels' answers blended, the start of PCF.
     pub shadow_sampler: wgpu::Sampler,
@@ -91,9 +89,13 @@ impl SurfaceLayouts {
             skin: layout("surface-skin-layout", entries::skin()),
             frame: layout("surface-frame-layout", entries::frame()),
             shadow_frame: layout("surface-shadow-frame-layout", entries::shadow_frame()),
-            material: layout("surface-material-layout", entries::material(OwnSlots::Four)),
+            material: layout(
+                "surface-material-layout",
+                entries::material(OwnSlots::PICTURES),
+            ),
             sampler: surface_sampler(device, DEFAULT_ANISOTROPY, wgpu::AddressMode::Repeat),
             white: Texture::white(device, queue).view().clone(),
+            white_layers: LayeredTexture::white(device, queue).view().clone(),
             shadow_sampler: ShadowMap3D::sampler(device),
             no_shadow: ShadowMap3D::new(device, 1, 1).array().clone(),
             sky: SkyLayouts::new(device, queue),

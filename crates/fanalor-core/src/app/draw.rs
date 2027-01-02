@@ -298,7 +298,8 @@ impl App {
         }
         // The material previews the layout asked for, before egui samples
         // them in the present below.
-        self.world3d.draw_previews(renderer, egui, textures);
+        self.world3d
+            .draw_previews(renderer, egui, textures, &mut self.scenes.loading);
 
         // After the UI, because the UI is what produced the segments, and
         // before `present_with`, because that is when egui samples the target.

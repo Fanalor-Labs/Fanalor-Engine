@@ -10,9 +10,11 @@ use super::*;
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_render::material::{Layout, Uniform};
 use fanalor_render::render3d::{
-    compose_surface, CustomImage, CustomShading, Lighting3D, Look3D, Mesh3D, SurfaceLighting,
-    SurfaceMaterial3D, SurfaceShader, SurfaceTextures, TextureSpace, CUSTOM_TEXTURES,
+    compose_surface, CustomImage, CustomShading, CustomSlot, Lighting3D, Look3D, Mesh3D,
+    SurfaceLighting, SurfaceMaterial3D, SurfaceShader, SurfaceTextures, TextureSpace,
+    CUSTOM_TEXTURES,
 };
+use fanalor_render::texture::{mip_levels, DecodedImage, LayeredTexture, TextureUse};
 use fanalor_render::Texture;
 
 pub const WORLD_TINT: &str = include_str!("../../../../assets/materials/world_tint.wgsl");
@@ -25,6 +27,17 @@ pub fn shading(
     source: &str,
     uniforms: &[(&str, Uniform)],
     textures: &[&str],
+    lighting: SurfaceLighting,
+) -> CustomShading {
+    let pictures: Vec<CustomSlot<'_>> = textures.iter().map(|n| CustomSlot::picture(n)).collect();
+    shading_of(source, uniforms, &pictures, lighting)
+}
+
+/// [`shading`], each texture a picture or layers.
+pub fn shading_of(
+    source: &str,
+    uniforms: &[(&str, Uniform)],
+    textures: &[CustomSlot<'_>],
     lighting: SurfaceLighting,
 ) -> CustomShading {
     let uniforms: BTreeMap<String, Uniform> = uniforms
@@ -43,10 +56,46 @@ pub fn shading(
 pub fn with_custom<'a>(images: &[(&'a Texture, TextureSpace)]) -> SurfaceTextures<'a> {
     let mut custom = [None; CUSTOM_TEXTURES];
     for (slot, (texture, space)) in custom.iter_mut().zip(images) {
-        *slot = Some(CustomImage {
+        *slot = Some(CustomImage::Picture {
             texture,
             space: *space,
         });
+    }
+    SurfaceTextures {
+        custom,
+        ..SurfaceTextures::NONE
+    }
+}
+
+/// `pixels` in the layers of one texture of `size`, read as `read_as`.
+pub fn layered(
+    gpu: &Gpu,
+    read_as: TextureUse,
+    (width, height): (u32, u32),
+    pixels: &[Vec<u8>],
+) -> LayeredTexture {
+    let count = pixels.len() as u32;
+    let mut layered =
+        LayeredTexture::new(&gpu.device, "layers", read_as, (width, height), count).expect("made");
+    for (layer, rgba) in pixels.iter().enumerate() {
+        let image = DecodedImage {
+            rgba: rgba.clone(),
+            width,
+            height,
+        };
+        let levels = mip_levels(&image, read_as);
+        layered
+            .write(&gpu.queue, layer as u32, &image, &levels)
+            .expect("written");
+    }
+    layered
+}
+
+/// A custom surface's textures, each of them layers.
+pub fn with_layers<'a>(layers: &[&'a LayeredTexture]) -> SurfaceTextures<'a> {
+    let mut custom = [None; CUSTOM_TEXTURES];
+    for (slot, layers) in custom.iter_mut().zip(layers) {
+        *slot = Some(CustomImage::Layers(layers));
     }
     SurfaceTextures {
         custom,

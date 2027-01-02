@@ -1,13 +1,15 @@
 //! A bank's pipeline layouts: one per vertex layout, the skinned one with
 //! the joint palette as group 2, and the same two again for the materials
-//! with more than four textures of their own.
+//! with layers in the same slots.
+
+use std::collections::HashMap;
 
 use super::super::key::SurfaceVertex;
 use super::super::layouts::SurfaceLayouts;
 use super::super::slots::OwnSlots;
 
-/// The pipeline layouts of one bank, by vertex layout and by how many
-/// slots group 1 has.
+/// The pipeline layouts of one bank, by vertex layout and by which slots of
+/// group 1 hold layers.
 #[derive(Debug)]
 pub(super) struct PipelineLayouts {
     label: &'static str,
@@ -15,10 +17,11 @@ pub(super) struct PipelineLayouts {
     frame: wgpu::BindGroupLayout,
     surfaces: SurfaceLayouts,
     /// In [`at`] order.
-    four: [wgpu::PipelineLayout; 2],
-    /// Made with the first material that needs them: a game with none
-    /// makes no more layouts than it did.
-    eight: Option<[wgpu::PipelineLayout; 2]>,
+    pictures: [wgpu::PipelineLayout; 2],
+    /// Those with layers, each pair made with the first material that needs
+    /// it: as many as the ways of it a game draws, and none for one that
+    /// draws none.
+    layered: HashMap<OwnSlots, [wgpu::PipelineLayout; 2]>,
 }
 
 /// Where `vertex`'s layout is in a pair.
@@ -41,24 +44,25 @@ impl PipelineLayouts {
             label,
             frame: frame.clone(),
             surfaces: layouts.clone(),
-            four: pair(device, label, frame, layouts, OwnSlots::Four),
-            eight: None,
+            pictures: pair(device, label, frame, layouts, OwnSlots::PICTURES),
+            layered: HashMap::new(),
         }
     }
 
     /// The layout of a pipeline drawing `vertex` with `slots`, made if it
-    /// is the first with eight.
+    /// is the first with layers in those.
     pub fn get(
         &mut self,
         device: &wgpu::Device,
         vertex: SurfaceVertex,
         slots: OwnSlots,
     ) -> &wgpu::PipelineLayout {
-        let pair = match slots {
-            OwnSlots::Four => &self.four,
-            OwnSlots::Eight => self.eight.get_or_insert_with(|| {
-                pair(device, self.label, &self.frame, &self.surfaces, slots)
-            }),
+        let pair = if slots == OwnSlots::PICTURES {
+            &self.pictures
+        } else {
+            self.layered
+                .entry(slots)
+                .or_insert_with(|| pair(device, self.label, &self.frame, &self.surfaces, slots))
         };
         &pair[at(vertex)]
     }
@@ -74,14 +78,13 @@ fn pair(
     slots: OwnSlots,
 ) -> [wgpu::PipelineLayout; 2] {
     let material = slots.layout(device, layouts);
-    let textures = slots.count();
     let plain = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some(&format!("{label}-{textures}-layout")),
+        label: Some(&format!("{label}-layout")),
         bind_group_layouts: &[Some(frame), Some(&material)],
         immediate_size: 0,
     });
     let skinned = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
-        label: Some(&format!("{label}-{textures}-skinned-layout")),
+        label: Some(&format!("{label}-skinned-layout")),
         bind_group_layouts: &[Some(frame), Some(&material), Some(&layouts.skin)],
         immediate_size: 0,
     });

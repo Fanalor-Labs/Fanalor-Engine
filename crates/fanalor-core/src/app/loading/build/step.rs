@@ -28,11 +28,13 @@ impl App {
                 }
                 Some(Ok(parsed)) => {
                     build.set_aside = parsed.set_aside;
-                    let textures = self.request_decodes(parsed.textures, decodes, jobs);
+                    let textures = self.request_decodes(parsed.images.pictures, decodes, jobs);
+                    let layers = self.request_layers(parsed.images.layers);
                     build.phase = Phase::Decoding {
                         staged: parsed.staged,
                         textures,
                         done: 0,
+                        layers,
                     };
                     Step::Worked
                 }
@@ -41,26 +43,38 @@ impl App {
                 staged,
                 textures,
                 mut done,
+                mut layers,
             } => {
                 while done < textures.len() && !decodes.is_pending(&textures[done]) {
                     done += 1;
                 }
-                let Some(path) = textures.get(done) else {
+                let step = if let Some(path) = textures.get(done) {
+                    match decodes.poll(path) {
+                        Some(decoded) => {
+                            self.admit_decoded(decoded);
+                            done += 1;
+                            Step::Worked
+                        }
+                        None => Step::Waiting,
+                    }
+                } else if let Some(of) = layers.last() {
+                    match self.continue_layers(of, jobs) {
+                        Some(true) => Step::Worked,
+                        Some(false) => Step::Waiting,
+                        None => {
+                            layers.pop();
+                            Step::Worked
+                        }
+                    }
+                } else {
                     build.phase = Phase::Spawning(staged);
                     return Step::Worked;
-                };
-                let step = match decodes.poll(path) {
-                    Some(decoded) => {
-                        self.admit_decoded(decoded);
-                        done += 1;
-                        Step::Worked
-                    }
-                    None => Step::Waiting,
                 };
                 build.phase = Phase::Decoding {
                     staged,
                     textures,
                     done,
+                    layers,
                 };
                 step
             }

@@ -5,7 +5,8 @@ use fanalor_render::render3d::{AlphaMode, StandardSurface, UvTransform};
 use fanalor_render::texture::TextureUse;
 use serde::{Deserialize, Serialize};
 
-use super::custom::{CustomSurfaceSource, CustomTexturePath};
+use super::custom::CustomSurfaceSource;
+use super::custom_textures::CustomTexturePath;
 use crate::path::AssetPath;
 
 /// The `standard: (...)` block of a `domain: Surface` material — glTF
@@ -235,7 +236,8 @@ pub struct SurfaceTexturePaths {
 }
 
 impl SurfaceTexturePaths {
-    /// Every path named, in slot order, the custom ones last.
+    /// Every path named, in slot order, the custom ones last, each layer of
+    /// one among them.
     pub fn iter(&self) -> impl Iterator<Item = &AssetPath> {
         [
             &self.base_color,
@@ -246,13 +248,15 @@ impl SurfaceTexturePaths {
         ]
         .into_iter()
         .flatten()
-        .chain(self.custom.iter().filter_map(|t| t.path.as_ref()))
+        .chain(self.custom.iter().flat_map(|own| own.images.iter()))
     }
 
-    /// Every path named, in [`iter`](Self::iter)'s order, and what its slot
-    /// of `surface` reads it as: what the smaller levels of each are made
-    /// for ([`Textures::load_for`](crate::Textures::load_for)). An image in
-    /// two slots is here twice.
+    /// Every picture that is a texture of its own, in [`iter`](Self::iter)'s
+    /// order, and what its slot of `surface` reads it as: what the smaller
+    /// levels of each are made for
+    /// ([`Textures::load_for`](crate::Textures::load_for)). An image in two
+    /// slots is here twice, one in a layer in
+    /// [`layer_uses`](Self::layer_uses).
     pub fn uses(
         &self,
         surface: &StandardSurface,
@@ -266,12 +270,24 @@ impl SurfaceTexturePaths {
             (&self.emissive, TextureUse::Color),
         ]
         .into_iter()
-        .chain(
-            self.custom
-                .iter()
-                .map(move |slot| (&slot.path, surface.custom_use(slot.space))),
-        )
         .filter_map(|(path, read_as)| Some((path.as_ref()?, read_as)))
+        .chain(self.custom.iter().filter_map(move |own| {
+            let read_as = surface.custom_use(own.space);
+            own.images.picture().map(|path| (path, read_as))
+        }))
+    }
+
+    /// The images of every texture with layers that names one, and what
+    /// `surface` reads them as: what
+    /// [`Textures::load_layers`](crate::Textures::load_layers) makes.
+    pub fn layer_uses(
+        &self,
+        surface: &StandardSurface,
+    ) -> impl Iterator<Item = (&[Option<AssetPath>], TextureUse)> {
+        let surface = *surface;
+        self.custom
+            .iter()
+            .filter_map(move |own| own.layer_use(&surface))
     }
 }
 
@@ -291,10 +307,16 @@ pub struct SurfaceSource {
 }
 
 impl SurfaceSource {
-    /// Every image named and what its slot reads it as:
+    /// Every picture named and what its slot reads it as:
     /// [`SurfaceTexturePaths::uses`] of its own numbers.
     pub fn image_uses(&self) -> impl Iterator<Item = (&AssetPath, TextureUse)> {
         self.textures.uses(&self.standard)
+    }
+
+    /// Every texture with layers, its images and what it reads them as:
+    /// [`SurfaceTexturePaths::layer_uses`] of its own numbers.
+    pub fn layer_uses(&self) -> impl Iterator<Item = (&[Option<AssetPath>], TextureUse)> {
+        self.textures.layer_uses(&self.standard)
     }
 }
 

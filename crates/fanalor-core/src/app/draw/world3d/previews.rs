@@ -13,7 +13,8 @@
 
 use std::collections::HashMap;
 
-use fanalor_assets::{BuiltinMesh, Meshes, SurfaceSource, Textures};
+use fanalor_assets::{BuiltinMesh, Meshes, SurfaceSource, TextureLayers, Textures};
+use fanalor_jobs::JobPool;
 use fanalor_render::glam::{Affine3A, Quat, Vec3};
 use fanalor_render::render3d::{
     DirectionalLight, Instance3D, Lighting3D, Look3D, MeshDraw3D, Scene3D, View3D, Winding,
@@ -21,6 +22,7 @@ use fanalor_render::render3d::{
 use fanalor_render::{wgpu, Filter, Layer, RenderTarget, Renderer};
 
 use super::surfaces::{gpu_material, images};
+use crate::app::loading::Loading;
 use crate::ui::TextureId;
 
 /// The largest preview drawn, in pixels a side.
@@ -99,8 +101,8 @@ impl SurfacePreviews {
     }
 
     /// Draws every preview asked for since the last call whose input
-    /// changed, loading the images it names, and gives each new one the id
-    /// `register` makes for its target (egui's, in the editor). A preview
+    /// changed, loading the images it names — those in layers across `jobs` —
+    /// and gives each new one the id `register` makes for its target (egui's, in the editor). A preview
     /// not asked for in [`KEEP_DRAWS`] calls is let go, its id handed to
     /// `free`. Answers how many it drew.
     pub fn draw(
@@ -110,6 +112,7 @@ impl SurfacePreviews {
         meshes: &mut Meshes,
         register: &mut dyn FnMut(&RenderTarget) -> TextureId,
         free: &mut dyn FnMut(TextureId),
+        jobs: &JobPool,
     ) -> usize {
         let now = self.draws;
         self.draws += 1;
@@ -132,6 +135,8 @@ impl SurfacePreviews {
             for (path, read_as) in request.source.image_uses() {
                 textures.load_for(&device, &queue, path, &[read_as]);
             }
+            let layers = request.source.layer_uses().map(TextureLayers::of);
+            textures.load_layers(&device, &queue, layers, jobs);
             let shown = self
                 .shown
                 .entry((request.key.clone(), request.size))
@@ -152,16 +157,9 @@ impl SurfacePreviews {
                         asked: now,
                     }
                 });
-            let images = images(textures, &request.source.textures);
+            let images = images(textures, &request.source);
             let white = renderer.surface_layouts().white.clone();
-            let standard = &request.source.standard;
-            let mut views = images.first.views_for(standard, &white).to_vec();
-            views.extend(images.more.iter().map(|image| {
-                image
-                    .as_ref()
-                    .map_or(&white, |image| image.view_for(standard))
-                    .clone()
-            }));
+            let views = images.views_for(&request.source.standard, &white).to_vec();
             let wanted = Drawn {
                 source: request.source.clone(),
                 views,
@@ -220,6 +218,7 @@ impl super::World3D {
         renderer: &mut Renderer,
         egui: &mut crate::ui::EguiLayer,
         textures: &mut Textures,
+        loading: &mut Loading,
     ) {
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         let device = renderer.context().device().clone();
@@ -227,10 +226,14 @@ impl super::World3D {
         let mut register = |target: &RenderTarget| {
             egui.register_view(&device, target.raw_view(), fanalor_render::Filter::Linear)
         };
-        self.previews
-            .draw(renderer, textures, meshes, &mut register, &mut |id| {
-                freed.push(id)
-            });
+        self.previews.draw(
+            renderer,
+            textures,
+            meshes,
+            &mut register,
+            &mut |id| freed.push(id),
+            loading.jobs(),
+        );
         for id in freed {
             egui.free_view(id);
         }
