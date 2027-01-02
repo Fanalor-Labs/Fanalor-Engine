@@ -1,7 +1,7 @@
 //! The ring on the ground where this player's tag would land: round the
 //! feet of whoever it would stun, or where the ray it is meets the ground
-//! or a wall, and nowhere when that is out of its reach. It shrinks with a
-//! tag and grows back as the next one readies.
+//! or a wall, and nowhere when that is out of its reach or the player is
+//! stunned. It shrinks with a tag and grows back as the next one readies.
 //!
 //! A `Decal3D` the scene holds, [`RING`]; this moves it, on this screen
 //! alone. The ray is the tag's (`tag.rs`), cast in the world as this screen
@@ -46,14 +46,18 @@ pub struct Aim {
 }
 
 /// Where a tag from `shooter` along `direction` would land, if it meets
-/// anything in reach: from its eyes where it is drawn, so the ring moves
-/// as smoothly as the player does.
+/// anything in reach: from its eyes where it is drawn, so the ring moves as
+/// smoothly as the player does. Nowhere from one stunned, whose tags are
+/// not taken ([`Player::can_tag`]); one still reloading has its ring, small.
 pub fn lands(
     world: &World,
     physics: &PhysicsWorld3D,
     shooter: Entity,
     direction: Vec3,
 ) -> Option<Aim> {
+    if world.get::<Player>(shooter)?.stunned > 0.0 {
+        return None;
+    }
     let from = Vec3::from(drawn_matrix_3d(world, shooter).translation) + Vec3::Y * EYE_HEIGHT;
     let filter = QueryFilter::new()
         .excluding(shooter)

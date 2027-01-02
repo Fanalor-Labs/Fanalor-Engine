@@ -12,6 +12,7 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_scene::hierarchy::{descendants, drawn_matrix_3d, parent_of};
 use fanalor_scene::keyframes::ClipEventFired;
+use fanalor_scene::{BodyType, RigidBody3D};
 
 use crate::feet::{self, Column};
 use crate::{animate, Player};
@@ -36,8 +37,8 @@ pub struct Step {
 }
 
 /// The steps in `events`, the frame's `tick.clip_events`: none for a player
-/// off the floor, for a foot over nothing, nor on a crate, which would be
-/// pushed out from under what was left on it.
+/// off the floor, for a foot over nothing, nor on what moves — a crate, which
+/// would be pushed out from under what was left on it.
 pub fn taken(world: &World, physics: &PhysicsWorld3D, events: &[ClipEventFired]) -> Vec<Step> {
     events
         .iter()
@@ -58,6 +59,9 @@ pub fn taken(world: &World, physics: &PhysicsWorld3D, events: &[ClipEventFired])
                 foot.y + REACH,
                 REACH * 2.0,
             )?;
+            if moves(world, ground.body) {
+                return None;
+            }
             let model = drawn_matrix_3d(world, animate::model_of(world, player)?);
             Some(Step {
                 player,
@@ -66,6 +70,14 @@ pub fn taken(world: &World, physics: &PhysicsWorld3D, events: &[ClipEventFired])
             })
         })
         .collect()
+}
+
+/// Whether `body` is ever anywhere else. Dynamic is not all of it: a
+/// client's crates are kinematic, moved by the server (`remote.rs`).
+fn moves(world: &World, body: Entity) -> bool {
+    world
+        .get::<RigidBody3D>(body)
+        .is_some_and(|body| body.body_type != BodyType::Static)
 }
 
 /// The player `entity` is, or is part of.

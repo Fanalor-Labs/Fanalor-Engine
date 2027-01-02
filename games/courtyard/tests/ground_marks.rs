@@ -9,7 +9,9 @@ use fanalor_core::{read_render_settings, Headless};
 use fanalor_ecs::Entity;
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::hierarchy::children_of;
-use fanalor_scene::{Decal3D, DecalMark3D, Name, ParticleEmitter3D, Transform3D};
+use fanalor_scene::{
+    BodyType, Decal3D, DecalMark3D, Name, ParticleEmitter3D, RigidBody3D, Transform3D,
+};
 
 #[path = "support/netplay.rs"]
 mod netplay;
@@ -136,6 +138,52 @@ fn there_are_never_more_prints_than_the_project_lets() {
     assert_eq!(most, limit, "a runner leaves as many");
 }
 
+/// On a screen joined to a server the crates are kinematic, not dynamic: a
+/// print left on one would stay in the air once it is pushed.
+#[test]
+fn in_a_match_a_step_on_a_crate_leaves_no_print_on_any_screen() {
+    let mut game = netplay::Match::new();
+    game.start();
+    let walker = game.peer(0);
+    // Two crates side by side, out on the open paving, the walker on them.
+    let side = 0.5;
+    for (name, x) in [("Crate 1", 0.0), ("Crate 2", 1.0)] {
+        let at = Transform3D::from_translation(Vec3::new(-4.0 + x, side, 9.0));
+        let world = game.server.world_mut();
+        world.insert(named(world, name), at);
+    }
+    game.put(walker, Vec3::new(-4.3, side * 2.0 + 0.92, 9.0));
+    game.step(60);
+    let screen = &game.clients[0];
+    let body = screen
+        .world()
+        .get::<RigidBody3D>(named(screen.world(), "Crate 1"));
+    assert_eq!(body.expect("a body").body_type, BodyType::Kinematic);
+    let near = |end: &Headless| {
+        let on = |at: &Vec3| (at.x + 3.5).abs() < 1.1 && (at.z - 9.0).abs() < 0.6;
+        let all = prints(end).into_iter().map(|(at, _)| at);
+        all.filter(on).collect::<Vec<Vec3>>()
+    };
+    let before = game.clients.each_ref().map(near);
+    let mut steps = 0;
+    game.clients[0].press("move_right");
+    for _ in 0..60 {
+        game.step(1);
+        let client = &game.clients[0];
+        let player = fanalor_core::Net::owned_by(client.world(), walker).expect("its own");
+        let at = netplay::at(client, player);
+        let fired = client.clip_events().iter();
+        let walked = fired.filter(|event| event.name == courtyard::steps::FOOTFALL);
+        if at.y > side * 2.0 + 0.5 && at.x > -4.4 && at.x < -2.6 {
+            steps += walked.count();
+        }
+    }
+    assert!(steps > 0, "it did step on them");
+    for (end, before) in game.clients.iter().zip(before) {
+        assert_eq!(near(end), before, "on a crate");
+    }
+}
+
 #[test]
 fn a_run_raises_dust_a_walk_does_not_and_none_in_the_air() {
     let mut session = yard();
@@ -222,6 +270,17 @@ fn the_ring_lies_on_the_ground_a_tag_would_meet_and_not_past_its_reach() {
     let whole = decal(&session).size.x;
     assert!(small < half && half < whole, "{small}, {half}, {whole}");
     assert!((whole - shown.size.x).abs() < 1e-3);
+
+    // Stunned, it has no tag to aim; back on its feet, it has.
+    let stun = |session: &mut Headless, seconds| {
+        let world = session.world_mut();
+        world.get_mut::<Player>(player).expect("the player").stunned = seconds;
+        session.step(2, FRAME);
+    };
+    stun(&mut session, 1.0);
+    assert_eq!(decal(&session).opacity, 0.0, "stunned");
+    stun(&mut session, 0.0);
+    assert!(decal(&session).opacity > 0.5);
 
     // Looking up, the tag meets nothing: no ring.
     session.press("look_up");

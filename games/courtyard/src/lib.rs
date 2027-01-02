@@ -213,6 +213,7 @@ impl Game for Courtyard {
     }
 
     fn start(&mut self, tick: &mut Tick<'_>) {
+        menu::Menu::start(tick.world);
         // The quality, the volumes and the window this player chose before.
         if self.pilot == Pilot::Keys {
             Settings::apply_saved(tick);
@@ -243,7 +244,10 @@ impl Game for Courtyard {
         } else {
             remote::hold_remote_bodies(tick.world);
         }
-        if !self.menu.update(tick, lobby) {
+        // A dedicated server shows no menu; a host in its lobby has no player
+        // yet, and does.
+        let unseen = dedicated(tick) && !lobby;
+        if !unseen && !self.menu.update(tick, lobby) {
             look::grab_cursor(tick);
             look::turn_by_mouse(tick);
         }

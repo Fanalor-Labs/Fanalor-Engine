@@ -81,6 +81,7 @@ impl Game for Platformer {
     }
 
     fn start(&mut self, tick: &mut Tick<'_>) {
+        menu::Menu::start(tick.world);
         // The display, the volumes and the HUD size the options screen
         // kept; the controls the loop has laid over the map already.
         fanalor_core::options::Settings::apply_saved(tick);

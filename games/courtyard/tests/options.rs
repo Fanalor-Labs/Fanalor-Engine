@@ -1,21 +1,26 @@
 //! The options over the game (`src/menu.rs`): opened by the HUD's button
 //! with the mouse and with a finger, by Escape and by a pad's Start, the
-//! quality chosen with each of them, the player standing meanwhile, and
-//! what was chosen there again the next run.
+//! quality chosen with each of them, the player and its camera standing
+//! meanwhile, what was chosen there again the next run, and nothing of them
+//! left by a reload of the game's code.
 
+use std::cell::Cell;
 use std::path::Path;
+use std::rc::Rc;
 
 use courtyard::menu::BUTTON;
 use courtyard::{Courtyard, Pilot, Session};
-use fanalor_core::input::{PadButton, TouchPhase};
+use fanalor_core::input::{PadAxis, PadButton, TouchPhase};
 use fanalor_core::{CursorGrab, GraphicsQuality, Headless, KeyCode, MouseButton};
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::ui::Rect;
-use fanalor_scene::{Name, Transform3D, UiDropdown, UiHidden, UiLayout};
+use fanalor_scene::{CameraFollow3D, Name, Transform3D, UiDropdown, UiHidden, UiLayout};
 
 #[path = "support/netplay.rs"]
 mod netplay;
+#[path = "support/reload.rs"]
+mod reload;
 #[path = "support/session.rs"]
 mod session;
 
@@ -223,6 +228,83 @@ fn the_player_stands_while_they_are_open_and_walks_again_after() {
     session.input_mut().on_key(KeyCode::KeyW, true, false);
     session.step(60, FRAME);
     assert!(at(&session).distance(stood) > 1.0, "walks");
+}
+
+/// How far the camera turned while the right stick was held over, and then
+/// while a finger was dragged across the right half.
+fn turned(session: &mut Headless) -> [f32; 2] {
+    let yaw = |session: &Headless| {
+        let world = session.world();
+        let camera = named(world, "Camera");
+        world.get::<CameraFollow3D>(camera).expect("a rig").yaw()
+    };
+    let from = yaw(session);
+    let stick = |session: &mut Headless, over| {
+        let input = session.input_mut();
+        input.on_pad_axis(0, PadAxis::RightStickX, over);
+    };
+    stick(session, 1.0);
+    session.step(20, FRAME);
+    stick(session, 0.0);
+    session.step(1, FRAME);
+    let between = yaw(session);
+    // In the right half, above the tag button, and between the options and
+    // the button that opens them.
+    let mut finger = WINDOW * Vec2::new(0.82, 0.35);
+    session.input_mut().on_touch(7, TouchPhase::Started, finger);
+    session.step(1, FRAME);
+    for _ in 0..10 {
+        finger.x -= 12.0;
+        session.input_mut().on_touch(7, TouchPhase::Moved, finger);
+        session.step(1, FRAME);
+    }
+    session.input_mut().on_touch(7, TouchPhase::Ended, finger);
+    session.step(1, FRAME);
+    [between - from, yaw(session) - between].map(f32::abs)
+}
+
+#[test]
+fn neither_the_right_stick_nor_a_finger_turns_the_camera_under_them() {
+    let saves = fanalor_testkit::scratch_root();
+    let mut session = yard(&saves, WINDOW);
+    let [stick, finger] = turned(&mut session);
+    assert!(stick > 0.2 && finger > 0.05, "{stick}, {finger}");
+    key(&mut session, KeyCode::Escape);
+    assert!(is_open(&session));
+    assert_eq!(turned(&mut session), [0.0, 0.0]);
+    assert!(is_open(&session));
+    key(&mut session, KeyCode::Escape);
+    assert!(!is_open(&session));
+    let [stick, finger] = turned(&mut session);
+    assert!(stick > 0.2 && finger > 0.05, "{stick}, {finger}");
+}
+
+/// The editor puts new code in within a play: the world stays, with the
+/// screen the old game opened, and the new game knows nothing of it.
+#[test]
+fn a_reload_with_them_open_leaves_no_screen_behind_and_a_camera_that_turns() {
+    let saves = fanalor_testkit::scratch_root();
+    let asked = Rc::new(Cell::new(false));
+    let app = session::app()
+        .with_save_dir(&*saves)
+        .with_game(reload::Reloads {
+            game: Courtyard::default(),
+            asked: asked.clone(),
+        });
+    let mut session = session::open(app, WINDOW.x as u32, WINDOW.y as u32);
+    session.step(5, FRAME);
+    key(&mut session, KeyCode::Escape);
+    assert!(is_open(&session));
+    asked.set(true);
+    session.step(2, FRAME);
+    assert!(!is_open(&session), "gone with the game that opened it");
+    let [stick, finger] = turned(&mut session);
+    assert!(stick > 0.2 && finger > 0.05, "{stick}, {finger}");
+    key(&mut session, KeyCode::Escape);
+    assert!(is_open(&session), "the new game's own");
+    let back = rect(&session, WINDOW, BACK).center();
+    click(&mut session, back);
+    assert!(!is_open(&session), "whose Back does something");
 }
 
 #[test]
