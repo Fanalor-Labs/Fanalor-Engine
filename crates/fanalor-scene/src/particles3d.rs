@@ -152,6 +152,19 @@ pub struct ParticleEmitter3D {
     /// shadow either way.
     #[serde(skip_serializing_if = "is_no")]
     pub lit: bool,
+    /// Metres of the world before an opaque surface over which a particle
+    /// fades, so that smoke meets a floor or a wall without the straight edge
+    /// where its flat quad goes into it. `0`, the default, fades nothing; the
+    /// length of a particle is a good start.
+    ///
+    /// **Without effect where the project's ambient occlusion is off**
+    /// (`default.render.ron`'s `ambient_occlusion`), as it is on phones and
+    /// the web unless asked for: what is behind is told by the depth drawn
+    /// for it. Cut-out surfaces count as opaque; sprites, water and glass do
+    /// not. Particles lying flat on the ground are all of them that near it:
+    /// leave those at 0.
+    #[serde(skip_serializing_if = "is_zero")]
+    pub soft: f32,
     /// Particles keep the world position they were born at — smoke left
     /// behind a moving torch — rather than travelling with the emitter. On
     /// by default.
@@ -205,6 +218,7 @@ impl Default for ParticleEmitter3D {
             facing: ParticleFacing3D::Camera,
             blend: ParticleBlend3D::Alpha,
             lit: false,
+            soft: 0.0,
             world_space: true,
             one_shot: false,
             state: Particles3D::default(),
