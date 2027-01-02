@@ -4,6 +4,8 @@
 //! does not visibly repeat, and deterministic from a seed so a test can pin
 //! what an emitter does. Not for anything that needs to be unpredictable.
 
+use fanalor_ecs::Entity;
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 /// A xorshift generator seeded by a `u64`.
 pub struct Rng(u64);
@@ -15,10 +17,14 @@ impl Rng {
         Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
 
-    /// The generator of the emitter on the entity at `index`: each its own
-    /// sequence, the same every run.
-    pub(crate) fn for_emitter(index: u32) -> Self {
-        Self::new(u64::from(index) << 32 | 0x5eed)
+    /// The generator of the emitter on `entity`: each its own sequence, the
+    /// same every run. One on an entity that took a despawned one's place
+    /// has another than the last there: shot after shot, no two alike.
+    pub(crate) fn for_emitter(entity: Entity) -> Self {
+        let place = u64::from(entity.index()) << 32 | 0x5eed;
+        // Nothing for a place's first.
+        let again = u64::from(entity.generation()).wrapping_mul(0xD1B5_4A32_D192_ED03);
+        Self::new(place ^ again)
     }
 
     /// The next 64 random bits.
@@ -61,6 +67,24 @@ mod tests {
         let (mut a, mut b) = (Rng::new(3), Rng::new(3));
         assert_eq!(a.next_u64(), b.next_u64());
         assert_ne!(Rng::new(3).next_u64(), Rng::new(4).next_u64());
+    }
+
+    #[test]
+    fn an_entity_in_another_s_place_has_a_sequence_of_its_own() {
+        let mut world = fanalor_ecs::World::new();
+        let mut firsts = Vec::new();
+        for _ in 0..200 {
+            let entity = world.spawn();
+            assert_eq!(entity.index(), 0);
+            let mut rng = Rng::for_emitter(entity);
+            firsts.push(rng.next_u64());
+            world.despawn(entity);
+        }
+        // What the first there has always had.
+        assert_eq!(firsts[0], Rng::new(0x5eed).next_u64());
+        firsts.sort_unstable();
+        firsts.dedup();
+        assert_eq!(firsts.len(), 200);
     }
 
     #[test]

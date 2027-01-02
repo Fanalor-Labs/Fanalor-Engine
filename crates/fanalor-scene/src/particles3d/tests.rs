@@ -144,29 +144,142 @@ fn no_direction_is_outward_from_where_each_is_born() {
     assert!((sum / 400.0).length() < 0.15, "{sum}");
 }
 
+/// Where one is a second after it was let go at 5 m/s along X, falling, in
+/// frames of `1 / fps`.
+fn after_a_second(drag: f32, fps: u32) -> Particle3D {
+    let mut world = World::new();
+    let e = at_origin(
+        &mut world,
+        ParticleEmitter3D {
+            acceleration: Vec3::new(0.0, -8.0, 0.0),
+            drag,
+            direction: Vec3::X,
+            speed: (5.0, 5.0),
+            ..volley(1)
+        },
+    );
+    // Born at the end of the first.
+    for _ in 0..=fps {
+        advance(&mut world, 1.0 / fps as f32);
+    }
+    get(&world, e).particles()[0]
+}
+
 #[test]
-fn gravity_and_drag_act_the_same_at_any_frame_rate() {
-    let fall = |frame: f32| {
-        let mut world = World::new();
-        let e = at_origin(
-            &mut world,
-            ParticleEmitter3D {
-                acceleration: Vec3::new(0.0, -8.0, 0.0),
-                drag: 2.0,
-                speed: (0.0, 0.0),
-                ..volley(1)
-            },
-        );
-        advance(&mut world, frame);
-        for _ in 0..(3.0 / frame).round() as usize {
-            advance(&mut world, frame);
+fn it_goes_and_falls_as_far_at_any_frame_rate() {
+    // So little drag is none, and gravity still pulls.
+    for drag in [0.0f32, 1e-6, 0.4, 2.0, 10.0] {
+        let k = f64::from(drag);
+        let (covered, fallen) = if k < 1e-3 {
+            (1.0, 0.5)
+        } else {
+            let covered = -(-k).exp_m1() / k;
+            (covered, (1.0 - covered) / k)
+        };
+        let want = Vec3::new(5.0 * covered as f32, -8.0 * fallen as f32, 0.0);
+        let speed = Vec3::new(5.0 * (-drag).exp(), -8.0 * covered as f32, 0.0);
+        for fps in [10, 30, 60, 144] {
+            let p = after_a_second(drag, fps);
+            let off = (p.position - want).abs().max_element();
+            assert!(off < 1e-4, "{drag} at {fps}: {} {want}", p.position);
+            let off = (p.velocity - speed).abs().max_element();
+            assert!(off < 1e-4, "{drag} at {fps}: {} {speed}", p.velocity);
         }
-        get(&world, e).particles()[0].velocity.y
+    }
+}
+
+/// One that leaves 600 a second where it is, going at 30 m/s along X for
+/// half a second in frames of `1 / fps`.
+fn trailing(fps: u32) -> (World, Entity) {
+    let mut world = World::new();
+    let emitter = ParticleEmitter3D {
+        rate: 600.0,
+        lifetime: (10.0, 10.0),
+        speed: (0.0, 0.0),
+        acceleration: Vec3::ZERO,
+        max_particles: 10_000,
+        ..ParticleEmitter3D::default()
     };
-    let (slow, fast) = (fall(0.1), fall(1.0 / 120.0));
-    assert!((slow - fast).abs() < 1.0e-3, "{slow} {fast}");
-    // Terminal: acceleration over drag.
-    assert!((fast + 4.0).abs() < 0.02, "{fast}");
+    let e = at_origin(&mut world, emitter);
+    for at in 0..=fps / 2 {
+        let x = 30.0 * at as f32 / fps as f32;
+        world.insert(e, Transform3D::from_translation(Vec3::new(x, 0.0, 0.0)));
+        advance(&mut world, 1.0 / fps as f32);
+    }
+    (world, e)
+}
+
+#[test]
+fn a_fast_emitter_leaves_an_even_trail_each_as_old_as_its_place() {
+    for fps in [10, 30, 60, 144] {
+        let (world, e) = trailing(fps);
+        let mut trail: Vec<_> = get(&world, e)
+            .particles()
+            .iter()
+            .filter(|p| p.position.x > 0.0)
+            .map(|p| (p.position.x, p.age))
+            .collect();
+        trail.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert!((298..=301).contains(&trail.len()), "{fps}: {}", trail.len());
+        for pair in trail.windows(2) {
+            let apart = pair[1].0 - pair[0].0;
+            assert!((apart - 0.05).abs() < 1e-3, "{fps}: {pair:?}");
+        }
+        for (x, age) in trail {
+            assert!((age - (15.0 - x) / 30.0).abs() < 1e-3, "{fps}: {x} {age}");
+        }
+    }
+}
+
+#[test]
+fn a_burst_stays_together_however_fast_it_goes() {
+    let mut world = World::new();
+    let e = at_origin(&mut world, volley(0));
+    advance(&mut world, FRAME);
+    let there = Vec3::new(0.5, 0.0, 0.0);
+    world.insert(e, Transform3D::from_translation(there));
+    let emitter = world.get_mut::<ParticleEmitter3D>(e).expect("an emitter");
+    emitter.burst(50);
+    advance(&mut world, FRAME);
+    let particles = get(&world, e).particles();
+    assert_eq!(particles.len(), 50);
+    assert!(particles
+        .iter()
+        .all(|p| p.position == there && p.age == 0.0));
+}
+
+#[test]
+fn a_teleported_emitter_leaves_nothing_on_the_way() {
+    // Nine metres in a frame is one by itself; three, once it is said.
+    for (far, said) in [(9.0, false), (3.0, true)] {
+        let (mut world, e) = trailing(60);
+        let before = get(&world, e).alive();
+        let to = 15.0 + far;
+        world.insert(e, Transform3D::from_translation(Vec3::new(to, 0.0, 0.0)));
+        if said {
+            crate::physics_interpolation::reset_interpolation(&mut world, e);
+        }
+        advance(&mut world, FRAME);
+        let trail = get(&world, e).particles();
+        assert!(trail.len() > before, "what it had is there still");
+        for p in &trail[before..] {
+            assert_eq!(p.position.x, to, "{far}");
+        }
+    }
+}
+
+#[test]
+fn one_shot_after_another_from_one_place_differ() {
+    let mut world = World::new();
+    let mut shots = Vec::new();
+    for _ in 0..3 {
+        let e = at_origin(&mut world, presets::Preset3D::Sparks.emitter());
+        run(&mut world, 0.5);
+        shots.push((e.index(), get(&world, e).particles().to_vec()));
+        world.despawn(e);
+    }
+    assert!(shots.iter().all(|(place, _)| *place == shots[0].0));
+    assert!(shots[0].1 != shots[1].1 && shots[1].1 != shots[2].1);
 }
 
 #[test]

@@ -12,7 +12,9 @@
 //! particles ([`draw3d`](crate::draw3d)). Unity's `ParticleSystem` and
 //! Godot's `CPUParticles3D` cover the same ground.
 
+mod emit;
 mod facing;
+mod motion;
 mod particle;
 pub mod presets;
 mod resolve;
@@ -148,6 +150,13 @@ pub struct ParticleEmitter3D {
     /// Particles keep the world position they were born at — smoke left
     /// behind a moving torch — rather than travelling with the emitter. On
     /// by default.
+    ///
+    /// Those of the [`rate`](Self::rate) are born along the way the emitter
+    /// went since the last frame, so a fast one leaves an even trail. One
+    /// that went faster than 500 m/s was moved by a teleport and starts
+    /// where it is; after a shorter one, say so with
+    /// [`reset_interpolation`](crate::physics_interpolation::reset_interpolation),
+    /// which keeps what it has in the air.
     pub world_space: bool,
     /// Despawn the entity once it is not emitting, owes no burst and has no
     /// particle left: a one-off explosion that cleans up after itself.
@@ -227,8 +236,9 @@ impl ParticleEmitter3D {
     }
 
     /// Restarts it: every particle gone, the rate's debt and the bursts
-    /// forgotten, the generator reseeded — what an editor's preview does
-    /// after an edit.
+    /// forgotten, the generator reseeded, and where it was forgotten too,
+    /// so it starts where it is — what an editor's preview does after an
+    /// edit.
     pub fn restart(&mut self) {
         self.state = Particles3D::default();
     }
@@ -241,6 +251,15 @@ impl ParticleEmitter3D {
             (Some(flipbook), Some(_)) => flipbook.uvs_by_path(atlases),
             _ => Vec::new(),
         }
+    }
+}
+
+/// `v`, or none where a number in it is none.
+fn finite_or_zero(v: Vec3) -> Vec3 {
+    if v.is_finite() {
+        v
+    } else {
+        Vec3::ZERO
     }
 }
 

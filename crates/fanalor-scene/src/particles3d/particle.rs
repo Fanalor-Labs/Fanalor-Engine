@@ -1,6 +1,6 @@
 //! One 3D particle, and what an emitter holds of them between frames.
 
-use fanalor_render::glam::Vec3;
+use fanalor_render::glam::{Affine3A, Vec3};
 
 use crate::particles::births::Births;
 use crate::particles::over_life;
@@ -32,11 +32,14 @@ impl Particle3D {
     }
 }
 
-/// An emitter's live particles, the births it owes and the generator picking
-/// every random value.
+/// An emitter's live particles, the births it owes, the generator picking
+/// every random value and where the emitter was.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Particles3D {
     pub(crate) particles: Vec<Particle3D>,
     pub(crate) births: Births,
     pub(crate) rng: Option<Rng>,
+    /// Where the emitter was at the last step's end; `None` before the
+    /// first, and after a teleport.
+    pub(crate) pose: Option<Affine3A>,
 }
