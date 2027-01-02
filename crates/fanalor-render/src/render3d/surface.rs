@@ -73,8 +73,8 @@ mod tests {
         // What the layouts bind, custom slots included: `limits_tests`.
         assert_eq!(
             textures,
-            SURFACE_TEXTURES + 4,
-            "the standard samples its five, the shadow map, the cube, the table and the decals"
+            SURFACE_TEXTURES + 5,
+            "the standard samples its five, the shadow map, the cube, the table, the decals and the occlusion"
         );
         assert!(textures <= limits.max_sampled_textures_per_shader_stage);
         let samplers = module

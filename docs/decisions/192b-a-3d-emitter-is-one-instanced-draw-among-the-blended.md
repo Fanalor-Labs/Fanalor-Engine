@@ -128,8 +128,8 @@ local one is drawn with its entity, sized by its widest axis.
 
 ## Not yet
 
-- **Soft particles**: a quad cutting a wall shows a hard line; stage 193
-  adds the depth they are faded by.
+- ~~**Soft particles**~~ (built in 193): a quad cutting a wall shows a hard
+  line unless its emitter is `soft`.
 - Simulation on the GPU, meshes as particles, trails, collision, and
   emitters a particle lets go of.
 - Lit particles take no shadow, no point or spot light, and every

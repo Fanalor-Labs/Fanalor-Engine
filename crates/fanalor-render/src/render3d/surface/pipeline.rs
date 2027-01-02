@@ -51,7 +51,14 @@ pub(super) fn build(
 ) -> wgpu::RenderPipeline {
     match key.pass {
         SurfacePass::Main => {}
-        SurfacePass::Shadow => return build_shadow(device, layout, module, key),
+        SurfacePass::Shadow => {
+            let depth = (SHADOW_FORMAT, SHADOW_DEPTH_COMPARE);
+            return build_depth(device, layout, module, depth, key);
+        }
+        SurfacePass::Depth => {
+            let depth = (DEPTH_FORMAT, DEPTH_COMPARE);
+            return build_depth(device, layout, module, depth, key);
+        }
         SurfacePass::Id => return build_id(device, layout, module, format, key),
     }
     let coverage = samples > 1;
@@ -121,16 +128,18 @@ fn primitive(key: SurfaceKey) -> wgpu::PrimitiveState {
     }
 }
 
-/// The shadow pass's pipeline for `key`: depth only into a cascade's
-/// layer, standard depth (nearest the light is 0), the vertex stage
-/// flattening casters in front of the cascade onto its near face. An
-/// opaque surface has no fragment stage; a masked one runs `surface()` for
-/// its alpha and is cut out (`fs_cutout`). A blended surface casts nothing
-/// and never asks.
-fn build_shadow(
+/// The pipeline of a pass that draws depth alone for `key`, into `format`
+/// kept where `compare` says: the shadow pass's into a cascade's layer,
+/// standard depth (nearest the light is 0), the vertex stage flattening
+/// casters in front of the cascade onto its near face; and the camera's own,
+/// reversed as the main pass's is. An opaque surface has no fragment stage; a
+/// masked one runs `surface()` for its alpha and is cut out (`fs_cutout`). A
+/// blended surface leaves no depth and never asks.
+fn build_depth(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
     module: &wgpu::ShaderModule,
+    (format, compare): (wgpu::TextureFormat, wgpu::CompareFunction),
     key: SurfaceKey,
 ) -> wgpu::RenderPipeline {
     let fragment = (key.alpha == AlphaClass::Mask).then(|| wgpu::FragmentState {
@@ -145,16 +154,16 @@ fn build_shadow(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some(key.vertex.entry(SurfacePass::Shadow)),
+            entry_point: Some(key.vertex.entry(key.pass)),
             compilation_options: Default::default(),
             buffers: &buffers(key.vertex, false),
         },
         fragment,
         primitive: primitive(key),
         depth_stencil: Some(wgpu::DepthStencilState {
-            format: SHADOW_FORMAT,
+            format,
             depth_write_enabled: Some(true),
-            depth_compare: Some(SHADOW_DEPTH_COMPARE),
+            depth_compare: Some(compare),
             stencil: wgpu::StencilState::default(),
             bias: wgpu::DepthBiasState::default(),
         }),

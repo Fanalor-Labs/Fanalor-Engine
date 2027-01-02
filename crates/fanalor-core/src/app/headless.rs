@@ -331,6 +331,7 @@ mod clip_events;
 mod gpu_timing;
 mod lamp_tiles;
 mod loaded;
+mod occlusion;
 mod pointer3d;
 mod records;
 mod reload;

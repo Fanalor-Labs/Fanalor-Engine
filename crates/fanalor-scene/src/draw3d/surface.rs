@@ -105,6 +105,9 @@ impl SpriteSurface3D {
             alpha: self.alpha(),
             double_sided: self.double_sided,
             unlit: !self.shaded,
+            // A flat card, often turned to the camera: it would darken what
+            // it stands before along its edges, and not by any shape of its.
+            ambient_occlusion: false,
             uv_transform: UvTransform {
                 offset: [ox, oy],
                 scale: [sx, sy],

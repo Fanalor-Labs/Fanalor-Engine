@@ -99,7 +99,7 @@ pub(crate) fn write(
             ParticleInstance3D::ROUND
         } else {
             0
-        },
+        } | ParticleInstance3D::soft(emitter.soft),
     };
     out.reserve(particles.len());
     out.extend(

@@ -114,7 +114,9 @@ fn light_surface(s: Surface, in: SurfaceInput) -> vec3<f32> {
     let base = s.base_color;
     let metallic = clamp(s.metallic, 0.0, 1.0);
     let roughness = clamp(s.roughness, MIN_ROUGHNESS, 1.0);
-    let occlusion = clamp(s.occlusion, 0.0, 1.0);
+    // What the material says and what stands round it, one times the other:
+    // the map holds what is finer than the depth shows.
+    let occlusion = clamp(s.occlusion, 0.0, 1.0) * occlusion3d_seen;
     let n = unit_or(s.normal, in.normal);
     let v = in.view;
 

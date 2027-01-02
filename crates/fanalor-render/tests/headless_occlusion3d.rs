@@ -1,0 +1,315 @@
+//! Ambient occlusion on a headless device: a corner darker than the open
+//! wall, by the ambient alone, no halo on what is far behind, every view
+//! with its own, and nothing at all made while it is off.
+
+mod common;
+
+use common::occlusion::*;
+use common::surface::WHITE;
+use common::*;
+use fanalor_render::glam::{Affine3A, Quat, Vec3};
+use fanalor_render::render3d::{
+    AmbientOcclusion3D, DecalInstance3D, DecalSets3D, DecalShows3D, Decals3D, DirectionalLight,
+    Lighting3D, ParticleDraws3D, PunctualLight, StandardSurface, SurfaceTextures, View3D,
+};
+
+/// The least and the most of column `x`'s rows `rows`.
+fn of_column(kept: &[f32], width: u32, x: u32, rows: std::ops::Range<u32>) -> (f32, f32) {
+    let column = rows.map(|y| kept[(y * width + x) as usize]);
+    column.fold((f32::MAX, f32::MIN), |(l, m), k| (l.min(k), m.max(k)))
+}
+
+/// The corner's seam a fifth darker at least, the wall a metre from it
+/// within a fiftieth of what it was, in every column: `view` shows the seam
+/// below its middle and the open wall over it.
+fn darkens_the_seam_alone(
+    gpu: &mut Gpu,
+    stage: &Stage,
+    (size, view): ((u32, u32), View3D),
+    what: &str,
+) {
+    let off = room(gpu, stage, (size, view), ambient(), &[], None);
+    let on = room(gpu, stage, (size, view), ambient(), &[], on());
+    let kept = kept(&on, &off);
+    let (width, height) = size;
+    for x in [0, width / 4, width / 2, width - 1] {
+        let (seam, _) = of_column(&kept, width, x, height / 2..height);
+        let open = of_column(&kept, width, x, 0..height / 3);
+        println!("{what}, column {x}: seam {seam:.3}, open {open:.3?}");
+        assert!(seam <= 0.8, "{what}, column {x}: the seam keeps {seam}");
+        assert!(
+            open.0 >= 0.98 && open.1 <= 1.02,
+            "{what}, column {x}: {open:?}"
+        );
+    }
+}
+
+#[test]
+fn a_corner_in_ambient_light_is_darker_than_the_open_wall() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    for samples in [1, 4] {
+        gpu.renderer.set_msaa(samples);
+        let stage = stage(&mut gpu);
+        let view = ((SIZE, SIZE), at_the_wall(1.0));
+        darkens_the_seam_alone(&mut gpu, &stage, view, &format!("{samples} samples"));
+    }
+}
+
+#[test]
+fn an_orthographic_camera_darkens_the_same_corner() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    // Down at 30° from 6 metres off, 2 metres to each side.
+    let eye = Affine3A::from_rotation_translation(
+        Quat::from_rotation_x(-30f32.to_radians()),
+        Vec3::new(0.0, 4.0, 5.5),
+    );
+    let view = View3D::orthographic(eye, 2.0, 1.0, 0.0, 30.0);
+    darkens_the_seam_alone(&mut gpu, &stage, ((SIZE, SIZE), view), "orthographic");
+}
+
+#[test]
+fn the_sun_the_lamps_and_what_glows_are_not_darkened() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let mut stage = stage(&mut gpu);
+    let view = ((SIZE, SIZE), at_the_wall(1.0));
+    let mut lighting = Lighting3D::sun(
+        DirectionalLight {
+            direction: Vec3::new(-0.3, -1.0, -0.8).normalize(),
+            color: [1.0; 3],
+            energy: 1.0,
+        },
+        [0.0; 3],
+    );
+    lighting.punctual.push(PunctualLight {
+        position: Vec3::new(1.0, 1.0, 1.0),
+        color: [1.0; 3],
+        energy: 1.0,
+        range: 8.0,
+        spot: None,
+    });
+    let boxes = [instance(
+        Vec3::new(0.0, 0.5, 0.6),
+        Quat::IDENTITY,
+        1.0,
+        WHITE,
+    )];
+    let off = room(&mut gpu, &stage, view, lighting.clone(), &boxes, None);
+    let dark = room(&mut gpu, &stage, view, lighting.clone(), &boxes, on());
+    assert!(off.iter().any(|p| p[1] > 60), "something is lit");
+    assert_eq!(apart(&off, &dark), 0, "lit by the sun and a lamp");
+    stage.white = gpu.renderer.surface_material(
+        &StandardSurface {
+            emissive: [0.4; 3],
+            ..StandardSurface::DEFAULT
+        },
+        &SurfaceTextures::NONE,
+    );
+    let off = room(&mut gpu, &stage, view, Lighting3D::DARK, &boxes, None);
+    let dark = room(&mut gpu, &stage, view, Lighting3D::DARK, &boxes, on());
+    assert_eq!(apart(&off, &dark), 0, "lit by itself");
+}
+
+#[test]
+fn a_box_off_the_floor_has_no_halo_on_the_wall_far_behind() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let view = ((SIZE, SIZE), at_the_wall(1.0));
+    // Half a metre of box 2 metres from the wall and 1.25 off the floor.
+    let boxes = [instance(
+        Vec3::new(0.0, 1.5, 2.0),
+        Quat::IDENTITY,
+        0.5,
+        WHITE,
+    )];
+    let off = room(&mut gpu, &stage, view, ambient(), &boxes, None);
+    let dark = room(&mut gpu, &stage, view, ambient(), &boxes, on());
+    // Above the seam there is the box and the wall, and nothing near either.
+    let least = kept(&dark, &off)[..(SIZE * SIZE * 2 / 3) as usize]
+        .iter()
+        .fold(f32::MAX, |least, k| least.min(*k));
+    println!("the least kept round the box: {least:.3}");
+    assert!(least >= 0.98, "{least}");
+}
+
+#[test]
+fn off_draws_no_pass_keeps_no_texture_and_changes_nothing() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    gpu.renderer.set_msaa(4);
+    let stage = stage(&mut gpu);
+    let view = ((SIZE, SIZE), at_the_wall(1.0));
+    let drawn = |gpu: &Gpu| {
+        let renderer = &gpu.renderer;
+        (
+            renderer.occlusions_drawn_3d(),
+            renderer.kept_occlusions_3d(),
+        )
+    };
+    let never = room(&mut gpu, &stage, view, ambient(), &[], None);
+    assert_eq!(drawn(&gpu), (0, 0));
+    let with = room(&mut gpu, &stage, view, ambient(), &[], on());
+    assert_eq!(drawn(&gpu), (1, 1));
+    assert!(apart(&never, &with) > 10);
+    // Another look, at once.
+    let strong = Some(AmbientOcclusion3D::new(1.0, 2.0));
+    let stronger = room(&mut gpu, &stage, view, ambient(), &[], strong);
+    let sum = |p: &[[u8; 4]]| p.iter().map(|p| light(*p)).sum::<f32>();
+    assert!(sum(&stronger) < sum(&with) && sum(&with) < sum(&never));
+    // None of it, for the depth alone: a pass, and the same picture.
+    let depth = Some(AmbientOcclusion3D::new(0.5, 0.0));
+    assert_eq!(room(&mut gpu, &stage, view, ambient(), &[], depth), never);
+    assert_eq!(drawn(&gpu), (3, 1));
+    // And off again: to the bit, and nothing kept.
+    assert_eq!(room(&mut gpu, &stage, view, ambient(), &[], None), never);
+    assert_eq!(drawn(&gpu), (3, 0));
+    // And on again: what it was.
+    assert_eq!(room(&mut gpu, &stage, view, ambient(), &[], on()), with);
+}
+
+#[test]
+fn cameras_of_two_sizes_each_have_their_own() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let wide = ((301, 97), at_the_wall(301.0 / 97.0));
+    let tall = ((64, 255), at_the_wall(64.0 / 255.0));
+    let flat = (
+        (128, 128),
+        View3D::orthographic(
+            Affine3A::from_translation(Vec3::new(0.0, 1.0, 5.0)),
+            1.5,
+            1.0,
+            0.0,
+            20.0,
+        ),
+    );
+    let boxes = [instance(
+        Vec3::new(0.2, 0.4, 0.4),
+        Quat::IDENTITY,
+        0.8,
+        WHITE,
+    )];
+    let alone = [wide, tall, flat].map(|view| {
+        let mut gpu = common::gpu().expect("one was made above");
+        let stage = stage(&mut gpu);
+        room(&mut gpu, &stage, view, ambient(), &boxes, on())
+    });
+    let stage = stage(&mut gpu);
+    for frame in 0..3 {
+        gpu.renderer.begin_frame();
+        for (view, alone) in [wide, tall, flat].into_iter().zip(&alone) {
+            let together = room(&mut gpu, &stage, view, ambient(), &boxes, on());
+            assert_eq!(apart(&together, alone), 0, "frame {frame}, {:?}", view.0);
+        }
+        assert_eq!(gpu.renderer.kept_occlusions_3d(), 3);
+    }
+    // A view no longer drawn lets its textures go with its targets.
+    for _ in 0..3 {
+        gpu.renderer.begin_frame();
+        room(&mut gpu, &stage, wide, ambient(), &boxes, on());
+    }
+    assert_eq!(gpu.renderer.kept_occlusions_3d(), 1);
+}
+
+#[test]
+fn a_surface_s_own_occlusion_and_what_stands_round_it_multiply() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let mut stage = stage(&mut gpu);
+    let view = ((SIZE, SIZE), at_the_wall(1.0));
+    let plain = room(&mut gpu, &stage, view, ambient(), &[], None);
+    let round = room(&mut gpu, &stage, view, ambient(), &[], on());
+    let map = surface::strip(&gpu, &[[128, 255, 255, 255]]);
+    stage.white = gpu.renderer.surface_material(
+        &StandardSurface::DEFAULT,
+        &SurfaceTextures {
+            occlusion: Some(&map),
+            ..SurfaceTextures::NONE
+        },
+    );
+    let own = room(&mut gpu, &stage, view, ambient(), &[], None);
+    let both = room(&mut gpu, &stage, view, ambient(), &[], on());
+    for at in 0..plain.len() {
+        let [plain, round, own, both] = [&plain, &round, &own, &both].map(|p| light(p[at]));
+        // A level of each byte's rounding either way.
+        assert!((both * plain - own * round).abs() < 0.01, "{at}");
+    }
+}
+
+/// A decal is paint: what lies on a seam darkens with it, and what it gives
+/// off does not.
+#[test]
+fn a_decal_in_a_corner_darkens_as_the_corner_does_and_its_glow_does_not() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let mut instances = corner();
+    let mut sets = DecalSets3D::default();
+    for instance in &mut instances {
+        instance.set_decals(sets.number_of(1).expect("room"));
+    }
+    let draws = [of(&stage.square, &stage.white, 0..2)];
+    // A metre of it along the seam, up the wall and out over the floor.
+    let size = Vec3::new(1.0, 1.0, 1.0);
+    let mut laid = |lighting: Lighting3D, emission, look| {
+        let at = Affine3A::from_rotation_translation(
+            Quat::from_rotation_x(std::f32::consts::FRAC_PI_4),
+            Vec3::ZERO,
+        );
+        let mut paint = DecalInstance3D::new(at, size, DecalShows3D::Disc).expect("a box");
+        (paint.color, paint.emission) = ([0.5, 0.5, 0.5], emission);
+        let shot = Shot {
+            size: (SIZE, SIZE),
+            view: at_the_wall(1.0),
+            lighting,
+            instances: &instances,
+            draws: &draws,
+            particles: ParticleDraws3D::NONE,
+            skins: &[],
+            decals: Decals3D {
+                decals: &[paint],
+                pictures: &[],
+                sets: sets.masks(),
+            },
+        };
+        gpu.occluded(&shot, look)
+    };
+    let (off, dark) = (laid(ambient(), 0.0, None), laid(ambient(), 0.0, on()));
+    let glow = [None, on()].map(|look| laid(Lighting3D::DARK, 1.0, look));
+    let view = ((SIZE, SIZE), at_the_wall(1.0));
+    let bare = [None, on()].map(|look| room(&mut gpu, &stage, view, ambient(), &[], look));
+    let painted = |at: usize| light(off[at]) < light(bare[0][at]) * 0.6;
+    let on_the_paint = (0..off.len()).filter(|at| painted(*at));
+    let (mut most, mut seen) = (0.0f32, 0);
+    for at in on_the_paint {
+        let [whole, left] = [0, 1].map(|i| light(bare[i][at]));
+        let want = light(off[at]) * left / whole;
+        // A level of each byte's rounding either way.
+        assert!((light(dark[at]) - want).abs() < 0.01, "{at}");
+        most = most.max(1.0 - left / whole);
+        seen += 1;
+    }
+    assert!(seen > 500 && most > 0.25, "{seen} pixels, {most} at most");
+    assert!(glow[0].iter().any(|p| p[1] > 60), "it glows");
+    assert_eq!(apart(&glow[0], &glow[1]), 0, "what it gives off");
+}

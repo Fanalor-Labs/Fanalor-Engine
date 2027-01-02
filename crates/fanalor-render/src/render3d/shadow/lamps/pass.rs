@@ -8,10 +8,11 @@ use super::clear::ClearTile;
 use super::key::tile_key;
 use super::tile::{LampShadows3D, LAMP_GRID};
 use super::uniform::LampsGpu;
+use crate::render3d::depth_draws::{depth_key, draw_depth};
 use crate::render3d::instance::Instance3D;
 use crate::render3d::instance_buffer::upload_instances;
 use crate::render3d::lighting::FrameUniform3D;
-use crate::render3d::shadow::draw::{draw_casters, key, LightFrame};
+use crate::render3d::shadow::draw::LightFrame;
 use crate::render3d::shadow::map::SHADOW_CLEAR;
 use crate::render3d::skin::{JointPalette3D, JointPalettes3D};
 use crate::render3d::surface::{SurfaceBank, SurfaceLayouts};
@@ -70,7 +71,7 @@ impl LampPass {
             .enumerate()
             .map(|(i, tile)| {
                 tile_key(tile, side, (i, draws.casters, draws.skins), |draw| {
-                    bank.drawn(key(draw)?)
+                    bank.drawn(depth_key(draw, bank.pass())?)
                 })
             })
             .collect();
@@ -179,7 +180,7 @@ impl LampPass {
             };
             frame.bind(&mut pass);
             let draws = casters.of_tile(*tile).iter().zip(runs.iter().cloned());
-            draw_casters(&mut pass, bank, (instances, total), palettes, draws);
+            draw_depth(&mut pass, bank, (instances, total), palettes, draws);
         }
     }
 }

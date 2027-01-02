@@ -109,16 +109,78 @@ export const BACKENDS = [
   },
 ];
 
+// Run in a page before it: no frame is asked for until the GPU has drawn the
+// last. On a software GPU a frame of a lit 3D scene takes most of a second and
+// Chromium 153 lets a page queue them by the dozen, so a screenshot, which
+// waits its turn, took 20 s where one frame takes one, and on a slow runner
+// past Playwright's 30. What is drawn is the same.
+function pace() {
+  let drawn = () => Promise.resolve();
+  const contextOf = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...rest) {
+    const gl = contextOf.call(this, kind, ...rest);
+    if (kind === "webgl2" && gl) {
+      drawn = () => new Promise((ready) => {
+        const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+        gl.flush();
+        const look = () => {
+          if (fence && !gl.isContextLost() && gl.getSyncParameter(fence, gl.SYNC_STATUS) !== gl.SIGNALED) {
+            setTimeout(look, 4);
+            return;
+          }
+          gl.deleteSync(fence);
+          ready();
+        };
+        look();
+      });
+    }
+    return gl;
+  };
+  if (window.GPUAdapter) {
+    const deviceOf = GPUAdapter.prototype.requestDevice;
+    GPUAdapter.prototype.requestDevice = async function (...rest) {
+      const device = await deviceOf.apply(this, rest);
+      drawn = () => device.queue.onSubmittedWorkDone().catch(() => {});
+      return device;
+    };
+  }
+  const ask = window.requestAnimationFrame.bind(window);
+  const cancel = window.cancelAnimationFrame.bind(window);
+  // A page's own number of a frame it waits for → the browser's, or null
+  // before it is asked.
+  const waiting = new Map();
+  let last = 0;
+  window.requestAnimationFrame = (frame) => {
+    const id = ++last;
+    waiting.set(id, null);
+    drawn().then(() => {
+      if (!waiting.has(id)) return;
+      waiting.set(id, ask((time) => {
+        waiting.delete(id);
+        frame(time);
+      }));
+    });
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    const asked = waiting.get(id);
+    waiting.delete(id);
+    if (asked != null) cancel(asked);
+  };
+}
+
 /// Runs `check(page, backend, consoleLines)` on every backend the machine
 /// can show — or on `backends`, a subset of them — and exits: non-zero,
 /// with each page's console, when one failed. `check` returns what went
 /// wrong, or null; `consoleLines` is the page's console so far, each line
 /// `[type] text`. A page that logs an error `allowError(line)` does not
 /// expect, or whose adapter is not the backend's, fails too; so does a run
-/// that skipped every backend, when `mustRun`.
+/// that skipped every backend, when `mustRun`. `paced` holds each of the
+/// page's frames until the GPU has drawn the last, for a scene heavy enough
+/// that a screenshot would wait for a queue of them.
 export async function onEveryBackend({
   site, url, name, initScript, check, pageOptions = {}, backends = BACKENDS, allowError = () => false,
-  mustRun = false,
+  mustRun = false, paced = false,
 }) {
   const pw = playwright();
   const failures = [];
@@ -132,6 +194,7 @@ export async function onEveryBackend({
     console.log(`\n== ${backend.name}`);
     const browser = await pw.chromium.launch({ args: backend.args });
     const page = await browser.newPage({ viewport: { width: 960, height: 540 }, ...pageOptions });
+    if (paced) await page.addInitScript(pace);
     if (initScript) await page.addInitScript(initScript);
     const consoleLines = [];
     page.on("console", (message) => consoleLines.push(`[${message.type()}] ${message.text()}`));
@@ -146,10 +209,18 @@ export async function onEveryBackend({
       failure = String(error);
     }
     const shot = join(site, `${name}-${backend.name.toLowerCase()}.png`);
-    writeFileSync(shot, await page.screenshot());
+    // One that cannot be taken is a failure too, but not in place of what the
+    // check found, nor of the page's console.
+    let unseen = null;
+    try {
+      writeFileSync(shot, await page.screenshot());
+    } catch (error) {
+      unseen = `no last screenshot: ${error}`;
+      failure = failure ? `${failure}\n  and ${unseen}` : unseen;
+    }
     await browser.close();
     console.log(`page console:\n  ${consoleLines.join("\n  ")}`);
-    console.log(`screenshot: ${shot}`);
+    console.log(unseen ?? `screenshot: ${shot}`);
 
     const errors = consoleLines.filter(
       (l) => (l.startsWith("[error]") || l.startsWith("[pageerror]")) && !allowError(l),

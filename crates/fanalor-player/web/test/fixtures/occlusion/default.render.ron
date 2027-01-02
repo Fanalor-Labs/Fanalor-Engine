@@ -1,0 +1,6 @@
+// Ambient occlusion in the browser too, where it is off unless asked for
+// (crates/fanalor-player/web/test/occlusion3d.mjs).
+(
+    version: 1,
+    ambient_occlusion: (enabled: true),
+)

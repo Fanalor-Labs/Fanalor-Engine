@@ -130,6 +130,7 @@ fn smoke() -> ParticleEmitter3D {
         rotation: (0.0, TAU),
         angular_velocity: (-0.4, 0.4),
         lit: true,
+        soft: 0.5,
         ..ParticleEmitter3D::default()
     }
 }

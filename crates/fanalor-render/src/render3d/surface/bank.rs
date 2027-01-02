@@ -11,6 +11,7 @@ use super::shader::SurfaceShader;
 use super::slots::OwnSlots;
 use crate::gpu_check::GpuCheck;
 
+mod depth;
 mod id;
 mod layouts;
 mod shadow;

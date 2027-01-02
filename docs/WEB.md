@@ -291,6 +291,15 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   native frame's colours: seven tiles of one more layer of that array
   (never six layers, which GL takes for a cube), each a viewport of its
   depth attachment.
+- `occlusion3d.mjs` requires, on both, a board with every texture a lit
+  surface may have at once (fourteen of sixteen: four of its own in layers,
+  a decal, a lamp's shadow, the occlusion), a room's corner, a box's foot and
+  the wall behind a panel darkened as in the native frame, and a soft
+  particle's fade at the floor: the scene's depth drawn first into a
+  `Depth32Float` texture and sampled by the passes after it, through a
+  nearest sampler (a `textureLoad` of it is 0 on WebGL2), the occlusion
+  kept in `Rgba8Unorm`. Ambient occlusion is **off by default** on the web;
+  the fixture's `default.render.ron` asks for it.
 - `sky3d.mjs` requires, on both, a panorama sky's ground and the chrome
   sphere's reflection of it in the native frame's colours: the `.hdr`
   read from the asset pack and its harmonics projected on the main
@@ -383,6 +392,7 @@ node crates/fanalor-player/web/test/layers3d.mjs      # textures with layers and
 node crates/fanalor-player/web/test/lights3d.mjs      # point lights, the sky and fog, on both
 node crates/fanalor-player/web/test/shadows3d.mjs     # cascaded sun shadows and cut-outs, on both
 node crates/fanalor-player/web/test/lamps3d.mjs       # a torch's and a lamp's shadows, on both
+node crates/fanalor-player/web/test/occlusion3d.mjs   # a room's corners darkened and a soft particle, on both
 node crates/fanalor-player/web/test/sky3d.mjs         # an HDR sky drawn and lighting, on both
 node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure metered, on both
 node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both

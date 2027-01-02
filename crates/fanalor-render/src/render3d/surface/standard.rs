@@ -130,6 +130,11 @@ pub struct StandardSurface {
     pub unlit: bool,
     /// Moves the texture coordinates of every texture.
     pub uv_transform: UvTransform,
+    /// In the depth the view's ambient occlusion
+    /// ([`AmbientOcclusion3D`](crate::render3d::AmbientOcclusion3D)) is made
+    /// from, and darkened by it, where its alpha is not
+    /// [`AlphaMode::Blend`]. A sprite is neither.
+    pub ambient_occlusion: bool,
 }
 
 impl StandardSurface {
@@ -147,6 +152,7 @@ impl StandardSurface {
         double_sided: false,
         unlit: false,
         uv_transform: UvTransform::IDENTITY,
+        ambient_occlusion: true,
     };
 
     /// White and unlit: an instance's tint drawn as it is.

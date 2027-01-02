@@ -44,7 +44,11 @@ pub const SURFACE_3D: &str = concat!(
     "\n",
     include_str!("shaders/sky_light3d.wgsl"),
     "\n",
-    include_str!("shaders/environment3d.wgsl")
+    include_str!("shaders/environment3d.wgsl"),
+    "\n",
+    include_str!("shaders/occlusion3d.wgsl"),
+    "\n",
+    include_str!("shaders/occlusion3d_read.wgsl")
 );
 
 /// Draws a decal's picture into its cell of the atlas. See
@@ -79,7 +83,17 @@ pub const PARTICLES_3D: &str = concat!(
     "\n",
     include_str!("shaders/environment3d.wgsl"),
     "\n",
+    include_str!("shaders/occlusion3d.wgsl"),
+    "\n",
     include_str!("shaders/particles3d.wgsl")
+);
+
+/// A view's ambient occlusion made from its depth, and its blur. See
+/// `render3d::ambient_occlusion`.
+pub(crate) const OCCLUSION_3D: &str = concat!(
+    include_str!("shaders/occlusion3d.wgsl"),
+    "\n",
+    include_str!("shaders/occlusion3d_make.wgsl")
 );
 
 /// The editor's selection outline over a 3D view, from the ID pass's mask

@@ -1,0 +1,12 @@
+// Every texture a lit surface may have at once: materials/everything.wgsl.
+(
+    version: 1,
+    domain: Surface,
+    shader: "materials/everything.wgsl",
+    textures: {
+        "a": Layers(Color, ["textures/9.png", "textures/0.png"]),
+        "b": Layers(Color, ["textures/0.png", "textures/3.png"]),
+        "c": Layers(Color, ["textures/3.png", "textures/4.png"]),
+        "d": Layers(Color, ["textures/4.png", "textures/9.png"]),
+    },
+)

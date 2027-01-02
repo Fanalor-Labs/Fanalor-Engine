@@ -3,9 +3,11 @@
 
 use super::light::ParticleLight;
 use super::{ParticleBlend3D, ParticleDraw3D, ParticleInstance3D};
+use crate::render3d::ambient_occlusion::{depth_sampler, unfiltered, OcclusionTargets};
 use crate::render3d::depth::{DEPTH_COMPARE, DEPTH_FORMAT};
 use crate::render3d::hdr::Hdr3D;
 use crate::render3d::instance_buffer::upload_instances;
+use crate::render3d::kept_groups::KeptGroups;
 use crate::render3d::scene::Scene3D;
 use crate::render3d::surface::SurfaceLayouts;
 
@@ -31,6 +33,14 @@ pub(in crate::render3d) struct ParticlePipeline {
     additive: wgpu::RenderPipeline,
     light: wgpu::Buffer,
     light_group: wgpu::BindGroup,
+    depth_layout: wgpu::BindGroupLayout,
+    depth_sampler: wgpu::Sampler,
+    /// What is bound where there is no depth to fade by: white, not read.
+    no_depth: wgpu::BindGroup,
+    /// The depths bound, by the id of the targets they are of.
+    depths: KeptGroups<u64>,
+    /// The one the scene written is faded by.
+    depth: wgpu::BindGroup,
     instances: Option<wgpu::Buffer>,
 }
 
@@ -69,12 +79,32 @@ impl ParticlePipeline {
                 resource: light.as_entire_binding(),
             }],
         });
+        let depth_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("particle-depth-3d-layout"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: unfiltered(),
+                    count: None,
+                },
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::NonFiltering),
+                    count: None,
+                },
+            ],
+        });
+        let depth_sampler = depth_sampler(device);
+        let no_depth = depth_group(device, &depth_layout, &depth_sampler, &layouts.white);
         let layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("particles-3d-layout"),
             bind_group_layouts: &[
                 Some(&layouts.frame),
                 Some(&picture_layout),
                 Some(&light_layout),
+                Some(&depth_layout),
             ],
             immediate_size: 0,
         });
@@ -125,12 +155,37 @@ impl ParticlePipeline {
             additive: build("particles-3d-additive", "fs_additive", ADDITIVE),
             light,
             light_group,
+            depth: no_depth.clone(),
+            no_depth,
+            depths: KeptGroups::new(),
+            depth_layout,
+            depth_sampler,
             instances: None,
         }
     }
 
-    /// Uploads `scene`'s particles and what lights them.
-    pub fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, scene: &Scene3D<'_>) {
+    /// Uploads `scene`'s particles and what lights them, and binds the depth
+    /// of `occlusion` for the soft to fade by.
+    pub fn write(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        scene: &Scene3D<'_>,
+        occlusion: Option<&OcclusionTargets>,
+    ) {
+        self.depth = occlusion.map_or_else(
+            || self.no_depth.clone(),
+            |targets| {
+                self.depths.get(targets.id(), || {
+                    depth_group(
+                        device,
+                        &self.depth_layout,
+                        &self.depth_sampler,
+                        targets.depth(),
+                    )
+                })
+            },
+        );
         let light = ParticleLight::new(&scene.lighting);
         queue.write_buffer(&self.light, 0, bytemuck::bytes_of(&light));
         upload_instances(
@@ -142,8 +197,8 @@ impl ParticlePipeline {
         );
     }
 
-    /// Records `draw` into `pass`, the frame's group 0 bound: groups 1 and
-    /// 2, the pipeline and vertex buffer 0 are its own after it. `count`
+    /// Records `draw` into `pass`, the frame's group 0 bound: groups 1 to
+    /// 3, the pipeline and vertex buffer 0 are its own after it. `count`
     /// is how many particles [`write`](Self::write) uploaded: a draw past
     /// them is said and skipped (a draw list bug).
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, draw: &ParticleDraw3D<'_>, count: u32) {
@@ -164,6 +219,7 @@ impl ParticlePipeline {
         });
         pass.set_bind_group(1, draw.texture, &[]);
         pass.set_bind_group(2, &self.light_group, &[]);
+        pass.set_bind_group(3, &self.depth, &[]);
         // Bound at the first particle rather than drawn with a first
         // instance: the same on every backend, WebGL2 included.
         pass.set_vertex_buffer(
@@ -172,6 +228,29 @@ impl ParticlePipeline {
         );
         pass.draw(0..VERTICES, 0..range.end - range.start);
     }
+}
+
+/// Group 3: `depth` and the sampler it is read through.
+fn depth_group(
+    device: &wgpu::Device,
+    layout: &wgpu::BindGroupLayout,
+    sampler: &wgpu::Sampler,
+    depth: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    device.create_bind_group(&wgpu::BindGroupDescriptor {
+        label: Some("particle-depth-3d"),
+        layout,
+        entries: &[
+            wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(depth),
+            },
+            wgpu::BindGroupEntry {
+                binding: 1,
+                resource: wgpu::BindingResource::Sampler(sampler),
+            },
+        ],
+    })
 }
 
 #[cfg(test)]

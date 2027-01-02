@@ -21,6 +21,7 @@ fn a_plain_emitter_is_written_small_and_reads_back() {
         "facing",
         "blend",
         "lit",
+        "soft",
         "one_shot",
         "state",
     ] {
@@ -57,6 +58,7 @@ fn every_field_round_trips() {
         facing: ParticleFacing3D::Motion { stretch: 0.1 },
         blend: ParticleBlend3D::Additive,
         lit: true,
+        soft: 0.5,
         world_space: false,
         one_shot: true,
         ..ParticleEmitter3D::default()

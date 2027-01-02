@@ -92,7 +92,13 @@ fn every_variant_binds_within_what_a_stage_is_guaranteed() {
     let mut made = Vec::new();
     for layered in 0..=CUSTOM_TEXTURES {
         let slots = OwnSlots::first(layered);
-        made.push(("main", entries::frame(), slots, [9, 1, 3], [13, 3, 5]));
+        made.push((
+            "main, depth",
+            entries::frame(),
+            slots,
+            [9, 1, 3],
+            [14, 3, 6],
+        ));
         let shadow = entries::shadow_frame();
         made.push(("shadow, ID", shadow, slots, [9, 1, 3], [9, 1, 3]));
     }
@@ -119,10 +125,10 @@ fn every_variant_binds_within_what_a_stage_is_guaranteed() {
 }
 
 #[test]
-fn a_shader_reading_all_there_is_reads_thirteen_in_the_fragment_and_nine_in_the_vertex() {
+fn a_shader_reading_all_there_is_reads_fourteen_in_the_fragment_and_nine_in_the_vertex() {
     let shader = greedy();
     let read = |name: &str| textures_read(shader.source(), name);
-    assert_eq!(read("fs_opaque"), 13);
+    assert_eq!(read("fs_opaque"), 14);
     // The sun's shadow and the lamps' tiles are layers of one of them.
     let depths = shader.source().matches(": texture_depth_2d_array;").count();
     assert_eq!(depths, 1);
@@ -208,6 +214,7 @@ fn every_variant_with_layers_is_made_on_a_device_with_webgl2_s_limits() {
     let mut banks = [
         SurfaceBank::new(&device, &layouts, HDR, 1),
         SurfaceBank::shadow(&device, &layouts),
+        SurfaceBank::depth(&device, &layouts),
         SurfaceBank::id(&device, &layouts, crate::render3d::PICK_FORMAT),
     ];
     let shader = greedy();
@@ -217,9 +224,9 @@ fn every_variant_with_layers_is_made_on_a_device_with_webgl2_s_limits() {
 }
 
 /// The shipped ground with eight layers and a picture of its own beside its
-/// three textures, under the decals, in a frame that lights it from one
-/// texture more than there is now: what the lit stage still has to take,
-/// two short of the sixteen it may.
+/// three textures, under the decals and the ambient occlusion, in a frame that
+/// lights it from one texture more than there is now: what the lit stage
+/// still has to take, one short of the sixteen it may.
 #[test]
 fn a_ground_of_eight_layers_leaves_a_texture_to_light_it_by() {
     let Some((device, queue)) = webgl2_device() else {
@@ -245,7 +252,7 @@ fn a_ground_of_eight_layers_leaves_a_texture_to_light_it_by() {
     let source = format!("@group(0) @binding(21) var corners: texture_2d<f32>;\n{ground}");
     let composed =
         compose_surface(&source, &layout, &slots, SurfaceLighting::Lit).expect("composes");
-    assert_eq!(textures_read(&composed, "fs_opaque"), 14);
+    assert_eq!(textures_read(&composed, "fs_opaque"), 15);
     // It is no frame's yet, which the check says; the bank is given a frame
     // that has it.
     let shader = Arc::new(SurfaceShader::unchecked(composed));
@@ -262,7 +269,7 @@ fn a_ground_of_eight_layers_leaves_a_texture_to_light_it_by() {
     });
     let groups = [frame.clone(), entries::material(shader.slots())];
     let [textures, samplers, _] = seen(&groups, wgpu::ShaderStages::FRAGMENT);
-    assert_eq!((textures, samplers), (14, 3));
+    assert_eq!((textures, samplers), (15, 3));
     let mut layouts = SurfaceLayouts::new(&device, &queue);
     layouts.frame = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("frame-with-one-more"),

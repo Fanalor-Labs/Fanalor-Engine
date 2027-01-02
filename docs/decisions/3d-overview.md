@@ -83,6 +83,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 189 (0.7) | A material's four textures, each of which may hold layers; the ground that ships ("Materials") | [A material's texture may hold layers](189-a-materials-texture-may-hold-layers.md) |
 | 190 (0.7) | Point and spot lights cast shadows through tiles of one more layer ("Lights, shadows and the environment") | [Point and spot lights cast through tiles of one layer](190-point-and-spot-lights-cast-through-tiles.md) |
 | 191 (0.7) | `Decal3D`: pictures, discs and rings laid over the surfaces in a box, read before the light ("The 3D pass") | [A decal is read in the lit shader, before the light](191-a-decal-is-read-in-the-lit-shader-before-the-light.md) |
+| 193 (0.7) | Ambient occlusion from a depth drawn first; particles that fade by the same depth ("The 3D pass", "Lights, shadows and the environment", "Where settings live") | [Corners darken by the depth drawn first](193-corners-darken-by-the-depth-drawn-first.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken; undone by 189 ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
@@ -310,7 +311,9 @@ is version 1 with the components renamed; nothing else changes.
   shadow map's `shadow_resolution` (stage 140; cascades and distance are
   the light's own, `Shadows3D`), how many `lamp_shadow_tiles` the point and
   spot lights may cast through (190), the `decal_limit` of those a game leaves
-  as it runs (191), the image-based-light cube's
+  as it runs (191), the `ambient_occlusion` — whether, how far, how strong,
+  and the one setting whose default is the platform's: off on phones and the
+  web (193) —, the image-based-light cube's
   `radiance_size` (141), `light_units: Simple | Physical` (142),
   `physics_interpolation` (150). Missing means defaults. The options
   screen does not offer the player-facing ones (MSAA, shadow quality)
@@ -455,8 +458,10 @@ light list — see *A view's lights are one array*.
   API notes and `docs/WEB.md`; far scenes on WebGL2 raise `near`.
 - **Forward, one pass**: opaque and alpha-mask draws front to back, grouped
   by pipeline → material → mesh; alpha-blended draws after, back to front
-  by view depth, depth-tested and not written. No depth prepass until a
-  measured scene's overdraw asks for one.
+  by view depth, depth-tested and not written. With ambient occlusion on,
+  the opaque and the cut out are drawn once more first, into a depth of
+  their own of one sample (193); the main pass clears its own all the same.
+  No depth prepass for overdraw's sake until a measured scene asks for one.
 - **Instanced**: every `MeshInstance3D` sharing a mesh and a material in a
   run is one draw. Per instance: the model matrix as an affine `3×vec4`,
   its normal matrix `3×vec4`, a tint `vec4`, and the draw's light list as
@@ -637,6 +642,10 @@ on the GPU*, which also decides a sky's units.
   array, cut in sixteen tiles — one a spot, six a point, a cube's faces —
   for the lights largest on screen, each tile drawn again only when what
   it holds would change ("Point and spot lights cast through tiles").
+- **Ambient occlusion** (built in 193): made at half the view's size from
+  the depth drawn first, and read into the ambient's and the sky's light
+  alone — not the sun's, the lamps' nor an emission — times the material's
+  own occlusion ("Corners darken by the depth drawn first").
 - **`Environment3D`** (on the camera or one world entity, Godot's
   `WorldEnvironment`): background (colour, a gradient sky, or an HDR
   panorama), ambient light (a colour or taken from the sky), distance and
@@ -1336,7 +1345,7 @@ measured with `gltf` and `parry3d` in it and again at stage 162 (about
 ## Not in 0.5
 
 Global illumination (baked or real-time), lightmaps, reflection probes;
-SSAO, SSR, TAA, depth of field, motion blur; ~~spot and point shadows~~ (built in 190);
+~~SSAO~~ (built in 193), SSR, TAA, depth of field, motion blur; ~~spot and point shadows~~ (built in 190);
 clustered lighting; histogram auto-exposure; terrain rendering and editing;
 LOD and occlusion culling; 3D particles and decals (built in 0.7, stages 192b and 191); morph targets; chain
 and full-body IK (a limb of two bones and a look-at are built, stage

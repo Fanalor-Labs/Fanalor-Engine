@@ -6,6 +6,7 @@
 
 pub mod custom;
 pub mod lights;
+pub mod occlusion;
 pub mod shadows;
 pub mod sky;
 pub mod surface;

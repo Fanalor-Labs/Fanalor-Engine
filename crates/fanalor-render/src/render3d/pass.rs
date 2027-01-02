@@ -1,12 +1,14 @@
 //! The 3D pass: one depth-tested, instanced draw of a [`Scene3D`] into a
 //! shot's [`Targets3D`].
 
+use super::ambient_occlusion::{OcclusionGpu, OcclusionPass, OcclusionTargets};
 use super::decals::DecalPass3D;
 use super::depth::DEPTH_CLEAR;
 use super::frame_group::frame_group;
 use super::grid::{GridPipeline, GridUniform};
 use super::hdr::Hdr3D;
 use super::instance_buffer::upload_instances;
+use super::kept_groups::KeptGroups;
 use super::lighting::{FrameUniform3D, Lighting3D, LightsUniform3D, Sky3D};
 use super::particles::ParticlePipeline;
 use super::scene::Scene3D;
@@ -23,7 +25,8 @@ use draws::{draw_meshes, key, Around, Between};
 
 /// Records a [`Scene3D`]: its skins' palettes uploaded and its shadow's
 /// cascades and its lamps' tiles drawn first ([`ShadowPass3D`]), its decals'
-/// pictures put in their atlas, then clears
+/// pictures put in their atlas, its ambient occlusion made where the targets
+/// have one, then clears
 /// colour and depth, uploads the view, the lights and the instances, then
 /// one instanced draw per [`MeshDraw3D`], each through its material's
 /// pipeline variant — the sky, when there is one, after the
@@ -42,13 +45,17 @@ pub struct Pass3D {
     bank: SurfaceBank,
     frame_buffer: wgpu::Buffer,
     lights_buffer: wgpu::Buffer,
-    frame_group: wgpu::BindGroup,
-    /// The environment map `frame_group` binds, by id.
-    bound_sky: Option<u64>,
-    /// The group bound before, by its map's id, kept so two shots a frame
-    /// on two maps swap groups instead of making one each; dropped with
-    /// the shadow map or the decals' atlas it binds.
-    spare_group: Option<(Option<u64>, wgpu::BindGroup)>,
+    /// What the last shot's ambient occlusion is read by: the block, and
+    /// what was written to it.
+    occlusion_block: (wgpu::Buffer, OcclusionGpu),
+    /// Made the first time targets have ambient occlusion.
+    occlusion: Option<OcclusionPass>,
+    /// How many shots it has drawn the ambient occlusion of.
+    occlusions_drawn: u64,
+    /// Group 0, by the ids of the environment map and of the ambient
+    /// occlusion it binds; all let go with the shadow map
+    /// or the decals' atlas they bind.
+    groups: KeptGroups<(Option<u64>, Option<u64>)>,
     /// Whether a panorama sky with no environment map was said.
     panorama_warned: bool,
     /// What group 0 and the shadow pass are made against: the frame's
@@ -88,16 +95,22 @@ impl Pass3D {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
+        // Zeroed as it is made, as wgpu makes every buffer.
+        let occlusion_buffer = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("occlusion-3d"),
+            size: size_of::<OcclusionGpu>() as wgpu::BufferAddress,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
         let decals = DecalPass3D::new(device);
-        let buffers = (&frame_buffer, &lights_buffer);
-        let frame_group = frame_group(device, layouts, buffers, None, None, &decals);
         Self {
             bank,
             frame_buffer,
             lights_buffer,
-            frame_group,
-            bound_sky: None,
-            spare_group: None,
+            occlusion_block: (occlusion_buffer, OcclusionGpu::NONE),
+            occlusion: None,
+            occlusions_drawn: 0,
+            groups: KeptGroups::new(),
             panorama_warned: false,
             layouts: layouts.clone(),
             shadow: ShadowPass3D::new(device, layouts),
@@ -135,6 +148,12 @@ impl Pass3D {
         self.lamp_tiles_drawn
     }
 
+    /// How many shots it has drawn the ambient occlusion of, or the depth
+    /// alone, since it was made: none while it is off.
+    pub fn occlusions_drawn(&self) -> u64 {
+        self.occlusions_drawn
+    }
+
     /// The shadow map the last shot's shadows were drawn into, while it
     /// is kept.
     pub fn shadow_map(&self) -> Option<&ShadowMap3D> {
@@ -169,27 +188,33 @@ impl Pass3D {
         let environment = scene.environment;
         let sky_id = environment.map(EnvironmentMap3D::id);
         let atlas_remade = self.decals.record(device, queue, encoder, &scene.decals);
-        let remade = shadow.remade || atlas_remade;
-        if remade {
-            self.spare_group = None;
+        if shadow.remade || atlas_remade {
+            self.groups.clear();
         }
-        if remade || sky_id != self.bound_sky {
-            let group = match self.spare_group.take() {
-                Some((id, group)) if id == sky_id && !remade => group,
-                _ => frame_group(
+        let occlusion = targets.occlusion();
+        let mut group = |occlusion: Option<&OcclusionTargets>| {
+            let key = (sky_id, occlusion.map(OcclusionTargets::id));
+            self.groups.get(key, || {
+                frame_group(
                     device,
                     &self.layouts,
                     (&self.frame_buffer, &self.lights_buffer),
                     self.shadow.map(),
                     environment,
                     &self.decals,
-                ),
-            };
-            let previous = std::mem::replace(&mut self.frame_group, group);
-            if !remade {
-                self.spare_group = Some((self.bound_sky, previous));
-            }
-            self.bound_sky = sky_id;
+                    (&self.occlusion_block.0, occlusion),
+                )
+            })
+        };
+        let main_group = group(occlusion.map(|(_, targets)| targets));
+        // What the depth is drawn by: it cannot read what is made from it.
+        let depth_group = occlusion.map(|_| group(None));
+        let block = occlusion.map_or(OcclusionGpu::NONE, |(look, targets)| {
+            OcclusionGpu::new(&scene.view, targets.height(), look)
+        });
+        if block != self.occlusion_block.1 {
+            self.occlusion_block.1 = block;
+            queue.write_buffer(&self.occlusion_block.0, 0, bytemuck::bytes_of(&block));
         }
         // A panorama is drawn from the map; with none there is nothing to
         // draw (a caller bug, said once).
@@ -246,7 +271,7 @@ impl Pass3D {
             let hdr = self.hdr();
             self.particles
                 .get_or_insert_with(|| ParticlePipeline::new(device, &self.layouts, hdr))
-                .write(device, queue, scene);
+                .write(device, queue, scene, occlusion.map(|(_, targets)| targets));
         }
         let instances = upload_instances(
             "instances-3d",
@@ -258,6 +283,19 @@ impl Pass3D {
         self.bank.begin();
         for draw in scene.draws {
             self.bank.prepare(device, key(draw), draw.material.shader());
+        }
+        if let (Some(occlusion), Some(group)) = (occlusion, &depth_group) {
+            self.occlusion
+                .get_or_insert_with(|| OcclusionPass::new(device, &self.layouts))
+                .record(
+                    device,
+                    encoder,
+                    occlusion,
+                    &self.occlusion_block.0,
+                    scene,
+                    (group, instances, &self.palettes),
+                );
+            self.occlusions_drawn += 1;
         }
 
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -289,7 +327,7 @@ impl Pass3D {
             occlusion_query_set: None,
             multiview_mask: None,
         });
-        pass.set_bind_group(0, &self.frame_group, &[]);
+        pass.set_bind_group(0, &main_group, &[]);
         let panorama = match (drawn_sky, environment) {
             (Some(Sky3D::Panorama { .. }), Some(map)) => map.sky_group(),
             _ => &self.layouts.sky.no_panorama,

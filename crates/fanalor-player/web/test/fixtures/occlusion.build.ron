@@ -1,0 +1,10 @@
+// A room lit by its ambient alone, and a soft puff beside a hard one:
+// occlusion/scenes/occlusion.ron. A web-test fixture, built only by
+// crates/fanalor-player/web/test/occlusion3d.mjs — not a sample.
+(
+    version: 1,
+    name: "Fanalor Occlusion 3D",
+    scene: "scenes/occlusion.ron",
+    window: (width: 960, height: 540),
+    assets: "occlusion",
+)

@@ -16,9 +16,11 @@
 //! instanced draw of their own, among the blended ([`ParticleDraws3D`]).
 //! Decals are laid on the opaque before the light ([`Decals3D`]).
 
+mod ambient_occlusion;
 mod bounds;
 mod decals;
 mod depth;
+mod depth_draws;
 mod exposure;
 mod frame_group;
 mod frustum;
@@ -26,6 +28,7 @@ mod grid;
 mod hdr;
 mod instance;
 mod instance_buffer;
+mod kept_groups;
 mod lighting;
 mod mesh;
 mod mesh_data;
@@ -44,6 +47,7 @@ mod vertex;
 mod view;
 mod winding;
 
+pub use ambient_occlusion::AmbientOcclusion3D;
 pub use bounds::Aabb3;
 pub use decals::{
     DecalInstance3D, DecalRefused, DecalSets3D, DecalShows3D, Decals3D, DECALS_PER_INSTANCE,

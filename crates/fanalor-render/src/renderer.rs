@@ -25,6 +25,7 @@ mod gpu_timing;
 mod layer;
 mod light_layers;
 mod normals;
+mod occlusion3d;
 mod pick3d;
 mod post_chain;
 mod remake;

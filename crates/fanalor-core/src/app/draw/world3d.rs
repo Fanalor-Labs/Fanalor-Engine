@@ -130,7 +130,8 @@ impl World3D {
     }
 
     /// Reads `default.render.ron` under `root` the first time a frame has a
-    /// 3D camera, and hands the renderer its MSAA (the shadow resolution,
+    /// 3D camera, and hands the renderer its MSAA, its anisotropy and its
+    /// ambient occlusion, each as it is now (the shadow resolution,
     /// the lamps' tiles and the sky cube's size are read by each shot);
     /// starts the frame's skies, read from `root`. May be called several
     /// times a frame: the editor does for the scene's render textures, its
@@ -141,6 +142,7 @@ impl World3D {
             .get_or_insert_with(|| render_settings::read_render_settings(root));
         renderer.set_msaa(settings.msaa);
         renderer.set_anisotropy(settings.anisotropy);
+        renderer.set_ambient_occlusion(settings.ambient_occlusion.look());
         renderer.set_exposure_seconds(self.frame_seconds);
         self.skies.tick(root);
         self.lamps.start(renderer.frames_begun());

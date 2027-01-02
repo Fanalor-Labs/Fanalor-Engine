@@ -1,5 +1,5 @@
-//! Which way the particles face, how they blend, whether they are lit and
-//! whose space they are in.
+//! Which way the particles face, how they blend, whether they are lit, how
+//! they meet what is opaque and whose space they are in.
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_scene::format::serial_tree::Step;
@@ -89,6 +89,13 @@ fn fields(ui: &mut Ui, emitter: &mut ParticleEmitter3D) -> Option<&'static str> 
         }
         ui.end_row();
     }
+
+    ui.label("soft m").on_hover_text(
+        "metres before an opaque surface it fades over, for smoke that meets a floor; \
+         0 is a hard edge; nothing where the project's ambient occlusion is off",
+    );
+    claim = claim.or(drag(ui, &mut emitter.soft, 0.01, 0.0..=64.0));
+    ui.end_row();
     claim
 }
 

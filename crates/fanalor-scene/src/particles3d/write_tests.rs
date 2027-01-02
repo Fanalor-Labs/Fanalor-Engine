@@ -222,3 +222,22 @@ fn the_bounds_hold_every_corner_however_it_is_turned() {
     }
     assert!(bounds(&holding(Vec::new()), &HERE).is_none());
 }
+
+#[test]
+fn a_soft_emitter_s_particles_say_over_how_many_metres() {
+    let placed = Placed {
+        place: Affine3A::from_scale(Vec3::splat(3.0)),
+        tint: [1.0; 4],
+    };
+    let view = view_from(Vec3::new(0.0, 0.0, 5.0), Vec3::ZERO);
+    let mut emitter = holding(vec![born(Vec3::ZERO, Vec3::ZERO)]);
+    let hard = written(&emitter, &placed, &view)[0].flags;
+    emitter.soft = 0.25;
+    // The world's metres, however large its entity.
+    let soft = written(&emitter, &placed, &view)[0].flags;
+    assert_eq!(soft, hard | ParticleInstance3D::soft(0.25));
+    for none in [0.0, -1.0, f32::NAN] {
+        emitter.soft = none;
+        assert_eq!(written(&emitter, &placed, &view)[0].flags, hard);
+    }
+}
