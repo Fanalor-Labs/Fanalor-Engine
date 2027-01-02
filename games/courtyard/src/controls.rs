@@ -24,8 +24,10 @@ use fanalor_scene::{Name, Text, UiRect};
 /// The HUD text the line is written into.
 pub const CONTROLS: &str = "Controls";
 
-/// The keyboard's and the mouse's line, which the scene starts with.
-pub const KEYS: &str = "WASD walk   Shift run   E tag   click: mouse look   Esc: let the cursor go";
+/// The keyboard's and the mouse's line, which the scene starts with. Escape
+/// lets a held cursor go, and with it free opens the options.
+pub const KEYS: &str =
+    "WASD walk   Shift run   E tag   click: mouse look   Esc: the cursor, then options";
 
 /// The touch screen's line, as `assets/default.input.ron` binds it: the
 /// stick in the bottom-left corner, run at a full push; the look by a
@@ -35,8 +37,9 @@ pub const TOUCH: &str = "Left thumb: walk, push far to run   Drag right: look   
 /// A pad's line, as `assets/default.input.ron` binds it: the left stick
 /// walks, the left trigger runs, the right stick looks, the right trigger
 /// tags (as does the West face button, which the line leaves out, as the
-/// keys' line leaves out the arrows).
-pub const PAD: &str = "Left stick walk   Left trigger run   Right stick look   Right trigger tag";
+/// keys' line leaves out the arrows), and Start opens the options.
+pub const PAD: &str =
+    "Left stick walk   L trigger run   Right stick look   R trigger tag   Start options";
 
 /// The widest the touch line runs before it wraps, in points: the keys'
 /// line's own box, on a screen wide enough.

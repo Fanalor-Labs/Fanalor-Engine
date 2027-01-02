@@ -1,9 +1,10 @@
-//! `models/crate.glb` and `models/door.glb`: what the player pushes. Their
-//! bodies and colliders are the scene's, on each instance's root.
+//! `models/crate.glb` and `models/door.glb`, what the player pushes, their
+//! bodies and colliders the scene's, on each instance's root; and
+//! `models/torch.glb`, which only hangs there.
 
 use fanalor_testkit::gltf::GltfBuilder;
 
-use crate::layout::DOOR_SIZE;
+use crate::layout::{DOOR_SIZE, TORCH, TORCH_FLAME};
 use crate::mesh::{material, node, Mesh};
 
 /// A 1 m crate about its origin: the box, and a darker band round its
@@ -54,6 +55,37 @@ pub fn door_glb() -> Vec<u8> {
         &mut builder,
         "Slab",
         &[(wood, &slab), (brass, &handle)],
+        [0.0; 3],
+    );
+    builder.to_glb()
+}
+
+/// The torch on the east wall, its origin where its bracket meets the wall:
+/// an iron plate and arm, a wooden shaft, and an iron cup with coals under
+/// where the flame burns.
+pub fn torch_glb() -> Vec<u8> {
+    let mut builder = GltfBuilder::new();
+    let iron = material(&mut builder, "Iron", [0.05, 0.05, 0.055], 0.5);
+    let wood = material(&mut builder, "Shaft", [0.2, 0.11, 0.05], 0.8);
+    let coals = builder.add_material_json(
+        r#"{"name":"Coals","pbrMetallicRoughness":{"baseColorFactor":[0.1,0.02,0.01,1],"metallicFactor":0,"roughnessFactor":1},"emissiveFactor":[1,0.28,0.04],"extensions":{"KHR_materials_emissive_strength":{"emissiveStrength":3}}}"#,
+    );
+    builder.uses("KHR_materials_emissive_strength");
+    // How far out from the wall the shaft stands, and how high its cup is.
+    let out = TORCH_FLAME[0] - TORCH[0];
+    let cup = TORCH_FLAME[1] - TORCH[1];
+    let mut metal = Mesh::default();
+    metal.cuboid([-0.03, -0.14, -0.06], [0.0, 0.14, 0.06]);
+    metal.cuboid([out, -0.02, -0.02], [0.0, 0.02, 0.02]);
+    metal.ring([out, 0.0], 0.055, 0.085, [cup - 0.14, cup - 0.02], 10);
+    let mut shaft = Mesh::default();
+    shaft.ring([out, 0.0], 0.0, 0.03, [-0.22, cup - 0.1], 8);
+    let mut embers = Mesh::default();
+    embers.ring([out, 0.0], 0.0, 0.055, [cup - 0.14, cup - 0.04], 10);
+    node(
+        &mut builder,
+        "Torch",
+        &[(iron, &metal), (wood, &shaft), (coals, &embers)],
         [0.0; 3],
     );
     builder.to_glb()

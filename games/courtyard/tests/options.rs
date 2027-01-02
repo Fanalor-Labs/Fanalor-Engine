@@ -1,0 +1,222 @@
+//! The options over the game (`src/menu.rs`): opened by the HUD's button
+//! with the mouse and with a finger, by Escape and by a pad's Start, the
+//! quality chosen with each of them, the player standing meanwhile, and
+//! what was chosen there again the next run.
+
+use std::path::Path;
+
+use courtyard::menu::BUTTON;
+use fanalor_core::input::{PadButton, TouchPhase};
+use fanalor_core::{CursorGrab, GraphicsQuality, Headless, KeyCode, MouseButton};
+use fanalor_ecs::{Entity, World};
+use fanalor_render::glam::{Vec2, Vec3};
+use fanalor_scene::ui::Rect;
+use fanalor_scene::{Name, Transform3D, UiDropdown, UiHidden, UiLayout};
+
+#[path = "support/session.rs"]
+mod session;
+
+use session::{named, FRAME};
+
+/// A computer's window, and a phone held sideways in points.
+const WINDOW: Vec2 = Vec2::new(1280.0, 720.0);
+const PHONE: Vec2 = Vec2::new(960.0, 540.0);
+/// The screen's rows, by the prefab's names.
+const QUALITY: &str = "Graphics quality";
+const BACK: &str = "Back";
+
+/// The courtyard alone on a screen of `size`, its settings kept in `saves`.
+fn yard(saves: &Path, size: Vec2) -> Headless {
+    let app = session::app().with_save_dir(saves);
+    let mut session = session::open(app, size.x as u32, size.y as u32);
+    session.step(5, FRAME);
+    session
+}
+
+fn find(world: &World, name: &str) -> Option<Entity> {
+    world
+        .query::<Name>()
+        .find(|(_, n)| n.as_str() == name)
+        .map(|(entity, _)| entity)
+}
+
+/// Whether the options are over the game; the HUD's button is then gone.
+fn is_open(session: &Headless) -> bool {
+    let world = session.world();
+    let open = find(world, BACK).is_some();
+    let hidden = world.get::<UiHidden>(named(world, BUTTON)).is_some();
+    assert_eq!(open, hidden, "the button is there when it does something");
+    open
+}
+
+fn quality(session: &Headless) -> GraphicsQuality {
+    session.graphics().quality()
+}
+
+fn rect(session: &Headless, size: Vec2, name: &str) -> Rect {
+    let world = session.world();
+    UiLayout::from_world(world, size)
+        .rect(named(world, name))
+        .expect("laid out")
+}
+
+fn key(session: &mut Headless, key: KeyCode) {
+    for down in [true, false] {
+        session.input_mut().on_key(key, down, false);
+        session.step(1, FRAME);
+    }
+}
+
+fn pad(session: &mut Headless, button: PadButton) {
+    for down in [true, false] {
+        session.input_mut().on_pad_button(0, button, down);
+        session.step(1, FRAME);
+    }
+}
+
+fn click(session: &mut Headless, at: Vec2) {
+    session.input_mut().on_cursor_moved(at);
+    session.step(1, FRAME);
+    for down in [true, false] {
+        session.input_mut().on_mouse_button(MouseButton::Left, down);
+        session.step(1, FRAME);
+    }
+}
+
+fn touch(session: &mut Headless, at: Vec2) {
+    for phase in [TouchPhase::Started, TouchPhase::Ended] {
+        session.input_mut().on_touch(7, phase, at);
+        session.step(1, FRAME);
+    }
+}
+
+/// Opens by the button, picks the quality's `index`th level from its list
+/// and presses Back, all by `press` at a place.
+fn by_pointing(session: &mut Headless, size: Vec2, index: usize, press: fn(&mut Headless, Vec2)) {
+    let at = rect(session, size, BUTTON).center();
+    press(session, at);
+    assert!(is_open(session));
+    let row = rect(session, size, QUALITY);
+    press(session, row.center());
+    let list = session.ui().open_list().expect("the list is open");
+    let screen = Rect::new(Vec2::ZERO, size);
+    let lines = session
+        .world()
+        .get::<UiDropdown>(list)
+        .and_then(|list| list.list(row, screen))
+        .expect("its lines");
+    let line = lines.row(index).center();
+    press(session, line);
+    let back = rect(session, size, BACK).center();
+    press(session, back);
+    assert!(!is_open(session));
+}
+
+#[test]
+fn the_mouse_opens_them_chooses_a_quality_and_the_next_run_keeps_it() {
+    let saves = fanalor_testkit::scratch_root();
+    let mut session = yard(&saves, WINDOW);
+    assert!(!is_open(&session));
+    assert_eq!(quality(&session), GraphicsQuality::High, "a computer's");
+    by_pointing(&mut session, WINDOW, 0, click);
+    assert_eq!(quality(&session), GraphicsQuality::Low);
+    assert_eq!(
+        session.window().cursor_grab(),
+        CursorGrab::None,
+        "no click of them held the cursor"
+    );
+    assert_eq!(quality(&yard(&saves, WINDOW)), GraphicsQuality::Low);
+}
+
+#[test]
+fn a_finger_opens_them_and_chooses_on_a_phone() {
+    let saves = fanalor_testkit::scratch_root();
+    let mut session = yard(&saves, PHONE);
+    // A finger's size, and clear of the tag button and the minimap.
+    let button = rect(&session, PHONE, BUTTON);
+    let side = button.max - button.min;
+    assert!(side.x >= 44.0 && side.y >= 44.0, "{side}");
+    assert!(button.max.y <= PHONE.y * 0.55, "{button:?}");
+    assert!(button.min.y >= 216.0 && button.max.x <= PHONE.x);
+    by_pointing(&mut session, PHONE, 1, touch);
+    assert_eq!(quality(&session), GraphicsQuality::Medium);
+}
+
+#[test]
+fn the_keys_open_choose_and_close_and_a_held_cursor_s_escape_only_lets_go() {
+    let saves = fanalor_testkit::scratch_root();
+    let mut session = yard(&saves, WINDOW);
+    click(&mut session, WINDOW / 2.0);
+    assert_eq!(session.window().cursor_grab(), CursorGrab::Locked);
+    key(&mut session, KeyCode::Escape);
+    assert_eq!(session.window().cursor_grab(), CursorGrab::None);
+    assert!(!is_open(&session), "the first lets the cursor go");
+    key(&mut session, KeyCode::Escape);
+    assert!(is_open(&session), "the next opens them");
+
+    let row = named(session.world(), QUALITY);
+    for _ in 0..12 {
+        if session.ui().focused() == Some(row) {
+            break;
+        }
+        key(&mut session, KeyCode::ArrowDown);
+    }
+    assert_eq!(session.ui().focused(), Some(row), "down the page to it");
+    key(&mut session, KeyCode::Enter);
+    key(&mut session, KeyCode::ArrowUp);
+    key(&mut session, KeyCode::Enter);
+    assert_eq!(quality(&session), GraphicsQuality::Medium);
+    key(&mut session, KeyCode::Escape);
+    assert!(!is_open(&session), "Escape is Back");
+    session.step(2, FRAME);
+    assert!(!is_open(&session), "and does not open them again");
+}
+
+#[test]
+fn a_pad_opens_chooses_and_closes_and_frees_a_held_cursor() {
+    let saves = fanalor_testkit::scratch_root();
+    let mut session = yard(&saves, WINDOW);
+    click(&mut session, WINDOW / 2.0);
+    pad(&mut session, PadButton::Start);
+    assert!(is_open(&session));
+    assert_eq!(session.window().cursor_grab(), CursorGrab::None);
+    let row = named(session.world(), QUALITY);
+    for _ in 0..12 {
+        if session.ui().focused() == Some(row) {
+            break;
+        }
+        pad(&mut session, PadButton::DPadDown);
+    }
+    pad(&mut session, PadButton::South);
+    pad(&mut session, PadButton::DPadUp);
+    pad(&mut session, PadButton::South);
+    assert_eq!(quality(&session), GraphicsQuality::Medium);
+    pad(&mut session, PadButton::East);
+    assert!(!is_open(&session), "East is Back");
+}
+
+#[test]
+fn the_player_stands_while_they_are_open_and_walks_again_after() {
+    let saves = fanalor_testkit::scratch_root();
+    let mut session = yard(&saves, WINDOW);
+    let at = |session: &Headless| -> Vec3 {
+        let world = session.world();
+        let player = named(world, "Player");
+        world
+            .get::<Transform3D>(player)
+            .expect("placed")
+            .translation
+    };
+    key(&mut session, KeyCode::Escape);
+    assert!(is_open(&session));
+    session.step(30, FRAME);
+    let stood = at(&session);
+    session.input_mut().on_key(KeyCode::KeyW, true, false);
+    session.step(60, FRAME);
+    assert!(at(&session).distance(stood) < 0.01, "stands");
+    session.input_mut().on_key(KeyCode::KeyW, false, false);
+    key(&mut session, KeyCode::Escape);
+    session.input_mut().on_key(KeyCode::KeyW, true, false);
+    session.step(60, FRAME);
+    assert!(at(&session).distance(stood) > 1.0, "walks");
+}

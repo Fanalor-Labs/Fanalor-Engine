@@ -57,7 +57,9 @@ fn yard() -> (World, Entity) {
 /// The ground under a foot at `foot`.
 fn ground(world: &World, player: Entity, foot: Vec3) -> Option<f32> {
     let physics = PhysicsWorld3D::default();
-    Column::of(world, player).ground(world, &physics, foot, FROM, REACH)
+    Column::of(world, player)
+        .ground(world, &physics, foot, FROM, REACH)
+        .map(|hit| hit.point.y)
 }
 
 /// A block 1 m across, centred `z` ahead (−Z), from under the floor to

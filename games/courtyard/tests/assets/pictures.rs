@@ -1,7 +1,8 @@
-//! The pictures: `skies/courtyard.hdr`, the sky that lights the yard, and
-//! `sprites/mira.png`, the NPC's billboard.
+//! The pictures: `skies/courtyard.hdr`, the sky that lights the yard,
+//! `sprites/mira.png`, the NPC's billboard, and `textures/footprint.png`.
 
 use crate::layout::sun_direction;
+use crate::noise::smooth;
 
 /// The sky as a Radiance panorama of `width` × `height`: blue overhead,
 /// pale at the horizon, a dim brown ground, and the sun where the
@@ -111,4 +112,25 @@ fn mira(x: i32, y: i32) -> [u8; 4] {
         22..=23 if (5..7).contains(&x) || (9..11).contains(&x) => SHOE,
         _ => CLEAR,
     }
+}
+
+/// A boot's print as 32 × 64, its toe at the top: a sole and a heel, white
+/// for the game to colour, softly edged and worn through in places.
+pub fn footprint_png() -> Vec<u8> {
+    fanalor_testkit::png_bytes_with(32, 64, |x, y| {
+        // How far inside an oval about `c`, `r` across and along: 1 at its
+        // middle, 0 at its edge.
+        let inside = |c: [f32; 2], r: [f32; 2]| {
+            let (dx, dy) = (
+                (x as f32 + 0.5 - c[0]) / r[0],
+                (y as f32 + 0.5 - c[1]) / r[1],
+            );
+            1.0 - (dx * dx + dy * dy).sqrt()
+        };
+        let sole = inside([16.0, 22.0], [11.5, 19.0]);
+        let heel = inside([16.0, 52.0], [9.0, 9.0]);
+        let whole = (sole.max(heel) * 6.0).clamp(0.0, 1.0);
+        let worn = 176 + smooth(x, y, 4, 64, 91) * 79 / 255;
+        [255, 255, 255, (whole * worn as f32).round() as u8]
+    })
 }

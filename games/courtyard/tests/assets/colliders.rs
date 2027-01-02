@@ -8,7 +8,7 @@ use fanalor_assets::AssetPath;
 use fanalor_core::{App, Headless};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::hierarchy::parent_of;
-use fanalor_scene::{Collider3D, ColliderShape3D, MeshInstance3D, Name};
+use fanalor_scene::{Collider3D, MeshInstance3D, Name};
 
 use crate::{assets, layout, level, scene, tower};
 
@@ -59,7 +59,8 @@ fn acceptance_3_the_scene_places_no_level_collider_the_level_s_names_do() {
     assert_eq!(placed.len(), 0, "hand-placed level colliders: {placed:?}");
 
     // The level's: a box per solid and flight, the ground's two triangle
-    // meshes, the basin's hull — and none of them drawn but the ground.
+    // meshes, the basin's hull — and none of them drawn: the ground
+    // is, in squares, by another node.
     let level = by_top
         .iter()
         .find_map(|(owner, colliders)| is_level(owner).then_some(colliders))
@@ -69,11 +70,10 @@ fn acceptance_3_the_scene_places_no_level_collider_the_level_s_names_do() {
     assert_eq!(count("Box"), boxes, "{level:?}");
     assert_eq!(count("Mesh"), 3, "{level:?}");
     assert_eq!(level.len(), boxes + 3);
-    for (entity, collider) in world.query::<Collider3D>() {
+    for (entity, _) in world.query::<Collider3D>() {
         let drawn = world.get::<MeshInstance3D>(entity).is_some();
-        let ground = matches!(collider.shape, ColliderShape3D::Mesh { convex: false, .. });
         if is_level(&name(world, top(world, entity))) {
-            assert_eq!(drawn, ground, "{}", name(world, entity));
+            assert!(!drawn, "{}", name(world, entity));
         }
     }
     assert!(

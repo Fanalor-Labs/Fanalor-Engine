@@ -35,7 +35,10 @@
         "mouse_look_right": (bindings: [MouseMotion(axis: X, direction: Positive, scale: 0.0025)]),
         "mouse_look_up": (bindings: [MouseMotion(axis: Y, direction: Positive, scale: 0.0025)]),
         "mouse_look_down": (bindings: [MouseMotion(axis: Y, direction: Negative, scale: 0.0025)]),
-        // The lobby screen's buttons focus and press with these. Accept is
+        // The options over the game (`src/menu.rs`); the Escape that lets a
+        // held cursor go does only that. A finger presses the HUD's button.
+        "options": (bindings: [Key(Escape), Pad(Start)]),
+        // The lobby's and the options' buttons focus and press with these. Accept is
         // not Space, which a game is likely to want for itself.
         "ui_up": (bindings: [Key(ArrowUp), Pad(DPadUp)]),
         "ui_down": (bindings: [Key(ArrowDown), Pad(DPadDown)]),

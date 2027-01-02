@@ -3,11 +3,13 @@
 
 use fanalor_testkit::gltf::{primitive, GltfBuilder};
 
-/// Triangles under construction, positions and normals per vertex.
+/// Triangles under construction, positions and normals per vertex, and
+/// texture coordinates where a picture is painted over them.
 #[derive(Debug, Default, Clone)]
 pub struct Mesh {
     pub positions: Vec<[f32; 3]>,
     pub normals: Vec<[f32; 3]>,
+    pub uvs: Vec<[f32; 2]>,
     pub indices: Vec<u16>,
 }
 
@@ -175,12 +177,12 @@ pub fn node(
         .map(|(material, mesh)| {
             let positions = builder.add_positions(&mesh.positions);
             let normals = builder.add_vec3(&mesh.normals);
+            let mut attributes = vec![("POSITION", positions), ("NORMAL", normals)];
+            if !mesh.uvs.is_empty() {
+                attributes.push(("TEXCOORD_0", builder.add_vec2(&mesh.uvs)));
+            }
             let indices = builder.add_indices(&mesh.indices);
-            primitive(
-                &[("POSITION", positions), ("NORMAL", normals)],
-                Some(indices),
-                Some(*material),
-            )
+            primitive(&attributes, Some(indices), Some(*material))
         })
         .collect();
     let mesh = builder.add_mesh(name, &primitives);

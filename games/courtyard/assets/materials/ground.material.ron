@@ -1,28 +1,30 @@
-// A ground of four layers — grass, earth, rock and sand — by one picture of
-// weights, painted once over the mesh (materials/ground.wgsl says what each
-// name is for). Up to eight layers: four more in "albedo" and a second picture
-// in "weights".
+// The yard's and the garden's ground in three layers — flagstones, moss and
+// trodden earth — by one picture of weights, painted once over both: red the
+// flagstones, green the moss, blue the earth (materials/ground.wgsl says what
+// each name is for). models/level.glb.import.ron puts it on the level's mesh.
+// Each tile covers 2.5 m of the 30 m the weights do; only the flagstones, the
+// first layer, have a normal map.
 (
     version: 1,
     domain: Surface,
     shader: "materials/ground.wgsl",
     uniforms: {
         "normal_scale": Float(1.0),
-        "tiling_0": Float(8.0),
-        "tiling_1": Float(8.0),
-        "tiling_2": Float(6.0),
-        "tiling_3": Float(10.0),
-        "tiling_4": Float(8.0),
-        "tiling_5": Float(8.0),
-        "tiling_6": Float(8.0),
-        "tiling_7": Float(8.0),
+        "tiling_0": Float(12.0),
+        "tiling_1": Float(12.0),
+        "tiling_2": Float(12.0),
+        "tiling_3": Float(1.0),
+        "tiling_4": Float(1.0),
+        "tiling_5": Float(1.0),
+        "tiling_6": Float(1.0),
+        "tiling_7": Float(1.0),
     },
     textures: {
-        "albedo": Layers(Color, ["textures/ground/grass.png", "textures/ground/earth.png", "textures/ground/rock.png", "textures/ground/sand.png"]),
-        "normals": Layers(Data, []),
+        "albedo": Layers(Color, ["textures/ground/paving.png", "textures/ground/moss.png", "textures/ground/earth.png"]),
+        "normals": Layers(Data, ["textures/ground/paving_normal.png"]),
         "weights": Layers(Data, ["textures/ground/weights.png"]),
     },
     standard: (
-        roughness: 0.95,
+        roughness: 0.9,
     ),
 )

@@ -1,8 +1,10 @@
-//! The HUD: the minimap and its camera, the gem count, the controls.
+//! The HUD: the minimap and its camera, the gem count, the controls, the
+//! options' button.
 
 use fanalor_render::glam::{Quat, Vec2, Vec3};
 use fanalor_scene::{
-    Camera3D, CameraClear, CameraTarget, Projection3D, Sprite2D, Text, Transform3D, UiRect,
+    Align, Camera3D, CameraClear, CameraTarget, Projection3D, Sprite2D, Text, Transform3D,
+    UiButton, UiRect,
 };
 
 use super::{path, Build};
@@ -81,5 +83,33 @@ impl Build<'_> {
                 ..Text::default()
             },
         );
+    }
+
+    /// The button that opens the options, under the minimap: as wide, a
+    /// finger's height, over the touch screen's tag button (from 55 % down)
+    /// on a phone held sideways.
+    pub(super) fn options_button(&mut self) {
+        let size = Vec2::new(200.0, 44.0);
+        let button = self.ui(
+            courtyard::menu::BUTTON,
+            UiRect::pinned(Vec2::new(1.0, 0.0), Vec2::new(-16.0, 228.0), size),
+        );
+        let world = &mut self.app.world;
+        world.insert(button, Sprite2D::new([1.0; 4]));
+        world.insert(button, UiButton::default());
+        let caption = self.ui(
+            "Options Caption",
+            UiRect::pinned(Vec2::ZERO, Vec2::new(0.0, 10.0), Vec2::new(size.x, 24.0)),
+        );
+        self.app.world.insert(
+            caption,
+            Text {
+                content: "Options".to_owned(),
+                size: 20.0,
+                align: Align::Center,
+                ..Text::default()
+            },
+        );
+        self.child(caption, button);
     }
 }

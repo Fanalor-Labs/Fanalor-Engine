@@ -1,9 +1,10 @@
-//! The yard itself: the sun, the level, the fountain's sound.
+//! The yard itself: the sun, the level, the fountain's sound, the ring the
+//! tag is aimed with.
 
 use fanalor_render::glam::{EulerRot, Quat, Vec3};
-use fanalor_scene::{AudioSource, DirectionalLight3D, Shadows3D, Transform3D};
+use fanalor_scene::{AudioSource, Decal3D, DirectionalLight3D, Shadows3D, Transform3D};
 
-use super::{path, Build};
+use super::{path, v, Build};
 use crate::layout::*;
 
 impl Build<'_> {
@@ -50,6 +51,25 @@ impl Build<'_> {
                 range: 14.0,
                 bus: "sfx".to_owned(),
                 ..AudioSource::default()
+            },
+        );
+    }
+
+    /// The ring where the player's tag would land: the game lays it
+    /// (`courtyard::aim`), and until it does it does not show. Over the
+    /// footprints, and on no player.
+    pub(super) fn aim_ring(&mut self) {
+        let ring = self.entity(
+            courtyard::aim::RING,
+            Transform3D::from_translation(v(START).with_y(0.0)),
+        );
+        self.app.world.insert(
+            ring,
+            Decal3D {
+                opacity: 0.0,
+                layers: courtyard::layers::SCENERY,
+                order: 1,
+                ..Decal3D::ring(courtyard::aim::ON_THE_GROUND, courtyard::aim::WIDTH)
             },
         );
     }

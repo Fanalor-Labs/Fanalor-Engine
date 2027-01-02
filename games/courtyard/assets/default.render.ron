@@ -1,3 +1,18 @@
-// Drawn between ticks: the character and the crates move at the fixed
-// tick and are drawn where they are at the frame (stage 150).
-(version: 1, msaa: 4, shadow_resolution: 2048, physics_interpolation: true)
+// The courtyard at its best, as a computer draws it; a browser starts a
+// level lower and a phone two (`quality`), and the options change it.
+(
+    version: 1,
+    msaa: 4,
+    // Four layers of this side: the sun's three, and one cut in tiles for
+    // the torch's shadows, six of its sixteen.
+    shadow_resolution: 2048,
+    // Darker where the sky's light does not reach: under the crates, along
+    // the walls' feet. The smoke fades by the same depth.
+    ambient_occlusion: (enabled: true, radius: 0.5, intensity: 1.0),
+    // Footprints at once, the oldest going first. A view lays 64 decals, so
+    // these and the ring a tag is aimed with are all drawn.
+    decal_limit: 60,
+    // Drawn between ticks: the character and the crates move at the fixed
+    // tick and are drawn where they are at the frame (stage 150).
+    physics_interpolation: true,
+)
