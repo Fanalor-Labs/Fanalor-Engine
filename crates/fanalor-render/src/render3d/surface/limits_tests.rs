@@ -158,7 +158,7 @@ fn textures_read(source: &str, entry: &str) -> usize {
 }
 
 /// A device with WebGL2's limits and not one binding more.
-fn webgl2_device() -> Option<(wgpu::Device, wgpu::Queue)> {
+pub(in crate::render3d) fn webgl2_device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let _opening = crate::device_open::opening();
     let instance =
         wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());

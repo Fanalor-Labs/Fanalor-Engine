@@ -194,8 +194,8 @@ pub fn compose_surface(
 ) -> Result<String, String> {
     let declared = declare(textures)?;
     let color = match lighting {
-        SurfaceLighting::Lit => "light_surface(decal3d_surface(s, in), in)",
-        SurfaceLighting::Unlit => "unlit_surface(decal3d_surface(s, in))",
+        SurfaceLighting::Lit => "light_surface(decal3d_surface(s, in, standard.flags.y > 0.5), in)",
+        SurfaceLighting::Unlit => "unlit_surface(decal3d_surface(s, in, true))",
     };
     // The material's own first: WGSL resolves module-scope names in any
     // order, and so an error in it is reported at its own line numbers.

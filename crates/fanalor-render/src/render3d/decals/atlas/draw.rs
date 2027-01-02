@@ -10,9 +10,16 @@ use crate::texture::Texture;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
 /// What tells a picture apart: the view it is read through, another once
-/// its file is read again or its smaller levels are in, and whether its
-/// pixels change without that.
-type Key = (wgpu::TextureView, bool);
+/// its file is read again or its smaller levels are in, with what goes
+/// with that view.
+#[derive(Debug, Clone, PartialEq)]
+struct Key {
+    view: wgpu::TextureView,
+    /// How many levels the view has.
+    levels: u32,
+    /// Whether its pixels change without its view doing so.
+    live: bool,
+}
 
 /// The decals' pictures, drawn together.
 #[derive(Debug)]
@@ -23,19 +30,33 @@ pub(in super::super) struct Atlas {
     views: Option<(wgpu::TextureView, Vec<wgpu::TextureView>)>,
     pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
-    sampler: wgpu::Sampler,
 }
 
 fn key_of(texture: &Texture) -> Key {
-    let view = texture.view_for(Decals3D::READ_AS).clone();
-    (view, texture.is_drawn_into())
+    Key {
+        view: texture.view_for(Decals3D::READ_AS).clone(),
+        levels: texture.level_count_for(Decals3D::READ_AS),
+        live: texture.is_drawn_into(),
+    }
 }
 
 impl Atlas {
-    /// An atlas with nothing in it, its pictures read through `sampler`:
-    /// linear within a level and between them.
-    pub fn new(device: &wgpu::Device, sampler: &wgpu::Sampler) -> Self {
-        let layout = crate::texture::bind_group_layout(device);
+    /// An atlas with nothing in it.
+    pub fn new(device: &wgpu::Device) -> Self {
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("decal-atlas-3d"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    // Blended by the shader, a texel at a time.
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            }],
+        });
         let module =
             crate::shader::create_module(device, "decal-atlas-3d", crate::shader::DECAL_ATLAS_3D);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -69,7 +90,6 @@ impl Atlas {
             views: None,
             pipeline,
             layout,
-            sampler: sampler.clone(),
         }
     }
 
@@ -90,7 +110,7 @@ impl Atlas {
         if remade {
             self.views = Some(make(device, self.cells.side()));
         }
-        let drawn = self.cells.take_stale(|(_, live)| *live);
+        let drawn = self.cells.take_stale(|key| key.live);
         if let Some((_, levels)) = self.views.as_ref().filter(|_| !drawn.is_empty()) {
             self.draw(device, encoder, levels, &drawn);
         }
@@ -107,20 +127,14 @@ impl Atlas {
     ) {
         let groups: Vec<wgpu::BindGroup> = drawn
             .iter()
-            .map(|((view, _), _)| {
+            .map(|(key, _)| {
                 device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("decal-atlas-3d"),
                     layout: &self.layout,
-                    entries: &[
-                        wgpu::BindGroupEntry {
-                            binding: 0,
-                            resource: wgpu::BindingResource::TextureView(view),
-                        },
-                        wgpu::BindGroupEntry {
-                            binding: 1,
-                            resource: wgpu::BindingResource::Sampler(&self.sampler),
-                        },
-                    ],
+                    entries: &[wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&key.view),
+                    }],
                 })
             })
             .collect();
@@ -139,7 +153,7 @@ impl Atlas {
                 ..Default::default()
             });
             pass.set_pipeline(&self.pipeline);
-            for (group, (_, cell)) in groups.iter().zip(drawn) {
+            for (group, (key, cell)) in groups.iter().zip(drawn) {
                 let [x, y, side] = [cell.x, cell.y, cell.side].map(|texels| texels >> level);
                 // Past its last level, which is one texel.
                 if side == 0 {
@@ -148,7 +162,9 @@ impl Atlas {
                 pass.set_viewport(x as f32, y as f32, side as f32, side as f32, 0.0, 1.0);
                 pass.set_scissor_rect(x, y, side, side);
                 pass.set_bind_group(0, group, &[]);
-                pass.draw(0..3, 0..1);
+                // Its last level, as the vertex stage reads it.
+                let first = 3 * (key.levels - 1);
+                pass.draw(first..first + 3, 0..1);
             }
         }
     }

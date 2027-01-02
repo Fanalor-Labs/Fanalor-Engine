@@ -315,6 +315,54 @@ fn emission_shows_in_the_dark_and_a_later_decal_covers_it() {
     assert_eq!(shot(&[dull, glow]), got, "over the earlier");
 }
 
+/// An unlit surface shows its colour as it is: a decal's, and what it gives
+/// off over that.
+#[test]
+fn emission_shows_on_an_unlit_surface() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let mesh = floor_mesh(&gpu);
+    // Its own glow it does not show, with a decal or without.
+    let unlit = gpu.renderer.surface_material(
+        &StandardSurface {
+            emissive: [0.0, 0.0, 1.0],
+            ..StandardSurface::UNLIT
+        },
+        &SurfaceTextures::NONE,
+    );
+    let size = Vec3::new(4.0, 1.0, 4.0);
+    let mut glow = decal(Vec3::ZERO, size, DecalShows3D::Disc);
+    glow.color = [0.05, 0.2, 0.0];
+    let mut shot = |decals: &[DecalInstance3D]| {
+        let picture = Shot {
+            view: from_above(1.0),
+            lighting: Lighting3D::DARK,
+            material: &unlit,
+            instances: vec![instance(Vec3::ZERO, flat(), 1.0, [0.4, 0.4, 0.4, 1.0])],
+            decals,
+            pictures: &[],
+        }
+        .draw(&mut gpu, &mesh);
+        at(&picture, 64, 64)
+    };
+    for (emission, opacity, wanted) in [
+        (0.0, 1.0, [0.05, 0.2, 0.0]),
+        (3.0, 1.0, [0.2, 0.8, 0.0]),
+        (3.0, 0.5, [0.3, 0.6, 0.2]),
+    ] {
+        glow.emission = emission;
+        glow.opacity = opacity;
+        let (got, wanted) = (shot(&[glow]), wanted.map(encode));
+        let near = (0..3).all(|i| got[i].abs_diff(wanted[i]) <= 1);
+        assert!(near, "{emission}: {got:?} {wanted:?}");
+    }
+    let dull = decal(Vec3::ZERO, size, DecalShows3D::Disc);
+    glow.opacity = 1.0;
+    assert_eq!(shot(&[glow, dull])[..3], [255; 3], "covered by the later");
+}
+
 /// A decal that reaches nothing, and a mesh told to take none, draw to the
 /// bit what a frame with no decal draws.
 #[test]
@@ -413,7 +461,8 @@ fn a_picture_is_upright_and_alone_in_its_cell_at_every_level() {
     }
 }
 
-/// What is see-through does not darken what is not, and covers nothing.
+/// What is see-through does not darken what is not, and covers nothing:
+/// whatever colour it has, and whatever the picture's size is to its cell's.
 #[test]
 fn a_see_through_picture_has_no_dark_edge() {
     let Some(mut gpu) = gpu() else {
@@ -422,37 +471,124 @@ fn a_see_through_picture_has_no_dark_edge() {
     };
     let mesh = floor_mesh(&gpu);
     let unlit = unlit(&mut gpu.renderer);
-    // White columns between clear white ones, and a floor as white: nothing
-    // to see but what the filter would darken.
-    let pixels: Vec<u8> = (0..32 * 32)
-        .flat_map(|i| [255, 255, 255, if i % 4 < 2 { 255 } else { 0 }])
-        .collect();
-    let grille = Texture::from_rgba8(
-        &gpu.device,
-        &gpu.queue,
-        "grille",
-        &pixels,
-        32,
-        32,
-        Filter::Linear,
-    )
-    .expect("a grille");
-    for half in [0.4, 3.0, 11.0] {
-        let picture = Shot {
-            view: from_above(half),
-            lighting: Lighting3D::DARK,
-            material: &unlit,
-            instances: vec![instance(Vec3::ZERO, flat(), 4.0, [1.0; 4])],
-            decals: &[decal(
-                Vec3::ZERO,
-                Vec3::new(2.0, 1.0, 2.0),
-                DecalShows3D::Picture(0),
-            )],
-            pictures: &[&grille],
+    for (side, clear) in [(32, 255), (32, 0), (300, 0), (47, 0)] {
+        // White columns between clear ones, and a floor as white: nothing
+        // to see but what the filter would darken.
+        let pixels: Vec<u8> = (0..side * side)
+            .flat_map(|i| match i % side % 4 < 2 {
+                true => [255; 4],
+                false => [clear, clear, clear, 0],
+            })
+            .collect();
+        let (device, queue) = (&gpu.device, &gpu.queue);
+        let grille =
+            Texture::from_rgba8(device, queue, "grille", &pixels, side, side, Filter::Linear)
+                .expect("a grille");
+        for half in [0.4, 3.0, 11.0] {
+            let mut shot = |floor: [f32; 4]| {
+                Shot {
+                    view: from_above(half),
+                    lighting: Lighting3D::DARK,
+                    material: &unlit,
+                    instances: vec![instance(Vec3::ZERO, flat(), 4.0, floor)],
+                    decals: &[decal(
+                        Vec3::ZERO,
+                        Vec3::new(2.0, 1.0, 2.0),
+                        DecalShows3D::Picture(0),
+                    )],
+                    pictures: &[&grille],
+                }
+                .draw(&mut gpu, &mesh)
+            };
+            let on_white = shot([1.0; 4]);
+            let darkest = on_white.iter().map(|p| p[0].min(p[1]).min(p[2])).min();
+            assert!(darkest >= Some(253), "{side} {half}: {darkest:?}");
+            let on_black = shot([0.0, 0.0, 0.0, 1.0]);
+            assert!(on_black.iter().any(|p| p[0] > 60), "{side} {half}: there");
         }
-        .draw(&mut gpu, &mesh);
-        let darkest = picture.iter().map(|p| p[0].min(p[1]).min(p[2])).min();
-        assert!(darkest >= Some(254), "{half}: {darkest:?}");
+    }
+}
+
+/// What a decal covers, added over the picture, is its area however few
+/// pixels that is: far away it fades, and is not drawn out to whole ones.
+#[test]
+fn a_decal_covers_its_area_near_and_far() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let mesh = floor_mesh(&gpu);
+    let unlit = unlit(&mut gpu.renderer);
+    let white = Texture::white(&gpu.device, &gpu.queue);
+    let size = Vec3::new(0.32, 0.5, 0.64);
+    let (a, b) = (size.x * 0.5, size.z * 0.5);
+    let pi = std::f32::consts::PI;
+    let ring = DecalShows3D::Ring { width: 0.06 };
+    for (shows, area) in [
+        (DecalShows3D::Picture(0), size.x * size.z),
+        (DecalShows3D::Disc, pi * a * b),
+        // A line of even width inside an ellipse is its length, nearly.
+        (ring, pi * (a * b - (a - 0.06) * (b - 0.06))),
+    ] {
+        // From 64 pixels across it to a fifth of one.
+        for half in [0.35_f32, 1.0, 3.0, 5.0, 8.0, 12.0, 20.0, 30.0, 45.0, 90.0] {
+            let pixel = 2.0 * half / SIZE as f32;
+            // Wherever it lies among the pixels.
+            let places = [(0.0, 0.0), (0.5, 0.5), (0.3, 0.1), (0.25, 0.75)];
+            let mut sum = 0.0;
+            for (x, z) in places {
+                let middle = Vec3::new(x * pixel, 0.0, z * pixel);
+                let picture = Shot {
+                    view: from_above(half),
+                    lighting: Lighting3D::DARK,
+                    material: &unlit,
+                    instances: vec![instance(Vec3::ZERO, flat(), 40.0, [0.0, 0.0, 0.0, 1.0])],
+                    decals: &[decal(middle, size, shows)],
+                    pictures: &[&white],
+                }
+                .draw(&mut gpu, &mesh);
+                let covered = picture.iter().map(|p| common::surface::decode(p[0]));
+                sum += covered.sum::<f32>() * pixel * pixel;
+            }
+            let off = sum / places.len() as f32 / area - 1.0;
+            eprintln!(
+                "{shows:?}, {pixel} m a pixel: {:+.1} % of its area",
+                off * 100.0
+            );
+            assert!(off.abs() < 0.06, "{shows:?} at {pixel} m a pixel: {off}");
+        }
+    }
+}
+
+/// A ring whose line reaches the middle is the disc, its middle too.
+#[test]
+fn a_ring_as_wide_as_its_radius_is_a_disc() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let mesh = floor_mesh(&gpu);
+    let unlit = unlit(&mut gpu.renderer);
+    for (half, width) in [(1.5, 1.0), (1.5, 3.0), (40.0, 1.0)] {
+        let mut shot = |shows| {
+            Shot {
+                view: from_above(half),
+                lighting: Lighting3D::DARK,
+                material: &unlit,
+                instances: floor(),
+                // In the middle of a pixel.
+                decals: &[decal(
+                    Vec3::new(half / SIZE as f32, 0.0, half / SIZE as f32),
+                    Vec3::new(2.0, 1.0, 2.0),
+                    shows,
+                )],
+                pictures: &[],
+            }
+            .draw(&mut gpu, &mesh)
+        };
+        let disc = shot(DecalShows3D::Disc);
+        assert!(disc.iter().any(|p| p[0] > 0), "there");
+        assert!(shot(DecalShows3D::Ring { width }) == disc, "{half} {width}");
     }
 }
 

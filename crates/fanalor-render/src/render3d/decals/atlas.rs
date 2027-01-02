@@ -10,5 +10,5 @@
 mod cells;
 mod draw;
 
-pub(super) use cells::{Cell, Cells};
+pub(super) use cells::{Cell, Cells, KEPT_FOR};
 pub(super) use draw::Atlas;

@@ -37,9 +37,11 @@ struct Decals3DGpu {
 
 // `s` with the decals its instance takes laid over it, in order: paint
 // over its colour, over what it gives off, and no metal where it covers.
+// What a decal gives off is light of its own on an `unlit` surface too,
+// which shows its base colour and no more.
 // The derivatives are read first, in uniform control flow; the atlas at an
 // explicit level, which may follow a branch.
-fn decal3d_surface(s: Surface, in: SurfaceInput) -> Surface {
+fn decal3d_surface(s: Surface, in: SurfaceInput, unlit: bool) -> Surface {
     let across = dpdx(in.world);
     let down = dpdy(in.world);
     var out = s;
@@ -58,9 +60,10 @@ fn decal3d_surface(s: Surface, in: SurfaceInput) -> Surface {
                 let at = (bitcast<u32>(f32(bit)) >> 23u) - 127u + select(32u, 0u, low);
                 let paint = decal3d_paint(min(at, 63u), in, across, down);
                 let left = 1.0 - paint.a;
-                out.base_color = out.base_color * left + paint.rgb;
+                let glow = paint.rgb * decals3d.decals[min(at, 63u)].look.x;
+                out.base_color = out.base_color * left + paint.rgb + select(vec3<f32>(0.0), glow, unlit);
                 out.metallic = out.metallic * left;
-                out.emissive = out.emissive * left + paint.rgb * decals3d.decals[min(at, 63u)].look.x;
+                out.emissive = out.emissive * left + glow;
             }
         }
     }
@@ -75,9 +78,8 @@ fn decal3d_paint(index: u32, in: SurfaceInput, across: vec3<f32>, down: vec3<f32
     let p = decal3d_turned(d, in.world) + vec3<f32>(d.box_x.w, d.box_y.w, d.box_z.w);
     let dx = decal3d_turned(d, across);
     let dy = decal3d_turned(d, down);
-    // How much of the pixel is inside each pair of the box's sides.
     let wide = max(abs(dx) + abs(dy), vec3<f32>(1.0e-6));
-    let inside = clamp((vec3<f32>(0.5) - abs(p)) / wide + 0.5, vec3<f32>(0.0), vec3<f32>(1.0));
+    let inside = decal3d_inside(p, wide, vec3<f32>(0.5));
     // 1 for a face that looks up the box to 60° from it, 0 from 90° on.
     let facing = smoothstep(0.0, 0.5, dot(in.normal, d.box_y.xyz) * d.look.z);
     let covered = d.color.a * inside.y * mix(1.0, facing, d.look.y);
@@ -85,7 +87,7 @@ fn decal3d_paint(index: u32, in: SurfaceInput, across: vec3<f32>, down: vec3<f32
         return vec4<f32>(0.0);
     }
     if d.look.w > 0.5 {
-        let round = decal3d_round(d, p.xz, dx.xz, dy.xz);
+        let round = decal3d_round(d, p.xz, dx.xz, dy.xz, wide.xz);
         return vec4<f32>(d.color.rgb, 1.0) * (covered * round);
     }
     if inside.x * inside.z <= 0.0 {
@@ -100,11 +102,19 @@ fn decal3d_turned(d: Decal3DGpu, v: vec3<f32>) -> vec3<f32> {
     return vec3<f32>(dot(d.box_x.xyz, v), dot(d.box_y.xyz, v), dot(d.box_z.xyz, v));
 }
 
+// How much of a pixel `wide` across at `p` is no farther than `reach` from
+// the middle, along each axis: no more than the whole of that is of it, so
+// what is smaller than a pixel fades as it covers less of one.
+fn decal3d_inside(p: vec3<f32>, wide: vec3<f32>, reach: vec3<f32>) -> vec3<f32> {
+    let covered = min((reach - abs(p)) / wide + 0.5, 2.0 * reach / wide);
+    return clamp(covered, vec3<f32>(0.0), vec3<f32>(1.0));
+}
+
 // How much of a pixel at `p`, in the box's square, the disc or the ring
 // that touches its sides covers: by the distance to its edge, in metres —
 // exact for a circle, within the curve's own radius for an ellipse — over
-// how much of it a pixel is.
-fn decal3d_round(d: Decal3DGpu, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> f32 {
+// how much of it a pixel is, `wide` of the square.
+fn decal3d_round(d: Decal3DGpu, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>, wide: vec2<f32>) -> f32 {
     let half_size = d.size.xy * 0.5;
     let at = p * d.size.xy;
     let out = length(p) * 2.0;
@@ -114,10 +124,25 @@ fn decal3d_round(d: Decal3DGpu, p: vec2<f32>, dx: vec2<f32>, dy: vec2<f32>) -> f
     let past = select((out - 1.0) * out / max(steep, 1.0e-12), -min(half_size.x, half_size.y), centre);
     let along = slope / max(steep, 1.0e-12);
     let pixel = length(vec2<f32>(dot(along, dx * d.size.xy), dot(along, dy * d.size.xy)));
-    let wide = max(pixel, 1.0e-6);
-    let disc = clamp(0.5 - past / wide, 0.0, 1.0);
-    let hole = clamp(0.5 - (past + d.size.z) / wide, 0.0, 1.0);
-    return select(disc, disc - hole, d.look.w > 1.5);
+    let edge = vec2<f32>(past, past + d.size.z) / max(pixel, 1.0e-6);
+    let disc = decal3d_ellipse(edge.x, p, wide, vec2<f32>(0.5));
+    let hole = decal3d_ellipse(edge.y, p, wide, vec2<f32>(0.5) - d.size.z / d.size.xy);
+    return select(disc, max(disc - hole, 0.0), d.look.w > 1.5);
+}
+
+// How much of a pixel `wide` across at `p` an ellipse of half sides `reach`
+// covers, `edge` pixels outside it: by that alone while it is larger than
+// the pixel, and as the box of its area where the pixel is the larger;
+// nothing for one of no size.
+fn decal3d_ellipse(edge: f32, p: vec2<f32>, wide: vec2<f32>, reach: vec2<f32>) -> f32 {
+    let least = min(reach.x, reach.y);
+    if least <= 0.0 {
+        return 0.0;
+    }
+    // √π ⁄ 2: a square's side for a circle's width.
+    let square = decal3d_inside(vec3<f32>(p, 0.0), vec3<f32>(wide, 1.0), vec3<f32>(reach * 0.886227, 1.0));
+    let small = max(wide.x / reach.x, wide.y / reach.y) * 0.5;
+    return mix(clamp(0.5 - edge, 0.0, 1.0), square.x * square.y, smoothstep(0.25, 0.5, small));
 }
 
 // The picture in `cell` at `uv`, 0 to 1 over it, premultiplied: up to four

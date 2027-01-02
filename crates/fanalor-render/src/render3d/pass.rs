@@ -168,9 +168,7 @@ impl Pass3D {
         self.lamp_tiles_drawn += shadow.lamp_tiles as u64;
         let environment = scene.environment;
         let sky_id = environment.map(EnvironmentMap3D::id);
-        let atlas_remade = self
-            .decals
-            .record(device, queue, encoder, &self.layouts, &scene.decals);
+        let atlas_remade = self.decals.record(device, queue, encoder, &scene.decals);
         let remade = shadow.remade || atlas_remade;
         if remade {
             self.spare_group = None;

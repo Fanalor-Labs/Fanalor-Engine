@@ -131,4 +131,4 @@ mod bank_tests;
 #[cfg(test)]
 mod custom_tests;
 #[cfg(test)]
-mod limits_tests;
+pub(in crate::render3d) mod limits_tests;

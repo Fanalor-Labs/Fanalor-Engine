@@ -12,7 +12,7 @@ const LARGEST: u32 = 1024;
 
 /// How many shots a picture is kept through unused: ten seconds of one
 /// camera, as a sprite's surface is.
-const KEPT_FOR: u64 = 600;
+pub(in super::super) const KEPT_FOR: u64 = 600;
 
 /// The same when room is wanted: no fewer than the shots of a frame or two,
 /// so two cameras a frame do not push out each other's pictures.
