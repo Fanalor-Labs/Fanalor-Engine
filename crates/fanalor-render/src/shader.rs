@@ -90,7 +90,7 @@ pub const PARTICLES_3D: &str = concat!(
 
 /// A view's ambient occlusion made from its depth, and its blur. See
 /// `render3d::ambient_occlusion`.
-pub const OCCLUSION_3D: &str = concat!(
+pub(crate) const OCCLUSION_3D: &str = concat!(
     include_str!("shaders/occlusion3d.wgsl"),
     "\n",
     include_str!("shaders/occlusion3d_make.wgsl")

@@ -12,7 +12,7 @@ use super::SurfaceBank;
 impl SurfaceBank {
     /// A bank of pipelines drawing the camera's depth alone
     /// ([`SurfacePass::Depth`]) against `layouts`' frame, the main pass's.
-    pub fn depth(device: &wgpu::Device, layouts: &SurfaceLayouts) -> Self {
+    pub(in crate::render3d) fn depth(device: &wgpu::Device, layouts: &SurfaceLayouts) -> Self {
         Self {
             pass: SurfacePass::Depth,
             layouts: super::layouts::PipelineLayouts::new(
