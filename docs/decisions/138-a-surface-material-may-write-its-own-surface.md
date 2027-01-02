@@ -11,7 +11,8 @@ broken one is a material with an error, never a crash.
   until now), with `uniforms` by stage 83's rules (`f32`, `vec2`, `vec4`,
   name order, ≤ 256 bytes, NaN read as 0 and said), **`textures: {"noise":
   Data("textures/noise.png"), "decal": Color("…")}`** — at most four
-  (eight since 0.6.4, d169, in a larger group 1 of their own), by
+  (eight in 0.6.4, d169; four again since 0.7, each of which may hold
+  layers, 189), by
   WGSL name, colour decoded from sRGB, data read as stored (Godot's
   `source_color` hint, the other way round: a picture says so, as in our
   standard slots) — and **`lighting: Lit | Unlit`** (Lit not written).
