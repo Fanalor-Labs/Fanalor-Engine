@@ -25,6 +25,13 @@ impl Renderer {
         self.exposure3d.begin_frame();
     }
 
+    /// How many frames were begun ([`begin_frame`](Self::begin_frame)) since
+    /// the renderer was made: which frame this is, for what is kept from
+    /// one to the next and may be asked about several times in each.
+    pub fn frames_begun(&self) -> u64 {
+        self.state3d.frame
+    }
+
     /// How many 3D shots' target sets are kept: for a test, or a memory
     /// readout.
     pub fn kept_3d_targets(&self) -> usize {

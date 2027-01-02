@@ -426,6 +426,56 @@ fn a_lost_device_has_its_tiles_drawn_again() {
 }
 
 #[test]
+fn a_light_keeps_its_tiles_while_other_worlds_are_drawn_in_the_frame() {
+    let root = fanalor_testkit::scratch_root();
+    // Room for one of the two lights.
+    std::fs::write(
+        root.join("default.render.ron"),
+        "(version: 1, lamp_shadow_tiles: 6)",
+    )
+    .expect("written");
+    let boxes = ["scenes/shadows3d.ron", "scenes/shapes3d.ron"];
+    for scene in boxes {
+        fanalor_testkit::copy_workspace_asset(&root, scene);
+    }
+    let mut session = empty(root.path());
+    let world = session.world_mut();
+    cube(world, Vec3::new(0.0, -0.5, 0.0), Vec3::new(40.0, 1.0, 20.0));
+    for x in [-4.0, 4.0] {
+        point(world, Vec3::new(x, 2.0, 0.0), 5.0);
+        cube(world, Vec3::new(x, 0.5, 1.0), Vec3::splat(0.5));
+    }
+    let eye = camera(world, (Vec3::new(-0.3, 4.0, 12.0), Vec3::ZERO), 60.0);
+    // Which box has a shadow before it: the left one's light's or the
+    // right's. Not by the tiles drawn: a picture with a sun makes the map
+    // again.
+    let left_casts = |session: &Headless, shot: &fanalor_core::Screenshot| {
+        let [left, right] =
+            [-4.0, 4.0].map(|x| sum(shot, pixel_of(session.world(), Vec3::new(x, 0.0, 1.6))));
+        assert!(left.max(right) > left.min(right) * 2, "{left} {right}");
+        left < right
+    };
+    let Some(first) = shoot(&mut session, "tiles-kept") else {
+        return;
+    };
+    assert!(left_casts(&session, &first), "the nearer");
+    // The eye sways over the middle, and each frame of the editor draws
+    // another world's picture first.
+    for (i, x) in [0.3, -0.3].into_iter().enumerate() {
+        let path = [AssetPath::new(boxes[i]).expect("a path")];
+        let limit = std::time::Instant::now() + std::time::Duration::from_secs(60);
+        while session.thumbnails(&path).drawn <= i as u64 {
+            assert!(std::time::Instant::now() < limit, "no thumbnail");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        let at = session.world_mut().get_mut::<Transform3D>(eye);
+        at.expect("placed").translation.x = x;
+        let shot = shoot(&mut session, "tiles-kept").expect("drawn");
+        assert!(left_casts(&session, &shot), "it keeps them at {x}");
+    }
+}
+
+#[test]
 fn another_world_drawn_between_two_frames_leaves_no_shadow_of_its_own() {
     let root = fanalor_testkit::scratch_root();
     fanalor_testkit::copy_workspace_asset(&root, "scenes/lamps3d.ron");

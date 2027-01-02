@@ -128,8 +128,10 @@ impl World3D {
 
     /// Reads `default.render.ron` under `root` the first time a frame has a
     /// 3D camera, and hands the renderer its MSAA (the shadow resolution,
-    /// the lamps' tiles and the sky cube's size are read by each shot); starts the frame's
-    /// skies, read from `root`.
+    /// the lamps' tiles and the sky cube's size are read by each shot);
+    /// starts the frame's skies, read from `root`. May be called several
+    /// times a frame: the editor does for the scene's render textures, its
+    /// own view and each side world.
     pub fn prepare(&mut self, renderer: &mut Renderer, root: &Path) {
         let settings = *self
             .settings
@@ -138,7 +140,7 @@ impl World3D {
         renderer.set_anisotropy(settings.anisotropy);
         renderer.set_exposure_seconds(self.frame_seconds);
         self.skies.tick(root);
-        self.lamps.begin_frame();
+        self.lamps.start(renderer.frames_begun());
     }
 
     /// Reads `path` again if it is a panorama a sky was drawn from — the

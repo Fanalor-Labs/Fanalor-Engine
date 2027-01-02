@@ -12,20 +12,32 @@ use fanalor_scene::lighting3d::{Gathered3D, LampChoice3D};
 #[derive(Debug, Default)]
 pub(super) struct LampEyes {
     eyes: HashMap<u64, Eye>,
+    /// The frame being drawn.
+    frame: u64,
 }
 
 #[derive(Debug, Default)]
 struct Eye {
     choice: LampChoice3D,
-    /// Whether it drew since the frame began.
-    drew: bool,
+    /// The frame it last drew in.
+    drew: u64,
 }
 
 impl LampEyes {
-    /// Starts a frame: lets go of the eyes that drew none of the last — a
-    /// camera turned off or despawned.
-    pub fn begin_frame(&mut self) {
-        self.eyes.retain(|_, eye| std::mem::take(&mut eye.drew));
+    /// Says the frame being drawn is number `frame`
+    /// ([`Renderer::frames_begun`](fanalor_render::Renderer::frames_begun)),
+    /// as often in it as asked: lets go of the eyes that drew in neither the
+    /// last nor the one before — a camera turned off or despawned — as an
+    /// automatic exposure's are. A number that went back is a new
+    /// renderer's: every eye counts as drawn in it.
+    pub fn start(&mut self, frame: u64) {
+        if frame < self.frame {
+            for eye in self.eyes.values_mut() {
+                eye.drew = frame;
+            }
+        }
+        self.frame = frame;
+        self.eyes.retain(|_, eye| eye.drew + 2 >= frame);
     }
 
     /// [`Gathered3D::fit_lamps`] with the lights `eye` chose last.
@@ -36,7 +48,7 @@ impl LampEyes {
         (view, resolution, tiles): (&View3D, u32, usize),
     ) -> usize {
         let eye = self.eyes.entry(eye).or_default();
-        eye.drew = true;
+        eye.drew = self.frame;
         gathered.fit_lamps(view, resolution, tiles, &mut eye.choice)
     }
 }
@@ -75,21 +87,29 @@ mod tests {
             let lamps = gathered.lighting.lamp_shadows.expect("one casts");
             lamps.lights()[0].light
         };
+        eyes.start(7);
         assert_eq!(chosen(&mut eyes, 1, -0.5), 0);
         assert_eq!(chosen(&mut eyes, 2, 0.5), 1);
-        for _ in 0..3 {
-            eyes.begin_frame();
+        // A new renderer's frames start from 1 again, and keep them too.
+        for frame in [8, 9, 10, 1, 2] {
+            // The editor says the frame again before each part of it: the
+            // scene's render textures, side worlds, its own view.
+            eyes.start(frame);
+            eyes.start(frame);
             assert_eq!(
                 chosen(&mut eyes, 1, 0.3),
                 0,
                 "kept, though the other is larger"
             );
+            eyes.start(frame);
             assert_eq!(chosen(&mut eyes, 2, -0.3), 1);
+            eyes.start(frame);
         }
-        // The second draws nothing for a frame: it starts over.
-        eyes.begin_frame();
-        chosen(&mut eyes, 1, 0.3);
-        eyes.begin_frame();
+        // The second draws nothing for two frames: it starts over.
+        for frame in [3, 4, 5] {
+            eyes.start(frame);
+            chosen(&mut eyes, 1, 0.3);
+        }
         assert_eq!(eyes.eyes.len(), 1);
         assert_eq!(chosen(&mut eyes, 2, -0.3), 0);
     }
