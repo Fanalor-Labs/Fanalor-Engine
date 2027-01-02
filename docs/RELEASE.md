@@ -295,6 +295,7 @@ on `main` first and cherry-picked, and 0.7.0 would list it again.
 | `CHANGELOG.md` | both sides' lines and links, newest first; `[Unreleased]` compares from the newest of them all |
 | `changelog/unreleased/` | `main`'s fragments, less those deleted above |
 | README, the site, the guide's tag, the bug template | 0.6.7's words until 0.7.0 is released; then `main`'s, with 0.6.7's paragraph and its entry on the changelog pages added |
+| `crates/fanalor-build/template/since.txt` and `PINNED`, its digest (`standalone/made_for/tests.rs`) | `main`'s, both: each branch's are of its own template. Where the merge changes `main`'s template too, the release it ships in from `main` and the digest the test then gives |
 | `docs/superpowers/STATUS.md` | `main`'s, with what the patch found still open |
 | Code | the fix in the shape `main` has now, its test kept; where 0.7 took away what it fixed, `main`'s, the merge's message saying so |
 

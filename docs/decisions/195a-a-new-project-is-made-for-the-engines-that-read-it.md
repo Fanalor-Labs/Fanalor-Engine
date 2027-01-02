@@ -39,11 +39,15 @@ template calls `android_main!`, new in 0.6.5, so 0.6.6's Hub asked for
   Create off. Opening and upgrading ask nothing of this: every version is
   offered there, as before.
 - No network is asked: the rule reads the tag's name. Offline, the Hub's own
-  version is offered as before.
+  version is offered as before; a Hub built before its release offers a new
+  project none and an upgrade the release before.
 
 **What keeps it true.** A test pins `since.txt` beside a digest of all a
-project is made of (templates and copied assets), so a change to any of it
-fails until both are written again. Another fails when the workspace's
+project is made of: the templates, the copied assets, and the root manifest
+as written, so the engine's edition, its `dev` and `dist` profiles and the
+versions of the three crates a game names (`log`, `serde`, `serde_json`) are
+in it, and a bump of any other is not. A change to any of it fails until the
+pin is written again. Another fails when the workspace's
 version leaves the template's minor behind, and `cargo xtask release-check`
 fails a release its template is not for. After the tag, a project is made
 with no `--engine-path` and built: the release checklist has the box.
@@ -74,5 +78,7 @@ with no `--engine-path` and built: the release checklist has the box.
 - The digest does not say whether an engine reads a change: whoever writes
   `since.txt` does. A release left as it is for a change that needs a newer
   patch is caught only by building on the older tag.
+- Between a release's version bump and its tag, minutes or hours, a build of
+  `main` takes itself for released and pins a project to a tag not out yet.
 - Another tag of the same minor still gets no `Cargo.lock`
   (185's Not yet).
