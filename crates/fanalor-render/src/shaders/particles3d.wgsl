@@ -101,7 +101,7 @@ fn particle_left(at: vec4<f32>, soft: f32) -> f32 {
     let uv = at.xy / vec2<f32>(textureDimensions(scene_depth));
     let behind = occlusion3d_metres(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).r);
     let left = clamp((behind - occlusion3d_metres(at.z)) / max(soft, 1.0e-6), 0.0, 1.0);
-    return select(1.0, left, soft > 0.0 && occlusion3d.params.w > 0.5);
+    return select(1.0, left, soft > 0.0 && occlusion3d_view.params.w > 0.5);
 }
 
 // The particle's colour and coverage at a pixel, before the fog.

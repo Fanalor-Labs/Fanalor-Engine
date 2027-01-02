@@ -13,7 +13,7 @@ var<private> occlusion3d_seen: f32 = 1.0;
 // fragment lies in, so a floor seen along it finds its own and a wall does
 // not take the dark of what stands before it.
 fn occlusion3d_at(at: vec4<f32>) -> f32 {
-    if occlusion3d.params.z < 0.5 {
+    if occlusion3d_view.params.z < 0.5 {
         return 1.0;
     }
     let slope = vec2<f32>(dpdx(at.z), dpdy(at.z));
@@ -41,6 +41,6 @@ fn occlusion3d_at(at: vec4<f32>) -> f32 {
 }
 
 // What an entry point of a surface in the depth begins with.
-fn see_occlusion3d(at: vec4<f32>) {
+fn occlusion3d_see(at: vec4<f32>) {
     occlusion3d_seen = select(occlusion3d_at(at), 1.0, standard.flags.w > 0.5);
 }

@@ -24,6 +24,15 @@ const MOST_HEIGHT: f32 = 0.15;
 // at the radius.
 const FALLOFF_FROM: f32 = 0.4;
 
+// A texel of the occlusion: how much of the ambient is seen, and the depth it
+// was made at, all but the last seven of its bits. Four bytes, so that every
+// backend can draw it.
+fn occlusion3d_texel(seen: f32, depth: f32) -> vec4<f32> {
+    let bits = bitcast<u32>(depth) >> 7u;
+    let bytes = vec3<u32>(bits >> 16u, bits >> 8u, bits) & vec3<u32>(255u);
+    return vec4<f32>(seen, vec3<f32>(bytes) / 255.0);
+}
+
 @vertex
 fn vs_full(@builtin(vertex_index) index: u32) -> @builtin(position) vec4<f32> {
     let corner = vec2<f32>(f32(index & 1u), f32(index >> 1u));
@@ -41,8 +50,8 @@ fn depth_at(pixel: vec2<i32>, size: vec2<i32>) -> f32 {
 fn place(pixel: vec2<i32>, depth: f32, size: vec2<i32>) -> vec3<f32> {
     let ndc = (vec2<f32>(pixel) + 0.5) / vec2<f32>(size) * vec2<f32>(2.0, -2.0) + vec2<f32>(-1.0, 1.0);
     let z = occlusion3d_metres(depth);
-    let wide = select(z, 1.0, occlusion3d.view.w > 0.5);
-    return vec3<f32>(ndc * occlusion3d.view.xy * wide, -z);
+    let wide = select(z, 1.0, occlusion3d_view.view.w > 0.5);
+    return vec3<f32>(ndc * occlusion3d_view.view.xy * wide, -z);
 }
 
 // The way along the surface at `pixel` from it to the next along `axis`, by
@@ -98,7 +107,7 @@ fn fs_occlusion(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         return occlusion3d_texel(1.0, 0.0);
     }
     let here = place(pixel, depth, size);
-    let flat_view = occlusion3d.view.w > 0.5;
+    let flat_view = occlusion3d_view.view.w > 0.5;
     let view = select(-normalize(here), vec3<f32>(0.0, 0.0, 1.0), flat_view);
     let right = along(pixel, vec2<i32>(1, 0), here, depth, size);
     let down = along(pixel, vec2<i32>(0, 1), here, depth, size);
@@ -107,8 +116,8 @@ fn fs_occlusion(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
     normal = normal * select(-1.0, 1.0, dot(normal, view) >= 0.0);
 
     // How many pixels the radius covers here, and no more than the most.
-    let a_metre = occlusion3d.view.z / select(-here.z, 1.0, flat_view);
-    let asked = occlusion3d.params.x * a_metre;
+    let a_metre = occlusion3d_view.view.z / select(-here.z, 1.0, flat_view);
+    let asked = occlusion3d_view.params.x * a_metre;
     let reach = min(asked, MOST_HEIGHT * f32(size.y));
     let radius = reach / a_metre;
     // Nothing to see within a pixel or two: none of it from four on.
@@ -148,7 +157,7 @@ fn fs_occlusion(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         open = open + share * (arc(n - PI * 0.5, n) + arc(n + PI * 0.5, n));
     }
     let share_seen = clamp(seen / max(open, 1.0e-6), 0.0, 1.0);
-    return occlusion3d_texel(mix(1.0, pow(share_seen, occlusion3d.params.y), shown), depth);
+    return occlusion3d_texel(mix(1.0, pow(share_seen, occlusion3d_view.params.y), shown), depth);
 }
 
 fn raw_at(texel: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
