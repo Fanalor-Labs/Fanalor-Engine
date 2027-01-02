@@ -223,9 +223,7 @@ and `UiSettings` is folded into `Settings` (173a).
 - **The API** (173b): older event records (`CollisionEvent2D`/`3D`,
   `JointBroken2D`/`3D`, …) stay exhaustive; structs games do not build
   (`Settings`, `RenderSettings`, `SolverParams`, `Limits`, …) have no
-  setters; `CUSTOM_TEXTURES` stays 4 and the textures past it go through
-  `_with_more` calls, which 0.7 can fold into one array of eight (d169);
-  a patch of 0.6 after 0.7's first break is cut from `support/0.6`
+  setters; a patch of 0.6 after 0.7's first break is cut from `support/0.6`
   (RELEASE.md, decision 187).
 - **Clip events** (175): points only, no notify states; one string
   argument; only a sound built in; not replicated; no bridge command.
@@ -341,13 +339,13 @@ and `UiSettings` is folded into `Settings` (173a).
   values or margin for the hook; no motion vectors; the editor's preview
   sphere is drawn at time 0, not animated or framed by the margin; CPU
   queries (picking by collider, snapping) do not follow the offset.
-- **Surface textures** (decision d169): eight of a material's own take all
-  sixteen a fragment stage has, so an engine texture still to come there
-  (point-light shadows, a reflection probe, a cookie) must share one that
-  is there; no texture arrays (a new kind of texture in the material's
-  file, a break: a minor's work); no mipmaps, so a fine ground shimmers
-  far away (it changes every 3D picture: 0.7's, or a setting off by
-  default); no sampler of a texture's own (clamped, nearest); a sprite
+- **Surface textures** (decisions 188 and 189): a material's own take four of
+  the sixteen a fragment stage has, which leaves four for the engine's still
+  to come there (point-light shadows, a decal atlas, ambient occlusion); no
+  sampler of a texture's own (clamped, nearest); a render texture is no
+  layer and has no smaller levels, nor has an atlas's frame; a normal map
+  declared `Data`, as a custom surface's is, is averaged as numbers; a bumpy
+  metal far away is a little too shiny; no compressed textures; a sprite
   material still has no texture but its sprite's.
 - **Mesh colliders** (decision d172): a query of the past (`Rewound3D`)
   meets a mesh scaled since only where a step built it at that scale; a
