@@ -1,6 +1,8 @@
 //! The textures one 3D shot is drawn into: colour (multisampled or not),
-//! its resolve, and depth — all one size.
+//! its resolve, and depth — all one size — and what its ambient occlusion
+//! is made in.
 
+use super::ambient_occlusion::{AmbientOcclusion3D, OcclusionTargets};
 use super::depth::DepthTarget;
 use super::hdr::Hdr3D;
 
@@ -20,6 +22,9 @@ pub struct Targets3D {
     /// The single-sampled picture, when `color` is multisampled.
     resolved: Option<wgpu::TextureView>,
     depth: DepthTarget,
+    /// What its ambient occlusion looks like, and is drawn in: `None`, and
+    /// no texture, without one.
+    occlusion: Option<(AmbientOcclusion3D, OcclusionTargets)>,
     /// Every texture, destroyed when remade or dropped.
     textures: Vec<wgpu::Texture>,
 }
@@ -73,6 +78,7 @@ impl Targets3D {
             color,
             resolved,
             depth: DepthTarget::with_samples(device, width, height, hdr.samples),
+            occlusion: None,
             textures,
         }
     }
@@ -83,8 +89,37 @@ impl Targets3D {
         if self.size() == (width.max(1), height.max(1)) {
             return false;
         }
+        let occlusion = self.ambient_occlusion();
         *self = Self::new(device, self.hdr, width, height);
+        self.set_ambient_occlusion(device, occlusion);
         true
+    }
+
+    /// Draws what is drawn into them with the ambient occlusion `look`, its
+    /// textures made if they are not; `None`, as they are made, draws none
+    /// and lets those go.
+    pub fn set_ambient_occlusion(
+        &mut self,
+        device: &wgpu::Device,
+        look: Option<AmbientOcclusion3D>,
+    ) {
+        let (width, height) = self.size();
+        self.occlusion = look.map(|look| match self.occlusion.take() {
+            Some((_, targets)) => (look, targets),
+            None => (look, OcclusionTargets::new(device, width, height)),
+        });
+    }
+
+    /// The ambient occlusion they are drawn with.
+    pub fn ambient_occlusion(&self) -> Option<AmbientOcclusion3D> {
+        self.occlusion.as_ref().map(|(look, _)| *look)
+    }
+
+    /// The same, with what it is drawn in.
+    pub(super) fn occlusion(&self) -> Option<(AmbientOcclusion3D, &OcclusionTargets)> {
+        self.occlusion
+            .as_ref()
+            .map(|(look, targets)| (*look, targets))
     }
 
     /// The format and samples they were made with.

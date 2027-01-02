@@ -180,6 +180,7 @@ impl StandardFile {
             double_sided: self.double_sided,
             unlit: self.unlit,
             uv_transform: self.uv_transform,
+            ambient_occlusion: true,
         }
     }
 

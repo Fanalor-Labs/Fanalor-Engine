@@ -70,6 +70,14 @@ pub fn frame() -> Vec<wgpu::BindGroupLayoutEntry> {
         entry(4, FRAGMENT, texture(FILTERED, Cube)),
         entry(5, FRAGMENT, texture(FILTERED, D2)),
         entry(6, FRAGMENT, FILTERING),
+        // The ambient occlusion, its depth in three of its bytes, and the
+        // block that says how to read it.
+        entry(
+            10,
+            FRAGMENT,
+            texture(wgpu::TextureSampleType::Float { filterable: false }, D2),
+        ),
+        entry(11, FRAGMENT, BLOCK),
     ]
 }
 

@@ -1,6 +1,6 @@
 // An emitter's particles in the 3D pass: one quad an instance, its axes
 // placed on the CPU (`render3d::particles::ParticleInstance3D`). Follows
-// frame3d.wgsl and environment3d.wgsl (`shader::PARTICLES_3D`).
+// frame3d.wgsl, environment3d.wgsl and occlusion3d.wgsl (`shader::PARTICLES_3D`).
 
 // Lit by the sun and the ambient; a soft dot in place of the texture.
 const LIT: u32 = 1u;
@@ -16,6 +16,11 @@ struct ParticleLight {
 };
 
 @group(2) @binding(0) var<uniform> light: ParticleLight;
+
+// The opaque surfaces' depth, read through a nearest sampler: a
+// `textureLoad` of one is 0 on WebGL2. White, and not read, without one.
+@group(3) @binding(0) var scene_depth: texture_2d<f32>;
+@group(3) @binding(1) var depth_sampler: sampler;
 
 struct ParticleIn {
     @location(0) position: vec3<f32>,
@@ -37,6 +42,8 @@ struct ParticleOut {
     @location(3) color: vec4<f32>,
     // 1 for the dot, 0 for the picture.
     @location(4) round: f32,
+    // Over how many metres before an opaque surface it fades; 0, none.
+    @location(5) @interpolate(flat, either) soft: f32,
 };
 
 // The light toward `n`: irradiance over π. `SkyIrradiance::at` on the CPU.
@@ -84,7 +91,17 @@ fn vs_particle(particle: ParticleIn, @builtin(vertex_index) index: u32) -> Parti
     out.uv = mix(particle.uv.xy, particle.uv.zw, vec2<f32>(s, t));
     out.color = vec4<f32>(particle.color.rgb * light_here, particle.color.a);
     out.round = f32((particle.flags & ROUND) != 0u);
+    out.soft = f32(particle.flags >> 16u) / 1024.0;
     return out;
+}
+
+// How much of a particle is left at a pixel: all of it, but for a soft one
+// within reach of what is opaque behind it.
+fn particle_left(at: vec4<f32>, soft: f32) -> f32 {
+    let uv = at.xy / vec2<f32>(textureDimensions(scene_depth));
+    let behind = occlusion3d_metres(textureSampleLevel(scene_depth, depth_sampler, uv, 0.0).r);
+    let left = clamp((behind - occlusion3d_metres(at.z)) / max(soft, 1.0e-6), 0.0, 1.0);
+    return select(1.0, left, soft > 0.0 && occlusion3d.params.w > 0.5);
 }
 
 // The particle's colour and coverage at a pixel, before the fog.
@@ -94,7 +111,7 @@ fn particle_color(in: ParticleOut) -> vec4<f32> {
     let inside = max(1.0 - dot(in.corner, in.corner), 0.0);
     let shown = mix(texel, vec4<f32>(1.0, 1.0, 1.0, inside * inside), in.round);
     let color = shown * in.color;
-    return vec4<f32>(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(MAX_LIGHT)), clamp(color.a, 0.0, 1.0));
+    return vec4<f32>(clamp(color.rgb, vec3<f32>(0.0), vec3<f32>(MAX_LIGHT)), clamp(color.a, 0.0, 1.0) * particle_left(in.clip, in.soft));
 }
 
 // Covers what is behind, fogged as a surface is; premultiplied.

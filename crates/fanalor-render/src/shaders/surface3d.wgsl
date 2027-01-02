@@ -22,7 +22,8 @@ struct StandardBlock {
     emissive: vec4<f32>,
     // metallic, roughness, normal scale, occlusion strength.
     factors: vec4<f32>,
-    // x: the mask's cutoff; y: 1 unlit; z: 1 with a normal map.
+    // x: the mask's cutoff; y: 1 unlit; z: 1 with a normal map; w: 1 out of
+    // the ambient occlusion, a sprite's.
     flags: vec4<f32>,
     // The UV transform's rows: uv' = (dot(x.xy, uv) + x.z, dot(y.xy, uv) + y.z).
     uv_x: vec4<f32>,

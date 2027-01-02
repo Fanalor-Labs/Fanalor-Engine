@@ -15,6 +15,7 @@
 //! the GPU first ([`JointPalette3D`]). An emitter's particles are one
 //! instanced draw of their own, among the blended ([`ParticleDraws3D`]).
 
+mod ambient_occlusion;
 mod bounds;
 mod depth;
 mod depth_draws;
@@ -25,6 +26,7 @@ mod grid;
 mod hdr;
 mod instance;
 mod instance_buffer;
+mod kept_groups;
 mod lighting;
 mod mesh;
 mod mesh_data;
@@ -43,6 +45,7 @@ mod vertex;
 mod view;
 mod winding;
 
+pub use ambient_occlusion::AmbientOcclusion3D;
 pub use bounds::Aabb3;
 pub use depth::{DepthTarget, DEPTH_CLEAR, DEPTH_COMPARE, DEPTH_FORMAT};
 pub use exposure::{

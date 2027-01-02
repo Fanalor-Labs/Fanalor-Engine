@@ -27,9 +27,9 @@ pub const SURFACE_ENTRY: &str = "surface";
 /// How many textures of its own a custom surface may sample, beside the
 /// standard five, each of them a picture or up to
 /// [`MAX_TEXTURE_LAYERS`] in layers. WebGL2 guarantees a shader stage 16, as
-/// WebGPU's default limits do: with the shadow array, the specular cube and
-/// the BRDF table this leaves four, for what a lit surface reads that is not
-/// its material's
+/// WebGPU's default limits do: with the shadow array, the specular cube, the
+/// BRDF table and the ambient occlusion this leaves three, for what a lit
+/// surface reads that is not its material's
 /// (docs/decisions/189-a-materials-texture-may-hold-layers.md).
 pub const CUSTOM_TEXTURES: usize = 4;
 
@@ -58,6 +58,7 @@ const ENTRIES: &str = r#"
 // only where nothing was drawn.
 @fragment
 fn fs_opaque(vertex: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    see_occlusion3d(vertex.clip);
     let in = surface_input(vertex, front);
     let s = surface(in);
     return vec4<f32>(surface_color(s, in), 1.0);
@@ -66,6 +67,7 @@ fn fs_opaque(vertex: VertexOut, @builtin(front_facing) front: bool) -> @location
 // Cut out under the cutoff, opaque elsewhere: one sample a pixel.
 @fragment
 fn fs_mask(vertex: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    see_occlusion3d(vertex.clip);
     let in = surface_input(vertex, front);
     let s = surface(in);
     let color = surface_color(s, in);
@@ -84,6 +86,7 @@ fn fs_mask(vertex: VertexOut, @builtin(front_facing) front: bool) -> @location(0
 // so over an opaque clear a covered sample stays opaque.
 @fragment
 fn fs_mask_coverage(vertex: VertexOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+    see_occlusion3d(vertex.clip);
     let in = surface_input(vertex, front);
     let s = surface(in);
     let ramp = max(fwidth(s.alpha), 1.0e-4);

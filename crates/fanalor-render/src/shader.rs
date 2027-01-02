@@ -42,7 +42,11 @@ pub const SURFACE_3D: &str = concat!(
     "\n",
     include_str!("shaders/sky_light3d.wgsl"),
     "\n",
-    include_str!("shaders/environment3d.wgsl")
+    include_str!("shaders/environment3d.wgsl"),
+    "\n",
+    include_str!("shaders/occlusion3d.wgsl"),
+    "\n",
+    include_str!("shaders/occlusion3d_read.wgsl")
 );
 
 /// The 3D sky: a gradient by elevation, or a panorama, drawn behind
@@ -73,7 +77,17 @@ pub const PARTICLES_3D: &str = concat!(
     "\n",
     include_str!("shaders/environment3d.wgsl"),
     "\n",
+    include_str!("shaders/occlusion3d.wgsl"),
+    "\n",
     include_str!("shaders/particles3d.wgsl")
+);
+
+/// A view's ambient occlusion made from its depth, and its blur. See
+/// `render3d::ambient_occlusion`.
+pub const OCCLUSION_3D: &str = concat!(
+    include_str!("shaders/occlusion3d.wgsl"),
+    "\n",
+    include_str!("shaders/occlusion3d_make.wgsl")
 );
 
 /// The editor's selection outline over a 3D view, from the ID pass's mask

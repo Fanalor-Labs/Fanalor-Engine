@@ -1,6 +1,7 @@
 //! The main pass's group 0: the frame, its lights, its shadow map and its
-//! sky's light.
+//! sky's light, and what stands round each point.
 
+use super::ambient_occlusion::OcclusionTargets;
 use super::shadow::ShadowMap3D;
 use super::sky_light::EnvironmentMap3D;
 use super::surface::SurfaceLayouts;
@@ -8,7 +9,8 @@ use super::surface::SurfaceLayouts;
 /// Group 0 of the main pass: the frame's view and its lights, `map`'s
 /// layers through the comparison sampler, and `sky`'s prefiltered cube
 /// beside the BRDF table — the stand-in map or cube where there is none,
-/// which the light uniform says is not read.
+/// which the light uniform says is not read — and the view's ambient
+/// occlusion as `block` says, white where there is none to read.
 pub(super) fn frame_group(
     device: &wgpu::Device,
     layouts: &SurfaceLayouts,
@@ -16,6 +18,7 @@ pub(super) fn frame_group(
     lights: &wgpu::Buffer,
     map: Option<&ShadowMap3D>,
     sky: Option<&EnvironmentMap3D>,
+    (block, occlusion): (&wgpu::Buffer, Option<&OcclusionTargets>),
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("frame-3d"),
@@ -52,6 +55,16 @@ pub(super) fn frame_group(
             wgpu::BindGroupEntry {
                 binding: 6,
                 resource: wgpu::BindingResource::Sampler(&layouts.sky.sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 10,
+                resource: wgpu::BindingResource::TextureView(
+                    occlusion.map_or(&layouts.white, OcclusionTargets::occlusion),
+                ),
+            },
+            wgpu::BindGroupEntry {
+                binding: 11,
+                resource: block.as_entire_binding(),
             },
         ],
     })

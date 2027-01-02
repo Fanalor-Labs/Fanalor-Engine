@@ -39,6 +39,11 @@ pub enum SurfacePass {
     /// front of the cascade flattened onto it (`vs_shadow`), an opaque
     /// surface with no fragment stage, a masked one cut out (`fs_cutout`).
     Shadow,
+    /// The camera's depth alone, one sample a pixel, drawn before the main
+    /// pass for its ambient occlusion: the main pass's own vertex entries and
+    /// group 0, an opaque surface with no fragment stage, a masked one cut
+    /// out.
+    Depth,
     /// The editor's ID pass (stage 146): each fragment's instance id and
     /// depth into the bank's target — the pick's
     /// [`PICK_FORMAT`](crate::render3d::PICK_FORMAT), or the outline's
@@ -64,15 +69,16 @@ pub enum SurfaceVertex {
 }
 
 impl SurfaceVertex {
-    /// `pass`'s vertex entry point for this layout. Every pair is named, so
+    /// `pass`'s vertex entry point for this layout, the main pass's for the
+    /// depth drawn before it, which is of the same vertices. Every pair is named, so
     /// a pass added is a compile error here, not a missing entry point
     /// when its pipeline is made.
     pub(crate) fn entry(self, pass: SurfacePass) -> &'static str {
         match (self, pass) {
-            (Self::Plain, SurfacePass::Main) => "vs_main",
+            (Self::Plain, SurfacePass::Main | SurfacePass::Depth) => "vs_main",
             (Self::Plain, SurfacePass::Shadow) => "vs_shadow",
             (Self::Plain, SurfacePass::Id) => "vs_id",
-            (Self::Skinned, SurfacePass::Main) => "vs_main_skinned",
+            (Self::Skinned, SurfacePass::Main | SurfacePass::Depth) => "vs_main_skinned",
             (Self::Skinned, SurfacePass::Shadow) => "vs_shadow_skinned",
             (Self::Skinned, SurfacePass::Id) => "vs_id_skinned",
         }
@@ -115,6 +121,10 @@ mod tests {
                 assert!(!names.contains(&name), "{name} named twice");
                 names.push(name);
             }
+            assert_eq!(
+                vertex.entry(SurfacePass::Depth),
+                vertex.entry(SurfacePass::Main)
+            );
         }
         assert_eq!(
             SurfaceVertex::Skinned.entry(SurfacePass::Id),

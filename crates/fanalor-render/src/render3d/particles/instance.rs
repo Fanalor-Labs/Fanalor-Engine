@@ -17,7 +17,8 @@ pub struct ParticleInstance3D {
     pub right: [f32; 3],
     /// From the middle to the picture's top edge, in the world.
     pub up: [f32; 3],
-    /// [`LIT`](Self::LIT) and [`ROUND`](Self::ROUND), or 0.
+    /// [`LIT`](Self::LIT) and [`ROUND`](Self::ROUND), or 0, and over them
+    /// how softly it meets what is opaque ([`soft`](Self::soft)).
     pub flags: u32,
     /// What the picture is multiplied by: linear RGB, past 1 for what
     /// glows, and alpha.
@@ -34,6 +35,17 @@ impl ParticleInstance3D {
     /// A soft round dot in place of the texture: full in the middle,
     /// nothing at the edge.
     pub const ROUND: u32 = 2;
+
+    /// What to add to [`flags`](Self::flags) for a particle that fades over
+    /// its last `metres` before what is opaque behind it, rather than being
+    /// cut where it goes into it; none for 0, and for less or no number.
+    /// Without effect where nothing draws the depth it is told by
+    /// ([`Renderer::set_ambient_occlusion`](crate::Renderer::set_ambient_occlusion)).
+    /// Held in 1024ths of a metre: 64 metres at most.
+    pub fn soft(metres: f32) -> u32 {
+        // No number is 0, as what is below it is.
+        u32::from((metres * 1024.0).round() as u16) << 16
+    }
 
     /// The whole picture.
     pub const WHOLE: [u16; 4] = [0, 0, u16::MAX, u16::MAX];
@@ -74,6 +86,19 @@ impl ParticleInstance3D {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn how_soft_it_is_lies_over_its_flags() {
+        let soft = ParticleInstance3D::soft;
+        assert_eq!(soft(0.0), 0);
+        assert_eq!((soft(-1.0), soft(f32::NAN)), (0, 0));
+        assert_eq!(soft(0.5), 512 << 16);
+        assert_eq!(
+            soft(0.5) & (ParticleInstance3D::LIT | ParticleInstance3D::ROUND),
+            0
+        );
+        assert_eq!(soft(f32::INFINITY), 0xffff << 16);
+    }
 
     #[test]
     fn the_layout_follows_the_struct_within_webgl2_s_floor() {

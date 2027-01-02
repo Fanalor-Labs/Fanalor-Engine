@@ -45,7 +45,7 @@ impl SurfaceUniform {
                 surface.alpha.cutoff().unwrap_or(0.0),
                 f32::from(u8::from(surface.unlit)),
                 f32::from(u8::from(normal_map)),
-                0.0,
+                f32::from(u8::from(!surface.ambient_occlusion)),
             ],
             // Rows of the 2 × 3 affine: u' = x.x·u + y.x·v + t.x.
             uv_x: [x.x, y.x, t.x, 0.0],
