@@ -6,7 +6,7 @@ use fanalor_render::glam::Mat3;
 
 use super::{SpriteBatch, Surface};
 use crate::line2d::Line2D;
-use crate::particles::{self, ParticleEmitter};
+use crate::particles::{self, ParticleEmitter2D};
 use crate::polygon2d::Polygon2D;
 use crate::skinned::{pose, SkinnedSprite};
 use crate::sprite::sheets::Sheets;
@@ -21,7 +21,7 @@ enum Drawn<'a> {
     Sprite(&'a Sprite2D),
     Tilemap(&'a Tilemap),
     Text(&'a Text),
-    Particles(&'a ParticleEmitter),
+    Particles(&'a ParticleEmitter2D),
     Line(&'a Line2D),
     Polygon(&'a Polygon2D),
     Trail(&'a Trail2D),
@@ -140,7 +140,7 @@ impl SpriteBatch {
         for (entity, _, text) in world.query2::<Transform2D, Text>() {
             add(entity, Drawn::Text(text));
         }
-        for (entity, _, emitter) in world.query2::<Transform2D, ParticleEmitter>() {
+        for (entity, _, emitter) in world.query2::<Transform2D, ParticleEmitter2D>() {
             add(entity, Drawn::Particles(emitter));
         }
         for (entity, _, line) in world.query2::<Transform2D, Line2D>() {

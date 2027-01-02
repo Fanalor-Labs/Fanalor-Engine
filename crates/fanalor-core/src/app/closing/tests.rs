@@ -138,7 +138,7 @@ fn a_paused_game_is_told_in_a_turn_of_no_time() {
 fn a_game_changing_scene_is_told() {
     let root = scratch_root();
     std::fs::create_dir_all(root.join("scenes")).expect("dir");
-    std::fs::write(root.join("scenes/next.ron"), "(version: 3, entities: [])").expect("writes");
+    std::fs::write(root.join("scenes/next.ron"), "(version: 4, entities: [])").expect("writes");
     let (app, turns) = game();
     let mut app = app.with_asset_root(&*root);
     app.advance(FRAME);

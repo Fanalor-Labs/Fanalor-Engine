@@ -9,7 +9,7 @@ use fanalor_render::glam::{Mat3, Vec2};
 use fanalor_render::particles::MAX_GPU_PARTICLES;
 use fanalor_render::{ParticleCollider, ParticleLook, ParticleResponse, SimStep};
 
-use super::{look, Obstacles, ParticleEmitter};
+use super::{look, Obstacles, ParticleEmitter2D};
 
 /// How long past its longest lifetime a birth is still counted alive.
 ///
@@ -54,7 +54,7 @@ impl GpuPlan {
     /// actually born.
     pub(crate) fn step(
         &mut self,
-        emitter: &ParticleEmitter,
+        emitter: &ParticleEmitter2D,
         matrix: Mat3,
         dt: f32,
         births: u32,
@@ -221,7 +221,7 @@ struct Birth {
 /// How far a particle of `emitter`, born through `matrix`, can be from where
 /// it was born, at most, over `lifetime` seconds — in the space it is drawn
 /// in before the draw's placement (the world for a world-space emitter).
-fn reach(emitter: &ParticleEmitter, matrix: Mat3, lifetime: f32) -> f32 {
+fn reach(emitter: &ParticleEmitter2D, matrix: Mat3, lifetime: f32) -> f32 {
     let scale = if emitter.world_space {
         matrix
             .x_axis
@@ -256,7 +256,7 @@ fn reach(emitter: &ParticleEmitter, matrix: Mat3, lifetime: f32) -> f32 {
 }
 
 /// How an emitter's GPU particles are drawn, placed by its world `matrix`.
-pub(crate) fn look(emitter: &ParticleEmitter, matrix: Mat3) -> ParticleLook {
+pub(crate) fn look(emitter: &ParticleEmitter2D, matrix: Mat3) -> ParticleLook {
     ParticleLook {
         place: if emitter.world_space {
             Mat3::IDENTITY

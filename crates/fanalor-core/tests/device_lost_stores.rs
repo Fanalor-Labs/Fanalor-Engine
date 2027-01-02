@@ -17,7 +17,7 @@ use fanalor_scene::hierarchy::set_parent;
 use fanalor_scene::particles::Simulation;
 use fanalor_scene::skinned::{generate, pose, weights};
 use fanalor_scene::{
-    Bone2D, Camera2D, Name, ParticleEmitter, SceneId, Skeleton2D, SkinnedSprite, Transform2D,
+    Bone2D, Camera2D, Name, ParticleEmitter2D, SceneId, Skeleton2D, SkinnedSprite, Transform2D,
 };
 
 const SIZE: u32 = 64;
@@ -100,7 +100,7 @@ fn a_gpu_emitters_rings_are_made_again_and_its_particles_start_over() {
     app.world.insert(emitter, Transform2D::default());
     app.world.insert(
         emitter,
-        ParticleEmitter {
+        ParticleEmitter2D {
             simulation: Simulation::Gpu,
             rate: 600.0,
             lifetime: (10.0, 10.0),
@@ -110,7 +110,7 @@ fn a_gpu_emitters_rings_are_made_again_and_its_particles_start_over() {
             size: (1.0, 1.0),
             color_start: [1.0; 4],
             color_end: [1.0; 4],
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     let mut session = Headless::new(app);
@@ -126,7 +126,7 @@ fn a_gpu_emitters_rings_are_made_again_and_its_particles_start_over() {
     let on_gpu = |session: &Headless| {
         session
             .world()
-            .query::<ParticleEmitter>()
+            .query::<ParticleEmitter2D>()
             .any(|(_, emitter)| emitter.gpu_capacity().is_some())
     };
     if !on_gpu(&session) {

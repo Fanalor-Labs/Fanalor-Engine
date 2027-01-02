@@ -1,0 +1,16 @@
+// The version 4 twin of v3/emitter.ron: what `cargo xtask migrate` (and an
+// editor save) writes from it, its emitter under its 0.7 name,
+// `ParticleEmitter2D`.
+(
+    version: 4,
+    entities: [
+        (
+            id: "019fe900-0000-7000-8000-000000000401",
+            components: {
+                "Name": "Chimney",
+                "ParticleEmitter2D": (emitting:true,rate:12.0,max_particles:128,lifetime:(2.0,3.0),speed:(0.3,0.6),direction:1.5707964,spread:0.6,acceleration:(0.15,0.25),shape:Circle(radius:0.2),size:(0.5,0.5),size_curve:Some([(t:0.0,value:0.6),(t:1.0,value:2.5)]),color_start:(1.0,1.0,1.0,1.0),color_end:(1.0,1.0,1.0,0.0),gradient:Some([(t:0.0,color:(0.5,0.5,0.5,0.6)),(t:1.0,color:(0.5,0.5,0.5,0.0))]),texture:None,sort_order:3,world_space:true,one_shot:false),
+                "Transform2D": (translation:(0.0,1.0),rotation:0.0,scale:(1.0,1.0)),
+            },
+        ),
+    ],
+)

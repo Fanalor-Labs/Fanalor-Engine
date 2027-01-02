@@ -5,7 +5,7 @@ use fanalor_ecs::hash::FastMap;
 use fanalor_ecs::Entity;
 use fanalor_render::{GpuParticles, ParticleLook, SimStep};
 use fanalor_scene::hierarchy::WorldTransforms2D;
-use fanalor_scene::ParticleEmitter;
+use fanalor_scene::ParticleEmitter2D;
 
 use super::App;
 
@@ -44,7 +44,7 @@ impl App {
         };
         let transforms = WorldTransforms2D::drawn_seen_from(&self.world, renderer.camera.position);
         let mut owed: Vec<(Entity, SimStep, ParticleLook)> = Vec::new();
-        for (entity, emitter) in self.world.query_mut::<ParticleEmitter>() {
+        for (entity, emitter) in self.world.query_mut::<ParticleEmitter2D>() {
             let Some(capacity) = emitter.gpu_capacity() else {
                 continue;
             };

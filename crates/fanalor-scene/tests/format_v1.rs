@@ -2,9 +2,10 @@
 //! their current twins load into: `tests/fixtures/v1` is 0.4's spelling — a
 //! scene with every renamed component, instances overriding them, a
 //! variant, a clip with the old property names — `tests/fixtures/v2` is
-//! 0.5's (version 2, and a limb under 2D IK's 0.5 name, `TwoBoneIk`), and
-//! `tests/fixtures/v3` is what `cargo xtask migrate` (and an editor save)
-//! writes from either.
+//! 0.5's (version 2, and a limb under 2D IK's 0.5 name, `TwoBoneIk`),
+//! `tests/fixtures/v3` is 0.6's (version 3, and an emitter under 2D
+//! particles' 0.6 name, `ParticleEmitter`), and `tests/fixtures/v4` is what
+//! `cargo xtask migrate` (and an editor save) writes from any.
 
 use std::path::{Path, PathBuf};
 
@@ -13,8 +14,8 @@ use fanalor_ecs::World;
 use fanalor_scene::format::{self, to_scene_file, to_text, SceneError, SceneFile, VERSION};
 use fanalor_scene::prefab::{sync_all, Prefabs};
 use fanalor_scene::{
-    AnimationClip, Camera2D, Collider2D, ComponentRegistry, PrefabPart, RigidBody2D, SceneId,
-    Sprite2D, Transform2D, TwoBoneIk2D, UnknownComponents,
+    AnimationClip, Camera2D, Collider2D, ComponentRegistry, ParticleEmitter2D, PrefabPart,
+    RigidBody2D, SceneId, Sprite2D, Transform2D, TwoBoneIk2D, UnknownComponents,
 };
 
 fn fixtures(version: &str) -> PathBuf {
@@ -63,13 +64,16 @@ const SCENES: [&str; 3] = [
 ];
 
 /// The current fixtures: what a save writes.
-const CURRENT: &str = "v3";
+const CURRENT: &str = "v4";
+
+/// The older versions' fixtures: what each release wrote.
+const OLDER: [&str; 3] = ["v1", "v2", "v3"];
 
 #[test]
-fn a_version_one_or_two_file_loads_into_the_world_its_twin_does() {
+fn an_older_file_loads_into_the_world_its_twin_does() {
     for path in SCENES {
         let new = loaded(CURRENT, path);
-        for old in ["v1", "v2"] {
+        for old in OLDER {
             let old = loaded(old, path);
             assert_eq!(saved(&old), saved(&new), "{path}");
             assert_eq!(saved(&old).version, VERSION);
@@ -79,13 +83,39 @@ fn a_version_one_or_two_file_loads_into_the_world_its_twin_does() {
 
 #[test]
 fn a_version_two_limb_s_ik_arrives_as_the_2d_one() {
-    let world = loaded("v2", "limb.ron");
+    for version in ["v2", "v3"] {
+        a_limb_bends_by_2d_ik(version);
+    }
+}
+
+fn a_limb_bends_by_2d_ik(version: &str) {
+    let world = loaded(version, "limb.ron");
     let limbs: Vec<&TwoBoneIk2D> = world.query::<TwoBoneIk2D>().map(|(_, ik)| ik).collect();
     assert_eq!(limbs.len(), 1);
     assert_eq!((limbs[0].target.as_str(), limbs[0].flip), ("goal", true));
     assert_eq!(world.query::<UnknownComponents>().count(), 0);
     let text = to_text(&saved(&world)).expect("writes");
     let twin = read_lf(fixtures(CURRENT).join("limb.ron")).expect("the twin");
+    assert_eq!(body(&text), body(&twin));
+}
+
+#[test]
+fn a_version_three_emitter_arrives_as_the_2d_one() {
+    let world = loaded("v3", "emitter.ron");
+    let emitters: Vec<&ParticleEmitter2D> = world
+        .query::<ParticleEmitter2D>()
+        .map(|(_, emitter)| emitter)
+        .collect();
+    assert_eq!(emitters.len(), 1);
+    assert_eq!(
+        (emitters[0].rate, emitters[0].max_particles),
+        (12.0, 128),
+        "its own values, not the defaults"
+    );
+    assert!(emitters[0].size_curve.is_some() && emitters[0].gradient.is_some());
+    assert_eq!(world.query::<UnknownComponents>().count(), 0);
+    let text = to_text(&saved(&world)).expect("writes");
+    let twin = read_lf(fixtures(CURRENT).join("emitter.ron")).expect("the twin");
     assert_eq!(body(&text), body(&twin));
 }
 
@@ -124,10 +154,10 @@ fn overrides_name_the_renamed_components() {
 }
 
 #[test]
-fn a_save_of_a_version_one_or_two_file_is_its_twin_byte_for_byte() {
+fn a_save_of_an_older_file_is_its_twin_byte_for_byte() {
     for path in SCENES {
         let twin = read_lf(fixtures(CURRENT).join(path)).expect("the twin");
-        for old in ["v1", "v2"] {
+        for old in OLDER {
             let text = to_text(&saved(&loaded(old, path))).expect("writes");
             assert_eq!(body(&text), body(&twin), "{old}/{path}");
         }
@@ -152,8 +182,9 @@ fn instances_sync_with_old_prefabs_as_with_new_ones() {
         saved(&world)
     };
     let old = synced("v1");
-    assert_eq!(old, synced("v2"));
-    assert_eq!(old, synced(CURRENT));
+    for newer in ["v2", "v3", CURRENT] {
+        assert_eq!(old, synced(newer), "{newer}");
+    }
     // The instance overriding its sprite kept it; the one that did not has
     // the variant's.
     let sprite = |id: &str| {
@@ -197,8 +228,9 @@ fn an_old_clip_reads_as_its_twin() {
         ron::from_str(&text).expect("reads")
     };
     let old = read("v1");
-    assert_eq!(old, read("v2"));
-    assert_eq!(old, read(CURRENT));
+    for newer in ["v2", "v3", CURRENT] {
+        assert_eq!(old, read(newer), "{newer}");
+    }
     assert_eq!(old.tracks.len(), 7, "no track lost");
     let text = fanalor_scene::ron_store::to_text(&old).expect("writes");
     let twin = read_lf(fixtures(CURRENT).join("animations/thing.anim.ron")).expect("the twin");
@@ -208,12 +240,12 @@ fn an_old_clip_reads_as_its_twin() {
 #[test]
 fn a_newer_version_is_refused() {
     let text = read_lf(fixtures(CURRENT).join("scene.ron")).expect("the twin");
-    let v4 = text.replacen("version: 3", "version: 4", 1);
+    let newer = text.replacen("version: 4", "version: 5", 1);
     assert!(matches!(
-        format::parse(&v4),
+        format::parse(&newer),
         Err(SceneError::UnsupportedVersion {
-            found: 4,
-            supported: 3
+            found: 5,
+            supported: 4
         })
     ));
 }

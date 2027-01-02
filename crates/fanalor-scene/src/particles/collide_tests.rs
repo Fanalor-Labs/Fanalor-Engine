@@ -22,9 +22,9 @@ fn bounce(bounce: f32, friction: f32) -> ParticleResponse {
 }
 
 /// A particle that moved from `before` to `after` at `velocity`.
-fn moved(before: Vec2, after: Vec2, velocity: Vec2) -> (Particle, Vec2) {
+fn moved(before: Vec2, after: Vec2, velocity: Vec2) -> (Particle2D, Vec2) {
     (
-        Particle {
+        Particle2D {
             position: after,
             velocity,
             age: 0.5,

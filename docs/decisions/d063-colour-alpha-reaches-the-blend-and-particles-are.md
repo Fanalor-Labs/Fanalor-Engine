@@ -11,8 +11,9 @@ a translucent sprite now draws translucent. Pinned by
 `fanalor-render/tests/headless_alpha.rs` (half-alpha red over black blends
 half-way).
 
-**`ParticleEmitter`** — CPU, 2D, drawn by the sprite pipeline (Godot's
-`CPUParticles2D` subset a 2D game reaches for first):
+**`ParticleEmitter`** (`ParticleEmitter2D` since 0.7, stage 192a) — CPU,
+2D, drawn by the sprite pipeline (Godot's `CPUParticles2D` subset a 2D game
+reaches for first):
 
 - Rate per second (the fractional share carried frame to frame), `burst(n)`,
   `max_particles` (capped at 10 000), lifetime / speed ranges, direction and

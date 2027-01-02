@@ -18,9 +18,11 @@ use crate::scene_id::SceneId;
 /// guessing what a file without one meant. Version 2 is version 1 with the
 /// 2D components named for their dimension (`Transform2D`, …); version 3
 /// is version 2 with 2D's two-bone IK named for its dimension too
-/// (`TwoBoneIk2D`, stage 176, once `TwoBoneIk3D` was its twin). An older
-/// file is brought up to it as it is read ([`super::migrate`]).
-pub const VERSION: u32 = 3;
+/// (`TwoBoneIk2D`, stage 176, once `TwoBoneIk3D` was its twin); version 4
+/// is version 3 with 2D's particle emitter named so as well
+/// (`ParticleEmitter2D`, stage 192a). An older file is brought up to it as
+/// it is read ([`super::migrate`]).
+pub const VERSION: u32 = 4;
 
 /// A scene as it appears on disk.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

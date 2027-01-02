@@ -17,13 +17,13 @@ world_space:true,one_shot:false)";
 
 #[test]
 fn an_emitter_written_before_particles_2_loads_as_it_was() {
-    let read: ParticleEmitter = ron::from_str(BEFORE).expect("an old emitter reads");
-    assert_eq!(read, ParticleEmitter::default());
+    let read: ParticleEmitter2D = ron::from_str(BEFORE).expect("an old emitter reads");
+    assert_eq!(read, ParticleEmitter2D::default());
 }
 
 #[test]
 fn a_plain_emitter_writes_none_of_the_new_fields() {
-    let text = ron::to_string(&ParticleEmitter::default()).expect("writes");
+    let text = ron::to_string(&ParticleEmitter2D::default()).expect("writes");
     for field in [
         "shape",
         "curve",
@@ -38,8 +38,8 @@ fn a_plain_emitter_writes_none_of_the_new_fields() {
 
 #[test]
 fn every_new_field_round_trips() {
-    let emitter = ParticleEmitter {
-        shape: EmitShape::Ring {
+    let emitter = ParticleEmitter2D {
+        shape: EmitShape2D::Ring {
             inner: 0.5,
             outer: 1.0,
         },
@@ -54,20 +54,20 @@ fn every_new_field_round_trips() {
             timing: FlipbookTiming::PerSecond { fps: 12.0 },
             ..Flipbook::new(AssetPath::new("fx/smoke.atlas.ron").expect("a path"))
         }),
-        ..ParticleEmitter::default()
+        ..ParticleEmitter2D::default()
     };
     let text = ron::to_string(&emitter).expect("writes");
-    let read: ParticleEmitter = ron::from_str(&text).expect("reads");
+    let read: ParticleEmitter2D = ron::from_str(&text).expect("reads");
     assert_eq!(read, emitter);
-    let boxed = ParticleEmitter {
-        shape: EmitShape::Box {
+    let boxed = ParticleEmitter2D {
+        shape: EmitShape2D::Box {
             half_extents: Vec2::new(1.0, 2.0),
         },
-        ..ParticleEmitter::default()
+        ..ParticleEmitter2D::default()
     };
     let text = ron::to_string(&boxed).expect("writes");
     assert_eq!(
-        ron::from_str::<ParticleEmitter>(&text).expect("reads"),
+        ron::from_str::<ParticleEmitter2D>(&text).expect("reads"),
         boxed
     );
 }

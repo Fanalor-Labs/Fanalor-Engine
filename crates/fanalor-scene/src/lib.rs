@@ -136,7 +136,7 @@ pub use mesh_instance3d::MeshInstance3D;
 pub use name::Name;
 pub use one_way::OneWay;
 pub use parallax::Parallax;
-pub use particles::ParticleEmitter;
+pub use particles::ParticleEmitter2D;
 pub use persistent::Persistent;
 pub use physics_interpolation::reset_interpolation;
 pub use pickable::Pickable;
