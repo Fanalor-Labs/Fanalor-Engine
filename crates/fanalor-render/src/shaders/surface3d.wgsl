@@ -61,7 +61,8 @@ struct InstanceIn {
     @location(10) tint: vec4<f32>,
     // The lights that reach it (`LightList3D::packed`): eight point and
     // spot light indices, a byte each, in x and y; the directional lights'
-    // bits in z.
+    // bits in z, with whether shadows fall on it and, in the upper half,
+    // its set of decals (decals3d.wgsl).
     @location(11) lights: vec3<u32>,
 };
 

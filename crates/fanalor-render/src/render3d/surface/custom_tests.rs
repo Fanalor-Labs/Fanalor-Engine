@@ -50,9 +50,10 @@ fn module(source: &str) -> naga::Module {
 fn a_custom_surface_composes_valid_from_the_standard_one() {
     let shader = checked(TINTED, &["mask"], SurfaceLighting::Lit).expect("valid");
     assert!(shader.source().contains("var mask: texture_2d<f32>"));
-    assert!(shader
-        .source()
-        .contains("return min(apply_fog(light_surface(s, in), in.world), vec3<f32>(MAX_LIGHT));"));
+    // Its own result, then the decals, then the light.
+    let lit = "return min(apply_fog(light_surface(decal3d_surface(s, in), in), in.world), \
+               vec3<f32>(MAX_LIGHT));";
+    assert!(shader.source().contains(lit));
     let module = module(shader.source());
     for entry in SURFACE_ENTRIES {
         assert!(
@@ -68,9 +69,9 @@ fn a_custom_surface_composes_valid_from_the_standard_one() {
         .expect("emitted");
     assert!(cutout.function.result.is_none());
     let unlit = checked(TINTED, &["mask"], SurfaceLighting::Unlit).expect("valid");
-    assert!(unlit
-        .source()
-        .contains("return min(apply_fog(unlit_surface(s), in.world), vec3<f32>(MAX_LIGHT));"));
+    let as_it_is = "return min(apply_fog(unlit_surface(decal3d_surface(s, in)), in.world), \
+                    vec3<f32>(MAX_LIGHT));";
+    assert!(unlit.source().contains(as_it_is));
     assert_ne!(unlit.revision(), shader.revision(), "another shader");
 }
 

@@ -14,8 +14,10 @@
 //! behind ([`Lighting3D`]). A skinned mesh is posed by its skin's joints on
 //! the GPU first ([`JointPalette3D`]). An emitter's particles are one
 //! instanced draw of their own, among the blended ([`ParticleDraws3D`]).
+//! Decals are laid on the opaque before the light ([`Decals3D`]).
 
 mod bounds;
+mod decals;
 mod depth;
 mod exposure;
 mod frame_group;
@@ -43,6 +45,10 @@ mod view;
 mod winding;
 
 pub use bounds::Aabb3;
+pub use decals::{
+    DecalInstance3D, DecalRefused, DecalSets3D, DecalShows3D, Decals3D, DECALS_PER_INSTANCE,
+    MAX_DECALS, MAX_DECAL_SETS,
+};
 pub use depth::{DepthTarget, DEPTH_CLEAR, DEPTH_COMPARE, DEPTH_FORMAT};
 pub use exposure::{
     AdaptedExposure3D, AutoExposurePass, AutoSettings, Exposure3D, EV100_OF_LOG_ENERGY,

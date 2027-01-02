@@ -136,6 +136,20 @@ fn receiving_shadows_is_a_bit_beside_the_lights_kept_as_they_change() {
 }
 
 #[test]
+fn its_decals_are_the_upper_half_kept_as_its_lights_change() {
+    let mut instance = Instance3D::new(Affine3A::IDENTITY, [1.0; 4]).expect("drawn");
+    assert_eq!(instance.decals(), 0, "none");
+    instance.set_decals(1023);
+    assert!(instance.receives_shadows());
+    instance.set_lights(&LightList3D::new(0b11, &[2]));
+    instance.set_receives_shadows(false);
+    assert_eq!(instance.decals(), 1023);
+    assert_eq!(instance.lights[2], 1023 << 16 | 0b11);
+    instance.set_decals(0);
+    assert_eq!(instance.lights[2], 0b11);
+}
+
+#[test]
 fn a_mirrored_model_keeps_its_normals_pointing_out() {
     let model = Affine3A::from_scale(Vec3::new(-2.0, 1.0, 1.0));
     assert_eq!(Instance3D::winding(&model), Winding::Clockwise);

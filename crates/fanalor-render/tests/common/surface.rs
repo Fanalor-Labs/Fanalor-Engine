@@ -136,6 +136,7 @@ pub fn picture_in(
         instances: &instances,
         draws: &draws,
         particles: fanalor_render::render3d::ParticleDraws3D::NONE,
+        decals: fanalor_render::render3d::Decals3D::NONE,
         clear: CLEAR,
         lighting,
         time,

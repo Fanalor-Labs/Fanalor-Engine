@@ -1,6 +1,7 @@
 //! The 3D pass: one depth-tested, instanced draw of a [`Scene3D`] into a
 //! shot's [`Targets3D`].
 
+use super::decals::DecalPass3D;
 use super::depth::DEPTH_CLEAR;
 use super::frame_group::frame_group;
 use super::grid::{GridPipeline, GridUniform};
@@ -21,7 +22,8 @@ mod draws;
 use draws::{draw_meshes, key, Around, Between};
 
 /// Records a [`Scene3D`]: its skins' palettes uploaded and its shadow's
-/// cascades and its lamps' tiles drawn first ([`ShadowPass3D`]), then clears
+/// cascades and its lamps' tiles drawn first ([`ShadowPass3D`]), its decals'
+/// pictures put in their atlas, then clears
 /// colour and depth, uploads the view, the lights and the instances, then
 /// one instanced draw per [`MeshDraw3D`], each through its material's
 /// pipeline variant — the sky, when there is one, after the
@@ -45,7 +47,7 @@ pub struct Pass3D {
     bound_sky: Option<u64>,
     /// The group bound before, by its map's id, kept so two shots a frame
     /// on two maps swap groups instead of making one each; dropped with
-    /// the shadow map it binds.
+    /// the shadow map or the decals' atlas it binds.
     spare_group: Option<(Option<u64>, wgpu::BindGroup)>,
     /// Whether a panorama sky with no environment map was said.
     panorama_warned: bool,
@@ -60,6 +62,7 @@ pub struct Pass3D {
     grid: Option<GridPipeline>,
     /// Made the first time a scene has particles.
     particles: Option<ParticlePipeline>,
+    decals: DecalPass3D,
     instances: Option<wgpu::Buffer>,
     /// How many tiles of the lamps' shadows it has drawn in all.
     lamp_tiles_drawn: u64,
@@ -85,7 +88,9 @@ impl Pass3D {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let frame_group = frame_group(device, layouts, &frame_buffer, &lights_buffer, None, None);
+        let decals = DecalPass3D::new(device);
+        let buffers = (&frame_buffer, &lights_buffer);
+        let frame_group = frame_group(device, layouts, buffers, None, None, &decals);
         Self {
             bank,
             frame_buffer,
@@ -99,6 +104,7 @@ impl Pass3D {
             sky: None,
             grid: None,
             particles: None,
+            decals,
             instances: None,
             lamp_tiles_drawn: 0,
             palettes: JointPalettes3D::new("joint-palettes-3d"),
@@ -162,23 +168,27 @@ impl Pass3D {
         self.lamp_tiles_drawn += shadow.lamp_tiles as u64;
         let environment = scene.environment;
         let sky_id = environment.map(EnvironmentMap3D::id);
-        if shadow.remade {
+        let atlas_remade = self
+            .decals
+            .record(device, queue, encoder, &self.layouts, &scene.decals);
+        let remade = shadow.remade || atlas_remade;
+        if remade {
             self.spare_group = None;
         }
-        if shadow.remade || sky_id != self.bound_sky {
+        if remade || sky_id != self.bound_sky {
             let group = match self.spare_group.take() {
-                Some((id, group)) if id == sky_id && !shadow.remade => group,
+                Some((id, group)) if id == sky_id && !remade => group,
                 _ => frame_group(
                     device,
                     &self.layouts,
-                    &self.frame_buffer,
-                    &self.lights_buffer,
+                    (&self.frame_buffer, &self.lights_buffer),
                     self.shadow.map(),
                     environment,
+                    &self.decals,
                 ),
             };
             let previous = std::mem::replace(&mut self.frame_group, group);
-            if !shadow.remade {
+            if !remade {
                 self.spare_group = Some((self.bound_sky, previous));
             }
             self.bound_sky = sky_id;

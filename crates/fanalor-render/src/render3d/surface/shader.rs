@@ -197,11 +197,11 @@ fn check_counts(module: &naga::Module, source: &str) -> Result<(), String> {
 
 /// Every resource `module` binds is one the composer declared, once: the
 /// frame, its lights, the shadow map and its sampler, the sky's cube, the
-/// BRDF table and their sampler (group 0), the standard block, its sampler
+/// BRDF table and their sampler, the decals and their atlas (group 0), the standard block, its sampler
 /// and five textures, the material's block and `textures` of its own
 /// (group 1), and a skinned mesh's joint palette (group 2).
 fn check_bindings(module: &naga::Module, textures: usize) -> Result<(), String> {
-    let mut allowed: Vec<(u32, u32)> = (0..7).map(|b| (0, b)).collect();
+    let mut allowed: Vec<(u32, u32)> = (0..9).map(|b| (0, b)).collect();
     allowed.extend((0..2 + SURFACE_TEXTURES).map(|b| (1, b)));
     allowed.push((1, CUSTOM_BLOCK_BINDING));
     allowed

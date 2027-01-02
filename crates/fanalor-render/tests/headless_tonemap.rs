@@ -65,6 +65,7 @@ fn columns(gpu: &mut Gpu, tints: &[[f32; 4]], height: u32, look: &Look3D) -> Vec
         instances: &instances,
         draws: &draws,
         particles: fanalor_render::render3d::ParticleDraws3D::NONE,
+        decals: fanalor_render::render3d::Decals3D::NONE,
         clear: CLEAR,
         lighting: Lighting3D::DARK,
         time: 0.0,

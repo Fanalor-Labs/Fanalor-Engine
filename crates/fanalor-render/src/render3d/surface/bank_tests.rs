@@ -122,6 +122,7 @@ fn a_refused_shader_with_layers_draws_the_standard_with_its_own_group() {
         instances: &instances,
         draws: &draws,
         particles: crate::render3d::ParticleDraws3D::NONE,
+        decals: crate::render3d::Decals3D::NONE,
         clear: wgpu::Color::BLACK,
         lighting: Lighting3D::DARK,
         time: 0.0,

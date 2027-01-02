@@ -94,6 +94,7 @@ fn floor(gpu: &mut Gpu, time: f32, caster: &Caster<'_>) -> (Vec<[u8; 4]>, u64) {
         overlay: Overlay3D::NONE,
         skins: &skins,
         particles: ParticleDraws3D::NONE,
+        decals: fanalor_render::render3d::Decals3D::NONE,
     };
     let before = gpu.renderer.lamp_tiles_drawn_3d();
     gpu.renderer
