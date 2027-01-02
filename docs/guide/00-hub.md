@@ -86,8 +86,19 @@ cargo resolves them on the first build. Under **Advanced**, **Use a
 local engine checkout instead** is for changing the engine itself: the
 project builds against the engine's source in a folder on your machine
 (**path**) instead of a released version. Leave it off to make a game.
-The project must be made outside that folder. The Hub lists the
-project and starts building its editor at once, so the first **Open** is quick.
+The project must be made outside that folder.
+
+A Hub makes new projects for its own minor version: the one of its
+release, and the patches after it. An engine of another minor may not read
+what it writes, so the form does not offer one and refuses one typed,
+before anything is written. To start a game on an older minor, make the
+project with that version's Hub, attached to
+[its release](https://github.com/Fanalor-Labs/Fanalor-Engine/releases): both
+Hubs keep the same list, and the newer one opens and upgrades the project
+like any other.
+
+The Hub lists the project and starts building its editor at once, so the
+first **Open** is quick.
 
 ## Opening a project
 

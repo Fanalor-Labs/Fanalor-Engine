@@ -36,7 +36,10 @@ const ENGINE_TASKS: &str = "\
         own for a game in a repository of its own — game/, the editor
         built beside it, its xtask and MCP server, a README, CLAUDE.md and
         CI — taking the engine by this release's git tag (v<version>), or
-        with --engine-path by the path of the engine's checkout ENGINE
+        with --engine-path by the path of the engine's checkout ENGINE.
+        Refuses, writing nothing, an ENGINE of a version that may not read
+        what it writes, and the tag while this checkout is on its way to a
+        release that is not out
   guide
         Run the user guide's checked commands (docs/guide), in order, as
         someone following it from a clean checkout would
@@ -91,6 +94,7 @@ const ENGINE_TASKS: &str = "\
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
         the workspace's version): the version and the lockfile; the
+        engine new projects are made for; the
         release's changelog file (its dated heading, an introduction that
         is not TODO, the Breaking notice), its line and links in
         CHANGELOG.md, no fragment left in changelog/unreleased/; every
@@ -174,7 +178,10 @@ fn new_game_command(mut args: impl Iterator<Item = String>) -> Result<(), String
         standalone::outside(&dir, &workspace_root())?;
         // `create` makes the path absolute (never `\\?\`-prefixed, as
         // `canonicalize` makes one on Windows), and formats what it writes.
-        let engine = engine_path.map_or_else(standalone::Engine::release, standalone::Engine::Path);
+        let engine = match engine_path {
+            Some(path) => standalone::Engine::Path(path),
+            None => standalone::Engine::released()?,
+        };
         let dir = standalone::create(&dir, &names, dimension, &engine)?;
         println!("{}", standalone::next_steps(&dir, &names));
         return Ok(());

@@ -25,7 +25,7 @@ fn read(dir: &Path, path: &str) -> String {
 
 /// FNV-1a, 64 bits: a digest that is the same on every platform and every
 /// toolchain, unlike `DefaultHasher`'s.
-fn digest(bytes: &[u8]) -> u64 {
+pub(super) fn digest(bytes: &[u8]) -> u64 {
     bytes.iter().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
         (hash ^ u64::from(*byte)).wrapping_mul(0x0000_0100_0000_01b3)
     })

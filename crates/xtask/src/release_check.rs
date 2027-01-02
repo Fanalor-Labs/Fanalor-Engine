@@ -24,6 +24,7 @@ mod stages;
 mod stale;
 mod status;
 mod tag;
+mod template;
 
 #[cfg(test)]
 mod fixture;
@@ -112,6 +113,7 @@ fn check(
     tags: tag::Source,
 ) -> Vec<Finding> {
     let mut findings = cargo_version::check(repo, release);
+    findings.extend(template::check(repo, release));
     findings.extend(changelog::check(repo, rules, release, repository));
     for spot in &rules.spots {
         findings.extend(spots::check(repo, spot, release));

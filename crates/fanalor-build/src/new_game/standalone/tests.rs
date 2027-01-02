@@ -337,7 +337,7 @@ fn names_a_release(text: &str) -> bool {
 
 #[test]
 fn the_upgrade_step_names_no_release_that_can_go_stale() {
-    // A game is pinned to any tag (Fanalor Hub offers them all) and moved
+    // A game is pinned to the tag it was made on, any patch's, and moved
     // later by rewriting the pins, not the comments: a release named in
     // the step would be wrong for one of them, so it names none.
     for engine in [

@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 
 pub use package_name::{check_title, given_title, package_name};
 
+pub use fanalor_build::new_game::standalone::engines;
 use fanalor_build::new_game::standalone::{self, Engine};
 use fanalor_build::new_game::Names;
 
@@ -64,6 +65,13 @@ pub trait Generator: Send + Sync {
         self.check_name(&request.name, request.dimension)
     }
 
+    /// Whether a project made on `engine` is one that engine reads, with
+    /// what to use instead when not. By default any engine.
+    fn check_engine(&self, engine: &EngineSource) -> Result<(), String> {
+        let _ = engine;
+        Ok(())
+    }
+
     /// Writes `request`'s project into [`NewProject::folder`], which must
     /// not exist; the folder made.
     fn generate(&self, request: &NewProject) -> Result<PathBuf, String>;
@@ -88,21 +96,29 @@ impl Generator for EngineTemplate {
         standalone::refuses(&names, template_dimension(request.dimension))
     }
 
+    fn check_engine(&self, engine: &EngineSource) -> Result<(), String> {
+        standalone::refuses_engine(&template_engine(engine))
+    }
+
     fn generate(&self, request: &NewProject) -> Result<PathBuf, String> {
         let names = Names::new(&request.name, request.title.as_deref())?;
-        let engine = match &request.engine {
-            EngineSource::Git { url, tag } => Engine::Git {
-                url: url.clone(),
-                tag: tag.clone(),
-            },
-            EngineSource::Path(root) => Engine::Path(root.clone()),
-        };
         standalone::create(
             &request.folder(),
             &names,
             template_dimension(request.dimension),
-            &engine,
+            &template_engine(&request.engine),
         )
+    }
+}
+
+/// The template's engine for the Hub's.
+fn template_engine(engine: &EngineSource) -> Engine {
+    match engine {
+        EngineSource::Git { url, tag } => Engine::Git {
+            url: url.clone(),
+            tag: tag.clone(),
+        },
+        EngineSource::Path(root) => Engine::Path(root.clone()),
     }
 }
 

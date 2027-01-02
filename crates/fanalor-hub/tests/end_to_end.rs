@@ -24,7 +24,7 @@ use fanalor_hub::build::owners::{units, Units};
 use fanalor_hub::build::{run, BuildPlan};
 use fanalor_hub::engine::EngineSource;
 use fanalor_hub::generator::{Dimension, EngineTemplate, NewProject};
-use fanalor_hub::hub::Hub;
+use fanalor_hub::hub::{own_tag, Hub};
 use fanalor_hub::jobs::{Finished, Job};
 use fanalor_hub::paths::HubPaths;
 use fanalor_hub::projects::{layout, Layout};
@@ -267,7 +267,7 @@ fn copy_of_head(engine: &Path) {
 fn tagged_engine(dir: &Path) -> (PathBuf, String, String) {
     let engine = dir.join("engine");
     copy_of_head(&engine);
-    let tag = format!("v{}", env!("CARGO_PKG_VERSION"));
+    let tag = own_tag();
     git(&engine, &["tag", &tag]);
     // `/` separators and `file:///C:/…` on Windows: TOML reads `\` as escapes.
     let path = engine.to_string_lossy().replace('\\', "/");

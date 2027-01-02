@@ -254,6 +254,9 @@ the tag of the release this checkout is (`tag = "v0.6.6"`), the form a
 game ships with, and Fanalor Hub's. The command above takes the engine
 from this checkout by its path instead, as engine work does: it builds
 before a release's tag is published, and with the checkout's own changes.
+On the way to a release whose tag is not out, the form without it is
+refused; so is an `--engine-path` to an engine of another minor, which may
+not read what this checkout writes: run `new-game` in that checkout.
 
 The folder is a workspace of its own: `game/` (the game above, its
 manifest `game/build.ron`), `editor/` (the engine's editor, built here),
