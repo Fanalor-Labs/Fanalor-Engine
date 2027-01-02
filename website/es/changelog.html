@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Registro de cambios — Fanalor Engine</title>
-  <meta name="description" content="Qué publicaron Fanalor 0.6.6, 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="description" content="Qué publicaron Fanalor 0.7.0, 0.6.6, 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="color-scheme" content="dark">
   <meta name="theme-color" content="#01102e">
   <link rel="canonical" href="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
@@ -16,7 +16,7 @@
   <meta property="og:locale" content="es_ES">
   <meta property="og:locale:alternate" content="en_US">
   <meta property="og:title" content="Registro de cambios — Fanalor Engine">
-  <meta property="og:description" content="Qué publicaron Fanalor 0.6.6, 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta property="og:description" content="Qué publicaron Fanalor 0.7.0, 0.6.6, 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta property="og:url" content="https://fanalor.dev/Fanalor-Engine/es/changelog.html">
   <meta property="og:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <meta property="og:image:width" content="1200">
@@ -24,7 +24,7 @@
   <meta property="og:image:alt" content="Fanalor Engine, un motor de juegos 2D y 3D de código abierto en Rust">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="Registro de cambios — Fanalor Engine">
-  <meta name="twitter:description" content="Qué publicaron Fanalor 0.6.6, 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
+  <meta name="twitter:description" content="Qué publicaron Fanalor 0.7.0, 0.6.6, 0.6.5, 0.6.4, 0.6.3, 0.6.2, 0.6.1, 0.6.0, 0.5.3, 0.5.2, 0.5.1, 0.5, 0.4, 0.3 y 0.1. Las notas completas, un archivo por versión, se listan en CHANGELOG.md.">
   <meta name="twitter:image" content="https://fanalor.dev/Fanalor-Engine/assets/og.png">
   <link rel="icon" href="../assets/favicon-32.png" type="image/png" sizes="32x32">
   <link rel="icon" href="../assets/favicon-16.png" type="image/png" sizes="16x16">
@@ -63,6 +63,21 @@
     </section>
     <article class="section prose">
       <div class="wrap">
+        <section class="release">
+          <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.7.0">0.7.0</a> — 2027-01-02</h2>
+          <p>Calidad visual para el 3D: las etapas 187 a 196. Rompe la API donde el 3D nuevo lo necesitaba, y los archivos de escena pasan a la versión 4; «Migrating from 0.6», en las notas completas, dice qué cambiar, <code>cargo xtask migrate</code> reescribe los archivos y a un juego 2D le toca, como mucho, cambiar un nombre. Lo que cuesta en una GPU real aún no se ha medido. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.7/0.7.0.md">Notas completas</a>.</p>
+          <ul>
+            <li><strong>Superficies a lo lejos.</strong> Una textura 3D tiene copias más pequeñas para la distancia, cada una hecha según lo que es —un color, un mapa de normales, un recorte—, así que un suelo ya no centellea y se ve nítido aunque se mire casi de canto.</li>
+            <li><strong>Suelos de capas.</strong> Una textura de un material puede llevar hasta 256 imágenes, y hay un shader de suelo listo para mezclar ocho según unos pesos pintados. Un material vuelve a nombrar cuatro texturas propias, no ocho: si tenía más, se juntan como capas.</li>
+            <li><strong>Sombras de las lámparas.</strong> Las luces puntuales y los focos pueden proyectar sombras, que solo se vuelven a dibujar cuando cambia la luz o algo se mueve a su alcance.</li>
+            <li><strong>Calcomanías.</strong> <code>Decal3D</code> pone una imagen, un disco o un anillo nítido sobre lo que haya debajo, con la misma luz que la superficie, y <code>tick.decal</code> deja una que se va borrando.</li>
+            <li><strong>Partículas 3D.</strong> <code>ParticleEmitter3D</code> es fuego, humo, polvo o chispas, con plantillas y vista previa en el editor, y puede desvanecerse con suavidad al tocar el suelo, donde haya oclusión ambiental. El emisor 2D se llama ahora <code>ParticleEmitter2D</code>.</li>
+            <li><strong>Oclusión ambiental.</strong> Los rincones y los contactos se oscurecen donde no llega la luz del cielo, en la calidad alta salvo que el proyecto diga otra cosa.</li>
+            <li><strong>La calidad gráfica la elige el jugador.</strong> Baja, media o alta, en la pantalla de opciones y desde <code>tick.graphics</code>, a partir del fotograma siguiente. Un ordenador empieza en la alta, su navegador en la media y un teléfono en la baja.</li>
+            <li><strong>Courtyard.</strong> El ejemplo 3D lo usa todo —un suelo de losas y musgo, una antorcha, huellas, polvo—, con un archivo pequeño por cada cosa del que copiar, y tiene la pantalla de opciones.</li>
+            <li><strong>Fanalor Hub.</strong> Crea proyectos nuevos solo para su propia versión menor y enumera lo que una actualización deja por hacer a mano. Empieza un proyecto de la 0.7 con el Hub de la 0.7: uno anterior también ofrece la 0.7.0, pero escribe un proyecto de la 0.6.</li>
+          </ul>
+        </section>
         <section class="release">
           <h2><a href="https://github.com/Fanalor-Labs/Fanalor-Engine/releases/tag/v0.6.6">0.6.6</a> — 2027-01-01</h2>
           <p>Tres peticiones de un juego. No hay etapa nueva; mantiene la API y solo añade, y los archivos de escena no cambian. <a href="https://github.com/Fanalor-Labs/Fanalor-Engine/blob/main/changelog/0.x/0.6/0.6.6.md">Notas completas</a>.</p>
@@ -216,7 +231,7 @@
   </main>
   <footer class="foot">
     <div class="wrap">
-      <p>Fanalor Engine 0.6.6 · MIT · 2D y 3D, uno junto al otro.</p>
+      <p>Fanalor Engine 0.7.0 · MIT · 2D y 3D, uno junto al otro.</p>
       <p>
         <a href="https://fanalor.dev/es/">Fanalor Labs</a>
         <a href="https://github.com/Fanalor-Labs/Fanalor-Engine">Código</a>
