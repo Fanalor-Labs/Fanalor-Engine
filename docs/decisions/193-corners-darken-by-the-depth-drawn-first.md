@@ -1,0 +1,108 @@
+# Corners darken by the depth drawn first (stage 193)
+
+The ambient and the sky lit a corner as brightly as an open wall. With
+`ambient_occlusion` on, a 3D view draws its opaque surfaces' depth first,
+makes from it how much of that light each point sees, and the lit pass takes
+it into the ambient alone. Particles fade by the same depth.
+
+- **The depth is a pass of its own, of one sample, by the surfaces' own
+  vertex entries** (d164) — the same skinning, `vertex_offset()` and, for a
+  masked one, the same cut: a surface that stood elsewhere in it than on
+  screen would wear a halo. The draws are the main pass's opaque ones, in
+  its order, through the shadow pass's recorder (`depth_draws.rs`). The main
+  pass still clears and fills its own depth: theirs differ in samples, and
+  an equal-depth test between two pipelines is one rounding from holes.
+  Blended surfaces, sprites and particles are not in it and read no
+  occlusion.
+- **Read through a nearest sampler.** WebGL2 cannot sample a multisampled
+  texture, hence the one sample; there `textureLoad` of a depth is 0 (the
+  API notes say why), and `textureSampleLevel` through a `NonFiltering`
+  sampler is right on Vulkan, GL, WebGPU and WebGL2. So the depth is not
+  written a second time as a colour, which was the plan's other way.
+- **Ground truth occlusion at half the size** (Jimenez 2016, what Bevy's
+  and Unity's HDRP's are): two planes through the eye, four reads either side, turned
+  sixteen ways over each four by four texels; then a mean of five texels
+  across and down. Normals come from the depth, by the neighbour on whose
+  side it runs straight, so no second target of normals. Every read, the
+  blur's and the lit pass's included, is held against the plane of the
+  surface it is for: a texel of another surface is not taken, so nothing
+  dark bleeds from a box to the wall behind it, and a floor seen along it
+  finds its own. Each texel carries its depth in its other three bytes:
+  `Rgba8Unorm`, which every backend draws, and one texture in the lit stage.
+  Rejected: Bevy's own, which needs compute and no MSAA; a hemisphere of
+  random points, which needs many more reads to be as quiet.
+- **It darkens the ambient and the sky's light**, diffuse and reflected, not
+  a sun's, a lamp's nor an emission. **Times the material's own occlusion**:
+  a texture holds what its relief hides, finer than a depth of the meshes
+  shows, and the two hide different parts of the sky. Unity, Filament and
+  Bevy take the lesser of the two, which loses the joints between bricks in
+  a corner; what the product costs is that a texture baked with the same
+  corner darkens it twice.
+- **Off the picture nothing is known.** The nearest pixel of the edge stands
+  for what is past it, by its height over the surface's plane: taking it as
+  open left a corner at the edge 16 % darker instead of over 30.
+- **Each view has its own**: three textures in its `Targets3D`, of its size,
+  let go of when the setting goes off or the view does. The frame's group
+  (bindings 10 and 11) is kept per shadow map and per view's textures.
+  Off, there is no pass and no texture but a white one of one texel; the
+  lit shader multiplies by 1.
+- **The setting** is the project's, re-read like the others when the file
+  changes and handed to the renderer every frame, so a player's options can
+  change it between two frames. Its default is the platform's — the first
+  that is: on, and off for `wasm32` and Android, where drawing the scene
+  twice is dear — said by `cfg!` in one place, as the web's smaller
+  `radiance_size` is. `Renderer`'s own default is none: a program that
+  draws by itself asks.
+- **Soft particles**: `ParticleEmitter3D::soft`, metres; a particle's
+  coverage is its distance to the surface behind it over that, in metres
+  along the view, for both blends. It rides in the instance's flags as
+  1024ths of a metre, so the instance has not grown. Without the depth it
+  does nothing: a hard edge, as before. `intensity: 0` draws the depth and
+  nothing else, for a game that wants one without the other.
+
+## Measured
+
+`headless_occlusion3d`, `headless_occlusion3d_depth`,
+`headless_soft_particles3d`, on lavapipe and on llvmpipe's GL, and
+`fanalor-core`'s `occlusion3d`:
+
+- A corner lit by the ambient alone, at 1 and 4 samples a pixel, four places
+  along the seam: 30 to 35 % darker than the open wall in perspective, 35 to
+  43 % in an orthographic view; the open wall is what it is without, to the
+  last level.
+- A box off the floor, before a wall far behind: the wall round it keeps all
+  of its light. Under a sun and a lamp, or an emission: 0 levels apart.
+- Off, and turned off after having been on: the same picture to the bit, no
+  pass, no texture.
+- A cut-out, a moved surface and a custom cut against meshes of that shape:
+  no pixel apart; a skinned mesh, one level.
+- A particle's coverage is its distance over `soft` within 0.01; the
+  steepest step between two pixels where smoke meets the floor is 1.00 of
+  it hard and 0.08 soft.
+
+- **Cost**, `frame/headless/occlusion3d-*`, 640 × 360 at 4 samples, two
+  hundred pillars, the best of three runs on lavapipe, with no GPU at hand:
+
+  | | one thread | four threads |
+  |---|---|---|
+  | off | 48.6 ms | 23.4 ms |
+  | the depth alone (`intensity: 0`) | 50.6 ms, +4 % | 24.9 ms, +7 % |
+  | on | 69.6 ms, +43 % | 37.4 ms, +60 % |
+
+  A software rasterizer pays for reads a GPU has units for: the share on a
+  real one is to be measured there.
+- **On by default** on a computer, of the fourteen 3D pictures the samples
+  draw — thirteen scenes and the courtyard — eight have any pixel more than
+  two levels darker, the most 3.0 % of them in the courtyard's first frame
+  (6.3 % after a walk), by 67 levels of 255 at the worst; no pixel of any is
+  lighter. With it off the courtyard is its committed reference picture to
+  the bit. On, 0.007 % of the picture is past that test's 48 levels, of the
+  1 % it allows: the reference was not drawn again.
+
+## Not yet
+
+- A depth of the last frame's, or the main pass's own at one sample, in
+  place of a second drawing.
+- Normal maps do not turn the occlusion; the specular light takes the same
+  share as the diffuse.
+- A quality: fewer or more reads, full size.
