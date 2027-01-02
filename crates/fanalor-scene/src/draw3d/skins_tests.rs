@@ -96,7 +96,7 @@ fn a_skinned_mesh_is_culled_by_its_posed_joints_and_bounded_by_them() {
     let palette = &list.skins[0];
     let data = leg();
     let model = world_matrix_3d(&world, leg_entity);
-    let (bounds, _) = list.reach[0];
+    let bounds = list.reach[0].bounds;
     for p in deform(&data.vertices, &data.skin, palette) {
         let p = model.transform_point3(p);
         assert!(

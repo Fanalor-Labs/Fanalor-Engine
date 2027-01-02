@@ -1,7 +1,7 @@
-//! What the 3D view draws round a selected camera, light, sound, listener
-//! or emitter: the camera's frustum, a point light's and a sound's range
+//! What the 3D view draws round a selected camera, light, sound, listener,
+//! emitter or decal: the camera's frustum, a point light's and a sound's range
 //! spheres, a spot's cone, a sun's arrows, a listener's facing, the shape
-//! an emitter's particles are born in —
+//! an emitter's particles are born in, a decal's box and which way it lays —
 //! world-space lines, as Godot and Unity draw their gizmos for the
 //! selection.
 //!
@@ -9,14 +9,15 @@
 //! [`lines3d`](super::lines3d) projects them over the picture. The 2D
 //! view's twin is `view/overlay.rs` and `view/light.rs`.
 
+mod decals;
 mod emitters;
 
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_scene::hierarchy::{self, Dimension};
 use fanalor_scene::{
-    audio_listener, AudioListener, AudioSource, Camera3D, DirectionalLight3D, ParticleEmitter3D,
-    PointLight3D, Projection3D, SpotLight3D, Transform3D,
+    audio_listener, AudioListener, AudioSource, Camera3D, Decal3D, DirectionalLight3D,
+    ParticleEmitter3D, PointLight3D, Projection3D, SpotLight3D, Transform3D,
 };
 
 /// One line: two world points and a colour, sRGB with alpha.
@@ -30,6 +31,9 @@ pub const LIGHT: [u8; 4] = [255, 214, 92, 200];
 
 /// Where an emitter's particles are born: a pale violet.
 pub const EMITTER: [u8; 4] = [214, 160, 255, 200];
+
+/// A decal's box: a pale green.
+pub const DECAL: [u8; 4] = [150, 230, 170, 200];
 
 /// A sound's range: a cool blue.
 pub const SOUND: [u8; 4] = [110, 180, 255, 200];
@@ -98,6 +102,9 @@ pub fn segments(world: &World, entity: Entity, aspect: f32) -> Vec<Segment3D> {
     }
     if let Some(emitter) = world.get::<ParticleEmitter3D>(entity) {
         emitters::shape(&mut out, emitter, hierarchy::world_matrix_3d(world, entity));
+    }
+    if let Some(decal) = world.get::<Decal3D>(entity) {
+        decals::reach(&mut out, decal, hierarchy::world_matrix_3d(world, entity));
     }
     out
 }
@@ -218,6 +225,22 @@ fn ears(out: &mut Vec<Segment3D>, at: Vec3, turn: Quat) {
     let head = EARS_ARROW * 0.15;
     for side in [right, -right] {
         out.push((tip, tip - ahead * head + side * head * 0.5, SOUND));
+    }
+}
+
+/// The twelve edges of a box about the origin.
+fn cuboid(out: &mut Vec<Segment3D>, half: Vec3, color: [u8; 4]) {
+    let corner = |i: usize| {
+        let side = |bit: usize| if i >> bit & 1 == 0 { -1.0 } else { 1.0 };
+        half * Vec3::new(side(0), side(1), side(2))
+    };
+    for from in 0..8 {
+        for bit in 0..3 {
+            let to = from | 1 << bit;
+            if to != from {
+                out.push((corner(from), corner(to), color));
+            }
+        }
     }
 }
 

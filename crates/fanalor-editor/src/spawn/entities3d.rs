@@ -1,14 +1,14 @@
 //! The 3D entities the Create menu makes — an empty, a camera, the
-//! lights, the environment, a sprite, an emitter, the built-in meshes — each placed
-//! where it is found.
+//! lights, the environment, a sprite, a decal, an emitter, the built-in
+//! meshes — each placed where it is found.
 
 use fanalor_assets::BuiltinMesh;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_scene::particles3d::presets::Preset3D;
 use fanalor_scene::{
-    Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, Name, PointLight3D, SceneId,
-    SpotLight3D, Sprite3D, Transform3D, UiPanel3D,
+    Camera3D, Decal3D, DirectionalLight3D, Environment3D, MeshInstance3D, Name, PointLight3D,
+    SceneId, SpotLight3D, Sprite3D, Transform3D, UiPanel3D,
 };
 
 /// A named entity with an identity and a [`Transform3D`] at the origin.
@@ -80,6 +80,14 @@ pub(crate) fn ui_panel_3d(world: &mut fanalor_ecs::World) -> Entity {
     let at = Transform3D::from_translation(Vec3::new(0.0, 1.0, 0.0));
     let entity = named_3d(world, UiPanel3D::NAME, at);
     world.insert(entity, UiPanel3D::default());
+    entity
+}
+
+/// A disc 2 m across lying on the ground at the origin, its box a metre
+/// above and under it.
+pub(crate) fn decal_3d(world: &mut fanalor_ecs::World) -> Entity {
+    let entity = named_3d(world, Decal3D::NAME, Transform3D::default());
+    world.insert(entity, Decal3D::disc(1.0));
     entity
 }
 

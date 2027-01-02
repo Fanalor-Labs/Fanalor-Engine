@@ -107,7 +107,7 @@ impl DrawList3D {
     }
 
     /// Rebuilds the list in place for `world` through `view`, against
-    /// `stores`, with `merged`'s meshes, sprites and particles among its own
+    /// `stores`, with `merged`'s meshes, sprites, particles and decals among its own
     /// — each tinted, and marked in [`merged`](Self::merged) beside it.
     pub fn rebuild_merged(
         &mut self,
@@ -121,6 +121,7 @@ impl DrawList3D {
         self.entities.clear();
         self.merged.clear();
         self.reach.clear();
+        self.decals.clear();
         self.draws.clear();
         self.particles.clear();
         self.particle_draws.clear();
@@ -218,6 +219,13 @@ impl DrawList3D {
                 &mut self.particle_keys,
                 &mut warned.sprites,
             );
+            self.decals.gather(
+                (world, &transforms, source as u32),
+                merging,
+                (view, &frustum),
+                &inputs,
+                &mut warned.sprites,
+            );
             let Some(merging) = merging else {
                 // A UI panel only in the list's own world: its picture is
                 // drawn from that world's UI.
@@ -266,6 +274,8 @@ impl DrawList3D {
             &mut self.draws,
             (&mut self.emitters, &mut self.particle_draws),
         );
+        self.decals.choose();
+        self.decals.assign(&mut self.instances, &self.reach, jobs);
     }
 
     /// The world box around every mesh and sprite the last rebuild

@@ -34,14 +34,14 @@ impl DrawList3D {
         let reach = &self.reach;
         let one = |at: usize, instances: &mut [Instance3D]| {
             for (offset, instance) in instances.iter_mut().enumerate() {
-                let Some((bounds, layers)) = reach.get(at + offset) else {
+                let Some(reach) = reach.get(at + offset) else {
                     continue;
                 };
                 let picked = pick(
                     &gathered.punctual,
                     &gathered.directional_layers,
-                    bounds,
-                    *layers,
+                    &reach.bounds,
+                    reach.light_layers,
                 );
                 instance.set_lights(&picked.list);
                 if picked.reached > LIGHTS_PER_INSTANCE {

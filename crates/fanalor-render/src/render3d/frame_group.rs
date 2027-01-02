@@ -1,6 +1,7 @@
-//! The main pass's group 0: the frame, its lights, its shadow map and its
-//! sky's light.
+//! The main pass's group 0: the frame, its lights, its shadow map, its
+//! sky's light and its decals.
 
+use super::decals::DecalPass3D;
 use super::shadow::ShadowMap3D;
 use super::sky_light::EnvironmentMap3D;
 use super::surface::SurfaceLayouts;
@@ -8,14 +9,15 @@ use super::surface::SurfaceLayouts;
 /// Group 0 of the main pass: the frame's view and its lights, `map`'s
 /// layers through the comparison sampler, and `sky`'s prefiltered cube
 /// beside the BRDF table — the stand-in map or cube where there is none,
-/// which the light uniform says is not read.
+/// which the light uniform says is not read — then `decals`' block and atlas,
+/// white before its first picture.
 pub(super) fn frame_group(
     device: &wgpu::Device,
     layouts: &SurfaceLayouts,
-    frame: &wgpu::Buffer,
-    lights: &wgpu::Buffer,
+    (frame, lights): (&wgpu::Buffer, &wgpu::Buffer),
     map: Option<&ShadowMap3D>,
     sky: Option<&EnvironmentMap3D>,
+    decals: &DecalPass3D,
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("frame-3d"),
@@ -52,6 +54,16 @@ pub(super) fn frame_group(
             wgpu::BindGroupEntry {
                 binding: 6,
                 resource: wgpu::BindingResource::Sampler(&layouts.sky.sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: decals.block().as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: wgpu::BindingResource::TextureView(
+                    decals.atlas().unwrap_or(&layouts.white),
+                ),
             },
         ],
     })

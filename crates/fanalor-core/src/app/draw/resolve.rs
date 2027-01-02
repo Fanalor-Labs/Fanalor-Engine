@@ -4,7 +4,7 @@
 use fanalor_assets::{ImageSink, Materials, Textures};
 use fanalor_ecs::World;
 use fanalor_render::GpuContext;
-use fanalor_scene::{ParticleEmitter3D, Sprite3D};
+use fanalor_scene::{Decal3D, ParticleEmitter3D, Sprite3D};
 
 use super::super::loading::Loading;
 use super::super::App;
@@ -13,7 +13,8 @@ impl App {
     /// Points every sprite and tile layer naming a material at it — a
     /// spawned one, a path edited — before a draw reads them.
     /// Loads every 3D mesh's model, surface material and images too, and
-    /// every 3D sprite's and emitter's image and atlas.
+    /// every 3D sprite's and emitter's image and atlas, and every decal's
+    /// picture.
     pub(in crate::app) fn resolve_materials(&mut self) {
         if let Some(materials) = self.materials.as_mut() {
             fanalor_scene::sprite_material::resolve_world(&mut self.world, materials);
@@ -47,6 +48,12 @@ impl App {
                 &self.world,
                 textures,
                 self.atlases.as_mut(),
+                renderer.context().device(),
+                renderer.context().queue(),
+            );
+            fanalor_scene::decal3d::resolve_world(
+                &self.world,
+                textures,
                 renderer.context().device(),
                 renderer.context().queue(),
             );
@@ -114,8 +121,8 @@ impl App {
     }
 }
 
-/// Makes the smaller levels `world`'s surfaces and particles read and lack, waiting for
-/// those alone: a picture kept — a screenshot, a thumbnail — must not
+/// Makes the smaller levels `world`'s surfaces, particles and decals read
+/// and lack, waiting for those alone: a picture kept — a screenshot, a thumbnail — must not
 /// depend on what was loaded before it. After its resolve, which loads what
 /// is not loaded at all.
 pub(in crate::app) fn finish_texture_levels(
@@ -131,9 +138,11 @@ pub(in crate::app) fn finish_texture_levels(
     let mut wanted = fanalor_scene::mesh_instance3d::resolve_materials(world, materials, textures);
     let sprites = world.query::<Sprite3D>();
     let emitters = world.query::<ParticleEmitter3D>();
+    let decals = world.query::<Decal3D>();
     let whole = sprites
         .filter_map(|(_, sprite)| sprite.whole_image())
-        .chain(emitters.filter_map(|(_, emitter)| emitter.whole_image()));
+        .chain(emitters.filter_map(|(_, emitter)| emitter.whole_image()))
+        .chain(decals.filter_map(|(_, decal)| decal.whole_image()));
     for (path, read_as) in whole {
         if !textures.is_ready_for(path, read_as) {
             wanted.pictures.push((path.clone(), read_as));

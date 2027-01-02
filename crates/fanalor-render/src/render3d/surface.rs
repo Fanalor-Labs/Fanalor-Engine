@@ -73,8 +73,8 @@ mod tests {
         // What the layouts bind, custom slots included: `limits_tests`.
         assert_eq!(
             textures,
-            SURFACE_TEXTURES + 3,
-            "the standard samples its five, the shadow map, the cube and the table"
+            SURFACE_TEXTURES + 4,
+            "the standard samples its five, the shadow map, the cube, the table and the decals"
         );
         assert!(textures <= limits.max_sampled_textures_per_shader_stage);
         let samplers = module
@@ -131,4 +131,4 @@ mod bank_tests;
 #[cfg(test)]
 mod custom_tests;
 #[cfg(test)]
-mod limits_tests;
+pub(in crate::render3d) mod limits_tests;

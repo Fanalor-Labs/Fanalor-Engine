@@ -1,18 +1,18 @@
 //! The sections of what an entity draws or lights in the 3D world: its
 //! mesh, its skin and the mesh's material file, a sprite, a UI panel, an
-//! emitter, a directional, point or spot light, an environment.
+//! emitter, a decal, a directional, point or spot light, an environment.
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_scene::{
-    DirectionalLight3D, Environment3D, MeshInstance3D, ParticleEmitter3D, PointLight3D, Skin3D,
-    SpotLight3D, Sprite3D, UiPanel3D,
+    Decal3D, DirectionalLight3D, Environment3D, MeshInstance3D, ParticleEmitter3D, PointLight3D,
+    Skin3D, SpotLight3D, Sprite3D, UiPanel3D,
 };
 
 use super::super::{
-    directional_light3d, environment3d, mesh_instance3d, mixed, particles3d, point_light3d, skin3d,
-    spot_light3d, sprite3d, surface_material, ui_panel3d,
+    decal3d, directional_light3d, environment3d, mesh_instance3d, mixed, particles3d,
+    point_light3d, skin3d, spot_light3d, sprite3d, surface_material, ui_panel3d,
 };
 use super::gate;
 use crate::editor::Editor;
@@ -99,6 +99,12 @@ pub(super) fn show(
             }
             multi.done_for_each(ParticleEmitter3D::NAME);
         }
+    }
+    if let Some(decal) = gate(frame.world.get_mut::<Decal3D>(entity), multi, Decal3D::NAME) {
+        ui.separator();
+        mixed::marker(ui, multi, &[Decal3D::NAME]);
+        let fields = mixed::Fields::of(multi, Decal3D::NAME);
+        claim = claim.or(decal3d::show(ui, decal, fields));
     }
     if let Some(light) = gate(
         frame.world.get_mut::<DirectionalLight3D>(entity),

@@ -10,8 +10,8 @@ impl App {
     /// Resolves what the open side worlds name against the app's stores:
     /// each new entity's textures, slicings and faces (never its sounds —
     /// a side world is never heard), the sprite materials, the models and
-    /// surface materials its meshes name, its 3D sprites' images and its
-    /// texts' icons. Before there is a device nothing is resolved, and the
+    /// surface materials its meshes name, its 3D sprites' and decals'
+    /// images and its texts' icons. Before there is a device nothing is resolved, and the
     /// first frame with one resolves it all.
     pub(in crate::app) fn resolve_side_worlds(&mut self) {
         if self.side_worlds.len() == 0 {
@@ -71,6 +71,7 @@ impl App {
                 device,
                 queue,
             );
+            fanalor_scene::decal3d::resolve_world(world, textures, device, queue);
             if let Some(atlases) = self.atlases.as_mut() {
                 fanalor_scene::text::icons::resolve_world(world, atlases, textures, device, queue);
             }

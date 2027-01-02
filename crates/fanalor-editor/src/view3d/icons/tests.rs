@@ -49,6 +49,18 @@ fn lights_cameras_and_sounds_get_icons_where_they_project() {
 }
 
 #[test]
+fn a_decal_gets_an_icon() {
+    let mut world = World::new();
+    let decal = spawn(&mut world, Vec3::ZERO);
+    world.insert(decal, fanalor_scene::Decal3D::default());
+    let kinds: Vec<IconKind> = icons(&world, &view(), rect())
+        .iter()
+        .map(|i| i.kind)
+        .collect();
+    assert_eq!(kinds, [IconKind::Decal]);
+}
+
+#[test]
 fn a_3d_listener_gets_an_icon_unless_it_rides_a_camera() {
     let mut world = World::new();
     let ears = spawn(&mut world, Vec3::new(-5.0, 0.0, 0.0));

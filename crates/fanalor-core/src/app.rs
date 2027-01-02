@@ -56,6 +56,7 @@ mod thumbnails;
 mod tick;
 mod tick_audio;
 mod tick_controls;
+mod tick_decals;
 mod tick_lag;
 pub mod tick_net;
 mod tick_replication;
@@ -279,6 +280,9 @@ pub struct App {
     /// What `set_physics_interpolation` chose, if it was called: what
     /// stands while the file does not name the field.
     physics_interpolation_from_code: Option<bool>,
+    /// How many decals the game's ticks have stand at once:
+    /// `default.render.ron`'s `decal_limit`.
+    decal_limit: tick_decals::DecalLimit,
     /// How the UI shrinks on a small screen: `default.render.ron`'s
     /// `ui_scaling`, else what `set_ui_scaling` chose, else the engine's.
     ui_scaling: fanalor_scene::UiScaling,

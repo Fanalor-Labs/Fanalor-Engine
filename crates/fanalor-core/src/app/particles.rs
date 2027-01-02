@@ -1,12 +1,13 @@
-//! Particle emitters, advanced with the frame.
+//! Particle emitters, trails and decals, advanced with the frame.
 
-use fanalor_scene::{hierarchy, particles, particles3d};
+use fanalor_scene::{decal3d, hierarchy, particles, particles3d};
 
 use super::App;
 
 impl App {
     /// Ages, moves and emits every emitter's particles, 2D and 3D, and
-    /// despawns the one-shot emitters that have finished.
+    /// despawns the one-shot emitters that have finished and the decals
+    /// whose lifetime is over.
     ///
     /// Gated on the simulation switch, as animation is: particles are part
     /// of a world that is running, and an editor that is authoring shows the
@@ -18,6 +19,7 @@ impl App {
         let gpu = self.gpu_particles_available();
         let mut finished = particles::advance(&mut self.world, delta, gpu);
         finished.extend(particles3d::advance(&mut self.world, delta));
+        finished.extend(decal3d::advance(&mut self.world, delta));
         for entity in finished {
             if self.world.is_alive(entity) {
                 hierarchy::despawn_recursive(&mut self.world, entity);

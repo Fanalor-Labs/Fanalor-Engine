@@ -87,6 +87,7 @@ fn a_mirror_rim_lit_from_behind_stays_finite_through_bloom_and_every_curve() {
             instances: &instances,
             draws: &draws,
             particles: fanalor_render::render3d::ParticleDraws3D::NONE,
+            decals: fanalor_render::render3d::Decals3D::NONE,
             clear: wgpu::Color {
                 r: 0.2,
                 g: 0.2,

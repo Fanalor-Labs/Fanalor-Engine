@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 
+use super::decals::Decals3D;
 use super::exposure::Exposure3D;
 use super::grid::Grid3D;
 use super::instance::Instance3D;
@@ -50,6 +51,9 @@ pub struct Scene3D<'a> {
     /// The emitters' particles, each emitter's drawn among the blended of
     /// `draws`: [`ParticleDraws3D::NONE`] with none.
     pub particles: ParticleDraws3D<'a>,
+    /// The decals laid on the opaque of `instances`, each naming its set
+    /// of them ([`Instance3D::set_decals`]): [`Decals3D::NONE`] with none.
+    pub decals: Decals3D<'a>,
     /// The skins' joint palettes this frame, what a skinned draw — in
     /// `draws` or among the shadow's casters — names by index.
     pub skins: &'a [JointPalette3D],

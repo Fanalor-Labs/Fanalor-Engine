@@ -23,6 +23,14 @@ fn a_file_sets_msaa_and_a_missing_field_or_file_is_the_default() {
             ..RenderSettings::default()
         })
     );
+    assert_eq!(
+        parse_render_settings("(version: 1, decal_limit: 0)"),
+        Ok(RenderSettings {
+            decal_limit: 0,
+            ..RenderSettings::default()
+        })
+    );
+    assert_eq!(RenderSettings::default().decal_limit, 256);
     assert_eq!(RenderSettings::default().lamp_shadow_tiles, 16);
     assert_eq!(
         parse_render_settings("(version: 1, radiance_size: Some(64))"),
