@@ -19,7 +19,7 @@ pub(super) struct DecalGpu {
 }
 
 /// The vectors of sets, two sets each: the empty one and the rest.
-const SET_VECTORS: usize = (MAX_DECAL_SETS + 1) / 2;
+const SET_VECTORS: usize = (MAX_DECAL_SETS + 1).div_ceil(2);
 
 /// Where the sets start in the block.
 pub(super) const SETS_AT: u64 = (MAX_DECALS * size_of::<DecalGpu>()) as u64;
