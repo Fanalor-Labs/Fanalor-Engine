@@ -108,7 +108,7 @@ storage buffers for a clustered grid; one path on every backend.
   point and spot together; the array's layout is the one a clustered
   lookup would index, so Forward+ for WebGPU/native can come later beside
   it when a measured scene needs more than 8 lights on one mesh.
-- **Not yet**: clustered forward; ~~shadows~~ (built in 140); ~~a panorama sky and
+- **Not yet**: clustered forward; ~~shadows~~ (the sun's built in 140, a lamp's in 190); ~~a panorama sky and
   image-based light~~ (built in 141); ~~physical units and exposure~~ (built in 142); a light's
   gizmo (its range, its cone) in the 3D view (147); volumetric fog; light
   cookies; area lights.

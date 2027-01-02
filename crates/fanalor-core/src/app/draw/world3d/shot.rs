@@ -6,7 +6,7 @@ use fanalor_assets::Meshes;
 use fanalor_ecs::Entity;
 use fanalor_jobs::JobPool;
 use fanalor_render::render3d::{
-    Look3D, Overlay3D, ParticleDraws3D, Scene3D, ShadowCasters3D, View3D,
+    LampCasters3D, Look3D, Overlay3D, ParticleDraws3D, Scene3D, ShadowCasters3D, View3D,
 };
 use fanalor_render::{Layer, RenderTarget, Renderer};
 use fanalor_scene::camera::Shot3D;
@@ -163,11 +163,18 @@ impl World3D {
             (None, None) => Seer::Framed,
         };
         let mut gathered = self.lighting(world, seer, &view).with_preview(eye.preview);
-        // Asked of the device only when a sun casts, so a project's size
+        // Asked of the device only when a light casts, so a project's size
         // past the device's limit is said where a shadow would show it.
-        if gathered.shadow.is_some() {
-            let asked = self.settings.unwrap_or_default().shadow_resolution;
-            gathered.fit_shadow(&view, renderer.shadow_resolution(asked));
+        let settings = self.settings.unwrap_or_default();
+        let tiles = settings.lamp_shadow_tiles as usize;
+        let lamps = tiles > 0 && !gathered.casting_lamps.is_empty();
+        if gathered.shadow.is_some() || lamps {
+            let resolution = renderer.shadow_resolution(settings.shadow_resolution);
+            gathered.fit_shadow(&view, resolution);
+            if lamps {
+                let eye = (eye.look.eye, seer);
+                self.fit_lamps(&mut gathered, eye, (&view, resolution, tiles));
+            }
         }
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         meshes.upload(renderer.context().device(), renderer.context().queue());
@@ -211,12 +218,17 @@ impl World3D {
         let crowded = self.list.light(&gathered, jobs);
         self.warn_crowded(crowded);
         self.list.cast_shadows(gathered.lighting.shadow.as_ref());
+        self.list.cast_lamps(&gathered);
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         self.surfaces.prepare(
             renderer,
             sources.materials,
             sources.textures,
-            &[&self.list.draws, &self.list.caster_draws],
+            &[
+                &self.list.draws,
+                &self.list.caster_draws,
+                &self.list.lamp_draws,
+            ],
         );
         self.pictures
             .prepare(renderer, sources.textures, &self.list.particle_draws);
@@ -228,6 +240,7 @@ impl World3D {
             (&self.pictures, &white),
         );
         let (caster_draws, cascades) = shadows::caster_draws(&self.list, meshes, &self.surfaces);
+        let (lamp_draws, lamp_tiles) = shadows::lamp_draws(&self.list, meshes, &self.surfaces);
         // Drawn only by a shot clearing to it (`clear`'s rule).
         let shows = matches!(eye.clear, CameraClear::Background) && picture != Picture3D::Overlay;
         let resolved = self.skies.resolve(
@@ -269,6 +282,11 @@ impl World3D {
                 instances: &self.list.casters,
                 draws: &caster_draws,
                 cascades,
+                lamps: LampCasters3D {
+                    instances: &self.list.lamp_casters,
+                    draws: &lamp_draws,
+                    tiles: &lamp_tiles,
+                },
             },
             environment,
             overlay: eye.overlay,

@@ -126,6 +126,8 @@ jobs:
         run: node crates/fanalor-player/web/test/lights3d.mjs
       - name: Cascaded directional shadows on both backends
         run: node crates/fanalor-player/web/test/shadows3d.mjs
+      - name: Point and spot lights' shadows on both backends
+        run: node crates/fanalor-player/web/test/lamps3d.mjs
       - name: Image-based light from an HDR sky on both backends
         run: node crates/fanalor-player/web/test/sky3d.mjs
       - name: Automatic exposure metered and adapted on both backends

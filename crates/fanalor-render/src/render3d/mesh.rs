@@ -1,14 +1,20 @@
 //! A 3D mesh on the GPU.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use super::bounds::Aabb3;
 use super::mesh_data::{MeshData3D, MeshDataError};
 use super::skin::SkinVertex3D;
+
+/// What each mesh is told apart by: a shadow drawn of one is not another's.
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 /// A mesh's vertex and `u32` index buffers, and its local bounds for
 /// culling — and a skinned mesh's [`SkinVertex3D`] stream. Made once per
 /// mesh and drawn by every instance of it.
 #[derive(Debug)]
 pub struct Mesh3D {
+    id: u64,
     vertices: wgpu::Buffer,
     indices: wgpu::Buffer,
     index_count: u32,
@@ -64,12 +70,19 @@ impl Mesh3D {
             )
         });
         Ok(Self {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
             vertices,
             indices,
             index_count,
             bounds,
             skin,
         })
+    }
+
+    /// What tells it from every other mesh uploaded this session, one
+    /// loaded again in its place included: its buffers never change.
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     /// The skin stream, of [`SkinVertex3D`]s, for a skinned mesh.

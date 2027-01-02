@@ -21,10 +21,10 @@ mod draws;
 use draws::{draw_meshes, key, Around, Between};
 
 /// Records a [`Scene3D`]: its skins' palettes uploaded and its shadow's
-/// cascades drawn first ([`ShadowPass3D`]), then clears colour and depth,
-/// uploads the view, the lights and the instances, then one instanced draw
-/// per [`MeshDraw3D`], each through its
-/// material's pipeline variant — the sky, when there is one, after the
+/// cascades and its lamps' tiles drawn first ([`ShadowPass3D`]), then clears
+/// colour and depth, uploads the view, the lights and the instances, then
+/// one instanced draw per [`MeshDraw3D`], each through its material's
+/// pipeline variant — the sky, when there is one, after the
 /// opaque and masked and before the blended, and the editor's grid after
 /// it — lit by the scene's environment map when it has one; and an
 /// instanced draw an emitter for its particles, among the blended.
@@ -61,6 +61,8 @@ pub struct Pass3D {
     /// Made the first time a scene has particles.
     particles: Option<ParticlePipeline>,
     instances: Option<wgpu::Buffer>,
+    /// How many tiles of the lamps' shadows it has drawn in all.
+    lamp_tiles_drawn: u64,
     /// The scene's skins, uploaded before the shadow so both passes read
     /// them.
     palettes: JointPalettes3D,
@@ -98,6 +100,7 @@ impl Pass3D {
             grid: None,
             particles: None,
             instances: None,
+            lamp_tiles_drawn: 0,
             palettes: JointPalettes3D::new("joint-palettes-3d"),
         }
     }
@@ -120,7 +123,13 @@ impl Pass3D {
         self.bank.shaders()
     }
 
-    /// The shadow map the last shot's cascades were drawn into, while it
+    /// How many tiles of the point and spot lights' shadows it has drawn
+    /// since it was made: a still scene's second frame adds none.
+    pub fn lamp_tiles_drawn(&self) -> u64 {
+        self.lamp_tiles_drawn
+    }
+
+    /// The shadow map the last shot's shadows were drawn into, while it
     /// is kept.
     pub fn shadow_map(&self) -> Option<&ShadowMap3D> {
         self.shadow.map()
@@ -147,14 +156,10 @@ impl Pass3D {
         }
         self.palettes
             .upload(device, queue, &self.layouts.skin, scene.skins);
-        let shadow = self.shadow.record(
-            device,
-            queue,
-            encoder,
-            scene.lighting.shadow.as_ref(),
-            (&scene.casters, &self.palettes),
-            scene.time,
-        );
+        let shadow = self
+            .shadow
+            .record(device, queue, encoder, scene, &self.palettes);
+        self.lamp_tiles_drawn += shadow.lamp_tiles as u64;
         let environment = scene.environment;
         let sky_id = environment.map(EnvironmentMap3D::id);
         if shadow.remade {
@@ -202,6 +207,7 @@ impl Pass3D {
             })
         };
         let lights = lights
+            .with_lamps(self.shadow.lamp_block())
             .with_sky_cube(last_level)
             .with_cascade_tint(scene.overlay.cascade_tint);
         queue.write_buffer(&self.lights_buffer, 0, bytemuck::bytes_of(&lights));

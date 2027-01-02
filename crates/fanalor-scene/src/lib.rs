@@ -40,6 +40,7 @@ pub mod keyframes;
 pub mod lag_compensated;
 pub mod light;
 mod light3d;
+pub mod light_shadows3d;
 pub mod light_units;
 pub mod lighting3d;
 pub mod line2d;
@@ -129,6 +130,7 @@ pub use keyframes::{
 };
 pub use lag_compensated::LagCompensated;
 pub use light::{LightCone, LightShadows, PointLight2D};
+pub use light_shadows3d::LightShadows3D;
 pub use light_units::{LightUnits, Photometric};
 pub use line2d::{Line2D, LineCap, LineJoint, LineTexture};
 pub use locale::Locale;

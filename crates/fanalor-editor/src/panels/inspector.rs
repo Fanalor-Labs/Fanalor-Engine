@@ -33,6 +33,7 @@ mod lag_compensated;
 mod light;
 mod light_energy;
 mod light_layers;
+mod light_shadows3d;
 mod mesh_instance3d;
 mod mixed;
 mod model_import;

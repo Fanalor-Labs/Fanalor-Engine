@@ -441,6 +441,7 @@ its line here, in order.
 - [The last minor is patched on a branch of its own, merged into `main` by its tag (stage 187)](decisions/187-the-last-minor-is-patched-on-its-own-branch.md)
 - [A surface asks for a picture's levels by what it reads (stage 188)](decisions/188-a-surface-asks-for-a-pictures-levels-by-what-it-reads.md)
 - [A material's texture may hold layers (stage 189)](decisions/189-a-materials-texture-may-hold-layers.md)
+- [Point and spot lights cast through tiles of one layer (stage 190)](decisions/190-point-and-spot-lights-cast-through-tiles.md)
 - [What particles of both dimensions share (stage 192a)](decisions/192a-what-particles-of-both-dimensions-share.md)
 - [A 3D emitter is one instanced draw among the blended (stage 192b)](decisions/192b-a-3d-emitter-is-one-instanced-draw-among-the-blended.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)

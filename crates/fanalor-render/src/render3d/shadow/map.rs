@@ -1,4 +1,7 @@
-//! The shadow map: a `Depth32Float` 2D array, one layer per cascade.
+//! The shadow map: a `Depth32Float` 2D array, one layer per cascade and
+//! the lamps' after them.
+
+use super::holds::ShadowLayers;
 
 /// The shadow map's format: a 32-bit float, core on every backend, WebGL2
 /// included, and comparable through a sampler everywhere.
@@ -18,28 +21,36 @@ pub const SHADOW_DEPTH_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::L
 /// farther from the light than what the map holds.
 pub const SHADOW_SAMPLE_COMPARE: wgpu::CompareFunction = wgpu::CompareFunction::LessEqual;
 
-/// The fewest layers a map is made with: GL makes a texture of one layer a
-/// plain 2D texture, which cannot be viewed as the array the shader
-/// declares (`wgpu-hal`'s GLES `get_info_from_desc`), so one cascade still
-/// gets two layers.
-const MIN_LAYERS: u32 = 2;
-
 /// A `resolution`² `Depth32Float` array: drawn a layer at a time by the
-/// shadow pass, sampled whole by the lit shader.
+/// shadow pass, sampled whole by the lit shader. Two to five layers: never
+/// one, nor the six GL would take for a cube.
 #[derive(Debug)]
 pub struct ShadowMap3D {
     texture: wgpu::Texture,
     array: wgpu::TextureView,
     layers: Vec<wgpu::TextureView>,
+    holds: ShadowLayers,
     resolution: u32,
 }
 
 impl ShadowMap3D {
     /// A map of `resolution`² texels a layer (at least 1) and room for
-    /// `cascades` layers (at least two: see `MIN_LAYERS`).
+    /// `cascades` cascades, [`MAX_CASCADES`](super::MAX_CASCADES) at most,
+    /// and no lamps: at least two layers, as GL makes an array of one no
+    /// array.
     pub fn new(device: &wgpu::Device, resolution: u32, cascades: u32) -> Self {
+        let holds = ShadowLayers {
+            cascades: cascades as usize,
+            lamps: false,
+        };
+        Self::holding(device, resolution, holds)
+    }
+
+    /// A map of `resolution`² texels a layer (at least 1) with the layers
+    /// of `holds`.
+    pub(super) fn holding(device: &wgpu::Device, resolution: u32, holds: ShadowLayers) -> Self {
         let resolution = resolution.max(1);
-        let count = cascades.max(MIN_LAYERS);
+        let count = holds.count() as u32;
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("shadow-map-3d"),
             size: wgpu::Extent3d {
@@ -76,6 +87,7 @@ impl ShadowMap3D {
             texture,
             array,
             layers,
+            holds,
             resolution,
         }
     }
@@ -106,6 +118,18 @@ impl ShadowMap3D {
     /// Layer `cascade`, as the shadow pass draws it; `None` past the last.
     pub fn layer(&self, cascade: usize) -> Option<&wgpu::TextureView> {
         self.layers.get(cascade)
+    }
+
+    /// What it has layers for.
+    pub(super) fn holds(&self) -> ShadowLayers {
+        self.holds
+    }
+
+    /// The layer the lamps' tiles are on and its number, when it has one:
+    /// the last.
+    pub fn lamp_layer(&self) -> Option<(&wgpu::TextureView, usize)> {
+        let at = self.holds.lamp_layer()?;
+        Some((self.layers.get(at)?, at))
     }
 
     /// How many layers it holds.

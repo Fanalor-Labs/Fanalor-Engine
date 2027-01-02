@@ -243,6 +243,16 @@ impl SurfaceBank {
     /// meanwhile and for good once it has refused it. `None` before
     /// [`prepare`](Self::prepare).
     pub fn pipeline(&self, key: SurfaceKey) -> Option<&wgpu::RenderPipeline> {
+        self.chosen(key).map(|(_, built)| &built.pipeline)
+    }
+
+    /// The revision of the shader `key`'s draws are made with now: its own
+    /// or the standard one, as [`pipeline`](Self::pipeline) says.
+    pub fn drawn(&self, key: SurfaceKey) -> Option<u64> {
+        self.chosen(key).map(|(revision, _)| revision)
+    }
+
+    fn chosen(&self, key: SurfaceKey) -> Option<(u64, &Built)> {
         // Kept while a material holds the shader, refused or not, so what
         // stands in for it has the layout of that material's group 1.
         let module = self.modules.get(&key.shader);
@@ -261,9 +271,8 @@ impl SurfaceBank {
                 ..key
             }
         };
-        self.pipelines
-            .get(&(key, slots))
-            .map(|built| &built.pipeline)
+        let built = self.pipelines.get(&(key, slots))?;
+        Some((key.shader, built))
     }
 
     fn poll_module(&mut self, revision: u64) {

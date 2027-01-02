@@ -7,7 +7,8 @@ use fanalor_scene::{LightUnits, Photometric, PointLight3D};
 use super::mixed::{self, Fields};
 use super::{active, light_energy};
 
-/// The light's colour (linear, picked in sRGB), energy, range and layers;
+/// The light's colour (linear, picked in sRGB), energy, range, layers and
+/// shadow;
 /// what it cannot draw with, under them. A field the selection differs
 /// on shows `—` or a marked label.
 pub(super) fn show(
@@ -39,6 +40,11 @@ pub(super) fn show(
         "lights these layers",
         "lights only meshes on one of these",
         &mut light.layers,
+    ));
+    claim = claim.or(super::light_shadows3d::show(
+        ui,
+        "point_light3d_shadows",
+        &mut light.shadows,
     ));
     problem(ui, light.problem());
     claim

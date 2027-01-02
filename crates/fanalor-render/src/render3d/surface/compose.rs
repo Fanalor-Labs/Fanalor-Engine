@@ -17,6 +17,7 @@ use serde::{Deserialize, Serialize};
 use super::custom::CustomSlot;
 use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING};
 use super::vertex_offset;
+use super::words::tokens;
 use crate::material::Layout;
 use crate::texture::MAX_TEXTURE_LAYERS;
 
@@ -144,6 +145,22 @@ pub const SURFACE_ENTRIES: [&str; 7] = [
     "fs_id_cutout",
 ];
 
+/// What a composed shader says between the material's own text and the
+/// engine's.
+const ENGINE_FROM: &str = "// The engine's: the material's uniforms and textures.";
+
+/// Whether a composed `source` may draw a cut-out or a moved vertex
+/// otherwise from one frame to the next: whether the material's own text
+/// reads what the engine changes each frame, the time above all. By the
+/// words it uses, comments aside, so a value of its own called `time` counts
+/// too; a source not the composer's is taken to.
+pub(super) fn reads_the_frame(source: &str) -> bool {
+    let own = source
+        .rsplit_once(ENGINE_FROM)
+        .map_or(source, |(own, _)| own);
+    tokens(own).any(|word| matches!(word, "time" | "frame" | "light_list"))
+}
+
 /// The whole WGSL for a surface material whose own source is `source`,
 /// whose uniforms are laid out as `layout`, sampling `textures` (each a
 /// WGSL name the source reads, at most [`CUSTOM_TEXTURES`]), lit as
@@ -183,7 +200,7 @@ pub fn compose_surface(
     // The material's own first: WGSL resolves module-scope names in any
     // order, and so an error in it is reported at its own line numbers.
     Ok(format!(
-        "{source}\n\n// The engine's: the material's uniforms and textures.\n{block}@group(1) @binding({CUSTOM_BLOCK_BINDING})\nvar<uniform> material: Material;\n{declared}\n{prelude}{hook}\n// What `surface()` returns becomes: lit, or as it is, then fogged — the\n// cap after the fog, so a fog colour past it cannot overflow either.\nfn surface_color(s: Surface, in: SurfaceInput) -> vec3<f32> {{\n    return min(apply_fog({color}, in.world), vec3<f32>(MAX_LIGHT));\n}}\n{ENTRIES}",
+        "{source}\n\n{ENGINE_FROM}\n{block}@group(1) @binding({CUSTOM_BLOCK_BINDING})\nvar<uniform> material: Material;\n{declared}\n{prelude}{hook}\n// What `surface()` returns becomes: lit, or as it is, then fogged — the\n// cap after the fog, so a fog colour past it cannot overflow either.\nfn surface_color(s: Surface, in: SurfaceInput) -> vec3<f32> {{\n    return min(apply_fog({color}, in.world), vec3<f32>(MAX_LIGHT));\n}}\n{ENTRIES}",
         prelude = crate::shader::SURFACE_3D,
         hook = vertex_offset::glue(source),
         block = layout.wgsl_struct_aligned(),

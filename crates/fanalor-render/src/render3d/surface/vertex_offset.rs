@@ -13,6 +13,8 @@
 use wgpu::naga;
 use wgpu::naga::common::wgsl::TypeContext;
 
+use super::words::tokens;
+
 /// The function a surface material's WGSL may define beside `surface()`
 /// to move its mesh's vertices: `fn vertex_offset(in: VertexInput) ->
 /// vec3<f32>`, an offset in the world, in metres.
@@ -195,89 +197,13 @@ pub(super) fn check_shape(module: &naga::Module, source: &str) -> Result<(), Str
 
 /// Whether the WGSL `source` declares a function called `name`: the
 /// keyword `fn` and then `name`, with only blank space and comments
-/// between, outside every comment. WGSL has no strings, no macros and
-/// declares functions only at module scope, so the two tokens in a row
-/// are a declaration and nothing else; the comments are skipped as naga's
-/// lexer skips them (`//` to the line's end, `/* */` nested). Cheap enough
-/// for the editor's draft, which composes every frame: no parse.
-///
-/// A word is a run of letters, digits and `_` — WGSL's XID identifiers
-/// but for a combining mark inside one, which would cut it short.
+/// between, outside every comment ([`tokens`]). WGSL has no strings, no
+/// macros and declares functions only at module scope, so the two tokens
+/// in a row are a declaration and nothing else.
 pub(super) fn defines_function(source: &str, name: &str) -> bool {
-    let mut rest = source;
-    // Whether the last token was `fn`, with nothing but blank space and
-    // comments since.
-    let mut after_fn = false;
-    while let Some(c) = rest.chars().next() {
-        if let Some(comment) = rest.strip_prefix("//") {
-            rest = comment.find(is_line_end).map_or("", |end| &comment[end..]);
-        } else if let Some(comment) = rest.strip_prefix("/*") {
-            rest = block_comment_end(comment);
-        } else if is_blank(c) {
-            rest = &rest[c.len_utf8()..];
-        } else if is_word(c) {
-            let end = rest.find(|c: char| !is_word(c)).unwrap_or(rest.len());
-            let word = &rest[..end];
-            if after_fn && word == name {
-                return true;
-            }
-            after_fn = word == "fn";
-            rest = &rest[end..];
-        } else {
-            after_fn = false;
-            rest = &rest[c.len_utf8()..];
-        }
-    }
-    false
-}
-
-/// What follows the block comment whose `/*` came just before `rest`:
-/// nested comments counted, the first character after the opening never
-/// closing it (naga's lexer: `/*/` is still open); `""` when unterminated.
-fn block_comment_end(rest: &str) -> &str {
-    let mut chars = rest.chars();
-    let mut depth = 1u32;
-    let mut previous = chars.next();
-    while let Some(c) = chars.next() {
-        match (previous, c) {
-            (Some('*'), '/') => {
-                previous = None;
-                depth -= 1;
-                if depth == 0 {
-                    return chars.as_str();
-                }
-            }
-            (Some('/'), '*') => {
-                previous = None;
-                depth += 1;
-            }
-            _ => previous = Some(c),
-        }
-    }
-    ""
-}
-
-/// Where a `//` comment ends: naga's `is_comment_end`.
-fn is_line_end(c: char) -> bool {
-    matches!(
-        c,
-        '\u{000a}'..='\u{000d}' | '\u{0085}' | '\u{2028}' | '\u{2029}'
-    )
-}
-
-/// WGSL's blank space (Unicode `Pattern_White_Space`): naga's
-/// `is_blankspace`.
-fn is_blank(c: char) -> bool {
-    matches!(
-        c,
-        '\u{0020}' | '\u{0009}'
-            ..='\u{000d}' | '\u{0085}' | '\u{200e}' | '\u{200f}' | '\u{2028}' | '\u{2029}'
-    )
-}
-
-/// A character of a word: an identifier's, a keyword's or a number's.
-fn is_word(c: char) -> bool {
-    c == '_' || c.is_alphanumeric()
+    tokens(source)
+        .zip(tokens(source).skip(1))
+        .any(|(keyword, declared)| keyword == "fn" && declared == name)
 }
 
 #[cfg(test)]

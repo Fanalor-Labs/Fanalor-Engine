@@ -103,6 +103,7 @@ impl Texture {
             sampler: sampler(device, label, filter),
             width: size.0,
             height: size.1,
+            drawn_into: false,
             chains,
         })
     }
@@ -180,6 +181,7 @@ impl Texture {
             sampler: self.sampler.clone(),
             width: self.width,
             height: self.height,
+            drawn_into: self.drawn_into,
             chains: Vec::new(),
         }
     }

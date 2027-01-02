@@ -81,11 +81,11 @@ fn vs_main_skinned(vertex: VertexIn, instance: InstanceIn, skin: Skin3DIn) -> Ve
     return vertex_out(skin3d_vertex(vertex, skin), instance);
 }
 
-// `vs_shadow`'s, posed: flattened onto the cascade's near face.
+// `vs_shadow`'s, posed.
 @vertex
 fn vs_shadow_skinned(vertex: VertexIn, instance: InstanceIn, skin: Skin3DIn) -> VertexOut {
     var out = vertex_out(skin3d_vertex(vertex, skin), instance);
-    out.clip.z = max(out.clip.z, 0.0);
+    out.clip = shadow3d_clip(out.clip);
     return out;
 }
 

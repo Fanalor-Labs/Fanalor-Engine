@@ -4,13 +4,14 @@
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_render::render3d::{
-    DirectionalLight, PunctualLight, ShadowSettings3D, SpotCone, View3D, MAX_DIRECTIONAL,
-    MAX_PUNCTUAL,
+    DirectionalLight, LampShadowSettings3D, LampShadows3D, PunctualLight, ShadowSettings3D,
+    SpotCone, View3D, MAX_DIRECTIONAL, MAX_PUNCTUAL,
 };
 
+use super::lamps::CastingLamp3D;
 use super::pick::LightReach3D;
 use crate::light3d::intensity;
-use crate::{DirectionalLight3D, PointLight3D, SpotLight3D};
+use crate::{DirectionalLight3D, LightShadows3D, PointLight3D, SpotLight3D};
 
 /// What [`gather`] finds.
 #[derive(Debug, Default)]
@@ -28,6 +29,8 @@ pub(super) struct Lights {
     pub shadow: Option<(usize, ShadowSettings3D)>,
     /// Directional lights that would cast too, drawn unshadowed.
     pub unshadowed: Vec<Entity>,
+    /// The point and spot lights that would cast.
+    pub casting: Vec<CastingLamp3D>,
     /// Shadows with a number they cannot be drawn with, and why.
     pub shadow_problems: Vec<(Entity, &'static str)>,
 }
@@ -123,6 +126,7 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
         energy: l.energy,
         range: l.range,
         layers: l.layers,
+        shadows: l.shadows,
         cone: None,
     });
     let spots = world.query::<SpotLight3D>().map(|(entity, l)| Lamp {
@@ -132,9 +136,10 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
         energy: l.energy,
         range: l.range,
         layers: l.layers,
+        shadows: l.shadows,
         cone: Some((l.inner_angle, l.outer_angle)),
     });
-    let mut lamps: Vec<(PunctualLight, LightReach3D)> = Vec::new();
+    let mut lamps: Vec<(PunctualLight, LightReach3D, Casts)> = Vec::new();
     for lamp in points.chain(spots) {
         if let Some(problem) = lamp.problem {
             out.broken.push((lamp.entity, problem));
@@ -176,14 +181,27 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
             }),
         };
         let reach = LightReach3D::new(lamp.entity.index(), &light, strength, lamp.layers);
-        lamps.push((light, reach));
+        let casts = lamp.shadows.map(|shadows| {
+            if let Some(problem) = shadows.problem() {
+                out.shadow_problems.push((lamp.entity, problem));
+            }
+            if !LampShadows3D::covers(&light) {
+                out.shadow_problems.push((
+                    lamp.entity,
+                    "its cone is wider than 80° from its axis; what it lights past that has no \
+                     shadow",
+                ));
+            }
+            (lamp.entity, shadows.settings().sanitized())
+        });
+        lamps.push((light, reach, casts));
     }
     if lamps.len() > MAX_PUNCTUAL {
         out.dropped_punctual = lamps.len() - MAX_PUNCTUAL;
         // The most important to the eye: what reaches the nearest edge of
         // its sphere.
         let eye = view.eye;
-        let weight = |(light, reach): &(PunctualLight, LightReach3D)| {
+        let weight = |(light, reach, _): &(PunctualLight, LightReach3D, Casts)| {
             let gap = ((light.position - eye).length() - light.range).max(0.0);
             reach.intensity / gap.mul_add(gap, 1.0)
         };
@@ -195,13 +213,23 @@ pub(super) fn gather(world: &World, view: &View3D) -> Lights {
         lamps.truncate(MAX_PUNCTUAL);
     }
     // In entity order: the array's order does not follow the camera.
-    lamps.sort_by_key(|(_, reach)| reach.entity);
-    for (light, reach) in lamps {
+    lamps.sort_by_key(|(_, reach, _)| reach.entity);
+    for (light, reach, casts) in lamps {
+        if let Some((entity, settings)) = casts {
+            out.casting.push(CastingLamp3D {
+                light: out.punctual.len(),
+                entity,
+                settings,
+            });
+        }
         out.punctual.push(light);
         out.reach.push(reach);
     }
     out
 }
+
+/// The entity and biases of a lamp that would cast a shadow.
+type Casts = Option<(Entity, LampShadowSettings3D)>;
 
 /// A point or spot light as found, before it is placed.
 struct Lamp {
@@ -211,6 +239,7 @@ struct Lamp {
     energy: f32,
     range: f32,
     layers: u32,
+    shadows: Option<LightShadows3D>,
     /// A spot's inner and outer angles, in degrees.
     cone: Option<(f32, f32)>,
 }
