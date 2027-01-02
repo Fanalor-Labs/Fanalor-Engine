@@ -5,12 +5,17 @@ use std::path::Path;
 
 use fanalor_render::render3d::{DEFAULT_ANISOTROPY, LAMP_TILES, MAX_ANISOTROPY};
 
+mod ambient_occlusion;
+
+pub use ambient_occlusion::AmbientOcclusionSettings;
+
 /// The file a project's render settings come from, relative to the asset
 /// root:
 ///
 /// ```ron
 /// (version: 1, msaa: 4, anisotropy: 4, shadow_resolution: 2048,
 ///  lamp_shadow_tiles: 16, radiance_size: Some(256),
+///  ambient_occlusion: (enabled: true, radius: 0.5, intensity: 1.0),
 ///  light_units: Physical, physics_interpolation: true,
 ///  ui_scaling: (shorter_side: 540, grow: false))
 /// ```
@@ -24,8 +29,9 @@ pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 /// The format version this build reads. `shadow_resolution` (stage 140),
 /// `radiance_size` (stage 141), `light_units` (stage 142),
 /// `physics_interpolation` (stage 150), `ui_scaling` (d155), `anisotropy`
-/// (stage 188) and `lamp_shadow_tiles` (stage 190) came with defaults, so a
-/// file written before them reads as it did: no new version.
+/// (stage 188), `lamp_shadow_tiles` (stage 190) and `ambient_occlusion` (stage
+/// 193) came with defaults, so a file written before them reads: no new
+/// version.
 const VERSION: u32 = 1;
 
 /// The shadow map sides a project may ask for: powers of two from 256 to
@@ -55,6 +61,7 @@ const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 ///         shadow_resolution: s.shadow_resolution,
 ///         lamp_shadow_tiles: s.lamp_shadow_tiles,
 ///         radiance_size: s.radiance_size,
+///         ambient_occlusion: s.ambient_occlusion,
 ///         light_units: s.light_units,
 ///         physics_interpolation: s.physics_interpolation,
 ///         ui_scaling: s.ui_scaling,
@@ -83,6 +90,9 @@ pub struct RenderSettings {
     /// for its reflections; `None`, the default, is the renderer's — 256
     /// natively, 128 on WebGL2.
     pub radiance_size: Option<u32>,
+    /// Corners and contacts darker where the sky's and the ambient's light
+    /// does not reach: on by default, but on phones and the web.
+    pub ambient_occlusion: AmbientOcclusionSettings,
     /// How 3D lights are shown and typed, and whether a camera's exposure
     /// is read: `Simple`, the default, or `Physical`. Never what a light
     /// stores.
@@ -107,6 +117,7 @@ impl Default for RenderSettings {
             shadow_resolution: 2048,
             lamp_shadow_tiles: LAMP_TILES as u32,
             radiance_size: None,
+            ambient_occlusion: AmbientOcclusionSettings::default(),
             light_units: fanalor_scene::LightUnits::Simple,
             physics_interpolation: false,
             ui_scaling: fanalor_scene::UiScaling::default(),
@@ -128,6 +139,8 @@ struct RenderFile {
     lamp_shadow_tiles: u32,
     #[serde(default)]
     radiance_size: Option<u32>,
+    #[serde(default)]
+    ambient_occlusion: AmbientOcclusionSettings,
     #[serde(default)]
     light_units: fanalor_scene::LightUnits,
     /// `None` when the file does not name it: a choice made in code then
@@ -180,7 +193,8 @@ fn default_lamp_shadow_tiles() -> u32 {
 /// does not parse, is of another version, asks for an MSAA other than 1
 /// or 4, a shadow resolution that is no power of two from 256 to 8192,
 /// more lamp shadow tiles than the 16 there are, a radiance size that is no
-/// power of two from 32 to 2048, or a UI scaling
+/// power of two from 32 to 2048, an ambient occlusion whose radius or
+/// intensity is past what is drawn, or a UI scaling
 /// [`UiScaling::check`](fanalor_scene::UiScaling::check) refuses.
 /// An `anisotropy` past 1 or 16 is taken as that end and said, not refused:
 /// it names how much of a quality is wanted, and there is no more.
@@ -229,6 +243,7 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
             ));
         }
     }
+    file.ambient_occlusion.check()?;
     if let Some(scaling) = file.ui_scaling {
         scaling.check()?;
     }
@@ -238,6 +253,7 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
         shadow_resolution: shadows,
         lamp_shadow_tiles: file.lamp_shadow_tiles,
         radiance_size: file.radiance_size,
+        ambient_occlusion: file.ambient_occlusion,
         light_units: file.light_units,
         physics_interpolation: file.physics_interpolation.unwrap_or_default(),
         ui_scaling: file.ui_scaling.unwrap_or_default(),

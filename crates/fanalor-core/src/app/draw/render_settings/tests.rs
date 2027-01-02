@@ -130,6 +130,18 @@ fn a_broken_file_is_refused_with_why() {
             "ui_scaling shorter_side 100000",
         ),
         ("(version: 1, ui_scaling: (min: 0.0))", "ui_scaling min 0"),
+        (
+            "(version: 1, ambient_occlusion: (radius: 0.0))",
+            "ambient_occlusion radius 0",
+        ),
+        (
+            "(version: 1, ambient_occlusion: (intensity: 5.0))",
+            "ambient_occlusion intensity 5",
+        ),
+        (
+            "(version: 1, ambient_occlusion: (size: 1.0))",
+            "not a render settings file",
+        ),
         ("(version: 1, ui_scaling: (min: 2.0))", "ui_scaling min 2"),
         (
             "(version: 1, radiance_size: Some(4096))",
@@ -149,4 +161,25 @@ fn the_shipped_file_reads() {
     let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
     let text = std::fs::read_to_string(path.join(DEFAULT_RENDER_SETTINGS)).expect("it is shipped");
     assert_eq!(parse_render_settings(&text), Ok(RenderSettings::default()));
+}
+
+#[test]
+fn ambient_occlusion_is_on_here_unless_the_file_says_otherwise() {
+    let of = |text: &str| {
+        let text = format!("(version: 1{text})");
+        let settings = parse_render_settings(&text).expect("reads");
+        settings.ambient_occlusion
+    };
+    // No browser and no phone runs this test.
+    let default = of("");
+    assert!(default.enabled);
+    assert_eq!(default, AmbientOcclusionSettings::default());
+    assert_eq!((default.radius, default.intensity), (0.5, 1.0));
+    let look = default.look().expect("on");
+    assert_eq!((look.radius, look.intensity), (0.5, 1.0));
+    let off = of(", ambient_occlusion: (enabled: false)");
+    assert_eq!(off.look(), None);
+    let wide = of(", ambient_occlusion: (radius: 1.5)");
+    assert!(wide.enabled, "what it leaves out is the default");
+    assert_eq!((wide.radius, wide.intensity), (1.5, 1.0));
 }

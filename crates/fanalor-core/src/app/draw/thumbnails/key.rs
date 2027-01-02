@@ -18,7 +18,7 @@ use super::sums::FileSums;
 /// (`world3d/framed.rs`) — so every picture kept before is drawn again
 /// rather than shown. A release changes every key by itself
 /// (`CARGO_PKG_VERSION`).
-const VERSION: u32 = 3;
+const VERSION: u32 = 4;
 
 /// FNV-1a, 64 bits: the same number for the same bytes on every machine
 /// and every build, which `std`'s hasher does not promise — a key names a
