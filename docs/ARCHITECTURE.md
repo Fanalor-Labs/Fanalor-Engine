@@ -438,6 +438,7 @@ its line here, in order.
 - [A game in a repository of its own (stage 184)](decisions/184-a-game-in-a-repository-of-its-own.md)
 - [The project manager: Fanalor Hub builds each project's editor, shared per engine version (stage 185)](decisions/185-the-project-manager.md)
 - [The 0.6 stages played together (stage 186)](decisions/186-the-0-6-stages-played-together.md)
+- [The last minor is patched on a branch of its own, merged into `main` by its tag (stage 187)](decisions/187-the-last-minor-is-patched-on-its-own-branch.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

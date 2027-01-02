@@ -12,12 +12,15 @@
 #    purpose (a minor's) is red on its own pull request only; the next
 #    pull request compares with a base that already has it.
 # 2. When the pull request is a patch release: HEAD against
-#    the newest `vX.Y.*` tag of the workspace's own X.Y (pre-release tags,
-#    with a `-`, left out), judged as a patch too, so everything merged
-#    since that release is checked at once. A patch release is a
-#    `release/*` branch, or a workspace version other than the tag's. A
-#    minor's release branch has no tag of its X.Y yet, and skips this half,
-#    saying so.
+#    the newest `vX.Y.*` tag of the workspace's own X.Y in HEAD's history
+#    (pre-release tags, with a `-`, left out), judged as a patch too, so
+#    everything merged since that release is checked at once. A patch
+#    release is a `release/*` branch, or a workspace version other than the
+#    tag's. A minor's release branch has no tag of its X.Y yet, and skips
+#    this half, saying so. A tag outside HEAD's history is not its past:
+#    v0.6.7, tagged on support/0.6, says nothing about main until that
+#    branch is merged there, and main, its version still 0.6.6 and the next
+#    minor's breaks in it, is no patch of it (stage 187).
 #
 # Packages left out of both, each named: the sample games (a manifest
 # under games/, not API) and any package the baseline does not have —
@@ -88,9 +91,10 @@ fi
 status=0
 check "$base" "the pull request's base" || status=1
 
-tag=$(git -C "$root" tag --list "v$minor.*" | grep -v -- - | sort -V | tail -n 1 || true)
+tags=$(git -C "$root" tag --merged HEAD --list "v$minor.*")
+tag=$(echo "$tags" | grep -v -- - | sort -V | tail -n 1 || true)
 if [ -z "$tag" ]; then
-    echo "::notice::no v$minor.* tag yet: only the pull request's own change is checked"
+    echo "::notice::no v$minor.* tag in HEAD's history yet: only the pull request's own change is checked"
 elif [[ $head_ref == release/* ]] || [ "v$version" != "$tag" ]; then
     check "$tag" "the newest $minor release" || status=1
 else

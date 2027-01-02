@@ -12,6 +12,7 @@ use super::date;
 use super::fragment;
 use super::index;
 use super::layout::{self, INDEX};
+use super::next;
 use super::write;
 use crate::version::Version;
 
@@ -43,16 +44,7 @@ pub fn release(root: &Path, version: &Version, date: &str) -> Result<Released, S
         ));
     }
     let tree = layout::scan(root)?;
-    let previous = tree
-        .releases
-        .first()
-        .map(|found| found.version.clone())
-        .ok_or("no release yet to follow: the first release's file and line are written by hand")?;
-    if version <= &previous {
-        return Err(format!(
-            "{version} is not newer than the last release, {previous}"
-        ));
-    }
+    next::check(version, &tree.releases)?;
     let path = layout::release_path(version);
     if root.join(&path).exists() {
         return Err(format!("{path} exists already"));
@@ -81,11 +73,10 @@ pub fn release(root: &Path, version: &Version, date: &str) -> Result<Released, S
     let index_path = root.join(INDEX);
     let old_index = std::fs::read_to_string(&index_path)
         .map_err(|error| format!("cannot read {INDEX}: {error}"))?;
-    let new_index = index::add(&old_index, version, date, &previous)?;
-    let tag = index::origin(&old_index, &previous)
-        .map_err(|problem| problem.to_string())?
-        .tag(version);
-    let text = assemble(version, date, &tag, &fragments);
+    let new_index = index::add(&old_index, version, date)?;
+    let (_, tag) = index::link(&new_index, &version.to_string())
+        .ok_or_else(|| format!("{INDEX}: no link to {version}'s tag was added"))?;
+    let text = assemble(version, date, tag, &fragments);
 
     // Written: the file (never over one), then the index replaced whole,
     // the file and its new folders taken back if the index cannot be;
@@ -166,10 +157,7 @@ mod tests {
         let index = fake.read("CHANGELOG.md");
         let file = fake.read("changelog/0.x/0.5/0.5.2.md");
         let error = release(fake.root(), &v("0.5.2"), "2026-12-20").expect_err("again");
-        assert!(
-            error.contains("not newer than the last release, 0.5.2"),
-            "{error}"
-        );
+        assert!(error.contains("0.5.2 is released already"), "{error}");
         let error = release(fake.root(), &v("0.5.3"), "2026-12-21").expect_err("empty");
         assert!(error.contains("no fragment"), "{error}");
         assert_eq!(fake.read("CHANGELOG.md"), index);
@@ -180,12 +168,11 @@ mod tests {
     fn an_old_version_a_bad_date_or_a_failing_check_is_refused() {
         let fake = Fake::create();
         let error = release(fake.root(), &v("0.5.1"), "2026-12-20").expect_err("old");
-        assert!(
-            error.contains("not newer than the last release, 0.5.1"),
-            "{error}"
-        );
+        assert!(error.contains("0.5.1 is released already"), "{error}");
         let error = release(fake.root(), &v("0.5.0"), "2026-12-20").expect_err("older");
-        assert!(error.contains("not newer"), "{error}");
+        assert!(error.contains("0.5.0 is released already"), "{error}");
+        let error = release(fake.root(), &v("0.5.3"), "2026-12-20").expect_err("skips");
+        assert!(error.contains("the next is 0.5.2"), "{error}");
         let error = release(fake.root(), &v("0.6"), "2026-12-20").expect_err("X.Y");
         assert!(error.contains("X.Y.Z"), "{error}");
         let error = release(fake.root(), &v("0.5.2"), "2026-02-30").expect_err("date");
@@ -216,6 +203,22 @@ mod tests {
             fake.read("changelog/0.x/0.6/0.6.0.md"),
             "## [0.6.0] — 2027-01-01\n\nMine.\n"
         );
+    }
+
+    #[test]
+    fn the_next_patch_of_an_older_minor_keeps_the_index_in_order() {
+        let fake = Fake::create();
+        let released = release(fake.root(), &v("0.4.1"), "2026-12-20").expect("released");
+        assert_eq!(released.path, "changelog/0.x/0.4/0.4.1.md");
+        fake.edit(&released.path, "TODO: intro", "It fixes.");
+        let report = check(fake.root());
+        assert!(report.problems.is_empty(), "{:#?}", report.problems);
+        let (listed, _) = index::parse(&fake.read(INDEX));
+        let order: Vec<String> = listed.iter().map(|l| l.version.to_string()).collect();
+        assert_eq!(order, ["0.5.1", "0.5.0", "0.4.1", "0.4.0"]);
+        // And the newest line goes on from where it was.
+        fake.write("changelog/unreleased/next.md", "### Fixed\n- It.\n");
+        release(fake.root(), &v("0.5.2"), "2026-12-21").expect("released");
     }
 
     #[test]
