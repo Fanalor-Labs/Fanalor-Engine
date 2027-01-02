@@ -126,8 +126,8 @@ WebGL2 has it where the driver offers 16, and otherwise draws as with 1.
   Xeon shared with other work).
 - **Coverage** of grass and leaves at cutoffs of 0.3, 0.5 and 0.8, every
   level down to 8²: within 0.7 % of the picture's; unscaled, up to 34 % off.
-- **The courtyard's first frame** changes in some 150 pixels of 230 400
-  against 0.6.6 drawn on the same machine, nearly all on Mira's billboard:
+- **The courtyard's first frame** changes in 147 pixels of 230 400
+  against 0.6.6 drawn on the same machine, 142 of them Mira's billboard:
   it has hardly another picture on a surface. The reference it replaces was
   older than 0.6.6: of the 327 pixels between the two, 120 are the door's
   edges and the panel beside it, which it lacked, 147 Mira, and 60 are
