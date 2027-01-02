@@ -20,6 +20,7 @@ mod ik3d;
 mod interest;
 mod keyframes;
 mod lag;
+mod lamps3d;
 mod lights3d;
 mod mesh_ray;
 mod panel_pointer;
@@ -107,6 +108,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(draw3d::benches());
     benches.extend(lights3d::benches());
     benches.extend(shadows3d::benches());
+    benches.extend(lamps3d::benches());
     benches.extend(skinning3d::benches());
     benches.extend(physics::benches());
     benches.extend(physics3d::benches());
