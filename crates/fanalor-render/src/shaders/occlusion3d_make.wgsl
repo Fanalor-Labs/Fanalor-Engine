@@ -54,21 +54,36 @@ fn place(pixel: vec2<i32>, depth: f32, size: vec2<i32>) -> vec3<f32> {
     return vec3<f32>(ndc * occlusion3d_view.view.xy * wide, -z);
 }
 
+// Whether what has depth `here` is where a surface through `near` and, twice
+// as far, `far` comes to: on a plane a depth is linear over the picture, so
+// past an edge it is not. Never by the sky, which is no surface.
+fn runs_on(here: f32, near: f32, far: f32) -> bool {
+    let comes_to = 2.0 * near - far;
+    let metres = occlusion3d_metres(here);
+    let apart = abs(occlusion3d_metres(comes_to) - metres);
+    return near > 0.0 && far > 0.0 && comes_to > 0.0 && apart < occlusion3d_tolerance(metres);
+}
+
 // The way along the surface at `pixel` from it to the next along `axis`, by
-// the neighbour on whose side the depth runs straight: on a plane a depth is
-// linear over the picture, so past an edge it is not, and a point by a crease
-// takes the side it is on.
+// the neighbour on whose side the surface runs on, so a point by a crease
+// takes the side it is on; and level with the picture where it does on
+// neither: a wire, a leaf of a pixel or two.
 fn along(pixel: vec2<i32>, axis: vec2<i32>, here: vec3<f32>, depth: f32, size: vec2<i32>) -> vec3<f32> {
     let before = depth_at(pixel - axis, size);
     let after = depth_at(pixel + axis, size);
-    let bent_before = abs(2.0 * before - depth_at(pixel - axis * 2, size) - depth);
-    let bent_after = abs(2.0 * after - depth_at(pixel + axis * 2, size) - depth);
-    let first = any(pixel < axis);
-    let last = any(pixel + axis >= size);
-    if (bent_before < bent_after && !first) || last {
+    let before_that = depth_at(pixel - axis * 2, size);
+    let after_that = depth_at(pixel + axis * 2, size);
+    let on_before = runs_on(depth, before, before_that) && !any(pixel < axis * 2);
+    let on_after = runs_on(depth, after, after_that) && !any(pixel + axis * 2 >= size);
+    let bent_before = abs(2.0 * before - before_that - depth);
+    let bent_after = abs(2.0 * after - after_that - depth);
+    if on_before && (bent_before < bent_after || !on_after) {
         return here - place(pixel - axis, before, size);
     }
-    return place(pixel + axis, after, size) - here;
+    if on_after {
+        return place(pixel + axis, after, size) - here;
+    }
+    return place(pixel + axis, depth, size) - here;
 }
 
 // An angle whose cosine may be a rounding past one.
@@ -76,19 +91,33 @@ fn angle(cosine: f32) -> f32 {
     return acos(clamp(cosine, -1.0, 1.0));
 }
 
-// The cosine, to the view, of what rises at `pixel` seen from `here`; `low`,
-// the surface's own plane, where it is too far to count. Off the picture the
-// nearest of its edge stands for it: no longer in the same slice, it counts
-// by how far it is over the surface's plane, or a floor seen along it would
-// darken itself.
-fn horizon(pixel: vec2<i32>, here: vec3<f32>, view: vec3<f32>, normal: vec3<f32>, low: f32, radius: f32, size: vec2<i32>) -> f32 {
+// The plane a slice is in, one side of it: how far from the view the
+// surface's own plane is there, the way along that, and how much of the normal
+// the slice holds.
+struct Side {
+    low: f32,
+    way: vec3<f32>,
+    share: f32,
+};
+
+// The cosine, to the view, of what rises at `pixel` seen from `here` on
+// `side`; that of the surface's own plane where it is too far to count, or
+// nothing. What is read lies at whole pixels, a little off the slice, so it
+// counts by how far it is over the surface's plane and not by the angle it is
+// seen at: a floor seen along it would darken itself. Off the picture the
+// nearest of its edge stands for it, in no slice at all.
+fn horizon(pixel: vec2<i32>, here: vec3<f32>, normal: vec3<f32>, side: Side, radius: f32, size: vec2<i32>) -> f32 {
     let at = clamp(pixel, vec2<i32>(0), size - 1);
-    let off = place(at, depth_at(at, size), size) - here;
+    let depth = depth_at(at, size);
+    let off = place(at, depth, size) - here;
     let apart = max(length(off), 1.0e-6);
     let counts = clamp((radius - apart) / (radius * (1.0 - FALLOFF_FROM)), 0.0, 1.0);
-    let over = asin(clamp(dot(off, normal) / apart, 0.0, 1.0));
-    let seen = select(cos(angle(low) - over), dot(off / apart, view), all(at == pixel));
-    return mix(low, seen, counts);
+    let over = max(dot(off, normal), 0.0);
+    let inside = atan2(over / side.share, dot(off, side.way));
+    let outside = asin(min(over / apart, 1.0));
+    let rises = select(outside, inside, all(at == pixel) && over > 0.0);
+    let seen = cos(max(side.low - rises, 0.0));
+    return mix(cos(side.low), seen, select(counts, 0.0, depth <= 0.0));
 }
 
 // The light between two horizons either side of the view, `h` from it, on a
@@ -137,26 +166,27 @@ fn fs_occlusion(@builtin(position) at: vec4<f32>) -> @location(0) vec4<f32> {
         let across = toward - view * dot(toward, view);
         let axis = normalize(cross(across, view));
         let in_plane = normal - axis * dot(normal, axis);
-        let share = length(in_plane);
-        let cosine = clamp(dot(in_plane, view) / max(share, 1.0e-6), 0.0, 1.0);
+        let share = max(length(in_plane), 1.0e-3);
+        let cosine = clamp(dot(in_plane, view) / share, 0.0, 1.0);
         let n = angle(cosine) * select(-1.0, 1.0, dot(across, in_plane) >= 0.0);
-        let low_ahead = cos(n + PI * 0.5);
-        let low_behind = cos(n - PI * 0.5);
-        var ahead = low_ahead;
-        var behind = low_behind;
+        let forth = normalize(across) * cos(n) - view * sin(n);
+        let side_ahead = Side(PI * 0.5 + n, forth, share);
+        let side_behind = Side(PI * 0.5 - n, -forth, share);
+        var ahead = cos(side_ahead.low);
+        var behind = cos(side_behind.low);
         for (var i = 0; i < STEPS; i = i + 1) {
             let t = (f32(i) + shift) / f32(STEPS);
             // Closer together near the point, never on it.
             let out = vec2<i32>(round(way * (1.5 + t * t * max(reach - 1.5, 0.0))));
-            ahead = max(ahead, horizon(pixel + out, here, view, normal, low_ahead, radius, size));
-            behind = max(behind, horizon(pixel - out, here, view, normal, low_behind, radius, size));
+            ahead = max(ahead, horizon(pixel + out, here, normal, side_ahead, radius, size));
+            behind = max(behind, horizon(pixel - out, here, normal, side_behind, radius, size));
         }
         seen = seen + share * (arc(-angle(behind), n) + arc(angle(ahead), n));
         // What an open plane gets in this slice: so one gets all of it
         // whichever slices were looked along.
         open = open + share * (arc(n - PI * 0.5, n) + arc(n + PI * 0.5, n));
     }
-    let share_seen = clamp(seen / max(open, 1.0e-6), 0.0, 1.0);
+    let share_seen = select(1.0, clamp(seen / max(open, 1.0e-6), 0.0, 1.0), open > 1.0e-3);
     return occlusion3d_texel(mix(1.0, pow(share_seen, occlusion3d_view.params.y), shown), depth);
 }
 
@@ -166,23 +196,33 @@ fn raw_at(texel: vec2<i32>, last: vec2<i32>) -> vec4<f32> {
 
 // The mean of five texels along `axis`, the outer two half: of any four in a
 // row each once, so the pattern is gone. Only of those on the surface `at` is
-// on, told by the plane through it.
+// on, told by the plane through it: the one that runs on a side, as `along`
+// says, and level with the picture for what has none, a wire or a leaf.
 fn blurred(at: vec2<i32>, axis: vec2<i32>) -> vec4<f32> {
     let last = vec2<i32>(textureDimensions(raw_map)) - 1;
     let middle = raw_at(at, last);
     let depth = occlusion3d_depth(middle);
     let tolerance = occlusion3d_tolerance(occlusion3d_metres(depth));
-    let before = depth - occlusion3d_depth(raw_at(at - axis, last));
-    let after = occlusion3d_depth(raw_at(at + axis, last)) - depth;
-    let take_before = (abs(before) < abs(after) && !any(at < axis)) || any(at + axis > last);
-    let slope = select(after, before, take_before);
+    var texels = array<vec4<f32>, 5>();
+    for (var i = 0; i < 5; i = i + 1) {
+        texels[i] = raw_at(at + axis * (i - 2), last);
+    }
+    let before = occlusion3d_depth(texels[1]);
+    let after = occlusion3d_depth(texels[3]);
+    let on_before = runs_on(depth, before, occlusion3d_depth(texels[0])) && !any(at < axis * 2);
+    let on_after = runs_on(depth, after, occlusion3d_depth(texels[4])) && !any(at + axis * 2 > last);
+    let down_before = depth - before;
+    let down_after = after - depth;
+    let take_before = on_before && (!on_after || abs(down_before) < abs(down_after));
+    let slope = select(select(0.0, down_after, on_after), down_before, take_before);
     var seen = middle.x;
     var total = 1.0;
     for (var i = -2; i <= 2; i = i + 1) {
+        let other = texels[i + 2];
         let other_at = at + axis * i;
-        let other = raw_at(other_at, last);
-        let inside = all(other_at >= vec2<i32>(0)) && all(other_at <= last) && i != 0;
-        let apart = abs(occlusion3d_metres(occlusion3d_depth(other)) - occlusion3d_metres(depth + slope * f32(i)));
+        let other_depth = occlusion3d_depth(other);
+        let inside = all(other_at >= vec2<i32>(0)) && all(other_at <= last) && i != 0 && other_depth > 0.0;
+        let apart = abs(occlusion3d_metres(other_depth) - occlusion3d_metres(depth + slope * f32(i)));
         let near = select(1.0, 0.5, abs(i) == 2) * clamp(1.0 - apart / tolerance, 0.0, 1.0);
         let weight = select(0.0, near, inside);
         seen = seen + other.x * weight;

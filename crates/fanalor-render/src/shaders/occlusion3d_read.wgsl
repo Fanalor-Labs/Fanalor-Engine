@@ -23,8 +23,9 @@ fn occlusion3d_at(at: vec4<f32>) -> f32 {
     let last = vec2<i32>(textureDimensions(occlusion3d_map)) - 1;
     // A texel was made at the even pixel: an odd one is half way to the next.
     let between = vec2<f32>(pixel & vec2<i32>(1)) * 0.5;
-    var seen = 0.0;
-    var total = 0.0;
+    // All of it where none is: a wire finer than the texels.
+    var seen = 1.0e-3;
+    var total = 1.0e-3;
     for (var i = 0; i < 4; i = i + 1) {
         let corner = vec2<i32>(i & 1, i >> 1u);
         let texel_at = min((pixel >> vec2<u32>(1u)) + corner, last);
@@ -32,8 +33,7 @@ fn occlusion3d_at(at: vec4<f32>) -> f32 {
         let plane = at.z + dot(slope, vec2<f32>(texel_at * 2 - pixel));
         let apart = abs(occlusion3d_metres(occlusion3d_depth(texel)) - occlusion3d_metres(plane));
         let near = mix(1.0 - between, between, vec2<f32>(corner));
-        // Never nothing, for a wire finer than the texels.
-        let weight = near.x * near.y * (clamp(1.0 - apart / tolerance, 0.0, 1.0) + 1.0e-4);
+        let weight = near.x * near.y * clamp(1.0 - apart / tolerance, 0.0, 1.0);
         seen = seen + texel.x * weight;
         total = total + weight;
     }

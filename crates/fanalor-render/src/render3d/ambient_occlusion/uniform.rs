@@ -56,7 +56,7 @@ impl OcclusionGpu {
     #[cfg(test)]
     fn metres(&self, depth: f32) -> f32 {
         let d = self.depth;
-        (d[0] * depth + d[1]) / (d[2] * depth + d[3]).max(1.0e-12)
+        ((d[0] * depth + d[1]) / (d[2] * depth + d[3]).max(1.0e-12)).min(1.0e6)
     }
 }
 

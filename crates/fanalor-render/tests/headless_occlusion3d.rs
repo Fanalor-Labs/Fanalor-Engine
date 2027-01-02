@@ -208,6 +208,144 @@ fn a_box_off_the_floor_has_no_halo_on_the_wall_far_behind() {
     assert!(least >= 0.98, "{least}");
 }
 
+/// `instances` of `mesh` in the ambient, with the occlusion over without.
+fn kept_of(
+    gpu: &mut Gpu,
+    (mesh, material): (&Mesh3D, &SurfaceMaterial3D),
+    (size, view): ((u32, u32), View3D),
+    instances: &[Instance3D],
+) -> (Vec<f32>, Vec<[u8; 4]>) {
+    let shot = Shot {
+        size,
+        view,
+        lighting: ambient(),
+        instances,
+        draws: &[of(mesh, material, 0..instances.len() as u32)],
+        particles: ParticleDraws3D::NONE,
+        skins: &[],
+        decals: Decals3D::NONE,
+    };
+    let off = gpu.occluded(&shot, None);
+    let dark = gpu.occluded(&shot, on());
+    (kept(&dark, &off), off)
+}
+
+/// Seen along it from a person's height, out to where the radius is no
+/// pixel: a texel looks round itself at whole pixels, which are not quite
+/// where the plane it looks along is.
+#[test]
+fn an_open_floor_keeps_its_light_out_to_the_distance() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let size = (960, 1080);
+    let floor = instance(
+        Vec3::ZERO,
+        Quat::from_rotation_x(-std::f32::consts::FRAC_PI_2),
+        3000.0,
+        WHITE,
+    );
+    for (yaw, roll) in [(0.0, 0.0), (0.3, 0.0), (0.7, 0.2)] {
+        let eye = Affine3A::from_rotation_translation(
+            Quat::from_rotation_y(yaw) * Quat::from_rotation_z(roll),
+            Vec3::new(0.0, 1.5, 0.0),
+        );
+        let fov = 60f32.to_radians();
+        let view = View3D::perspective(eye, fov, 960.0 / 1080.0, 0.1, None);
+        let of = (&stage.square, &stage.white);
+        let (kept, off) = kept_of(&mut gpu, of, (size, view), &[floor]);
+        let floor: Vec<f32> = kept
+            .iter()
+            .zip(&off)
+            .filter(|(_, off)| off[1] > 100)
+            .map(|(kept, _)| *kept)
+            .collect();
+        let least = floor.iter().copied().fold(f32::MAX, f32::min);
+        let mean = floor.iter().sum::<f32>() / floor.len() as f32;
+        println!("yaw {yaw}, roll {roll}: {least:.3} at least, {mean:.4} in the mean");
+        assert!(floor.len() > 300_000, "{} pixels of floor", floor.len());
+        assert!(least >= 0.98, "yaw {yaw}, roll {roll}: {least}");
+    }
+}
+
+/// Leaves and twigs one to three pixels wide with the sky round them, which
+/// has no depth to tell a slope by.
+#[test]
+fn what_is_a_pixel_wide_against_the_sky_keeps_its_light() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let size = (640, 360);
+    let fov = 60f32.to_radians();
+    let view = View3D::perspective(Affine3A::IDENTITY, fov, 640.0 / 360.0, 0.1, None);
+    // All ten metres off, so none stands over another.
+    let pixel = 10.0 * 2.0 * (fov * 0.5).tan() / 360.0;
+    let mut leaves = Vec::new();
+    for row in 0..12 {
+        for column in 0..24 {
+            let wide = [1.0, 1.5, 2.0, 3.0][(row + column) % 4] * pixel;
+            let long = if row % 3 == 0 { wide * 9.0 } else { wide };
+            // Another part of a pixel, and of a texel, each.
+            let at = Vec3::new(
+                (column as f32 * 25.37 - 290.0) * pixel,
+                (row as f32 * 28.61 - 155.0) * pixel,
+                -10.0,
+            );
+            let turned = Quat::from_rotation_z(column as f32 * 0.37);
+            leaves.push(scaled(at, turned, Vec3::new(wide, long, 1.0) * 0.5, WHITE));
+        }
+    }
+    let of = (&stage.square, &stage.white);
+    let (kept, off) = kept_of(&mut gpu, of, (size, view), &leaves);
+    let shown = kept.iter().zip(&off).filter(|(_, off)| off[1] > 100);
+    let (mut seen, mut dark, mut least) = (0, 0, f32::MAX);
+    for (kept, _) in shown {
+        seen += 1;
+        dark += u32::from(*kept < 0.98);
+        least = least.min(*kept);
+    }
+    println!("{dark} of {seen} pixels darkened, to {least:.3}");
+    assert!(seen > 500, "{seen}");
+    assert_eq!(dark, 0, "to {least}");
+}
+
+/// A cable a texel of the occlusion wide before the seam: no neighbour of it
+/// is on it, and it takes none of theirs.
+#[test]
+fn a_cable_before_a_corner_does_not_take_its_dark() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let view = ((SIZE, SIZE), at_the_wall(1.0));
+    // Two metres off a pixel is this wide.
+    let pixel = 2.0 * 2.0 * 30f32.to_radians().tan() / SIZE as f32;
+    for step in 0..8 {
+        // Across the seam as it is seen, a quarter of a pixel lower each.
+        let at = Vec3::new(0.0, 0.75 - step as f32 * 0.25 * pixel, 2.0);
+        let size = Vec3::new(1.0, pixel, 1.0);
+        let cable = scaled(at, Quat::IDENTITY, size, [1.0, 0.5, 0.5, 1.0]);
+        let instances = [corner().as_slice(), &[cable]].concat();
+        let of = (&stage.square, &stage.white);
+        let (kept, off) = kept_of(&mut gpu, of, view, &instances);
+        let on_it: Vec<f32> = kept
+            .iter()
+            .zip(&off)
+            .filter(|(_, off)| off[0] > off[1] + 20)
+            .map(|(kept, _)| *kept)
+            .collect();
+        let least = on_it.iter().copied().fold(f32::MAX, f32::min);
+        println!("{step}: {least:.3} of {} pixels", on_it.len());
+        assert!(on_it.len() >= 200, "{step}: {} pixels", on_it.len());
+        assert!(least >= 0.97, "{step}: {least}");
+    }
+}
+
 #[test]
 fn off_draws_no_pass_keeps_no_texture_and_changes_nothing() {
     let Some(mut gpu) = gpu() else {

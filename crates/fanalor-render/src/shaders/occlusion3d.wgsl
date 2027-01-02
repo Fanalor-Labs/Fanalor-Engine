@@ -17,11 +17,13 @@ struct Occlusion3DGpu {
 
 @group(0) @binding(11) var<uniform> occlusion3d_view: Occlusion3DGpu;
 
-// A depth of the target's, in metres before the eye: far past everything
-// where nothing was drawn.
+// A depth of the target's, in metres before the eye: no more than a thousand
+// kilometres, whose square and its square again a float still holds. Where
+// nothing was drawn the depth is 0, which is the far plane where there is one:
+// ask that first.
 fn occlusion3d_metres(depth: f32) -> f32 {
     let d = occlusion3d_view.depth;
-    return (d.x * depth + d.y) / max(d.z * depth + d.w, 1.0e-12);
+    return min((d.x * depth + d.y) / max(d.z * depth + d.w, 1.0e-12), 1.0e6);
 }
 
 // How far apart two depths of one surface may come out, `metres` away: a
