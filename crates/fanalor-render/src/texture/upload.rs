@@ -40,6 +40,20 @@ pub(super) fn upload(
         // rejected when the view is created, not when it is sampled.
         view_formats: if view_raw { &raw } else { &[] },
     });
+    write_layer(queue, &texture, 0, (width, height), rgba, levels);
+    texture
+}
+
+/// Writes `rgba` and, under it, `levels` into `layer` of `texture`, which is
+/// as large and has as many levels.
+pub(super) fn write_layer(
+    queue: &wgpu::Queue,
+    texture: &wgpu::Texture,
+    layer: u32,
+    (width, height): (u32, u32),
+    rgba: &[u8],
+    levels: &[DecodedImage],
+) {
     let whole = (width, height, rgba);
     let smaller = levels.iter().map(|l| (l.width, l.height, &l.rgba[..]));
     for (level, (width, height, rgba)) in std::iter::once(whole).chain(smaller).enumerate() {
@@ -47,9 +61,12 @@ pub(super) fn upload(
         // `copy_buffer_to_texture`.
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
-                texture: &texture,
+                texture,
                 mip_level: level as u32,
-                origin: wgpu::Origin3d::ZERO,
+                origin: wgpu::Origin3d {
+                    z: layer,
+                    ..wgpu::Origin3d::ZERO
+                },
                 aspect: wgpu::TextureAspect::All,
             },
             rgba,
@@ -61,7 +78,6 @@ pub(super) fn upload(
             extent(width, height),
         );
     }
-    texture
 }
 
 fn extent(width: u32, height: u32) -> wgpu::Extent3d {

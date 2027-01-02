@@ -47,7 +47,7 @@ impl TextureUse {
     /// How far off levels made for `self` are for a slot that reads them as
     /// `other`: 0 the same; `None` where they cannot stand in, one being a
     /// colour and the other not.
-    pub(super) fn distance(self, other: Self) -> Option<u32> {
+    pub fn distance(self, other: Self) -> Option<u32> {
         if self == other {
             return Some(0);
         }

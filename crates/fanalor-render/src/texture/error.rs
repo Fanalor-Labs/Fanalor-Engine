@@ -17,7 +17,8 @@ use std::fmt;
 ///         E::Decode(..)
 ///         | E::SizeMismatch { .. }
 ///         | E::Size { .. }
-///         | E::LevelsMismatch { .. } => 0,
+///         | E::LevelsMismatch { .. }
+///         | E::Layers { .. } => 0,
 ///     }
 /// }
 /// ```
@@ -55,6 +56,13 @@ pub enum TextureError {
         /// The texture's size, in pixels.
         size: (u32, u32),
     },
+    /// A texture of no layers, or of more than the device may hold.
+    Layers {
+        /// The layers asked for.
+        layers: u32,
+        /// The most allowed.
+        max: u32,
+    },
 }
 
 impl fmt::Display for TextureError {
@@ -79,6 +87,10 @@ impl fmt::Display for TextureError {
                 "levels of a {}x{} image cannot go under one of {}x{}",
                 made_for.0, made_for.1, size.0, size.1
             ),
+            Self::Layers { layers, max } => write!(
+                f,
+                "a texture cannot have {layers} layers: it has 1 to {max}"
+            ),
         }
     }
 }
@@ -87,7 +99,10 @@ impl Error for TextureError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Decode(e) => Some(e),
-            Self::SizeMismatch { .. } | Self::Size { .. } | Self::LevelsMismatch { .. } => None,
+            Self::SizeMismatch { .. }
+            | Self::Size { .. }
+            | Self::LevelsMismatch { .. }
+            | Self::Layers { .. } => None,
         }
     }
 }

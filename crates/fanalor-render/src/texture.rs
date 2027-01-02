@@ -1,8 +1,10 @@
 //! Textures, samplers and their bind group.
 
+pub(crate) mod array;
 mod chains;
 mod decode;
 mod error;
+mod layered;
 mod layout;
 mod levels;
 mod upload;
@@ -12,8 +14,9 @@ pub use decode::{
     decode_image, decode_image_within, decode_png, image_size, DecodedImage, MAX_DECODE_SIDE,
 };
 pub use error::TextureError;
+pub use layered::{LayeredTexture, MAX_TEXTURE_LAYERS};
 pub use layout::bind_group_layout;
-pub use levels::{mip_levels, TextureLevels};
+pub use levels::{mip_levels, resized, TextureLevels};
 pub use upload::reinterprets_srgb;
 pub use usage::TextureUse;
 
