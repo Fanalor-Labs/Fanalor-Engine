@@ -82,6 +82,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 188 (0.7) | Surface textures with smaller levels made for what reads them, and the anisotropy ("Materials", "Where settings live") | [A surface asks for a picture's levels by what it reads](188-a-surface-asks-for-a-pictures-levels-by-what-it-reads.md) |
 | 189 (0.7) | A material's four textures, each of which may hold layers; the ground that ships ("Materials") | [A material's texture may hold layers](189-a-materials-texture-may-hold-layers.md) |
 | 190 (0.7) | Point and spot lights cast shadows through tiles of one more layer ("Lights, shadows and the environment") | [Point and spot lights cast through tiles of one layer](190-point-and-spot-lights-cast-through-tiles.md) |
+| 191 (0.7) | `Decal3D`: pictures, discs and rings laid over the surfaces in a box, read before the light ("The 3D pass") | [A decal is read in the lit shader, before the light](191-a-decal-is-read-in-the-lit-shader-before-the-light.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken; undone by 189 ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
@@ -308,7 +309,8 @@ is version 1 with the components renamed; nothing else changes.
   surfaces' `anisotropy` (stage 188), the
   shadow map's `shadow_resolution` (stage 140; cascades and distance are
   the light's own, `Shadows3D`), how many `lamp_shadow_tiles` the point and
-  spot lights may cast through (190), the image-based-light cube's
+  spot lights may cast through (190), the `decal_limit` of those a game leaves
+  as it runs (191), the image-based-light cube's
   `radiance_size` (141), `light_units: Simple | Physical` (142),
   `physics_interpolation` (150). Missing means defaults. The options
   screen does not offer the player-facing ones (MSAA, shadow quality)
@@ -480,6 +482,11 @@ light list — see *A view's lights are one array*.
   instance, no vertex buffer else — put among the blended draws by the
   middle of its particles. Alpha or additive, fogged as a surface is, the
   sun's and the ambient's light as nine coefficients.
+- **Decals** (**built, stage 191**, 0.7): a `Decal3D`'s box paints the opaque
+  and masked surfaces in it, in the lit shader between `surface()` and the
+  light. A view lays at most 64, from one uniform block; an instance names
+  the set of at most sixteen it takes in bits it had spare. Their pictures
+  share one atlas.
 - **MSAA 4×** on the 3D target by default (`default.render.ron`; 1 turns it
   off), resolved before the post chain; alpha-mask materials use alpha to
   coverage when MSAA is on. The 2D pass is unchanged.
@@ -551,9 +558,9 @@ loads); `domain: Surface` is a 3D material.
   leaves out the meshes whose material samples its own texture ("2.5D
   bridges").
 - **Fragment textures** stay inside WebGL2's 16: five standard, the shadow
-  array, the specular cube and the BRDF table, and a material's own four, each
-  of which may hold layers: 12 in all (stage 189, decision 189). Four are free
-  for what the lit stage gains.
+  array, the specular cube and the BRDF table, a material's own four, each
+  of which may hold layers (stage 189, decision 189), and the decals' atlas
+  (stage 191): 13 in all. Three are free for what the lit stage gains.
 - Rejected: a separate `.material3d.ron` (two asset kinds a user must tell
   apart in the browser, two loaders), a shader graph (as in stage 83), and
   materials writing the whole vertex stage (Bevy's `vertex_shader`):
@@ -1331,7 +1338,7 @@ measured with `gltf` and `parry3d` in it and again at stage 162 (about
 Global illumination (baked or real-time), lightmaps, reflection probes;
 SSAO, SSR, TAA, depth of field, motion blur; ~~spot and point shadows~~ (built in 190);
 clustered lighting; histogram auto-exposure; terrain rendering and editing;
-LOD and occlusion culling; decals; 3D particles (built in 0.7, stage 192b); morph targets; chain
+LOD and occlusion culling; 3D particles and decals (built in 0.7, stages 192b and 191); morph targets; chain
 and full-body IK (a limb of two bones and a look-at are built, stage
 176); a ragdoll blended with its animation, getting up, or replicated
 (decisions 177a, 177b); 3D navigation meshes (`fanalor-nav` stays a 2D
