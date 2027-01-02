@@ -28,6 +28,7 @@ impl App {
                 textures,
                 renderer.context().device(),
                 renderer.context().queue(),
+                &mut self.scenes.loading,
             );
         }
         if let (Some(textures), Some(renderer)) = (self.textures.as_mut(), self.renderer.as_ref()) {
@@ -38,6 +39,40 @@ impl App {
                 renderer.context().device(),
                 renderer.context().queue(),
             );
+        }
+    }
+
+    /// Brings in what the worlds resolved this frame asked for of pictures
+    /// loaded without their smaller levels, a picture at most
+    /// ([`Textures::update_levels`](fanalor_assets::Textures::update_levels)).
+    /// Once a frame, after every resolve.
+    pub(in crate::app) fn update_texture_levels(&mut self) {
+        if let (Some(textures), Some(renderer)) = (self.textures.as_mut(), self.renderer.as_ref()) {
+            // Without one asked for, no thread is started to make it.
+            if textures.awaits_levels() {
+                let context = renderer.context();
+                textures.update_levels(
+                    context.device(),
+                    context.queue(),
+                    self.scenes.loading.jobs(),
+                );
+            }
+        }
+    }
+
+    /// [`update_texture_levels`](Self::update_texture_levels), waiting for
+    /// all of them: a picture kept — a screenshot, a thumbnail — must not
+    /// depend on what was loaded before it.
+    pub(in crate::app) fn finish_texture_levels(&mut self) {
+        if let (Some(textures), Some(renderer)) = (self.textures.as_mut(), self.renderer.as_ref()) {
+            if textures.awaits_levels() {
+                let context = renderer.context();
+                textures.finish_levels(
+                    context.device(),
+                    context.queue(),
+                    self.scenes.loading.jobs(),
+                );
+            }
         }
     }
 

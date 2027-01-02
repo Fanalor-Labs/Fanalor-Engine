@@ -30,6 +30,7 @@ impl App {
         output: &RenderTarget,
     ) -> bool {
         self.resolve_side_worlds();
+        self.finish_texture_levels();
         self.release_dropped_side_worlds();
         let root = self
             .asset_root

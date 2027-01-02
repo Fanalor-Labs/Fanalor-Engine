@@ -61,6 +61,7 @@ impl Headless {
         // window's frame lets them go.
         self.app.release_dropped_side_worlds();
         self.app.resolve_materials();
+        self.app.finish_texture_levels();
         self.app.resolve_text_icons();
         self.app.draw_ui_panels();
         // What the window's draw does first: GPU emitters run the steps they

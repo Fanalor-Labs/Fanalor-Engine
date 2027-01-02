@@ -10,7 +10,7 @@ use fanalor_render::render3d::{
     CustomImage, StandardSurface, SurfaceMaterial3D, SurfaceTextures, CUSTOM_TEXTURES,
     MAX_CUSTOM_TEXTURES,
 };
-use fanalor_render::Renderer;
+use fanalor_render::{Renderer, Texture};
 use fanalor_scene::draw3d::{DrawSurface3D, SpriteSurface3D};
 use fanalor_scene::Draw3D;
 
@@ -101,8 +101,13 @@ impl Surfaces {
                 continue;
             };
             let surface = sprite.standard();
+            let image = sprite.texture.and_then(|t| textures.try_get(t));
+            // A frame of a sheet is drawn from the sheet alone: in its
+            // smaller levels, made for a sprite showing it whole, the
+            // frames beside this one are mixed in.
+            let sheet = image.filter(|_| !sprite.is_whole()).map(Texture::one_level);
             let images = SurfaceTextures {
-                base_color: sprite.texture.and_then(|t| textures.try_get(t)),
+                base_color: sheet.as_ref().or(image),
                 ..SurfaceTextures::NONE
             };
             match self.by_sprite.get_mut(&sprite) {
