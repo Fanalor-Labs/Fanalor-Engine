@@ -79,11 +79,13 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 182 (0.6) | A model's variant; a prefab edited in context ("The editor in 3D", "Models: glTF") | [A model gets a variant, and a prefab is edited in its scene](182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md) |
 | 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
 | 186 (0.6) | Everything in 0.6, played together; the courtyard's mouse look only while the cursor is held ("The sample") | [The 0.6 stages played together](186-the-0-6-stages-played-together.md) |
+| 188 (0.7) | Surface textures with smaller levels made for what reads them, and the anisotropy ("Materials", "Where settings live") | [A surface asks for a picture's levels by what it reads](188-a-surface-asks-for-a-pictures-levels-by-what-it-reads.md) |
 | 190 (0.7) | Point and spot lights cast shadows through tiles of one more layer ("Lights, shadows and the environment") | [Point and spot lights cast through tiles of one layer](190-point-and-spot-lights-cast-through-tiles.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
 | d172 (0.6.4) | A mesh collider in a world with no body: built by the query that meets it ("Physics", "Models: glTF") | [A mesh is solid whether or not a step runs](d172-a-mesh-is-solid-whether-or-not-a-step-runs.md) |
+| 192a (0.7) | What 2D's particles and 3D's will share, as functions of values; `ParticleEmitter2D`, scene format version 4 ("Naming", "The migration") | [What particles of both dimensions share](192a-what-particles-of-both-dimensions-share.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -170,9 +172,8 @@ the inspector's hint; **(stage 135)** for the camera and the projection:
    (stage 153) `JointBroken2D`/`JointBroken3D`, the 2D one renamed with a
    deprecated alias, removed in 0.6 (173a).
 2. **A 2D component with no twin keeps its name** (`Tilemap`, `Parallax`,
-   `ParticleEmitter`, `Text`). When its twin lands, both are renamed
-   through the migration table stage 132 built — one more entry, not a
-   new mechanism. **A new 3D component always carries `3D`**, twin or not
+   `Text`). When its twin lands, both are renamed through the migration
+   table stage 132 built — one more entry, not a new mechanism. **A new 3D component always carries `3D`**, twin or not
    (`MeshInstance3D`, `Environment3D`, `Skin3D`, Godot's names): an
    unsuffixed name has meant 2D for four releases.
 3. **Shared components have no suffix**: `AudioSource`, `AudioListener`,
@@ -245,6 +246,7 @@ it is read.
 | `voltra-physics` | `fanalor-physics2d` (stage 148, after the project's rename) | crate rename, move-only commit; no alias |
 | `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases removed in 0.6 |
 | `TwoBoneIk`, `IkProblem` | `TwoBoneIk2D`, `IkProblem2D` (0.6, stage 176: `TwoBoneIk3D` landed) | scene key renamed by format version 3; no Rust alias |
+| `ParticleEmitter`, `EmitShape`, `Particle`, `Particles` | the same with `2D` (0.7, stage 192a: `ParticleEmitter3D` lands in 192b) | scene key renamed by format version 4; no Rust alias |
 
 The 0.6 renames (stage 173b), Rust only, with no alias — 0.6.0 breaks
 API by design, and the `**Breaking**` entries of
@@ -258,7 +260,7 @@ each:
 | `Shot` (scene's camera) | `Shot2D` |
 | `Lighting`, `SkinVertex`, `MeshDraw` (render) | `Lighting2D`, `SkinVertex2D`, `MeshDraw2D` |
 
-## The migration: format versions 2 and 3
+## The migration: format versions 2 to 4
 
 **Built (stage 132).** Stage 132 bumped the scene format (`format::VERSION`) from 1 to 2. Version 2
 is version 1 with the components renamed; nothing else changes.
@@ -290,12 +292,18 @@ is version 1 with the components renamed; nothing else changes.
   shipped scene and prefab was written as version 3 by `cargo xtask
   migrate`; the v1 and v2 fixtures stay, each with its v3 twin, and a v2
   2D limb is pinned loading as `TwoBoneIk2D`.
+- **Version 4** (0.7, stage 192a) is version 3 with `ParticleEmitter`
+  renamed `ParticleEmitter2D`, before its 3D twin lands in 192b, the same
+  way: the row `(3, [("ParticleEmitter", "ParticleEmitter2D")])`, a v4 twin
+  of every older fixture, and a v3 emitter pinned loading as
+  `ParticleEmitter2D`.
 
 ## Where settings live
 
 - **`default.render.ron`** at the asset root, beside `default.input.ron`,
   `default.layers.ron` and `default.buses.ron`, read by the engine by the
   same convention and edited as text in Project Settings: `msaa`, the
+  surfaces' `anisotropy` (stage 188), the
   shadow map's `shadow_resolution` (stage 140; cascades and distance are
   the light's own, `Shadows3D`), how many `lamp_shadow_tiles` the point and
   spot lights may cast through (190), the image-based-light cube's
@@ -459,6 +467,11 @@ light list — see *A view's lights are one array*.
   buffer in group 2, and a skinned instance is culled by its posed
   joints' boxes. Its joints are found by path once and kept until its
   skin or the hierarchy changes (0.6.2, #250; decision 155).
+- **Surface textures have levels** (stage 188, decision 188), made on the
+  CPU off the frame for what each slot reads the picture as — colour in
+  linear light, a normal map, data, a cut-out keeping its coverage — and
+  sampled linearly between them with an anisotropy of 4
+  (`default.render.ron`). The same `Texture` shows 2D its level 0 alone.
 - **MSAA 4×** on the 3D target by default (`default.render.ron`; 1 turns it
   off), resolved before the post chain; alpha-mask materials use alpha to
   coverage when MSAA is on. The 2D pass is unchanged.

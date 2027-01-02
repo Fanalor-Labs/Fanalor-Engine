@@ -115,6 +115,12 @@ impl Default for Loading {
 }
 
 impl Loading {
+    /// The pool loads run on, for what else reads files for later: the
+    /// smaller levels of a picture loaded without them.
+    pub(super) fn jobs(&mut self) -> &JobPool {
+        self.pool.get()
+    }
+
     /// A scene change that swept `world` at once (`load_scene`): any change
     /// underway is dropped and the streamed world forgotten, its entities
     /// swept with the rest. Answers what is left in the world of the loads

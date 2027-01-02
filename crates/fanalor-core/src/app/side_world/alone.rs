@@ -8,6 +8,7 @@ use fanalor_scene::{MeshInstance3D, Sprite3D};
 
 use super::flat::{Flat, FlatStores};
 use super::SideWorldId;
+use crate::app::draw::resolve::finish_texture_levels;
 use crate::app::draw::world3d::{shader_seconds, Sources3D};
 use crate::app::draw::{mesh_draws, prepare_text, ui_batch};
 use crate::app::App;
@@ -19,6 +20,7 @@ impl App {
     /// (lit by its own lights, the preview's where it has none), a 2D one
     /// through a view fitted to everything its batch draws (2D parts of a
     /// world that draws in 3D are Not yet). Its assets are resolved first,
+    /// its surfaces' smaller levels waited for — its own, no other world's —
     /// and the models only side worlds dropped since named let go. The
     /// picture's colours are premultiplied by its alpha (the 3D one's in
     /// linear light, before the sRGB encoding): a straight-alpha file
@@ -30,6 +32,15 @@ impl App {
         output: &RenderTarget,
     ) -> bool {
         self.resolve_side_worlds();
+        if let (Some(side), Some(renderer), Some(textures), Some(materials)) = (
+            self.side_worlds.worlds.get(&id),
+            self.renderer.as_ref(),
+            self.textures.as_mut(),
+            self.materials.as_mut(),
+        ) {
+            let (gpu, loading) = (renderer.context(), &mut self.scenes.loading);
+            finish_texture_levels(&side.world, materials, textures, gpu, loading);
+        }
         self.release_dropped_side_worlds();
         let root = self
             .asset_root

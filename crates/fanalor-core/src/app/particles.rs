@@ -30,7 +30,7 @@ impl App {
 #[cfg(test)]
 mod tests {
     use fanalor_render::glam::Vec2;
-    use fanalor_scene::{ParticleEmitter, Transform2D};
+    use fanalor_scene::{ParticleEmitter2D, Transform2D};
 
     use crate::app::App;
 
@@ -40,11 +40,11 @@ mod tests {
         let entity = app.world.spawn();
         app.world
             .insert(entity, Transform2D::from_translation(Vec2::ZERO));
-        let mut emitter = ParticleEmitter {
+        let mut emitter = ParticleEmitter2D {
             emitting: false,
             one_shot: true,
             lifetime: (0.1, 0.1),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         };
         emitter.burst(3);
         app.world.insert(entity, emitter);
@@ -61,12 +61,12 @@ mod tests {
         let mut app = App::default();
         let entity = app.world.spawn();
         app.world.insert(entity, Transform2D::default());
-        app.world.insert(entity, ParticleEmitter::default());
+        app.world.insert(entity, ParticleEmitter2D::default());
         app.advance(0.5);
         let alive = app
             .world
-            .get::<ParticleEmitter>(entity)
-            .map(ParticleEmitter::alive);
+            .get::<ParticleEmitter2D>(entity)
+            .map(ParticleEmitter2D::alive);
         assert_eq!(alive, Some(0));
     }
 }

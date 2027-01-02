@@ -12,8 +12,9 @@ fn the_2d_template_is_pinned_file_by_file() {
     // `main.rs` and `tests/lobby.rs`, which build `WindowConfig` and the
     // lobby's options through setters now that they are non-exhaustive,
     // and again for `main.rs`'s chain indented as rustfmt writes it; and
-    // by stage 176 for its scene, written at scene format version 3; and by
-    // d173 for `start`, which moved from `main.rs` to the library.
+    // by stage 176 for its scene, written at scene format version 3; by
+    // d173 for `start`, which moved from `main.rs` to the library; and by
+    // stage 192a for its scene again, at version 4.
     // `--3d` changes none of it; a change to the 2D template is made here
     // on purpose, or not at all.
     const PINNED: [(&str, u64); 9] = [
@@ -25,7 +26,7 @@ fn the_2d_template_is_pinned_file_by_file() {
         ("README.md", 0x81ca_d60b_f91c_eb05),
         ("src/lib.rs", 0x8808_7b9a_674c_b9f4),
         ("tests/plugin.rs", 0x4cc0_a6be_a431_82c1),
-        ("assets/scenes/main.ron", 0x681d_4fb9_c39b_5688),
+        ("assets/scenes/main.ron", 0x2aa1_02f6_1c8b_3e9f),
     ];
     let root = scratch_workspace();
     let names = Names::new("my-game", None).expect("a name");

@@ -4,7 +4,7 @@ use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    hierarchy, Align, Name, ParticleEmitter, SceneId, Sprite2D, Text, Transform2D, UiButton,
+    hierarchy, Align, Name, ParticleEmitter2D, SceneId, Sprite2D, Text, Transform2D, UiButton,
     UiRect, UiStack,
 };
 
@@ -79,7 +79,7 @@ pub(crate) fn particles(frame: &mut UiFrame<'_>, name: &str, at: Vec2) -> Entity
     frame
         .world
         .insert(entity, Transform2D::from_translation(at));
-    frame.world.insert(entity, ParticleEmitter::default());
+    frame.world.insert(entity, ParticleEmitter2D::default());
     entity
 }
 

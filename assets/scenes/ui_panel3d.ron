@@ -7,7 +7,7 @@
 // What crates/fanalor-core/tests/ui_panel3d_scene.rs and
 // crates/fanalor-player/web/test/ui_panel3d.mjs draw.
 (
-    version: 3,
+    version: 4,
     entities: [
         (
             id: "019fe300-0179-7000-8000-000000000001",

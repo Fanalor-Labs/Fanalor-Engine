@@ -107,7 +107,9 @@ ARCHITECTURE.md's index.
 
 ## Branches and commits
 
-Branch off `main`; never commit to it directly.
+Branch off `main`; never commit to it directly. A fix for the last minor,
+while the next one is built, branches off its `support/X.Y` branch when
+there is one and goes back to it ([docs/RELEASE.md](docs/RELEASE.md)).
 
 | Kind | Branch |
 | --- | --- |

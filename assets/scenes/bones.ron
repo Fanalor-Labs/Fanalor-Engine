@@ -2,7 +2,7 @@
 // rotations (animations/walk.anim.ron), its arm bent by two-bone IK towards
 // a goal the clip swings. Stage 102's sample.
 (
-    version: 3,
+    version: 4,
     entities: [
         (
             id: "019fb0e5-0000-7000-8000-000000000001",

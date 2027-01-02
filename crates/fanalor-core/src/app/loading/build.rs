@@ -25,7 +25,8 @@ use std::path::PathBuf;
 use fanalor_assets::AssetPath;
 use fanalor_ecs::Entity;
 use fanalor_jobs::{JobPool, Task};
-use fanalor_scene::format::{surface_texture_paths, texture_paths, EntityRecord};
+use fanalor_render::texture::TextureUse;
+use fanalor_scene::format::{image_uses, EntityRecord};
 use fanalor_scene::prefab::StagedScene;
 use fanalor_scene::{ComponentRegistry, Replicated, SceneError, SceneId};
 
@@ -51,7 +52,8 @@ pub(super) enum Step {
 #[derive(Debug)]
 struct Parsed {
     staged: StagedScene,
-    textures: Vec<AssetPath>,
+    /// Each image it names, and what its 3D surfaces read it as.
+    textures: Vec<(AssetPath, Vec<TextureUse>)>,
     /// The replicated records set aside ([`Replicas::SetAside`]).
     set_aside: Vec<EntityRecord>,
 }
@@ -135,14 +137,10 @@ impl SceneBuild {
                 staged.keep_ids();
             }
             staged.check(&registry)?;
-            let mut textures = texture_paths(staged.records());
             // A surface material's images too, read from its file here on
-            // the worker: decoding them is as costly as a sprite's.
-            for image in surface_texture_paths(staged.records(), &root) {
-                if !textures.contains(&image) {
-                    textures.push(image);
-                }
-            }
+            // the worker: decoding them, and making the smaller levels it
+            // reads of them, is as costly as a sprite's.
+            let textures = image_uses(staged.records(), &root);
             Ok(Parsed {
                 staged,
                 textures,

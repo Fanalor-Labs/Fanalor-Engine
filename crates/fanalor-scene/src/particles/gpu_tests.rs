@@ -11,12 +11,12 @@ use crate::{Sprite2D, SpriteBatch, Transform2D};
 
 const FRAME: f32 = 1.0 / 60.0;
 
-fn gpu_emitter(world: &mut World, emitter: ParticleEmitter) -> Entity {
+fn gpu_emitter(world: &mut World, emitter: ParticleEmitter2D) -> Entity {
     let entity = world.spawn();
     world.insert(entity, Transform2D::from_translation(Vec2::new(3.0, 4.0)));
     world.insert(
         entity,
-        ParticleEmitter {
+        ParticleEmitter2D {
             simulation: Simulation::Gpu,
             ..emitter
         },
@@ -24,9 +24,9 @@ fn gpu_emitter(world: &mut World, emitter: ParticleEmitter) -> Entity {
     entity
 }
 
-fn emitter(world: &mut World, entity: Entity) -> &mut ParticleEmitter {
+fn emitter(world: &mut World, entity: Entity) -> &mut ParticleEmitter2D {
     world
-        .get_mut::<ParticleEmitter>(entity)
+        .get_mut::<ParticleEmitter2D>(entity)
         .expect("an emitter")
 }
 
@@ -35,10 +35,10 @@ fn births_go_to_the_ring_not_the_cpu() {
     let mut world = World::new();
     let e = gpu_emitter(
         &mut world,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             max_particles: 64,
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     emitter(&mut world, e).burst(5);
@@ -63,9 +63,9 @@ fn steps_between_two_frames_are_one_dispatch() {
     let mut world = World::new();
     let e = gpu_emitter(
         &mut world,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     emitter(&mut world, e).burst(2);
@@ -84,11 +84,11 @@ fn births_wait_for_room_and_slots_wrap() {
     let mut world = World::new();
     let e = gpu_emitter(
         &mut world,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             max_particles: 4,
             lifetime: (0.5, 0.5),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     emitter(&mut world, e).burst(10);
@@ -127,9 +127,9 @@ fn without_a_gpu_it_runs_on_the_cpu() {
     let mut world = World::new();
     let e = gpu_emitter(
         &mut world,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     emitter(&mut world, e).burst(3);
@@ -142,7 +142,7 @@ fn without_a_gpu_it_runs_on_the_cpu() {
 #[test]
 fn switched_back_to_the_cpu_the_ring_goes() {
     let mut world = World::new();
-    let e = gpu_emitter(&mut world, ParticleEmitter::default());
+    let e = gpu_emitter(&mut world, ParticleEmitter2D::default());
     advance(&mut world, FRAME, true);
     assert!(emitter(&mut world, e).gpu_capacity().is_some());
     emitter(&mut world, e).simulation = Simulation::Cpu;
@@ -155,11 +155,11 @@ fn a_one_shot_gpu_emitter_finishes_once_its_particles_are_dead() {
     let mut world = World::new();
     let e = gpu_emitter(
         &mut world,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             one_shot: true,
             lifetime: (0.2, 0.2),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     emitter(&mut world, e).burst(3);
@@ -188,7 +188,7 @@ fn the_batch_draws_a_gpu_emitter_between_the_sprites_around_it() {
     };
     sprite(&mut world, -1);
     sprite(&mut world, 1);
-    let e = gpu_emitter(&mut world, ParticleEmitter::default());
+    let e = gpu_emitter(&mut world, ParticleEmitter2D::default());
     emitter(&mut world, e).burst(4);
     advance(&mut world, FRAME, true);
 
@@ -212,9 +212,9 @@ fn a_gpu_emitter_s_draw_carries_its_light_layers() {
     let mut world = World::new();
     let e = gpu_emitter(
         &mut world,
-        ParticleEmitter {
+        ParticleEmitter2D {
             light_layers: 0b10,
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     emitter(&mut world, e).burst(4);
@@ -226,14 +226,14 @@ fn a_gpu_emitter_s_draw_carries_its_light_layers() {
 
 #[test]
 fn a_gpu_setting_is_written_and_the_cpu_one_is_not() {
-    let cpu = ron::to_string(&ParticleEmitter::default()).expect("writes");
+    let cpu = ron::to_string(&ParticleEmitter2D::default()).expect("writes");
     assert!(!cpu.contains("simulation"));
-    let gpu = ParticleEmitter {
+    let gpu = ParticleEmitter2D {
         simulation: Simulation::Gpu,
-        ..ParticleEmitter::default()
+        ..ParticleEmitter2D::default()
     };
     let text = ron::to_string(&gpu).expect("writes");
-    let back: ParticleEmitter = ron::from_str(&text).expect("reads");
+    let back: ParticleEmitter2D = ron::from_str(&text).expect("reads");
     assert_eq!(back.simulation, Simulation::Gpu);
 }
 
@@ -242,13 +242,13 @@ fn an_emitter_with_nothing_alive_or_nothing_in_view_is_not_drawn() {
     let mut world = World::new();
     let e = gpu_emitter(
         &mut world,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             speed: (1.0, 1.0),
             lifetime: (1.0, 1.0),
             acceleration: Vec2::ZERO,
             size: (0.2, 0.2),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     advance(&mut world, FRAME, true);
@@ -283,13 +283,13 @@ fn world_space_bounds_stay_where_the_particles_were_born() {
     let mut world = World::new();
     let e = gpu_emitter(
         &mut world,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             speed: (0.0, 0.0),
             acceleration: Vec2::ZERO,
             size: (1.0, 1.0),
             lifetime: (5.0, 5.0),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     emitter(&mut world, e).burst(1);

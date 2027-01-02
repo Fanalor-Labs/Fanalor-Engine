@@ -15,7 +15,7 @@ use fanalor_render::camera::{CameraBinding, View2D};
 use fanalor_render::glam::Vec2;
 use fanalor_render::mesh::{self, Mesh2D, Vertex2D};
 use fanalor_render::pass::MeshDraw2D;
-use fanalor_render::texture::{self, Filter, Texture};
+use fanalor_render::texture::{self, DecodedImage, Filter, Texture, TextureLevels, TextureUse};
 use fanalor_render::{pass, pipeline, wgpu};
 use fanalor_testkit::{headless_device, read_texture, Rgba, CLEAR};
 
@@ -259,6 +259,50 @@ fn texture_is_sampled_the_right_way_up() {
         bottom_right.r > 200 && bottom_right.g > 200 && bottom_right.b < 60,
         "bottom-right should be yellow, got {bottom_right:?}"
     );
+}
+
+/// A picture 3D surfaces also show has levels; a sprite of it, drawn much
+/// smaller than it is, is bit for bit what it was without them.
+#[test]
+fn a_sprite_samples_no_level_but_the_picture() {
+    let Some((device, queue)) = headless_device() else {
+        eprintln!("no GPU adapter available; skipping headless render test");
+        return;
+    };
+    let side = 333;
+    let image = DecodedImage {
+        rgba: (0..side * side)
+            .flat_map(|i: u32| (i.wrapping_mul(2_654_435_761) >> 3).to_le_bytes())
+            .collect(),
+        width: side,
+        height: side,
+    };
+    let uses = [
+        TextureUse::Color,
+        TextureUse::Translucent,
+        TextureUse::cut_out(0.5),
+        TextureUse::Normal,
+        TextureUse::Data,
+    ];
+    let quad = Mesh2D::indexed(
+        &device,
+        &queue,
+        "test-quad",
+        &mesh::QUAD,
+        &mesh::QUAD_INDICES,
+    );
+    for filter in [Filter::Linear, Filter::Nearest] {
+        let draw = |uses: &[TextureUse]| {
+            let levels = TextureLevels::of_each(&image, uses);
+            let texture = Texture::from_levels(&device, &queue, "noise", &image, &levels, filter)
+                .expect("a texture");
+            render_textured(&device, &queue, &quad, &View2D::default(), &texture)
+        };
+        let plain = draw(&[]);
+        assert!(plain == draw(&uses), "{filter:?}");
+        let colours: std::collections::HashSet<_> = plain.iter().map(|p| (p.r, p.g, p.b)).collect();
+        assert!(colours.len() > 100, "the picture was drawn");
+    }
 }
 
 #[test]

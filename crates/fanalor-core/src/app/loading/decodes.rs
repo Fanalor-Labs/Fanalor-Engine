@@ -10,6 +10,7 @@ use std::path::Path;
 
 use fanalor_assets::{AssetPath, DecodedTexture};
 use fanalor_jobs::{JobPool, Task};
+use fanalor_render::texture::TextureUse;
 
 #[derive(Debug, Default)]
 pub(super) struct Decodes {
@@ -17,14 +18,22 @@ pub(super) struct Decodes {
 }
 
 impl Decodes {
-    /// Starts decoding `path` from `root`, unless it already is.
-    pub(super) fn request(&mut self, jobs: &JobPool, root: &Path, path: &AssetPath) {
+    /// Starts decoding `path` from `root`, and making the levels `uses`
+    /// read, unless it already is being decoded: what another load did not
+    /// ask for is made once its surfaces are drawn.
+    pub(super) fn request(
+        &mut self,
+        jobs: &JobPool,
+        root: &Path,
+        path: &AssetPath,
+        uses: &[TextureUse],
+    ) {
         if self.is_pending(path) {
             return;
         }
         let root = root.to_path_buf();
-        let task_path = path.clone();
-        let task = jobs.submit(move || DecodedTexture::decode(&root, task_path));
+        let (task_path, uses) = (path.clone(), uses.to_vec());
+        let task = jobs.submit(move || DecodedTexture::decode_for(&root, task_path, &uses));
         self.pending.push((path.clone(), task));
     }
 

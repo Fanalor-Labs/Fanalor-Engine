@@ -8,7 +8,9 @@ title: "Release X.Y.Z"
 One issue per release: it is the one screen that tracks it. docs/RELEASE.md
 says what each box means and how to do it. Boxes marked (checked) are
 verified by `cargo xtask release-check`, which CI runs on the release PR;
-tick them when it passes. The rest are by hand.
+tick them when it passes. The rest are by hand. A patch of the last minor
+while the next is built is released on `support/X.Y`: read that for `main`
+("A patch while the next minor is built" there).
 -->
 
 **Version:** X.Y.Z  ·  **Stages:** A–B (or none)  ·  **Release PR:** #  ·  **Branch:** `release/X.Y.Z`
@@ -59,7 +61,9 @@ tick them when it passes. The rest are by hand.
 - [ ] `main`'s CI green on the commit, bench included (a fix that had to follow the merge, as #193 for 0.5.0, makes its merge the commit)
 - [ ] Tag `vX.Y.Z` on that commit, pushed
 - [ ] GitHub release `Fanalor X.Y.Z` on the tag: short notes **in English**, as from 0.6.2 on (a paragraph, then **What's new**), the release's changelog file linked at the tag; a release that breaks APIs semver says it may not says so
+- [ ] Set as the latest release, unless a newer minor is out
 - [ ] Fanalor Hub attached to the release by `hub-release.yml`: the Windows `.zip` and the Linux `.tar.gz`, its run green
+- [ ] Released on `support/X.Y`: `vX.Y.Z` merged into `main` from `merge/X.Y.Z`, with a merge commit
 - [ ] The site deployed: fanalor.dev/Fanalor-Engine and `/es/` show X.Y.Z
 
 ## After the release

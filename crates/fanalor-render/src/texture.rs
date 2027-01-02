@@ -1,17 +1,21 @@
 //! Textures, samplers and their bind group.
 
+mod chains;
 mod decode;
 mod error;
 mod layout;
+mod levels;
 mod upload;
+mod usage;
 
 pub use decode::{
     decode_image, decode_image_within, decode_png, image_size, DecodedImage, MAX_DECODE_SIDE,
 };
 pub use error::TextureError;
 pub use layout::bind_group_layout;
+pub use levels::{mip_levels, TextureLevels};
 pub use upload::reinterprets_srgb;
-use upload::upload;
+pub use usage::TextureUse;
 
 /// How a texture is filtered when it does not map 1:1 to pixels.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -40,7 +44,9 @@ impl From<Filter> for wgpu::FilterMode {
 /// everything look washed out.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 
-/// A 2D texture with the sampler it is drawn through.
+/// A 2D texture with the sampler it is drawn through, and — for the
+/// surfaces that show it — its smaller levels
+/// ([`from_levels`](Self::from_levels)).
 #[derive(Debug)]
 pub struct Texture {
     view: wgpu::TextureView,
@@ -56,6 +62,8 @@ pub struct Texture {
     height: u32,
     /// Whether it shows a render target ([`of_target`](Self::of_target)).
     drawn_into: bool,
+    /// The levels made for surfaces, by what each reads the picture as.
+    chains: Vec<chains::Chain>,
 }
 
 impl Texture {
@@ -71,69 +79,8 @@ impl Texture {
         height: u32,
         filter: Filter,
     ) -> Result<Self, TextureError> {
-        decode::check_size(width, height, device.limits().max_texture_dimension_2d)?;
-        let expected = (width as usize) * (height as usize) * 4;
-        if rgba.len() != expected {
-            return Err(TextureError::SizeMismatch {
-                expected,
-                actual: rgba.len(),
-                width,
-                height,
-            });
-        }
-
-        let size = wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        };
-
-        // The raw view reinterprets these pixels where the device can;
-        // where it cannot (WebGL2), the same pixels go up a second time as
-        // plain `Rgba8Unorm` — twice the memory, on the fallback path only,
-        // rather than normal maps decoded as colour.
-        let reinterpret = reinterprets_srgb(device);
-        let texture = upload(device, queue, label, FORMAT, reinterpret, rgba, size);
-        let raw_view = if reinterpret {
-            texture.create_view(&wgpu::TextureViewDescriptor {
-                format: Some(FORMAT.remove_srgb_suffix()),
-                ..Default::default()
-            })
-        } else {
-            upload(
-                device,
-                queue,
-                label,
-                FORMAT.remove_srgb_suffix(),
-                false,
-                rgba,
-                size,
-            )
-            .create_view(&wgpu::TextureViewDescriptor::default())
-        };
-
-        let filter = wgpu::FilterMode::from(filter);
-        let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
-            label: Some(label),
-            address_mode_u: wgpu::AddressMode::ClampToEdge,
-            address_mode_v: wgpu::AddressMode::ClampToEdge,
-            address_mode_w: wgpu::AddressMode::ClampToEdge,
-            mag_filter: filter,
-            min_filter: filter,
-            // Distinct type in wgpu 30, not FilterMode. Nearest is correct
-            // while there is only one mip level to choose between.
-            mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-            ..Default::default()
-        });
-
-        Ok(Self {
-            view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
-            raw_view,
-            sampler,
-            width,
-            height,
-            drawn_into: false,
-        })
+        let pixels = (rgba, (width, height));
+        Self::from_parts(device, queue, label, pixels, &[], filter)
     }
 
     /// Decodes a PNG and uploads it.
@@ -197,26 +144,17 @@ impl Texture {
         } else {
             format
         };
-        let filter = wgpu::FilterMode::from(filter);
         Self {
             view: texture.create_view(&wgpu::TextureViewDescriptor::default()),
             raw_view: texture.create_view(&wgpu::TextureViewDescriptor {
                 format: Some(raw),
                 ..Default::default()
             }),
-            sampler: device.create_sampler(&wgpu::SamplerDescriptor {
-                label: Some("render-texture"),
-                address_mode_u: wgpu::AddressMode::ClampToEdge,
-                address_mode_v: wgpu::AddressMode::ClampToEdge,
-                address_mode_w: wgpu::AddressMode::ClampToEdge,
-                mag_filter: filter,
-                min_filter: filter,
-                mipmap_filter: wgpu::MipmapFilterMode::Nearest,
-                ..Default::default()
-            }),
+            sampler: sampler(device, "render-texture", filter),
             width: target.width(),
             height: target.height(),
             drawn_into: true,
+            chains: Vec::new(),
         }
     }
 
@@ -296,6 +234,24 @@ impl Texture {
             ],
         })
     }
+}
+
+/// The sampler a sprite is drawn through: clamped, and of the level it is
+/// given alone.
+fn sampler(device: &wgpu::Device, label: &str, filter: Filter) -> wgpu::Sampler {
+    let filter = wgpu::FilterMode::from(filter);
+    device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some(label),
+        address_mode_u: wgpu::AddressMode::ClampToEdge,
+        address_mode_v: wgpu::AddressMode::ClampToEdge,
+        address_mode_w: wgpu::AddressMode::ClampToEdge,
+        mag_filter: filter,
+        min_filter: filter,
+        // Distinct type in wgpu 30, not FilterMode. The views it reads show
+        // one level (`Texture::view`), so there is nothing to choose.
+        mipmap_filter: wgpu::MipmapFilterMode::Nearest,
+        ..Default::default()
+    })
 }
 
 #[cfg(test)]

@@ -42,7 +42,8 @@ pub use skins::{read_skins, SkinsRead};
 use crate::handle::Handle;
 use crate::path::AssetPath;
 use crate::store::Assets;
-use prepare::{prepare, Refused};
+pub(crate) use prepare::prepare;
+use prepare::Refused;
 
 /// Loads models from an asset root and hands out a stable handle per
 /// file, as [`Textures`](crate::Textures) does: once per path, reloaded in place.

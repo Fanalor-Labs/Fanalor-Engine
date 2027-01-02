@@ -15,6 +15,7 @@ use fanalor_render::{wgpu, Renderer};
 use fanalor_scene::camera::FrameShots;
 use fanalor_scene::{DrawList3D, MeshInstance3D};
 
+use super::super::loading::Loading;
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
@@ -129,6 +130,7 @@ impl World3D {
             .settings
             .get_or_insert_with(|| render_settings::read_render_settings(root));
         renderer.set_msaa(settings.msaa);
+        renderer.set_anisotropy(settings.anisotropy);
         renderer.set_exposure_seconds(self.frame_seconds);
         self.skies.tick(root);
         self.lamps.begin_frame();
@@ -140,8 +142,9 @@ impl World3D {
         self.skies.reload(path)
     }
 
-    /// Loads every mesh's surface material and the images it names: see
-    /// [`fanalor_scene::mesh_instance3d::resolve_world`].
+    /// Loads every mesh's surface material and the images it names with the
+    /// smaller levels it reads, those not loaded yet across `loading`'s
+    /// pool: see [`fanalor_scene::mesh_instance3d::resolve_world`].
     pub fn resolve_surfaces(
         &mut self,
         world: &World,
@@ -149,11 +152,15 @@ impl World3D {
         textures: &mut Textures,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
+        loading: &mut Loading,
     ) {
         if world.components::<MeshInstance3D>().is_none() {
             return;
         }
-        fanalor_scene::mesh_instance3d::resolve_world(world, materials, textures, device, queue);
+        let wanted = fanalor_scene::mesh_instance3d::resolve_materials(world, materials, textures);
+        if !wanted.is_empty() {
+            textures.load_all_for(device, queue, wanted, loading.jobs());
+        }
     }
 
     /// Reads the settings again if `path` is their file and they were read

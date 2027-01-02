@@ -3,14 +3,15 @@
 
 use std::path::Path;
 
-use fanalor_render::render3d::LAMP_TILES;
+use fanalor_render::render3d::{DEFAULT_ANISOTROPY, LAMP_TILES, MAX_ANISOTROPY};
 
 /// The file a project's render settings come from, relative to the asset
 /// root:
 ///
 /// ```ron
-/// (version: 1, msaa: 4, shadow_resolution: 2048, lamp_shadow_tiles: 16,
-///  radiance_size: Some(256), light_units: Physical, physics_interpolation: true,
+/// (version: 1, msaa: 4, anisotropy: 4, shadow_resolution: 2048,
+///  lamp_shadow_tiles: 16, radiance_size: Some(256),
+///  light_units: Physical, physics_interpolation: true,
 ///  ui_scaling: (shorter_side: 540, grow: false))
 /// ```
 ///
@@ -22,9 +23,9 @@ pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
 /// The format version this build reads. `shadow_resolution` (stage 140),
 /// `radiance_size` (stage 141), `light_units` (stage 142),
-/// `physics_interpolation` (stage 150), `ui_scaling` (d155) and
-/// `lamp_shadow_tiles` (stage 190) came with defaults, so a file written
-/// before them reads as it did: no new version.
+/// `physics_interpolation` (stage 150), `ui_scaling` (d155), `anisotropy`
+/// (stage 188) and `lamp_shadow_tiles` (stage 190) came with defaults, so a
+/// file written before them reads as it did: no new version.
 const VERSION: u32 = 1;
 
 /// The shadow map sides a project may ask for: powers of two from 256 to
@@ -50,6 +51,7 @@ const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 /// fn rebuilt(s: S) -> S {
 ///     S {
 ///         msaa: s.msaa,
+///         anisotropy: s.anisotropy,
 ///         shadow_resolution: s.shadow_resolution,
 ///         lamp_shadow_tiles: s.lamp_shadow_tiles,
 ///         radiance_size: s.radiance_size,
@@ -64,6 +66,11 @@ const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 pub struct RenderSettings {
     /// Samples a pixel of a 3D shot: 1 (off) or 4, the default.
     pub msaa: u32,
+    /// How many places along the way a 3D surface leans from the camera its
+    /// textures are read at, so a floor keeps its detail into the distance:
+    /// 1 (none) to 16, 4 by default. A device without the filter draws as
+    /// with 1.
+    pub anisotropy: u32,
     /// The side, in texels, of each layer of the shadow map: 2048, the
     /// default (Unity URP's).
     pub shadow_resolution: u32,
@@ -96,6 +103,7 @@ impl Default for RenderSettings {
     fn default() -> Self {
         Self {
             msaa: fanalor_render::render3d::Hdr3D::DEFAULT_SAMPLES,
+            anisotropy: DEFAULT_ANISOTROPY,
             shadow_resolution: 2048,
             lamp_shadow_tiles: LAMP_TILES as u32,
             radiance_size: None,
@@ -112,6 +120,8 @@ struct RenderFile {
     version: u32,
     #[serde(default = "default_msaa")]
     msaa: u32,
+    #[serde(default = "default_anisotropy")]
+    anisotropy: u32,
     #[serde(default = "default_shadow_resolution")]
     shadow_resolution: u32,
     #[serde(default = "default_lamp_shadow_tiles")]
@@ -154,6 +164,10 @@ fn default_msaa() -> u32 {
     RenderSettings::default().msaa
 }
 
+fn default_anisotropy() -> u32 {
+    RenderSettings::default().anisotropy
+}
+
 fn default_shadow_resolution() -> u32 {
     RenderSettings::default().shadow_resolution
 }
@@ -165,8 +179,11 @@ fn default_lamp_shadow_tiles() -> u32 {
 /// The settings a render file's `text` holds, or why it holds none: it
 /// does not parse, is of another version, asks for an MSAA other than 1
 /// or 4, a shadow resolution that is no power of two from 256 to 8192,
-/// more lamp shadow tiles than the 16 there are, a radiance size that is no power of two from 32 to 2048, or a UI scaling
+/// more lamp shadow tiles than the 16 there are, a radiance size that is no
+/// power of two from 32 to 2048, or a UI scaling
 /// [`UiScaling::check`](fanalor_scene::UiScaling::check) refuses.
+/// An `anisotropy` past 1 or 16 is taken as that end and said, not refused:
+/// it names how much of a quality is wanted, and there is no more.
 /// What Project Settings checks an edit with before saving it.
 pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
     parse_file(text).map(|(settings, _)| settings)
@@ -217,6 +234,7 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
     }
     let settings = RenderSettings {
         msaa: file.msaa,
+        anisotropy: usable_anisotropy(file.anisotropy),
         shadow_resolution: shadows,
         lamp_shadow_tiles: file.lamp_shadow_tiles,
         radiance_size: file.radiance_size,
@@ -229,6 +247,14 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
         ui_scaling: file.ui_scaling,
     };
     Ok((settings, named))
+}
+
+fn usable_anisotropy(asked: u32) -> u32 {
+    let usable = asked.clamp(1, MAX_ANISOTROPY);
+    if usable != asked {
+        log::warn!("anisotropy {asked}: 1 (none) to {MAX_ANISOTROPY}; taken as {usable}");
+    }
+    usable
 }
 
 /// The settings under the asset root `root`: the defaults when there is no

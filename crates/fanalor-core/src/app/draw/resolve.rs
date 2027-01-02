@@ -1,8 +1,12 @@
 //! The assets a draw reads looked up first: materials, and the icons rich
 //! texts name.
 
-use fanalor_assets::ImageSink;
+use fanalor_assets::{ImageSink, Materials, Textures};
+use fanalor_ecs::World;
+use fanalor_render::GpuContext;
+use fanalor_scene::Sprite3D;
 
+use super::super::loading::Loading;
 use super::super::App;
 
 impl App {
@@ -28,6 +32,7 @@ impl App {
                 textures,
                 renderer.context().device(),
                 renderer.context().queue(),
+                &mut self.scenes.loading,
             );
         }
         if let (Some(textures), Some(renderer)) = (self.textures.as_mut(), self.renderer.as_ref()) {
@@ -38,6 +43,24 @@ impl App {
                 renderer.context().device(),
                 renderer.context().queue(),
             );
+        }
+    }
+
+    /// Brings in what the worlds resolved this frame asked for of pictures
+    /// loaded without their smaller levels, a picture at most
+    /// ([`Textures::update_levels`](fanalor_assets::Textures::update_levels)).
+    /// Once a frame, after every resolve.
+    pub(in crate::app) fn update_texture_levels(&mut self) {
+        if let (Some(textures), Some(renderer)) = (self.textures.as_mut(), self.renderer.as_ref()) {
+            // Without one asked for, no thread is started to make it.
+            if textures.awaits_levels() {
+                let context = renderer.context();
+                textures.update_levels(
+                    context.device(),
+                    context.queue(),
+                    self.scenes.loading.jobs(),
+                );
+            }
         }
     }
 
@@ -77,5 +100,32 @@ impl App {
                 renderer.context().queue(),
             );
         }
+    }
+}
+
+/// Makes the smaller levels `world`'s surfaces read and lack, waiting for
+/// those alone: a picture kept — a screenshot, a thumbnail — must not
+/// depend on what was loaded before it. After its resolve, which loads what
+/// is not loaded at all.
+pub(in crate::app) fn finish_texture_levels(
+    world: &World,
+    materials: &mut Materials,
+    textures: &mut Textures,
+    gpu: &GpuContext,
+    loading: &mut Loading,
+) {
+    if !textures.awaits_levels() {
+        return;
+    }
+    let mut wanted = fanalor_scene::mesh_instance3d::resolve_materials(world, materials, textures);
+    for (_, sprite) in world.query::<Sprite3D>() {
+        if let Some((path, read_as)) = sprite.whole_image() {
+            if !textures.is_ready_for(path, read_as) {
+                wanted.push((path.clone(), read_as));
+            }
+        }
+    }
+    if !wanted.is_empty() {
+        textures.finish_levels(gpu.device(), gpu.queue(), &wanted, loading.jobs());
     }
 }

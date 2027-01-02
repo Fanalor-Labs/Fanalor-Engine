@@ -3,7 +3,7 @@
 use super::ComponentRegistry;
 use crate::{
     AudioListener, AudioSource, Camera2D, Collider2D, CollisionLayers, GlobalLight2D, Name,
-    Parallax, Parent, ParticleEmitter, Persistent, PhysicsMaterial, PointLight2D, PrefabInstance,
+    Parallax, Parent, ParticleEmitter2D, Persistent, PhysicsMaterial, PointLight2D, PrefabInstance,
     RigidBody2D, Sensor, ShadowCaster2D, Sprite2D, SpriteAnimation, Text, Tilemap, Transform2D,
     UiButton, UiRect, UiScroll, UiSlice, UiSlider, UiSliderPart, UiStack, UiTextField, UiToggle,
 };
@@ -200,7 +200,7 @@ impl ComponentRegistry {
             .register::<Parallax>(Parallax::NAME)
             .with_template();
         registry
-            .register::<ParticleEmitter>(ParticleEmitter::NAME)
+            .register::<ParticleEmitter2D>(ParticleEmitter2D::NAME)
             .with_template();
         registry
             .register::<PointLight2D>(PointLight2D::NAME)
