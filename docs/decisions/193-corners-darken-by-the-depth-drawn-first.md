@@ -28,12 +28,15 @@ it into the ambient alone. Particles fade by the same depth.
   is for: one of another surface is not taken, so nothing dark bleeds from a
   box to the wall behind it, and a floor seen along it finds its own.
   - *A wire has no slope*: where the surface runs on to no side, which two
-    texels tell and one cannot, it is taken as level with the picture, and
-    a pixel none of the texels round it is for keeps all its light.
-    Otherwise a cable takes the dark of the wall behind it, and a leaf
-    against the sky the slope to the sky, whose distance squared twice is
-    past a float: black specks that come and go as the camera moves. The
-    sky is no surface, at a far plane or without one.
+    texels tell and one cannot, it is level with the picture or goes on to
+    the nearer neighbour within the radius, as a step's top a row high does
+    to its edge. Both are tried and the lighter kept: a guess does not
+    darken. By the nearer alone a crown of leaves had black specks, one leaf
+    the slope to another; by the sky, a leaf's whose distance squared twice
+    is past a float. The sky is no surface, at a far plane or without one.
+  - *A pixel no texel round it is on* keeps its light where they are all
+    behind it, a cable before a dark wall, and is as dark as those nearer
+    where there are any, the wall in a gap between two books.
   - *What is read counts by its height over the surface's plane*, and not by
     the angle it is seen at, as the paper has it: reads are at whole pixels,
     a little off the plane looked along, and a floor seen along it took that
@@ -88,7 +91,11 @@ it into the ambient alone. Particles fade by the same depth.
   ways: every pixel keeps all its light (0.988 at the least on GL). Nearly
   three hundred leaves and twigs one to three pixels wide against the sky,
   and a cable two pixels wide before the corner's seam at eight heights: none
-  darkened.
+  darkened. A box's top one row high and more keeps its light, and the wall
+  in a gap of two or three pixels between boxes 0.66 of it at the most.
+- A crown of fifteen hundred leaves a few pixels long, against itself four
+  times as large: 0.6 % of its pixels more than a tenth darker than any the
+  larger has there. As first built it was 3.5 %.
 - Off, and turned off after having been on: the same picture to the bit, no
   pass, no texture.
 - A cut-out, a moved surface and a custom cut against meshes of that shape:
@@ -101,21 +108,21 @@ it into the ambient alone. Particles fade by the same depth.
 
   | | one thread | four threads |
   |---|---|---|
-  | off | 48.6 ms | 23.4 ms |
-  | the depth alone (`intensity: 0`) | 50.6 ms, +4 % | 24.9 ms, +7 % |
-  | on | 69.6 ms, +43 % | 37.4 ms, +60 % |
+  | off | 42.6 ms | 18.4 ms |
+  | the depth alone (`intensity: 0`) | 43.7 ms, +3 % | 18.6 ms, +1 % |
+  | on | 64.7 ms, +52 % | 27.9 ms, +51 % |
 
   A software rasterizer pays for reads a GPU has units for: the share on a
   real one is to be measured there.
-- **On by default** on a computer, of the fourteen 3D pictures the samples
-  draw — thirteen scenes and the courtyard — eight have any pixel more than
-  two levels darker, the most 3.0 % of them in the courtyard's first frame
-  (6.3 % after a walk), by 67 levels of 255 at the worst; no pixel of any is
+- **On by default** on a computer, of the fifteen 3D pictures the samples
+  draw — fourteen scenes and the courtyard — nine have any pixel more than
+  two levels darker, the most 2.6 % of them in the courtyard's first frame
+  (6.1 % after a walk), by 74 levels of 255 at the worst; no pixel of any is
   lighter. With it off the courtyard is its committed reference picture to
-  the bit. On, 0.007 % of the picture is past that test's 48 levels, of the
+  the bit. On, 0.012 % of the picture is past that test's 48 levels, of the
   1 % it allows: the reference was not drawn again.
-- **The browser build** grows by 15 776 bytes (`gzip -9`), and has 258 328
-  left under its budget.
+- **The browser build** is 6 987 970 bytes (`gzip -9`), the decals' and this, and
+  has 226 008 left under its budget.
 
 ## Not yet
 
@@ -124,4 +131,5 @@ it into the ambient alone. Particles fade by the same depth.
 - Normal maps do not turn the occlusion; the specular light takes the same
   share as the diffuse.
 - A quality: fewer or more reads, full size. At half the size and sixteen
-  turns a slanted seam seen along it is faintly beaded, by a few levels.
+  turns a slanted seam seen along it is faintly beaded, by a few levels, and
+  a gap one pixel wide that falls between two texels is not darkened.
