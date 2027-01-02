@@ -1,0 +1,28 @@
+// A ground of four layers — grass, earth, rock and sand — by one picture of
+// weights, painted once over the mesh (materials/ground.wgsl says what each
+// name is for). Up to eight layers: four more in "albedo" and a second picture
+// in "weights".
+(
+    version: 1,
+    domain: Surface,
+    shader: "materials/ground.wgsl",
+    uniforms: {
+        "normal_scale": Float(1.0),
+        "tiling_0": Float(8.0),
+        "tiling_1": Float(8.0),
+        "tiling_2": Float(6.0),
+        "tiling_3": Float(10.0),
+        "tiling_4": Float(8.0),
+        "tiling_5": Float(8.0),
+        "tiling_6": Float(8.0),
+        "tiling_7": Float(8.0),
+    },
+    textures: {
+        "albedo": Layers(Color, ["textures/ground/grass.png", "textures/ground/earth.png", "textures/ground/rock.png", "textures/ground/sand.png"]),
+        "normals": Layers(Data, []),
+        "weights": Layers(Data, ["textures/ground/weights.png"]),
+    },
+    standard: (
+        roughness: 0.95,
+    ),
+)

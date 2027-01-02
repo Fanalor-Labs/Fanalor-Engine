@@ -27,7 +27,9 @@ sine and WAV writer.
 | `prefabs/player.prefab.ron` | a player, spawned per peer | generator (`scene.rs`, cut out of the scene) | CC0 |
 | `prefabs/lobby.prefab.ron` | the lobby screen | the engine's `assets/prefabs/lobby.prefab.ron`, as arena ships it, laid out for a phone (decision 171) | CC0 |
 | `animations/character.animator.ron` | idle / walk / run blend tree | hand-written | CC0 |
-| `materials/*.material.ron` | gem and TV screen materials | hand-written | CC0 |
+| `materials/gem.material.ron`, `materials/tv.material.ron` | gem and TV screen materials | hand-written | CC0 |
+| `materials/ground.*` | the engine's ground of layers, in no scene yet | copied from the engine's `assets/` | CC0 |
+| `textures/ground/*.png` | its four tiles and their weights | generator (`crates/fanalor-assets/tests/ground.rs`) | CC0 |
 | `textures/*.rendertexture.ron` | minimap and TV render targets | hand-written | CC0 |
 | `default.*.ron` | input, buses, render settings | hand-written | CC0 |
 | `fonts/Ubuntu-Light.ttf` | the engine's default font (`DEFAULT_FONT`), as every sample ships it | Dalton Maag, copied from `games/arena/` | Ubuntu Font Licence 1.0, `fonts/UFL.txt` |
