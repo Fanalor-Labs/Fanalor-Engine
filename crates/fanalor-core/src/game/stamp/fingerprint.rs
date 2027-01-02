@@ -67,6 +67,7 @@ pub(super) fn fingerprint() -> u64 {
     component::<fanalor_scene::Text>(&mut hasher);
     component::<fanalor_scene::AudioSource>(&mut hasher);
     component::<fanalor_scene::ParticleEmitter2D>(&mut hasher);
+    component::<fanalor_scene::ParticleEmitter3D>(&mut hasher);
     component::<fanalor_scene::PrefabInstance>(&mut hasher);
     component::<fanalor_scene::PrefabPart>(&mut hasher);
     component::<fanalor_scene::Tilemap>(&mut hasher);

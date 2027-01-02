@@ -5,6 +5,7 @@ use std::cmp::Ordering;
 use fanalor_render::render3d::{Aabb3, AlphaClass, Instance3D};
 
 use super::cull::Candidate;
+use super::emitters::{self, EmitterDraw3D, Seen};
 use super::Draw3D;
 
 /// What the seen are sorted by: the order (for the opaque and masked the
@@ -87,15 +88,17 @@ fn order(a: &Key, b: &Key) -> Ordering {
 /// instance's entity goes into `entities`, whether it is a merged
 /// world's into `merged`, and its world box and light layers into
 /// `reach`, beside it: what picks it and what its lights are chosen by.
+/// The emitters `seen` split the blended runs they fall within, and their
+/// draws go into `emitter_draws`, each naming the draw it is before.
 /// `keys` and `runs` are scratch, kept for their storage.
 pub(super) fn group(
     candidates: &[Candidate],
-    keys: &mut Vec<Key>,
-    runs: &mut Vec<Run>,
+    (keys, runs): (&mut Vec<Key>, &mut Vec<Run>),
     instances: &mut Vec<Instance3D>,
     (entities, merged): (&mut Vec<fanalor_ecs::Entity>, &mut Vec<bool>),
     reach: &mut Vec<(Aabb3, u32)>,
     draws: &mut Vec<Draw3D>,
+    (seen, emitter_draws): (&mut Vec<Seen>, &mut Vec<EmitterDraw3D>),
 ) {
     keys.clear();
     keys.extend(
@@ -116,12 +119,18 @@ pub(super) fn group(
             }),
     );
     keys.sort_unstable_by(order);
+    emitters::order(seen, keys, keys.partition_point(|key| !is_blend(key)));
+    // Where a run may not go on, as an emitter is drawn there: in order, as
+    // the emitters are.
+    let mut cuts = seen.iter().map(|emitter| emitter.key).peekable();
     runs.clear();
     let mut start = 0;
     while start < keys.len() {
+        while cuts.next_if(|&cut| cut <= start).is_some() {}
+        let limit = cuts.peek().copied().unwrap_or(keys.len());
         let draw = draw_of(&candidates[keys[start].4 as usize]);
         let end = start
-            + keys[start..]
+            + keys[start..limit]
                 .iter()
                 .take_while(|k| draw_of(&candidates[k.4 as usize]) == draw)
                 .count();
@@ -147,6 +156,7 @@ pub(super) fn group(
             _ => is_blend(ka).cmp(&is_blend(kb)).then(a.1.cmp(&b.1)),
         }
     });
+    emitters::place(seen, runs, emitter_draws);
     for &(_, start, end) in runs.iter() {
         let first = instances.len() as u32;
         for key in &keys[start..end] {

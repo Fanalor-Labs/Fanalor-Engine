@@ -1,6 +1,7 @@
-//! What the 3D view draws round a selected camera, light, sound or
-//! listener: the camera's frustum, a point light's and a sound's range
-//! spheres, a spot's cone, a sun's arrows, a listener's facing —
+//! What the 3D view draws round a selected camera, light, sound, listener
+//! or emitter: the camera's frustum, a point light's and a sound's range
+//! spheres, a spot's cone, a sun's arrows, a listener's facing, the shape
+//! an emitter's particles are born in —
 //! world-space lines, as Godot and Unity draw their gizmos for the
 //! selection.
 //!
@@ -8,12 +9,14 @@
 //! [`lines3d`](super::lines3d) projects them over the picture. The 2D
 //! view's twin is `view/overlay.rs` and `view/light.rs`.
 
+mod emitters;
+
 use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::{Quat, Vec3};
 use fanalor_scene::hierarchy::{self, Dimension};
 use fanalor_scene::{
-    audio_listener, AudioListener, AudioSource, Camera3D, DirectionalLight3D, PointLight3D,
-    Projection3D, SpotLight3D, Transform3D,
+    audio_listener, AudioListener, AudioSource, Camera3D, DirectionalLight3D, ParticleEmitter3D,
+    PointLight3D, Projection3D, SpotLight3D, Transform3D,
 };
 
 /// One line: two world points and a colour, sRGB with alpha.
@@ -24,6 +27,9 @@ pub const CAMERA: [u8; 4] = [235, 235, 235, 200];
 
 /// A light's range and cone: a warm yellow.
 pub const LIGHT: [u8; 4] = [255, 214, 92, 200];
+
+/// Where an emitter's particles are born: a pale violet.
+pub const EMITTER: [u8; 4] = [214, 160, 255, 200];
 
 /// A sound's range: a cool blue.
 pub const SOUND: [u8; 4] = [110, 180, 255, 200];
@@ -89,6 +95,9 @@ pub fn segments(world: &World, entity: Entity, aspect: f32) -> Vec<Segment3D> {
     }
     if world.get::<DirectionalLight3D>(entity).is_some() {
         sun(&mut out, at, turn);
+    }
+    if let Some(emitter) = world.get::<ParticleEmitter3D>(entity) {
+        emitters::shape(&mut out, emitter, hierarchy::world_matrix_3d(world, entity));
     }
     out
 }

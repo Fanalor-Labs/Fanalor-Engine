@@ -1,0 +1,9 @@
+// Particles in the 3D world: scenes/particles3d.ron. What
+// crates/fanalor-player/web/test/particles3d.mjs builds for the web.
+(
+    version: 1,
+    name: "Fanalor Particles 3D",
+    scene: "scenes/particles3d.ron",
+    window: (width: 960, height: 540),
+    assets: "assets",
+)

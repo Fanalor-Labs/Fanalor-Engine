@@ -1,16 +1,13 @@
-//! What a particle looks like over its life: its texture, size and size
-//! curve, speed curve, colours or gradient, alpha curve, and spin.
+//! What a particle looks like: the image it draws, and its size, colour
+//! and spin over its life.
 
 use fanalor_assets::{AssetPath, Textures};
-use fanalor_core::egui::{self, DragValue, Ui};
+use fanalor_core::egui::Ui;
 use fanalor_render::wgpu;
-use fanalor_scene::{Gradient, ParticleEmitter2D};
+use fanalor_scene::ParticleEmitter2D;
 
-use super::super::active;
-use super::super::curve_edit;
-use super::super::gradient_edit;
 use super::super::path_field::{self, PathEdit};
-use super::drag;
+use super::over_life::{self, OverLife};
 
 pub(super) fn show(
     ui: &mut Ui,
@@ -19,75 +16,21 @@ pub(super) fn show(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
 ) -> Option<&'static str> {
-    let mut claim = texture(ui, emitter, textures, device, queue);
-    egui::Grid::new("particle_size")
-        .num_columns(3)
-        .show(ui, |ui| {
-            ui.label("size start / end");
-            claim = claim.or(drag(ui, &mut emitter.size.0, 0.01, 0.0..=100.0));
-            claim = claim.or(drag(ui, &mut emitter.size.1, 0.01, 0.0..=100.0));
-            ui.end_row();
-        });
-    claim = claim.or(curve_edit::optional(
+    let claim = texture(ui, emitter, textures, device, queue);
+    claim.or(over_life::show(
         ui,
-        "size over life",
-        "multiplies the size, birth to death",
-        &mut emitter.size_curve,
-        2.0,
-    ));
-    claim = claim.or(curve_edit::optional(
-        ui,
-        "speed over life",
-        "multiplies how far a particle goes: 0 holds it still",
-        &mut emitter.speed_curve,
-        2.0,
-    ));
-
-    let mut graded = emitter.gradient.is_some();
-    if ui
-        .checkbox(&mut graded, "colour gradient")
-        .on_hover_text("in place of the start and end colours")
-        .changed()
-    {
-        emitter.gradient = graded.then(|| Gradient::linear(emitter.color_start, emitter.color_end));
-        claim = claim.or(Some("Edit gradient"));
-    }
-    match &mut emitter.gradient {
-        Some(gradient) => {
-            claim = claim.or(gradient_edit::show(ui, "particle_gradient", gradient));
-        }
-        None => {
-            ui.horizontal(|ui| {
-                ui.label("colour start / end");
-                for colour in [&mut emitter.color_start, &mut emitter.color_end] {
-                    let popup = ui.auto_id_with("popup");
-                    let response = crate::panels::colour_edit::rgba(ui, colour);
-                    if egui::Popup::is_id_open(ui.ctx(), popup) || response.changed() {
-                        claim = claim.or(Some("Edit particles"));
-                    }
-                }
-            });
-        }
-    }
-    claim = claim.or(curve_edit::optional(
-        ui,
-        "alpha over life",
-        "multiplies the colour's alpha",
-        &mut emitter.alpha_curve,
-        1.0,
-    ));
-
-    egui::Grid::new("particle_spin")
-        .num_columns(3)
-        .show(ui, |ui| {
-            ui.label("rotation °");
-            claim = claim.or(degree_range(ui, &mut emitter.rotation));
-            ui.end_row();
-            ui.label("spin ° / s");
-            claim = claim.or(degree_range(ui, &mut emitter.angular_velocity));
-            ui.end_row();
-        });
-    claim
+        OverLife {
+            size: &mut emitter.size,
+            size_curve: &mut emitter.size_curve,
+            speed_curve: &mut emitter.speed_curve,
+            color_start: &mut emitter.color_start,
+            color_end: &mut emitter.color_end,
+            gradient: &mut emitter.gradient,
+            alpha_curve: &mut emitter.alpha_curve,
+            rotation: &mut emitter.rotation,
+            angular_velocity: &mut emitter.angular_velocity,
+        },
+    ))
 }
 
 /// The image every particle draws, by path.
@@ -111,18 +54,4 @@ fn texture(
     };
     emitter.set_texture(path, textures, device, queue);
     Some("Set texture")
-}
-
-/// A range of angles kept in radians, dragged in degrees.
-fn degree_range(ui: &mut Ui, range: &mut (f32, f32)) -> Option<&'static str> {
-    let mut claim = None;
-    for end in [&mut range.0, &mut range.1] {
-        let mut degrees = end.to_degrees();
-        let response = ui.add(DragValue::new(&mut degrees).speed(1.0));
-        if let Some(label) = active(&response, "Edit particles") {
-            *end = degrees.to_radians();
-            claim = Some(label);
-        }
-    }
-    claim
 }

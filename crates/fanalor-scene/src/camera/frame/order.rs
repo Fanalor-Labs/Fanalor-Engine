@@ -30,7 +30,7 @@ pub(super) fn shown_by_2d(world: &World) -> HashSet<Handle<Texture>> {
 }
 
 /// The render textures the 3D world shows: those a surface material of
-/// its meshes samples, or its sprites name — each found by path in
+/// its meshes samples, or its sprites or particles name — each found by path in
 /// `images`, its materials in `materials`.
 pub fn shown_by_3d(
     world: &World,
@@ -52,6 +52,11 @@ pub fn shown_by_3d(
     };
     for (_, sprite) in world.query::<crate::Sprite3D>() {
         if let Some(path) = &sprite.texture {
+            add(path);
+        }
+    }
+    for (_, emitter) in world.query::<crate::ParticleEmitter3D>() {
+        if let Some(path) = &emitter.texture {
             add(path);
         }
     }

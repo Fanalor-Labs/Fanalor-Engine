@@ -19,6 +19,7 @@ use super::super::loading::Loading;
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
+mod draws;
 mod editor_view;
 mod framed;
 pub(in crate::app) use framed::Framed3D;
@@ -28,6 +29,7 @@ mod lights;
 mod models;
 mod outline;
 mod panels;
+mod particle_pictures;
 mod picking;
 mod previews;
 mod readout;
@@ -43,6 +45,7 @@ pub(in crate::app) use clear::Picture3D;
 pub use editor_view::{CameraInset3D, EditorView3D, PickRequest3D, Picked3D, Selection3D};
 pub(in crate::app) use inset::Inset3D;
 pub(in crate::app) use panels::{PanelSources, UiPanels};
+use particle_pictures::ParticlePictures;
 pub(in crate::app) use picking::Picker3D;
 pub(in crate::app) use previews::SurfacePreviews;
 pub use readout::ExposureReadout;
@@ -70,6 +73,8 @@ pub(in crate::app) struct World3D {
     cycle_warned: HashSet<Entity>,
     /// The frame's surface materials on the GPU.
     surfaces: Surfaces,
+    /// The pictures its emitters show, bound.
+    pictures: ParticlePictures,
     /// The panoramas environments name and the maps lit by.
     skies: Skies,
     /// What has been said about the lights, once each: a light that cannot

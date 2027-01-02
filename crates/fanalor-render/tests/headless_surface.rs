@@ -191,6 +191,7 @@ fn a_mirrored_wall_is_lit_as_the_unmirrored_one() {
         view: looking_down_minus_z(FOV, None),
         instances: &instances,
         draws: &draws,
+        particles: fanalor_render::render3d::ParticleDraws3D::NONE,
         clear: wgpu::Color::BLACK,
         lighting: light(),
         time: 0.0,

@@ -506,7 +506,7 @@ emulator on a PC (d173).
 **What comes next** is planned, not built; each release gets a spec of its
 own, after a look at Godot, Unity, Unreal and Bevy.
 **0.7** is visual quality: post-processing (bloom, ambient occlusion, tone
-mapping), decals and 3D particles. **0.8** is big worlds: a 3D navigation
+mapping), decals and 3D particles (stage 192b, done). **0.8** is big worlds: a 3D navigation
 mesh, LOD, occlusion culling and terrain.
 
 | Stage | Scope | State |
@@ -726,6 +726,7 @@ mesh, LOD, occlusion culling and terrain.
 | 188 | Mipmaps and anisotropic filtering for 3D surfaces: a surface asks for a picture's levels by what it reads — colour averaged in linear light, a normal map made unit again, data as it is, a cut-out's coverage kept — made on the worker that decodes it, one picture a frame in the browser; `RenderSettings::anisotropy`, 4 by default; a far floor no longer shimmers and no 2D picture changes ([decision 188](docs/decisions/188-a-surface-asks-for-a-pictures-levels-by-what-it-reads.md)) | done |
 | 189 | A surface material's own textures go from eight back to four, each of which may hold up to 256 pictures in layers, read by number: one of the sixteen a browser's shader has whatever it holds; the layers resized to one size, a missing one the checker alone, one reloaded alone, made off the frame as a scene loads; a material of five to eight refused with what to write; a ground shader of eight layers by painted weights shipped with a new 3D game; layer counts of 1, 2, 5, 6, 7, 8 and 12 read back natively and in Chromium on WebGL2 and WebGPU ([decision 189](docs/decisions/189-a-materials-texture-may-hold-layers.md)) | done |
 | 192a | What particles of both dimensions share — births, bursts, sizes and colours over a life, an emitter's seed, and the inspector's curve, gradient and flipbook editors — free of 2D's emitter, which is `ParticleEmitter2D` now that a 3D one comes (192b); scene format version 4, a version 3 scene with an emitter loading and saving as its twin; 18 emitters stepped 400 times, the same to the bit | done |
+| 192b | `ParticleEmitter3D`: fire, smoke, dust and sparks between the meshes — born at a point or through a sphere, a box, a cone or a ring, pulled, dragged and turned by 2D's curves, gradients and flipbooks, facing the camera, upright, flat on the ground or drawn out along the motion, by alpha or added, lit by the sun and the ambient or in their own colours; simulated on the CPU and drawn in one instanced draw an emitter of 64 bytes a particle, sorted among the blended by its middle; a wall hides the one behind it and a pane behind one shows round it, added light the same in any order within 1/255, on WebGL2 too; ten emitters of 1 000 advanced and written in 0.42 ms on one core; Create ▸ 3D ▸ Particles, the live preview, the shape drawn in the view | done |
 
 ## Contributing
 

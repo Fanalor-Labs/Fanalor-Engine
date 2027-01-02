@@ -8,7 +8,7 @@ use fanalor_render::glam::Affine3A;
 use fanalor_render::render3d::{Aabb3, View3D};
 
 use super::per_world::PerWorld;
-use super::{cull, group, panels, sprites, DrawList3D, Stores3D};
+use super::{cull, emitters, group, panels, sprites, DrawList3D, Stores3D};
 use crate::hierarchy::WorldTransforms3D;
 use crate::mesh_instance3d::MeshInstance3D;
 
@@ -107,8 +107,8 @@ impl DrawList3D {
     }
 
     /// Rebuilds the list in place for `world` through `view`, against
-    /// `stores`, with `merged`'s meshes and sprites among its own — each
-    /// tinted, and marked in [`merged`](Self::merged) beside it.
+    /// `stores`, with `merged`'s meshes, sprites and particles among its own
+    /// — each tinted, and marked in [`merged`](Self::merged) beside it.
     pub fn rebuild_merged(
         &mut self,
         world: &World,
@@ -122,12 +122,16 @@ impl DrawList3D {
         self.merged.clear();
         self.reach.clear();
         self.draws.clear();
+        self.particles.clear();
+        self.particle_draws.clear();
+        self.emitters.clear();
         self.cast_shadows(None);
         self.culled = 0;
         self.candidates.clear();
         let drawn = |world: &World| {
             world.components::<MeshInstance3D>().is_some()
                 || world.components::<crate::Sprite3D>().is_some()
+                || world.components::<crate::ParticleEmitter3D>().is_some()
         };
         if !drawn(world)
             && !crate::ui::root::has_panels(world)
@@ -159,6 +163,11 @@ impl DrawList3D {
         // sprite surfaces' slots, shared by every world gathered.
         self.spare_skins.append(&mut self.skins);
         self.sprite_slots.clear();
+        let frustum = view.frustum();
+        let through = emitters::Through {
+            view,
+            frustum: &frustum,
+        };
         // What is kept about each world, by its place among them: the
         // list's own, then each merged world's, found by its key.
         let mut kept = std::mem::take(&mut self.worlds);
@@ -198,6 +207,14 @@ impl DrawList3D {
                 meshes,
                 &inputs,
                 (&mut self.candidates, &mut self.sprite_slots),
+                &mut warned.sprites,
+            );
+            emitters::gather(
+                (world, &transforms, merging),
+                &through,
+                &inputs,
+                (&mut self.particles, &mut self.emitters),
+                &mut self.particle_keys,
                 &mut warned.sprites,
             );
             let Some(merging) = merging else {
@@ -241,12 +258,12 @@ impl DrawList3D {
             .count();
         group::group(
             &self.candidates,
-            &mut self.keys,
-            &mut self.runs,
+            (&mut self.keys, &mut self.runs),
             &mut self.instances,
             (&mut self.entities, &mut self.merged),
             &mut self.reach,
             &mut self.draws,
+            (&mut self.emitters, &mut self.particle_draws),
         );
     }
 

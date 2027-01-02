@@ -7,10 +7,11 @@ use super::{Layer, Renderer};
 use crate::lights::Lighting2D;
 use crate::post::{Grade, PictureAlpha};
 use crate::render3d::{
-    CustomShading, Hdr3D, Look3D, Pass3D, Scene3D, StandardSurface, SurfaceLayouts,
-    SurfaceMaterial3D, SurfaceTextures, MAX_ANISOTROPY,
+    CustomShading, Hdr3D, Look3D, ParticlePicture3D, Pass3D, Scene3D, StandardSurface,
+    SurfaceLayouts, SurfaceMaterial3D, SurfaceTextures, MAX_ANISOTROPY,
 };
 use crate::target::RenderTarget;
+use crate::texture::Texture;
 
 impl Renderer {
     /// Marks the start of a frame. What it keeps between frames for shots
@@ -119,6 +120,23 @@ impl Renderer {
         let queue = self.ctx.queue().clone();
         let layouts = self.clamped_surface_layouts();
         SurfaceMaterial3D::new(&device, &queue, layouts, surface, textures, None)
+    }
+
+    /// `texture` as an emitter's particles show it — `whole`, or a frame of
+    /// it — made for this renderer's 3D pass: what a
+    /// [`ParticleDraw3D`](crate::render3d::ParticleDraw3D) names. Keep it
+    /// while it is drawn; [`ParticlePicture3D::is_current`] says when to
+    /// make it again.
+    pub fn particle_picture(&mut self, texture: &Texture, whole: bool) -> ParticlePicture3D {
+        let device = self.ctx.device().clone();
+        let layout = self.texture_layout.clone();
+        ParticlePicture3D::new(
+            &device,
+            &layout,
+            self.clamped_surface_layouts(),
+            texture,
+            whole,
+        )
     }
 
     /// `surface` with `textures`, made for this renderer's 3D pass: what a

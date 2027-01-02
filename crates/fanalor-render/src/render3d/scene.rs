@@ -7,6 +7,7 @@ use super::grid::Grid3D;
 use super::instance::Instance3D;
 use super::lighting::Lighting3D;
 use super::mesh::Mesh3D;
+use super::particles::ParticleDraws3D;
 use super::shadow::ShadowCasters3D;
 use super::skin::JointPalette3D;
 use super::sky_light::EnvironmentMap3D;
@@ -46,6 +47,9 @@ pub struct Scene3D<'a> {
     pub instances: &'a [Instance3D],
     /// The draws, in order; each names a range of `instances`.
     pub draws: &'a [MeshDraw3D<'a>],
+    /// The emitters' particles, each emitter's drawn among the blended of
+    /// `draws`: [`ParticleDraws3D::NONE`] with none.
+    pub particles: ParticleDraws3D<'a>,
     /// The skins' joint palettes this frame, what a skinned draw — in
     /// `draws` or among the shadow's casters — names by index.
     pub skins: &'a [JointPalette3D],

@@ -11,7 +11,8 @@
 //! casting cascaded shadows ([`ShadowCascades3D`]), the point and spot
 //! lights of each instance's list and an ambient, fogged, a sky drawn
 //! behind ([`Lighting3D`]). A skinned mesh is posed by its skin's joints on
-//! the GPU first ([`JointPalette3D`]).
+//! the GPU first ([`JointPalette3D`]). An emitter's particles are one
+//! instanced draw of their own, among the blended ([`ParticleDraws3D`]).
 
 mod bounds;
 mod depth;
@@ -25,6 +26,7 @@ mod instance_buffer;
 mod lighting;
 mod mesh;
 mod mesh_data;
+mod particles;
 mod pass;
 pub mod pick;
 mod scene;
@@ -56,6 +58,9 @@ pub use lighting::{
 };
 pub use mesh::Mesh3D;
 pub use mesh_data::{MeshData3D, MeshDataError};
+pub use particles::{
+    ParticleBlend3D, ParticleDraw3D, ParticleDraws3D, ParticleInstance3D, ParticlePicture3D,
+};
 pub use pass::Pass3D;
 pub use pick::{
     unproject, IdScene3D, Outline3D, OutlinePass3D, PickLost, PickPass3D, PickPixels, PickTexel,

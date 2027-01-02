@@ -28,15 +28,58 @@ impl Births {
     /// while `emitting`, the whole particles of `rate` a second. A rate that
     /// is negative or not finite is none.
     pub(crate) fn take(&mut self, emitting: bool, rate: f32, dt: f32) -> u32 {
+        self.owe(emitting, rate, dt).all()
+    }
+
+    /// [`take`](Self::take), told apart: the bursts, and what the rate owes
+    /// with the moment each comes due.
+    pub(crate) fn owe(&mut self, emitting: bool, rate: f32, dt: f32) -> Owed {
         let rate = if rate.is_finite() { rate.max(0.0) } else { 0.0 };
-        let mut births = std::mem::take(&mut self.burst);
+        let mut owed = Owed {
+            burst: std::mem::take(&mut self.burst),
+            steady: 0,
+            before: self.owed,
+            rate,
+        };
         if emitting {
             self.owed += rate * dt;
             let whole = self.owed.floor();
             self.owed -= whole;
-            births = births.saturating_add(whole as u32);
+            owed.steady = whole as u32;
         }
-        births
+        owed
+    }
+}
+
+/// What a step owes, taken.
+#[derive(Debug, Clone, Copy)]
+pub(crate) struct Owed {
+    /// Asked for at once.
+    pub(crate) burst: u32,
+    /// Come due at the rate through the step.
+    pub(crate) steady: u32,
+    /// The share of a particle owed as the step began.
+    before: f32,
+    rate: f32,
+}
+
+impl Owed {
+    /// How many in all.
+    pub(crate) fn all(&self) -> u32 {
+        self.burst.saturating_add(self.steady)
+    }
+
+    /// How many seconds into the step of `dt` the one at `at` comes due, of
+    /// the `of` of its [`steady`](Self::steady) there is room for: those
+    /// left out are spread among them.
+    pub(crate) fn moment(&self, at: u32, of: u32, dt: f32) -> f32 {
+        let nth = (at + 1) as f32 * (self.steady as f32 / of as f32);
+        let moment = (nth - self.before) / self.rate;
+        if moment.is_finite() {
+            moment.clamp(0.0, dt)
+        } else {
+            dt
+        }
     }
 }
 
@@ -57,6 +100,23 @@ mod tests {
         let mut births = Births::default();
         let born: Vec<u32> = (0..4).map(|_| births.take(true, 6.0, 0.25)).collect();
         assert_eq!(born, [1, 2, 1, 2]);
+    }
+
+    #[test]
+    fn each_of_the_rate_s_has_its_moment_however_the_time_is_cut() {
+        let (mut births, mut start, mut due) = (Births::default(), 0.0, Vec::new());
+        for dt in [0.25, 0.1, 0.4, 0.25] {
+            let owed = births.owe(true, 10.0, dt);
+            due.extend((0..owed.steady).map(|at| start + owed.moment(at, owed.steady, dt)));
+            start += dt;
+        }
+        assert_eq!(due.len(), 10);
+        for (at, due) in (1..).zip(due) {
+            assert!((due - at as f32 * 0.1).abs() < 1e-6, "{at}: {due}");
+        }
+        // With room for two of ten, they are a half apart.
+        let owed = Births::default().owe(true, 10.0, 1.0);
+        assert_eq!([0, 1].map(|at| owed.moment(at, 2, 1.0)), [0.5, 1.0]);
     }
 
     #[test]

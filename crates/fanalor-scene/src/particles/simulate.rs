@@ -156,9 +156,7 @@ fn step(
     let state = &mut emitter.state;
     let births = births::that_fit(births, state.particles.len(), emitter.max_particles);
 
-    let rng = state
-        .rng
-        .get_or_insert_with(|| Rng::for_emitter(entity.index()));
+    let rng = state.rng.get_or_insert_with(|| Rng::for_emitter(entity));
     for _ in 0..births {
         let lifetime = rng.between(emitter.lifetime.0, emitter.lifetime.1).max(0.0);
         let speed = rng.between(emitter.speed.0, emitter.speed.1);

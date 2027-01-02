@@ -206,8 +206,12 @@ mod tests {
         let open = frame(&ctx, Vec::new());
 
         let drawn: Vec<&str> = open.iter().map(|(text, _)| text.as_str()).collect();
-        let table: Vec<&str> = Item3D::all().map(Item3D::label).collect();
-        assert_eq!(table.len(), 13);
+        let table: Vec<&str> = Item3D::all()
+            .filter(|item| !item.is_particles())
+            .map(Item3D::label)
+            .chain([create3d::PARTICLES])
+            .collect();
+        assert_eq!(table.len(), 14);
         for label in &table {
             assert!(drawn.contains(label), "{label} in {drawn:?}");
         }

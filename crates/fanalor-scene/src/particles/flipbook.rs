@@ -104,12 +104,21 @@ impl Flipbook {
     /// empty before the atlas is resolved or when none of its frames can be
     /// drawn — the whole texture, then.
     pub fn uvs(&self, atlases: Option<&Atlases>) -> Vec<[f32; 4]> {
-        let Some(atlas) = self
-            .atlas_handle
-            .and_then(|handle| atlases.and_then(|atlases| atlases.try_get(handle)))
-        else {
-            return Vec::new();
-        };
+        self.atlas_handle
+            .and_then(|handle| atlases?.try_get(handle))
+            .map_or_else(Vec::new, |atlas| self.uvs_of(atlas))
+    }
+
+    /// [`uvs`](Self::uvs), the atlas found by its path rather than a handle
+    /// resolved before: for an emitter that keeps none.
+    pub(crate) fn uvs_by_path(&self, atlases: Option<&Atlases>) -> Vec<[f32; 4]> {
+        atlases
+            .and_then(|atlases| atlases.try_get(atlases.by_path_handle(&self.atlas)?))
+            .map_or_else(Vec::new, |atlas| self.uvs_of(atlas))
+    }
+
+    /// The frames played, cut from `atlas`.
+    fn uvs_of(&self, atlas: &Atlas) -> Vec<[f32; 4]> {
         let all: Vec<u32>;
         let indices = if self.frames.is_empty() {
             all = (0..atlas.len() as u32).collect();
