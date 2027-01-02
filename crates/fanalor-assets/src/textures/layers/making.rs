@@ -10,7 +10,7 @@ use fanalor_render::wgpu::{Device, Queue};
 use super::super::levels::{AT_ONCE, STILL_FOR};
 use super::super::Textures;
 use super::make::{Building, Files, Layer, Plan};
-use super::TextureLayers;
+use super::{TextureLayers, KEPT_FOR};
 
 /// One asked for.
 #[derive(Debug)]
@@ -21,6 +21,9 @@ pub(super) struct Making {
     still: Option<u32>,
     /// Whether it was asked for since the last update.
     asked: bool,
+    /// The frame a scene that loads last went on with it, within what it may
+    /// spend of a frame: an update leaves it alone.
+    ahead: Option<u64>,
     under_way: Option<UnderWay>,
 }
 
@@ -51,6 +54,13 @@ impl Making {
     /// What was read of its files is of what they were.
     pub(super) fn restart(&mut self) {
         self.under_way = None;
+    }
+
+    /// Gives one a load left behind, some seconds ago, to the updates.
+    pub(super) fn take_over(&mut self, frame: u64) {
+        if self.ahead.is_some_and(|last| last + KEPT_FOR < frame) {
+            self.ahead = None;
+        }
     }
 
     /// Whether it waits for its cutoff to stop.
@@ -124,19 +134,25 @@ enum Progress {
 impl Textures {
     /// Starts making `of` off the frame where there is nothing for it, for
     /// something about to be drawn: [`continue_ahead`](Self::continue_ahead)
-    /// says when it is there. Nothing for one there is a texture for.
+    /// makes it, a layer a call, and says when it is there. Nothing for one
+    /// there is a texture for.
     pub fn load_ahead(&mut self, of: TextureLayers) {
         if self.layers.made_for(&of.images, of.read_as).is_some() {
             return;
         }
+        let now = Some(self.layers.frame);
         let waiting = self.layers.making.iter_mut().find(|m| m.of == of);
         match waiting {
             // A cutoff held back is wanted as it is.
-            Some(making) => making.still = None,
+            Some(making) => {
+                making.still = None;
+                making.ahead = now;
+            }
             None => self.layers.making.push(Making {
                 of,
                 still: None,
                 asked: true,
+                ahead: now,
                 under_way: None,
             }),
         }
@@ -153,6 +169,7 @@ impl Textures {
         jobs: &JobPool,
     ) -> Option<bool> {
         let at = self.layers.making.iter().position(|m| m.of == *of)?;
+        self.layers.making[at].ahead = Some(self.layers.frame);
         Some(self.advance_layers(device, queue, at, jobs) != Progress::Waiting)
     }
 
@@ -169,11 +186,13 @@ impl Textures {
             still: held.then_some(0),
             of,
             asked: true,
+            ahead: None,
             under_way: None,
         });
     }
 
-    /// Goes on with the first that may be made: once an update.
+    /// Goes on with the first that may be made: once an update. What a scene
+    /// that loads is making is its own to go on with.
     pub(in crate::textures) fn update_layers(
         &mut self,
         device: &Device,
@@ -192,18 +211,19 @@ impl Textures {
         });
         let layers = &self.layers;
         let ready = layers.making.iter().position(|making| {
-            making.under_way.is_some()
+            let may = making.under_way.is_some()
                 || !making.is_held()
-                    && (making.still.is_none() || layers.has_room(&making.of.images))
+                    && (making.still.is_none() || layers.has_room(&making.of.images));
+            may && making.ahead.is_none()
         });
         if let Some(at) = ready {
             self.advance_layers(device, queue, at, jobs);
         }
     }
 
-    /// Whether a texture with layers asked for is not there yet.
+    /// Whether an update has a texture with layers to go on with.
     pub(in crate::textures) fn awaits_layers(&self) -> bool {
-        !self.layers.making.is_empty()
+        self.layers.making.iter().any(|m| m.ahead.is_none())
     }
 
     fn advance_layers(

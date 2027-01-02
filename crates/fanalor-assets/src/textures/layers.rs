@@ -224,6 +224,7 @@ impl Textures {
         let layers = &mut self.layers;
         layers.frame += 1;
         let now = layers.frame;
+        layers.making.iter_mut().for_each(|m| m.take_over(now));
         if !now.is_multiple_of(SWEPT_EVERY) || layers.made.is_empty() {
             return;
         }

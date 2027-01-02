@@ -117,6 +117,43 @@ fn a_texture_made_ahead_comes_in_a_layer_at_a_time() {
     }
 }
 
+/// A frame of a scene that loads goes on with its texture by what the load may
+/// spend, and not once more by the update every frame ends with; one the load
+/// leaves behind is the updates' to finish.
+#[test]
+fn a_frame_of_a_load_makes_one_layer() {
+    let (device, queue) = device_or_skip!();
+    let root = scratch_root();
+    write(&root, "a.png", 8);
+    let ground = of(&["a.png"; 8], TextureUse::Color);
+    let pool = JobPool::new(0);
+    let mut textures = store(&device, &queue, &root);
+    let end_of_frame = |textures: &mut Textures| {
+        textures.sweep_layers(|_| true);
+        if textures.awaits_levels() {
+            textures.update_levels(&device, &queue, &pool);
+        }
+    };
+    textures.load_ahead(ground.clone());
+    let mut frames = 0;
+    while textures
+        .continue_ahead(&device, &queue, &ground, &pool)
+        .is_some()
+    {
+        end_of_frame(&mut textures);
+        frames += 1;
+    }
+    assert_eq!(frames, 8, "a layer a frame");
+    assert!(textures.has_layers(&ground.images, ground.read_as));
+
+    let left = of(&["a.png"; 3], TextureUse::Color);
+    textures.load_ahead(left.clone());
+    (0..600).for_each(|_| end_of_frame(&mut textures));
+    assert!(!textures.has_layers(&left.images, left.read_as), "its own");
+    (0..10).for_each(|_| end_of_frame(&mut textures));
+    assert!(textures.has_layers(&left.images, left.read_as), "finished");
+}
+
 #[test]
 fn a_cutoff_in_motion_draws_through_the_nearest_and_gets_its_own_when_it_stops() {
     let (device, queue) = device_or_skip!();
