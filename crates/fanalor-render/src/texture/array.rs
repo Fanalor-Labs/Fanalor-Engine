@@ -1,4 +1,4 @@
-//! Texture arrays, all made here, and how many layers one is asked for.
+//! A material's texture arrays, and how many layers one is asked for.
 
 /// The layers to ask for to hold `layers` of them and have an array on every
 /// backend.
@@ -20,7 +20,8 @@ pub(crate) fn array_layers(layers: u32) -> u32 {
 
 /// Makes the 2D array `texture` describes, with the layers it asks for and
 /// one more where GL would take it for something else ([`array_layers`]).
-/// The one place a texture with layers is made, but for the sky's cube.
+/// What a [`LayeredTexture`](super::LayeredTexture) is made by; the shadow
+/// map (`render3d/shadow/`) makes its own and sees to its own count.
 pub(crate) fn texture_array(
     device: &wgpu::Device,
     texture: &wgpu::TextureDescriptor<'_>,

@@ -15,7 +15,8 @@ through the engine.
 were: no migration and no format version. Five or more is the material's error,
 which names the file, the textures to put together and the guide's section; the
 standard block is drawn, as for any broken material. `xtask migrate` cannot do
-it: the shader reads them by name.
+it, as the shader reads them by name; it names each such material, with the same
+words, and `--check` fails on one.
 
 ## Which slots are arrays is the layout
 
@@ -34,8 +35,9 @@ shader in every game another signature.
 wgpu's GL backend chooses what a texture is from its layers: one is a plain
 `TEXTURE_2D`, and a square one of a multiple of six a cube or an array of cubes.
 Sampled as an array, both read black. Nothing says so. `texture::array`'s
-`texture_array` makes every array in the engine and pads those counts by a layer,
-on every backend, so a picture of one machine is another's. The layer more is a
+`texture_array` makes a material's arrays and pads those counts by a layer, on
+every backend, so a picture of one machine is another's (the shadow map makes its
+own and keeps its own guard). The layer more is a
 copy of the last, which is what WGSL gives for a number past the last, so a shader
 cannot tell. The true count is a constant the composed module declares,
 `<name>_layers`, 0 for an empty list; `textureNumLayers` would tell the padded one
@@ -60,7 +62,8 @@ and is refused with that name to use.
 The store keeps them by their files and use, shared between materials
 (`Textures::layers`). The first frame to draw one makes it there, across the
 pool, as it does a picture; a scene loaded over frames makes it ahead, a layer a
-unit, so a ground of eight is eight units and not one long one. Another use of
+unit, so a ground of eight is eight units and not one long one, and no one else
+goes on with it in the same frame. Another use of
 files there is already one of is made a layer a frame off it, and a mask's cutoff
 being dragged waits until it stops, drawn through the nearest meanwhile, as 188
 does. Four uses a list at most. A list no loaded material names and nothing drew

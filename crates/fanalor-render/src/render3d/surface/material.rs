@@ -28,7 +28,7 @@ pub const SURFACE_VIEWS: usize = 5 + CUSTOM_TEXTURES;
 /// through the raw view so their bytes arrive as written ("Data textures"
 /// in docs/api-notes/wgpu.md). Decoding a normal map from sRGB bends
 /// every normal; nothing reports it. A custom surface's own textures say
-/// which they are ([`CustomImage::space`]).
+/// which they are ([`CustomImage`]).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct SurfaceTextures<'a> {
     /// RGBA colour, multiplying `base_color`.

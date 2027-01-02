@@ -13,9 +13,10 @@
 //                                    what `weights` is drawn once over
 //   normal_scale                     how deep the normal maps are
 //
-// The rest — the roughness, a tint — is the standard block's. An alpha is
-// wanted in a weights picture only for a fourth layer: one with no alpha is
-// wholly there everywhere, so leave alpha at 0 in a picture of three.
+// The rest — the roughness, a tint — is the standard block's. A weights
+// picture's alpha counts only where there is a layer for it, the fourth or the
+// eighth: leave a picture of three opaque, as many a paint program drops the
+// colours of a pixel that is wholly transparent.
 
 // Where to read `weights`: kept off the picture's edge by as far as the texels
 // read there reach, since the sampler repeats and the far side is not near.
