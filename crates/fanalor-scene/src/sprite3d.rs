@@ -7,6 +7,10 @@ pub mod quad;
 mod tests;
 
 use fanalor_assets::AssetPath;
+use fanalor_render::glam::Vec2;
+use fanalor_render::texture::TextureUse;
+
+use crate::draw3d::SpriteSurface3D;
 
 /// How a [`Sprite3D`] turns toward the camera drawing it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -209,6 +213,17 @@ impl Sprite3D {
         self.cast_shadows && matches!(self.alpha, SpriteAlpha3D::Mask(_))
     }
 
+    /// The image it shows whole and what its surface reads it as, for its
+    /// smaller levels; `None` for one with an atlas, which shows a frame: a
+    /// level of the sheet would mix in the frames beside it, so it is drawn
+    /// from the sheet itself.
+    pub fn whole_image(&self) -> Option<(&AssetPath, TextureUse)> {
+        let path = self.texture.as_ref().filter(|_| self.atlas.is_none())?;
+        let whole = (Vec2::ZERO, Vec2::ONE);
+        let surface = SpriteSurface3D::new(None, whole, self.alpha, self.shaded, self.double_sided);
+        Some((path, surface.standard().base_color_use()))
+    }
+
     /// What can be drawn of `pixel_size`: a positive, finite size, or
     /// `None` — said by the caller once — for one that draws nothing.
     pub fn usable_pixel_size(&self) -> Option<f32> {
@@ -218,7 +233,7 @@ impl Sprite3D {
 
 /// Loads every sprite's texture and atlas into the stores, so the frame's
 /// draw list finds them by path — a spawned sprite, a path edited, a frame
-/// changed. A render texture is made as any texture is (stage 84); a
+/// changed — a whole image with the smaller levels its surface reads. A render texture is made as any texture is (stage 84); a
 /// camera drawing into it leaves the sprite out.
 pub fn resolve_world(
     world: &fanalor_ecs::World,
@@ -229,7 +244,11 @@ pub fn resolve_world(
 ) {
     let mut atlases = atlases;
     for (_, sprite) in world.query::<Sprite3D>() {
-        if let Some(path) = &sprite.texture {
+        if let Some((path, read_as)) = sprite.whole_image() {
+            if !textures.is_ready_for(path, read_as) {
+                textures.load_for(device, queue, path, &[read_as]);
+            }
+        } else if let Some(path) = &sprite.texture {
             if textures.by_path_handle(path).is_none() {
                 textures.load(device, queue, path);
             }
