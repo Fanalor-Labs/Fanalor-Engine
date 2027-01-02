@@ -415,8 +415,10 @@ which builds again. The Hub says so, and how to go back instead.
 **2. `cargo xtask migrate`**, which the Hub has run for you. Scenes and prefabs
 become version 4, `"ParticleEmitter"` in them `"ParticleEmitter2D"`. 0.6 refuses a
 version 4 file, so move everyone who works on the game at once. It also prints a
-`by hand:` line, which the Hub repeats under its build, for each material that
-step 3 is about; `cargo xtask migrate --check` fails until there is none.
+`by hand:` line for each material that 0.7 refuses, which step 3 is about, with the
+**first** thing wrong in it: mend that and run `cargo xtask migrate --check`, again
+until it names none. The Hub lists those lines under the project's build, and looks
+again at each **Open**, until there are none or the Hub is closed.
 
 **3. What no longer compiles**, or is drawn plainly with an error in the console:
 
@@ -433,13 +435,14 @@ step 3 is about; `cargo xtask migrate --check` fails until there is none.
 
 - **A light written out in code, every field named** (`missing field
   `shadows``), gains one, as does a `StandardSurface` (`missing field
-  `ambient_occlusion``). End it with the defaults and the next release's field is
-  no error:
+  `ambient_occlusion``). Keep the fields it lists — a light's default `layers` is
+  all of them — and end it with the defaults, and the next release's field is no
+  error:
 
   ```rust
-  PointLight3D { color, energy, range, layers: 1 }                     // 0.6
-  PointLight3D { color, energy, range, ..Default::default() }          // 0.7; SpotLight3D too
-  StandardSurface { metallic: 1.0, ..StandardSurface::DEFAULT }        // 0.7; in a const too
+  PointLight3D { color, energy, range, layers: 1 }                         // 0.6
+  PointLight3D { color, energy, range, layers: 1, ..Default::default() }   // 0.7; SpotLight3D too
+  StandardSurface { metallic: 1.0, ..StandardSurface::DEFAULT }            // 0.7; in a const too
   ```
 
 - **A surface material with five to eight textures of its own** has four now, each
@@ -476,7 +479,7 @@ but the last two are of 3D, in `default.render.ron`:
 | A computer's browser starts at medium: a shadow map over 2048 is drawn at 2048 | `quality: (medium: (shadow_resolution: 4096))`, or what yours is |
 | A texture far away is smooth, not shimmering. A shader that jumps in its coordinates, as `fract(uv)` does, may show a line at the jump | `textureSampleGrad` there ([chapter 13](13-3d.md#one-frame-both-worlds)) |
 | The options screen has a **Graphics** row, and is shorter | nothing: a game's own copy of `options.prefab.ron` stays as it is. For the row, copy the `Graphics quality` entity from the engine's |
-| A dropdown's label is in the middle of its button's height, not at the top | a `UiRect` as tall as its text |
+| A dropdown's label is in the middle of its button's height, not at the top | nothing does |
 
 Then `cargo test`, and play it in the editor.
 
