@@ -117,7 +117,7 @@ Godot: below.
   file needs a new kind of texture (`CustomTextureFile` is an exhaustive
   enum: a break), the layers one size, the inspector a list. A minor's
   work.
-- **Mips for surface textures**: no texture has a chain (`Texture`,
+- ~~**Mips for surface textures**~~ (built in 188): no texture has a chain (`Texture`,
   `mip_level_count: 1`), so a fine ground shimmers far away whatever the
   number of its textures. It changes every 3D picture there is, so it is a
   minor's too, or a project's setting off by default. What it takes: chains

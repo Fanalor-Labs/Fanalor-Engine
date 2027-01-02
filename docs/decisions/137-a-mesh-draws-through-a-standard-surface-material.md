@@ -269,8 +269,8 @@ loads, a handle that never fails, a bank of pipelines by what varies.
 - **Not yet**: ~~point and spot lights,
   several directional lights, light layers~~ (built in 139); ~~shadows~~ (built in 140); ~~an HDR
   sky that lights — metals reflect only the ambient's constant sky, so they
-  are dark~~ (built in 141); ~~physical units and exposure~~ (built in 142); mipmaps, anisotropic
-  filtering and a per-material sampler — surfaces always sample linearly
+  are dark~~ (built in 141); ~~physical units and exposure~~ (built in 142); ~~mipmaps, anisotropic
+  filtering~~ (built in 188); a per-material sampler — surfaces always sample linearly
   and repeat, whatever the project's texture filter; a second texture
   coordinate set per slot (glTF's `texCoord`); a 3D surface showing a
   render texture; vertex colours; per-instance overrides of a material's
