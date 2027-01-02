@@ -37,6 +37,7 @@ mod pending_physics;
 pub(crate) mod pointer3d;
 mod pose_interpolation;
 mod prefab_sync;
+mod quality;
 mod quit;
 mod ragdolls;
 mod recovery;
@@ -280,6 +281,8 @@ pub struct App {
     /// What `set_physics_interpolation` chose, if it was called: what
     /// stands while the file does not name the field.
     physics_interpolation_from_code: Option<bool>,
+    /// The quality 3D is drawn at, as the game's ticks set it.
+    graphics: crate::graphics::Graphics,
     /// How many decals the game's ticks have stand at once:
     /// `default.render.ron`'s `decal_limit`.
     decal_limit: tick_decals::DecalLimit,

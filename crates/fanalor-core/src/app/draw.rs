@@ -277,6 +277,7 @@ impl App {
             registry: &mut self.registry,
             game: &mut self.game,
             ui_controls: &mut self.ui_controls,
+            graphics: &mut self.graphics,
             net: &mut self.net,
             gpu_particles,
             game_frame: &mut self.world3d.game_view,

@@ -149,6 +149,9 @@ impl App {
             let _late = fanalor_profile::scope("late tick");
             self.run_late_update(delta);
         }
+        // After the frame's last tick, and before anything is drawn: the
+        // level one of them may have set.
+        self.take_quality();
         // What the late turn spawned, drawn this frame as the tick's is.
         self.resolve_spawned();
         // A language the fixed or the late turn switched to, drawn whole

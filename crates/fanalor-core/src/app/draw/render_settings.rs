@@ -3,11 +3,14 @@
 
 use std::path::Path;
 
-use fanalor_render::render3d::{DEFAULT_ANISOTROPY, LAMP_TILES, MAX_ANISOTROPY};
+use fanalor_render::render3d::{DEFAULT_ANISOTROPY, LAMP_TILES};
 
 mod ambient_occlusion;
+mod check;
+mod quality;
 
 pub use ambient_occlusion::AmbientOcclusionSettings;
+pub use quality::{QualityLevel, QualityLevels};
 
 /// The file a project's render settings come from, relative to the asset
 /// root:
@@ -16,6 +19,7 @@ pub use ambient_occlusion::AmbientOcclusionSettings;
 /// (version: 1, msaa: 4, anisotropy: 4, shadow_resolution: 2048,
 ///  lamp_shadow_tiles: 16, decal_limit: 256, radiance_size: Some(256),
 ///  ambient_occlusion: (enabled: true, radius: 0.5, intensity: 1.0),
+///  quality: (medium: (lamp_shadow_tiles: 8), low: (msaa: 1)),
 ///  light_units: Physical, physics_interpolation: true,
 ///  ui_scaling: (shorter_side: 540, grow: false))
 /// ```
@@ -29,20 +33,10 @@ pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 /// The format version this build reads. `shadow_resolution` (stage 140),
 /// `radiance_size` (stage 141), `light_units` (stage 142),
 /// `physics_interpolation` (stage 150), `ui_scaling` (d155), `anisotropy`
-/// (stage 188), `lamp_shadow_tiles` (stage 190), `decal_limit` (stage 191) and
-/// `ambient_occlusion` (stage 193) came with defaults, so a file written
-/// before them reads: no new version.
+/// (stage 188), `lamp_shadow_tiles` (stage 190), `decal_limit` (stage 191),
+/// `ambient_occlusion` (stage 193) and `quality` (stage 194) came with
+/// defaults, so a file written before them reads: no new version.
 const VERSION: u32 = 1;
-
-/// The shadow map sides a project may ask for: powers of two from 256 to
-/// 8192. The device may still cut it to its own limit (2048 is all WebGL2
-/// guarantees), said once (`Renderer::shadow_resolution`).
-const SHADOW_RESOLUTIONS: std::ops::RangeInclusive<u32> = 256..=8192;
-
-/// The sky cube sides a project may ask for: powers of two from 32 to 2048
-/// (Godot's `radiance_size` choices). The device may still cut it to its
-/// own limit, said once (`Renderer::radiance_size`).
-const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 
 /// What `default.render.ron` sets.
 ///
@@ -63,6 +57,7 @@ const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 ///         decal_limit: s.decal_limit,
 ///         radiance_size: s.radiance_size,
 ///         ambient_occlusion: s.ambient_occlusion,
+///         quality: s.quality,
 ///         light_units: s.light_units,
 ///         physics_interpolation: s.physics_interpolation,
 ///         ui_scaling: s.ui_scaling,
@@ -96,8 +91,11 @@ pub struct RenderSettings {
     /// natively, 128 on WebGL2.
     pub radiance_size: Option<u32>,
     /// Corners and contacts darker where the sky's and the ambient's light
-    /// does not reach: on by default, but on phones and the web.
+    /// does not reach: on by default.
     pub ambient_occlusion: AmbientOcclusionSettings,
+    /// How much of the settings above the lower levels of the player's
+    /// graphics quality draw ([`at`](Self::at)); the highest draws them all.
+    pub quality: QualityLevels,
     /// How 3D lights are shown and typed, and whether a camera's exposure
     /// is read: `Simple`, the default, or `Physical`. Never what a light
     /// stores.
@@ -124,6 +122,7 @@ impl Default for RenderSettings {
             decal_limit: 256,
             radiance_size: None,
             ambient_occlusion: AmbientOcclusionSettings::default(),
+            quality: QualityLevels::default(),
             light_units: fanalor_scene::LightUnits::Simple,
             physics_interpolation: false,
             ui_scaling: fanalor_scene::UiScaling::default(),
@@ -149,6 +148,8 @@ struct RenderFile {
     radiance_size: Option<u32>,
     #[serde(default)]
     ambient_occlusion: AmbientOcclusionSettings,
+    #[serde(default)]
+    quality: QualityLevels,
     #[serde(default)]
     light_units: fanalor_scene::LightUnits,
     /// `None` when the file does not name it: a choice made in code then
@@ -206,7 +207,8 @@ fn default_decal_limit() -> u32 {
 /// or 4, a shadow resolution that is no power of two from 256 to 8192,
 /// more lamp shadow tiles than the 16 there are, a radiance size that is no
 /// power of two from 32 to 2048, an ambient occlusion whose radius or
-/// intensity is past what is drawn, or a UI scaling
+/// intensity is past what is drawn, a level of `quality` asking for one of
+/// those, or a UI scaling
 /// [`UiScaling::check`](fanalor_scene::UiScaling::check) refuses.
 /// An `anisotropy` past 1 or 16 is taken as that end and said, not refused:
 /// it names how much of a quality is wanted, and there is no more.
@@ -218,7 +220,7 @@ pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
 /// [`parse_render_settings`], and which of the settings code may also
 /// choose the file names.
 fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
-    let file: RenderFile =
+    let mut file: RenderFile =
         ron::from_str(text).map_err(|e| format!("not a render settings file: {e}"))?;
     if file.version != VERSION {
         return Err(format!(
@@ -226,47 +228,26 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
             file.version
         ));
     }
-    if !matches!(file.msaa, 1 | 4) {
-        return Err(format!(
-            "msaa {}: 1 (off) or 4 — what every device draws",
-            file.msaa
-        ));
-    }
-    let shadows = file.shadow_resolution;
-    if !(shadows.is_power_of_two() && SHADOW_RESOLUTIONS.contains(&shadows)) {
-        return Err(format!(
-            "shadow_resolution {shadows}: a power of two from {} to {}",
-            SHADOW_RESOLUTIONS.start(),
-            SHADOW_RESOLUTIONS.end()
-        ));
-    }
-    if file.lamp_shadow_tiles as usize > LAMP_TILES {
-        return Err(format!(
-            "lamp_shadow_tiles {}: 0 (off) to {LAMP_TILES}, all there are",
-            file.lamp_shadow_tiles
-        ));
-    }
+    check::msaa(file.msaa)?;
+    check::shadow_resolution(file.shadow_resolution)?;
+    check::lamp_shadow_tiles(file.lamp_shadow_tiles)?;
     if let Some(size) = file.radiance_size {
-        if !(size.is_power_of_two() && RADIANCE_SIZES.contains(&size)) {
-            return Err(format!(
-                "radiance_size {size}: a power of two from {} to {}",
-                RADIANCE_SIZES.start(),
-                RADIANCE_SIZES.end()
-            ));
-        }
+        check::radiance_size(size)?;
     }
     file.ambient_occlusion.check()?;
+    file.quality.check()?;
     if let Some(scaling) = file.ui_scaling {
         scaling.check()?;
     }
     let settings = RenderSettings {
         msaa: file.msaa,
-        anisotropy: usable_anisotropy(file.anisotropy),
-        shadow_resolution: shadows,
+        anisotropy: check::usable_anisotropy(file.anisotropy),
+        shadow_resolution: file.shadow_resolution,
         lamp_shadow_tiles: file.lamp_shadow_tiles,
         decal_limit: file.decal_limit,
         radiance_size: file.radiance_size,
         ambient_occlusion: file.ambient_occlusion,
+        quality: file.quality,
         light_units: file.light_units,
         physics_interpolation: file.physics_interpolation.unwrap_or_default(),
         ui_scaling: file.ui_scaling.unwrap_or_default(),
@@ -276,14 +257,6 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
         ui_scaling: file.ui_scaling,
     };
     Ok((settings, named))
-}
-
-fn usable_anisotropy(asked: u32) -> u32 {
-    let usable = asked.clamp(1, MAX_ANISOTROPY);
-    if usable != asked {
-        log::warn!("anisotropy {asked}: 1 (none) to {MAX_ANISOTROPY}; taken as {usable}");
-    }
-    usable
 }
 
 /// The settings under the asset root `root`: the defaults when there is no

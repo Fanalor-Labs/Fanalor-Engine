@@ -20,9 +20,11 @@ use fanalor_render::render3d::AmbientOcclusion3D;
 #[serde(default, deny_unknown_fields)]
 #[non_exhaustive]
 pub struct AmbientOcclusionSettings {
-    /// Whether there is any. On by default, but on phones and the web, where
-    /// drawing the scene's depth once more is dear: a file that says `true`
-    /// has it there too. Off, no particle is soft either
+    /// Whether there is any: on by default. Drawing the scene's depth once
+    /// more is dear, so the lower levels of the player's graphics quality,
+    /// which phones and browsers start at, have none unless the file says so
+    /// ([`QualityLevel::ambient_occlusion`](super::QualityLevel::ambient_occlusion)).
+    /// Off, no particle is soft either
     /// ([`ParticleEmitter3D::soft`](fanalor_scene::ParticleEmitter3D::soft)).
     pub enabled: bool,
     /// How far round a point what stands there shades it, in metres: 0.01 to
@@ -37,7 +39,7 @@ impl Default for AmbientOcclusionSettings {
     fn default() -> Self {
         let look = AmbientOcclusion3D::default();
         Self {
-            enabled: !cfg!(any(target_arch = "wasm32", target_os = "android")),
+            enabled: true,
             radius: look.radius,
             intensity: look.intensity,
         }

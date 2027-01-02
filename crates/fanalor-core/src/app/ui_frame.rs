@@ -163,6 +163,9 @@ pub struct UiFrame<'a> {
     /// The game's controls, whose UI scale goes with the game
     /// ([`UiFrame::set_game`]).
     pub(super) ui_controls: &'a mut fanalor_scene::UiControls,
+    /// The quality the game's 3D is drawn at, which goes with the game
+    /// ([`UiFrame::set_game`]).
+    pub(super) graphics: &'a mut crate::Graphics,
     /// The network session, which the editor hosts its in-process clients
     /// on when it plays with them.
     pub net: &'a mut crate::Net,

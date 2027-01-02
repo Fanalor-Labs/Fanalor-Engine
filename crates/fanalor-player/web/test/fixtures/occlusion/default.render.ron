@@ -1,6 +1,7 @@
-// Ambient occlusion in the browser too, where it is off unless asked for
-// (crates/fanalor-player/web/test/occlusion3d.mjs).
+// Ambient occlusion at the quality a browser starts at too, which has none
+// unless asked for (crates/fanalor-player/web/test/occlusion3d.mjs); a
+// phone's has the engine's (quality3d.mjs).
 (
     version: 1,
-    ambient_occlusion: (enabled: true),
+    quality: (medium: (ambient_occlusion: true)),
 )

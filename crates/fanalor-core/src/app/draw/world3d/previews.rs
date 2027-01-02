@@ -17,7 +17,7 @@ use fanalor_assets::{BuiltinMesh, Meshes, SurfaceSource, TextureLayers, Textures
 use fanalor_jobs::JobPool;
 use fanalor_render::glam::{Affine3A, Quat, Vec3};
 use fanalor_render::render3d::{
-    DirectionalLight, Instance3D, Lighting3D, Look3D, MeshDraw3D, Scene3D, View3D, Winding,
+    DirectionalLight, Hdr3D, Instance3D, Lighting3D, Look3D, MeshDraw3D, Scene3D, View3D, Winding,
 };
 use fanalor_render::{wgpu, Filter, Layer, RenderTarget, Renderer};
 
@@ -58,7 +58,8 @@ struct Drawn {
     /// A texture reloaded under its path, or given the levels the material
     /// reads, has new ones.
     views: Vec<wgpu::TextureView>,
-    format: wgpu::TextureFormat,
+    /// The format and the samples a pixel: a quality may have changed them.
+    hdr: Hdr3D,
     anisotropy: u32,
 }
 
@@ -163,7 +164,7 @@ impl SurfacePreviews {
             let wanted = Drawn {
                 source: request.source.clone(),
                 views,
-                format: renderer.hdr_3d().format,
+                hdr: renderer.hdr_3d(),
                 anisotropy: renderer.anisotropy(),
             };
             if shown.drawn.as_ref() == Some(&wanted) {

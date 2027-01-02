@@ -333,6 +333,7 @@ mod lamp_tiles;
 mod loaded;
 mod occlusion;
 mod pointer3d;
+mod quality;
 mod records;
 mod reload;
 mod screenshot;

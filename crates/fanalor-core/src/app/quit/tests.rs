@@ -157,7 +157,7 @@ fn with_a_ui_the_ui_answers_and_stop_forgets_an_unanswered_one() {
             &mut app.game,
             &mut app.game_window,
             &mut app.ui_controls,
-            &mut app.quit,
+            (&mut app.quit, &mut app.graphics),
             None,
             session,
         );
