@@ -93,6 +93,10 @@ pub fn batch(
             }
             Element::Text(text) => match world.get::<super::UiTextField>(entity) {
                 Some(field) => field::push(target, rect, text, field, sheets, scale),
+                None if world.get::<super::UiDropdown>(entity).is_some() => {
+                    let rect = middle(rect, text, sheets, scale);
+                    push_text(target, rect, text, sheets, scale);
+                }
                 None => push_text(target, rect, text, sheets, scale),
             },
         }
@@ -178,6 +182,23 @@ fn push_sprite(
         Vec2::new(max.x, min.y),
     ];
     target.push(corners, quad.uvs, sprite.color, quad.texture);
+}
+
+/// `rect` with its top lowered so that `text`, all its lines, stands in the
+/// middle of its height: a dropdown's label, which has one entity with its
+/// button and so no margins of its own, as its list's items stand in their
+/// rows. Lines taller than the rect start at its top still.
+fn middle(rect: Rect, text: &Text, sheets: Sheets<'_>, scale: f32) -> Rect {
+    let width = text.wrap_in(rect.size().x);
+    let Some(bounds) = sheets
+        .fonts
+        .and_then(|fonts| shape::bounds_at(text, fonts, ui_px(text, scale), width))
+    else {
+        return rect;
+    };
+    let spare = rect.size().y - (bounds.max.y - bounds.min.y);
+    let down = Vec2::new(0.0, (spare / 2.0).max(0.0));
+    Rect::new(rect.min + down, rect.max)
 }
 
 /// A text laid out inside its rect: the first baseline one ascent below the
