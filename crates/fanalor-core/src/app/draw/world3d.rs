@@ -145,14 +145,21 @@ impl World3D {
     /// own view and each side world.
     pub fn prepare(&mut self, renderer: &mut Renderer, root: &Path) {
         self.settings.get_or_insert_with(|| read_settings(root));
-        let settings = self.settings_drawn();
+        let settings = self.hand_settings(renderer);
         self.say_settings(settings);
-        renderer.set_msaa(settings.msaa);
-        renderer.set_anisotropy(settings.anisotropy);
-        renderer.set_ambient_occlusion(settings.ambient_occlusion.look());
         renderer.set_exposure_seconds(self.frame_seconds);
         self.skies.tick(root);
         self.lamps.start(renderer.frames_begun());
+    }
+
+    /// Hands `renderer` what it keeps of the settings from one shot to the
+    /// next, as they are at the frame's quality; answers them.
+    fn hand_settings(&self, renderer: &mut Renderer) -> RenderSettings {
+        let settings = self.settings_drawn();
+        renderer.set_msaa(settings.msaa);
+        renderer.set_anisotropy(settings.anisotropy);
+        renderer.set_ambient_occlusion(settings.ambient_occlusion.look());
+        settings
     }
 
     /// The project's settings as the frame's quality draws them: its

@@ -3,6 +3,7 @@ use fanalor_render::read_rgba8;
 use fanalor_render::render3d::TextureSpace;
 
 use super::*;
+use crate::graphics::GraphicsQuality;
 
 fn gold() -> SurfaceSource {
     StandardFile {
@@ -191,4 +192,37 @@ fn a_preview_is_drawn_again_when_a_layer_of_its_fourth_texture_changes() {
     assert!(textures.reload(&device, &queue, &layer));
     assert_eq!(draw(&mut textures), 1, "its layer is another");
     assert_eq!(draw(&mut textures), 0);
+}
+
+#[test]
+fn a_preview_after_a_play_at_low_is_drawn_as_high_draws() {
+    let Some(mut renderer) = Renderer::headless(64, 64) else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let root = fanalor_testkit::scratch_root();
+    std::fs::write(
+        root.join("default.render.ron"),
+        "(version: 1, anisotropy: 8, quality: (low: (msaa: 1, anisotropy: 1)))",
+    )
+    .expect("the settings");
+    let device = renderer.context().device().clone();
+    let queue = renderer.context().queue().clone();
+    let mut textures = Textures::new(&device, &queue, renderer.texture_layout(), root.path());
+    let (mut world, mut loading) = (super::super::World3D::default(), Loading::default());
+    let mut views = crate::app::ui_views::RecordedViews::default();
+    let mut draw = |world: &mut super::super::World3D, renderer: &mut Renderer| {
+        world.previews.ask("gold", 32, &gold());
+        world.draw_previews(renderer, &mut views, &mut textures, &mut loading);
+        let shown = world.previews.shown.values().next().expect("drawn");
+        let drawn = shown.drawn.as_ref().expect("drawn");
+        (renderer.msaa(), drawn.anisotropy)
+    };
+    // The play at low: a 3D frame of it.
+    world.quality = GraphicsQuality::Low;
+    world.prepare(&mut renderer, root.path());
+    assert_eq!(draw(&mut world, &mut renderer), (1, 1));
+    // Stopped, and nothing 3D in the frames since.
+    world.quality = GraphicsQuality::High;
+    assert_eq!(draw(&mut world, &mut renderer), (4, 8));
 }

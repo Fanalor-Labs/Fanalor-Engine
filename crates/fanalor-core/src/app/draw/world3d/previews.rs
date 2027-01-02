@@ -23,6 +23,7 @@ use fanalor_render::{wgpu, Filter, Layer, RenderTarget, Renderer};
 
 use super::surfaces::{gpu_material, images};
 use crate::app::loading::Loading;
+use crate::app::ui_views::UiViews;
 use crate::ui::TextureId;
 
 /// The largest preview drawn, in pixels a side.
@@ -215,19 +216,22 @@ impl SurfacePreviews {
 
 impl super::World3D {
     /// Draws the material previews the layout asked for: see
-    /// [`SurfacePreviews::draw`].
+    /// [`SurfacePreviews::draw`]. At the frame's quality, which a frame with
+    /// nothing 3D in it has not handed to `renderer`: after a play at low,
+    /// that is still low's.
     pub fn draw_previews(
         &mut self,
         renderer: &mut Renderer,
-        egui: &mut crate::ui::EguiLayer,
+        views: &mut dyn UiViews,
         textures: &mut Textures,
         loading: &mut Loading,
     ) {
+        self.hand_settings(renderer);
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
         let device = renderer.context().device().clone();
         let mut freed = Vec::new();
         let mut register = |target: &RenderTarget| {
-            egui.register_view(&device, target.raw_view(), fanalor_render::Filter::Linear)
+            views.register_view(&device, target.raw_view(), fanalor_render::Filter::Linear)
         };
         self.previews.draw(
             renderer,
@@ -238,7 +242,7 @@ impl super::World3D {
             loading.jobs(),
         );
         for id in freed {
-            egui.free_view(id);
+            views.free_view(id);
         }
     }
 }
