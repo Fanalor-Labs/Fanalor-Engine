@@ -130,6 +130,9 @@ jobs:
         run: node crates/fanalor-player/web/test/lamps3d.mjs
       - name: Ambient occlusion and soft particles on both backends
         run: node crates/fanalor-player/web/test/occlusion3d.mjs
+      # The room occlusion3d.mjs just built, reused.
+      - name: A computer's browser and a phone's each at its own quality
+        run: node crates/fanalor-player/web/test/quality3d.mjs --skip-build --out target/web-occlusion3d
       - name: Image-based light from an HDR sky on both backends
         run: node crates/fanalor-player/web/test/sky3d.mjs
       - name: Automatic exposure metered and adapted on both backends
