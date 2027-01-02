@@ -13,8 +13,9 @@
 //! a later version ([`stale`]): the load does not rename those, and a
 //! migration cannot tell them from a game's own component.
 //!
-//! Both ways name the surface materials of more than four textures
-//! ([`textures`]), which no migration can write, and `--check` fails on one.
+//! Both ways name the surface materials the engine refuses, those of more than
+//! four textures and those whose shader no longer compiles ([`materials`]),
+//! which no migration can write, and `--check` fails on one.
 //!
 //! A rewrite keeps no comment but the leading block: one inside the
 //! entities is dropped, as an editor save drops it.
@@ -86,7 +87,7 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
         let (found, files) = survey(folder, &registry)?;
         seen += found;
         outdated.extend(files);
-        refused.extend(textures::refused_in(folder)?);
+        refused.extend(materials::refused_in(folder)?);
         if check {
             stale.extend(stale::stale_in(folder, &registry)?);
         }
@@ -117,8 +118,8 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
         }
         if !refused.is_empty() {
             return Err(format!(
-                "{} materials name more textures than a surface has; put them in layers by \
-                 hand, as each line above says",
+                "{} materials are refused by this engine and draw their standard block; \
+                 change them by hand, as each line above says",
                 refused.len()
             ));
         }
@@ -324,8 +325,8 @@ fn clip_text(text: &str) -> Result<String, String> {
     fanalor_scene::ron_store::to_text(&clip).map_err(|e| e.to_string())
 }
 
+mod materials;
 mod stale;
-mod textures;
 
 #[cfg(test)]
 mod tests;
