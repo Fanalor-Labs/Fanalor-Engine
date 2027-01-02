@@ -23,8 +23,9 @@ not be named.
 
 ## Supported versions
 
-Fanalor is before 1.0. Fixes land on `main` and in the next release; older
-releases are not patched.
+Fanalor is before 1.0. Fixes land on `main` and in the next release. While
+the next minor is built, the latest release's minor is patched from its own
+branch, `support/X.Y`; older minors are not patched.
 
 | Version | Supported |
 | --- | --- |

@@ -46,13 +46,34 @@ impl Version {
 
     /// The major version: `0` for `0.5.1`.
     pub fn major(&self) -> u32 {
-        self.parts.first().copied().unwrap_or(0)
+        self.number(0)
     }
 
     /// The minor line this version belongs to: `0.5` for `0.5.1`.
     pub fn series(&self) -> Self {
         Self {
             parts: self.parts.iter().copied().take(2).collect(),
+        }
+    }
+
+    /// The next patch of its line: `0.5.2` after `0.5.1`.
+    pub fn next_patch(&self) -> Self {
+        Self {
+            parts: vec![self.number(0), self.number(1), self.number(2) + 1],
+        }
+    }
+
+    /// The next minor line's first release: `0.6.0` after `0.5.1`.
+    pub fn next_minor(&self) -> Self {
+        Self {
+            parts: vec![self.number(0), self.number(1) + 1, 0],
+        }
+    }
+
+    /// The next major's first release: `1.0.0` after `0.5.1`.
+    pub fn next_major(&self) -> Self {
+        Self {
+            parts: vec![self.number(0) + 1, 0, 0],
         }
     }
 
@@ -65,8 +86,12 @@ impl Version {
     /// (`1.0.0`, `2.0.0`), or before 1.0 a new minor (`0.6.0`). A patch,
     /// or a minor past 1.0 (`1.1.0`), may not.
     pub fn may_break(&self) -> bool {
-        let part = |i: usize| self.parts.get(i).copied().unwrap_or(0);
-        part(2) == 0 && (part(0) == 0 || part(1) == 0)
+        self.number(2) == 0 && (self.number(0) == 0 || self.number(1) == 0)
+    }
+
+    /// The number at `at`, 0 when it is not written.
+    fn number(&self, at: usize) -> u32 {
+        self.parts.get(at).copied().unwrap_or(0)
     }
 
     /// The parts with trailing zeros past the minor dropped.
@@ -172,6 +197,15 @@ mod tests {
         assert_eq!(v("0.5.1").series(), v("0.5"));
         assert_eq!(v("1.10.0").major(), 1);
         assert_eq!(v("0.5.1").to_string(), "0.5.1");
+    }
+
+    #[test]
+    fn the_next_release_of_each_kind_starts_the_numbers_after_it_at_zero() {
+        let next = v("0.9.3");
+        assert_eq!(next.next_patch().to_string(), "0.9.4");
+        assert_eq!(next.next_minor().to_string(), "0.10.0");
+        assert_eq!(next.next_major().to_string(), "1.0.0");
+        assert_eq!(v("0.5").next_patch().to_string(), "0.5.1");
     }
 
     #[test]

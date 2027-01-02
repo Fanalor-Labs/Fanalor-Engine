@@ -192,6 +192,11 @@ without `reason` takes a comment like an allow. Never a crate-wide
   `perf/<topic>`, `docs/<topic>`, `ci/<topic>`; a release is
   `release/X.Y.Z` ([RELEASE.md](RELEASE.md)). Never commit straight to
   `main`.
+- `support/X.Y` is the last minor's branch while the next one is built: a
+  fix for it branches off it and its pull request goes to it. It is never
+  committed to straight either; each release on it is merged into `main`
+  from `merge/X.Y.Z` (RELEASE.md, "A patch while the next minor is
+  built").
 - [Conventional Commits](https://www.conventionalcommits.org/), scope = the
   crate without its `fanalor-` prefix (`render`, `xtask`, a game's name),
   or `docs`, `ci`, `website`:
