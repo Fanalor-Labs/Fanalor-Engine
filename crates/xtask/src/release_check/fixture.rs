@@ -101,6 +101,7 @@ const FILES: &[(&str, &str)] = &[
         "version = 4\n\n[[package]]\nname = \"core\"\nversion = \"0.5.1\"\n",
     ),
     ("crates/core/Cargo.toml", "[package]\nname = \"core\"\n"),
+    ("crates/fanalor-build/template/since.txt", "0.5.0\n"),
     ("CHANGELOG.md", CHANGELOG),
     ("changelog/0.x/0.5/0.5.1.md", NOTES),
     (

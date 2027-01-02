@@ -94,6 +94,7 @@ const ENGINE_TASKS: &str = "\
   release-check [--version X.Y.Z] [--offline]
         Check everything mechanical a release must have done (default:
         the workspace's version): the version and the lockfile; the
+        engine new projects are made for; the
         release's changelog file (its dated heading, an introduction that
         is not TODO, the Breaking notice), its line and links in
         CHANGELOG.md, no fragment left in changelog/unreleased/; every
