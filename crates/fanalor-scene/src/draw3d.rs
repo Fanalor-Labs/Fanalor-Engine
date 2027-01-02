@@ -37,6 +37,10 @@
 //! emitter ([`EmitterDraw3D`]) among the blended by its particles' middle
 //! — never picked, and casting no shadow.
 //!
+//! **Decals**: every [`Decal3D`](crate::Decal3D) in view, 64 at most, is
+//! laid by the lit shader on the opaque meshes its box reaches, sixteen
+//! at most each ([`DrawList3D::decals`]).
+//!
 //! **UI panels**: every [`UiPanel3D`](crate::UiPanel3D) whose UI was drawn
 //! into a texture ([`Stores3D::panels`]) is a quad the same way, through
 //! the sprite surface its texture and modes make.
@@ -45,6 +49,9 @@ mod casters;
 #[cfg(test)]
 mod casters_tests;
 mod cull;
+mod decals;
+#[cfg(test)]
+mod decals_tests;
 mod emitters;
 #[cfg(test)]
 mod emitters_tests;
@@ -86,9 +93,10 @@ use fanalor_assets::{Atlases, Handle, Materials, Meshes};
 use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
 use fanalor_render::render3d::{
-    Aabb3, Instance3D, JointPalette3D, Mesh3D, ParticleInstance3D, View3D, Winding, MAX_CASCADES,
+    Instance3D, JointPalette3D, Mesh3D, ParticleInstance3D, View3D, Winding, MAX_CASCADES,
 };
 
+pub use decals::{CrowdedDecals3D, DecalList3D};
 pub use emitters::EmitterDraw3D;
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
 pub use panels::PanelPictures3D;
@@ -140,6 +148,9 @@ pub struct DrawList3D {
     /// The emitters' draws over them, back to front, each naming which of
     /// `draws` it is drawn before.
     pub particle_draws: Vec<EmitterDraw3D>,
+    /// The decals laid on the instances, each of which names its set of
+    /// them.
+    pub decals: DecalList3D,
     /// The shadow casters' instances, a cascade's after another's
     /// ([`cast_shadows`](Self::cast_shadows)).
     pub casters: Vec<Instance3D>,
@@ -164,9 +175,9 @@ pub struct DrawList3D {
     /// A cascade's casters sorted: order, mesh, candidate. Kept for its
     /// storage.
     caster_keys: Vec<(u64, u32, u32)>,
-    /// Each instance's world box and light layers, beside it: what its
-    /// lights are chosen by.
-    reach: Vec<(Aabb3, u32)>,
+    /// Each instance's world box and layers, beside it: what its lights and
+    /// decals are chosen by.
+    reach: Vec<group::Reach>,
     /// What this frame's rebuild looked at; kept for its storage.
     candidates: Vec<cull::Candidate>,
     /// The seen candidates' sort keys; kept for its storage.

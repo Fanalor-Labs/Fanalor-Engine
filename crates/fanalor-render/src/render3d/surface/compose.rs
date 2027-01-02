@@ -28,7 +28,7 @@ pub const SURFACE_ENTRY: &str = "surface";
 /// standard five, each of them a picture or up to
 /// [`MAX_TEXTURE_LAYERS`] in layers. WebGL2 guarantees a shader stage 16, as
 /// WebGPU's default limits do: with the shadow array, the specular cube, the
-/// BRDF table and the ambient occlusion this leaves three, for what a lit
+/// BRDF table, the decals' atlas and the ambient occlusion this leaves two, for what a lit
 /// surface reads that is not its material's
 /// (docs/decisions/189-a-materials-texture-may-hold-layers.md).
 pub const CUSTOM_TEXTURES: usize = 4;
@@ -197,13 +197,13 @@ pub fn compose_surface(
 ) -> Result<String, String> {
     let declared = declare(textures)?;
     let color = match lighting {
-        SurfaceLighting::Lit => "light_surface(s, in)",
-        SurfaceLighting::Unlit => "unlit_surface(s)",
+        SurfaceLighting::Lit => "light_surface(decal3d_surface(s, in, standard.flags.y > 0.5), in)",
+        SurfaceLighting::Unlit => "unlit_surface(decal3d_surface(s, in, true))",
     };
     // The material's own first: WGSL resolves module-scope names in any
     // order, and so an error in it is reported at its own line numbers.
     Ok(format!(
-        "{source}\n\n{ENGINE_FROM}\n{block}@group(1) @binding({CUSTOM_BLOCK_BINDING})\nvar<uniform> material: Material;\n{declared}\n{prelude}{hook}\n// What `surface()` returns becomes: lit, or as it is, then fogged — the\n// cap after the fog, so a fog colour past it cannot overflow either.\nfn surface_color(s: Surface, in: SurfaceInput) -> vec3<f32> {{\n    return min(apply_fog({color}, in.world), vec3<f32>(MAX_LIGHT));\n}}\n{ENTRIES}",
+        "{source}\n\n{ENGINE_FROM}\n{block}@group(1) @binding({CUSTOM_BLOCK_BINDING})\nvar<uniform> material: Material;\n{declared}\n{prelude}{hook}\n// What `surface()` returns becomes: under its decals, lit, or as it is,\n// then fogged — the cap after the fog, so a fog colour past it cannot overflow either.\nfn surface_color(s: Surface, in: SurfaceInput) -> vec3<f32> {{\n    return min(apply_fog({color}, in.world), vec3<f32>(MAX_LIGHT));\n}}\n{ENTRIES}",
         prelude = crate::shader::SURFACE_3D,
         hook = vertex_offset::glue(source),
         block = layout.wgsl_struct_aligned(),

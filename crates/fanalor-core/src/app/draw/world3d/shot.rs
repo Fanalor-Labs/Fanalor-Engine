@@ -6,7 +6,7 @@ use fanalor_assets::Meshes;
 use fanalor_ecs::Entity;
 use fanalor_jobs::JobPool;
 use fanalor_render::render3d::{
-    LampCasters3D, Look3D, Overlay3D, ParticleDraws3D, Scene3D, ShadowCasters3D, View3D,
+    Decals3D, LampCasters3D, Look3D, Overlay3D, ParticleDraws3D, Scene3D, ShadowCasters3D, View3D,
 };
 use fanalor_render::{Layer, RenderTarget, Renderer};
 use fanalor_scene::camera::Shot3D;
@@ -18,7 +18,7 @@ use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D, Sprite3D, UiPanel3D
 use super::clear::clear;
 use super::draws::view_draws;
 use super::lights::Seer;
-use super::{eye_of, from_sky, shadows, EditorView3D, Picture3D, Sources3D, World3D};
+use super::{decals, eye_of, from_sky, shadows, EditorView3D, Picture3D, Sources3D, World3D};
 
 /// The eye the editor's 3D view adapts its automatic exposure as: none a
 /// camera entity's [`eye_of`] answers, so the view and the game's camera
@@ -217,6 +217,7 @@ impl World3D {
         );
         let crowded = self.list.light(&gathered, jobs);
         self.warn_crowded(crowded);
+        self.decals_warned.say(self.list.decals.crowded);
         self.list.cast_shadows(gathered.lighting.shadow.as_ref());
         self.list.cast_lamps(&gathered);
         let meshes = self.meshes.get_or_insert_with(Meshes::new);
@@ -267,6 +268,7 @@ impl World3D {
                 renderer.clear_color,
             );
         }
+        let pictures = decals::pictures(&self.list.decals, sources.textures);
         let scene = Scene3D {
             lighting,
             view,
@@ -275,6 +277,11 @@ impl World3D {
             particles: ParticleDraws3D {
                 instances: &self.list.particles,
                 draws: &particles,
+            },
+            decals: Decals3D {
+                decals: &self.list.decals.decals,
+                pictures: &pictures,
+                sets: self.list.decals.sets.masks(),
             },
             clear,
             time: sources.time,

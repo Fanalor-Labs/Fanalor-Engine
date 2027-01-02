@@ -21,6 +21,17 @@ pub(super) type Key = (u64, u32, f32, u32, u32);
 /// and where it starts and ends in the keys.
 pub(super) type Run = (f32, usize, usize);
 
+/// What an instance's lights and decals are chosen by.
+#[derive(Debug, Clone, Copy)]
+pub(super) struct Reach {
+    /// Its box in the world.
+    pub bounds: Aabb3,
+    /// The light layers it is lit on.
+    pub light_layers: u32,
+    /// The layers it takes decals on; 0 for what takes none.
+    pub decal_layers: u32,
+}
+
 /// The pipeline: the alpha class above the vertex layout (skinned or
 /// not) above the sides above the winding, so opaque sorts before masked
 /// before blended.
@@ -86,8 +97,8 @@ fn order(a: &Key, b: &Key) -> Ordering {
 /// the blended, back to front, a draw per run of one pipeline, material and
 /// mesh — what blends over must be drawn after what it blends over. Each
 /// instance's entity goes into `entities`, whether it is a merged
-/// world's into `merged`, and its world box and light layers into
-/// `reach`, beside it: what picks it and what its lights are chosen by.
+/// world's into `merged`, and its world box and layers into `reach`,
+/// beside it: what picks it, and what its lights and decals are chosen by.
 /// The emitters `seen` split the blended runs they fall within, and their
 /// draws go into `emitter_draws`, each naming the draw it is before.
 /// `keys` and `runs` are scratch, kept for their storage.
@@ -96,7 +107,7 @@ pub(super) fn group(
     (keys, runs): (&mut Vec<Key>, &mut Vec<Run>),
     instances: &mut Vec<Instance3D>,
     (entities, merged): (&mut Vec<fanalor_ecs::Entity>, &mut Vec<bool>),
-    reach: &mut Vec<(Aabb3, u32)>,
+    reach: &mut Vec<Reach>,
     draws: &mut Vec<Draw3D>,
     (seen, emitter_draws): (&mut Vec<Seen>, &mut Vec<EmitterDraw3D>),
 ) {
@@ -165,7 +176,11 @@ pub(super) fn group(
                 instances.push(instance);
                 entities.push(candidate.entity);
                 merged.push(candidate.source != 0);
-                reach.push((candidate.world_bounds, candidate.light_layers));
+                reach.push(Reach {
+                    bounds: candidate.world_bounds,
+                    light_layers: candidate.light_layers,
+                    decal_layers: candidate.decal_layers(),
+                });
             }
         }
         let head = &candidates[keys[start].4 as usize];

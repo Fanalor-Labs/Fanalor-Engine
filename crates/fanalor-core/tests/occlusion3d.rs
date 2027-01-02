@@ -91,6 +91,16 @@ fn the_web_s_room_is_drawn_as_the_browser_is_held_to() {
         ("the hard puff by the floor", (184, 430), [207, 177, 117]),
         ("the soft one's middle", (776, 384), [204, 176, 127]),
         ("the soft one by the floor", (776, 424), [182, 174, 167]),
+        (
+            "the lamp on the board's layers",
+            (136, 100),
+            [141, 187, 158],
+        ),
+        ("the stick's shadow there", (136, 68), [85, 139, 104]),
+        ("its fourth texture", (178, 110), [153, 74, 42]),
+        ("its fourth texture by the ledge", (178, 146), [137, 61, 31]),
+        ("the board's decal", (80, 126), [84, 138, 104]),
+        ("the decal by the ledge", (90, 145), [73, 126, 92]),
     ] {
         let got = shot.pixel(at.0, at.1).expect("on the picture");
         let apart = (0..3).map(|i| got[i].abs_diff(want[i])).max();

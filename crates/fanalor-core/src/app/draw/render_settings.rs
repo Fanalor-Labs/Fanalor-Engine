@@ -14,7 +14,7 @@ pub use ambient_occlusion::AmbientOcclusionSettings;
 ///
 /// ```ron
 /// (version: 1, msaa: 4, anisotropy: 4, shadow_resolution: 2048,
-///  lamp_shadow_tiles: 16, radiance_size: Some(256),
+///  lamp_shadow_tiles: 16, decal_limit: 256, radiance_size: Some(256),
 ///  ambient_occlusion: (enabled: true, radius: 0.5, intensity: 1.0),
 ///  light_units: Physical, physics_interpolation: true,
 ///  ui_scaling: (shorter_side: 540, grow: false))
@@ -23,15 +23,15 @@ pub use ambient_occlusion::AmbientOcclusionSettings;
 /// A convention beside `default.input.ron` and `default.layers.ron`, edited
 /// in the editor's Project Settings. Missing means the defaults. Read at
 /// startup for `physics_interpolation` and `ui_scaling`, which 2D games
-/// have too, and by the first frame that draws a 3D camera for the rest.
+/// have too, and for `decal_limit`, and by the first frame that draws a 3D camera for the rest.
 pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
 /// The format version this build reads. `shadow_resolution` (stage 140),
 /// `radiance_size` (stage 141), `light_units` (stage 142),
 /// `physics_interpolation` (stage 150), `ui_scaling` (d155), `anisotropy`
-/// (stage 188), `lamp_shadow_tiles` (stage 190) and `ambient_occlusion` (stage
-/// 193) came with defaults, so a file written before them reads: no new
-/// version.
+/// (stage 188), `lamp_shadow_tiles` (stage 190), `decal_limit` (stage 191) and
+/// `ambient_occlusion` (stage 193) came with defaults, so a file written
+/// before them reads: no new version.
 const VERSION: u32 = 1;
 
 /// The shadow map sides a project may ask for: powers of two from 256 to
@@ -60,6 +60,7 @@ const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 ///         anisotropy: s.anisotropy,
 ///         shadow_resolution: s.shadow_resolution,
 ///         lamp_shadow_tiles: s.lamp_shadow_tiles,
+///         decal_limit: s.decal_limit,
 ///         radiance_size: s.radiance_size,
 ///         ambient_occlusion: s.ambient_occlusion,
 ///         light_units: s.light_units,
@@ -86,6 +87,10 @@ pub struct RenderSettings {
     /// wide: a spot light takes one, a point light six. 16, the default,
     /// is all there are; 0 turns their shadows off.
     pub lamp_shadow_tiles: u32,
+    /// How many of the decals [`Tick::decal`](crate::Tick::decal) left stand
+    /// at once, the oldest making room for the next: 256 by default; 0
+    /// leaves none. A view lays the 64 most in its eye whatever this says.
+    pub decal_limit: u32,
     /// The side, in texels, of the cube a panorama sky is prefiltered into
     /// for its reflections; `None`, the default, is the renderer's — 256
     /// natively, 128 on WebGL2.
@@ -116,6 +121,7 @@ impl Default for RenderSettings {
             anisotropy: DEFAULT_ANISOTROPY,
             shadow_resolution: 2048,
             lamp_shadow_tiles: LAMP_TILES as u32,
+            decal_limit: 256,
             radiance_size: None,
             ambient_occlusion: AmbientOcclusionSettings::default(),
             light_units: fanalor_scene::LightUnits::Simple,
@@ -137,6 +143,8 @@ struct RenderFile {
     shadow_resolution: u32,
     #[serde(default = "default_lamp_shadow_tiles")]
     lamp_shadow_tiles: u32,
+    #[serde(default = "default_decal_limit")]
+    decal_limit: u32,
     #[serde(default)]
     radiance_size: Option<u32>,
     #[serde(default)]
@@ -187,6 +195,10 @@ fn default_shadow_resolution() -> u32 {
 
 fn default_lamp_shadow_tiles() -> u32 {
     RenderSettings::default().lamp_shadow_tiles
+}
+
+fn default_decal_limit() -> u32 {
+    RenderSettings::default().decal_limit
 }
 
 /// The settings a render file's `text` holds, or why it holds none: it
@@ -252,6 +264,7 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
         anisotropy: usable_anisotropy(file.anisotropy),
         shadow_resolution: shadows,
         lamp_shadow_tiles: file.lamp_shadow_tiles,
+        decal_limit: file.decal_limit,
         radiance_size: file.radiance_size,
         ambient_occlusion: file.ambient_occlusion,
         light_units: file.light_units,

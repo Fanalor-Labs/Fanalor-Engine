@@ -189,6 +189,7 @@ impl SurfacePreviews {
                 instances: &instances,
                 draws: &draws,
                 particles: fanalor_render::render3d::ParticleDraws3D::NONE,
+                decals: fanalor_render::render3d::Decals3D::NONE,
                 clear: wgpu::Color::TRANSPARENT,
                 lighting: preview_lighting(),
                 time: 0.0,

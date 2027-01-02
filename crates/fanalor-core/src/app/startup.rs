@@ -67,6 +67,7 @@ impl App {
         self.load_sorting_layers(&asset_root);
         self.load_bus_layout(&asset_root);
         self.load_physics_interpolation(&asset_root);
+        self.load_decal_limit(&asset_root);
         self.load_ui_scaling(&asset_root);
         self.gamepads = gamepads::Gamepads::connect();
 

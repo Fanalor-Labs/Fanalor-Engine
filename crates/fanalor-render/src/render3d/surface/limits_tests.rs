@@ -22,7 +22,7 @@ const SLOTS: [CustomSlot<'_>; CUSTOM_TEXTURES] = [
 ];
 
 /// A shader that reads everything a surface can: the standard block, the
-/// lights, the shadows, the sky and the textures of its own, and in the
+/// lights, the shadows, the sky, the decals and the textures of its own, and in the
 /// vertex stage every texture there is to read.
 fn greedy() -> Arc<SurfaceShader> {
     let of = |slot: &CustomSlot<'_>| slot.layers.map_or("", |_| ", 0");
@@ -97,7 +97,7 @@ fn every_variant_binds_within_what_a_stage_is_guaranteed() {
             entries::frame(),
             slots,
             [9, 1, 3],
-            [13, 3, 5],
+            [14, 3, 6],
         ));
         let shadow = entries::shadow_frame();
         made.push(("shadow, ID", shadow, slots, [9, 1, 3], [9, 1, 3]));
@@ -125,10 +125,10 @@ fn every_variant_binds_within_what_a_stage_is_guaranteed() {
 }
 
 #[test]
-fn a_shader_reading_all_there_is_reads_thirteen_in_the_fragment_and_nine_in_the_vertex() {
+fn a_shader_reading_all_there_is_reads_fourteen_in_the_fragment_and_nine_in_the_vertex() {
     let shader = greedy();
     let read = |name: &str| textures_read(shader.source(), name);
-    assert_eq!(read("fs_opaque"), 13);
+    assert_eq!(read("fs_opaque"), 14);
     // The sun's shadow and the lamps' tiles are layers of one of them.
     let depths = shader.source().matches(": texture_depth_2d_array;").count();
     assert_eq!(depths, 1);
@@ -164,7 +164,7 @@ fn textures_read(source: &str, entry: &str) -> usize {
 }
 
 /// A device with WebGL2's limits and not one binding more.
-fn webgl2_device() -> Option<(wgpu::Device, wgpu::Queue)> {
+pub(in crate::render3d) fn webgl2_device() -> Option<(wgpu::Device, wgpu::Queue)> {
     let _opening = crate::device_open::opening();
     let instance =
         wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle_from_env());
@@ -224,11 +224,11 @@ fn every_variant_with_layers_is_made_on_a_device_with_webgl2_s_limits() {
 }
 
 /// The shipped ground with eight layers and a picture of its own beside its
-/// three textures, in a frame that lights it from two textures more than
-/// there are now: what the lit stage has left once the sun's and the lamps'
-/// shadows, which are layers of one texture, are read there.
+/// three textures, under the decals and the ambient occlusion, in a frame that
+/// lights it from one texture more than there is now: what the lit stage
+/// still has to take, one short of the sixteen it may.
 #[test]
-fn a_ground_of_eight_layers_leaves_two_textures_to_light_it_by() {
+fn a_ground_of_eight_layers_leaves_a_texture_to_light_it_by() {
     let Some((device, queue)) = webgl2_device() else {
         eprintln!("no adapter: skipping");
         return;
@@ -247,43 +247,32 @@ fn a_ground_of_eight_layers_leaves_two_textures_to_light_it_by() {
     ];
     let ground = include_str!("../../../../../assets/materials/ground.wgsl").replace(
         "    return s;",
-        "    s.roughness *= textureSample(wear, surface_sampler, in.uv).r;\n    s.occlusion *= textureLoad(corners, vec2<i32>(in.position.xy), 0).r * textureLoad(atlas, vec2<i32>(in.position.xy), 1, 0);\n    return s;",
+        "    s.roughness *= textureSample(wear, surface_sampler, in.uv).r;\n    s.occlusion *= textureLoad(corners, vec2<i32>(in.position.xy), 0).r;\n    return s;",
     );
-    let source = format!(
-        "@group(0) @binding(20) var atlas: texture_depth_2d_array;\n@group(0) @binding(21) var corners: texture_2d<f32>;\n{ground}"
-    );
+    let source = format!("@group(0) @binding(21) var corners: texture_2d<f32>;\n{ground}");
     let composed =
         compose_surface(&source, &layout, &slots, SurfaceLighting::Lit).expect("composes");
     assert_eq!(textures_read(&composed, "fs_opaque"), 15);
-    // The two are no frame's yet, which the check says; the bank is given a
-    // frame that has them.
+    // It is no frame's yet, which the check says; the bank is given a frame
+    // that has it.
     let shader = Arc::new(SurfaceShader::unchecked(composed));
     let mut frame = entries::frame();
-    let more = |binding, sample_type, view_dimension| wgpu::BindGroupLayoutEntry {
-        binding,
+    frame.push(wgpu::BindGroupLayoutEntry {
+        binding: 21,
         visibility: wgpu::ShaderStages::FRAGMENT,
         ty: wgpu::BindingType::Texture {
-            sample_type,
-            view_dimension,
+            sample_type: wgpu::TextureSampleType::Float { filterable: false },
+            view_dimension: wgpu::TextureViewDimension::D2,
             multisampled: false,
         },
         count: None,
-    };
-    let unfiltered = wgpu::TextureSampleType::Float { filterable: false };
-    frame.extend([
-        more(
-            20,
-            wgpu::TextureSampleType::Depth,
-            wgpu::TextureViewDimension::D2Array,
-        ),
-        more(21, unfiltered, wgpu::TextureViewDimension::D2),
-    ]);
+    });
     let groups = [frame.clone(), entries::material(shader.slots())];
     let [textures, samplers, _] = seen(&groups, wgpu::ShaderStages::FRAGMENT);
     assert_eq!((textures, samplers), (15, 3));
     let mut layouts = SurfaceLayouts::new(&device, &queue);
     layouts.frame = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-        label: Some("frame-with-two-more"),
+        label: Some("frame-with-one-more"),
         entries: &frame,
     });
     every_variant(

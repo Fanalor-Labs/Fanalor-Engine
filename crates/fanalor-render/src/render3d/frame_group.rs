@@ -1,7 +1,8 @@
-//! The main pass's group 0: the frame, its lights, its shadow map and its
-//! sky's light, and what stands round each point.
+//! The main pass's group 0: the frame, its lights, its shadow map, its
+//! sky's light, its decals and what stands round each point.
 
 use super::ambient_occlusion::OcclusionTargets;
+use super::decals::DecalPass3D;
 use super::shadow::ShadowMap3D;
 use super::sky_light::EnvironmentMap3D;
 use super::surface::SurfaceLayouts;
@@ -9,15 +10,16 @@ use super::surface::SurfaceLayouts;
 /// Group 0 of the main pass: the frame's view and its lights, `map`'s
 /// layers through the comparison sampler, and `sky`'s prefiltered cube
 /// beside the BRDF table — the stand-in map or cube where there is none,
-/// which the light uniform says is not read — and the view's ambient
-/// occlusion as `block` says, white where there is none to read.
+/// which the light uniform says is not read — then `decals`' block and atlas,
+/// white before its first picture, and the view's ambient occlusion as
+/// `block` says, white where there is none to read.
 pub(super) fn frame_group(
     device: &wgpu::Device,
     layouts: &SurfaceLayouts,
-    frame: &wgpu::Buffer,
-    lights: &wgpu::Buffer,
+    (frame, lights): (&wgpu::Buffer, &wgpu::Buffer),
     map: Option<&ShadowMap3D>,
     sky: Option<&EnvironmentMap3D>,
+    decals: &DecalPass3D,
     (block, occlusion): (&wgpu::Buffer, Option<&OcclusionTargets>),
 ) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -55,6 +57,16 @@ pub(super) fn frame_group(
             wgpu::BindGroupEntry {
                 binding: 6,
                 resource: wgpu::BindingResource::Sampler(&layouts.sky.sampler),
+            },
+            wgpu::BindGroupEntry {
+                binding: 7,
+                resource: decals.block().as_entire_binding(),
+            },
+            wgpu::BindGroupEntry {
+                binding: 8,
+                resource: wgpu::BindingResource::TextureView(
+                    decals.atlas().unwrap_or(&layouts.white),
+                ),
             },
             wgpu::BindGroupEntry {
                 binding: 10,

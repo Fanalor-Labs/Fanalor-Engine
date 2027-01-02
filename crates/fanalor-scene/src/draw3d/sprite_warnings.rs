@@ -1,5 +1,5 @@
 //! The warnings a [`Sprite3D`](crate::Sprite3D) — or a UI panel's quad,
-//! or an emitter — can draw, each said once
+//! an emitter or a decal — can draw, each said once
 //! while it holds and said again if it comes back after being put right.
 
 use std::collections::HashSet;
@@ -21,6 +21,9 @@ pub(super) enum SpriteWarning {
     /// A [`ParticleEmitter3D`](crate::ParticleEmitter3D)'s 3D transform is
     /// not finite: its particles are not drawn.
     EmitterTransform,
+    /// A [`Decal3D`](crate::Decal3D)'s 3D transform or its size is not
+    /// finite: not drawn.
+    Decal,
 }
 
 /// The sprite warnings said, by entity and reason, so one entity's three

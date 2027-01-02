@@ -19,6 +19,7 @@ use super::super::loading::Loading;
 use super::render_settings::{self, RenderSettings, DEFAULT_RENDER_SETTINGS};
 
 mod clear;
+mod decals;
 mod draws;
 mod editor_view;
 mod framed;
@@ -85,6 +86,8 @@ pub(in crate::app) struct World3D {
     lamps: lamps::LampEyes,
     /// Whether meshes reached by more lights than one is lit by were said.
     crowded_warned: bool,
+    /// What was said of decals over the caps.
+    decals_warned: decals::DecalWarnings,
     /// Materials drawn on spheres for the editor.
     pub previews: SurfacePreviews,
     /// Whether the editor's game view asked, during the last layout, to

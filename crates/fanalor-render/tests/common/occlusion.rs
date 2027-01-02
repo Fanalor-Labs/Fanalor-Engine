@@ -7,7 +7,7 @@ use std::ops::Range;
 use super::surface::{decode, WHITE};
 use super::*;
 use fanalor_render::render3d::{
-    AmbientOcclusion3D, JointPalette3D, Overlay3D, ParticleDraws3D, ShadowCasters3D,
+    AmbientOcclusion3D, Decals3D, JointPalette3D, Overlay3D, ParticleDraws3D, ShadowCasters3D,
 };
 
 /// An ambient of a half and nothing else.
@@ -56,6 +56,7 @@ pub struct Shot<'a> {
     pub draws: &'a [MeshDraw3D<'a>],
     pub particles: ParticleDraws3D<'a>,
     pub skins: &'a [JointPalette3D],
+    pub decals: Decals3D<'a>,
 }
 
 impl Gpu {
@@ -70,6 +71,7 @@ impl Gpu {
             instances: shot.instances,
             draws: shot.draws,
             particles: shot.particles,
+            decals: shot.decals,
             clear: CLEAR,
             lighting: shot.lighting.clone(),
             time: 0.0,

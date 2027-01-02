@@ -11,8 +11,9 @@ use common::*;
 use fanalor_render::glam::{Affine3A, Quat, Vec3};
 use fanalor_render::material::Uniform;
 use fanalor_render::render3d::{
-    AlphaMode, AmbientOcclusion3D, Instance3D, JointPalette3D, Mesh3D, MeshDraw3D, ParticleDraws3D,
-    SkinVertex3D, StandardSurface, SurfaceLighting, SurfaceMaterial3D, SurfaceTextures,
+    AlphaMode, AmbientOcclusion3D, Decals3D, Instance3D, JointPalette3D, Mesh3D, MeshDraw3D,
+    ParticleDraws3D, SkinVertex3D, StandardSurface, SurfaceLighting, SurfaceMaterial3D,
+    SurfaceTextures,
 };
 
 const SIZE: u32 = 192;
@@ -50,6 +51,7 @@ fn pictures(gpu: &mut Gpu, things: &[Thing<'_>]) -> [Vec<[u8; 4]>; 2] {
         draws: &draws,
         particles: ParticleDraws3D::NONE,
         skins: &skins,
+        decals: Decals3D::NONE,
     };
     let look = Some(AmbientOcclusion3D::default());
     [gpu.occluded(&shot, look), gpu.occluded(&shot, None)]

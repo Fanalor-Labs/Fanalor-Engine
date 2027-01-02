@@ -1,6 +1,8 @@
 // A room lit by its ambient alone, so that what is dark in it is ambient
 // occlusion: a floor and a wall, a box against both, a panel off the wall,
-// and two puffs standing half in the floor, the right one soft. What
+// and two puffs standing half in the floor, the right one soft. At the left
+// a board with all a lit surface may have at once: four textures in layers,
+// a decal, a lamp's shadow and the occlusion. What
 // crates/fanalor-core/tests/occlusion3d.rs and
 // crates/fanalor-player/web/test/occlusion3d.mjs draw.
 (
@@ -67,6 +69,46 @@
                 "Name": "Soft Puff",
                 "ParticleEmitter3D": (emitting:true,rate:1000.0,max_particles:1,lifetime:(3600.0,3600.0),speed:(0.0,0.0),direction:(0.0,1.0,0.0),spread:0.5,acceleration:(0.0,0.0,0.0),size:(2.0,2.0),color_start:(1.0,0.5,0.1,1.0),color_end:(1.0,0.5,0.1,1.0),soft:0.8,world_space:true),
                 "Transform3D": (translation:(2.0,0.1,1.4),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0193-7000-8000-000000000009",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cube",material:Some(Path("materials/everything.material.ron"))),
+                "Name": "Board",
+                "Transform3D": (translation:(-2.9,2.3,0.15),rotation:(0.0,0.0,0.0,1.0),scale:(1.2,1.0,0.05)),
+            },
+        ),
+        (
+            id: "019fe300-0193-7000-8000-000000000010",
+            components: {
+                "Name": "Torch",
+                "SpotLight3D": (energy:3.0,range:3.0,inner_angle:15.0,outer_angle:20.0,shadows:Some(())),
+                "Transform3D": (translation:(-2.9,2.3,1.2),rotation:(0.0,0.0,0.0,1.0),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0193-7000-8000-000000000011",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cube",color:(1.0,1.0,1.0,1.0)),
+                "Name": "Stick",
+                "Transform3D": (translation:(-2.8,2.45,0.6),rotation:(0.0,0.0,0.0,1.0),scale:(0.12,0.12,0.04)),
+            },
+        ),
+        (
+            id: "019fe300-0193-7000-8000-000000000012",
+            components: {
+                "Decal3D": (size:(0.3,0.4,0.3),mark:Picture(Path("textures/4.png"))),
+                "Name": "Picture",
+                "Transform3D": (translation:(-3.15,2.05,0.2),rotation:(0.707107,0.0,0.0,0.707107),scale:(1.0,1.0,1.0)),
+            },
+        ),
+        (
+            id: "019fe300-0193-7000-8000-000000000013",
+            components: {
+                "MeshInstance3D": (mesh:"builtin:cube",color:(1.0,1.0,1.0,1.0)),
+                "Name": "Ledge",
+                "Transform3D": (translation:(-2.9,1.84,0.3),rotation:(0.0,0.0,0.0,1.0),scale:(1.2,0.08,0.25)),
             },
         ),
     ],

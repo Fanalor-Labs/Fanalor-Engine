@@ -155,20 +155,26 @@ impl Texture {
     /// cutoff's — and with none, the picture alone, as
     /// [`view`](Self::view) or [`raw_view`](Self::raw_view) shows it.
     pub fn view_for(&self, read_as: TextureUse) -> &wgpu::TextureView {
+        match self.nearest_chain(read_as) {
+            Some(chain) => &chain.view,
+            None if read_as.is_color() => &self.view,
+            None => &self.raw_view,
+        }
+    }
+
+    /// How many levels [`view_for`](Self::view_for)'s view of it has: 1
+    /// for the picture alone.
+    pub(crate) fn level_count_for(&self, read_as: TextureUse) -> u32 {
+        self.nearest_chain(read_as)
+            .map_or(1, |chain| chain.view.texture().mip_level_count())
+    }
+
+    fn nearest_chain(&self, read_as: TextureUse) -> Option<&Chain> {
         self.chains
             .iter()
-            .filter_map(|chain| Some((chain.distance(read_as)?, &chain.view)))
+            .filter_map(|chain| Some((chain.distance(read_as)?, chain)))
             .min_by_key(|(distance, _)| *distance)
-            .map_or_else(
-                || {
-                    if read_as.is_color() {
-                        &self.view
-                    } else {
-                        &self.raw_view
-                    }
-                },
-                |(_, view)| view,
-            )
+            .map(|(_, chain)| chain)
     }
 
     /// The same texture seen without its levels: for a surface showing a

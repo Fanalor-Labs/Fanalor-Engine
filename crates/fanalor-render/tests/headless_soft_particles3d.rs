@@ -8,8 +8,8 @@ use common::occlusion::*;
 use common::*;
 use fanalor_render::glam::{Affine3A, Quat, Vec3};
 use fanalor_render::render3d::{
-    AmbientOcclusion3D, Lighting3D, Mesh3D, ParticleBlend3D, ParticleDraw3D, ParticleDraws3D,
-    ParticleInstance3D, View3D,
+    AmbientOcclusion3D, Decals3D, Lighting3D, Mesh3D, ParticleBlend3D, ParticleDraw3D,
+    ParticleDraws3D, ParticleInstance3D, View3D,
 };
 use fanalor_render::wgpu;
 
@@ -58,6 +58,7 @@ fn smoke(
             }],
         },
         skins: &[],
+        decals: Decals3D::NONE,
     };
     gpu.occluded(&shot, look)
 }

@@ -3,7 +3,8 @@
 // off by default there, opened on WebGPU and on WebGL2. Its opaque
 // surfaces' depth is drawn by a pass of its own and read by the next ones
 // as a texture, through a nearest sampler: a `textureLoad` of a depth reads
-// 0 on WebGL2, and then nothing would be dark and every puff be whole. The
+// 0 on WebGL2, and then nothing would be dark and every puff be whole. At the
+// left a board whose material reads all the textures a lit surface may. The
 // pixels below are what the native headless frame draws
 // (crates/fanalor-core/tests/occlusion3d.rs, which holds it to the same).
 //
@@ -29,6 +30,12 @@ const points = {
   "the hard puff by the floor": [184, 430, [207, 177, 117]],
   "the soft one's middle": [776, 384, [204, 176, 127]],
   "the soft one by the floor": [776, 424, [182, 174, 167]],
+  "the lamp on the board's layers": [136, 100, [141, 187, 158]],
+  "the stick's shadow there": [136, 68, [85, 139, 104]],
+  "its fourth texture": [178, 110, [153, 74, 42]],
+  "its fourth texture by the ledge": [178, 146, [137, 61, 31]],
+  "the board's decal": [80, 126, [84, 138, 104]],
+  "the decal by the ledge": [90, 145, [73, 126, 92]],
 };
 const wanted = Object.entries(points);
 const unlike = (colours) => wanted.filter(

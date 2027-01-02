@@ -9,8 +9,9 @@ use common::surface::WHITE;
 use common::*;
 use fanalor_render::glam::{Affine3A, Quat, Vec3};
 use fanalor_render::render3d::{
-    AmbientOcclusion3D, DirectionalLight, Instance3D, LightList3D, Lighting3D, Mesh3D,
-    ParticleDraws3D, PunctualLight, StandardSurface, SurfaceMaterial3D, SurfaceTextures, View3D,
+    AmbientOcclusion3D, DecalInstance3D, DecalSets3D, DecalShows3D, Decals3D, DirectionalLight,
+    Instance3D, LightList3D, Lighting3D, Mesh3D, ParticleDraws3D, PunctualLight, StandardSurface,
+    SurfaceMaterial3D, SurfaceTextures, View3D,
 };
 
 const SIZE: u32 = 256;
@@ -63,6 +64,7 @@ fn room(
         draws: &draws[..drawn],
         particles: ParticleDraws3D::NONE,
         skins: &[],
+        decals: Decals3D::NONE,
     };
     gpu.occluded(&shot, look)
 }
@@ -314,4 +316,64 @@ fn a_surface_s_own_occlusion_and_what_stands_round_it_multiply() {
         // A level of each byte's rounding either way.
         assert!((both * plain - own * round).abs() < 0.01, "{at}");
     }
+}
+
+/// A decal is paint: what lies on a seam darkens with it, and what it gives
+/// off does not.
+#[test]
+fn a_decal_in_a_corner_darkens_as_the_corner_does_and_its_glow_does_not() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let stage = stage(&mut gpu);
+    let mut instances = corner();
+    let mut sets = DecalSets3D::default();
+    for instance in &mut instances {
+        instance.set_decals(sets.number_of(1).expect("room"));
+    }
+    let draws = [of(&stage.square, &stage.white, 0..2)];
+    // A metre of it along the seam, up the wall and out over the floor.
+    let size = Vec3::new(1.0, 1.0, 1.0);
+    let mut laid = |lighting: Lighting3D, emission, look| {
+        let at = Affine3A::from_rotation_translation(
+            Quat::from_rotation_x(std::f32::consts::FRAC_PI_4),
+            Vec3::ZERO,
+        );
+        let mut paint = DecalInstance3D::new(at, size, DecalShows3D::Disc).expect("a box");
+        (paint.color, paint.emission) = ([0.5, 0.5, 0.5], emission);
+        let shot = Shot {
+            size: (SIZE, SIZE),
+            view: at_the_wall(1.0),
+            lighting,
+            instances: &instances,
+            draws: &draws,
+            particles: ParticleDraws3D::NONE,
+            skins: &[],
+            decals: Decals3D {
+                decals: &[paint],
+                pictures: &[],
+                sets: sets.masks(),
+            },
+        };
+        gpu.occluded(&shot, look)
+    };
+    let (off, dark) = (laid(ambient(), 0.0, None), laid(ambient(), 0.0, on()));
+    let glow = [None, on()].map(|look| laid(Lighting3D::DARK, 1.0, look));
+    let view = ((SIZE, SIZE), at_the_wall(1.0));
+    let bare = [None, on()].map(|look| room(&mut gpu, &stage, view, ambient(), &[], look));
+    let painted = |at: usize| light(off[at]) < light(bare[0][at]) * 0.6;
+    let on_the_paint = (0..off.len()).filter(|at| painted(*at));
+    let (mut most, mut seen) = (0.0f32, 0);
+    for at in on_the_paint {
+        let [whole, left] = [0, 1].map(|i| light(bare[i][at]));
+        let want = light(off[at]) * left / whole;
+        // A level of each byte's rounding either way.
+        assert!((light(dark[at]) - want).abs() < 0.01, "{at}");
+        most = most.max(1.0 - left / whole);
+        seen += 1;
+    }
+    assert!(seen > 500 && most > 0.25, "{seen} pixels, {most} at most");
+    assert!(glow[0].iter().any(|p| p[1] > 60), "it glows");
+    assert_eq!(apart(&glow[0], &glow[1]), 0, "what it gives off");
 }

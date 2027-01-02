@@ -39,8 +39,9 @@ pub struct SurfaceLayouts {
     /// Group 0: the frame's view, ambient, fog and sky (binding 0), its
     /// light array (binding 1), the shadow map (binding 2, a depth array)
     /// and its comparison sampler (binding 3), the sky's prefiltered cube
-    /// (binding 4), the BRDF table (binding 5) and their sampler (6), and
-    /// the view's ambient occlusion (10) with its block (11).
+    /// (binding 4), the BRDF table (binding 5) and their sampler (6), the
+    /// decals (7) and their atlas (8), and the view's ambient occlusion (10)
+    /// with its block (11).
     pub frame: wgpu::BindGroupLayout,
     /// Group 0 of the shadow pass: a cascade's frame alone (binding 0) —
     /// the shadow map is what it draws into.

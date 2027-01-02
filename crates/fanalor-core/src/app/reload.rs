@@ -98,8 +98,8 @@ impl App {
             if self.reload_bus_layout(&path) {
                 continue;
             }
-            // Its interpolation switch and the UI's scaling now, for both
-            // dimensions; the rest read again by the next 3D frame, if one
+            // Its interpolation switch, the UI's scaling and the decals'
+            // limit now, as the game's ticks go by them; the rest read again by the next 3D frame, if one
             // read them.
             let root = self
                 .asset_root
@@ -107,6 +107,7 @@ impl App {
                 .unwrap_or_else(fanalor_assets::default_root);
             if self.reload_physics_interpolation(&path, &root) {
                 self.load_ui_scaling(&root);
+                self.load_decal_limit(&root);
                 self.world3d.reload_settings(&path, &root);
                 continue;
             }

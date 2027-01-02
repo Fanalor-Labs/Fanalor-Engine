@@ -74,6 +74,19 @@ pub(super) struct Candidate {
     pub depth: f32,
 }
 
+impl Candidate {
+    /// The layers it takes decals on: a mesh's light layers, unless it is
+    /// blended; none for a sprite or a UI panel, which are pictures
+    /// themselves.
+    pub fn decal_layers(&self) -> u32 {
+        match self.material {
+            DrawSurface3D::Sprite(_) => 0,
+            _ if self.alpha == AlphaClass::Blend => 0,
+            _ => self.light_layers,
+        }
+    }
+}
+
 /// Every mesh instance in `world`, placed: appended to `out`.
 /// A model that is not finite is left out and warned about once per
 /// entity in `warned.meshes`. Each instance's material is found in `materials`

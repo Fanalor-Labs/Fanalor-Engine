@@ -40,6 +40,8 @@ pub const SURFACE_3D: &str = concat!(
     "\n",
     include_str!("shaders/lamps3d.wgsl"),
     "\n",
+    include_str!("shaders/decals3d.wgsl"),
+    "\n",
     include_str!("shaders/sky_light3d.wgsl"),
     "\n",
     include_str!("shaders/environment3d.wgsl"),
@@ -48,6 +50,10 @@ pub const SURFACE_3D: &str = concat!(
     "\n",
     include_str!("shaders/occlusion3d_read.wgsl")
 );
+
+/// Draws a decal's picture into its cell of the atlas. See
+/// `render3d::decals`.
+pub const DECAL_ATLAS_3D: &str = include_str!("shaders/decal_atlas3d.wgsl");
 
 /// The 3D sky: a gradient by elevation, or a panorama, drawn behind
 /// everything at the far plane. See `render3d::sky`.
