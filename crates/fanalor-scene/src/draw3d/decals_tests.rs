@@ -183,6 +183,41 @@ fn a_view_keeps_the_sixty_four_most_in_its_eye() {
     assert!(has_it(&flat));
 }
 
+/// A ring ahead of an order of its own, and a crowd of prints at the feet:
+/// the prints make room for it, on the mesh and in the view.
+#[test]
+fn a_higher_order_is_not_pushed_out_by_what_is_nearer() {
+    let mut world = World::new();
+    let floor = cube(&mut world, AHEAD, 1);
+    let ahead = |order| Decal3D {
+        order,
+        color: [0.5, 0.0, 0.0],
+        ..Decal3D::disc(0.5)
+    };
+    let ring = insert(&mut world, AHEAD - Vec3::Z * 0.4, ahead(1));
+    for i in 0..MAX_DECALS + 3 {
+        let at = AHEAD + Vec3::new(i as f32 * 0.005, 0.0, 0.3);
+        insert(&mut world, at, Decal3D::disc(0.5));
+    }
+    // Where the ring is among those laid, and how many the floor takes.
+    let on_floor = |list: &DrawList3D| {
+        let laid = list.decals.decals.iter().position(|d| d.color[0] == 0.5);
+        let taken = on(list, floor);
+        let has_it = laid.is_some_and(|at| taken.contains(&(at as u32)));
+        (laid, has_it, taken.len())
+    };
+    let crowded = list(&world);
+    let last = MAX_DECALS - 1;
+    assert_eq!(on_floor(&crowded), (Some(last), true, 16));
+    let said = crowded.decals.crowded;
+    assert_eq!((said.dropped, said.most), (4, MAX_DECALS));
+    // Of their order, it is the farthest; of a lower one, all the more.
+    for order in [0, -1] {
+        world.insert(ring, ahead(order));
+        assert_eq!(on_floor(&list(&world)), (None, false, 16));
+    }
+}
+
 /// Laid by their order, then the later left, whatever their distance: a
 /// camera that moves never swaps two.
 #[test]

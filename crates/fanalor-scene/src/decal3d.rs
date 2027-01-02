@@ -55,8 +55,9 @@ pub enum DecalMark3D {
 /// painted where its posed surface is. A child of a moving entity follows
 /// it, for a decal on something that moves as a whole.
 ///
-/// A view draws the 64 most in its eye, a mesh the sixteen of those that
-/// reach it: nearest, and nearest the middle of the view, first.
+/// A view draws 64, a mesh sixteen of those that reach it: where there are
+/// more, the higher [`order`](Self::order) first, and among equals the
+/// nearest, and nearest the middle of the view.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Decal3D {
     /// The box, in metres: across, how deep it reaches — half above its
@@ -96,8 +97,9 @@ pub struct Decal3D {
     )]
     pub layers: u32,
     /// Which covers which where two meet: the higher. At the same order the
-    /// later left by [`leave`] does, over those of the scene. 0, the
-    /// default, is not written.
+    /// later left by [`leave`] does, over those of the scene. Where there are
+    /// more than are drawn, the lower are left out first. 0, the default, is
+    /// not written.
     #[serde(default, skip_serializing_if = "is_no_order")]
     pub order: i32,
     /// Seconds until its entity is despawned, counted while the simulation

@@ -29,15 +29,18 @@ and the fog come after it, and MSAA holds.
   is its own in the sixteen bits `Instance3D::lights` left over. **No byte, no
   attribute and no varying is added** to any mesh, and number 0 is none: one
   comparison a pixel where no decal reaches. Past 1 023 sets a mesh gives up
-  its farthest decals until what is left is a set there is.
+  the decals it would keep last until what is left is a set there is.
 - **One uniform block of 15 360 bytes**, under WebGL2's 16 KiB: 64 decals of
   112 and the sets' masks. Bindings 7 and 8 of group 0, the atlas read through
   the sky's sampler: thirteen of the sixteen textures a stage has.
-- **Two limits, said once each.** A view lays the **64** whose boxes stand
-  highest by their distance and how far off the middle of the view they are,
-  less their own radius: at the edge of the picture one must be nearer to
-  count as much. A mesh takes the first **sixteen** of them, in that order,
-  that touch its box (the two boxes apart on no axis of either) and share
+- **Two limits, said once each.** A view lays the **64** of the highest
+  `order` and, among equals, those whose boxes stand highest by their distance
+  and how far off the middle of the view they are, less their own radius: at
+  the edge of the picture one must be nearer to count as much. By the distance
+  alone, as it was first, the footprints at a player's own feet pushed the
+  ring of its aim, four metres ahead, off the floor (stage 195): what is to be
+  over the rest is not what the rest push out. A mesh takes the first
+  **sixteen** of them, in that order, that touch its box (the two boxes apart on no axis of either) and share
   a light layer. A list this short does not need the lights' five-term
   measure of importance. They are **painted** by `order`, then by which was
   left last, then by where they stand in the scene: never by the distance, or
