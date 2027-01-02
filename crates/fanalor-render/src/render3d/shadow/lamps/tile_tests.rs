@@ -32,7 +32,7 @@ fn texel(tile: &LampTile3D, side: u32, world: Vec3) -> Option<Vec3> {
     })
 }
 
-/// The face `lamps3d.wgsl`'s `cube_face` picks.
+/// The face `lamps3d.wgsl`'s `lamp3d_face` picks.
 fn face(d: Vec3) -> usize {
     let a = d.abs();
     let of = |v: f32, plus: usize| plus + usize::from(v <= 0.0);

@@ -61,6 +61,20 @@ fn a_custom_surface_composes_valid_from_the_standard_one() {
     assert_ne!(unlit.revision(), shader.revision(), "another shader");
 }
 
+/// What the lamps' shadows are read with is in the same scope as the
+/// material's own source, and keeps out of its names' way.
+#[test]
+fn a_game_s_own_lamp_and_cube_names_compose() {
+    let source = format!(
+        "struct LampTile {{ at: vec4<f32> }};\n\
+         struct LampsGpu {{ tiles: array<LampTile, 2> }};\n\
+         fn cube_face(d: vec3<f32>) -> u32 {{ return u32(d.x > 0.0); }}\n\
+         fn lamp_shadow(x: f32) -> f32 {{ return x; }}\n\
+         fn light_clip(c: vec4<f32>) -> vec4<f32> {{ return c; }}\n{TINTED}"
+    );
+    checked(&source, &["mask"], SurfaceLighting::Lit).expect("composes");
+}
+
 #[test]
 fn the_same_source_is_the_same_revision() {
     let a = checked(TINTED, &["mask"], SurfaceLighting::Lit).expect("valid");

@@ -2,10 +2,11 @@
 // the lamps' layer a light casts through, where in it a point falls, and
 // how much of the light reaches it. Follows shadow3d.wgsl
 // (`shader::SURFACE_3D`), whose map and sampler it reads;
-// `render3d::shadow::lamps` is the CPU side.
+// `render3d::shadow::lamps` is the CPU side. Its names say `3d`, as
+// skin3d.wgsl's do: a material's own source shares their scope.
 
-// One tile (`shadow::LampsGpu`).
-struct LampTileGpu {
+// One tile (`shadow::lamps::uniform`).
+struct Lamp3DTile {
     // From the light to the map: xy / w the texture coordinate, z / w the
     // depth, 0 near the light.
     from_light: mat4x4<f32>,
@@ -16,19 +17,19 @@ struct LampTileGpu {
     bias: vec4<f32>,
 };
 
-struct LampsGpu {
+struct Lamps3DGpu {
     // x: whether any light has a tile; y: the map's layer they are on.
     params: vec4<u32>,
     // x: half a texel, in texture coordinates.
     texel: vec4<f32>,
     // Each light's first tile, a byte each; 255 for none.
     first: array<vec4<u32>, 8>,
-    tiles: array<LampTileGpu, 16>,
+    tiles: array<Lamp3DTile, 16>,
 };
 
 // Which of a point light's six tiles looks along `d`: +X, −X, +Y, −Y, +Z,
 // −Z (`lamps::tile`'s `FACES`).
-fn cube_face(d: vec3<f32>) -> u32 {
+fn lamp3d_face(d: vec3<f32>) -> u32 {
     let a = abs(d);
     let y = select(3u, 2u, d.y > 0.0);
     let z = select(5u, 4u, d.z > 0.0);
@@ -46,7 +47,7 @@ fn cube_face(d: vec3<f32>) -> u32 {
 // the light. Then it is compared at four taps half a texel off, each a
 // bilinear blend of four comparisons: a 3 × 3-texel tent. A tap reads at
 // level 0, no derivative, so it may follow a branch.
-fn lamp_shadow(index: u32, light: PunctualGpu, to_light: vec3<f32>, normal: vec3<f32>) -> f32 {
+fn lamp3d_shadow(index: u32, light: PunctualGpu, to_light: vec3<f32>, normal: vec3<f32>) -> f32 {
     let word = lights.lamps.first[index >> 4u][(index >> 2u) & 3u];
     let first = (word >> ((index & 3u) * 8u)) & 0xFFu;
     if first >= 16u {
@@ -57,7 +58,7 @@ fn lamp_shadow(index: u32, light: PunctualGpu, to_light: vec3<f32>, normal: vec3
     // tile is the one the point is in before it is moved; a tile's margin
     // holds the move.
     let spot = dot(light.spot.xyz, light.spot.xyz) > 0.5;
-    let face = cube_face(from_light);
+    let face = lamp3d_face(from_light);
     let cube = vec3<f32>(f32(face < 2u), f32((face & 6u) == 2u), f32(face >= 4u));
     let axis = select(cube, light.spot.xyz, spot);
     let tile = min(first + select(face, 0u, spot), 15u);

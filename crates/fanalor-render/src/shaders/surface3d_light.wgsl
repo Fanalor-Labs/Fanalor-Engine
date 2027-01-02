@@ -32,7 +32,7 @@ struct Lights3D {
     punctual: array<PunctualGpu, 128>,
     shadow: ShadowGpu,
     sky: SkyLightGpu,
-    lamps: LampsGpu,
+    lamps: Lamps3DGpu,
 };
 
 @group(0) @binding(1) var<uniform> lights: Lights3D;
@@ -141,7 +141,7 @@ fn light_surface(s: Surface, in: SurfaceInput) -> vec3<f32> {
             let reaches = punctual_attenuation(light, to_light);
             var seen = 1.0;
             if lights.lamps.params.x != 0u && receives && reaches > 0.0 {
-                seen = lamp_shadow(index, light, to_light, in.normal);
+                seen = lamp3d_shadow(index, light, to_light, in.normal);
             }
             let radiance = light.color.rgb * (reaches * seen);
             direct = direct + direct_light(n, v, unit_or(to_light, n), radiance, diffuse_color, f0, a, n_dot_v);

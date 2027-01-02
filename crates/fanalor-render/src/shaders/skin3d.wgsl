@@ -85,7 +85,7 @@ fn vs_main_skinned(vertex: VertexIn, instance: InstanceIn, skin: Skin3DIn) -> Ve
 @vertex
 fn vs_shadow_skinned(vertex: VertexIn, instance: InstanceIn, skin: Skin3DIn) -> VertexOut {
     var out = vertex_out(skin3d_vertex(vertex, skin), instance);
-    out.clip = light_clip(out.clip);
+    out.clip = shadow3d_clip(out.clip);
     return out;
 }
 

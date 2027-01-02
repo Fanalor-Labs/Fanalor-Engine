@@ -43,7 +43,7 @@ const MIN_SPOT_HALF_ANGLE: f32 = 0.5 * std::f32::consts::PI / 180.0;
 const NEAR: f32 = 0.05;
 const NEAR_OF_RANGE: f32 = 0.01;
 
-/// A point light's faces, in the order `lamps3d.wgsl`'s `cube_face` names
+/// A point light's faces, in the order `lamps3d.wgsl`'s `lamp3d_face` names
 /// them: the way each looks and its up.
 const FACES: [(Vec3, Vec3); POINT_TILES] = [
     (Vec3::X, Vec3::Y),

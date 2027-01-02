@@ -126,14 +126,14 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
 // needs DEPTH_CLIP_CONTROL, which WebGL2 lacks. A lamp's tile is a
 // perspective (the eye's w 1) from the lamp itself: nothing is in front of
 // it, and what is behind is clipped.
-fn light_clip(clip: vec4<f32>) -> vec4<f32> {
+fn shadow3d_clip(clip: vec4<f32>) -> vec4<f32> {
     return vec4<f32>(clip.xy, select(max(clip.z, 0.0), clip.z, frame.eye.w > 0.5), clip.w);
 }
 
 @vertex
 fn vs_shadow(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     var out = vertex_out(vertex, instance);
-    out.clip = light_clip(out.clip);
+    out.clip = shadow3d_clip(out.clip);
     return out;
 }
 
