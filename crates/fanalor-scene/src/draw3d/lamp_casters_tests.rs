@@ -69,7 +69,7 @@ fn each_tile_lists_what_it_sees_in_range_lit_by_the_light_and_told_to_cast() {
         lamp,
         PointLight3D {
             range: 6.0,
-            layers: 0b10,
+            layers: 0b1,
             shadows: Some(LightShadows3D::default()),
             ..PointLight3D::default()
         },
@@ -77,10 +77,18 @@ fn each_tile_lists_what_it_sees_in_range_lit_by_the_light_and_told_to_cast() {
     let (right, below) = (Vec3::new(3.0, 0.0, 0.0), Vec3::new(0.0, -3.0, 0.0));
     cube(&mut world, right, |_| {});
     cube(&mut world, below, |_| {});
-    cube(&mut world, Vec3::new(-3.0, 0.0, 0.0), |m| m.cast_shadows = false);
-    cube(&mut world, Vec3::new(0.0, 3.0, 0.0), |m| m.light_layers = 0b1);
-    cube(&mut world, Vec3::new(0.0, 0.0, -3.0), |m| m.material = Some(glass));
+    cube(&mut world, Vec3::new(-3.0, 0.0, 0.0), |m| {
+        m.cast_shadows = false
+    });
+    cube(&mut world, Vec3::new(0.0, 3.0, 0.0), |m| {
+        m.light_layers = 0b10
+    });
+    cube(&mut world, Vec3::new(0.0, 0.0, -3.0), |m| {
+        m.material = Some(glass)
+    });
     cube(&mut world, Vec3::new(0.0, 0.0, 8.0), |_| {});
+    // Before three tiles' far planes, in their corner, but out of range.
+    cube(&mut world, Vec3::splat(5.0), |_| {});
 
     let mut meshes = Meshes::new();
     let mut list = DrawList3D::from_world(&world, &view(), &mut meshes, Some(&materials), None);

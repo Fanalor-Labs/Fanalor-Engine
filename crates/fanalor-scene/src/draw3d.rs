@@ -45,6 +45,8 @@ mod joints;
 #[cfg(test)]
 mod joints_tests;
 mod lamp_casters;
+#[cfg(test)]
+mod lamp_casters_tests;
 mod lights;
 #[cfg(test)]
 mod margin_tests;
