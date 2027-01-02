@@ -29,7 +29,7 @@ impl AlphaClass {
 }
 
 /// Which pass a surface pipeline draws for: the main colour pass, the
-/// shadow map's, and the editor's ID pass.
+/// shadow map's, the editor's ID pass and the camera's depth alone.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
 pub enum SurfacePass {
     /// The camera's colour and depth.
@@ -39,11 +39,6 @@ pub enum SurfacePass {
     /// front of the cascade flattened onto it (`vs_shadow`), an opaque
     /// surface with no fragment stage, a masked one cut out (`fs_cutout`).
     Shadow,
-    /// The camera's depth alone, one sample a pixel, drawn before the main
-    /// pass for its ambient occlusion: the main pass's own vertex entries and
-    /// group 0, an opaque surface with no fragment stage, a masked one cut
-    /// out.
-    Depth,
     /// The editor's ID pass (stage 146): each fragment's instance id and
     /// depth into the bank's target — the pick's
     /// [`PICK_FORMAT`](crate::render3d::PICK_FORMAT), or the outline's
@@ -52,6 +47,11 @@ pub enum SurfacePass {
     /// whole (`fs_id`), a masked or blended one where it shows
     /// (`fs_id_cutout`) — so a click picks what is seen.
     Id,
+    /// The camera's depth alone, one sample a pixel, drawn before the main
+    /// pass for its ambient occlusion: the main pass's own vertex entries and
+    /// group 0, an opaque surface with no fragment stage, a masked one cut
+    /// out.
+    Depth,
 }
 
 /// What a surface pipeline's vertex stage reads: a mesh's own vertices

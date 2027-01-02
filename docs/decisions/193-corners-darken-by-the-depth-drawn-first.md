@@ -44,6 +44,13 @@ it into the ambient alone. Particles fade by the same depth.
   `Rgba8Unorm`, which every backend draws, and one texture in the lit stage.
   Rejected: Bevy's own, which needs compute and no MSAA; a hemisphere of
   random points, which needs many more reads to be as quiet.
+  - *A hair over the plane is level with it*, up to 3 % of its distance and
+    whole from 6 % on. A read off the slice may lie behind the point along
+    it, where a hair over the plane is straight up and a hair under is
+    nothing: on the sign of a depth's last bit hung 3.5 % of a far floor's
+    light, on WARP and not on lavapipe. 3 % is ten times what a corner put at
+    a 256th of a pixel lifts the nearest read, at any distance; 1 % left the
+    boards below darkened where they are two pixels wide.
 - **It darkens the ambient and the sky's light**, diffuse and reflected, not
   a sun's, a lamp's nor an emission. **Times the material's own occlusion**:
   a texture holds what its relief hides, finer than a depth of the meshes
@@ -90,13 +97,15 @@ it into the ambient alone. Particles fade by the same depth.
 - A box off the floor, before a wall far behind: the wall round it keeps all
   of its light. Under a sun and a lamp, or an emission: 0 levels apart.
 - A floor of six kilometres seen from 1.5 m up, at 1080 rows, turned three
-  ways: every pixel keeps all its light (0.988 at the least on GL). Nearly
+  ways: every pixel keeps all its light, also with seventeen times a depth's
+  last bit of noise in what is read, and boards laid 0.01 to 0.3 mm uneven
+  (0.965 before). Nearly
   three hundred leaves and twigs one to three pixels wide against the sky,
   and a cable two pixels wide before the corner's seam at eight heights: none
   darkened. A box's top one row high and more keeps its light, and the wall
   in a gap of two or three pixels between boxes 0.66 of it at the most.
 - A crown of fifteen hundred leaves a few pixels long, against itself four
-  times as large: 0.6 % of its pixels more than a tenth darker than any the
+  times as large: 0.8 % of its pixels more than a tenth darker than any the
   larger has there. As first built it was 3.5 %.
 - Off, and turned off after having been on: the same picture to the bit, no
   pass, no texture.

@@ -23,6 +23,12 @@ const MOST_HEIGHT: f32 = 0.15;
 // From this share of the radius on, what occludes counts less, to nothing
 // at the radius.
 const FALLOFF_FROM: f32 = 0.4;
+// What rises over a surface's plane by no more than this share of its distance
+// is level with it, and by twice it counts whole. A device puts a corner at a
+// 256th of a pixel, which lifts what is read a pixel and a half away by 0.3 %
+// however far it is, twice that and more for a narrow one; a depth's last bit
+// by less.
+const LEVEL: f32 = 0.03;
 
 // A texel of the occlusion: how much of the ambient is seen, and the depth it
 // was made at, all but the last seven of its bits. Four bytes, so that every
@@ -128,8 +134,11 @@ struct Side {
 // `side`; that of the surface's own plane where it is too far to count, or
 // nothing. What is read lies at whole pixels, a little off the slice, so it
 // counts by how far it is over the surface's plane and not by the angle it is
-// seen at: a floor seen along it would darken itself. Off the picture the
-// nearest of its edge stands for it, in no slice at all.
+// seen at: a floor seen along it would darken itself. Off the slice it may
+// also lie behind the point, where a hair over the plane is all the way up and
+// a hair under is nothing: so near the plane it counts by its angle to it,
+// which goes to nothing with its height. So does what is off the picture, the
+// nearest of its edge standing for it, in no slice at all.
 fn horizon(pixel: vec2<i32>, here: vec3<f32>, normal: vec3<f32>, side: Side, radius: f32, size: vec2<i32>) -> f32 {
     let at = clamp(pixel, vec2<i32>(0), size - 1);
     let depth = depth_at(at, size);
@@ -139,7 +148,10 @@ fn horizon(pixel: vec2<i32>, here: vec3<f32>, normal: vec3<f32>, side: Side, rad
     let over = max(dot(off, normal), 0.0);
     let inside = atan2(over / side.share, dot(off, side.way));
     let outside = asin(min(over / apart, 1.0));
-    let rises = select(outside, inside, all(at == pixel) && over > 0.0);
+    let clear = clamp(over / (apart * LEVEL) - 1.0, 0.0, 1.0);
+    // Chosen and not mixed by nothing: past the picture's edge what is read may
+    // be the point itself, and D3D's `atan2(0, 0)` is not a number.
+    let rises = select(outside, mix(outside, inside, clear), all(at == pixel) && clear > 0.0);
     let seen = cos(max(side.low - rises, 0.0));
     return mix(cos(side.low), seen, select(counts, 0.0, depth <= 0.0));
 }
