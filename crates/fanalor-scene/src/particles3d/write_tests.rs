@@ -108,8 +108,10 @@ fn each_facing_turns_the_quad_its_way() {
     assert_eq!((right, up), (Vec3::X * 0.5, Vec3::NEG_Z * 0.5));
 
     let (right, up) = facing(ParticleFacing3D::Motion { stretch: 0.5 });
-    // As long as its size and what it covers in half a second.
-    assert!((up - Vec3::X * (0.5 + 0.75)).length() < 1e-5, "{up}");
+    // Its size, and what it covers in half a second along the way.
+    let top = up - Vec3::X * 0.75;
+    assert!((top.length() - 0.5).abs() < 1e-5 && top.dot(eye).abs() < 1e-4);
+    assert!(top.x > 0.0 && up.cross(right).dot(eye).abs() > 1.0, "{up}");
     assert!((right.length() - 0.5).abs() < 1e-5 && right.dot(eye).abs() < 1e-4);
 }
 
@@ -122,6 +124,35 @@ fn a_still_one_along_its_motion_faces_the_camera() {
         let (right, up) = axes(&written(&emitter, &HERE, &view)[0]);
         assert!((right - Vec3::X * 0.5).length() < 1e-5, "{right}");
         assert!((up - Vec3::Y * 0.5).length() < 1e-5, "{up}");
+    }
+}
+
+/// Rain seen from above: near the middle of the picture a drop comes ever
+/// straighter at the eye.
+#[test]
+fn one_coming_at_the_eye_shrinks_to_a_dot_and_no_further() {
+    let eye = Vec3::new(0.0, 0.0, 5.0);
+    let view = view_from(eye, Vec3::ZERO);
+    let (speed, stretch) = (10.0, 0.2);
+    let mut before = 0.5;
+    for tenth in 0..=200 {
+        let angle = (tenth as f32 * 0.1).to_radians();
+        let velocity = Vec3::new(angle.sin(), 0.0, angle.cos()) * speed;
+        let mut emitter = holding(vec![born(Vec3::ZERO, velocity)]);
+        emitter.facing = ParticleFacing3D::Motion { stretch };
+        let (right, up) = axes(&written(&emitter, &HERE, &view)[0]);
+        // What the eye sees of each: what lies across its line of sight.
+        let seen = |v: Vec3| v.reject_from(eye).length();
+        assert!((seen(right) - 0.5).abs() < 1e-4, "{tenth}: {right}");
+        let length = seen(up);
+        let want = 0.5 + angle.sin() * speed * stretch * 0.5;
+        assert!((length - want).abs() < 1e-4, "{tenth}: {length} {want}");
+        // A tenth of a degree is no jump.
+        assert!(
+            (length - before).abs() < 2.5e-3,
+            "{tenth}: {before} {length}"
+        );
+        before = length;
     }
 }
 

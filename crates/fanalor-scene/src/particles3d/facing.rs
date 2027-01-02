@@ -20,8 +20,9 @@ pub enum ParticleFacing3D {
     Ground,
     /// Drawn out along its motion, turned about it toward the camera:
     /// sparks, rain. Its width is the particle's size; its length that and
-    /// what it covers in `stretch` seconds. One that stands still faces the
-    /// camera.
+    /// what it covers in `stretch` seconds, as seen from the camera: one
+    /// that comes straight at it, or stands still, is as wide as it is long,
+    /// facing it.
     Motion {
         /// Seconds of its motion added to its length.
         stretch: f32,
@@ -106,15 +107,22 @@ impl Facing {
     /// drawn out by `velocity`.
     pub fn axes(&self, position: Vec3, velocity: Vec3, rotation: f32, half: f32) -> (Vec3, Vec3) {
         if let Some(stretch) = self.stretch {
-            let speed = velocity.length();
             let to_eye = self.back.unwrap_or(self.eye - position);
-            let side = velocity.cross(to_eye).normalize_or_zero();
-            // Still, or coming straight at the eye: a dot either way.
-            if speed > 0.0 && side != Vec3::ZERO {
-                let along = velocity / speed * (half + speed * stretch * 0.5);
-                return (side * half, along);
-            }
-            return (self.right * half, self.up * half);
+            let side = velocity.cross(to_eye);
+            let drawn_out = velocity * (stretch * 0.5);
+            // Still, or within rounding of straight at the eye.
+            let straight = 1e-10 * velocity.length_squared() * to_eye.length_squared();
+            let Some(side) = Some(side.length_squared())
+                .filter(|&turned| turned > straight)
+                .map(|turned| side / turned.sqrt())
+            else {
+                return (self.right * half, self.up * half);
+            };
+            // The dot it is at rest faces the eye, its top the way it is
+            // seen to go, and only what the motion adds lies along the
+            // motion: end on that closes up, and the dot is left.
+            let top = to_eye.cross(side).normalize_or_zero();
+            return (side * half, top * half + drawn_out);
         }
         if rotation == 0.0 {
             return (self.right * half, self.up * half);
