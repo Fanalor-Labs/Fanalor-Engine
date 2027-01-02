@@ -8,49 +8,30 @@
 
 A 2D/3D game engine written in Rust on top of [`wgpu`](https://github.com/gfx-rs/wgpu) (Vulkan, Metal, DX12, GL, WebGPU) and [`winit`](https://github.com/rust-windowing/winit).
 
-> **Status: 0.6.6 — animation and interaction.** It has an editor, a
-> player, native and web export, multiplayer over UDP and WebSocket, and
-> games written as Rust crates the editor hot reloads. 0.5 added 3D as a
+> **Status: 0.7.0 — visual quality for 3D.** It has an editor, a player,
+> native and web export, multiplayer over UDP and WebSocket, and games
+> written as Rust crates the editor hot reloads. 0.5 added 3D as a
 > parallel subsystem in the same engine and the same `World`: its own
 > transform, cameras and depth-tested pass with PBR materials, lights,
 > cascaded shadows and image-based light; its own physics with characters
 > and joints; glTF models with their animations and skins; the editor's 3D
 > view; mouse look, 3D sound and 3D networking; 2D sprites, scenes and
 > HUDs in the 3D world; `cargo xtask new-game --3d` and the networked 3D
-> sample `courtyard`. 0.5.1–0.5.3 paid its debt and fixed what a first
-> test on a real phone found. 0.6 makes a character react and the world
-> answer: a clip fires named events and sounds as it plays, a 3D limb
-> reaches a target by two bones and a pole and a head turns to look, and a
-> character falls as a ragdoll the editor makes from its skeleton; a game
-> is told which 3D object the mouse or a finger is over and clicks, and a
-> UI panel stands in the 3D world and is pressed like the HUD; a model
-> collides by its node names (`-col`, `UCX_`, …). The 3D editor snaps to
-> surfaces, floors and vertices, gives a model a variant, edits a prefab
-> where it stands in its scene and shows every asset as a thumbnail kept
-> on disk. A game can live in a repository of its own, taking the engine
-> by a release tag, and Fanalor Hub, attached to each release, makes,
-> opens and upgrades such projects. 0.6 removes 0.4's names and reviews
-> the public API; from 0.6.0 on, a patch keeps it. See
-> [CHANGELOG.md](CHANGELOG.md), which lists each release's notes; 0.6.0's
-> has "Migrating from 0.5". 0.6.1 fixes what the first game made in its
-> own repository found: hot reload on Windows and a crash on Play after a
-> reload, a capsule character falling through a box floor's diagonal,
-> Fanalor Hub's new-project form and a new game's CI running out of disk.
-> 0.6.2 lets a game quit from its own Quit button, translates the options
-> screen, frees the voices of sounds too far to hear, lets a material
-> sway its vertices, draws skinned crowds for less and opens a game's
-> first scene with its prefab instances whole. 0.6.3 copies, cuts and
-> pastes in text fields and gives a game the clipboard, measures a text
-> before it is drawn, lets a game put a transport of its own around the
-> engine's sockets, a dedicated server's included, and moves a 3D
-> character for the cost of the colliders near it, not the world's. 0.6.4
-> no longer draws a predicted player in the past between two steps, makes
-> a 3D mesh floor solid in a world with no body and keeps what a game
-> changed on the prefab instances that stay through a scene change; it
-> hides a password as it is typed, tells a game that its window is
-> closing, so that it can save, gives it the screen's size in UI points,
-> and a surface material eight textures of its own. 0.6.5 runs a game on
-> an Android phone, packaged as an APK by one command.
+> sample `courtyard`. 0.6 made a character react and the world answer:
+> events on clips, IK, ragdolls, clicks on 3D objects, UI panels in the 3D
+> world, an editor that snaps to surfaces, floors and vertices, and a game
+> in a repository of its own with Fanalor Hub; its patches added copy and
+> paste, hidden text fields, a screen's and a text's size, a transport of
+> the game's own and games on Android phones. 0.7 is how 3D looks: a
+> ground that does not shimmer far away and blends up to eight painted
+> layers in one material; shadows from point and spot lights; decals —
+> footprints, scorches, the ring of an area; 3D particles — fire, smoke,
+> dust and sparks; ambient occlusion in corners and contacts; and low,
+> medium or high for the player to pick, a phone starting at low. It draws
+> on WebGPU and WebGL2. Its cost on a real GPU is not measured yet. From
+> 0.7.0 on, a 0.7.x patch keeps the API. See
+> [CHANGELOG.md](CHANGELOG.md), which lists each release's notes; 0.7.0's
+> has "Migrating from 0.6".
 
 The project site is [fanalor.dev/Fanalor-Engine](https://fanalor.dev/Fanalor-Engine/) (`website/`). English is the default. Spanish (Spain) is at [fanalor.dev/Fanalor-Engine/es/](https://fanalor.dev/Fanalor-Engine/es/).
 
@@ -503,11 +484,23 @@ characters it marks, not by everything that stands in the world (decision
 `cargo xtask dist --android-emulator` packages a game for the Android
 emulator on a PC (d173).
 
+**Version 0.7.0 is visual quality for 3D** (stages 187–196): 0.6 patched
+on its own branch while 0.7 is built (187); a picture's smaller levels for
+the surfaces that show it, and anisotropic filtering (188); a material's
+texture that holds layers, and a ground shader that blends eight (189);
+shadows from point and spot lights (190); decals on 3D surfaces (191); what
+the particles of both dimensions share (192a) and the 3D emitter (192b);
+ambient occlusion and soft particles (193); the graphics' quality, picked by
+the player (194); the courtyard with all of it (195) and new projects made
+for the engines that read them (195a); then everything played together
+(196). Scene files are version 4 (`cargo xtask migrate`), and the release's
+notes have "Migrating from 0.6". Bloom, the tone curves and automatic
+exposure are 0.5's or older. 0.7 was built and tested on software
+rasterizers: what it costs on a real GPU is still to be measured.
+
 **What comes next** is planned, not built; each release gets a spec of its
-own, after a look at Godot, Unity, Unreal and Bevy.
-**0.7** is visual quality: post-processing (bloom, ambient occlusion, tone
-mapping), decals (stage 191, done) and 3D particles (stage 192b, done). **0.8** is big worlds: a 3D navigation
-mesh, LOD, occlusion culling and terrain.
+own, after a look at Godot, Unity, Unreal and Bevy. **0.8** is big worlds: a
+3D navigation mesh, LOD, occlusion culling and terrain.
 
 | Stage | Scope | State |
 | --- | --- | --- |
@@ -729,6 +722,8 @@ mesh, LOD, occlusion culling and terrain.
 | 191 | `Decal3D`: a picture, a disc or a ring laid over the surfaces in a box, before the light — the sun, the shadows and the lamps fall on it, `emission` shows it in the dark, `normal_fade` keeps it off the faces turned away, `layers` and `order` say what takes it and what covers what, a `lifetime` fades it out; custom surfaces take it too; `tick.decal` leaves one, the project's `decal_limit` letting the oldest go; 64 a view from one uniform block and 16 a mesh, named in bits its instance had spare, the pictures in one atlas whose levels never bleed; a ring of 2 m within half a pixel of its circle; no decal, the same picture to the bit; WebGL2 too ([decision 191](docs/decisions/191-a-decal-is-read-in-the-lit-shader-before-the-light.md)) | done |
 | 192a | What particles of both dimensions share — births, bursts, sizes and colours over a life, an emitter's seed, and the inspector's curve, gradient and flipbook editors — free of 2D's emitter, which is `ParticleEmitter2D` now that a 3D one comes (192b); scene format version 4, a version 3 scene with an emitter loading and saving as its twin; 18 emitters stepped 400 times, the same to the bit | done |
 | 192b | `ParticleEmitter3D`: fire, smoke, dust and sparks between the meshes — born at a point or through a sphere, a box, a cone or a ring, pulled, dragged and turned by 2D's curves, gradients and flipbooks, facing the camera, upright, flat on the ground or drawn out along the motion, by alpha or added, lit by the sun and the ambient or in their own colours; simulated on the CPU and drawn in one instanced draw an emitter of 64 bytes a particle, sorted among the blended by its middle; a wall hides the one behind it and a pane behind one shows round it, added light the same in any order within 1/255, on WebGL2 too; ten emitters of 1 000 advanced and written in 0.42 ms on one core; Create ▸ 3D ▸ Particles, the live preview, the shape drawn in the view | done |
+| 193 | Ambient occlusion: the opaque surfaces' depth drawn first, by the same vertex stage as every pass, ground truth occlusion made from it at half the size and read by the lit surfaces into the ambient alone — a corner 30 to 43 % darker than the open wall, which keeps all its light, with no halo round a box before a far wall; one texture more in the lit stage, 14 of WebGL2's 16; off, the same picture to the bit and no pass; `ParticleEmitter3D::soft`, a particle that fades before the floor by the same depth ([decision 193](docs/decisions/193-corners-darken-by-the-depth-drawn-first.md)) | done |
+| 194 | The player picks the 3D graphics' quality: low, medium or high, on the options screen and from `tick.graphics`, drawn from the next frame and kept with the other options; the platform's until then — high on a computer, medium in its browser, low on a phone; high is the project's own settings and the lower two each a most, a setting at a time, under `quality` in `default.render.ron`; an options file with a word the game does not know keeps the rest ([decision 194](docs/decisions/194-a-lower-quality-is-the-most-a-level-draws.md)) | done |
 | 195 | The courtyard, the 3D sample, with what 0.7 draws, made as a game makes it: a ground of flagstones, moss and worn earth, a torch that flickers and casts shadows with its flame and smoke, footprints that fade and dust at a run's steps, a ring where a tag would land, ambient occlusion, and the options screen by mouse, keys, gamepad and finger; each screen makes its own effects, in a match too ([decision 195](docs/decisions/195-the-courtyard-uses-what-0-7-added-together.md)) | done |
 | 195a | A new project is made for the engines that read it: `template/since.txt` names the first engine the template is for, and `new-game --standalone` and Fanalor Hub refuse any but that one and the later patches of its minor before writing anything, saying what to use instead — that version's own Hub or checkout; a checkout is judged by its own files, and a build on its way to a release is refused its tag until it is out; a digest of the template and `release-check` hold the file to the release ([decision 195a](docs/decisions/195a-a-new-project-is-made-for-the-engines-that-read-it.md)) | done |
 
