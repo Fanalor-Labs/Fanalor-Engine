@@ -17,6 +17,7 @@
 
 mod bounds;
 mod depth;
+mod depth_draws;
 mod exposure;
 mod frame_group;
 mod frustum;

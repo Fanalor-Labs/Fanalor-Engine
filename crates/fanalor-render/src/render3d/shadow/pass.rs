@@ -3,11 +3,12 @@
 
 use super::cascades::ShadowCascades3D;
 use super::casters::ShadowCasters3D;
-use super::draw::{draw_casters, key, LightFrame};
+use super::draw::LightFrame;
 use super::holds::{ShadowIdle, ShadowLayers};
 use super::lamps::{LampDraws, LampPass, LampShadows3D, LampsGpu};
 use super::map::{ShadowMap3D, SHADOW_CLEAR};
 use super::settings::MAX_CASCADES;
+use crate::render3d::depth_draws::{depth_key, draw_depth};
 use crate::render3d::instance_buffer::upload_instances;
 use crate::render3d::lighting::FrameUniform3D;
 use crate::render3d::scene::Scene3D;
@@ -118,7 +119,7 @@ impl ShadowPass3D {
         let suns = sun.map_or(&[][..], |_| scene.casters.draws);
         let lamps_casters = lamps.map_or(&[][..], |_| scene.casters.lamps.draws);
         for draw in suns.iter().chain(lamps_casters) {
-            if let Some(key) = key(draw) {
+            if let Some(key) = depth_key(draw, self.bank.pass()) {
                 self.bank.prepare(device, key, draw.material.shader());
             }
         }
@@ -274,6 +275,6 @@ fn draw_cascades(
                 &[]
             });
         let draws = draws.iter().map(|draw| (draw, draw.instances.clone()));
-        draw_casters(&mut pass, bank, instances, palettes, draws);
+        draw_depth(&mut pass, bank, instances, palettes, draws);
     }
 }
