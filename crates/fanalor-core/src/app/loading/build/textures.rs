@@ -3,31 +3,35 @@
 
 use fanalor_assets::AssetPath;
 use fanalor_jobs::JobPool;
+use fanalor_render::texture::TextureUse;
 
 use super::super::decodes::Decodes;
 use crate::app::App;
 
 impl App {
-    /// The textures of `paths` this load must wait for, each decode started
-    /// unless another load already has. None without a texture store (a
+    /// The textures of `images` this load must wait for, each decode started
+    /// — with the smaller levels its surfaces read — unless another load
+    /// already has. None without a texture store (a
     /// run with no window has nothing to upload to).
     pub(super) fn request_decodes(
         &self,
-        paths: Vec<AssetPath>,
+        images: Vec<(AssetPath, Vec<TextureUse>)>,
         decodes: &mut Decodes,
         jobs: &JobPool,
     ) -> Vec<AssetPath> {
         let Some(textures) = self.textures.as_ref() else {
             return Vec::new();
         };
-        let wanted: Vec<AssetPath> = paths
+        images
             .into_iter()
-            .filter(|path| decodes.is_pending(path) || textures.needs_decode(path))
-            .collect();
-        for path in &wanted {
-            decodes.request(jobs, textures.root(), path);
-        }
-        wanted
+            .filter_map(|(path, uses)| {
+                let wanted = decodes.is_pending(&path) || textures.needs_decode(&path);
+                wanted.then(|| {
+                    decodes.request(jobs, textures.root(), &path, &uses);
+                    path
+                })
+            })
+            .collect()
     }
 
     /// Uploads pixels decoded on the pool, if there is still a device.

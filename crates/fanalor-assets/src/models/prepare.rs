@@ -5,6 +5,7 @@ use std::path::Path;
 
 use fanalor_gltf::{ImageSource, Limits, Model, TextureRef};
 use fanalor_render::render3d::{AlphaMode, MeshData3D, SkinVertex3D, UvTransform, Vertex3D};
+use fanalor_render::texture::TextureUse;
 
 use super::beside;
 use super::label::ModelLabel;
@@ -20,16 +21,26 @@ pub(crate) struct Prepared {
     pub meshes: Vec<(Option<String>, Vec<PreparedPrimitive>)>,
     /// Each material's name, sub-asset path and file.
     pub materials: Vec<(Option<String>, AssetPath, MaterialFile)>,
-    /// Each image: the path it is cached under, and — for one inside the
-    /// model — its encoded bytes, decoded one at a time as it is installed
-    /// so a model never holds every image's pixels at once. A file beside
-    /// the model is loaded by `Textures` itself.
-    pub images: Vec<(AssetPath, Option<Vec<u8>>)>,
+    /// Each image, in the file's order.
+    pub images: Vec<PreparedImage>,
     /// Files beside the model it read: its buffers, whatever their
     /// extension.
     pub dependencies: Vec<AssetPath>,
     /// The parsed model, its meshes emptied (they are in `meshes`).
     pub model: Model,
+}
+
+/// One image a model names, decoded as it is installed.
+#[derive(Debug)]
+pub(crate) struct PreparedImage {
+    /// The path it is cached under.
+    pub path: AssetPath,
+    /// Its encoded bytes, for one inside the model; `None` for a file
+    /// beside it.
+    pub encoded: Option<Vec<u8>>,
+    /// What the model's own materials read it as: what its smaller levels
+    /// are made for.
+    pub uses: Vec<TextureUse>,
 }
 
 /// One primitive, ready for `Meshes`.
@@ -86,7 +97,7 @@ pub(crate) fn prepare(root: &Path, path: &AssetPath, limits: &Limits) -> Result<
     // copied.
     let mut images = Vec::with_capacity(model.images.len());
     for (index, image) in model.images.iter_mut().enumerate() {
-        images.push(match &mut image.source {
+        let (path, encoded) = match &mut image.source {
             ImageSource::Embedded { bytes, .. } => (
                 ModelLabel::Image(index).path(path),
                 Some(std::mem::take(bytes)),
@@ -100,16 +111,21 @@ pub(crate) fn prepare(root: &Path, path: &AssetPath, limits: &Limits) -> Result<
                     ))
                 }
             },
+        };
+        images.push(PreparedImage {
+            path,
+            encoded,
+            uses: Vec::new(),
         });
     }
     let image_path = |texture: Option<TextureRef>| -> String {
         texture
             .and_then(|t| images.get(t.image))
-            .map(|(at, _)| at.as_str().to_owned())
+            .map(|image| image.path.as_str().to_owned())
             .unwrap_or_default()
     };
 
-    let materials = model
+    let materials: Vec<(Option<String>, AssetPath, MaterialFile)> = model
         .materials
         .iter()
         .enumerate()
@@ -147,6 +163,19 @@ pub(crate) fn prepare(root: &Path, path: &AssetPath, limits: &Limits) -> Result<
             )
         })
         .collect();
+    for (_, _, file) in &materials {
+        // Paths checked when they were resolved: none is refused here.
+        let Ok(uses) = file.surface_image_uses() else {
+            continue;
+        };
+        for (at, read_as) in uses {
+            for image in images.iter_mut().filter(|image| image.path == at) {
+                if !image.uses.contains(&read_as) {
+                    image.uses.push(read_as);
+                }
+            }
+        }
+    }
 
     let mut meshes = Vec::with_capacity(model.meshes.len());
     for (mesh_index, mesh) in std::mem::take(&mut model.meshes).into_iter().enumerate() {

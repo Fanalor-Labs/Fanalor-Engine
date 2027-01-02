@@ -13,21 +13,23 @@
 //! ([`provide`](Textures::provide) swaps under the same handle).
 
 use fanalor_jobs::JobPool;
-use fanalor_render::texture::DecodedImage;
+use fanalor_render::texture::TextureUse;
 use fanalor_render::wgpu::{BindGroupLayout, Device, Queue};
 use fanalor_render::{Filter, Texture};
 
-use super::{decode_file, is_render_texture, placeholder_texture, Textures};
+use super::{decode_picture, is_render_texture, placeholder_texture, Picture, Textures};
 use crate::error::AssetError;
 use crate::handle::Handle;
 use crate::path::AssetPath;
 
-/// A file to read again: its path, its handle, and once decoded its pixels.
-type FileSlot = (
-    AssetPath,
-    Handle<Texture>,
-    Option<Result<DecodedImage, AssetError>>,
-);
+/// A file to read again: its path, its handle, and the levels it had; once
+/// decoded, its pixels and those.
+struct FileSlot {
+    path: AssetPath,
+    handle: Handle<Texture>,
+    uses: Vec<TextureUse>,
+    picture: Option<Result<Picture, AssetError>>,
+}
 
 /// The pixels a generated texture was last given, kept for
 /// [`Textures::recreate`]: nothing on disk stands behind them.
@@ -79,25 +81,37 @@ impl Textures {
         let mut named = std::collections::HashSet::new();
         for (path, &handle) in &self.by_path {
             named.insert(handle);
-            if self.provided.contains(&handle) {
+            if self.provided.contains_key(&handle) {
                 continue;
             }
             if is_render_texture(path.as_str()) {
                 render_textures.push((path.clone(), handle));
             } else {
-                files.push((path.clone(), handle, None));
+                let uses = self.store.get(handle).map(|t| t.level_uses().collect());
+                files.push(FileSlot {
+                    path: path.clone(),
+                    handle,
+                    uses: uses.unwrap_or_default(),
+                    picture: None,
+                });
             }
         }
         let root = self.root.clone();
         jobs.for_each_chunk_mut(&mut files, 1, |_, chunk| {
-            for (path, _, slot) in chunk {
-                *slot = Some(decode_file(&root, path));
+            for slot in chunk {
+                slot.picture = Some(decode_picture(&root, &slot.path, &slot.uses));
             }
         });
-        for (path, handle, image) in files {
-            let texture = image
+        for FileSlot {
+            path,
+            handle,
+            picture,
+            ..
+        } in files
+        {
+            let texture = picture
                 .expect("every slot is decoded before the scope returns")
-                .and_then(|image| self.upload(device, queue, &path, &image));
+                .and_then(|picture| self.upload(device, queue, &path, &picture));
             match texture {
                 Ok(texture) => self.swap(device, handle, texture),
                 Err(e) => {
@@ -122,13 +136,13 @@ impl Textures {
             }
         }
         for handle in handles {
-            if named.contains(&handle) && !self.provided.contains(&handle) {
+            if named.contains(&handle) && !self.provided.contains_key(&handle) {
                 continue;
             }
             if self.made_targets.contains_key(&handle) {
                 continue;
             }
-            if self.provided.contains(&handle) {
+            if self.provided.contains_key(&handle) {
                 // Until its model provides it again.
                 self.checker(device, queue, handle);
                 checkers += 1;

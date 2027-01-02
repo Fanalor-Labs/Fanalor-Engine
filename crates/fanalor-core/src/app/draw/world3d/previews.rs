@@ -43,11 +43,21 @@ struct Request {
 struct Shown {
     target: RenderTarget,
     id: TextureId,
-    /// What it last drew, and through which texture views: a texture
-    /// reloaded under its path has new ones.
-    drawn: Option<(SurfaceSource, Vec<wgpu::TextureView>, wgpu::TextureFormat)>,
+    /// What it last drew.
+    drawn: Option<Drawn>,
     /// The last [`SurfacePreviews::draw`] it was asked for before.
     asked: u64,
+}
+
+/// Everything a preview's picture depends on: drawn again when it changes.
+#[derive(PartialEq)]
+struct Drawn {
+    source: SurfaceSource,
+    /// A texture reloaded under its path, or given the levels the material
+    /// reads, has new ones.
+    views: Vec<wgpu::TextureView>,
+    format: wgpu::TextureFormat,
+    anisotropy: u32,
 }
 
 /// The previews asked for and those drawn.
@@ -119,8 +129,8 @@ impl SurfacePreviews {
         let format = renderer.context().format();
         meshes.upload(&device, &queue);
         for request in std::mem::take(&mut self.requests) {
-            for path in request.source.textures.iter() {
-                textures.load(&device, &queue, path);
+            for (path, read_as) in request.source.image_uses() {
+                textures.load_for(&device, &queue, path, &[read_as]);
             }
             let shown = self
                 .shown
@@ -144,14 +154,20 @@ impl SurfacePreviews {
                 });
             let images = images(textures, &request.source.textures);
             let white = renderer.surface_layouts().white.clone();
-            let mut views = images.first.views(&white).to_vec();
-            views.extend(
-                images
-                    .more
-                    .iter()
-                    .map(|image| image.as_ref().map_or(&white, |image| image.view()).clone()),
-            );
-            let wanted = (request.source.clone(), views, renderer.hdr_3d().format);
+            let standard = &request.source.standard;
+            let mut views = images.first.views_for(standard, &white).to_vec();
+            views.extend(images.more.iter().map(|image| {
+                image
+                    .as_ref()
+                    .map_or(&white, |image| image.view_for(standard))
+                    .clone()
+            }));
+            let wanted = Drawn {
+                source: request.source.clone(),
+                views,
+                format: renderer.hdr_3d().format,
+                anisotropy: renderer.anisotropy(),
+            };
             if shown.drawn.as_ref() == Some(&wanted) {
                 continue;
             }

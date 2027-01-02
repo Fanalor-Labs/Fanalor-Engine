@@ -6,7 +6,7 @@ use fanalor_render::texture::decode_image;
 use fanalor_testkit::gltf::{primitive, GltfBuilder};
 use fanalor_testkit::{jpeg_bytes, png_bytes, scratch_root};
 
-use super::prepare::prepare;
+use super::prepare::{prepare, PreparedImage};
 use crate::path::AssetPath;
 
 fn path(raw: &str) -> AssetPath {
@@ -71,7 +71,11 @@ fn a_gltf_with_a_bin_and_a_texture_beside_it_names_both_under_the_root() {
     let prepared = prepare(&root, &path("models/crate.gltf"), &Limits::DEFAULT).expect("read");
     assert_eq!(prepared.dependencies, vec![path("models/crate.bin")]);
     assert_eq!(prepared.images.len(), 1);
-    let (at, decoded) = &prepared.images[0];
+    let PreparedImage {
+        path: at,
+        encoded: decoded,
+        ..
+    } = &prepared.images[0];
     assert_eq!(at.as_str(), "textures/wood grain.png");
     assert!(
         decoded.is_none(),
@@ -128,8 +132,8 @@ fn embedded_png_and_jpeg_images_decode_under_their_labels() {
 
     let prepared = prepare(&root, &path("m.glb"), &Limits::DEFAULT).expect("read");
     // Kept encoded, decoded one at a time as the model is installed.
-    let decoded = |i: usize| decode_image(prepared.images[i].1.as_ref().expect("embedded"));
-    assert_eq!(prepared.images[0].0.as_str(), "m.glb#Image0");
+    let decoded = |i: usize| decode_image(prepared.images[i].encoded.as_ref().expect("embedded"));
+    assert_eq!(prepared.images[0].path.as_str(), "m.glb#Image0");
     let png = decoded(0).expect("a PNG");
     assert_eq!(&png.rgba[..4], &[10, 20, 30, 255]);
     let jpeg = decoded(1).expect("a JPEG");

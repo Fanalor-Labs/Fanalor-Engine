@@ -272,8 +272,8 @@ broken one is a material with an error, never a crash.
   the layout does not have.
 - **Not yet**: per-instance uniform overrides (a mesh's own values over
   the file's, as a sprite's `SpriteMaterial` has); materials writing the
-  vertex stage (wind, displacement); a custom texture's own sampler or
-  mipmaps; a preview that animates (a preview of a time-driven surface is
+  vertex stage (wind, displacement); a custom texture's own sampler (~~or
+  mipmaps~~, built in 188); a preview that animates (a preview of a time-driven surface is
   drawn once, at time 0, and again when the material changes); line
   numbers of a 2D sprite material's errors (its source still follows the
   prelude); the editor's loop waking on a file change by itself — the

@@ -67,6 +67,17 @@ fn a_file_sets_msaa_and_a_missing_field_or_file_is_the_default() {
 }
 
 #[test]
+fn an_anisotropy_past_what_there_is_is_taken_as_the_most_there_is() {
+    for (asked, taken) in [(1, 1), (4, 4), (16, 16), (0, 1), (17, 16), (4000, 16)] {
+        let text = format!("(version: 1, anisotropy: {asked})");
+        let settings = parse_render_settings(&text).expect("reads");
+        assert_eq!(settings.anisotropy, taken, "{asked}");
+    }
+    assert_eq!(RenderSettings::default().anisotropy, 4);
+    assert!(parse_render_settings("(version: 1, anisotropy: -1)").is_err());
+}
+
+#[test]
 fn a_broken_file_is_refused_with_why() {
     for (text, why) in [
         ("(version: 2, msaa: 4)", "version"),

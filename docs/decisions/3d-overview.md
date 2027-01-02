@@ -79,6 +79,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 182 (0.6) | A model's variant; a prefab edited in context ("The editor in 3D", "Models: glTF") | [A model gets a variant, and a prefab is edited in its scene](182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md) |
 | 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
 | 186 (0.6) | Everything in 0.6, played together; the courtyard's mouse look only while the cursor is held ("The sample") | [The 0.6 stages played together](186-the-0-6-stages-played-together.md) |
+| 188 (0.7) | Surface textures with smaller levels made for what reads them, and the anisotropy ("Materials", "Where settings live") | [A surface asks for a picture's levels by what it reads](188-a-surface-asks-for-a-pictures-levels-by-what-it-reads.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
@@ -301,6 +302,7 @@ is version 1 with the components renamed; nothing else changes.
 - **`default.render.ron`** at the asset root, beside `default.input.ron`,
   `default.layers.ron` and `default.buses.ron`, read by the engine by the
   same convention and edited as text in Project Settings: `msaa`, the
+  surfaces' `anisotropy` (stage 188), the
   shadow map's `shadow_resolution` (stage 140; cascades and distance are
   the light's own, `Shadows3D`), the image-based-light cube's
   `radiance_size` (141), `light_units: Simple | Physical` (142),
@@ -463,6 +465,11 @@ light list — see *A view's lights are one array*.
   buffer in group 2, and a skinned instance is culled by its posed
   joints' boxes. Its joints are found by path once and kept until its
   skin or the hierarchy changes (0.6.2, #250; decision 155).
+- **Surface textures have levels** (stage 188, decision 188), made on the
+  CPU off the frame for what each slot reads the picture as — colour in
+  linear light, a normal map, data, a cut-out keeping its coverage — and
+  sampled linearly between them with an anisotropy of 4
+  (`default.render.ron`). The same `Texture` shows 2D its level 0 alone.
 - **MSAA 4×** on the 3D target by default (`default.render.ron`; 1 turns it
   off), resolved before the post chain; alpha-mask materials use alpha to
   coverage when MSAA is on. The 2D pass is unchanged.

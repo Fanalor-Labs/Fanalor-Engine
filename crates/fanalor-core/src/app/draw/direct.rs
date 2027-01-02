@@ -9,6 +9,7 @@ impl App {
         self.step_gpu_particles();
         self.update_skinned_meshes();
         self.resolve_materials();
+        self.update_texture_levels();
         self.resolve_text_icons();
         self.draw_ui_panels();
         let (Some(renderer), Some(textures), Some(atlases), Some(fonts)) = (

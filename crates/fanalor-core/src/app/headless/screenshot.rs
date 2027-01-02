@@ -10,6 +10,7 @@ use fanalor_assets::Textures;
 use fanalor_render::{Filter, RenderTarget, Renderer};
 
 use super::Headless;
+use crate::app::draw::resolve::finish_texture_levels;
 use crate::app::draw::world::WorldDraw;
 use crate::app::draw::{frame, shots};
 use crate::app::ui_frame::resolve_world_textures;
@@ -61,6 +62,14 @@ impl Headless {
         // window's frame lets them go.
         self.app.release_dropped_side_worlds();
         self.app.resolve_materials();
+        if let (Some(renderer), Some(textures), Some(materials)) = (
+            self.app.renderer.as_ref(),
+            self.app.textures.as_mut(),
+            self.app.materials.as_mut(),
+        ) {
+            let (gpu, loading) = (renderer.context(), &mut self.app.scenes.loading);
+            finish_texture_levels(&self.app.world, materials, textures, gpu, loading);
+        }
         self.app.resolve_text_icons();
         self.app.draw_ui_panels();
         // What the window's draw does first: GPU emitters run the steps they
