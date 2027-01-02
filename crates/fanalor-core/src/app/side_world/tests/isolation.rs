@@ -7,7 +7,7 @@ use std::rc::Rc;
 use fanalor_ecs::World;
 use fanalor_render::glam::{Vec2, Vec3};
 use fanalor_scene::{
-    Collider3D, Name, ParticleEmitter, Ragdoll3D, RagdollBone3D, RagdollPart3D, RigidBody3D,
+    Collider3D, Name, ParticleEmitter2D, Ragdoll3D, RagdollBone3D, RagdollPart3D, RigidBody3D,
     Sprite2D, Transform2D, Transform3D, UiButton, UiRect,
 };
 
@@ -35,7 +35,7 @@ fn a_side_world_is_never_ticked_stepped_or_its_controls_run() {
         let emitter = world.spawn();
         world.insert(emitter, Name(format!("{prefix} emitter")));
         world.insert(emitter, Transform2D::default());
-        world.insert(emitter, ParticleEmitter::default());
+        world.insert(emitter, ParticleEmitter2D::default());
         let button = world.spawn();
         world.insert(button, Name(format!("{prefix} button")));
         world.insert(button, UiRect::stretched(0.0));
@@ -74,7 +74,7 @@ fn a_side_world_is_never_ticked_stepped_or_its_controls_run() {
     assert_eq!(seen.get(), 0, "never with a side entity");
     let alive = |world: &World, name: &str| {
         let e = named(world, name)[0];
-        world.get::<ParticleEmitter>(e).expect("kept").alive()
+        world.get::<ParticleEmitter2D>(e).expect("kept").alive()
     };
     // The default emitter: twenty a second, each living 0.8 s or more, so
     // half a second of stepping leaves all ten it emitted.

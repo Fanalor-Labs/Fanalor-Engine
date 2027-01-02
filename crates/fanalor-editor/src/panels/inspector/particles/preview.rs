@@ -7,12 +7,12 @@
 
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
 use fanalor_scene::particles::presets::Preset;
-use fanalor_scene::ParticleEmitter;
+use fanalor_scene::ParticleEmitter2D;
 
 /// The controls, and a preset picked — for the caller to apply to every
 /// selected emitter from its own, which keeps each one's texture, flipbook
 /// and layers.
-pub(super) fn show(ui: &mut Ui, emitter: &mut ParticleEmitter) -> Option<Preset> {
+pub(super) fn show(ui: &mut Ui, emitter: &mut ParticleEmitter2D) -> Option<Preset> {
     let mut picked = None;
     let count_id = ui.id().with("burst_count");
     let mut count: u32 = ui.ctx().data(|d| d.get_temp(count_id)).unwrap_or(20);

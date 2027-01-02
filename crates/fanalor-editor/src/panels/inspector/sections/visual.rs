@@ -7,7 +7,7 @@ use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_render::glam::Vec2;
 use fanalor_scene::{
-    hierarchy, ui, ParticleEmitter, Sprite2D, Text, Tilemap, Transform2D, Transform3D, UiButton,
+    hierarchy, ui, ParticleEmitter2D, Sprite2D, Text, Tilemap, Transform2D, Transform3D, UiButton,
     UiLayout, UiRect, UiStack,
 };
 
@@ -179,12 +179,12 @@ pub(in crate::panels::inspector) fn show(
         claim = claim.or(text::show(ui, text, frame.fonts, on_screen));
     }
     if let Some(emitter) = gate(
-        frame.world.get_mut::<ParticleEmitter>(entity),
+        frame.world.get_mut::<ParticleEmitter2D>(entity),
         multi,
-        ParticleEmitter::NAME,
+        ParticleEmitter2D::NAME,
     ) {
         ui.separator();
-        mixed::marker(ui, multi, &[ParticleEmitter::NAME]);
+        mixed::marker(ui, multi, &[ParticleEmitter2D::NAME]);
         let (edited, preset) = particles::show(
             ui,
             emitter,
@@ -204,7 +204,7 @@ pub(in crate::panels::inspector) fn show(
                     claim = Some("Apply particle preset");
                 }
             }
-            multi.done_for_each(ParticleEmitter::NAME);
+            multi.done_for_each(ParticleEmitter2D::NAME);
         }
     }
     if let Some(line) = gate(

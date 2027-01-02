@@ -7,15 +7,15 @@ use crate::{SpriteBatch, Transform2D};
 
 const FRAME: f32 = 1.0 / 60.0;
 
-fn emitter_at(world: &mut World, at: Vec2, emitter: ParticleEmitter) -> Entity {
+fn emitter_at(world: &mut World, at: Vec2, emitter: ParticleEmitter2D) -> Entity {
     let entity = world.spawn();
     world.insert(entity, Transform2D::from_translation(at));
     world.insert(entity, emitter);
     entity
 }
 
-fn get(world: &World, entity: Entity) -> &ParticleEmitter {
-    world.get::<ParticleEmitter>(entity).expect("an emitter")
+fn get(world: &World, entity: Entity) -> &ParticleEmitter2D {
+    world.get::<ParticleEmitter2D>(entity).expect("an emitter")
 }
 
 fn run(world: &mut World, seconds: f32) -> Vec<Entity> {
@@ -32,10 +32,10 @@ fn a_rate_emits_that_many_per_second() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             rate: 30.0,
             lifetime: (10.0, 10.0),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     run(&mut world, 1.0);
@@ -49,14 +49,14 @@ fn particles_die_at_the_end_of_their_life() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             lifetime: (0.5, 0.5),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(10);
     run(&mut world, 0.25);
@@ -71,15 +71,15 @@ fn the_cap_holds_however_much_is_asked() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             rate: 10_000.0,
             max_particles: 50,
             lifetime: (10.0, 10.0),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(1_000_000);
     run(&mut world, 0.5);
@@ -89,16 +89,16 @@ fn the_cap_holds_however_much_is_asked() {
 #[test]
 fn world_space_particles_stay_behind_a_moving_emitter() {
     let mut world = World::new();
-    let still = ParticleEmitter {
+    let still = ParticleEmitter2D {
         emitting: false,
         speed: (0.0, 0.0),
         acceleration: Vec2::ZERO,
         lifetime: (5.0, 5.0),
-        ..ParticleEmitter::default()
+        ..ParticleEmitter2D::default()
     };
     let e = emitter_at(&mut world, Vec2::new(3.0, 0.0), still);
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(1);
     advance(&mut world, FRAME, false);
@@ -116,17 +116,17 @@ fn particles_leave_in_the_direction_within_the_spread() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             direction: 0.0,
             spread: 0.2,
             speed: (1.0, 1.0),
             acceleration: Vec2::ZERO,
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(100);
     advance(&mut world, FRAME, false);
@@ -142,16 +142,16 @@ fn acceleration_bends_the_path() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             speed: (0.0, 0.0),
             acceleration: Vec2::new(0.0, -10.0),
             lifetime: (5.0, 5.0),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(1);
     run(&mut world, 1.0);
@@ -164,15 +164,15 @@ fn a_one_shot_is_reported_finished_once_its_burst_is_gone() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             one_shot: true,
             lifetime: (0.2, 0.2),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(5);
     let early = advance(&mut world, FRAME, false);
@@ -187,10 +187,10 @@ fn a_stalled_frame_does_not_dump_a_second_of_particles() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             rate: 100.0,
             lifetime: (10.0, 10.0),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     advance(&mut world, 5.0, false);
@@ -203,14 +203,14 @@ fn nonsense_numbers_emit_nothing_rather_than_panic() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             rate: f32::NAN,
             speed: (f32::INFINITY, f32::INFINITY),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(3);
     run(&mut world, 0.2);
@@ -224,17 +224,17 @@ fn particles_are_drawn_shrinking_and_fading() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             lifetime: (1.0, 1.0),
             speed: (0.0, 0.0),
             acceleration: Vec2::ZERO,
             size: (1.0, 0.0),
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(1);
     run(&mut world, 0.5);
@@ -258,10 +258,10 @@ fn particles_are_drawn_shrinking_and_fading() {
 
 #[test]
 fn an_emitter_round_trips_through_ron_without_its_particles() {
-    let mut emitter = ParticleEmitter::default();
+    let mut emitter = ParticleEmitter2D::default();
     emitter.burst(4);
     let text = ron::to_string(&emitter).expect("serialises");
-    let back: ParticleEmitter = ron::from_str(&text).expect("reads");
+    let back: ParticleEmitter2D = ron::from_str(&text).expect("reads");
     assert_eq!(back.rate, emitter.rate);
     assert_eq!(back.alive(), 0);
     assert!(!text.contains("state"));
@@ -273,14 +273,14 @@ fn particles_are_drawn_on_their_emitter_s_light_layers() {
     let e = emitter_at(
         &mut world,
         Vec2::ZERO,
-        ParticleEmitter {
+        ParticleEmitter2D {
             emitting: false,
             light_layers: 0b1000,
-            ..ParticleEmitter::default()
+            ..ParticleEmitter2D::default()
         },
     );
     world
-        .get_mut::<ParticleEmitter>(e)
+        .get_mut::<ParticleEmitter2D>(e)
         .expect("emitter")
         .burst(3);
     run(&mut world, 0.1);
@@ -288,6 +288,6 @@ fn particles_are_drawn_on_their_emitter_s_light_layers() {
     assert!(!batch.ranges.is_empty());
     assert!(batch.ranges.iter().all(|r| r.light_layers == 0b1000));
 
-    let plain = ron::to_string(&ParticleEmitter::default()).expect("writes");
+    let plain = ron::to_string(&ParticleEmitter2D::default()).expect("writes");
     assert!(!plain.contains("light_layers"), "{plain}");
 }

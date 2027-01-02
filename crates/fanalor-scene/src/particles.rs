@@ -9,6 +9,7 @@
 //! speed and alpha along curves over a life, a colour gradient, spin and
 //! flipbook frames.
 
+pub(crate) mod births;
 mod collide;
 pub mod collision;
 pub mod flipbook;
@@ -16,6 +17,7 @@ pub mod gpu;
 pub mod look;
 pub mod mesh;
 pub mod obstacles;
+pub(crate) mod over_life;
 mod particle;
 pub mod presets;
 pub mod rng;
@@ -33,17 +35,21 @@ use crate::gradient::Gradient;
 pub use collision::ParticleCollision;
 pub use flipbook::{Flipbook, FlipbookTiming};
 pub use obstacles::Obstacles;
-pub use particle::{Particle, Particles};
-pub use shape::EmitShape;
+pub use particle::{Particle2D, Particles2D};
+pub use shape::EmitShape2D;
 pub use simulate::{advance, advance_where};
 pub use simulation::Simulation;
 
 /// The most particles one emitter may hold, whatever its file says.
 pub const MAX_PARTICLES: u32 = 10_000;
 
+/// The longest step simulated at once. A frame that stalls for a second must
+/// not fire a second's worth of particles in one place.
+pub(crate) const MAX_STEP: f32 = 0.1;
+
 /// Emits particles from its entity's position.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
-pub struct ParticleEmitter {
+pub struct ParticleEmitter2D {
     /// Whether the continuous `rate` is on. Bursts fire either way.
     pub emitting: bool,
     /// Particles per second while emitting.
@@ -64,8 +70,8 @@ pub struct ParticleEmitter {
     /// a rising drift for smoke.
     pub acceleration: Vec2,
     /// Where round the emitter particles are born. A point by default.
-    #[serde(default, skip_serializing_if = "EmitShape::is_point")]
-    pub shape: EmitShape,
+    #[serde(default, skip_serializing_if = "EmitShape2D::is_point")]
+    pub shape: EmitShape2D,
     /// Side of a particle's square at birth and at death, in units.
     pub size: (f32, f32),
     /// What the size is multiplied by over a life, `t` from `0` at birth to
@@ -140,14 +146,14 @@ pub struct ParticleEmitter {
     /// What is alive now. Never saved: a scene file says what an emitter
     /// is, not which sparks were in the air.
     ///
-    /// Public only so `ParticleEmitter { rate: 5.0, ..Default::default() }`
+    /// Public only so `ParticleEmitter2D { rate: 5.0, ..Default::default() }`
     /// works outside this crate; its contents are not, and are read through
     /// [`particles`](Self::particles) and [`alive`](Self::alive).
     #[serde(skip)]
-    pub state: Particles,
+    pub state: Particles2D,
 }
 
-impl Default for ParticleEmitter {
+impl Default for ParticleEmitter2D {
     /// A small upward fountain of white squares that shrink and fade.
     fn default() -> Self {
         Self {
@@ -159,7 +165,7 @@ impl Default for ParticleEmitter {
             direction: std::f32::consts::FRAC_PI_2,
             spread: 0.5,
             acceleration: Vec2::new(0.0, -2.0),
-            shape: EmitShape::Point,
+            shape: EmitShape2D::Point,
             size: (0.2, 0.0),
             size_curve: None,
             speed_curve: None,
@@ -179,19 +185,19 @@ impl Default for ParticleEmitter {
             one_shot: false,
             simulation: Simulation::Cpu,
             collision: None,
-            state: Particles::default(),
+            state: Particles2D::default(),
         }
     }
 }
 
-impl ParticleEmitter {
+impl ParticleEmitter2D {
     /// The registered name a scene file stores it under.
-    pub const NAME: &'static str = "ParticleEmitter";
+    pub const NAME: &'static str = "ParticleEmitter2D";
 
     /// Emits `count` particles at once on the next advance, on top of the
     /// rate — an explosion, a coin's sparkle.
     pub fn burst(&mut self, count: u32) {
-        self.state.burst = self.state.burst.saturating_add(count);
+        self.state.births.burst(count);
     }
 
     /// How many particles are alive — for a GPU emitter, the most that can
@@ -201,7 +207,7 @@ impl ParticleEmitter {
     }
 
     /// Every particle alive, for a caller that draws or tests them.
-    pub fn particles(&self) -> &[Particle] {
+    pub fn particles(&self) -> &[Particle2D] {
         &self.state.particles
     }
 
@@ -209,7 +215,7 @@ impl ParticleEmitter {
     pub fn is_finished(&self) -> bool {
         self.one_shot
             && !self.emitting
-            && self.state.burst == 0
+            && !self.state.births.has_burst()
             && self.state.particles.is_empty()
             && self.state.gpu.is_empty()
     }
@@ -272,7 +278,7 @@ impl ParticleEmitter {
     /// after an edit. A GPU ring keeps its slots; its ledger empties, so its
     /// particles die out as new ones take their place.
     pub fn restart(&mut self) {
-        self.state = Particles::default();
+        self.state = Particles2D::default();
     }
 
     /// Sets or clears the texture path and refreshes its handle, as

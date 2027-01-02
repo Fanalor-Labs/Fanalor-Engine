@@ -29,7 +29,7 @@ fn floor(world: &mut World) -> Entity {
 fn rain(world: &mut World, collision: Option<ParticleCollision>, simulation: Simulation) -> Entity {
     let entity = world.spawn();
     world.insert(entity, Transform2D::default());
-    let mut emitter = ParticleEmitter {
+    let mut emitter = ParticleEmitter2D {
         emitting: false,
         speed: (4.0, 4.0),
         direction: -std::f32::consts::FRAC_PI_2,
@@ -38,7 +38,7 @@ fn rain(world: &mut World, collision: Option<ParticleCollision>, simulation: Sim
         lifetime: (5.0, 5.0),
         simulation,
         collision,
-        ..ParticleEmitter::default()
+        ..ParticleEmitter2D::default()
     };
     emitter.burst(8);
     world.insert(entity, emitter);
@@ -55,7 +55,7 @@ fn landing() -> Option<ParticleCollision> {
 
 fn lowest(world: &World, entity: Entity) -> f32 {
     world
-        .get::<ParticleEmitter>(entity)
+        .get::<ParticleEmitter2D>(entity)
         .expect("an emitter")
         .particles()
         .iter()
@@ -78,7 +78,10 @@ fn cpu_particles_land_on_a_collider_and_stay_on_it() {
     let low = lowest(&world, e);
     assert!(low >= -1.0, "none fell through: {low}");
     assert!(low < -0.99, "they reached it: {low}");
-    assert_eq!(world.get::<ParticleEmitter>(e).map(|e| e.alive()), Some(8));
+    assert_eq!(
+        world.get::<ParticleEmitter2D>(e).map(|e| e.alive()),
+        Some(8)
+    );
 }
 
 #[test]
@@ -130,7 +133,10 @@ fn a_full_lifetime_loss_kills_what_lands() {
         Simulation::Cpu,
     );
     run(&mut world, 120);
-    assert_eq!(world.get::<ParticleEmitter>(e).map(|e| e.alive()), Some(0));
+    assert_eq!(
+        world.get::<ParticleEmitter2D>(e).map(|e| e.alive()),
+        Some(0)
+    );
 }
 
 #[test]
@@ -145,7 +151,7 @@ fn a_gpu_emitter_is_handed_only_the_shapes_it_can_reach() {
     let e = rain(&mut world, landing(), Simulation::Gpu);
     run(&mut world, 1);
     let colliders = world
-        .get::<ParticleEmitter>(e)
+        .get::<ParticleEmitter2D>(e)
         .expect("an emitter")
         .gpu_colliders()
         .to_vec();
@@ -158,8 +164,8 @@ fn a_gpu_emitter_is_handed_only_the_shapes_it_can_reach() {
         }]
     );
     let step = world
-        .get_mut::<ParticleEmitter>(e)
-        .and_then(ParticleEmitter::take_gpu_step)
+        .get_mut::<ParticleEmitter2D>(e)
+        .and_then(ParticleEmitter2D::take_gpu_step)
         .expect("a step");
     assert_eq!(step.response.bounce, 0.0);
 }
@@ -171,22 +177,22 @@ fn a_gpu_emitter_without_collision_is_handed_nothing() {
     let e = rain(&mut world, None, Simulation::Gpu);
     run(&mut world, 1);
     assert!(world
-        .get::<ParticleEmitter>(e)
+        .get::<ParticleEmitter2D>(e)
         .is_some_and(|e| e.gpu_colliders().is_empty()));
 }
 
 #[test]
 fn collision_round_trips_through_ron_and_is_left_out_when_off() {
-    let emitter = ParticleEmitter {
+    let emitter = ParticleEmitter2D {
         collision: Some(ParticleCollision {
             bounce: 0.25,
             ..ParticleCollision::default()
         }),
-        ..ParticleEmitter::default()
+        ..ParticleEmitter2D::default()
     };
     let text = ron::to_string(&emitter).expect("serialise");
-    let back: ParticleEmitter = ron::from_str(&text).expect("deserialise");
+    let back: ParticleEmitter2D = ron::from_str(&text).expect("deserialise");
     assert_eq!(back.collision, emitter.collision);
-    let plain = ron::to_string(&ParticleEmitter::default()).expect("serialise");
+    let plain = ron::to_string(&ParticleEmitter2D::default()).expect("serialise");
     assert!(!plain.contains("collision"), "{plain}");
 }

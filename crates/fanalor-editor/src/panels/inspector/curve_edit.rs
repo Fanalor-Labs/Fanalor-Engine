@@ -12,14 +12,14 @@ use fanalor_scene::keyframes::Ease;
 use fanalor_scene::{Curve, CurveKey};
 
 /// The label every change here goes into the history under.
-pub(super) const EDIT: &str = "Edit curve";
+const EDIT: &str = "Edit curve";
 
 /// How close, in points, a press must land to a key to take it.
 const GRAB: f32 = 8.0;
 
 /// Draws `curve` and its selected key's fields; `Some` while it is being
 /// changed. `salt` separates two curves of one entity.
-pub(crate) fn show(ui: &mut Ui, salt: &str, curve: &mut Curve, top: f32) -> Option<&'static str> {
+pub(super) fn show(ui: &mut Ui, salt: &str, curve: &mut Curve, top: f32) -> Option<&'static str> {
     let id = ui.id().with(salt);
     let drag_id = id.with("drag");
     let selected_id = id.with("selected");
@@ -147,9 +147,30 @@ pub(crate) fn show(ui: &mut Ui, salt: &str, curve: &mut Curve, top: f32) -> Opti
     (changed || held.is_some()).then_some(EDIT)
 }
 
+/// A checkbox turning a curve on — as the identity, so nothing jumps — and
+/// the curve's editor while it is.
+pub(super) fn optional(
+    ui: &mut Ui,
+    label: &'static str,
+    hint: &str,
+    curve: &mut Option<Curve>,
+    top: f32,
+) -> Option<&'static str> {
+    let mut on = curve.is_some();
+    let mut claim = None;
+    if ui.checkbox(&mut on, label).on_hover_text(hint).changed() {
+        *curve = on.then(|| Curve::linear(1.0, 1.0));
+        claim = Some(EDIT);
+    }
+    if let Some(curve) = curve {
+        claim = claim.or(show(ui, label, curve, top));
+    }
+    claim
+}
+
 /// The top of the value axis: `top`, or the curve's highest key rounded up
 /// to a whole number when that is higher.
-pub(super) fn axis_top(curve: &Curve, top: f32) -> f32 {
+fn axis_top(curve: &Curve, top: f32) -> f32 {
     let (_, hi) = curve.range();
     let top = if hi.is_finite() {
         top.max(hi.ceil())

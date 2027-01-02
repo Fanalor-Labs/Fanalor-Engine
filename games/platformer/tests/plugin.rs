@@ -73,7 +73,7 @@ fn a_reloaded_library_s_registry_is_told_from_the_old_one_s() {
 /// it, the prefab store spawns its instance of the coin through the
 /// store's copy of the registry, so through the game's functions.
 const BIG_COIN: &str = r#"(
-    version: 3,
+    version: 4,
     entities: [
         (
             id: "01a1f5b1-726a-7791-a142-4a5ac78260aa",

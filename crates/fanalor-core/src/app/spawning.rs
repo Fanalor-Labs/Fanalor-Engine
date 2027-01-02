@@ -141,13 +141,13 @@ pub(super) fn resolve_entity(
         }
     }
     if let (Some(emitter), Some(atlases)) = (
-        world.get_mut::<fanalor_scene::ParticleEmitter>(entity),
+        world.get_mut::<fanalor_scene::ParticleEmitter2D>(entity),
         atlases,
     ) {
         emitter.resolve_atlas(atlases);
     }
     if let (Some(emitter), Some((textures, device, queue))) = (
-        world.get_mut::<fanalor_scene::ParticleEmitter>(entity),
+        world.get_mut::<fanalor_scene::ParticleEmitter2D>(entity),
         gpu.as_mut(),
     ) {
         let path = emitter.texture.clone();

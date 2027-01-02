@@ -3,24 +3,25 @@
 use fanalor_assets::Atlases;
 use fanalor_core::egui::{self, DragValue, RichText, TextEdit, Ui};
 use fanalor_scene::particles::{Flipbook, FlipbookTiming};
-use fanalor_scene::ParticleEmitter;
 
-use super::super::active;
-use super::super::mixed;
-use super::super::path_field::{self, PathEdit};
+use super::active;
+use super::mixed;
+use super::path_field::{self, PathEdit};
 use fanalor_scene::format::serial_tree::Step;
 
 const EDIT: &str = "Edit flipbook";
 
+/// The fields of `component`'s `flipbook`, a registered component's name
+/// and its field; `Some` while one is being changed.
 pub(super) fn show(
     ui: &mut Ui,
-    emitter: &mut ParticleEmitter,
+    component: &'static str,
+    flipbook: &mut Option<Flipbook>,
     atlases: &mut Atlases,
 ) -> Option<&'static str> {
     ui.label("flipbook atlas")
         .on_hover_text("frames of a *.atlas.ron each particle steps through, cut from the texture");
-    let committed = emitter
-        .flipbook
+    let committed = flipbook
         .as_ref()
         .map(|flipbook| flipbook.atlas.as_str().to_owned())
         .unwrap_or_default();
@@ -31,20 +32,22 @@ pub(super) fn show(
         "path/to/sheet.atlas.ron",
         &committed,
     ) {
-        emitter.flipbook = match edit {
+        *flipbook = match edit {
             PathEdit::Cleared => None,
-            PathEdit::Set(path) => Some(match emitter.flipbook.take() {
-                Some(flipbook) => Flipbook {
+            PathEdit::Set(path) => Some(match flipbook.take() {
+                Some(kept) => Flipbook {
                     atlas: path,
-                    ..flipbook
+                    ..kept
                 },
                 None => Flipbook::new(path),
             }),
         };
-        emitter.resolve_atlas(atlases);
+        if let Some(flipbook) = flipbook {
+            flipbook.resolve(atlases);
+        }
         claim = Some(EDIT);
     }
-    let Some(flipbook) = &mut emitter.flipbook else {
+    let Some(flipbook) = flipbook else {
         return claim;
     };
     let in_atlas = flipbook
@@ -67,7 +70,7 @@ pub(super) fn show(
                 let life = ui.selectable_label(over_life, "times per life").clicked();
                 let rate = ui.selectable_label(!over_life, "frames / s").clicked();
                 if life || rate {
-                    mixed::touch_variant(ui, ParticleEmitter::NAME, timing());
+                    mixed::touch_variant(ui, component, timing());
                 }
                 if life && !over_life {
                     flipbook.timing = FlipbookTiming::OverLife { cycles: 1.0 };

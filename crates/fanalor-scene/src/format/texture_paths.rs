@@ -14,7 +14,7 @@ use fanalor_assets::{AssetPath, MaterialDomain};
 use fanalor_render::texture::TextureUse;
 
 use super::save::EntityRecord;
-use crate::{MeshInstance3D, ParticleEmitter, PointLight2D, Sprite2D, Sprite3D, Tilemap};
+use crate::{MeshInstance3D, ParticleEmitter2D, PointLight2D, Sprite2D, Sprite3D, Tilemap};
 
 /// Every texture `records` name, each once, in the order first named.
 /// A component that will not read names nothing here; spawning it is what
@@ -49,8 +49,8 @@ pub fn texture_paths<'a>(records: impl IntoIterator<Item = &'a EntityRecord>) ->
                         add(map.normal_map);
                     }
                 }
-                ParticleEmitter::NAME => {
-                    if let Ok(emitter) = value.into_rust::<ParticleEmitter>() {
+                ParticleEmitter2D::NAME => {
+                    if let Ok(emitter) = value.into_rust::<ParticleEmitter2D>() {
                         add(emitter.texture);
                     }
                 }

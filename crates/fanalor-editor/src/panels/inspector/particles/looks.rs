@@ -4,15 +4,17 @@
 use fanalor_assets::{AssetPath, Textures};
 use fanalor_core::egui::{self, DragValue, Ui};
 use fanalor_render::wgpu;
-use fanalor_scene::{Curve, Gradient, ParticleEmitter};
+use fanalor_scene::{Gradient, ParticleEmitter2D};
 
 use super::super::active;
+use super::super::curve_edit;
+use super::super::gradient_edit;
 use super::super::path_field::{self, PathEdit};
-use super::{curve_edit, drag, gradient_edit};
+use super::drag;
 
 pub(super) fn show(
     ui: &mut Ui,
-    emitter: &mut ParticleEmitter,
+    emitter: &mut ParticleEmitter2D,
     textures: &mut Textures,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -26,14 +28,14 @@ pub(super) fn show(
             claim = claim.or(drag(ui, &mut emitter.size.1, 0.01, 0.0..=100.0));
             ui.end_row();
         });
-    claim = claim.or(optional_curve(
+    claim = claim.or(curve_edit::optional(
         ui,
         "size over life",
         "multiplies the size, birth to death",
         &mut emitter.size_curve,
         2.0,
     ));
-    claim = claim.or(optional_curve(
+    claim = claim.or(curve_edit::optional(
         ui,
         "speed over life",
         "multiplies how far a particle goes: 0 holds it still",
@@ -67,7 +69,7 @@ pub(super) fn show(
             });
         }
     }
-    claim = claim.or(optional_curve(
+    claim = claim.or(curve_edit::optional(
         ui,
         "alpha over life",
         "multiplies the colour's alpha",
@@ -91,7 +93,7 @@ pub(super) fn show(
 /// The image every particle draws, by path.
 fn texture(
     ui: &mut Ui,
-    emitter: &mut ParticleEmitter,
+    emitter: &mut ParticleEmitter2D,
     textures: &mut Textures,
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -109,27 +111,6 @@ fn texture(
     };
     emitter.set_texture(path, textures, device, queue);
     Some("Set texture")
-}
-
-/// A checkbox turning a curve on — as the identity, so nothing jumps — and
-/// the curve's editor while it is.
-fn optional_curve(
-    ui: &mut Ui,
-    label: &'static str,
-    hint: &str,
-    curve: &mut Option<Curve>,
-    top: f32,
-) -> Option<&'static str> {
-    let mut on = curve.is_some();
-    let mut claim = None;
-    if ui.checkbox(&mut on, label).on_hover_text(hint).changed() {
-        *curve = on.then(|| Curve::linear(1.0, 1.0));
-        claim = Some(curve_edit::EDIT);
-    }
-    if let Some(curve) = curve {
-        claim = claim.or(curve_edit::show(ui, label, curve, top));
-    }
-    claim
 }
 
 /// A range of angles kept in radians, dragged in degrees.

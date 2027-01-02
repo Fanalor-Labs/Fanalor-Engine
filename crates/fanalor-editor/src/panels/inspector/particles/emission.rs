@@ -1,8 +1,8 @@
 //! Where round the emitter its particles are born.
 
 use fanalor_core::egui::{self, DragValue, Ui};
-use fanalor_scene::particles::EmitShape;
-use fanalor_scene::ParticleEmitter;
+use fanalor_scene::particles::EmitShape2D;
+use fanalor_scene::ParticleEmitter2D;
 
 use super::super::active;
 use super::super::mixed;
@@ -10,20 +10,24 @@ use fanalor_scene::format::serial_tree::Step;
 
 const EDIT: &str = "Edit emission shape";
 
-pub(super) fn show(ui: &mut Ui, emitter: &mut ParticleEmitter) -> Option<&'static str> {
+pub(super) fn show(ui: &mut Ui, emitter: &mut ParticleEmitter2D) -> Option<&'static str> {
     let mut claim = None;
     ui.horizontal(|ui| {
         ui.label("emit from");
         egui::ComboBox::from_id_salt("particle_shape")
             .selected_text(emitter.shape.label())
             .show_ui(ui, |ui| {
-                for shape in EmitShape::ALL {
+                for shape in EmitShape2D::ALL {
                     let current = std::mem::discriminant(&emitter.shape);
                     let picked = ui
                         .selectable_label(current == std::mem::discriminant(&shape), shape.label())
                         .clicked();
                     if picked {
-                        mixed::touch_variant(ui, ParticleEmitter::NAME, vec![Step::Field("shape")]);
+                        mixed::touch_variant(
+                            ui,
+                            ParticleEmitter2D::NAME,
+                            vec![Step::Field("shape")],
+                        );
                     }
                     if picked && current != std::mem::discriminant(&shape) {
                         emitter.shape = shape;
@@ -42,17 +46,17 @@ pub(super) fn show(ui: &mut Ui, emitter: &mut ParticleEmitter) -> Option<&'stati
         ));
     };
     ui.horizontal(|ui| match &mut emitter.shape {
-        EmitShape::Point | EmitShape::Outline => {}
-        EmitShape::Circle { radius } => size(ui, "radius", radius),
-        EmitShape::Ring { inner, outer } => {
+        EmitShape2D::Point | EmitShape2D::Outline => {}
+        EmitShape2D::Circle { radius } => size(ui, "radius", radius),
+        EmitShape2D::Ring { inner, outer } => {
             size(ui, "inner", inner);
             size(ui, "outer", outer);
         }
-        EmitShape::Box { half_extents } => {
+        EmitShape2D::Box { half_extents } => {
             size(ui, "half width", &mut half_extents.x);
             size(ui, "half height", &mut half_extents.y);
         }
-        EmitShape::Edge { half_length } => size(ui, "half length", half_length),
+        EmitShape2D::Edge { half_length } => size(ui, "half length", half_length),
     });
     claim
 }

@@ -10,7 +10,7 @@ characters are in [chapter 14](14-models.md).
 
 ## Particles
 
-Scene ▸ Spawn particles makes a `ParticleEmitter`. Its inspector is laid
+Scene ▸ Spawn particles makes a `ParticleEmitter2D`. Its inspector is laid
 out in the order an effect is built:
 
 - **A preset** — smoke, sparks, rain — to start from. It replaces the

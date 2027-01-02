@@ -15,6 +15,12 @@ impl Rng {
         Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
     }
 
+    /// The generator of the emitter on the entity at `index`: each its own
+    /// sequence, the same every run.
+    pub(crate) fn for_emitter(index: u32) -> Self {
+        Self::new(u64::from(index) << 32 | 0x5eed)
+    }
+
     /// The next 64 random bits.
     pub fn next_u64(&mut self) -> u64 {
         let mut x = self.0;

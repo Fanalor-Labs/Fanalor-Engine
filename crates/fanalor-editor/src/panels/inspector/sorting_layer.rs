@@ -3,7 +3,7 @@
 use fanalor_core::egui::{self, Ui};
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::format::serial_tree::Step;
-use fanalor_scene::{ParticleEmitter, SortingLayers, Sprite2D, Text, Tilemap};
+use fanalor_scene::{ParticleEmitter2D, SortingLayers, Sprite2D, Text, Tilemap};
 
 use super::mixed;
 use crate::multi_edit::MultiEdit;
@@ -36,12 +36,12 @@ pub(super) fn show_for(
         claim = claim.or(show(ui, Text::NAME, &mut text.sorting_layer, layers));
     }
     if let Some(emitter) = world
-        .get_mut::<ParticleEmitter>(entity)
-        .filter(|_| open(ParticleEmitter::NAME))
+        .get_mut::<ParticleEmitter2D>(entity)
+        .filter(|_| open(ParticleEmitter2D::NAME))
     {
         claim = claim.or(show(
             ui,
-            ParticleEmitter::NAME,
+            ParticleEmitter2D::NAME,
             &mut emitter.sorting_layer,
             layers,
         ));
