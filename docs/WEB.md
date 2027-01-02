@@ -316,6 +316,13 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   be 15 000), the 2D camera's red square on the 3D screen, and the HUD
   tag over the coin, each within a few pixels of the native frame's
   place.
+- **3D particles** (stage 192b) are simulated on the CPU and drawn through
+  one stream of six attributes, 64 bytes an instance, the quad's corners
+  made from the vertex's index: no storage buffer, no compute, the same on
+  both backends. `particles3d.mjs` requires, on both,
+  `scenes/particles3d.ron` as natively drawn: a green ring before a wall,
+  none of the cyan one behind it, and two additive rings adding up to
+  violet, each within a few pixels of the native frame's place.
 - **A UI panel in the 3D world** (stage 179a) adds nothing WebGL2 lacks:
   its UI is drawn with the HUD's pipeline into a render target, then
   straightened by a full-screen pass that reads it with `textureLoad`
@@ -356,6 +363,7 @@ node crates/fanalor-player/web/test/exposure3d.mjs    # an automatic exposure me
 node crates/fanalor-player/web/test/models3d.mjs      # a glTF model's meshes from the pack, on both
 node crates/fanalor-player/web/test/skinned3d.mjs     # a skinned leg bent by its walk, on both
 node crates/fanalor-player/web/test/sprites3d.mjs     # sprites, 2D on a 3D screen, a tag, on both
+node crates/fanalor-player/web/test/particles3d.mjs   # 3D emitters hidden, shown and added, on both
 node crates/fanalor-player/web/test/ui_panel3d.mjs    # a UI panel in the 3D world, on both
 node crates/fanalor-player/web/test/refusals.mjs      # shaders WebGPU refuses draw their fallbacks
 node crates/fanalor-player/web/test/pointerlock.mjs   # pointer lock after a click, its release read back
