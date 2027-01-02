@@ -10,7 +10,7 @@
 //! [`Sprite3D`] is boxed as a 1 m square about its origin — its texels are
 //! the frame's to read — deep as wide when it turns to the camera; a
 //! [`UiPanel3D`] as its quad; a [`ParticleEmitter3D`] as the shape its
-//! particles are born in. An entity with none is a point, which the
+//! particles are born in; a [`Decal3D`] as its own. An entity with none is a point, which the
 //! camera frames as a small sphere.
 
 use fanalor_assets::{BuiltinMesh, MeshPath};
@@ -18,7 +18,8 @@ use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec3;
 use fanalor_render::render3d::Aabb3;
 use fanalor_scene::{
-    hierarchy, Billboard3D, MeshInstance3D, ParticleEmitter3D, Sprite3D, Transform3D, UiPanel3D,
+    hierarchy, Billboard3D, Decal3D, MeshInstance3D, ParticleEmitter3D, Sprite3D, Transform3D,
+    UiPanel3D,
 };
 
 /// What F frames in a world with no 3D entity: the origin, 5 m round —
@@ -60,8 +61,8 @@ pub fn framed(
     Some((all.center(), all.half_extents().length()))
 }
 
-/// The box `entity`'s mesh, sprite, UI panel and emitter's shape fill about its origin,
-/// together: what F frames and the marquee takes.
+/// The box `entity`'s mesh, sprite, UI panel, emitter's shape and decal
+/// fill about its origin, together: what F frames and the marquee takes.
 pub fn entity_box(world: &World, entity: Entity, bounds: MeshBounds<'_>) -> Aabb3 {
     let mesh = world
         .get::<MeshInstance3D>(entity)
@@ -69,7 +70,8 @@ pub fn entity_box(world: &World, entity: Entity, bounds: MeshBounds<'_>) -> Aabb
     let sprite = world.get::<Sprite3D>(entity).map(sprite_box);
     let panel = world.get::<UiPanel3D>(entity).map(panel_box);
     let emitter = world.get::<ParticleEmitter3D>(entity).map(emitter_box);
-    [mesh, sprite, panel, emitter]
+    let decal = world.get::<Decal3D>(entity).map(decal_box);
+    [mesh, sprite, panel, emitter, decal]
         .into_iter()
         .flatten()
         .reduce(|a, b| Aabb3::new(a.min.min(b.min), a.max.max(b.max)))
@@ -94,6 +96,13 @@ pub fn emitter_box(emitter: &ParticleEmitter3D) -> Aabb3 {
     let (half, middle) = emitter.shape.bounds();
     let least = Vec3::splat(0.5);
     Aabb3::new((middle - half).min(-least), (middle + half).max(least))
+}
+
+/// A decal's box; a point for a size that is not finite.
+pub fn decal_box(decal: &Decal3D) -> Aabb3 {
+    let half = (decal.size * 0.5).abs();
+    let half = if half.is_finite() { half } else { Vec3::ZERO };
+    Aabb3::new(-half, half)
 }
 
 /// A sprite's stand-in box: a 1 m square facing +Z, as deep as wide
@@ -229,6 +238,19 @@ mod tests {
         let broken = |_: &MeshPath| Some(Aabb3::new(Vec3::NAN, Vec3::NAN));
         let (_, fallback) = framed(&world, [e], &broken).expect("framed");
         assert!((fallback - cube).abs() < 1.0e-5);
+    }
+
+    #[test]
+    fn a_decal_is_framed_by_its_box() {
+        let mut world = World::new();
+        let e = world.spawn();
+        world.insert(e, SceneId::new());
+        world.insert(e, Transform3D::default());
+        world.insert(e, Decal3D::ring(2.0, 0.1));
+        let (_, radius) = framed(&world, [e], &no_bounds).expect("framed");
+        assert!((radius - 3.0).abs() < 1.0e-5, "{radius}");
+        world.insert(e, Decal3D::ring(f32::NAN, 0.1));
+        assert_eq!(framed(&world, [e], &no_bounds), Some((Vec3::ZERO, 0.0)));
     }
 
     #[test]

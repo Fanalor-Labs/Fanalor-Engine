@@ -8,12 +8,12 @@ use fanalor_assets::BuiltinMesh;
 use fanalor_ecs::{Entity, World};
 use fanalor_scene::particles3d::presets::Preset3D;
 use fanalor_scene::{
-    Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, ParticleEmitter3D, PointLight3D,
-    SpotLight3D, Sprite3D, Transform3D, UiPanel3D,
+    Camera3D, Decal3D, DirectionalLight3D, Environment3D, MeshInstance3D, ParticleEmitter3D,
+    PointLight3D, SpotLight3D, Sprite3D, Transform3D, UiPanel3D,
 };
 
 use super::entities3d::{
-    camera_3d, empty_3d, environment_3d, light_3d, mesh_3d, particles_3d, point_light_3d,
+    camera_3d, decal_3d, empty_3d, environment_3d, light_3d, mesh_3d, particles_3d, point_light_3d,
     spot_light_3d, sprite_3d, title, ui_panel_3d,
 };
 
@@ -36,6 +36,8 @@ pub(crate) enum Item3D {
     Sprite,
     /// A `UiPanel3D` standing up, for UI rects to go under.
     UiPanel,
+    /// A `Decal3D` lying on the ground.
+    Decal,
     /// A `ParticleEmitter3D` started from a preset, over the ground.
     Particles(Preset3D),
     /// A `MeshInstance3D` of a built-in mesh, standing on the ground.
@@ -55,6 +57,7 @@ impl Item3D {
             Self::Environment,
             Self::Sprite,
             Self::UiPanel,
+            Self::Decal,
         ]
         .into_iter()
         .chain(Preset3D::ALL.map(Self::Particles))
@@ -72,6 +75,7 @@ impl Item3D {
             Self::Environment => "Environment",
             Self::Sprite => "Sprite",
             Self::UiPanel => "UI Panel",
+            Self::Decal => "Decal",
             Self::Particles(Preset3D::Fire) => "Fire",
             Self::Particles(Preset3D::Smoke) => "Smoke",
             Self::Particles(Preset3D::Dust) => "Dust",
@@ -110,6 +114,11 @@ impl Item3D {
                 "a 1 × 0.5 m {} 1 m up facing +Z: UI rects under it draw on it",
                 UiPanel3D::NAME
             ),
+            Self::Decal => format!(
+                "a {} at the origin: a 2 m disc laid on the ground under it, \
+                 or the picture given to it",
+                Decal3D::NAME
+            ),
             Self::Particles(preset) => {
                 format!("a {}: {}", ParticleEmitter3D::NAME, preset.about())
             }
@@ -130,6 +139,7 @@ impl Item3D {
             Self::Environment => "Create environment",
             Self::Sprite => "Create 3D sprite",
             Self::UiPanel => "Create UI panel",
+            Self::Decal => "Create decal",
             Self::Particles(_) => "Create 3D particles",
             Self::Mesh(_) => "Create 3D mesh",
         }
@@ -157,6 +167,7 @@ impl Item3D {
             Self::Environment => environment_3d(world),
             Self::Sprite => sprite_3d(world),
             Self::UiPanel => ui_panel_3d(world),
+            Self::Decal => decal_3d(world),
             Self::Particles(preset) => particles_3d(world, preset),
             Self::Mesh(mesh) => mesh_3d(world, mesh),
         }
@@ -172,11 +183,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_table_holds_seventeen_items_each_named_once() {
+    fn the_table_holds_eighteen_items_each_named_once() {
         let items: Vec<Item3D> = Item3D::all().collect();
-        assert_eq!(items.len(), 17);
+        assert_eq!(items.len(), 18);
         let labels: HashSet<&str> = items.iter().map(|item| item.label()).collect();
-        assert_eq!(labels.len(), 17, "{labels:?}");
+        assert_eq!(labels.len(), 18, "{labels:?}");
         for mesh in BuiltinMesh::ALL {
             assert!(items.contains(&Item3D::Mesh(mesh)), "{mesh:?} is offered");
         }
@@ -195,7 +206,7 @@ mod tests {
             assert!(world.get::<SceneId>(entity).is_some(), "{item:?}");
             assert!(world.get::<Name>(entity).is_some(), "{item:?}");
         }
-        assert_eq!(world.query::<Transform3D>().count(), 17);
+        assert_eq!(world.query::<Transform3D>().count(), 18);
         assert_eq!(world.query::<Transform2D>().count(), 0);
     }
 }

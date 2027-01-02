@@ -18,6 +18,7 @@ mod collider;
 mod collider3d;
 mod collision;
 mod curve_edit;
+mod decal3d;
 mod delete;
 mod directional_light3d;
 mod environment3d;
