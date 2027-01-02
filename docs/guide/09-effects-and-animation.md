@@ -10,6 +10,10 @@ characters are in [chapter 14](14-models.md).
 
 ## Particles
 
+These are the 2D world's. `ParticleEmitter3D`, its twin in the 3D world —
+fire, smoke, dust and sparks between the meshes — is in
+[chapter 13](13-3d.md#particles).
+
 Scene ▸ Spawn particles makes a `ParticleEmitter2D`. Its inspector is laid
 out in the order an effect is built:
 

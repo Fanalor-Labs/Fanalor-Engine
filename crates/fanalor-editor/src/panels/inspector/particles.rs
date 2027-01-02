@@ -1,15 +1,18 @@
-//! An emitter's preview, presets, rate, life, motion, shape and look.
+//! A 2D emitter's preview, presets, rate, life, motion, shape and look.
 //!
 //! The sections a particle editor has in Unity and Godot, in the order an
 //! effect is built: start from a preset, say how many and how they move,
 //! where they are born, then what they look like over their life. Each
 //! section is a file under `particles/`; this one lays them out and holds
 //! the plain fields. The curve, gradient and flipbook editors know no
-//! emitter and sit beside it.
+//! emitter and sit beside it; what a 3D emitter has too — the preview's
+//! controls, the life — takes its fields and no emitter
+//! ([`particles3d`](super::particles3d)).
 
 mod emission;
 mod looks;
-mod preview;
+pub(super) mod over_life;
+pub(super) mod preview;
 
 use fanalor_assets::{Atlases, Textures};
 use fanalor_core::egui::{self, DragValue, RichText, Ui};
@@ -25,6 +28,7 @@ use super::collision::bits;
 use super::flipbook_edit;
 use super::mixed;
 use fanalor_scene::format::serial_tree::Step;
+use preview::Control;
 
 /// The stores the emitter's texture and flipbook resolve against.
 pub(super) struct Stores<'a> {
@@ -41,8 +45,23 @@ pub(super) fn show(
     emitter: &mut ParticleEmitter2D,
     stores: Stores<'_>,
 ) -> (Option<&'static str>, Option<Preset>) {
-    ui.label(RichText::new("Particles").strong());
-    let preset = preview::show(ui, emitter);
+    ui.label(RichText::new(ParticleEmitter2D::NAME).strong());
+    let preset = match preview::show(
+        ui,
+        Preset::ALL.map(|preset| (preset, preset.label(), "")),
+        "start from smoke, sparks or rain; the texture and layers stay",
+    ) {
+        Some(Control::Restart) => {
+            emitter.restart();
+            None
+        }
+        Some(Control::Burst(count)) => {
+            emitter.burst(count);
+            None
+        }
+        Some(Control::Preset(preset)) => Some(preset),
+        None => None,
+    };
     let mut claim = None;
     egui::Grid::new("particles").num_columns(3).show(ui, |ui| {
         claim = claim.or(motion(ui, emitter));
@@ -209,8 +228,8 @@ fn drawing(ui: &mut Ui, emitter: &mut ParticleEmitter2D) -> Option<&'static str>
     claim
 }
 
-/// A field of `ParticleEmitter2D`, dragged.
-fn drag(
+/// A field of an emitter, dragged.
+pub(super) fn drag(
     ui: &mut Ui,
     value: &mut f32,
     speed: f64,
@@ -223,7 +242,7 @@ fn drag(
 }
 
 /// An angle kept in radians, dragged in degrees.
-fn degrees(
+pub(super) fn degrees(
     ui: &mut Ui,
     radians: &mut f32,
     range: std::ops::RangeInclusive<f32>,

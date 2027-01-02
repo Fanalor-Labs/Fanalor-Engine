@@ -1,7 +1,7 @@
 //! The stores `device_lost.rs`'s sample scenes do not reach, made again
 //! after a loss (decision d158): a surface material's pipelines
 //! (`materials.ron`'s hit flash and outline), a GPU particle emitter's
-//! rings and a skinned sprite's buffers. On the strict headless device one
+//! rings, the 3D emitters' pipelines and a skinned sprite's buffers. On the strict headless device one
 //! left on the lost device panics; the frame after the recovery is the
 //! healthy one again — the emitter's, whose particles start over, once it
 //! has emitted again. Each skips without a GPU adapter, unless
@@ -89,6 +89,25 @@ fn a_surface_materials_pipelines_are_made_again() {
         differing(&healthy, &again),
         0,
         "the {SIZE}x{SIZE} frame again"
+    );
+}
+
+#[test]
+fn a_3d_emitters_pipelines_are_made_again_and_its_particles_stay() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let app = App::default().with_asset_root(root);
+    let scene = AssetPath::new("scenes/particles3d.ron").expect("valid");
+    let mut session = Headless::open(app, &scene).expect("the particle sample loads");
+    // Burning for a second before the first frame is drawn.
+    session.step(60, FRAME);
+    let Some(healthy) = healthy(&mut session) else {
+        return;
+    };
+    let again = lose_and_redraw(&mut session);
+    assert_eq!(
+        differing(&healthy, &again),
+        0,
+        "simulated on the CPU, the same particles: the same frame"
     );
 }
 

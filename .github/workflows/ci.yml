@@ -134,6 +134,8 @@ jobs:
         run: node crates/fanalor-player/web/test/skinned3d.mjs
       - name: Sprites in 3D, 2D on a 3D screen, a tag over a point
         run: node crates/fanalor-player/web/test/sprites3d.mjs
+      - name: Particles in the 3D world on both backends
+        run: node crates/fanalor-player/web/test/particles3d.mjs
       - name: A UI panel in the 3D world on both backends
         run: node crates/fanalor-player/web/test/ui_panel3d.mjs
       - name: Shaders WebGPU refuses draw their fallbacks

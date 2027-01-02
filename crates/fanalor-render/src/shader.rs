@@ -64,6 +64,16 @@ pub const GRID_3D: &str = concat!(
     include_str!("shaders/grid3d.wgsl")
 );
 
+/// An emitter's particles in the 3D pass, fogged as surfaces are. See
+/// `render3d::particles`.
+pub const PARTICLES_3D: &str = concat!(
+    include_str!("shaders/frame3d.wgsl"),
+    "\n",
+    include_str!("shaders/environment3d.wgsl"),
+    "\n",
+    include_str!("shaders/particles3d.wgsl")
+);
+
 /// The editor's selection outline over a 3D view, from the ID pass's mask
 /// of the selection. See `render3d::pick`.
 pub const OUTLINE_3D: &str = include_str!("shaders/outline3d.wgsl");

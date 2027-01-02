@@ -52,6 +52,7 @@ fn shot(
         view,
         instances,
         draws: &draws,
+        particles: fanalor_render::render3d::ParticleDraws3D::NONE,
         clear: CLEAR,
         lighting,
         time: 0.0,

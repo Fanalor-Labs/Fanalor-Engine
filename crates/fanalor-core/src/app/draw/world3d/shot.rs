@@ -5,7 +5,9 @@
 use fanalor_assets::Meshes;
 use fanalor_ecs::Entity;
 use fanalor_jobs::JobPool;
-use fanalor_render::render3d::{Look3D, MeshDraw3D, Overlay3D, Scene3D, ShadowCasters3D, View3D};
+use fanalor_render::render3d::{
+    Look3D, Overlay3D, ParticleDraws3D, Scene3D, ShadowCasters3D, View3D,
+};
 use fanalor_render::{Layer, RenderTarget, Renderer};
 use fanalor_scene::camera::Shot3D;
 use fanalor_scene::camera3d;
@@ -14,6 +16,7 @@ use fanalor_scene::lighting3d::Preview3D;
 use fanalor_scene::{CameraClear, LightUnits, MeshInstance3D, Sprite3D, UiPanel3D};
 
 use super::clear::clear;
+use super::draws::view_draws;
 use super::lights::Seer;
 use super::{eye_of, from_sky, shadows, EditorView3D, Picture3D, Sources3D, World3D};
 
@@ -215,22 +218,15 @@ impl World3D {
             sources.textures,
             &[&self.list.draws, &self.list.caster_draws],
         );
-        // One per mesh, material and winding, not per instance: made each
-        // shot, as it borrows this frame's meshes and materials.
-        let draws: Vec<MeshDraw3D<'_>> = self
-            .list
-            .draws
-            .iter()
-            .filter_map(|draw| {
-                Some(MeshDraw3D {
-                    mesh: meshes.gpu(draw.mesh)?,
-                    material: self.surfaces.get(draw.material)?,
-                    instances: draw.instances.clone(),
-                    winding: draw.winding,
-                    skin: draw.skin,
-                })
-            })
-            .collect();
+        self.pictures
+            .prepare(renderer, sources.textures, &self.list.particle_draws);
+        // A handle of it, as the renderer is drawn with below.
+        let white = renderer.white_bind_group().clone();
+        let (draws, particles) = view_draws(
+            &self.list,
+            (meshes, &self.surfaces),
+            (&self.pictures, &white),
+        );
         let (caster_draws, cascades) = shadows::caster_draws(&self.list, meshes, &self.surfaces);
         // Drawn only by a shot clearing to it (`clear`'s rule).
         let shows = matches!(eye.clear, CameraClear::Background) && picture != Picture3D::Overlay;
@@ -263,6 +259,10 @@ impl World3D {
             view,
             instances: &self.list.instances,
             draws: &draws,
+            particles: ParticleDraws3D {
+                instances: &self.list.particles,
+                draws: &particles,
+            },
             clear,
             time: sources.time,
             casters: ShadowCasters3D {

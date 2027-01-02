@@ -40,6 +40,7 @@ mod name;
 mod parallax;
 mod partial;
 mod particles;
+mod particles3d;
 mod path_field;
 mod point_light3d;
 mod post_fields;
