@@ -62,11 +62,21 @@ impl fmt::Display for SceneError {
             Self::Io(e) => write!(f, "scene file i/o failed: {e}"),
             Self::Parse(e) => write!(f, "scene file is not valid RON: {e}"),
             Self::Serialize(e) => write!(f, "could not write the scene: {e}"),
-            Self::UnsupportedVersion { found, supported } => write!(
-                f,
-                "scene file is version {found}, this build reads versions {} to {supported}",
-                super::migrate::OLDEST
-            ),
+            Self::UnsupportedVersion { found, supported } => {
+                write!(
+                    f,
+                    "scene file is version {found}, this build reads versions {} to {supported}",
+                    super::migrate::OLDEST
+                )?;
+                if found > supported {
+                    // What met it is usually a tool left behind by an upgrade.
+                    write!(
+                        f,
+                        ": a newer Fanalor wrote it, and only that one or a later one opens it"
+                    )?;
+                }
+                Ok(())
+            }
             Self::Component { name, source } => {
                 write!(f, "component `{name}` could not be read: {source}")
             }

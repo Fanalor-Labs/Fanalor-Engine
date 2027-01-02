@@ -292,12 +292,45 @@ fn a_texture_named_as_the_prelude_names_a_thing_is_refused_by_name() {
     ] {
         let error = compose_surface(TINTED, &layout(), &pictures(&[name]), SurfaceLighting::Lit)
             .expect_err("the engine's name");
-        assert!(error.contains(name) && error.contains("prelude"), "{error}");
+        assert!(
+            error.contains(name) && error.contains("the engine's own shader"),
+            "{error}"
+        );
     }
     // One the material's own source declares: naga says so at its line.
     let own = "fn mask() {}\n".to_owned() + TINTED;
     let error = checked(&own, &["mask"], SurfaceLighting::Lit).expect_err("a clash");
     assert!(error.contains("wgsl:1:"), "the source's own line: {error}");
+}
+
+#[test]
+fn a_source_declaring_a_name_of_the_engines_is_told_its_own_line_and_what_to_do() {
+    // What 0.7 declares and 0.6 did not: naga shows the engine's line, far
+    // under the last of the author's.
+    for (own, name) in [
+        (
+            "fn lamp3d_shadow(at: f32) -> f32 { return at; }",
+            "lamp3d_shadow",
+        ),
+        ("struct Decal3DGpu { at: f32, }", "Decal3DGpu"),
+        (
+            "const occlusion3d_tolerance = 0.5;",
+            "occlusion3d_tolerance",
+        ),
+    ] {
+        let source = format!("// The author's.\n{own}\n{TINTED}");
+        let error = checked(&source, &["mask"], SurfaceLighting::Lit).expect_err("taken");
+        assert!(error.starts_with("wgsl:2:"), "the author's line: {error}");
+        assert!(
+            error.contains(&format!("`{name}` is a name the engine's own"))
+                && error.contains("call yours something else"),
+            "{error}"
+        );
+    }
+    // Twice in the author's own: naga's to say, as it was.
+    let twice = format!("fn mine() {{}}\nfn mine() {{}}\n{TINTED}");
+    let error = checked(&twice, &["mask"], SurfaceLighting::Lit).expect_err("twice");
+    assert!(error.contains("redefinition of `mine`"), "{error}");
 }
 
 #[test]

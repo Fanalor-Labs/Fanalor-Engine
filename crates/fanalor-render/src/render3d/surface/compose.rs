@@ -231,8 +231,8 @@ fn declare(textures: &[CustomSlot<'_>]) -> Result<String, String> {
         for name in std::iter::once(*name).chain(counted.as_deref()) {
             if engine_names().contains(name) {
                 return Err(format!(
-                    "texture {name:?} is a name the engine's prelude declares; call it \
-                     something else"
+                    "texture {name:?} is a name the engine's own shader declares: call yours \
+                     something else, in the file and in its shader"
                 ));
             }
             if !names.insert(name.to_owned()) {
@@ -264,8 +264,8 @@ fn declare(textures: &[CustomSlot<'_>]) -> Result<String, String> {
 /// `vertex_offset()` glue, the uniform block and the entry points — but
 /// `surface` and `vertex_offset`, which the source defines. A texture
 /// named one of them would be redefined in a line the author never
-/// wrote; a clash with the source's own names is naga's to report, at
-/// the source's line.
+/// wrote; a clash with the source's own names is naga's to find, and
+/// [`parse_error`]'s to say.
 fn engine_names() -> &'static HashSet<String> {
     static NAMES: LazyLock<HashSet<String>> = LazyLock::new(|| {
         // With the glue it calls, as every composed shader has it.
@@ -291,6 +291,33 @@ fn engine_names() -> &'static HashSet<String> {
         names
     });
     &NAMES
+}
+
+/// What `error`, naga's on reading a composed `source`, is to the material's
+/// author. A name of theirs that the engine declares too is a redefinition
+/// to naga, which shows the engine's line, far under the last of their
+/// file: here it is their own line and what to do about it.
+pub(super) fn parse_error(error: &wgpu::naga::front::wgsl::ParseError, source: &str) -> String {
+    let said = error.emit_to_string(source);
+    let name = error
+        .message()
+        .strip_prefix("redefinition of `")
+        .and_then(|rest| rest.strip_suffix('`'))
+        .filter(|name| engine_names().contains(*name));
+    let own = source.rfind(ENGINE_FROM).unwrap_or(source.len());
+    let at = error
+        .labels()
+        .map(|(span, _)| span.location(source))
+        .find(|at| (at.offset as usize) < own);
+    match (name, at) {
+        (Some(name), Some(at)) => format!(
+            "wgsl:{}:{}: `{name}` is a name the engine's own shader declares: call yours \
+             something else, here and where it is used. A release may declare more, each with \
+             `3d` or `3D` in it",
+            at.line_number, at.line_position
+        ),
+        _ => said,
+    }
 }
 
 /// The standard surface's whole shader: [`compose_surface`] of a

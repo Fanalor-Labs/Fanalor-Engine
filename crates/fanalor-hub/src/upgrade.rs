@@ -99,10 +99,26 @@ pub fn rollback_hint(
     }
 }
 
+/// How to go on after a failure, as a line before the one that undoes: empty
+/// unless `only_the_build` failed. Then the project is on `tag` with its files
+/// migrated, and a build is what is left, whatever stopped this one: code the
+/// release broke, or a full disk.
+fn go_on_hint(tag: &str, only_the_build: bool) -> String {
+    if !only_the_build {
+        return String::new();
+    }
+    format!(
+        "To stay on {tag}, mend what stopped the build and press Open, which builds again. \
+         If it is code that no longer compiles, the release's notes say what changed.\n"
+    )
+}
+
 /// What an upgrade has done so far: what there is to undo, and how.
 #[derive(Debug, Default)]
 struct Done {
     reached: Reached,
+    /// Whether the migration ended well, so only the build was left.
+    migrated: bool,
     backup: Option<Backup>,
     /// Whether git can bring `Cargo.lock` back.
     lock_in_git: bool,
@@ -110,7 +126,8 @@ struct Done {
 
 impl Upgrade {
     /// Runs it, reporting through `reporter`: the editor's binary its
-    /// build made. A failure ends with how to undo what was done.
+    /// build made. A failure ends with how to undo what was done, after how
+    /// to go on when only the build was left.
     pub fn run(
         &self,
         reporter: &Reporter,
@@ -127,7 +144,8 @@ impl Upgrade {
                 done.backup.as_ref().map(Backup::folder),
                 done.lock_in_git,
             );
-            format!("{e}\n\n{hint}")
+            let only_the_build = done.migrated && !reporter.is_cancelled();
+            format!("{e}\n\n{}{hint}", go_on_hint(&self.tag, only_the_build))
         })
     }
 
@@ -177,7 +195,7 @@ impl Upgrade {
         let cargo = &toolchain.cargo;
         // The xtask that migrates is the project's own, compiled into the
         // new version's folder once it is handed back.
-        let (backup, reached) = (&done.backup, &mut done.reached);
+        let (backup, reached, migrated) = (&done.backup, &mut done.reached, &mut done.migrated);
         build::run_with(reporter, cargo, &plan, |_| {
             if let Some(backup) = backup.as_ref().filter(|_| !in_git) {
                 reporter.step("Backing up the files the migration changes");
@@ -186,9 +204,9 @@ impl Upgrade {
                 }
             }
             *reached = Reached::Everything;
-            reporter.step("cargo xtask migrate");
-            let migrate = ["xtask", "migrate"].map(str::to_owned);
-            reporter.run(plan.cargo(cargo, &migrate), |l| reporter.line(l))
+            crate::by_hand::migrate(reporter, cargo, &plan)?;
+            *migrated = true;
+            Ok(())
         })
     }
 
@@ -287,6 +305,14 @@ mod tests {
         assert!(!manifests.contains("Cargo.toml Cargo.lock"), "{manifests}");
         assert!(manifests.contains("copy it back from"), "{manifests}");
         assert!(hint(Reached::Everything).contains("copy it back from"));
+    }
+
+    #[test]
+    fn only_a_build_that_failed_after_migrating_says_how_to_go_on() {
+        let on = go_on_hint("v0.7.0", true);
+        assert!(on.contains("v0.7.0") && on.contains("press Open"), "{on}");
+        assert!(on.ends_with('\n'), "the way back is the next line: {on}");
+        assert_eq!(go_on_hint("v0.7.0", false), "");
     }
 
     #[test]

@@ -36,6 +36,9 @@ pub enum JobEvent {
     },
     /// A compiler error, as a terminal shows it.
     Error(String),
+    /// What `cargo xtask migrate` leaves to change by hand in the project, as
+    /// of now: all of it, in place of what was said before.
+    ByHand(Vec<String>),
     /// A project was made in this folder (before it is built).
     Created(PathBuf),
     /// The job ended.
@@ -170,7 +173,7 @@ impl Job {
             }
             JobEvent::Progress { done, total } => (state.done, state.total) = (*done, *total),
             JobEvent::Error(error) => state.errors.push(error.clone()),
-            JobEvent::Created(_) => {}
+            JobEvent::Created(_) | JobEvent::ByHand(_) => {}
             JobEvent::Finished(outcome) => state.outcome = Some(outcome.clone()),
         }
     }

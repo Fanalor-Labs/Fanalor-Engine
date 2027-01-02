@@ -16,7 +16,9 @@ were: no migration and no format version. Five or more is the material's error,
 which names the file, the textures to put together and the guide's section; the
 standard block is drawn, as for any broken material. `xtask migrate` cannot do
 it, as the shader reads them by name; it names each such material, with the same
-words, and `--check` fails on one.
+words, and `--check` fails on one. Since stage 195 it loads each material as
+a game does and names whatever that refuses, a shader that no longer compiles
+too: the names 190, 191 and 193 took are met by the same upgrade.
 
 ## Which slots are arrays is the layout
 

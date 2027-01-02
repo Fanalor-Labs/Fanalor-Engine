@@ -6,7 +6,7 @@ use std::sync::{Arc, LazyLock, Once};
 
 use wgpu::naga;
 
-use super::compose::{reads_the_frame, standard_source, CUSTOM_TEXTURES};
+use super::compose::{parse_error, reads_the_frame, standard_source, CUSTOM_TEXTURES};
 use super::layouts::{CUSTOM_BLOCK_BINDING, CUSTOM_TEXTURE_BINDING, SURFACE_TEXTURES};
 use super::slots::OwnSlots;
 use super::vertex_offset;
@@ -56,8 +56,7 @@ impl SurfaceShader {
     /// Tint holds WGSL's fragment uniformity rule, which naga 30 lifts:
     /// [`SurfaceBank`](super::SurfaceBank) catches that in an error scope.
     pub fn new(source: String, textures: usize) -> Result<Self, String> {
-        let module =
-            naga::front::wgsl::parse_str(&source).map_err(|e| e.emit_to_string(&source))?;
+        let module = naga::front::wgsl::parse_str(&source).map_err(|e| parse_error(&e, &source))?;
         if vertex_offset::is_called(&source) {
             vertex_offset::check_shape(&module, &source)?;
         }

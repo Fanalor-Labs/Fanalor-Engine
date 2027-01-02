@@ -228,11 +228,18 @@ fn a_current_file_comes_back_as_it_was() {
 fn a_newer_or_a_zero_version_is_refused() {
     for version in [0, VERSION + 1, 99] {
         let text = v1(&[]).replace("version: 1", &format!("version: {version}"));
-        match parse(&text) {
-            Err(SceneError::UnsupportedVersion { found, supported }) => {
+        let error = match parse(&text) {
+            Err(error) => error,
+            other => panic!("version {version} read: {other:?}"),
+        };
+        // Only a later one was written by a newer engine.
+        let newer = error.to_string().contains("a newer Fanalor wrote it");
+        assert_eq!(newer, version > VERSION, "{error}");
+        match error {
+            SceneError::UnsupportedVersion { found, supported } => {
                 assert_eq!((found, supported), (version, VERSION));
             }
-            other => panic!("version {version} read: {other:?}"),
+            other => panic!("version {version}: {other:?}"),
         }
     }
 }
