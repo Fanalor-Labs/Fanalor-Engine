@@ -113,6 +113,7 @@ impl UiControls {
                 dropdown.open_list();
                 if dropdown.open {
                     self.open_list = Some(control);
+                    self.list_pointer = None;
                 }
                 continue;
             }

@@ -109,7 +109,13 @@ a bucket behind a CDN. What the server should do:
   to spare; the other two were not measured. 0.6.6 (the children lag
   compensation keeps, touch buttons while typing) took the sandbox player
   to 23 047 660 (6 883 455, +0.2 % and +0.2 %), its budget's check reading
-  6 870 892 of the 7 213 978 it was raised to. Those are
+  6 870 892 of the 7 213 978 it was raised to. At stage 195 (0.7's ground
+  layers, lamp shadows, 3D particles, decals, ambient occlusion and
+  quality) the sandbox player is 23 343 529, its budget's check reading
+  7 017 744, 196 234 bytes to spare; the courtyard, which uses them all and
+  has the options screen now, 24 235 786 (7 257 538), where the sample as it
+  was made 23 884 830 (7 174 251) of the same engine, and its `game.pak`
+  went from 700 003 to 813 588 bytes. Those are
   `--release` builds; since d154
   `dist` builds with its own profile (fat LTO, one codegen unit), which
   took dodge from 22 177 288 to 18 813 343 bytes (−15.2 %) and 6 566 170
@@ -379,7 +385,7 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   WebGPU and WebGL2: the whole frame — shadows, the HDR sky, the
   billboard, the HUD — and in it the minimap, a top-down `Camera3D`
   drawn into a render texture the HUD shows, where the native frame
-  draws it. On a touch screen (stage 171) `courtyard-touch.mjs` walks it
+  draws it, its ground's flagstones and moss in it. On a touch screen (stage 171) `courtyard-touch.mjs` walks it
   by a thumb on its stick into the first gem and tags by a finger on its
   button, each read back from the game's log.
 

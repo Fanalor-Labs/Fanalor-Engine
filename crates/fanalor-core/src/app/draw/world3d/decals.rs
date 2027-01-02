@@ -29,8 +29,8 @@ impl DecalWarnings {
             self.meshes = true;
             log::warn!(
                 "{} meshes are reached by more than {DECALS_PER_INSTANCE} decals (up to {}): each \
-                 takes the {DECALS_PER_INSTANCE} nearest the eye and the middle of the view, the \
-                 rest left off it",
+                 takes the {DECALS_PER_INSTANCE} of the highest order and, among equals, nearest \
+                 the eye and the middle of the view, the rest left off it",
                 crowded.meshes,
                 crowded.most
             );
@@ -39,8 +39,9 @@ impl DecalWarnings {
         if view {
             self.view = true;
             log::warn!(
-                "{} decals in view more than the {MAX_DECALS} a view lays: those farthest from the \
-                 eye and the middle of the view are left out",
+                "{} decals in view more than the {MAX_DECALS} a view lays: those of the lowest \
+                 order and, among equals, farthest from the eye and the middle of the view are \
+                 left out",
                 crowded.dropped
             );
         }

@@ -27,43 +27,55 @@
 //! under them ([`feet`]) and its head turned to whoever is near
 //! ([`gaze`]), by the engine's 3D IK. A tagged player falls as a ragdoll
 //! for its stun on every end but the server ([`fall`], [`layers`]).
+//! Each foot that comes down ([`steps`]) leaves a footprint that fades
+//! ([`footprints`]) and, running, a puff of dust ([`dust`]); a ring lies
+//! where this run's tag would land ([`aim`]). All of these are each
+//! screen's own: nothing of them is sent, and a dedicated server has none.
 //! Everything else is the engine's, set up in the scene: the
 //! `CharacterBody3D` that pushes crates, the hinged door (`Joint3D`), the
 //! `CameraFollow3D` the mouse, the stick or a finger turns (with an
 //! `AudioListener` on it), the minimap camera drawing into a render texture
 //! the HUD shows, Mira's `Sprite3D` billboard and her `UiFollow` name tag,
 //! the TV's `Camera2D` drawing into the texture its screen shows, the sun's
-//! shadows and the sky.
+//! shadows and the sky, the ground's layers, and the torch on the east
+//! wall, its flicker a clip's.
 //!
 //! `cargo run -p courtyard` plays alone; `-- --lobby` opens the lobby
 //! screen (host, find on the LAN, join by address), `-- --host` hosts at
 //! once, `-- --join udp://host:7777` joins; `cargo run -p courtyard --bin
 //! courtyard-server` is a dedicated server. A click holds the cursor for
-//! mouse look, Escape lets it go; `E` tags. On a touch screen a thumb in
+//! mouse look, Escape lets it go; `E` tags; the HUD's Options button,
+//! Escape with the cursor free or a pad's Start opens the options
+//! ([`menu`]). On a touch screen a thumb in
 //! the bottom-left corner walks (a full push runs), a finger dragged on the
 //! right half looks, and a button low in it tags.
 
 #![warn(missing_docs)]
 
+pub mod aim;
 pub mod animate;
 mod authority;
 mod components;
 pub mod controls;
 pub mod door;
+pub mod dust;
 pub mod fall;
 pub mod feet;
 pub mod follow;
+pub mod footprints;
 pub mod gaze;
 pub mod gems;
 pub mod hud;
 pub mod layers;
 mod lobby;
 mod look;
+pub mod menu;
 mod pilot;
 pub mod remote;
 mod session;
 mod start;
 mod steer;
+pub mod steps;
 pub mod tag;
 pub mod tv;
 mod walk;
@@ -82,6 +94,7 @@ pub use tag::{STUN_SECONDS, TAG_COOLDOWN, TAG_RANGE};
 pub use walk::walk;
 
 use fanalor_core::net::PeerId;
+use fanalor_core::options::Settings;
 use fanalor_core::replication::{Pass, Prediction};
 use fanalor_core::{Game, Net, Tick};
 use fanalor_ecs::{Entity, World};
@@ -120,11 +133,15 @@ pub struct Courtyard {
     /// number.
     held: u16,
     screen: lobby::Screen,
+    /// The options, when they are over the game.
+    menu: menu::Menu,
     bot: lobby::Bot,
     /// The TV was clicked off: its game stands still until clicked again.
     tv_off: bool,
     /// The ragdolls switched on last frame, to knock down.
     falls: fall::Falls,
+    /// Who is in the air, to raise dust as they land.
+    dust: dust::Dust,
     /// Where the door's panel last sent the door, where the match is
     /// decided.
     door: door::DoorDrive,
@@ -196,6 +213,11 @@ impl Game for Courtyard {
     }
 
     fn start(&mut self, tick: &mut Tick<'_>) {
+        menu::Menu::start(tick.world);
+        // The quality, the volumes and the window this player chose before.
+        if self.pilot == Pilot::Keys {
+            Settings::apply_saved(tick);
+        }
         self.session.begin(tick);
         // Alone, this run is the only player; in a lobby, every player —
         // the host's too — is spawned when the match starts.
@@ -209,17 +231,26 @@ impl Game for Courtyard {
     }
 
     fn update(&mut self, tick: &mut Tick<'_>) {
+        // The frame the lobby closes too: the Escape that backed out of it
+        // is not the one that opens the options.
+        let lobby = self.screen.is_open();
         match self.pilot {
             Pilot::Keys => self.screen.update(tick),
             Pilot::Bot => self.bot.update(tick),
+            Pilot::Still => {}
         }
         if decides(tick) {
             authority::follow_peers(tick);
         } else {
             remote::hold_remote_bodies(tick.world);
         }
-        look::grab_cursor(tick);
-        look::turn_by_mouse(tick);
+        // A dedicated server shows no menu; a host in its lobby has no player
+        // yet, and does.
+        let unseen = dedicated(tick) && !lobby;
+        if !unseen && !self.menu.update(tick, lobby) {
+            look::grab_cursor(tick);
+            look::turn_by_mouse(tick);
+        }
         // A client draws the gems as the server turns them.
         if decides(tick) {
             gems::spin(tick.world, tick.delta);
@@ -237,6 +268,9 @@ impl Game for Courtyard {
         }
         hud::draw(tick.world, mine);
         controls::show(tick.world, tick.input);
+        if !dedicated(tick) {
+            self.ground_marks(tick, mine);
+        }
     }
 
     /// Every player's feet on the ground under them and its head turned
@@ -260,7 +294,7 @@ impl Game for Courtyard {
     fn fixed_update(&mut self, tick: &mut Tick<'_>) {
         if decides(tick) {
             self.door.drive(tick.world);
-            authority::step(tick, self.pilot, &mut self.held);
+            authority::step(tick, self.steering(), &mut self.held);
         } else {
             self.predict(tick);
         }
@@ -268,6 +302,28 @@ impl Game for Courtyard {
 }
 
 impl Courtyard {
+    /// What this screen shows on the ground: the steps' prints and dust, and
+    /// where this run's player would tag.
+    fn ground_marks(&mut self, tick: &mut Tick<'_>, mine: Option<Entity>) {
+        let steps = steps::taken(tick.world, tick.physics_3d, tick.clip_events);
+        footprints::leave(tick, &steps);
+        self.dust.raise(tick.world, &steps);
+        let aimed = mine.and_then(|mine| {
+            let direction = self.steering().aim(tick.world, mine)?;
+            aim::lands(tick.world, tick.physics_3d, mine, direction)
+        });
+        aim::show(tick.world, mine, aimed);
+    }
+
+    /// Who steers this run's player now: nobody while its options are over
+    /// the game.
+    fn steering(&self) -> Pilot {
+        match self.pilot {
+            Pilot::Keys if self.menu.is_open() => Pilot::Still,
+            pilot => pilot,
+        }
+    }
+
     /// The door's panel: a click on it aims the door where the match is
     /// decided, and is sent there from a client; a server takes its
     /// clients' too.
@@ -311,7 +367,7 @@ impl Courtyard {
             return;
         };
         let steer = self
-            .pilot
+            .steering()
             .steer(tick.input, tick.world, mine, &mut self.held);
         let (physics, gravity) = (tick.physics_3d, tick.gravity_3d);
         let before = self.prediction.entity();

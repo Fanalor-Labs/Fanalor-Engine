@@ -8,6 +8,9 @@
 //! crate a fallen player lies against would be pushed on one screen and
 //! not on the server's — and a tag's ray passes through them, so a tag
 //! meets on a shooter's screen what the server's ray meets.
+//!
+//! And the two light layers its meshes are on, which say what takes a decal:
+//! [`SCENERY`] and [`FIGURES`].
 
 use fanalor_scene::CollisionLayers;
 
@@ -20,6 +23,15 @@ pub const MOVERS: u32 = 1;
 
 /// The layer of the players' ragdolls' parts.
 pub const RAGDOLLS: u32 = 2;
+
+/// The light layer of everything a footprint and the tag's ring lie on:
+/// the first, where a mesh is unless told otherwise. A light lights every
+/// layer unless told otherwise, so this changes no light.
+pub const SCENERY: u32 = 1;
+
+/// The light layer of the players' own meshes, which a decal on
+/// [`SCENERY`] leaves out.
+pub const FIGURES: u32 = 1 << 1;
 
 /// What moves is on [`MOVERS`] and looks at everything.
 pub fn movers() -> CollisionLayers {

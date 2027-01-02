@@ -25,6 +25,8 @@ pub enum Pilot {
     /// To the nearest gem, tagging whoever is in reach: what a test, or a
     /// match short of players, plays with.
     Bot,
+    /// Nobody: it stands, while the options are over the game.
+    Still,
 }
 
 impl Pilot {
@@ -41,10 +43,12 @@ impl Pilot {
         let steer = match self {
             Self::Keys => Steer::read(input, world),
             Self::Bot => to_nearest_gem(world, player),
+            Self::Still => return Steer::default(),
         };
         let wants = match self {
             Self::Keys => input.action("tag").is_held(),
             Self::Bot => !tag::targets(world, player).is_empty(),
+            Self::Still => false,
         };
         if !wants {
             return steer;
@@ -61,8 +65,8 @@ impl Pilot {
 
     /// Where a tag from `player` goes: the bot at the nearest player in
     /// reach; the keys at the nearest one within [`TAG_CONE`] of the
-    /// camera's forward, or straight along it.
-    fn aim(&self, world: &World, player: Entity) -> Option<Vec3> {
+    /// camera's forward, or straight along it; nowhere standing still.
+    pub(crate) fn aim(&self, world: &World, player: Entity) -> Option<Vec3> {
         let targets = tag::targets(world, player);
         match self {
             Self::Bot => targets.first().map(|(_, to)| *to),
@@ -74,6 +78,7 @@ impl Pilot {
                     .map(|(_, to)| *to);
                 Some(faced.unwrap_or(forward))
             }
+            Self::Still => None,
         }
     }
 }

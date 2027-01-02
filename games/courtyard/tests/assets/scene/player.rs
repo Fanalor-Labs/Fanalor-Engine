@@ -7,11 +7,13 @@ use fanalor_ecs::Entity;
 use fanalor_render::glam::{Quat, Vec2, Vec3};
 use fanalor_scene::animator::Animator;
 use fanalor_scene::hierarchy::descendants;
+use fanalor_scene::particles3d::EmitShape3D;
 use fanalor_scene::Ambient3D;
 use fanalor_scene::{
     AudioListener, Background3D, Camera3D, CameraFollow3D, CharacterBody3D, Collider3D,
-    ColliderShape3D, Environment3D, FollowMode3D, LagCompensated, LookActions, LookAt3D, Name,
-    Replicated, Transform3D, TwoBoneIk3D,
+    ColliderShape3D, Environment3D, FollowMode3D, Gradient, GradientKey, LagCompensated,
+    LookActions, LookAt3D, MeshInstance3D, Name, ParticleEmitter3D, Replicated, Transform3D,
+    TwoBoneIk3D,
 };
 
 use super::{path, v, Build, ANIMATOR, CHARACTER};
@@ -62,8 +64,58 @@ impl Build<'_> {
         self.limbs(model, figure);
         self.ragdoll(figure);
         self.keep(figure);
+        // Off the layer the footprints and the tag's ring lie on.
+        for part in descendants(&self.app.world, figure) {
+            if let Some(mesh) = self.app.world.get_mut::<MeshInstance3D>(part) {
+                mesh.light_layers = courtyard::layers::FIGURES;
+                self.keep(part);
+            }
+        }
         self.child(figure, model);
+        self.dust(player);
         player
+    }
+
+    /// The dust at the player's feet: nothing of itself (`rate` 0), a burst
+    /// with each step of a run and at a landing (`courtyard::dust`). Pale
+    /// puffs thrown outward over the ground, that swell, slow and are gone
+    /// in a second.
+    fn dust(&mut self, player: Entity) {
+        let feet = Vec3::new(0.0, 0.12 - START[1], 0.0);
+        let dust = self.entity(courtyard::dust::DUST, Transform3D::from_translation(feet));
+        let pale = |alpha: f32| [0.9, 0.8, 0.62, alpha];
+        self.app.world.insert(
+            dust,
+            ParticleEmitter3D {
+                emitting: false,
+                rate: 0.0,
+                max_particles: 96,
+                lifetime: (0.5, 1.0),
+                speed: (0.4, 1.3),
+                // No way of its own: outward from the feet.
+                direction: Vec3::ZERO,
+                spread: 0.5,
+                acceleration: Vec3::new(0.0, 0.4, 0.0),
+                drag: 3.0,
+                shape: EmitShape3D::Ring {
+                    inner: 0.05,
+                    outer: 0.2,
+                },
+                size: (0.2, 0.7),
+                gradient: Some(Gradient::new(vec![
+                    GradientKey::new(0.0, pale(0.0)),
+                    GradientKey::new(0.1, pale(0.7)),
+                    GradientKey::new(0.5, pale(0.35)),
+                    GradientKey::new(1.0, pale(0.0)),
+                ])),
+                rotation: (0.0, std::f32::consts::TAU),
+                angular_velocity: (-0.6, 0.6),
+                lit: true,
+                soft: 0.1,
+                ..ParticleEmitter3D::default()
+            },
+        );
+        self.child(dust, player);
     }
 
     /// The figure's IK (stage 176): a two-bone IK on each foot, its knee

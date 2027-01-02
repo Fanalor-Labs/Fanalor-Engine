@@ -386,12 +386,12 @@ jobs:
           FANALOR_DIST_PROFILE=release CARGO_PROFILE_RELEASE_OPT_LEVEL=0 \
             cargo xtask dist --android --manifest games/courtyard/build.ron
 
-      # The courtyard's first frame against its lavapipe reference, and its
-      # TV showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
-      # and tv.rs), and the witness that reports them (stage 164,
-      # tests/witness.rs). The workspace tests above ran before the driver
-      # was installed, so there they skipped; here they draw, and
-      # FANALOR_REQUIRE_GPU turns a missing adapter into a failure instead
+      # The courtyard's first frame against its lavapipe reference, its TV
+      # showing the 2D game (stage 160, games/courtyard/tests/screenshot.rs
+      # and tv.rs), its torch's shadow (stage 195, tests/torch.rs), and the
+      # witness that reports them (stage 164, tests/witness.rs). The
+      # workspace tests above ran before the driver was installed, so there
+      # they skipped; here they draw, and FANALOR_REQUIRE_GPU turns a missing adapter into a failure instead
       # of a skip. A failed test prints its adapter and log and writes its
       # shots under FANALOR_TEST_ARTIFACTS, uploaded below.
       - name: The courtyard's frames on lavapipe
@@ -399,7 +399,7 @@ jobs:
         env:
           FANALOR_REQUIRE_GPU: "1"
           FANALOR_TEST_ARTIFACTS: ${{ github.workspace }}/test-artifacts
-        run: cargo test -p courtyard --test screenshot --test tv --test witness --no-fail-fast -- --nocapture
+        run: cargo test -p courtyard --test screenshot --test torch --test tv --test witness --no-fail-fast -- --nocapture
 
       # Fanalor Hub's window with two projects, one missing, drawn through
       # the engine's egui backend (stage 185, crates/fanalor-hub/tests/window.rs).

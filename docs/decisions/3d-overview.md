@@ -85,6 +85,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 191 (0.7) | `Decal3D`: pictures, discs and rings laid over the surfaces in a box, read before the light ("The 3D pass") | [A decal is read in the lit shader, before the light](191-a-decal-is-read-in-the-lit-shader-before-the-light.md) |
 | 193 (0.7) | Ambient occlusion from a depth drawn first; particles that fade by the same depth ("The 3D pass", "Lights, shadows and the environment", "Where settings live") | [Corners darken by the depth drawn first](193-corners-darken-by-the-depth-drawn-first.md) |
 | 194 (0.7) | The player picks low, medium or high: what each draws of the project's settings, on the options screen and from a tick ("Where settings live") | [A lower quality is the most a level draws](194-a-lower-quality-is-the-most-a-level-draws.md) |
+| 195 (0.7) | The courtyard with all of it: a ground of layers, a torch, footprints, dust, the tag's ring, the options ("The sample") | [The courtyard uses what 0.7 added, together](195-the-courtyard-uses-what-0-7-added-together.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken; undone by 189 ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
@@ -1331,6 +1332,14 @@ off: the spring holds the door, and a door shoved swings back.
 only while a click holds the cursor (`look::turn_by_mouse`), as the 3D
 template does, so a free mouse aims at the TV and the door's panel; the
 pad and a finger on the right half look as before.
+
+**Built (stage 195, 0.7)**, decision 195: the yard has one of each thing
+0.7 draws — a ground of three layers in squares of 6 m, a torch whose light
+casts shadows and flickers by a clip, its flame and smoke, footprints and
+dust from the clips' footfall events, a ring where a tag would land, ambient
+occlusion — and the options screen, for the quality, opened by a button of
+the HUD, Escape or Start. Each screen makes its own effects; a dedicated
+server makes none.
 
 ## WebGL2 is the floor
 

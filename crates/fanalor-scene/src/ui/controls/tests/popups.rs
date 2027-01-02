@@ -91,6 +91,39 @@ fn the_keyboard_opens_moves_and_picks_and_cancel_closes() {
     );
 }
 
+/// Opened by the keys over a pointer that lies still, the list is the keys'
+/// (found in the courtyard's options, stage 195: the highlight went back
+/// under the cursor each frame); a pointer that moves takes it again.
+#[test]
+fn a_pointer_lying_still_over_the_list_leaves_the_highlight_to_the_keys() {
+    let mut world = World::new();
+    let choice = dropdown(&mut world, Vec2::new(10.0, 10.0));
+    let mut state = UiControls::default();
+    state.focus(Some(choice));
+    let lying = Pointer {
+        position: Some(Vec2::new(50.0, 50.0 + 40.0 * 2.0 + 5.0)),
+        ..Pointer::default()
+    };
+    let highlighted = |world: &World| world.get::<UiDropdown>(choice).map(|d| d.highlighted);
+    frame(&mut world, &mut state, lying, nav(None, true, false));
+    assert_eq!(state.open_list(), Some(choice));
+    for _ in 0..3 {
+        frame(&mut world, &mut state, lying, Navigation::default());
+        assert_eq!(highlighted(&world), Some(0), "the choice, not the third");
+    }
+    let down = nav(Some(Vec2::Y), false, false);
+    frame(&mut world, &mut state, lying, down);
+    frame(&mut world, &mut state, lying, Navigation::default());
+    assert_eq!(highlighted(&world), Some(1));
+
+    let moved = Pointer {
+        position: Some(Vec2::new(52.0, 50.0 + 40.0 * 2.0 + 5.0)),
+        ..Pointer::default()
+    };
+    frame(&mut world, &mut state, moved, Navigation::default());
+    assert_eq!(highlighted(&world), Some(2), "under the pointer");
+}
+
 #[test]
 fn a_click_outside_closes_the_list_unchanged() {
     let mut world = World::new();

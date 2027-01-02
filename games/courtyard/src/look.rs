@@ -6,9 +6,9 @@
 //! the 3D template keeps it; stage 186).
 
 use fanalor_core::{CursorGrab, KeyCode, MouseButton, Tick};
-use fanalor_ecs::World;
+use fanalor_ecs::{Entity, World};
 use fanalor_render::glam::Vec2;
-use fanalor_scene::camera_rig::Follow3DState;
+use fanalor_scene::camera_rig::{Follow3DState, LookActions};
 use fanalor_scene::CameraFollow3D;
 
 /// Holds the cursor on a click and lets it go on Escape. A press the UI
@@ -47,6 +47,37 @@ pub fn turn_by_mouse(tick: &mut Tick<'_>) {
         tick.input.action_axis("mouse_look_down", "mouse_look_up"),
     );
     turn_rigs(tick.world, rate, tick.delta);
+}
+
+/// Holds every camera rig where it looks: takes its look actions, by which
+/// the right stick and a finger turn it, and answers them for [`let_go`].
+pub fn hold(world: &mut World) -> Vec<(Entity, LookActions)> {
+    world
+        .query_mut::<CameraFollow3D>()
+        .filter_map(|(camera, rig)| Some((camera, rig.look.take()?)))
+        .collect()
+}
+
+/// Gives each camera back the actions [`hold`] took.
+pub fn let_go(world: &mut World, held: Vec<(Entity, LookActions)>) {
+    for (camera, actions) in held {
+        if let Some(rig) = world.get_mut::<CameraFollow3D>(camera) {
+            rig.look = Some(actions);
+        }
+    }
+}
+
+/// [`let_go`] with what was taken lost: the scene's own, on every rig that
+/// has none.
+pub fn let_go_lost(world: &mut World) {
+    for (_, rig) in world.query_mut::<CameraFollow3D>() {
+        rig.look.get_or_insert_with(|| LookActions {
+            left: "look_left".to_owned(),
+            right: "look_right".to_owned(),
+            down: "look_down".to_owned(),
+            up: "look_up".to_owned(),
+        });
+    }
 }
 
 /// Turns each `CameraFollow3D` with look actions — what the stick and a

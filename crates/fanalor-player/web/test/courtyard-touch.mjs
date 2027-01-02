@@ -90,6 +90,7 @@ try {
     site,
     url: server.url,
     name: "courtyard-touch",
+    paced: true,
     pageOptions: { hasTouch: true, isMobile: false },
     initScript: holdAudioToTheStandard,
     check: async (page, _backend, consoleLines) => {

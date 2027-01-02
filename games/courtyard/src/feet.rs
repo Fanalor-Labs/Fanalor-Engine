@@ -39,7 +39,7 @@ use fanalor_scene::{CharacterBody3D, Name, Transform3D, TwoBoneIk3D};
 use crate::animate;
 use crate::Player;
 
-use ground::Column;
+pub(crate) use ground::Column;
 
 /// The joints the legs end at, each a `TwoBoneIk3D`'s tip
 /// (`models/character.gltf`'s soles).
@@ -142,7 +142,7 @@ impl Feet {
             let ground = grounded
                 .then(|| column.ground(world, physics, leg.foot, floor + REACH_UP, reach))
                 .flatten()
-                .map(|at| at - floor);
+                .map(|hit| hit.point.y - floor);
             let held = self.asked.entry(leg.tip).or_insert(0.0);
             if !grounded {
                 *held = 0.0;
@@ -231,7 +231,7 @@ fn ease(delta: f32) -> f32 {
 }
 
 /// The entity among `under` called `name`.
-fn named(world: &World, under: &[Entity], name: &str) -> Option<Entity> {
+pub(crate) fn named(world: &World, under: &[Entity], name: &str) -> Option<Entity> {
     under.iter().copied().find(|&entity| {
         world
             .get::<Name>(entity)

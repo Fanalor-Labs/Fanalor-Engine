@@ -1,6 +1,7 @@
 //! Which decals a view lays, and which fall on what: every
-//! [`Decal3D`] placed, the [`MAX_DECALS`] most in the view's eye kept, and
-//! each opaque instance given those of them that reach it.
+//! [`Decal3D`] placed, the [`MAX_DECALS`] of the highest order kept and,
+//! among equals, the most in the view's eye, and each opaque instance given
+//! those of them that reach it.
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -27,7 +28,8 @@ pub struct CrowdedDecals3D {
     /// How many in view were past the [`MAX_DECALS`] one lays.
     pub dropped: usize,
     /// Meshes reached by more than [`DECALS_PER_INSTANCE`]: they take those
-    /// most in the view's eye, the rest left off them.
+    /// of the highest order and, among equals, most in the view's eye, the
+    /// rest left off them.
     pub meshes: usize,
     /// The most decals reaching one mesh.
     pub most: usize,
@@ -45,8 +47,8 @@ struct Seen {
     /// left, then its world and entity, so two alike never swap.
     laid: (i32, u64, u32, u32),
     reach: BoxReach,
-    /// How far it is from the view's eye's attention: the least is kept
-    /// first.
+    /// How far it is from the view's eye's attention: of two of one order,
+    /// the least is kept first.
     away: f32,
 }
 
@@ -135,7 +137,7 @@ pub struct DecalList3D {
     pub crowded: CrowdedDecals3D,
     /// Those in view; kept for its storage.
     seen: Vec<Seen>,
-    /// Those laid, most in the eye first: where each is in `decals`, its
+    /// Those laid, the first to be kept first: where each is in `decals`, its
     /// layers and its reach.
     kept: Vec<(u32, u32, BoxReach)>,
     /// Each instance's; kept for its storage.
@@ -211,10 +213,14 @@ impl DecalList3D {
         }
     }
 
-    /// Keeps the [`MAX_DECALS`] of those gathered most in the view's eye,
-    /// in the order they are laid.
+    /// Keeps the [`MAX_DECALS`] of those gathered of the highest order and,
+    /// among equals, most in the view's eye, in the order they are laid: what
+    /// is to be over the rest is not what the rest push out.
     pub(super) fn choose(&mut self) {
-        self.seen.sort_by(|a, b| a.away.total_cmp(&b.away));
+        self.seen.sort_by(|a, b| {
+            let by_order = b.laid.0.cmp(&a.laid.0);
+            by_order.then(a.away.total_cmp(&b.away))
+        });
         self.crowded.dropped = self.seen.len().saturating_sub(MAX_DECALS);
         self.seen.truncate(MAX_DECALS);
         let mut laid: Vec<usize> = (0..self.seen.len()).collect();
@@ -240,7 +246,7 @@ impl DecalList3D {
     }
 
     /// Gives each of `instances` its set: the first
-    /// [`DECALS_PER_INSTANCE`] in the view's eye that touch its box and
+    /// [`DECALS_PER_INSTANCE`] of those kept that touch its box and
     /// share a layer with it, both in `reach` beside it — across `jobs`
     /// when the pairs are many.
     pub(super) fn assign(
@@ -294,7 +300,7 @@ impl DecalList3D {
 
     /// The number of the set of `mask`. A frame with more distinct sets
     /// than there is room for — over a thousand — leaves off the decals
-    /// least in the eye until one there is, or none, is left.
+    /// kept last until one there is, or none, is left.
     fn number_of(&mut self, mut mask: u64) -> u16 {
         loop {
             if let Some(number) = self.sets.number_of(mask) {

@@ -182,7 +182,7 @@ fn the_pad_line_names_the_pad_s_bindings_in_the_keys_place() {
     ] {
         assert!(bound(action, Axis(axis, way)), "{action}");
     }
-    assert!(PAD.contains("Left trigger run"));
+    assert!(PAD.contains("L trigger run"));
     assert!(bound("run", Pad(PadButton::LeftTrigger)));
     assert!(PAD.contains("Right stick look"));
     for (action, axis, way) in [
@@ -193,8 +193,10 @@ fn the_pad_line_names_the_pad_s_bindings_in_the_keys_place() {
     ] {
         assert!(bound(action, Axis(axis, way)), "{action}");
     }
-    assert!(PAD.contains("Right trigger tag"));
+    assert!(PAD.contains("R trigger tag"));
     assert!(bound("tag", Pad(PadButton::RightTrigger)));
+    assert!(PAD.contains("Start options"));
+    assert!(bound("options", Pad(PadButton::Start)));
 
     // In the keys' place, never wrapped: the bottom-left is free while
     // the thumbs are on a pad, and a wrapped line there would hang below

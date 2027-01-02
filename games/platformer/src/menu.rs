@@ -4,11 +4,14 @@
 use fanalor_assets::AssetPath;
 use fanalor_core::options::{OptionsConfig, OptionsScreen, Outcome};
 use fanalor_core::Tick;
-use fanalor_ecs::Entity;
+use fanalor_ecs::{Entity, World};
 use fanalor_scene::{hierarchy, Name, PrefabInstance, PrefabPart, Transform2D};
 
 /// The pause menu's prefab, under the asset root.
 pub const PAUSE_PREFAB: &str = "prefabs/pause.prefab.ron";
+
+/// The two screens' roots, as their prefabs name them.
+const ROOTS: [&str; 2] = ["Pause", "Options"];
 
 /// The actions the options screen offers to rebind, as it names them.
 pub const REBINDABLE: [(&str, &str); 3] = [
@@ -42,6 +45,21 @@ impl Menu {
     /// Whether the level is paused under a menu.
     pub fn is_open(&self) -> bool {
         !matches!(self, Self::Closed)
+    }
+
+    /// Takes away a menu the game before this one left open: the editor
+    /// reloads a game's code within a play, and only the old game knew what
+    /// its buttons do.
+    pub fn start(world: &mut World) {
+        let left: Vec<Entity> = world
+            .query::<Name>()
+            .filter(|(_, name)| ROOTS.contains(&name.as_str()))
+            .map(|(entity, _)| entity)
+            .filter(|&entity| hierarchy::parent_of(world, entity).is_none())
+            .collect();
+        for menu in left {
+            hierarchy::despawn_recursive(world, menu);
+        }
     }
 
     /// One frame of whichever menu shows, or of none. Answers whether the

@@ -8,8 +8,9 @@ use crate::ui::UiDropdown;
 
 impl UiControls {
     /// Gives the frame's input to the open list, if there is one; whether
-    /// it took it. The pointer on the list's root highlights an item and a
-    /// click picks it, a click anywhere else closes the list unchanged —
+    /// it took it. The pointer on the list's root, as it moves, highlights an
+    /// item — one lying still over the list leaves the highlight where the
+    /// keys put it, as Godot's popup does — and a click picks it, a click anywhere else closes the list unchanged —
     /// the dropdown's own box included, as a second click on a closed one
     /// opened it, and a press on another root (off the panel the list is
     /// on) too; up and down move the highlight, accept picks it, cancel
@@ -48,7 +49,11 @@ impl UiControls {
         self.state(root).hovered = Some(owner);
         let list = dropdown.list(rect, layout.screen());
         let row = list.and_then(|list| pointer.position.and_then(|at| list.row_at(at)));
-        if let Some(row) = row {
+        let moved = self
+            .list_pointer
+            .is_some_and(|last| pointer.position.is_some_and(|at| at != last));
+        self.list_pointer = pointer.position.or(self.list_pointer);
+        if let Some(row) = row.filter(|_| moved || pointer.went_down) {
             dropdown.highlighted =
                 (dropdown.first + row).min(dropdown.options.len().saturating_sub(1));
         }

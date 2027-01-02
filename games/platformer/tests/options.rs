@@ -14,14 +14,19 @@ use fanalor_scene::{Name, Text, Transform2D};
 use platformer::components::Walker;
 use platformer::{Platformer, FIRST_LEVEL};
 
+#[path = "../../courtyard/tests/support/reload.rs"]
+mod reload;
+
 const FRAME: f32 = 1.0 / 60.0;
 
 /// The first level with a screen the controls take input on, keeping the
 /// player's files in `dir`.
 fn session(dir: &Path) -> Headless {
-    let mut app = App::default()
-        .with_save_dir(dir)
-        .with_game(Platformer::default());
+    session_of(dir, Platformer::default())
+}
+
+fn session_of(dir: &Path, game: impl fanalor_core::Game + 'static) -> Headless {
+    let mut app = App::default().with_save_dir(dir).with_game(game);
     app.gravity = Vec2::new(0.0, -9.81);
     let session = Headless::open(app, &AssetPath::new(FIRST_LEVEL).expect("a path"))
         .expect("the level loads")
@@ -143,6 +148,34 @@ fn the_level_stands_still_under_the_pause_menu() {
         "no jump while paused"
     );
     assert!((height(&paused) - start).abs() < 0.05);
+}
+
+/// The editor puts new code in within a play: the world stays, with the menu
+/// the old game opened, and the new game knows nothing of it.
+#[test]
+fn a_reload_under_either_menu_leaves_none_behind() {
+    let scratch = fanalor_testkit_free_scratch();
+    let asked = std::rc::Rc::new(std::cell::Cell::new(false));
+    let game = reload::Reloads {
+        game: Platformer::default(),
+        asked: asked.clone(),
+    };
+    let mut session = session_of(&scratch.0, game);
+    for options in [false, true] {
+        tap(&mut session, KeyCode::Escape);
+        if options {
+            press(&mut session, "Options button");
+            assert!(find(session.world(), "Options").is_some());
+        }
+        asked.set(true);
+        session.step(1, FRAME);
+        for menu in ["Pause", "Options"] {
+            assert!(find(session.world(), menu).is_none(), "{menu}");
+        }
+        tap(&mut session, KeyCode::Escape);
+        press(&mut session, "Resume button");
+        assert!(find(session.world(), "Pause").is_none(), "its own resumes");
+    }
 }
 
 #[test]

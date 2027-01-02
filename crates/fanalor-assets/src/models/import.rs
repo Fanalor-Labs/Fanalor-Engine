@@ -144,7 +144,7 @@ impl ModelImport {
     /// a broken settings file must not take the model out of the scene).
     pub fn read(root: &Path, model: &AssetPath) -> Result<Self, String> {
         let full = root.join(Self::path_for(model).as_str());
-        if !crate::fs::is_packed(&full) && !full.exists() {
+        if !crate::fs::exists(&full) {
             return Ok(Self::default());
         }
         let bytes = crate::fs::read_at_most(&full, MAX_IMPORT_BYTES).map_err(|e| e.to_string())?;
@@ -264,5 +264,21 @@ mod tests {
             ModelImport::read(&root, &path("nowhere.glb")),
             Ok(ModelImport::default())
         );
+    }
+
+    /// A packed game — the web's, a phone's — says nothing of a model with
+    /// no settings either, and reads those of one that has them.
+    #[test]
+    fn a_file_missing_from_a_pack_is_every_default_too() {
+        let root = Path::new("/fanalor-import-pack");
+        let settings = b"(scale: 2.5)".to_vec();
+        crate::fs::mount(root, [("with.glb.import.ron".to_owned(), settings)]);
+        assert_eq!(
+            ModelImport::read(root, &path("without.glb")),
+            Ok(ModelImport::default())
+        );
+        let read = ModelImport::read(root, &path("with.glb")).expect("it parses");
+        assert_eq!(read.scale, 2.5);
+        crate::fs::unmount(root);
     }
 }

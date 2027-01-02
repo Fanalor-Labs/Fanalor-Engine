@@ -1,8 +1,9 @@
 //! The pictures of the ground a new 3D game starts with
 //! (`assets/materials/ground.material.ron`), made here: four tiles and where
 //! each is. `cargo test -p fanalor-assets --test ground -- --ignored` writes them
-//! into `assets/` again and the whole ground into the courtyard's assets; the
-//! other tests hold what is shipped to what the code makes.
+//! into `assets/` again, and the ground's shader into the courtyard's assets,
+//! whose ground has pictures of its own; the other tests hold what is shipped to
+//! what the code makes.
 
 use std::path::{Path, PathBuf};
 
@@ -12,26 +13,19 @@ use fanalor_testkit::png_bytes_with;
 const TILE: u32 = 64;
 const WEIGHTS: u32 = 128;
 
-/// Everything of the ground, by its path under an asset root.
-const FILES: [&str; 7] = [
-    "materials/ground.material.ron",
-    "materials/ground.wgsl",
-    "textures/ground/earth.png",
-    "textures/ground/grass.png",
-    "textures/ground/rock.png",
-    "textures/ground/sand.png",
-    "textures/ground/weights.png",
-];
+/// What the courtyard has a copy of, by its path under an asset root.
+const SHADER: &str = "materials/ground.wgsl";
 
 fn workspace() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
 }
 
-fn roots() -> [PathBuf; 2] {
-    [
-        workspace().join("assets"),
-        workspace().join("games/courtyard/assets"),
-    ]
+fn engine() -> PathBuf {
+    workspace().join("assets")
+}
+
+fn courtyard() -> PathBuf {
+    workspace().join("games/courtyard/assets")
 }
 
 /// A number of 0 to 255 that looks like chance and is the same every time.
@@ -128,39 +122,32 @@ fn pictures() -> Vec<(&'static str, Vec<u8>)> {
 }
 
 #[test]
-#[ignore = "writes the ground's pictures and the courtyard's copy"]
+#[ignore = "writes the ground's pictures and the courtyard's shader"]
 fn write_the_ground() {
-    let [engine, courtyard] = roots();
-    std::fs::create_dir_all(engine.join("textures/ground")).expect("a folder");
+    std::fs::create_dir_all(engine().join("textures/ground")).expect("a folder");
     for (path, bytes) in pictures() {
-        std::fs::write(engine.join(path), bytes).expect("written");
+        std::fs::write(engine().join(path), bytes).expect("written");
     }
-    std::fs::create_dir_all(courtyard.join("textures/ground")).expect("a folder");
-    for path in FILES {
-        std::fs::copy(engine.join(path), courtyard.join(path)).expect("copied");
-    }
+    std::fs::copy(engine().join(SHADER), courtyard().join(SHADER)).expect("copied");
 }
 
 #[test]
-fn the_ground_shipped_is_the_one_made_here_in_both_places() {
-    let [engine, courtyard] = roots();
+fn the_ground_shipped_is_the_one_made_here_and_the_courtyard_s_shader_its_own() {
     const AGAIN: &str = "run `cargo test -p fanalor-assets --test ground -- --ignored`";
     for (path, bytes) in pictures() {
-        let shipped = std::fs::read(engine.join(path));
+        let shipped = std::fs::read(engine().join(path));
         assert!(
             shipped.is_ok_and(|shipped| shipped == bytes),
             "{path}: {AGAIN}"
         );
     }
-    for path in FILES {
-        let of = |root: &Path| std::fs::read(root.join(path)).ok();
-        assert!(of(&engine).is_some(), "{path}");
-        assert_eq!(
-            of(&engine),
-            of(&courtyard),
-            "the courtyard's {path}: {AGAIN}"
-        );
-    }
+    let of = |root: PathBuf| std::fs::read(root.join(SHADER)).ok();
+    assert!(of(engine()).is_some(), "{SHADER}");
+    assert_eq!(
+        of(engine()),
+        of(courtyard()),
+        "the courtyard's {SHADER}: {AGAIN}"
+    );
 }
 
 #[test]

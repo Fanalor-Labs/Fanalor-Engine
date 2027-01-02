@@ -1,0 +1,5 @@
+(
+    materials: {
+        "Ground": Path("materials/ground.material.ron"),
+    },
+)

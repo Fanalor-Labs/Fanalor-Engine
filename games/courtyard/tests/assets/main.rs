@@ -1,6 +1,6 @@
 //! The courtyard's in-house assets and the generator that writes them: the
-//! level, the crate and the door as glTF, the sky, Mira's sprite, the
-//! skinned character, the sounds, and the scene that puts them together
+//! level, the crate, the door and the torch as glTF, the ground's pictures,
+//! the sky, Mira's sprite, a footprint, the skinned character, the sounds, and the scene that puts them together
 //! (`layout.rs` says where everything is).
 //!
 //! `regenerate_the_courtyard` writes them all into `games/courtyard/assets`
@@ -14,9 +14,11 @@
 
 mod character;
 mod colliders;
+mod ground;
 mod layout;
 mod level;
 mod mesh;
+mod noise;
 mod pictures;
 mod props;
 mod scene;
@@ -29,14 +31,20 @@ fn assets() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("assets")
 }
 
-/// The level, the props, the sky and Mira: their paths, and their bytes.
+/// The level, the props, the sky, Mira and a footprint: their paths, and
+/// their bytes.
 fn geometry() -> Vec<(String, Vec<u8>)> {
     vec![
         ("models/level.glb".to_owned(), level::glb()),
         ("models/crate.glb".to_owned(), props::crate_glb()),
         ("models/door.glb".to_owned(), props::door_glb()),
+        ("models/torch.glb".to_owned(), props::torch_glb()),
         ("skies/courtyard.hdr".to_owned(), pictures::sky_hdr(64, 32)),
         ("sprites/mira.png".to_owned(), pictures::mira_png()),
+        (
+            "textures/footprint.png".to_owned(),
+            pictures::footprint_png(),
+        ),
     ]
 }
 
@@ -44,6 +52,7 @@ fn geometry() -> Vec<(String, Vec<u8>)> {
 fn generated() -> Vec<(String, Vec<u8>)> {
     let mut files = geometry();
     files.extend(character::files());
+    files.extend(ground::files());
     files.extend(sounds::files());
     files
 }
@@ -170,4 +179,12 @@ fn the_first_spawn_point_is_where_the_camera_is_placed_behind() {
         courtyard::SPAWN_POINTS[0],
         fanalor_render::glam::Vec3::from(layout::START)
     );
+}
+
+#[test]
+fn the_ground_is_drawn_by_its_layers_in_squares_a_few_decals_fill() {
+    let (_, scene) = scene::files(&assets()).remove(0);
+    let material = format!("material:Some(Path({:?}))", "materials/ground.material.ron");
+    // The yard's four by four, and the garden's row behind it.
+    assert_eq!(scene.matches(&material).count(), 20);
 }

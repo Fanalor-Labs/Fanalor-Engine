@@ -5,6 +5,14 @@
 pub const YARD: [f32; 2] = [12.0, 12.0];
 /// The garden behind the north wall runs from it to this z.
 pub const GARDEN_END: f32 = -18.0;
+/// The ground is drawn in squares of this side, from this corner (its least
+/// x and z): a mesh takes sixteen decals, so a floor in one piece would show
+/// no more footprints than that.
+pub const GROUND_PIECE: f32 = 6.0;
+pub const GROUND_CORNER: [f32; 2] = [-12.0, GARDEN_END];
+/// The side of the square its weights are painted once over, from the same
+/// corner: the yard and the garden together are this long in z.
+pub const GROUND_SIDE: f32 = 30.0;
 /// The north wall between the yard and the garden stands at this z.
 pub const NORTH_WALL: f32 = -12.0;
 /// How tall and how thick the walls are.
@@ -35,6 +43,11 @@ pub const COLUMN: [f32; 2] = [0.22, 1.5];
 /// faces the yard from.
 pub const TV_BODY: ([f32; 3], [f32; 3]) = ([11.4, 0.9, 3.0], [11.75, 2.3, 5.0]);
 pub const TV_SCREEN: [f32; 3] = [11.39, 1.6, 4.0];
+
+/// The torch on the east wall: where its bracket meets the wall, and where
+/// its flame burns.
+pub const TORCH: [f32; 3] = [12.0, 1.7, -4.0];
+pub const TORCH_FLAME: [f32; 3] = [11.68, 2.14, -4.0];
 
 /// Where the player starts, its capsule's centre: the game's first spawn
 /// point (`courtyard::SPAWN_POINTS`), which the camera is placed behind.

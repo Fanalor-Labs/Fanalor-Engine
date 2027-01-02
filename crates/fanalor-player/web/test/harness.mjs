@@ -287,11 +287,12 @@ export function encode(linear) {
 }
 
 /// For each of `colours` (name → sRGB triple), how many pixels of a fresh
-/// screenshot are within 6 of it, and the mean x and y of those pixels. Decoded in
-/// the page itself, which already has a PNG decoder.
-export async function measure(page, colours) {
+/// screenshot are within 6 of it, and the mean x and y of those pixels — of the
+/// page's, those inside `within` only, `{ x, y, width, height }`, when given.
+/// Decoded in the page itself, which already has a PNG decoder.
+export async function measure(page, colours, within = null) {
   const png = await page.screenshot();
-  return page.evaluate(async ({ data, colours }) => {
+  return page.evaluate(async ({ data, colours, within }) => {
     const image = new Image();
     image.src = `data:image/png;base64,${data}`;
     await image.decode();
@@ -301,13 +302,16 @@ export async function measure(page, colours) {
     const pixels = context.getImageData(0, 0, image.width, image.height).data;
     const found = Object.fromEntries(Object.keys(colours).map((name) => [name, { count: 0, x: 0, y: 0 }]));
     for (let i = 0; i < pixels.length; i += 4) {
+      const [x, y] = [(i / 4) % image.width, Math.floor(i / 4 / image.width)];
+      if (within && (x < within.x || y < within.y
+        || x >= within.x + within.width || y >= within.y + within.height)) continue;
       for (const [name, [r, g, b]] of Object.entries(colours)) {
         const near = Math.abs(pixels[i] - r) <= 6 && Math.abs(pixels[i + 1] - g) <= 6
           && Math.abs(pixels[i + 2] - b) <= 6;
         if (near) {
           found[name].count += 1;
-          found[name].x += (i / 4) % image.width;
-          found[name].y += Math.floor(i / 4 / image.width);
+          found[name].x += x;
+          found[name].y += y;
         }
       }
     }
@@ -316,7 +320,7 @@ export async function measure(page, colours) {
       entry.y = entry.count > 0 ? Math.round(entry.y / entry.count) : null;
     }
     return found;
-  }, { data: png.toString("base64"), colours });
+  }, { data: png.toString("base64"), colours, within });
 }
 
 /// The colour at each of `points` of a fresh screenshot, red, green and blue.
@@ -334,12 +338,12 @@ export async function pixels(page, points) {
 }
 
 /// Measures until `ready(found)` holds or `timeout` ms pass; the last
-/// measurement either way, and whether it held.
-export async function waitFor(page, colours, ready, timeout = 60_000) {
+/// measurement either way, and whether it held. `within` is [`measure`]'s.
+export async function waitFor(page, colours, ready, timeout = 60_000, within = null) {
   const deadline = Date.now() + timeout;
   let found = {};
   while (Date.now() < deadline) {
-    found = await measure(page, colours);
+    found = await measure(page, colours, within);
     if (ready(found)) return { ok: true, found };
     await page.waitForTimeout(500);
   }

@@ -103,6 +103,9 @@ pub struct UiControls {
     revealed: Option<Entity>,
     /// The dropdown whose list is open.
     open_list: Option<Entity>,
+    /// Where the pointer last was while it was: a still one leaves the
+    /// highlight to the keys.
+    list_pointer: Option<Vec2>,
     /// Whether this frame's cancel closed a list.
     cancelled: bool,
     /// Whether this frame's press was the controls': on a control, or

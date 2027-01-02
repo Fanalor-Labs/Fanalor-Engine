@@ -1,7 +1,11 @@
-//! `models/level.glb`: the yard's paving, the garden's grass, the walls
+//! `models/level.glb`: the ground, the walls
 //! with the doorway, the tower and its flights (`tower.rs`), the fountain
-//! and its water, the TV's body. It collides by its node names (stage
-//! 174): the paving and the garden are `-col`, their triangles; each wall,
+//! and its water, the TV's body. The ground is drawn in squares, each a
+//! primitive of one mesh, through `materials/ground.material.ron`, which
+//! the model's import settings (`level.glb.import.ron`) put in its
+//! material's place. The level collides by its node names (stage
+//! 174): the paving and the garden are `-colonly`, two boxes' triangles,
+//! so nobody trips where two squares meet; each wall,
 //! each of the tower's floors and walls, each flight (turned by its node)
 //! and the TV's body is a `UBX_` box (`solids`, `tower::flights`); the
 //! fountain's basin a `UCX_Fountain_01` hull. Each is named for the render
@@ -65,23 +69,51 @@ fn box_name(name: &str, n: usize) -> String {
     format!("UBX_{name}_{n:02}")
 }
 
+/// The ground's material in the file, which the import settings replace.
+pub const GROUND: &str = "Ground";
+
+/// The ground's top as squares of [`GROUND_PIECE`], their texture
+/// coordinates 0 to 1 over [`GROUND_SIDE`] metres from [`GROUND_CORNER`].
+fn ground_squares() -> Vec<Mesh> {
+    let [left, back] = GROUND_CORNER;
+    let count = |metres: f32| (metres / GROUND_PIECE).round() as usize;
+    let mut squares = Vec::new();
+    for row in 0..count(YARD[1] - back) {
+        for column in 0..count(YARD[0] - left) {
+            let x0 = left + column as f32 * GROUND_PIECE;
+            let z0 = back + row as f32 * GROUND_PIECE;
+            let (x1, z1) = (x0 + GROUND_PIECE, z0 + GROUND_PIECE);
+            let corners = [[x0, 0.0, z1], [x1, 0.0, z1], [x1, 0.0, z0], [x0, 0.0, z0]];
+            let mut square = Mesh::default();
+            square.quad(corners, [0.0, 1.0, 0.0]);
+            square.uvs = corners
+                .map(|[x, _, z]| [(x - left) / GROUND_SIDE, (z - back) / GROUND_SIDE])
+                .to_vec();
+            squares.push(square);
+        }
+    }
+    squares
+}
+
 /// The level's file.
 pub fn glb() -> Vec<u8> {
     let mut builder = GltfBuilder::new();
-    let paving = material(&mut builder, "Paving", [0.3, 0.26, 0.2], 0.9);
-    let grass = material(&mut builder, "Grass", [0.12, 0.26, 0.07], 1.0);
+    let ground = material(&mut builder, GROUND, [0.3, 0.26, 0.2], 0.9);
     let stone = material(&mut builder, "Stone", [0.3, 0.28, 0.26], 0.85);
     let water = material(&mut builder, "Water", [0.05, 0.18, 0.32], 0.08);
     let dark = material(&mut builder, "Casing", [0.02, 0.02, 0.025], 0.4);
 
-    // The ground, drawn and collided by its triangles: its top is y = 0.
+    // The ground: its top is y = 0. Drawn in squares, collided whole.
+    let squares = ground_squares();
+    let squares: Vec<(usize, &Mesh)> = squares.iter().map(|square| (ground, square)).collect();
+    node(&mut builder, "Ground", &squares, [0.0; 3]);
     let [x, z] = YARD;
     let mut yard = Mesh::default();
     yard.cuboid([-x, -0.5, NORTH_WALL], [x, 0.0, z]);
     let mut garden = Mesh::default();
     garden.cuboid([-x, -0.5, GARDEN_END], [x, 0.0, NORTH_WALL]);
-    node(&mut builder, "Paving-col", &[(paving, &yard)], [0.0; 3]);
-    node(&mut builder, "Garden-col", &[(grass, &garden)], [0.0; 3]);
+    collision_node(&mut builder, "Paving-colonly", &yard, [0.0; 3], 0.0);
+    collision_node(&mut builder, "Garden-colonly", &garden, [0.0; 3], 0.0);
 
     let mut walls_mesh = Mesh::default();
     for (min, max) in walls() {

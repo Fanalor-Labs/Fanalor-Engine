@@ -38,6 +38,11 @@ impl Screen {
         }
     }
 
+    /// Whether it shows.
+    pub(crate) fn is_open(&self) -> bool {
+        self.0.is_some()
+    }
+
     /// One frame of it; taken away once the match starts.
     pub(crate) fn update(&mut self, tick: &mut Tick<'_>) {
         let Some(screen) = self.0.as_mut() else {

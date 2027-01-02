@@ -447,6 +447,7 @@ its line here, in order.
 - [A 3D emitter is one instanced draw among the blended (stage 192b)](decisions/192b-a-3d-emitter-is-one-instanced-draw-among-the-blended.md)
 - [Corners darken by the depth drawn first (stage 193)](decisions/193-corners-darken-by-the-depth-drawn-first.md)
 - [A lower quality is the most a level draws (stage 194)](decisions/194-a-lower-quality-is-the-most-a-level-draws.md)
+- [The courtyard uses what 0.7 added, together (stage 195)](decisions/195-the-courtyard-uses-what-0-7-added-together.md)
 - [A new project is made for the engines that read it (stage 195a)](decisions/195a-a-new-project-is-made-for-the-engines-that-read-it.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
