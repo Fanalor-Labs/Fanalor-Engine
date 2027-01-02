@@ -44,6 +44,16 @@ pub(super) fn show(ui: &mut Ui, decal: &mut Decal3D, fields: Fields<'_>) -> Opti
     claim
 }
 
+/// A number dragged between 0 and `most`; one past them in the file — a
+/// box's negative side is as good as its positive one — is shown and stays
+/// until it is dragged.
+fn number(value: &mut f32, speed: f64, most: f32) -> DragValue<'_> {
+    DragValue::new(value)
+        .speed(speed)
+        .range(0.0..=most)
+        .clamp_existing_to_range(false)
+}
+
 fn label(mark: &DecalMark3D) -> &'static str {
     match mark {
         DecalMark3D::Disc => "disc",
@@ -72,7 +82,7 @@ fn mark(ui: &mut Ui, decal: &mut Decal3D, fields: Fields<'_>) -> Option<&'static
 
     if let DecalMark3D::Ring { width } = &mut decal.mark {
         ui.label("line").on_hover_text("how wide, drawn inward");
-        let drag = DragValue::new(width).speed(0.005).range(0.0..=f32::MAX);
+        let drag = number(width, 0.005, f32::MAX);
         claim = claim.or(active(&ui.add(drag.suffix(" m")), "Set decal ring"));
         ui.end_row();
     }
@@ -109,7 +119,7 @@ fn numbers(ui: &mut Ui, decal: &mut Decal3D, fields: Fields<'_>) -> Option<&'sta
             .into_iter()
             .enumerate()
         {
-            let drag = DragValue::new(side).speed(0.01).range(0.0..=f32::MAX);
+            let drag = number(side, 0.01, f32::MAX);
             let path = vec![Step::Field("size"), Step::Index(at)];
             let response = mixed::drag(ui, drag, fields, path);
             claim = claim.or(active(&response, "Set decal size"));
@@ -156,7 +166,7 @@ fn numbers(ui: &mut Ui, decal: &mut Decal3D, fields: Fields<'_>) -> Option<&'sta
         ),
     ] {
         ui.label(name).on_hover_text(hover);
-        let drag = DragValue::new(value).speed(0.01).range(0.0..=most);
+        let drag = number(value, 0.01, most);
         let response = mixed::drag(ui, drag, fields, vec![Step::Field(field)]);
         claim = claim.or(active(&response, edit));
         ui.end_row();
@@ -183,7 +193,7 @@ fn lifetime(ui: &mut Ui, decal: &mut Decal3D, fields: Fields<'_>) -> Option<&'st
             claim = Some("Set decal lifetime");
         }
         if let Some(seconds) = &mut decal.lifetime {
-            let drag = DragValue::new(seconds).speed(0.1).range(0.0..=f32::MAX);
+            let drag = number(seconds, 0.1, f32::MAX);
             claim = claim.or(active(&ui.add(drag.suffix(" s")), "Set decal lifetime"));
         }
     });
@@ -192,11 +202,53 @@ fn lifetime(ui: &mut Ui, decal: &mut Decal3D, fields: Fields<'_>) -> Option<&'st
     if decal.lifetime.is_some() {
         ui.label("fade out")
             .on_hover_text("how many of its last seconds it fades over");
-        let drag = DragValue::new(&mut decal.fade_out).speed(0.05);
-        let drag = drag.range(0.0..=f32::MAX).suffix(" s");
+        let drag = number(&mut decal.fade_out, 0.05, f32::MAX).suffix(" s");
         let response = mixed::drag(ui, drag, fields, vec![Step::Field("fade_out")]);
         claim = claim.or(active(&response, "Set decal fade"));
         ui.end_row();
     }
     claim
+}
+
+#[cfg(test)]
+mod tests {
+    use fanalor_assets::AssetPath;
+    use fanalor_core::egui::Context;
+    use fanalor_ecs::World;
+    use fanalor_render::glam::Vec3;
+    use fanalor_scene::ComponentRegistry;
+
+    use super::*;
+    use crate::multi_edit::MultiEdit;
+
+    #[test]
+    fn showing_one_changes_nothing() {
+        let path = AssetPath::new("marks/foot.png").expect("valid");
+        let odd = Decal3D {
+            size: Vec3::new(-2.0, 1.0 / 3.0, 1.0e-7),
+            color: [0.1, 7.0, 0.0],
+            opacity: 1.7,
+            emission: -0.5,
+            normal_fade: 3.1,
+            lifetime: Some(-1.0),
+            fade_out: -0.123_456,
+            ..Decal3D::ring(1.0, -0.2)
+        };
+        let whole = Decal3D::picture(path, Vec3::new(0.32, 0.5, 0.64));
+        let mut world = World::new();
+        let entity = world.spawn();
+        let registry = ComponentRegistry::with_defaults();
+        let multi = MultiEdit::begin(&world, &registry, entity, [entity]);
+        for kept in [odd, whole, Decal3D::default()] {
+            let mut decal = kept.clone();
+            let ctx = Context::default();
+            for _ in 0..2 {
+                let _ = ctx.run_ui(Default::default(), |ui| {
+                    let fields = Fields::of(&multi, Decal3D::NAME);
+                    assert_eq!(show(ui, &mut decal, fields), None);
+                });
+                assert_eq!(decal, kept);
+            }
+        }
+    }
 }
