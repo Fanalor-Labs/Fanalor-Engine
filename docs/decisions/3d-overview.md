@@ -84,6 +84,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 190 (0.7) | Point and spot lights cast shadows through tiles of one more layer ("Lights, shadows and the environment") | [Point and spot lights cast through tiles of one layer](190-point-and-spot-lights-cast-through-tiles.md) |
 | 191 (0.7) | `Decal3D`: pictures, discs and rings laid over the surfaces in a box, read before the light ("The 3D pass") | [A decal is read in the lit shader, before the light](191-a-decal-is-read-in-the-lit-shader-before-the-light.md) |
 | 193 (0.7) | Ambient occlusion from a depth drawn first; particles that fade by the same depth ("The 3D pass", "Lights, shadows and the environment", "Where settings live") | [Corners darken by the depth drawn first](193-corners-darken-by-the-depth-drawn-first.md) |
+| 194 (0.7) | The player picks low, medium or high: what each draws of the project's settings, on the options screen and from a tick ("Where settings live") | [A lower quality is the most a level draws](194-a-lower-quality-is-the-most-a-level-draws.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken; undone by 189 ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
@@ -311,13 +312,15 @@ is version 1 with the components renamed; nothing else changes.
   shadow map's `shadow_resolution` (stage 140; cascades and distance are
   the light's own, `Shadows3D`), how many `lamp_shadow_tiles` the point and
   spot lights may cast through (190), the `decal_limit` of those a game leaves
-  as it runs (191), the `ambient_occlusion` — whether, how far, how strong,
-  and the one setting whose default is the platform's: off on phones and the
-  web (193) —, the image-based-light cube's
+  as it runs (191), the `ambient_occlusion` — whether, how far, how strong
+  (193) —, the `quality`: the most of these the player's medium and low
+  levels draw, high being the rest of the file (194), the image-based-light
+  cube's
   `radiance_size` (141), `light_units: Simple | Physical` (142),
-  `physics_interpolation` (150). Missing means defaults. The options
-  screen does not offer the player-facing ones (MSAA, shadow quality)
-  yet: "Not in 0.5".
+  `physics_interpolation` (150). Missing means defaults.
+- **The level a player picked** is `Settings::quality`, in the options file in
+  their own folder with the display and the volumes, and `tick.graphics` while
+  the game runs; the platform's until then. Never in the project (194).
 - **`editor.ron`** beside a game's `build.ron`: the editor's project-level
   defaults — `(version: 1, default_view: D3)`, `D2 | D3`, for a scene with
   no remembered view and no 3D content (stage 145). Not in `build.ron`,
@@ -1362,8 +1365,8 @@ spec, not scaffolding in this one.
 
 Planned for 0.5 and not built, each a **Not yet** of its stage:
 
-- MSAA and shadow quality on the options screen ("Where settings live";
-  decisions 136 and 140).
+- ~~MSAA and shadow quality on the options screen~~ (built in 194 as one
+  choice of three).
 - The cursor's position passed to a game playing in the editor's game
   view, so a game that aims at the cursor works there; mouse look does
   (decisions 151 and 162): built in 0.5.1 (decision 167).
