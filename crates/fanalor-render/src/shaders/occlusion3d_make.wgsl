@@ -149,7 +149,9 @@ fn horizon(pixel: vec2<i32>, here: vec3<f32>, normal: vec3<f32>, side: Side, rad
     let inside = atan2(over / side.share, dot(off, side.way));
     let outside = asin(min(over / apart, 1.0));
     let clear = clamp(over / (apart * LEVEL) - 1.0, 0.0, 1.0);
-    let rises = mix(outside, inside, select(0.0, clear, all(at == pixel)));
+    // Chosen and not mixed by nothing: past the picture's edge what is read may
+    // be the point itself, and D3D's `atan2(0, 0)` is not a number.
+    let rises = select(outside, mix(outside, inside, clear), all(at == pixel) && clear > 0.0);
     let seen = cos(max(side.low - rises, 0.0));
     return mix(cos(side.low), seen, select(counts, 0.0, depth <= 0.0));
 }
