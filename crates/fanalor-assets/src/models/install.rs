@@ -40,7 +40,7 @@ impl Models {
         let images = match sinks.images.as_mut() {
             Some(sink) => {
                 self.awaiting_images.remove(path);
-                upload(&self.root, images, sink)
+                upload(&self.root, images, sink, &self.limits)
             }
             // A file with no images has nothing to wait for, and none of
             // an earlier load's to keep; one with images keeps what an

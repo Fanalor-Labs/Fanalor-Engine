@@ -13,7 +13,7 @@ pub(super) mod frame;
 mod panels;
 mod parts;
 pub mod render_settings;
-mod resolve;
+pub(in crate::app) mod resolve;
 pub(super) mod shots;
 pub(in crate::app) mod thumbnails;
 pub(super) mod world;
@@ -35,6 +35,7 @@ impl App {
         self.resolve_materials();
         self.resolve_text_icons();
         self.resolve_side_worlds();
+        self.update_texture_levels();
         // The asset thumbnails last frame's layout asked for, read or
         // drawn before this layout shows them.
         if let Some(mut egui) = self.egui.take() {

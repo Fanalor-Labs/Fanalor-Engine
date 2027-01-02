@@ -75,6 +75,12 @@ impl SpriteSurface3D {
         }
     }
 
+    /// Whether it shows the whole image and not a frame of it: then it may
+    /// sample the image's smaller levels.
+    pub fn is_whole(&self) -> bool {
+        self.uv.map(f32::from_bits) == [0.0, 0.0, 1.0, 1.0]
+    }
+
     /// Its alpha, as the standard surface has it.
     pub fn alpha(&self) -> AlphaMode {
         match self.cutoff {

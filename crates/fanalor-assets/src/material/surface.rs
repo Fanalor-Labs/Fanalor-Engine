@@ -2,6 +2,7 @@
 //! inputs as a `.material.ron` writes them, and what they resolve to.
 
 use fanalor_render::render3d::{AlphaMode, StandardSurface, UvTransform};
+use fanalor_render::texture::TextureUse;
 use serde::{Deserialize, Serialize};
 
 use super::custom::{CustomSurfaceSource, CustomTexturePath};
@@ -247,6 +248,31 @@ impl SurfaceTexturePaths {
         .flatten()
         .chain(self.custom.iter().filter_map(|t| t.path.as_ref()))
     }
+
+    /// Every path named, in [`iter`](Self::iter)'s order, and what its slot
+    /// of `surface` reads it as: what the smaller levels of each are made
+    /// for ([`Textures::load_for`](crate::Textures::load_for)). An image in
+    /// two slots is here twice.
+    pub fn uses(
+        &self,
+        surface: &StandardSurface,
+    ) -> impl Iterator<Item = (&AssetPath, TextureUse)> {
+        let surface = *surface;
+        [
+            (&self.base_color, surface.base_color_use()),
+            (&self.metallic_roughness, TextureUse::Data),
+            (&self.normal, TextureUse::Normal),
+            (&self.occlusion, TextureUse::Data),
+            (&self.emissive, TextureUse::Color),
+        ]
+        .into_iter()
+        .chain(
+            self.custom
+                .iter()
+                .map(move |slot| (&slot.path, surface.custom_use(slot.space))),
+        )
+        .filter_map(|(path, read_as)| Some((path.as_ref()?, read_as)))
+    }
 }
 
 /// A surface material read and checked: its numbers, the images it names
@@ -262,6 +288,14 @@ pub struct SurfaceSource {
     /// one, and for a custom one that would not compile (drawn as its
     /// standard block, its error on the [`Material`](crate::Material)).
     pub custom: Option<CustomSurfaceSource>,
+}
+
+impl SurfaceSource {
+    /// Every image named and what its slot reads it as:
+    /// [`SurfaceTexturePaths::uses`] of its own numbers.
+    pub fn image_uses(&self) -> impl Iterator<Item = (&AssetPath, TextureUse)> {
+        self.textures.uses(&self.standard)
+    }
 }
 
 impl Default for SurfaceSource {

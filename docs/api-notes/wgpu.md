@@ -12,6 +12,8 @@ Verified against the crate source, not from memory:
 | Render pass | `RenderPassDescriptor` requires `multiview_mask`; `RenderPassColorAttachment` requires `depth_slice` |
 | Pipeline layout | `bind_group_layouts` is `&[Option<&BindGroupLayout>]`, and `push_constant_ranges` is replaced by `immediate_size: u32` |
 | Sampler | `mipmap_filter` takes `MipmapFilterMode`, a separate type from `FilterMode` |
+| Anisotropy (stage 188) | `SamplerDescriptor::anisotropy_clamp: u16`: wgpu-core refuses 0, and anything but 1 unless min, mag and mipmap filters are all linear; past 16 it clamps, and without `DownlevelFlags::ANISOTROPIC_FILTERING` it silently uses 1 (`device/resource.rs`, `create_sampler`). GLES sets the flag only where the driver offers 16 (`gles/adapter.rs`), so 4 is all or nothing there. A seam in the coordinates (`fract(uv)`) picks the smallest level on its line: `textureSampleGrad` with the slopes from before the jump |
+| Views of some levels on GL (stage 188) | A view with `mip_level_count: Some(1)` is not a texture of its own on GLES: each bind sets `TEXTURE_BASE_LEVEL` and `TEXTURE_MAX_LEVEL` on the texture object (`gles/queue.rs`, `SetTexture`). Two views of one texture with different levels in one draw would leave both with the last one's, so a draw must not mix them |
 | Pipeline | `VertexState::buffers` is `&[Option<VertexBufferLayout>]` — the entries are wrapped in `Option` |
 | Device poll | `PollType::Wait` is a struct variant; use `PollType::wait_indefinitely()` |
 | Buffer readback | `Buffer::get_mapped_range` returns `Result` |

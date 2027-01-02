@@ -6,6 +6,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 
 use super::shader::SurfaceShader;
+use super::standard::StandardSurface;
 use crate::material::BLOCK_SIZE;
 use crate::texture::Texture;
 
@@ -32,12 +33,20 @@ pub struct CustomImage<'a> {
 }
 
 impl CustomImage<'_> {
-    /// The view it is sampled through.
+    /// The view of the image alone, in its space. A surface samples the one
+    /// with the levels made for it, where there are any
+    /// ([`SurfaceTextures::views_for`](super::SurfaceTextures::views_for)).
     pub fn view(&self) -> &wgpu::TextureView {
         match self.space {
             TextureSpace::Color => self.texture.view(),
             TextureSpace::Data => self.texture.raw_view(),
         }
+    }
+
+    /// The view `surface` samples it through: with the smaller levels made
+    /// for what it reads ([`Texture::view_for`]).
+    pub fn view_for(&self, surface: &StandardSurface) -> &wgpu::TextureView {
+        self.texture.view_for(surface.custom_use(self.space))
     }
 }
 

@@ -12,7 +12,7 @@ use super::slots::OwnSlots;
 use super::standard::StandardSurface;
 use super::uniform::SurfaceUniform;
 use crate::material::BLOCK_SIZE;
-use crate::texture::Texture;
+use crate::texture::{Texture, TextureUse};
 
 /// The views every surface binds: the five standard slots, then the first
 /// four custom ones. A material naming more than four textures binds more
@@ -60,23 +60,37 @@ impl SurfaceTextures<'_> {
         custom: [None; CUSTOM_TEXTURES],
     };
 
-    /// Every view in binding order, white for an empty slot: colour
-    /// through each texture's sRGB view, data through its raw one.
+    /// Every view in binding order, as an opaque surface samples them:
+    /// [`views_for`](Self::views_for) one.
     pub fn views(&self, white: &wgpu::TextureView) -> [wgpu::TextureView; SURFACE_VIEWS] {
-        let colour = |t: Option<&Texture>| t.map_or(white, Texture::view).clone();
-        let data = |t: Option<&Texture>| t.map_or(white, Texture::raw_view).clone();
+        self.views_for(&StandardSurface::DEFAULT, white)
+    }
+
+    /// Every view in binding order, as `surface` samples them, white for an
+    /// empty slot: colour through each texture's sRGB view, data through its
+    /// raw one, and each with the levels made for what the slot reads
+    /// ([`Texture::view_for`]) — which for a colour `surface`'s alpha mode
+    /// decides.
+    pub fn views_for(
+        &self,
+        surface: &StandardSurface,
+        white: &wgpu::TextureView,
+    ) -> [wgpu::TextureView; SURFACE_VIEWS] {
+        let view = |texture: Option<&Texture>, read_as| {
+            texture.map_or(white, |t| t.view_for(read_as)).clone()
+        };
         let standard = [
-            colour(self.base_color),
-            data(self.metallic_roughness),
-            data(self.normal),
-            data(self.occlusion),
-            colour(self.emissive),
+            view(self.base_color, surface.base_color_use()),
+            view(self.metallic_roughness, TextureUse::Data),
+            view(self.normal, TextureUse::Normal),
+            view(self.occlusion, TextureUse::Data),
+            view(self.emissive, TextureUse::Color),
         ];
         std::array::from_fn(|i| match i.checked_sub(standard.len()) {
             None => standard[i].clone(),
             Some(c) => self.custom[c]
                 .as_ref()
-                .map_or(white, CustomImage::view)
+                .map_or(white, |image| image.view_for(surface))
                 .clone(),
         })
     }
@@ -99,6 +113,8 @@ pub struct SurfaceMaterial3D {
     views: [wgpu::TextureView; SURFACE_VIEWS],
     /// The views past `views`: none, or as many as [`OwnSlots::more`].
     more: Vec<wgpu::TextureView>,
+    /// What it samples them through: another once the anisotropy changes.
+    sampler: wgpu::Sampler,
     surface: StandardSurface,
     shader: Arc<SurfaceShader>,
     custom: Option<CustomShading>,
@@ -158,8 +174,8 @@ impl SurfaceMaterial3D {
         if let (Some(custom), true) = (custom, more.is_empty() && slots.more() > 0) {
             custom.shader.say_short();
         }
-        let views = textures.views(&layouts.white);
-        let more = more_views(slots, more, &layouts.white);
+        let views = textures.views_for(surface, &layouts.white);
+        let more = more_views(slots, surface, more, &layouts.white);
         let mut entries = vec![
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -204,6 +220,7 @@ impl SurfaceMaterial3D {
             double_sided: surface.double_sided,
             views,
             more,
+            sampler: layouts.sampler.clone(),
             surface: *surface,
             shader: custom.map_or_else(SurfaceShader::standard, |c| Arc::clone(&c.shader)),
             custom: custom.cloned(),
@@ -250,7 +267,8 @@ impl SurfaceMaterial3D {
 
     /// Whether it is what [`new`](Self::new) would make of `surface`,
     /// `textures` and `custom` now: the same numbers, shader and block, and
-    /// the same views — a texture reloaded under its handle has a new view.
+    /// the same views — a texture reloaded under its handle, or given the
+    /// levels this surface wants, has a new one — sampled the same way.
     pub fn is_current(
         &self,
         layouts: &SurfaceLayouts,
@@ -273,8 +291,9 @@ impl SurfaceMaterial3D {
     ) -> bool {
         self.surface == *surface
             && self.custom.as_ref() == custom
-            && self.views == textures.views(&layouts.white)
-            && self.more == more_views(slots(custom), more, &layouts.white)
+            && self.sampler == layouts.sampler
+            && self.views == textures.views_for(surface, &layouts.white)
+            && self.more == more_views(slots(custom), surface, more, &layouts.white)
     }
 }
 
@@ -284,17 +303,19 @@ fn slots(custom: Option<&CustomShading>) -> OwnSlots {
     custom.map_or(OwnSlots::Four, |c| c.shader.slots())
 }
 
-/// The views `slots` has past the first four, white for a slot `more` has
+/// The views `slots` has past the first four as `surface` samples them,
+/// white for a slot `more` has
 /// no image for: none when it has only four.
 fn more_views(
     slots: OwnSlots,
+    surface: &StandardSurface,
     more: &[Option<CustomImage<'_>>],
     white: &wgpu::TextureView,
 ) -> Vec<wgpu::TextureView> {
     (0..slots.more())
         .map(|i| {
             let image = more.get(i).and_then(Option::as_ref);
-            image.map_or(white, CustomImage::view).clone()
+            image.map_or(white, |image| image.view_for(surface)).clone()
         })
         .collect()
 }

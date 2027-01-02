@@ -142,6 +142,28 @@ fn links_must_tag_and_compare_from_the_release() {
 }
 
 #[test]
+fn an_older_minor_s_patch_leaves_unreleased_at_the_newest() {
+    let fake = Fake::create();
+    fake.write(
+        "changelog/0.x/0.4/0.4.1.md",
+        "## [0.4.1] — 2026-12-20\n\n0.4.1 fixes a fall.\n\n### Fixed\n- It.\n",
+    );
+    fake.edit(
+        INDEX,
+        "\n[Unreleased]: ",
+        "- [0.4.1](changelog/0.x/0.4/0.4.1.md) — 2026-12-20 · [tag][0.4.1]\n\n\
+         [0.4.1]: https://example.com/engine/releases/tag/v0.4.1\n[Unreleased]: ",
+    );
+    let found = failures(&fake, "0.4.1");
+    assert!(found.is_empty(), "{found:#?}");
+    // Moved back to it, `[Unreleased]` would list 0.5's work again.
+    fake.edit(INDEX, "compare/v0.5.1...HEAD", "compare/v0.4.1...HEAD");
+    let found = failures(&fake, "0.4.1");
+    assert_eq!(found.len(), 1, "{found:#?}");
+    assert!(found[0].message.contains("compare/v0.5.1...HEAD"));
+}
+
+#[test]
 fn a_fragment_left_unreleased_fails() {
     let fake = Fake::create();
     fake.write("changelog/unreleased/late.md", "### Added\n- Late.\n");

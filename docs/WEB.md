@@ -222,6 +222,13 @@ need the cross-origin isolation (`COOP`/`COEP`) threaded wasm would.
   MSAA, is core in WebGL2. `materials3d.mjs` requires the native frame's
   colours to the byte's neighbourhood on WebGPU and WebGL2 — a normal map
   read as sRGB would tilt the whole floor off its colour.
+- **A surface's textures have smaller levels on both** (stage 188), made
+  on the CPU before the upload. With no worker threads a picture's are
+  made in the frame that decodes it, and one picture is decoded a frame, as
+  before. A colour and a data reading of one picture have levels of their
+  own, in the two copies WebGL2 already keeps. `anisotropy`
+  (`default.render.ron`) needs `EXT_texture_filter_anisotropic` with 16
+  offered; a browser without it draws as with 1.
 - **Custom surface materials compile for both** (stage 138): the
   composed module goes through naga to WGSL for WebGPU and to GLSL for
   WebGL2; group 1 binds 9 sampled textures (5 standard, 4 custom), or 13

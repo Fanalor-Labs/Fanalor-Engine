@@ -14,7 +14,10 @@ use std::fmt;
 ///
 /// fn every(error: &E) -> u8 {
 ///     match error {
-///         E::Decode(..) | E::SizeMismatch { .. } | E::Size { .. } => 0,
+///         E::Decode(..)
+///         | E::SizeMismatch { .. }
+///         | E::Size { .. }
+///         | E::LevelsMismatch { .. } => 0,
 ///     }
 /// }
 /// ```
@@ -44,6 +47,14 @@ pub enum TextureError {
         /// The longest side allowed, in pixels.
         max: u32,
     },
+    /// Smaller levels, or the pixels they came from, handed to a texture of
+    /// another size.
+    LevelsMismatch {
+        /// The size the levels were made for, in pixels.
+        made_for: (u32, u32),
+        /// The texture's size, in pixels.
+        size: (u32, u32),
+    },
 }
 
 impl fmt::Display for TextureError {
@@ -63,6 +74,11 @@ impl fmt::Display for TextureError {
                 f,
                 "a {width}x{height} image cannot be a texture: each side must be 1 to {max} pixels"
             ),
+            Self::LevelsMismatch { made_for, size } => write!(
+                f,
+                "levels of a {}x{} image cannot go under one of {}x{}",
+                made_for.0, made_for.1, size.0, size.1
+            ),
         }
     }
 }
@@ -71,7 +87,7 @@ impl Error for TextureError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Decode(e) => Some(e),
-            Self::SizeMismatch { .. } | Self::Size { .. } => None,
+            Self::SizeMismatch { .. } | Self::Size { .. } | Self::LevelsMismatch { .. } => None,
         }
     }
 }

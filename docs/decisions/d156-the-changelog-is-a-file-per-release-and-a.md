@@ -47,8 +47,8 @@ records it and why it fits.
   already there), and deletes the fragments. It checks everything before
   writing anything, never writes over a file, takes the file back if the
   index cannot be written, and refuses a version that is not `X.Y.Z` or
-  not newer than the last release, an existing file, no fragment and a
-  changelog `check` fails on — so running it twice changes nothing.
+  not the next of its line (decision 187), an existing file, no fragment
+  and a changelog `check` fails on — so running it twice changes nothing.
 - **`cargo xtask changelog guard BASE`**, on every pull request from a
   branch other than `release/*`: against `BASE...HEAD`, a fragment
   modified or deleted, or anything outside `unreleased/` changed, fails,
@@ -110,8 +110,5 @@ records it and why it fits.
   written by hand from the release's file.
 - A fragment's words are not checked beyond its shape; a reviewer reads
   them.
-- **Backports are refused**: `changelog release` takes only a version
-  newer than every release file, so a 0.5.2 after 0.6.0 is written by
-  hand (its file, index line and links), and its fragments would have to
-  be kept apart from the next minor's. Lift it when a maintained older
-  line needs one.
+- Backports were refused until stage 187 gave the last minor a branch of
+  its own ([decision 187](187-the-last-minor-is-patched-on-its-own-branch.md)).

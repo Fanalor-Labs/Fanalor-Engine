@@ -3,7 +3,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
-use fanalor_render::texture::DecodedImage;
+use fanalor_gltf::Limits;
+use fanalor_render::texture::TextureUse;
 use fanalor_render::wgpu::{BindGroup, BindGroupLayout, Device, Queue};
 use fanalor_render::{Filter, Texture};
 
@@ -17,6 +18,7 @@ mod access;
 mod decode;
 mod generated;
 mod image_size;
+mod levels;
 mod made_target;
 mod preload;
 mod provided;
@@ -24,7 +26,7 @@ mod recreate;
 mod reload;
 mod render_texture;
 
-pub(crate) use decode::decode_file;
+pub(crate) use decode::{decode_file, decode_picture, Picture};
 pub use image_size::image_size;
 pub use preload::DecodedTexture;
 pub use render_texture::{
@@ -76,11 +78,14 @@ pub struct Textures {
     /// The pixels each generated texture was last given: all
     /// [`recreate`](Self::recreate) has to make it from.
     generated: HashMap<Handle<Texture>, recreate::Generated>,
-    /// Handles holding an image a model provided: no file of their own.
-    provided: HashSet<Handle<Texture>>,
+    /// Handles holding an image a model provided, no file of their own, by
+    /// the caps that model was read under.
+    provided: HashMap<Handle<Texture>, Limits>,
     /// How many times pixels were put under each handle that already had
     /// some: see [`revision_of`](Self::revision_of).
     revisions: HashMap<Handle<Texture>, u64>,
+    /// The levels asked for of pictures loaded without them.
+    levels: levels::LateLevels,
 }
 
 impl Textures {
@@ -119,8 +124,9 @@ impl Textures {
             targets: HashMap::new(),
             made_targets: HashMap::new(),
             generated: HashMap::new(),
-            provided: HashSet::new(),
+            provided: HashMap::new(),
             revisions: HashMap::new(),
+            levels: levels::LateLevels::default(),
         }
     }
 
@@ -147,16 +153,11 @@ impl Textures {
     /// still open and still draw. A failure logs once and returns the
     /// placeholder, and that answer is cached like any other — otherwise a
     /// broken path re-reads the disk and warns on every frame it is drawn.
+    ///
+    /// The picture alone, as 2D draws it. A 3D surface wants its smaller
+    /// levels too: [`load_for`](Self::load_for).
     pub fn load(&mut self, device: &Device, queue: &Queue, path: &AssetPath) -> Handle<Texture> {
-        if let Some(handle) = self.by_path.get(path) {
-            return *handle;
-        }
-
-        if is_render_texture(path.as_str()) {
-            return self.load_render_texture(device, queue, path);
-        }
-        let texture = self.read(device, queue, path);
-        self.admit(device, queue, path, texture)
+        self.load_for(device, queue, path, &[])
     }
 
     /// Caches `texture` under `path` — or, when it failed, a private
@@ -214,6 +215,16 @@ impl Textures {
     /// bind groups: the old ones still name the old texture's views, so
     /// swapping the texture alone would change nothing the GPU can see.
     pub(crate) fn swap(&mut self, device: &Device, handle: Handle<Texture>, texture: Texture) {
+        self.put(device, handle, texture);
+        // Real pixels now, whatever was there before.
+        self.broken.remove(&handle);
+        self.levels.forget(handle);
+        *self.revisions.entry(handle).or_default() += 1;
+    }
+
+    /// The half of [`swap`](Self::swap) that is all there is to do for a
+    /// texture of the same pixels.
+    fn put(&mut self, device: &Device, handle: Handle<Texture>, texture: Texture) {
         let bind_group = texture.create_bind_group(device, &self.layout);
         let raw_bind_group = texture.create_raw_bind_group(device, &self.layout);
         let slot = self
@@ -223,9 +234,6 @@ impl Textures {
         *slot = texture;
         self.bind_groups.insert(handle, bind_group);
         self.raw_bind_groups.insert(handle, raw_bind_group);
-        // Real pixels now, whatever was there before.
-        self.broken.remove(&handle);
-        *self.revisions.entry(handle).or_default() += 1;
     }
 
     /// A count that moves whenever `handle`'s pixels change under it — a
@@ -238,31 +246,32 @@ impl Textures {
         self.revisions.get(&handle).copied().unwrap_or(0)
     }
 
-    /// Reads, decodes and uploads one file.
+    /// Reads, decodes and uploads one file, with the levels `uses` read.
     fn read(
         &self,
         device: &Device,
         queue: &Queue,
         path: &AssetPath,
+        uses: &[TextureUse],
     ) -> Result<Texture, AssetError> {
-        let image = decode_file(&self.root, path)?;
-        self.upload(device, queue, path, &image)
+        let picture = decode_picture(&self.root, path, uses)?;
+        self.upload(device, queue, path, &picture)
     }
 
-    /// Uploads pixels [`decode_file`] produced.
+    /// Uploads what [`decode_picture`] produced.
     pub(crate) fn upload(
         &self,
         device: &Device,
         queue: &Queue,
         path: &AssetPath,
-        image: &DecodedImage,
+        Picture { image, levels }: &Picture,
     ) -> Result<Texture, AssetError> {
-        Texture::from_decoded(device, queue, path.as_str(), image, self.filter).map_err(|source| {
-            AssetError::Decode {
+        Texture::from_levels(device, queue, path.as_str(), image, levels, self.filter).map_err(
+            |source| AssetError::Decode {
                 path: self.root.join(path.as_str()),
                 source,
-            }
-        })
+            },
+        )
     }
 
     /// Whether `path` has been asked for already.

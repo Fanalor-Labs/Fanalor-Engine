@@ -49,8 +49,14 @@ impl App {
                 queue,
             };
             self.world3d.resolve_models(world, materials, Some(images));
-            self.world3d
-                .resolve_surfaces(world, materials, textures, device, queue);
+            self.world3d.resolve_surfaces(
+                world,
+                materials,
+                textures,
+                device,
+                queue,
+                &mut self.scenes.loading,
+            );
             fanalor_scene::sprite3d::resolve_world(
                 world,
                 textures,
