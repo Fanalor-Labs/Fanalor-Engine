@@ -100,15 +100,16 @@ pub fn rollback_hint(
 }
 
 /// How to go on after a failure, as a line before the one that undoes: empty
-/// unless `only_the_build` failed, at what the release broke. Then the
-/// project is on `tag` with its files migrated, and its code is what is left.
+/// unless `only_the_build` failed. Then the project is on `tag` with its files
+/// migrated, and a build is what is left, whatever stopped this one: code the
+/// release broke, or a full disk.
 fn go_on_hint(tag: &str, only_the_build: bool) -> String {
     if !only_the_build {
         return String::new();
     }
     format!(
-        "To stay on {tag}, change what the errors name (\"Migrating from\" in the \
-         release's notes says how) and press Open, which builds again.\n"
+        "To stay on {tag}, mend what stopped the build and press Open, which builds again. \
+         If it is code that no longer compiles, the release's notes say what changed.\n"
     )
 }
 
@@ -203,9 +204,7 @@ impl Upgrade {
                 }
             }
             *reached = Reached::Everything;
-            reporter.step("cargo xtask migrate");
-            let migrate = ["xtask", "migrate"].map(str::to_owned);
-            reporter.run(plan.cargo(cargo, &migrate), |l| reporter.line(l))?;
+            crate::by_hand::migrate(reporter, cargo, &plan)?;
             *migrated = true;
             Ok(())
         })
