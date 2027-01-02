@@ -24,6 +24,7 @@ mod lamps3d;
 mod lights3d;
 mod mesh_ray;
 mod mipmaps;
+mod occlusion3d;
 mod panel_pointer;
 mod particles3d;
 mod physics;
@@ -111,6 +112,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(lights3d::benches());
     benches.extend(shadows3d::benches());
     benches.extend(lamps3d::benches());
+    benches.extend(occlusion3d::benches());
     benches.extend(particles3d::benches());
     benches.extend(skinning3d::benches());
     benches.extend(physics::benches());
