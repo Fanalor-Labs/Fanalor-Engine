@@ -4,91 +4,39 @@
 //! What a picture's levels are depends on what reads it
 //! ([`TextureUse`]), and a picture loaded for a sprite has none. So a
 //! surface says what it reads each picture as, and one that lacks those
-//! levels is asked for: read again on a worker — the store keeps no pixels
-//! — and its levels added beside the texture under the same handle. The
+//! levels is asked for (`levels/asks.rs`): read again on a worker — the
+//! store keeps no pixels — and its levels added under the same handle. The
 //! surface draws meanwhile with what there is ([`Texture::view_for`]).
 
-use std::collections::{HashMap, HashSet};
+mod asks;
 
-use fanalor_jobs::{JobPool, Task};
+use fanalor_gltf::Limits;
+use fanalor_jobs::JobPool;
 use fanalor_render::texture::TextureUse;
 use fanalor_render::wgpu::{Device, Queue};
 use fanalor_render::Texture;
 
-use super::decode::{read_again, Picture};
+use super::decode::Picture;
 use super::preload::Wanted;
 use super::{is_render_texture, Textures};
 use crate::error::AssetError;
 use crate::handle::Handle;
 use crate::path::AssetPath;
+use asks::Ask;
+pub(super) use asks::LateLevels;
 
-/// How many pictures are read again at once: each is held whole until it is
+/// How many pictures are read at once: each is held whole until it is
 /// uploaded.
 const AT_ONCE: usize = 4;
 
 /// How many sets of levels a picture keeps before those no surface has
-/// asked for lately are let go: a cutoff dragged in the editor asks for one
-/// at every step.
+/// asked for lately are let go, and as many cutoffs of one picture as are
+/// given sets of their own while all are in use: the nearest serves the
+/// others.
 const KEPT_SETS: usize = 4;
 
 /// How many [`Textures::update_levels`] ago "lately" is.
 const LATELY: u64 = 8;
-
-/// The levels asked for of pictures loaded without them.
-#[derive(Debug, Default)]
-pub(super) struct LateLevels {
-    /// In the order asked; the first few under way.
-    asks: Vec<Ask>,
-    /// What could not be made: said once, and not tried again until the
-    /// picture changes.
-    refused: HashSet<(Handle<Texture>, TextureUse)>,
-    /// When each set of a picture with several was last asked for, by
-    /// [`clock`](Self::clock).
-    asked: HashMap<(Handle<Texture>, TextureUse), u64>,
-    /// Counts the calls to [`Textures::update_levels`].
-    clock: u64,
-}
-
-/// One picture to read again.
-#[derive(Debug)]
-struct Ask {
-    path: AssetPath,
-    handle: Handle<Texture>,
-    /// The pixels it is asked of ([`Textures::revision_of`]): levels of
-    /// others are dropped.
-    revision: u64,
-    uses: Vec<TextureUse>,
-    /// Once under way.
-    task: Option<Task<Result<Picture, AssetError>>>,
-}
-
-impl LateLevels {
-    /// `handle` holds other pixels: what is known of the old ones goes.
-    pub fn forget(&mut self, handle: Handle<Texture>) {
-        self.refused.retain(|(of, _)| *of != handle);
-        self.asked.retain(|(of, _), _| *of != handle);
-    }
-
-    /// Starts reading as many as may be under way at once.
-    fn start(&mut self, root: &std::path::Path, jobs: &JobPool) {
-        for ask in self.asks.iter_mut().take(under_way(jobs)) {
-            if ask.task.is_none() {
-                let (root, path, uses) = (root.to_path_buf(), ask.path.clone(), ask.uses.clone());
-                ask.task = Some(jobs.submit(move || read_again(&root, &path, &uses)));
-            }
-        }
-    }
-}
-
-/// How many asks may be under way: one where there is no worker, and the
-/// work runs where it is polled.
-fn under_way(jobs: &JobPool) -> usize {
-    if jobs.threads() > 1 {
-        AT_ONCE
-    } else {
-        1
-    }
-}
 
 impl Textures {
     /// The handle for `path`, as [`load`](Self::load) gives it, its smaller
@@ -166,72 +114,84 @@ impl Textures {
         }
         self.broken.contains(&handle)
             || self.targets.contains_key(&handle)
-            || self.levels.refused.contains(&(handle, read_as))
+            || self.levels.refused.contains(&handle)
     }
 
-    /// Asks for `handle`'s levels for `read_as`, unless it has them, or
-    /// they are asked for already.
+    /// Asks for `handle`'s levels for `read_as`, unless it has them.
     fn ask_levels(&mut self, path: &AssetPath, handle: Handle<Texture>, read_as: TextureUse) {
         if self.has_all_for(handle, read_as) {
             return;
         }
-        let revision = self.revision_of(handle);
-        let asks = &mut self.levels.asks;
-        let same = |ask: &Ask| ask.handle == handle && ask.revision == revision;
-        if asks
-            .iter()
-            .any(|ask| same(ask) && ask.uses.contains(&read_as))
-        {
-            return;
-        }
-        match asks.iter_mut().find(|a| same(a) && a.task.is_none()) {
-            Some(ask) => ask.uses.push(read_as),
-            None => asks.push(Ask {
-                path: path.clone(),
-                handle,
-                revision,
-                uses: vec![read_as],
-                task: None,
-            }),
-        }
+        let of = Ask::of(
+            path,
+            handle,
+            self.revision_of(handle),
+            self.limits_of(handle),
+        );
+        let stand_in = self.get(handle).level_uses().any(TextureUse::is_color);
+        self.levels.ask(of, read_as, stand_in);
+    }
+
+    /// The caps `handle`'s model was read under, for an image inside one.
+    fn limits_of(&self, handle: Handle<Texture>) -> Limits {
+        let provided = self.provided.get(&handle).copied();
+        provided.unwrap_or(Limits::DEFAULT)
     }
 
     /// Brings in the levels asked for of pictures loaded without them: call
     /// it once a frame while any is
     /// ([`awaits_levels`](Self::awaits_levels)), after what the frame draws
-    /// is resolved. They are
-    /// read and made on `jobs`, a few pictures at a time, and at most one
-    /// picture's are uploaded a call. With no workers — the web — one
-    /// picture is read and made a call.
+    /// is resolved. They are read and made on `jobs`, a few pictures at a
+    /// time, and at most one picture's are uploaded a call. With no workers
+    /// — the web — one picture is read and made a call.
+    ///
+    /// A mask's cutoff another set can stand in for is made its own only
+    /// once it has been asked for through half a second of calls: one in
+    /// motion — a dissolve — reads nothing and draws through the nearest.
     pub fn update_levels(&mut self, device: &Device, queue: &Queue, jobs: &JobPool) {
         self.levels.clock += 1;
-        self.levels.start(&self.root, jobs);
-        let done = self
-            .levels
-            .asks
-            .iter_mut()
-            .enumerate()
-            .find_map(|(at, ask)| Some((at, ask.task.as_mut()?.poll()?)));
-        if let Some((at, picture)) = done {
-            let ask = self.levels.asks.remove(at);
+        self.levels.hold();
+        while let Some(at) = self.levels.next(jobs, |handle| self.has_room(handle)) {
+            self.levels.asks[at].start(&self.root, jobs);
+        }
+        if let Some((ask, picture)) = self.levels.take_done() {
             self.admit_levels(device, queue, ask, picture);
         }
     }
 
-    /// [`update_levels`](Self::update_levels) until none is asked for,
-    /// waiting for each: for a picture that must come out the same whatever
-    /// was loaded before it, a screenshot or a thumbnail.
-    pub fn finish_levels(&mut self, device: &Device, queue: &Queue, jobs: &JobPool) {
-        while !self.levels.asks.is_empty() {
-            self.levels.start(&self.root, jobs);
-            let mut ask = self.levels.asks.remove(0);
-            if let Some(picture) = ask.task.take().and_then(Task::wait) {
-                self.admit_levels(device, queue, ask, picture);
+    /// Makes the levels of `wanted` that are missing now, waiting for them
+    /// and for nothing else asked for: for a picture that must come out the
+    /// same whatever was loaded before it, a screenshot or a thumbnail. A
+    /// path not loaded is left alone.
+    pub fn finish_levels(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        wanted: &[(AssetPath, TextureUse)],
+        jobs: &JobPool,
+    ) {
+        self.levels.clock += 1;
+        for (path, read_as) in wanted {
+            if let Some(handle) = self.by_path_handle(path) {
+                self.ask_levels(path, handle, *read_as);
+            }
+        }
+        let mut asks = self.levels.take_for(wanted);
+        while !asks.is_empty() {
+            let mut some: Vec<Ask> = asks.drain(..asks.len().min(AT_ONCE)).collect();
+            for ask in &mut some {
+                ask.start(&self.root, jobs);
+            }
+            for mut ask in some {
+                if let Some(picture) = ask.wait() {
+                    self.admit_levels(device, queue, ask, picture);
+                }
             }
         }
     }
 
-    /// Whether levels asked for are not in yet.
+    /// Whether levels asked for are not in yet: under way, in line, or a
+    /// cutoff's that has not held still.
     pub fn awaits_levels(&self) -> bool {
         !self.levels.asks.is_empty()
     }
@@ -250,22 +210,15 @@ impl Textures {
             // Other pixels since: what draws them asks again.
             return;
         }
-        let label = path.as_str();
-        let added = picture.map_err(|e| e.to_string()).and_then(|picture| {
-            let texture = self
-                .store
-                .get_mut(handle)
-                .expect("Textures never removes, so every handle it issued resolves");
-            picture.levels.iter().try_for_each(|levels| {
-                texture
-                    .add_levels(device, queue, label, &picture.image, levels)
-                    .map_err(|e| e.to_string())
-            })
-        });
+        let added = picture
+            .map_err(|e| e.to_string())
+            .and_then(|picture| self.add_levels(device, queue, (&path, handle), &picture));
         if let Err(e) = added {
-            log::warn!("{label}: {e}; 3D surfaces show it without its smaller levels");
-            let refused = uses.iter().map(|&read_as| (handle, read_as));
-            self.levels.refused.extend(refused);
+            log::warn!(
+                "{}: {e}; 3D surfaces show it without its smaller levels",
+                path.as_str()
+            );
+            self.levels.refused.insert(handle);
             return;
         }
         let now = self.levels.clock;
@@ -274,20 +227,60 @@ impl Textures {
         self.drop_unasked(handle);
     }
 
+    /// Puts `picture`'s levels under `handle`, which holds its pixels. One
+    /// that has none yet is made again with them inside, a third more
+    /// memory, and the one it had goes once nothing bound to it is left;
+    /// one that has some takes a texture beside it for each.
+    fn add_levels(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        (path, handle): (&AssetPath, Handle<Texture>),
+        picture: &Picture,
+    ) -> Result<(), String> {
+        let texture = self.get(handle);
+        let size = (texture.width(), texture.height());
+        // One of another size is another picture: refused below.
+        let same = size == (picture.image.width, picture.image.height);
+        if same && texture.level_uses().len() == 0 {
+            let whole = self.upload(device, queue, path, picture);
+            self.put(device, handle, whole.map_err(|e| e.to_string())?);
+            return Ok(());
+        }
+        let texture = self
+            .store
+            .get_mut(handle)
+            .expect("Textures never removes, so every handle it issued resolves");
+        picture.levels.iter().try_for_each(|levels| {
+            texture
+                .add_levels(device, queue, path.as_str(), &picture.image, levels)
+                .map_err(|e| e.to_string())
+        })
+    }
+
+    /// Whether another cutoff's set may be made for `handle`: it keeps few
+    /// enough, or one that would go.
+    fn has_room(&self, handle: Handle<Texture>) -> bool {
+        self.get(handle).level_uses().len() < KEPT_SETS || self.unasked(handle).is_some()
+    }
+
+    /// The set of `handle`'s nobody has asked for the longest, where that
+    /// is not lately.
+    fn unasked(&self, handle: Handle<Texture>) -> Option<TextureUse> {
+        let last = |read_as: TextureUse| {
+            let asked = self.levels.asked.get(&(handle, read_as));
+            asked.copied().unwrap_or(0)
+        };
+        let uses = self.get(handle).level_uses();
+        uses.min_by_key(|&read_as| last(read_as))
+            .filter(|&oldest| last(oldest) + LATELY < self.levels.clock)
+    }
+
     /// Lets go of `handle`'s levels nobody has asked for lately, the oldest
     /// first, while it keeps more than [`KEPT_SETS`].
     fn drop_unasked(&mut self, handle: Handle<Texture>) {
-        loop {
-            let uses: Vec<TextureUse> = self.get(handle).level_uses().collect();
-            if uses.len() <= KEPT_SETS {
-                return;
-            }
-            let last = |read_as: TextureUse| {
-                let asked = self.levels.asked.get(&(handle, read_as));
-                asked.copied().unwrap_or(0)
-            };
-            let oldest = uses.into_iter().min_by_key(|&read_as| last(read_as));
-            let Some(oldest) = oldest.filter(|&o| last(o) + LATELY < self.levels.clock) else {
+        while self.get(handle).level_uses().len() > KEPT_SETS {
+            let Some(oldest) = self.unasked(handle) else {
                 return;
             };
             self.levels.asked.remove(&(handle, oldest));

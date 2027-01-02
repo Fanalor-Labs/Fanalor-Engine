@@ -81,7 +81,7 @@ impl Textures {
         let mut named = std::collections::HashSet::new();
         for (path, &handle) in &self.by_path {
             named.insert(handle);
-            if self.provided.contains(&handle) {
+            if self.provided.contains_key(&handle) {
                 continue;
             }
             if is_render_texture(path.as_str()) {
@@ -136,13 +136,13 @@ impl Textures {
             }
         }
         for handle in handles {
-            if named.contains(&handle) && !self.provided.contains(&handle) {
+            if named.contains(&handle) && !self.provided.contains_key(&handle) {
                 continue;
             }
             if self.made_targets.contains_key(&handle) {
                 continue;
             }
-            if self.provided.contains(&handle) {
+            if self.provided.contains_key(&handle) {
                 // Until its model provides it again.
                 self.checker(device, queue, handle);
                 checkers += 1;

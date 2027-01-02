@@ -13,7 +13,7 @@ pub(super) mod frame;
 mod panels;
 mod parts;
 pub mod render_settings;
-mod resolve;
+pub(in crate::app) mod resolve;
 pub(super) mod shots;
 pub(in crate::app) mod thumbnails;
 pub(super) mod world;

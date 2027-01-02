@@ -6,6 +6,7 @@
 
 use std::path::Path;
 
+use fanalor_assets::fanalor_gltf::Limits;
 use fanalor_assets::{
     AssetPath, DecodedTexture, ImageSink, Materials, Meshes, ModelSinks, Models, Textures,
 };
@@ -92,7 +93,7 @@ fn a_picture_has_the_levels_it_is_loaded_for_and_none_otherwise() {
 }
 
 #[test]
-fn a_surface_asks_for_what_a_loaded_picture_lacks_and_2d_sees_no_change() {
+fn a_surface_asks_for_what_a_loaded_picture_lacks() {
     let (device, queue) = device_or_skip!();
     let root = scratch_root();
     write(&root, "a.png", 16);
@@ -103,10 +104,6 @@ fn a_surface_asks_for_what_a_loaded_picture_lacks_and_2d_sees_no_change() {
         let (a, b) = (path("a.png"), path("b.png"));
         let handle = textures.load(&device, &queue, &a);
         textures.load(&device, &queue, &b);
-        let (view, bound) = (
-            textures.get(handle).view().clone(),
-            textures.bind_group(handle).clone(),
-        );
         for (path, read_as) in [(&a, CUT), (&a, TextureUse::Normal), (&a, CUT), (&b, CUT)] {
             assert!(!textures.is_ready_for(path, read_as));
             assert_eq!(
@@ -128,9 +125,12 @@ fn a_surface_asks_for_what_a_loaded_picture_lacks_and_2d_sees_no_change() {
         assert!(calls >= 2, "two pictures, {workers} workers: {calls}");
         assert_eq!(uses(&textures, "a.png"), [CUT, TextureUse::Normal]);
         assert_eq!(uses(&textures, "b.png"), [CUT]);
-        assert!(textures.get(handle).view() == &view, "what 2D samples");
-        assert!(textures.bind_group(handle) == &bound);
-        assert_eq!(textures.revision_of(handle), 0);
+        assert_eq!(textures.revision_of(handle), 0, "the same pixels");
+        let texture = textures.get(handle);
+        assert!(
+            texture.view().texture() == texture.view_for(CUT).texture(),
+            "the picture and its first levels are one texture"
+        );
     }
 }
 
@@ -145,7 +145,7 @@ fn what_cannot_be_made_is_not_tried_again_until_the_picture_changes() {
     textures.load(&device, &queue, &a);
     std::fs::remove_file(root.join("a.png")).expect("removed");
     textures.load_for(&device, &queue, &a, &[CUT]);
-    textures.finish_levels(&device, &queue, &pool);
+    textures.finish_levels(&device, &queue, &[(a.clone(), CUT)], &pool);
     assert!(uses(&textures, "a.png").is_empty());
     assert!(textures.is_ready_for(&a, CUT), "as ready as it gets");
     textures.load_for(&device, &queue, &a, &[CUT]);
@@ -158,10 +158,12 @@ fn what_cannot_be_made_is_not_tried_again_until_the_picture_changes() {
     textures.load_for(&device, &queue, &a, &[CUT]);
     write(&root, "a.png", 8);
     assert!(textures.reload(&device, &queue, &a));
-    textures.finish_levels(&device, &queue, &pool);
+    while textures.awaits_levels() {
+        textures.update_levels(&device, &queue, &pool);
+    }
     assert!(uses(&textures, "a.png").is_empty(), "the other pixels'");
     textures.load_for(&device, &queue, &a, &[CUT]);
-    textures.finish_levels(&device, &queue, &pool);
+    textures.finish_levels(&device, &queue, &[(a.clone(), CUT)], &pool);
     assert_eq!(uses(&textures, "a.png"), [CUT]);
 }
 
@@ -185,27 +187,173 @@ fn a_reload_and_a_new_device_keep_the_levels_it_had() {
     assert!(!textures.awaits_levels());
 }
 
-/// A cutoff dragged in the editor asks for a set of levels at every step;
-/// those left behind go, those still asked for stay.
+fn cut(least: u8) -> TextureUse {
+    TextureUse::CutOut { least }
+}
+
+/// A frame of a surface reading `path` as `read_as`, as a game's is drawn.
+fn frame(
+    textures: &mut Textures,
+    (device, queue, pool): (&Device, &Queue, &JobPool),
+    path: &AssetPath,
+    reads: &[TextureUse],
+) {
+    for &read_as in reads {
+        if !textures.is_ready_for(path, read_as) {
+            textures.load_for(device, queue, path, &[read_as]);
+        }
+    }
+    if textures.awaits_levels() {
+        textures.update_levels(device, queue, pool);
+    }
+}
+
+/// A dissolve: a new cutoff every frame. It reads the picture once, for the
+/// first, and draws through the nearest set there is.
 #[test]
-fn levels_nobody_asks_for_any_more_are_let_go() {
+fn a_cutoff_in_motion_reads_nothing_and_makes_nothing() {
+    let (device, queue) = device_or_skip!();
+    for (workers, in_2d_first) in [(0, false), (2, false), (0, true)] {
+        let root = scratch_root();
+        write(&root, "a.png", 16);
+        let a = path("a.png");
+        let pool = JobPool::new(workers);
+        let gpu = (&device, &queue, &pool);
+        let mut textures = store(&device, &queue, &root);
+        if in_2d_first {
+            textures.load(&device, &queue, &a);
+        }
+        frame(&mut textures, gpu, &a, &[CUT]);
+        assert_eq!(uses(&textures, "a.png"), [CUT]);
+        // Gone: a read now would be refused, and the picture with it.
+        std::fs::remove_file(root.join("a.png")).expect("removed");
+        for step in 0..100 {
+            frame(&mut textures, gpu, &a, &[cut(129 + step)]);
+            assert_eq!(uses(&textures, "a.png"), [CUT], "frame {step}");
+        }
+        assert!(!textures.is_ready_for(&a, cut(228)), "nothing was refused");
+        // It stops: one set more, and only one.
+        write(&root, "a.png", 16);
+        let mut frames = 0;
+        while !textures.is_ready_for(&a, cut(228)) {
+            frame(&mut textures, gpu, &a, &[cut(228)]);
+            frames += 1;
+            assert!(frames < 10_000, "it comes");
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        assert!(frames >= 25, "{frames}");
+        assert_eq!(uses(&textures, "a.png"), [CUT, cut(228)]);
+        frame(&mut textures, gpu, &a, &[cut(228)]);
+        assert!(!textures.awaits_levels());
+    }
+}
+
+/// Cutoffs dragged and let go one after another leave a set each, and the
+/// oldest go; a crowd of them at once is drawn through the few there are.
+#[test]
+fn a_picture_keeps_few_sets_however_many_cutoffs_read_it() {
     let (device, queue) = device_or_skip!();
     let root = scratch_root();
     write(&root, "a.png", 16);
     let a = path("a.png");
     let pool = JobPool::new(0);
+    let gpu = (&device, &queue, &pool);
     let mut textures = store(&device, &queue, &root);
     textures.load_for(&device, &queue, &a, &[CUT]);
-    for least in 1..40 {
-        let dragged = TextureUse::CutOut { least };
-        assert!(textures.is_ready_for(&a, CUT), "another material's");
-        textures.load_for(&device, &queue, &a, &[dragged]);
-        textures.update_levels(&device, &queue, &pool);
-        assert!(textures.is_ready_for(&a, dragged));
+    for least in 1..12 {
+        for _ in 0..40 {
+            frame(&mut textures, gpu, &a, &[CUT, cut(least)]);
+        }
+        let kept = uses(&textures, "a.png");
+        assert!(kept.len() <= 4, "{kept:?}");
+        assert!(
+            kept.contains(&CUT) && kept.contains(&cut(least)),
+            "{kept:?}"
+        );
     }
-    let kept = uses(&textures, "a.png");
-    assert!(kept.len() <= 12, "{kept:?}");
-    assert!(kept.contains(&CUT) && kept.contains(&TextureUse::CutOut { least: 39 }));
+    let crowd: Vec<TextureUse> = (100..160).map(cut).collect();
+    for _ in 0..200 {
+        frame(&mut textures, gpu, &a, &crowd);
+        let kept = uses(&textures, "a.png");
+        assert!(kept.len() <= 4, "{kept:?}");
+    }
+
+    // Pictures to keep, each of another cutoff, have each its own.
+    for least in 1..60 {
+        textures.finish_levels(&device, &queue, &[(a.clone(), cut(least))], &pool);
+        assert!(textures.is_ready_for(&a, cut(least)));
+        let kept = uses(&textures, "a.png");
+        assert!(kept.len() <= 12, "{kept:?}");
+    }
+}
+
+#[test]
+fn a_picture_to_keep_waits_for_its_own_levels_alone() {
+    let (device, queue) = device_or_skip!();
+    let root = scratch_root();
+    let pool = JobPool::new(2);
+    let mut textures = store(&device, &queue, &root);
+    for name in ["a.png", "b.png", "c.png"] {
+        write(&root, name, 16);
+        textures.load(&device, &queue, &path(name));
+        textures.load_for(&device, &queue, &path(name), &[CUT]);
+    }
+    let wanted = [(path("b.png"), CUT), (path("elsewhere.png"), CUT)];
+    textures.finish_levels(&device, &queue, &wanted, &pool);
+    assert_eq!(uses(&textures, "b.png"), [CUT]);
+    for other in ["a.png", "c.png"] {
+        assert!(uses(&textures, other).is_empty(), "{other}, later");
+    }
+    assert!(textures.awaits_levels());
+}
+
+#[test]
+fn pixels_with_no_file_are_given_their_levels_as_they_are_provided() {
+    let (device, queue) = device_or_skip!();
+    let root = scratch_root();
+    let mut textures = store(&device, &queue, &root);
+    let made = path("made/here.png");
+    let image = || Ok(fanalor_render::texture::decode_png(&fence(16)).expect("a picture"));
+    textures.provide_for(&device, &queue, &made, image(), &[CUT]);
+    assert_eq!(uses(&textures, "made/here.png"), [CUT]);
+    // Given again, they keep what they had.
+    textures.provide(&device, &queue, &made, image());
+    assert_eq!(uses(&textures, "made/here.png"), [CUT]);
+    assert!(textures.is_ready_for(&made, CUT));
+}
+
+/// A model over the default caps, allowed by the store that loads it: its
+/// image is read again under the same.
+#[test]
+fn a_model_s_image_is_read_again_under_the_caps_of_its_load() {
+    let (device, queue) = device_or_skip!();
+    let root = scratch_root();
+    let mut gltf = GltfBuilder::new();
+    let inside = gltf.add_image_bytes(&fence(16), "image/png");
+    gltf.add_texture(inside);
+    for _ in 0..=Limits::DEFAULT.materials {
+        gltf.add_material_json("{}".to_owned());
+    }
+    std::fs::write(root.join("big.glb"), gltf.to_glb()).expect("writes");
+    let mut limits = Limits::DEFAULT;
+    limits.materials *= 2;
+
+    let mut textures = store(&device, &queue, &root);
+    let (mut meshes, mut materials) = (Meshes::new(), Materials::new(&*root));
+    let mut models = Models::new(&*root).with_limits(limits);
+    let mut sinks = ModelSinks {
+        meshes: &mut meshes,
+        materials: &mut materials,
+        images: Some(ImageSink {
+            textures: &mut textures,
+            device: &device,
+            queue: &queue,
+        }),
+    };
+    models.load(&path("big.glb"), &mut sinks);
+    let wanted = [(path("big.glb#Image0"), CUT)];
+    textures.finish_levels(&device, &queue, &wanted, &JobPool::new(1));
+    assert_eq!(uses(&textures, "big.glb#Image0"), [CUT]);
 }
 
 #[test]
@@ -247,8 +395,8 @@ fn a_model_s_images_come_with_the_levels_its_materials_read() {
     // Another material reads the model's own image as something else: its
     // bytes are taken from the model again.
     let image = path("m.glb#Image0");
-    textures.load_for(&device, &queue, &image, &[TextureUse::Translucent]);
-    textures.finish_levels(&device, &queue, &JobPool::new(1));
+    let wanted = [(image, TextureUse::Translucent)];
+    textures.finish_levels(&device, &queue, &wanted, &JobPool::new(1));
     assert_eq!(
         uses(&textures, "m.glb#Image0"),
         [CUT, TextureUse::Translucent]

@@ -1,6 +1,7 @@
 //! Pixels that do not come from their path's own file: an image inside a
 //! model, cached under its sub-asset path.
 
+use fanalor_gltf::Limits;
 use fanalor_render::texture::{DecodedImage, TextureUse};
 use fanalor_render::wgpu::{Device, Queue};
 use fanalor_render::Texture;
@@ -19,6 +20,9 @@ impl Textures {
     /// A path already cached keeps its handle and takes the new pixels
     /// (a model's re-import), or, when they fail, keeps the old ones and
     /// warns — the rule [`reload`](Self::reload) follows.
+    ///
+    /// It has no smaller levels but those the path had: for pixels a 3D
+    /// surface shows, [`provide_for`](Self::provide_for).
     pub fn provide(
         &mut self,
         device: &Device,
@@ -26,9 +30,26 @@ impl Textures {
         path: &AssetPath,
         image: Result<DecodedImage, AssetError>,
     ) -> Handle<Texture> {
-        let uses = self.level_uses(path);
-        let picture = image.map(|image| Picture::of(image, &uses));
-        self.provide_picture(device, queue, path, picture)
+        self.provide_for(device, queue, path, image, &[])
+    }
+
+    /// [`provide`](Self::provide), the smaller levels made for each of
+    /// `uses`, and for those it had: what the 3D surfaces showing it read
+    /// it as. This is when to say it of pixels no file holds: a surface
+    /// asking later would have them read again, and there is nothing to
+    /// read.
+    pub fn provide_for(
+        &mut self,
+        device: &Device,
+        queue: &Queue,
+        path: &AssetPath,
+        image: Result<DecodedImage, AssetError>,
+        uses: &[TextureUse],
+    ) -> Handle<Texture> {
+        let mut all = self.level_uses(path);
+        all.extend(uses);
+        let picture = image.map(|image| Picture::of(image, &all));
+        self.provide_picture(device, queue, path, picture, &Limits::DEFAULT)
     }
 
     /// The uses `path`'s texture holds levels for: none for one not
@@ -40,21 +61,25 @@ impl Textures {
     }
 
     /// [`provide`](Self::provide), the levels its model's materials read
-    /// made with it.
+    /// made with it, the model read under `limits`.
     pub(crate) fn provide_picture(
         &mut self,
         device: &Device,
         queue: &Queue,
         path: &AssetPath,
         picture: Result<Picture, AssetError>,
+        limits: &Limits,
     ) -> Handle<Texture> {
         let texture: Result<Texture, AssetError> =
             picture.and_then(|picture| self.upload(device, queue, path, &picture));
         let Some(&handle) = self.by_path.get(path) else {
             let handle = self.admit(device, queue, path, texture);
-            self.provided.insert(handle);
+            self.provided.insert(handle, *limits);
             return handle;
         };
+        if let Some(known) = self.provided.get_mut(&handle) {
+            *known = *limits;
+        }
         match texture {
             Ok(texture) => self.swap(device, handle, texture),
             Err(e) => log::warn!("{e}; keeping the previously loaded texture"),

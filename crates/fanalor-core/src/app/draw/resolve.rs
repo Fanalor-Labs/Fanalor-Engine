@@ -1,8 +1,12 @@
 //! The assets a draw reads looked up first: materials, and the icons rich
 //! texts name.
 
-use fanalor_assets::ImageSink;
+use fanalor_assets::{ImageSink, Materials, Textures};
+use fanalor_ecs::World;
+use fanalor_render::GpuContext;
+use fanalor_scene::Sprite3D;
 
+use super::super::loading::Loading;
 use super::super::App;
 
 impl App {
@@ -60,22 +64,6 @@ impl App {
         }
     }
 
-    /// [`update_texture_levels`](Self::update_texture_levels), waiting for
-    /// all of them: a picture kept — a screenshot, a thumbnail — must not
-    /// depend on what was loaded before it.
-    pub(in crate::app) fn finish_texture_levels(&mut self) {
-        if let (Some(textures), Some(renderer)) = (self.textures.as_mut(), self.renderer.as_ref()) {
-            if textures.awaits_levels() {
-                let context = renderer.context();
-                textures.finish_levels(
-                    context.device(),
-                    context.queue(),
-                    self.scenes.loading.jobs(),
-                );
-            }
-        }
-    }
-
     /// Loads every model a 3D mesh, surface material or mesh collider names
     /// a part of. Without a renderer — a headless server, a window not up
     /// yet — only the models mesh colliders name, without their images;
@@ -112,5 +100,32 @@ impl App {
                 renderer.context().queue(),
             );
         }
+    }
+}
+
+/// Makes the smaller levels `world`'s surfaces read and lack, waiting for
+/// those alone: a picture kept — a screenshot, a thumbnail — must not
+/// depend on what was loaded before it. After its resolve, which loads what
+/// is not loaded at all.
+pub(in crate::app) fn finish_texture_levels(
+    world: &World,
+    materials: &mut Materials,
+    textures: &mut Textures,
+    gpu: &GpuContext,
+    loading: &mut Loading,
+) {
+    if !textures.awaits_levels() {
+        return;
+    }
+    let mut wanted = fanalor_scene::mesh_instance3d::resolve_materials(world, materials, textures);
+    for (_, sprite) in world.query::<Sprite3D>() {
+        if let Some((path, read_as)) = sprite.whole_image() {
+            if !textures.is_ready_for(path, read_as) {
+                wanted.push((path.clone(), read_as));
+            }
+        }
+    }
+    if !wanted.is_empty() {
+        textures.finish_levels(gpu.device(), gpu.queue(), &wanted, loading.jobs());
     }
 }

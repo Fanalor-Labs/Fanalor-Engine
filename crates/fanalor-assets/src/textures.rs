@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+use fanalor_gltf::Limits;
 use fanalor_render::texture::TextureUse;
 use fanalor_render::wgpu::{BindGroup, BindGroupLayout, Device, Queue};
 use fanalor_render::{Filter, Texture};
@@ -77,8 +78,9 @@ pub struct Textures {
     /// The pixels each generated texture was last given: all
     /// [`recreate`](Self::recreate) has to make it from.
     generated: HashMap<Handle<Texture>, recreate::Generated>,
-    /// Handles holding an image a model provided: no file of their own.
-    provided: HashSet<Handle<Texture>>,
+    /// Handles holding an image a model provided, no file of their own, by
+    /// the caps that model was read under.
+    provided: HashMap<Handle<Texture>, Limits>,
     /// How many times pixels were put under each handle that already had
     /// some: see [`revision_of`](Self::revision_of).
     revisions: HashMap<Handle<Texture>, u64>,
@@ -122,7 +124,7 @@ impl Textures {
             targets: HashMap::new(),
             made_targets: HashMap::new(),
             generated: HashMap::new(),
-            provided: HashSet::new(),
+            provided: HashMap::new(),
             revisions: HashMap::new(),
             levels: levels::LateLevels::default(),
         }
@@ -213,6 +215,16 @@ impl Textures {
     /// bind groups: the old ones still name the old texture's views, so
     /// swapping the texture alone would change nothing the GPU can see.
     pub(crate) fn swap(&mut self, device: &Device, handle: Handle<Texture>, texture: Texture) {
+        self.put(device, handle, texture);
+        // Real pixels now, whatever was there before.
+        self.broken.remove(&handle);
+        self.levels.forget(handle);
+        *self.revisions.entry(handle).or_default() += 1;
+    }
+
+    /// The half of [`swap`](Self::swap) that is all there is to do for a
+    /// texture of the same pixels.
+    fn put(&mut self, device: &Device, handle: Handle<Texture>, texture: Texture) {
         let bind_group = texture.create_bind_group(device, &self.layout);
         let raw_bind_group = texture.create_raw_bind_group(device, &self.layout);
         let slot = self
@@ -222,10 +234,6 @@ impl Textures {
         *slot = texture;
         self.bind_groups.insert(handle, bind_group);
         self.raw_bind_groups.insert(handle, raw_bind_group);
-        // Real pixels now, whatever was there before.
-        self.broken.remove(&handle);
-        self.levels.forget(handle);
-        *self.revisions.entry(handle).or_default() += 1;
     }
 
     /// A count that moves whenever `handle`'s pixels change under it — a

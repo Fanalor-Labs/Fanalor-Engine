@@ -60,11 +60,13 @@ pub(crate) fn decode_picture(
 
 /// A picture already in the store read a second time, for levels it was
 /// loaded without: its file's, or for an image inside a model the model's
-/// bytes of it — the whole model parsed for them, off the frame.
+/// bytes of it — the whole model parsed for them under `limits`, off the
+/// frame.
 pub(super) fn read_again(
     root: &Path,
     path: &AssetPath,
     uses: &[TextureUse],
+    limits: &Limits,
 ) -> Result<Picture, AssetError> {
     let Some((model, ModelLabel::Image(index))) = ModelLabel::split(path) else {
         return decode_picture(root, path, uses);
@@ -74,8 +76,7 @@ pub(super) fn read_again(
         path: full(),
         source: std::io::Error::other(why),
     };
-    let prepared =
-        prepare(root, &model, &Limits::DEFAULT).map_err(|refused| missing(refused.reason))?;
+    let prepared = prepare(root, &model, limits).map_err(|refused| missing(refused.reason))?;
     let bytes = prepared
         .images
         .into_iter()

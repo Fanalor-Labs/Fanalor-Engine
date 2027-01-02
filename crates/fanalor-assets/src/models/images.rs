@@ -4,6 +4,7 @@
 
 use std::path::Path;
 
+use fanalor_gltf::Limits;
 use fanalor_jobs::JobPool;
 use fanalor_render::texture::{decode_image_within, Texture, MAX_DECODE_SIDE};
 
@@ -87,7 +88,7 @@ impl Models {
                 .images
                 .as_mut()
                 .expect("checked at the top, and installing never takes it");
-            let textures = upload(&self.root, prepared.images, sink);
+            let textures = upload(&self.root, prepared.images, sink, &self.limits);
             if let Some(asset) = self.store.get_mut(handle) {
                 asset.images = textures;
                 installed += 1;
@@ -122,11 +123,13 @@ enum Made {
 /// and answers their handles, in order.
 ///
 /// [`AT_ONCE`] decoded, uploaded and dropped at a time — one where there
-/// are no threads — each held to the device's largest texture.
+/// are no threads — each held to the device's largest texture. `limits` are
+/// what the model was read under, for reading an image of it again.
 pub(super) fn upload(
     root: &Path,
     images: Vec<PreparedImage>,
     sink: &mut ImageSink<'_>,
+    limits: &Limits,
 ) -> Vec<Handle<Texture>> {
     let max_side = sink
         .device
@@ -183,7 +186,7 @@ pub(super) fn upload(
             let PreparedImage { path, uses, .. } = slot.image;
             match slot.made {
                 Some(Made::Inside(picture)) => {
-                    textures.provide_picture(device, queue, &path, picture)
+                    textures.provide_picture(device, queue, &path, picture, limits)
                 }
                 // Two images of a model may be one file: the first stays.
                 Some(Made::Beside(decoded)) => textures.admit_decoded(device, queue, decoded),
