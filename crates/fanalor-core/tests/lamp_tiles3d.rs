@@ -361,6 +361,82 @@ fn a_cutoff_that_moves_casts_as_a_session_started_there() {
 }
 
 #[test]
+fn a_surface_shaped_by_a_layer_casts_as_a_session_started_with_it() {
+    let cut = "fn surface(in: SurfaceInput) -> Surface {
+        var s = standard_surface(in);
+        s.alpha = textureSample(leaves, surface_sampler, in.uv, 1).r;
+        return s;
+    }";
+    let moved = "fn vertex_offset(in: VertexInput) -> vec3<f32> {
+        let by = textureSampleLevel(leaves, surface_sampler, vec2<f32>(0.5), 1, 0.0).r;
+        return vec3<f32>(by * 1.5, 0.0, 0.0);
+    }
+    fn surface(in: SurfaceInput) -> Surface {
+        return standard_surface(in);
+    }";
+    for (what, alpha, shader) in [("cut", "Mask(0.5)", cut), ("moved", "Opaque", moved)] {
+        let root = fanalor_testkit::scratch_root();
+        let paint = |name: &str, side: u32, grey: u8| {
+            let png = fanalor_testkit::png_bytes(side, side, [grey, grey, grey, 255]);
+            std::fs::write(root.join(name), png).expect("written");
+        };
+        let name = |at: &str| {
+            let material = format!(
+                "(version: 1, domain: Surface, shader: \"leaves.wgsl\", \
+                 standard: (alpha: {alpha}), \
+                 textures: {{\"leaves\": Layers(Data, [\"first.png\", \"{at}\"])}})"
+            );
+            std::fs::write(root.join("leaves.material.ron"), material).expect("written");
+        };
+        std::fs::write(root.join("leaves.wgsl"), shader).expect("written");
+        paint("first.png", 4, 0);
+        paint("second.png", 4, 0);
+        paint("third.png", 4, 255);
+        name("second.png");
+        let path = |raw: &str| AssetPath::new(raw).expect("a path");
+        let start = || {
+            let mut session = empty(root.path());
+            let world = session.world_mut();
+            cube(world, Vec3::new(0.0, -0.5, 0.0), Vec3::new(20.0, 1.0, 20.0));
+            let sheet = cube(world, Vec3::new(0.0, 2.0, 0.0), Vec3::new(2.0, 0.1, 2.0));
+            mesh(world, sheet).material = Some(path("leaves.material.ron"));
+            spot(world, (Vec3::new(0.0, 4.0, 0.0), Vec3::ZERO), 40.0, 8.0);
+            camera(world, (Vec3::new(0.0, 3.0, 6.0), Vec3::ZERO), 60.0);
+            session
+        };
+        let mut session = start();
+        let Some(first) = shoot(&mut session, "tiles-layers") else {
+            return;
+        };
+        shoot(&mut session, "tiles-layers").expect("drawn");
+        assert_eq!(session.lamp_tiles_drawn(), 1, "{what}: still");
+        let mut check = |changed: &str, drawn: u64, like_the_first: bool| {
+            session.reload(&path(changed));
+            session.step(1, 1.0 / 60.0);
+            let now = shoot(&mut session, "tiles-layers").expect("drawn");
+            assert_eq!(session.lamp_tiles_drawn(), drawn, "{what}: {changed}");
+            let there = shoot(&mut start(), "tiles-layers-anew").expect("drawn");
+            assert_eq!(furthest(&now, &there).0, 0, "{what}: {changed}");
+            let same = furthest(&now, &first).0 < 20;
+            assert_eq!(same, like_the_first, "{what}: {changed}");
+        };
+        // The layer it reads, alone.
+        paint("second.png", 4, 255);
+        check("second.png", 2, false);
+        // The first, whose new size makes them all again.
+        paint("first.png", 8, 0);
+        check("first.png", 3, false);
+        paint("second.png", 8, 0);
+        check("second.png", 4, true);
+        // Another file in its place.
+        name("third.png");
+        check("leaves.material.ron", 5, false);
+        shoot(&mut session, "tiles-layers").expect("drawn");
+        assert_eq!(session.lamp_tiles_drawn(), 5, "{what}: still again");
+    }
+}
+
+#[test]
 fn particles_under_a_light_cast_nothing_and_draw_no_tile() {
     let Some((mut session, hall)) = open("tiles-no-particles") else {
         return;

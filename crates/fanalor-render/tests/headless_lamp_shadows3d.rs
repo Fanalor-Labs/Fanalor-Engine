@@ -6,18 +6,18 @@
 
 mod common;
 
-use common::custom::shading;
+use common::custom::{layered, shading, shading_of, with_layers};
 use common::shadows::{ground, top_down, white};
 use common::surface::WHITE;
 use common::*;
 use fanalor_render::glam::{Affine3A, Quat, Vec3};
 use fanalor_render::render3d::{
-    AlphaMode, Instance3D, JointPalette3D, LampCasters3D, LampShadowSettings3D, LampShadows3D,
-    LightList3D, Lighting3D, Look3D, Mesh3D, MeshData3D, MeshDraw3D, Overlay3D, ParticleDraws3D,
-    PunctualLight, Scene3D, ShadowCasters3D, SkinVertex3D, SpotCone, StandardSurface,
-    SurfaceLighting, SurfaceMaterial3D, SurfaceTextures, Winding,
+    AlphaMode, CustomSlot, Instance3D, JointPalette3D, LampCasters3D, LampShadowSettings3D,
+    LampShadows3D, LightList3D, Lighting3D, Look3D, Mesh3D, MeshData3D, MeshDraw3D, Overlay3D,
+    ParticleDraws3D, PunctualLight, Scene3D, ShadowCasters3D, SkinVertex3D, SpotCone,
+    StandardSurface, SurfaceLighting, SurfaceMaterial3D, SurfaceTextures, Winding,
 };
-use fanalor_render::texture::{DecodedImage, TextureLevels, TextureUse};
+use fanalor_render::texture::{DecodedImage, LayeredTexture, TextureLevels, TextureUse};
 use fanalor_render::{read_rgba8, Filter, Layer, RenderTarget, Texture};
 
 const SIDE: u32 = 64;
@@ -368,6 +368,77 @@ fn a_cut_out_casts_by_its_cutoff_and_by_the_levels_it_reads_now() {
     // And go, and it reads the others again.
     texture.drop_levels(of(0.9));
     assert!(shot(&mut gpu, &texture, 0.9).0 == stand_in);
+}
+
+#[test]
+fn a_cut_out_casts_by_the_layers_it_has_now() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let sheet = Mesh3D::new(&gpu.device, &gpu.queue, "sheet", &square(0.5)).expect("a sheet");
+    let custom = shading_of(
+        "fn surface(in: SurfaceInput) -> Surface {
+            var s = standard_surface(in);
+            s.alpha = textureSample(leaves, surface_sampler, in.uv, 1).r;
+            return s;
+        }",
+        &[],
+        &[CustomSlot::layers("leaves", 2)],
+        SurfaceLighting::Lit,
+    );
+    let surface = StandardSurface {
+        alpha: AlphaMode::Mask(0.5),
+        double_sided: true,
+        ..StandardSurface::DEFAULT
+    };
+    let layers = |gpu: &Gpu, greys: [u8; 2]| {
+        let pixels = greys.map(|grey| vec![grey, grey, grey, 255]);
+        layered(gpu, TextureUse::Data, (1, 1), &pixels)
+    };
+    // The material a frame draws: the last while it is current.
+    let mut kept: Option<SurfaceMaterial3D> = None;
+    let mut shot = |gpu: &mut Gpu, leaves: Option<&LayeredTexture>| {
+        let textures = with_layers(leaves.as_slice());
+        let layouts = gpu.renderer.surface_layouts().clone();
+        let material = kept
+            .take()
+            .filter(|m| m.is_current(&layouts, &surface, &textures, Some(&custom)))
+            .unwrap_or_else(|| {
+                let (device, queue) = (&gpu.device, &gpu.queue);
+                let custom = Some(&custom);
+                SurfaceMaterial3D::new(device, queue, &layouts, &surface, &textures, custom)
+            });
+        assert!(!material.shadow_is_live(), "drawn once, not every frame");
+        let caster = Caster {
+            mesh: &sheet,
+            material: &material,
+            at: canopy(),
+            pose: None,
+        };
+        let out = floor(gpu, 0.0, &caster);
+        kept = Some(material);
+        out
+    };
+    // White until its layers are made, and so whole.
+    let (whole, drawn) = shot(&mut gpu, None);
+    assert_eq!(drawn, 1);
+    let mut leaves = layers(&gpu, [255, 0]);
+    let (gone, drawn) = shot(&mut gpu, Some(&leaves));
+    assert_eq!(drawn, 1, "its layers arrived");
+    assert!(gone != whole, "and cut it all out");
+    assert_eq!(shot(&mut gpu, Some(&leaves)).1, 0, "nothing changed");
+    // One written again in the texture there is.
+    let white = DecodedImage {
+        rgba: vec![255; 4],
+        width: 1,
+        height: 1,
+    };
+    leaves.write(&gpu.queue, 1, &white, &[]).expect("a texel");
+    assert!(shot(&mut gpu, Some(&leaves)) == (whole, 1), "a layer more");
+    // And another texture in its place.
+    let others = layers(&gpu, [255, 0]);
+    assert!(shot(&mut gpu, Some(&others)) == (gone, 1), "others");
 }
 
 #[test]

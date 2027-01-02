@@ -123,6 +123,9 @@ fn a_shader_reading_all_there_is_reads_twelve_in_the_fragment_and_nine_in_the_ve
     let shader = greedy();
     let read = |name: &str| textures_read(shader.source(), name);
     assert_eq!(read("fs_opaque"), 12);
+    // The sun's shadow and the lamps' tiles are layers of one of them.
+    let depths = shader.source().matches(": texture_depth_2d_array;").count();
+    assert_eq!(depths, 1);
     assert_eq!(read("vs_main"), 9);
     // GL counts both stages of a program together: 32 units on WebGL2
     // (GLES 3.0's MAX_COMBINED_TEXTURE_IMAGE_UNITS).
@@ -215,8 +218,8 @@ fn every_variant_with_layers_is_made_on_a_device_with_webgl2_s_limits() {
 
 /// The shipped ground with eight layers and a picture of its own beside its
 /// three textures, in a frame that lights it from two textures more than
-/// there are now: what the lit stage is to hold once a light's shadow and the
-/// shade of corners are read there.
+/// there are now: what the lit stage has left once the sun's and the lamps'
+/// shadows, which are layers of one texture, are read there.
 #[test]
 fn a_ground_of_eight_layers_leaves_two_textures_to_light_it_by() {
     let Some((device, queue)) = webgl2_device() else {
