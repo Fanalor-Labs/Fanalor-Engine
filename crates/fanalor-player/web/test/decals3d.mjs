@@ -2,7 +2,7 @@
 // decals3d.build.ron, opened on WebGPU and on WebGL2 — the lit shader reads
 // one uniform block of decals and the sets each mesh takes of them, and its
 // thirteenth texture, the atlas the pictures were drawn into with their
-// levels, `textureSampleGrad` in a loop. The colours and the places below are
+// levels, `textureSampleLevel` in a loop. The colours and the places below are
 // what the native headless frame draws
 // (crates/fanalor-core/tests/decals3d_scene.rs, at this size).
 //
