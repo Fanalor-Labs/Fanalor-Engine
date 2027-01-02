@@ -32,6 +32,11 @@
 //! world drawn around another as context (stage 181) — sorted, lit and
 //! shadowed with them, never picked ([`DrawList3D::merged`]).
 //!
+//! **Particles**: every [`ParticleEmitter3D`](crate::ParticleEmitter3D)'s
+//! are written for the view into [`DrawList3D::particles`], one draw an
+//! emitter ([`EmitterDraw3D`]) among the blended by its particles' middle
+//! — never picked, and casting no shadow.
+//!
 //! **UI panels**: every [`UiPanel3D`](crate::UiPanel3D) whose UI was drawn
 //! into a texture ([`Stores3D::panels`]) is a quad the same way, through
 //! the sprite surface its texture and modes make.
@@ -40,6 +45,9 @@ mod casters;
 #[cfg(test)]
 mod casters_tests;
 mod cull;
+mod emitters;
+#[cfg(test)]
+mod emitters_tests;
 mod group;
 mod joints;
 #[cfg(test)]
@@ -78,9 +86,10 @@ use fanalor_assets::{Atlases, Handle, Materials, Meshes};
 use fanalor_ecs::{Entity, World};
 use fanalor_jobs::JobPool;
 use fanalor_render::render3d::{
-    Aabb3, Instance3D, JointPalette3D, Mesh3D, View3D, Winding, MAX_CASCADES,
+    Aabb3, Instance3D, JointPalette3D, Mesh3D, ParticleInstance3D, View3D, Winding, MAX_CASCADES,
 };
 
+pub use emitters::EmitterDraw3D;
 pub use lights::{Crowded3D, LIGHT_PARALLEL_FROM};
 pub use panels::PanelPictures3D;
 pub use rebuild::Merged3D;
@@ -125,6 +134,12 @@ pub struct DrawList3D {
     pub merged: Vec<bool>,
     /// The draws over them, in order.
     pub draws: Vec<Draw3D>,
+    /// The particles drawn, an emitter's after another's, placed for the
+    /// view.
+    pub particles: Vec<ParticleInstance3D>,
+    /// The emitters' draws over them, back to front, each naming which of
+    /// `draws` it is drawn before.
+    pub particle_draws: Vec<EmitterDraw3D>,
     /// The shadow casters' instances, a cascade's after another's
     /// ([`cast_shadows`](Self::cast_shadows)).
     pub casters: Vec<Instance3D>,
@@ -158,6 +173,11 @@ pub struct DrawList3D {
     keys: Vec<group::Key>,
     /// The runs of one mesh the keys sort into; kept for its storage.
     runs: Vec<group::Run>,
+    /// The emitters seen, until their draws are placed; kept for its
+    /// storage.
+    emitters: Vec<emitters::Seen>,
+    /// An emitter's particles by depth; kept for its storage.
+    particle_keys: Vec<u64>,
     /// How many mesh and sprite instances the last rebuild culled.
     culled: usize,
     /// What is kept about the list's world: what was said about its
@@ -247,6 +267,6 @@ impl DrawList3D {
 
     /// Whether there is nothing to draw.
     pub fn is_empty(&self) -> bool {
-        self.draws.is_empty()
+        self.draws.is_empty() && self.particle_draws.is_empty()
     }
 }

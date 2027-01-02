@@ -136,6 +136,7 @@ impl Gpu {
             view,
             instances,
             draws,
+            particles: fanalor_render::render3d::ParticleDraws3D::NONE,
             clear: CLEAR,
             lighting: Lighting3D::DARK,
             time: 0.0,

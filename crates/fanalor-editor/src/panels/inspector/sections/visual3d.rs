@@ -1,17 +1,17 @@
 //! The sections of what an entity draws or lights in the 3D world: its
-//! mesh, its skin and the mesh's material file, a sprite, a UI panel, a
-//! directional, point or spot light, an environment.
+//! mesh, its skin and the mesh's material file, a sprite, a UI panel, an
+//! emitter, a directional, point or spot light, an environment.
 
 use fanalor_core::egui::{self, Ui};
 use fanalor_core::UiFrame;
 use fanalor_ecs::Entity;
 use fanalor_scene::{
-    DirectionalLight3D, Environment3D, MeshInstance3D, PointLight3D, Skin3D, SpotLight3D, Sprite3D,
-    UiPanel3D,
+    DirectionalLight3D, Environment3D, MeshInstance3D, ParticleEmitter3D, PointLight3D, Skin3D,
+    SpotLight3D, Sprite3D, UiPanel3D,
 };
 
 use super::super::{
-    directional_light3d, environment3d, mesh_instance3d, mixed, point_light3d, skin3d,
+    directional_light3d, environment3d, mesh_instance3d, mixed, particles3d, point_light3d, skin3d,
     spot_light3d, sprite3d, surface_material, ui_panel3d,
 };
 use super::gate;
@@ -80,6 +80,25 @@ pub(super) fn show(
         ui.separator();
         mixed::marker(ui, multi, &[UiPanel3D::NAME]);
         claim = claim.or(ui_panel3d::show(ui, panel));
+    }
+    if let Some(emitter) = gate(
+        frame.world.get_mut::<ParticleEmitter3D>(entity),
+        multi,
+        ParticleEmitter3D::NAME,
+    ) {
+        ui.separator();
+        mixed::marker(ui, multi, &[ParticleEmitter3D::NAME]);
+        let (edited, preset) = particles3d::show(ui, emitter, frame.atlases);
+        claim = claim.or(edited);
+        if let Some(preset) = preset {
+            // Each from its own emitter, as a 2D preset is applied.
+            for each in multi.all().collect::<Vec<_>>() {
+                if particles3d::apply_preset(frame.world, each, preset) {
+                    claim = Some("Apply particle preset");
+                }
+            }
+            multi.done_for_each(ParticleEmitter3D::NAME);
+        }
     }
     if let Some(light) = gate(
         frame.world.get_mut::<DirectionalLight3D>(entity),

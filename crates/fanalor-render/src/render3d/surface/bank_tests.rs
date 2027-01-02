@@ -121,6 +121,7 @@ fn a_refused_shader_of_eight_textures_draws_the_standard_with_its_own_group() {
         view: View3D::perspective(glam::Affine3A::IDENTITY, 1.0, 1.0, 0.1, None),
         instances: &instances,
         draws: &draws,
+        particles: crate::render3d::ParticleDraws3D::NONE,
         clear: wgpu::Color::BLACK,
         lighting: Lighting3D::DARK,
         time: 0.0,

@@ -13,9 +13,9 @@ use common::*;
 use fanalor_render::glam::{Affine3A, Quat, Vec3};
 use fanalor_render::render3d::{
     AlphaMode, Instance3D, JointPalette3D, LampCasters3D, LampShadowSettings3D, LampShadows3D,
-    LightList3D, Lighting3D, Look3D, Mesh3D, MeshData3D, MeshDraw3D, Overlay3D, PunctualLight,
-    Scene3D, ShadowCasters3D, SkinVertex3D, SpotCone, StandardSurface, SurfaceLighting,
-    SurfaceMaterial3D, SurfaceTextures, Winding,
+    LightList3D, Lighting3D, Look3D, Mesh3D, MeshData3D, MeshDraw3D, Overlay3D, ParticleDraws3D,
+    PunctualLight, Scene3D, ShadowCasters3D, SkinVertex3D, SpotCone, StandardSurface,
+    SurfaceLighting, SurfaceMaterial3D, SurfaceTextures, Winding,
 };
 use fanalor_render::{read_rgba8, Filter, Layer, RenderTarget};
 
@@ -92,6 +92,7 @@ fn floor(gpu: &mut Gpu, time: f32, caster: &Caster<'_>) -> (Vec<[u8; 4]>, u64) {
         environment: None,
         overlay: Overlay3D::NONE,
         skins: &skins,
+        particles: ParticleDraws3D::NONE,
     };
     let before = gpu.renderer.lamp_tiles_drawn_3d();
     gpu.renderer

@@ -4,7 +4,7 @@
 use fanalor_ecs::World;
 use fanalor_render::{Layer, RenderTarget};
 use fanalor_scene::sprite::sheets::Sheets;
-use fanalor_scene::{MeshInstance3D, Sprite3D};
+use fanalor_scene::{MeshInstance3D, ParticleEmitter3D, Sprite3D};
 
 use super::flat::{Flat, FlatStores};
 use super::SideWorldId;
@@ -107,9 +107,11 @@ impl App {
     }
 }
 
-/// Whether `world` draws anything in 3D: a mesh or a 3D sprite.
+/// Whether `world` draws anything in 3D: a mesh, a 3D sprite or a 3D
+/// emitter.
 fn draws_in_3d(world: &World) -> bool {
     let any = |count: Option<usize>| count.is_some_and(|n| n > 0);
     any(world.components::<MeshInstance3D>().map(|c| c.len()))
         || any(world.components::<Sprite3D>().map(|c| c.len()))
+        || any(world.components::<ParticleEmitter3D>().map(|c| c.len()))
 }

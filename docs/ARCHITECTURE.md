@@ -442,6 +442,7 @@ its line here, in order.
 - [A surface asks for a picture's levels by what it reads (stage 188)](decisions/188-a-surface-asks-for-a-pictures-levels-by-what-it-reads.md)
 - [Point and spot lights cast through tiles of one layer (stage 190)](decisions/190-point-and-spot-lights-cast-through-tiles.md)
 - [What particles of both dimensions share (stage 192a)](decisions/192a-what-particles-of-both-dimensions-share.md)
+- [A 3D emitter is one instanced draw among the blended (stage 192b)](decisions/192b-a-3d-emitter-is-one-instanced-draw-among-the-blended.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

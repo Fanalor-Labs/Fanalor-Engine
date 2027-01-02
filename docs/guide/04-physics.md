@@ -510,4 +510,7 @@ if let Some(transform) = tick.world.get_mut::<Transform2D>(player) {
 fanalor_scene::reset_interpolation(tick.world, player);
 ```
 
+It also keeps a 3D emitter under it from leaving particles along the jump
+(chapter 13).
+
 A newly spawned body needs no reset: it starts where it is.

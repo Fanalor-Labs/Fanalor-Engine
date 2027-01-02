@@ -6,14 +6,15 @@
 
 use fanalor_assets::BuiltinMesh;
 use fanalor_ecs::{Entity, World};
+use fanalor_scene::particles3d::presets::Preset3D;
 use fanalor_scene::{
-    Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, PointLight3D, SpotLight3D,
-    Sprite3D, Transform3D, UiPanel3D,
+    Camera3D, DirectionalLight3D, Environment3D, MeshInstance3D, ParticleEmitter3D, PointLight3D,
+    SpotLight3D, Sprite3D, Transform3D, UiPanel3D,
 };
 
 use super::entities3d::{
-    camera_3d, empty_3d, environment_3d, light_3d, mesh_3d, point_light_3d, spot_light_3d,
-    sprite_3d, title, ui_panel_3d,
+    camera_3d, empty_3d, environment_3d, light_3d, mesh_3d, particles_3d, point_light_3d,
+    spot_light_3d, sprite_3d, title, ui_panel_3d,
 };
 
 /// One entry of the Create ▸ 3D list.
@@ -35,13 +36,15 @@ pub(crate) enum Item3D {
     Sprite,
     /// A `UiPanel3D` standing up, for UI rects to go under.
     UiPanel,
+    /// A `ParticleEmitter3D` started from a preset, over the ground.
+    Particles(Preset3D),
     /// A `MeshInstance3D` of a built-in mesh, standing on the ground.
     Mesh(BuiltinMesh),
 }
 
 impl Item3D {
     /// Every item, in the order the menus show them: the entities that are
-    /// not meshes, then one per built-in mesh.
+    /// not meshes, the particles' presets, then one per built-in mesh.
     pub(crate) fn all() -> impl Iterator<Item = Self> {
         [
             Self::Empty,
@@ -54,6 +57,7 @@ impl Item3D {
             Self::UiPanel,
         ]
         .into_iter()
+        .chain(Preset3D::ALL.map(Self::Particles))
         .chain(BuiltinMesh::ALL.map(Self::Mesh))
     }
 
@@ -68,6 +72,10 @@ impl Item3D {
             Self::Environment => "Environment",
             Self::Sprite => "Sprite",
             Self::UiPanel => "UI Panel",
+            Self::Particles(Preset3D::Fire) => "Fire",
+            Self::Particles(Preset3D::Smoke) => "Smoke",
+            Self::Particles(Preset3D::Dust) => "Dust",
+            Self::Particles(Preset3D::Sparks) => "Sparks",
             Self::Mesh(mesh) => title(mesh),
         }
     }
@@ -102,6 +110,9 @@ impl Item3D {
                 "a 1 × 0.5 m {} 1 m up facing +Z: UI rects under it draw on it",
                 UiPanel3D::NAME
             ),
+            Self::Particles(preset) => {
+                format!("a {}: {}", ParticleEmitter3D::NAME, preset.about())
+            }
             Self::Mesh(mesh) => {
                 format!("a {} of builtin:{}", MeshInstance3D::NAME, mesh.name())
             }
@@ -119,8 +130,15 @@ impl Item3D {
             Self::Environment => "Create environment",
             Self::Sprite => "Create 3D sprite",
             Self::UiPanel => "Create UI panel",
+            Self::Particles(_) => "Create 3D particles",
             Self::Mesh(_) => "Create 3D mesh",
         }
+    }
+
+    /// Whether the item is a particle preset: the menus hold those in a
+    /// submenu of their own.
+    pub(crate) fn is_particles(self) -> bool {
+        matches!(self, Self::Particles(_))
     }
 
     /// Whether the item is a built-in mesh: the menus set those apart.
@@ -139,6 +157,7 @@ impl Item3D {
             Self::Environment => environment_3d(world),
             Self::Sprite => sprite_3d(world),
             Self::UiPanel => ui_panel_3d(world),
+            Self::Particles(preset) => particles_3d(world, preset),
             Self::Mesh(mesh) => mesh_3d(world, mesh),
         }
     }
@@ -153,13 +172,16 @@ mod tests {
     use super::*;
 
     #[test]
-    fn the_table_holds_thirteen_items_each_named_once() {
+    fn the_table_holds_seventeen_items_each_named_once() {
         let items: Vec<Item3D> = Item3D::all().collect();
-        assert_eq!(items.len(), 13);
+        assert_eq!(items.len(), 17);
         let labels: HashSet<&str> = items.iter().map(|item| item.label()).collect();
-        assert_eq!(labels.len(), 13, "{labels:?}");
+        assert_eq!(labels.len(), 17, "{labels:?}");
         for mesh in BuiltinMesh::ALL {
             assert!(items.contains(&Item3D::Mesh(mesh)), "{mesh:?} is offered");
+        }
+        for preset in Preset3D::ALL {
+            assert!(items.contains(&Item3D::Particles(preset)), "{preset:?}");
         }
     }
 
@@ -173,7 +195,7 @@ mod tests {
             assert!(world.get::<SceneId>(entity).is_some(), "{item:?}");
             assert!(world.get::<Name>(entity).is_some(), "{item:?}");
         }
-        assert_eq!(world.query::<Transform3D>().count(), 13);
+        assert_eq!(world.query::<Transform3D>().count(), 17);
         assert_eq!(world.query::<Transform2D>().count(), 0);
     }
 }

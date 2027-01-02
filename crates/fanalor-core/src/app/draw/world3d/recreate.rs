@@ -2,11 +2,11 @@
 //! the lost device goes, what it was made from stays.
 //!
 //! The meshes keep their triangles, handles and revisions and upload
-//! again on the next frame; the surface materials, the skies' maps, the
-//! editor's previews and camera inset are made again when next asked for
-//! (their egui ids went with the old UI backend); the UI panels are
-//! drawn again into their textures, made again empty; a pick in flight is
-//! forgotten, those queued behind it kept; each loaded model's images are
+//! again on the next frame; the surface materials, the particles' pictures,
+//! the skies' maps, the editor's previews and camera inset are made again
+//! when next asked for (their egui ids went with the old UI backend); the
+//! UI panels are drawn again into their textures, made again empty; a pick
+//! in flight is forgotten, those queued behind it kept; each loaded model's images are
 //! read again from its file and provided to the textures under the
 //! handles they already have ([`Models::images_lost`]) — its meshes and
 //! materials are not, so no mesh collider is rebuilt and nothing is
@@ -31,6 +31,7 @@ impl World3D {
             meshes.forget_gpu();
         }
         self.surfaces = Default::default();
+        self.pictures = Default::default();
         self.skies = Default::default();
         self.previews = Default::default();
         self.picker.forget_flight();

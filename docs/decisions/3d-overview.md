@@ -86,6 +86,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
 | d172 (0.6.4) | A mesh collider in a world with no body: built by the query that meets it ("Physics", "Models: glTF") | [A mesh is solid whether or not a step runs](d172-a-mesh-is-solid-whether-or-not-a-step-runs.md) |
 | 192a (0.7) | What 2D's particles and 3D's will share, as functions of values; `ParticleEmitter2D`, scene format version 4 ("Naming", "The migration") | [What particles of both dimensions share](192a-what-particles-of-both-dimensions-share.md) |
+| 192b (0.7) | `ParticleEmitter3D`: simulated on the CPU, one instanced draw an emitter among the blended ("The 3D pass") | [A 3D emitter is one instanced draw among the blended](192b-a-3d-emitter-is-one-instanced-draw-among-the-blended.md) |
 
 ## The rule: shared above the geometry, separate where it differs
 
@@ -246,7 +247,7 @@ it is read.
 | `voltra-physics` | `fanalor-physics2d` (stage 148, after the project's rename) | crate rename, move-only commit; no alias |
 | `PhysicsWorld`, `CollisionEvent`, `Contact`, `RayHit`, `ShapeHit`, `PoseHistory`, `Rewound`, `Slide` (physics) | the same with `2D` (stage 148) | Rust only; aliases removed in 0.6 |
 | `TwoBoneIk`, `IkProblem` | `TwoBoneIk2D`, `IkProblem2D` (0.6, stage 176: `TwoBoneIk3D` landed) | scene key renamed by format version 3; no Rust alias |
-| `ParticleEmitter`, `EmitShape`, `Particle`, `Particles` | the same with `2D` (0.7, stage 192a: `ParticleEmitter3D` lands in 192b) | scene key renamed by format version 4; no Rust alias |
+| `ParticleEmitter`, `EmitShape`, `Particle`, `Particles` | the same with `2D` (0.7, stage 192a: `ParticleEmitter3D` landed in 192b) | scene key renamed by format version 4; no Rust alias |
 
 The 0.6 renames (stage 173b), Rust only, with no alias — 0.6.0 breaks
 API by design, and the `**Breaking**` entries of
@@ -472,6 +473,12 @@ light list — see *A view's lights are one array*.
   linear light, a normal map, data, a cut-out keeping its coverage — and
   sampled linearly between them with an anisotropy of 4
   (`default.render.ron`). The same `Texture` shows 2D its level 0 alone.
+- **Particles** (**built, stage 192b**, 0.7): a `ParticleEmitter3D`'s quads
+  are placed on the CPU for the view and drawn in one instanced draw an
+  emitter, through pipelines of their own — 64 bytes and six attributes an
+  instance, no vertex buffer else — put among the blended draws by the
+  middle of its particles. Alpha or additive, fogged as a surface is, the
+  sun's and the ambient's light as nine coefficients.
 - **MSAA 4×** on the 3D target by default (`default.render.ron`; 1 turns it
   off), resolved before the post chain; alpha-mask materials use alpha to
   coverage when MSAA is on. The 2D pass is unchanged.
@@ -1323,7 +1330,7 @@ measured with `gltf` and `parry3d` in it and again at stage 162 (about
 Global illumination (baked or real-time), lightmaps, reflection probes;
 SSAO, SSR, TAA, depth of field, motion blur; ~~spot and point shadows~~ (built in 190);
 clustered lighting; histogram auto-exposure; terrain rendering and editing;
-LOD and occlusion culling; decals; 3D particles; morph targets; chain
+LOD and occlusion culling; decals; 3D particles (built in 0.7, stage 192b); morph targets; chain
 and full-body IK (a limb of two bones and a look-at are built, stage
 176); a ragdoll blended with its animation, getting up, or replicated
 (decisions 177a, 177b); 3D navigation meshes (`fanalor-nav` stays a 2D

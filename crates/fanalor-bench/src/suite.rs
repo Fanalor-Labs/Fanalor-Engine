@@ -25,6 +25,7 @@ mod lights3d;
 mod mesh_ray;
 mod mipmaps;
 mod panel_pointer;
+mod particles3d;
 mod physics;
 mod physics3d;
 mod pick3d;
@@ -110,6 +111,7 @@ pub fn all() -> Vec<Bench> {
     benches.extend(lights3d::benches());
     benches.extend(shadows3d::benches());
     benches.extend(lamps3d::benches());
+    benches.extend(particles3d::benches());
     benches.extend(skinning3d::benches());
     benches.extend(physics::benches());
     benches.extend(physics3d::benches());

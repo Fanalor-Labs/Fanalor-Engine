@@ -7,6 +7,7 @@ use super::grid::{GridPipeline, GridUniform};
 use super::hdr::Hdr3D;
 use super::instance_buffer::upload_instances;
 use super::lighting::{FrameUniform3D, Lighting3D, LightsUniform3D, Sky3D};
+use super::particles::ParticlePipeline;
 use super::scene::Scene3D;
 use super::shadow::{ShadowMap3D, ShadowPass3D};
 use super::skin::JointPalettes3D;
@@ -17,7 +18,7 @@ use super::targets::Targets3D;
 
 mod draws;
 
-use draws::{draw_meshes, key, Between};
+use draws::{draw_meshes, key, Around, Between};
 
 /// Records a [`Scene3D`]: its skins' palettes uploaded and its shadow's
 /// cascades and its lamps' tiles drawn first ([`ShadowPass3D`]), then clears
@@ -25,7 +26,8 @@ use draws::{draw_meshes, key, Between};
 /// one instanced draw per [`MeshDraw3D`], each through its material's
 /// pipeline variant — the sky, when there is one, after the
 /// opaque and masked and before the blended, and the editor's grid after
-/// it — lit by the scene's environment map when it has one.
+/// it — lit by the scene's environment map when it has one; and an
+/// instanced draw an emitter for its particles, among the blended.
 ///
 /// Owns what persists between frames — the surface pipelines, the sky's,
 /// the shadow pass and its map, the frame's uniforms and the instance
@@ -56,6 +58,8 @@ pub struct Pass3D {
     sky: Option<SkyPipeline>,
     /// Made the first time a scene has a grid.
     grid: Option<GridPipeline>,
+    /// Made the first time a scene has particles.
+    particles: Option<ParticlePipeline>,
     instances: Option<wgpu::Buffer>,
     /// How many tiles of the lamps' shadows it has drawn in all.
     lamp_tiles_drawn: u64,
@@ -94,6 +98,7 @@ impl Pass3D {
             shadow: ShadowPass3D::new(device, layouts),
             sky: None,
             grid: None,
+            particles: None,
             instances: None,
             lamp_tiles_drawn: 0,
             palettes: JointPalettes3D::new("joint-palettes-3d"),
@@ -228,6 +233,13 @@ impl Pass3D {
             });
             pipeline.write(queue, uniform);
         }
+        let drawn_particles = !scene.particles.draws.is_empty();
+        if drawn_particles {
+            let hdr = self.hdr();
+            self.particles
+                .get_or_insert_with(|| ParticlePipeline::new(device, &self.layouts, hdr))
+                .write(device, queue, scene);
+        }
         let instances = upload_instances(
             "instances-3d",
             device,
@@ -287,7 +299,10 @@ impl Pass3D {
             scene,
             instances,
             &self.palettes,
-            &between,
+            &Around {
+                between,
+                particles: self.particles.as_ref().filter(|_| drawn_particles),
+            },
         );
     }
 }

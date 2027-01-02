@@ -8,8 +8,7 @@
 //! cleared, rather than left frozen mid-air.
 
 use fanalor_ecs::{Entity, World};
-use fanalor_scene::particles;
-use fanalor_scene::ParticleEmitter2D;
+use fanalor_scene::{particles, particles3d, ParticleEmitter2D, ParticleEmitter3D};
 
 /// Which emitter is being previewed.
 #[derive(Debug, Default)]
@@ -18,9 +17,9 @@ pub(crate) struct ParticlePreview {
 }
 
 impl ParticlePreview {
-    /// Steps `selected`'s emitter by `dt`, if it has one; clears the one
+    /// Steps `selected`'s emitter by `dt`, 2D or 3D, if it has one; clears the one
     /// previewed before when the selection moved off it. `gpu` as
-    /// [`particles::advance`] takes it. A one-shot that finishes is kept:
+    /// [`particles::advance`] takes it, 2D's alone. A one-shot that finishes is kept:
     /// despawning what is being authored is not a preview's to do.
     pub(crate) fn update(
         &mut self,
@@ -29,24 +28,30 @@ impl ParticlePreview {
         dt: f32,
         gpu: bool,
     ) {
-        let selected = selected.filter(|&e| world.get::<ParticleEmitter2D>(e).is_some());
+        let selected = selected.filter(|&e| {
+            world.get::<ParticleEmitter2D>(e).is_some()
+                || world.get::<ParticleEmitter3D>(e).is_some()
+        });
         if self.playing != selected {
             self.stop(world);
             self.playing = selected;
         }
         if let Some(entity) = selected {
             particles::advance_where(world, dt, gpu, |e| e == entity);
+            particles3d::advance_where(world, dt, |e| e == entity);
         }
     }
 
     /// Ends the preview — the selection gone, or play starting from the
     /// authored scene — clearing what it emitted.
     pub(crate) fn stop(&mut self, world: &mut World) {
-        if let Some(emitter) = self
-            .playing
-            .take()
-            .and_then(|entity| world.get_mut::<ParticleEmitter2D>(entity))
-        {
+        let Some(entity) = self.playing.take() else {
+            return;
+        };
+        if let Some(emitter) = world.get_mut::<ParticleEmitter2D>(entity) {
+            emitter.restart();
+        }
+        if let Some(emitter) = world.get_mut::<ParticleEmitter3D>(entity) {
             emitter.restart();
         }
     }
@@ -107,5 +112,28 @@ mod tests {
             preview.update(&mut world, Some(entity), 1.0 / 60.0, false);
         }
         assert!(world.is_alive(entity));
+    }
+
+    #[test]
+    fn a_3d_emitter_plays_and_is_cleared_the_same() {
+        let mut world = World::new();
+        let flat = emitter(&mut world);
+        let fire = world.spawn();
+        world.insert(fire, fanalor_scene::Transform3D::default());
+        world.insert(fire, particles3d::presets::Preset3D::Fire.emitter());
+        let alive = |world: &World| {
+            world
+                .get::<ParticleEmitter3D>(fire)
+                .map_or(0, ParticleEmitter3D::alive)
+        };
+        let mut preview = ParticlePreview::default();
+        preview.update(&mut world, Some(flat), 0.1, false);
+        assert_eq!(alive(&world), 0);
+        for _ in 0..5 {
+            preview.update(&mut world, Some(fire), 0.1, false);
+        }
+        assert!(alive(&world) > 10, "{}", alive(&world));
+        preview.stop(&mut world);
+        assert_eq!(alive(&world), 0);
     }
 }
