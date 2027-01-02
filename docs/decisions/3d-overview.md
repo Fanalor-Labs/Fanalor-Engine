@@ -79,6 +79,7 @@ thumbnail. The 2D types whose 3D twin exists all carry `2D` now, and the
 | 182 (0.6) | A model's variant; a prefab edited in context ("The editor in 3D", "Models: glTF") | [A model gets a variant, and a prefab is edited in its scene](182-a-model-gets-a-variant-and-a-prefab-is-edited-in-its-scene.md) |
 | 183 (0.6) | Asset thumbnails: 3D prefabs and models through a side world, kept on disk ("The editor in 3D") | [A thumbnail is drawn per kind and kept on disk](183-a-thumbnail-is-drawn-per-kind-and-kept-on-disk.md) |
 | 186 (0.6) | Everything in 0.6, played together; the courtyard's mouse look only while the cursor is held ("The sample") | [The 0.6 stages played together](186-the-0-6-stages-played-together.md) |
+| 190 (0.7) | Point and spot lights cast shadows through tiles of one more layer ("Lights, shadows and the environment") | [Point and spot lights cast through tiles of one layer](190-point-and-spot-lights-cast-through-tiles.md) |
 | d164 (0.6.2) | A material's `vertex_offset()`: wind and sway in every pass, its culling margin ("Materials") | [A material moves its vertices by an offset in the world](d164-a-material-moves-its-vertices-by-an-offset-in.md) |
 | d165 (0.6.3) | A query's and a character's move's cost: a tree of bounds kept up to date by what was written ("Physics") | [A 3D query looks only at the colliders near it](d165-a-query-looks-only-at-the-colliders-near-it.md) |
 | d169 (0.6.4) | Eight textures of a material's own, all sixteen of a stage taken ("Materials") | [A surface material has eight textures of its own](d169-a-surface-material-has-eight-textures-of-its-own.md) |
@@ -296,7 +297,8 @@ is version 1 with the components renamed; nothing else changes.
   `default.layers.ron` and `default.buses.ron`, read by the engine by the
   same convention and edited as text in Project Settings: `msaa`, the
   shadow map's `shadow_resolution` (stage 140; cascades and distance are
-  the light's own, `Shadows3D`), the image-based-light cube's
+  the light's own, `Shadows3D`), how many `lamp_shadow_tiles` the point and
+  spot lights may cast through (190), the image-based-light cube's
   `radiance_size` (141), `light_units: Simple | Physical` (142),
   `physics_interpolation` (150). Missing means defaults. The options
   screen does not offer the player-facing ones (MSAA, shadow quality)
@@ -603,7 +605,10 @@ on the GPU*, which also decides a sky's units.
   biased by slope and normal offset. Casters behind the near plane are
   clamped in the vertex stage ("pancaking") rather than through
   `unclipped_depth`, which needs `DEPTH_CLIP_CONTROL`, absent on WebGL2.
-  Spot and point shadows are **Not yet**.
+- **Spot and point shadows** (built in 190): one more layer of the same
+  array, cut in sixteen tiles — one a spot, six a point, a cube's faces —
+  for the lights largest on screen, each tile drawn again only when what
+  it holds would change ("Point and spot lights cast through tiles").
 - **`Environment3D`** (on the camera or one world entity, Godot's
   `WorldEnvironment`): background (colour, a gradient sky, or an HDR
   panorama), ambient light (a colour or taken from the sky), distance and
@@ -1303,7 +1308,7 @@ measured with `gltf` and `parry3d` in it and again at stage 162 (about
 ## Not in 0.5
 
 Global illumination (baked or real-time), lightmaps, reflection probes;
-SSAO, SSR, TAA, depth of field, motion blur; spot and point shadows;
+SSAO, SSR, TAA, depth of field, motion blur; ~~spot and point shadows~~ (built in 190);
 clustered lighting; histogram auto-exposure; terrain rendering and editing;
 LOD and occlusion culling; decals; 3D particles; morph targets; chain
 and full-body IK (a limb of two bones and a look-at are built, stage
