@@ -67,9 +67,10 @@ const ENGINE_TASKS: &str = "\
         in Keep a Changelog's order, entries by fragment name, under its
         heading (default date: today, UTC) and a `TODO: intro` for a
         person to replace. Add its line and links to CHANGELOG.md and
-        delete the fragments. Refuses, writing nothing, a version not
-        X.Y.Z or not newer than the last release, a file that exists, no
-        fragment, or a changelog `check` fails on
+        delete the fragments. X.Y.Z is the next patch of a minor already
+        released, the newest or an older one (support/X.Y), or the next
+        minor or major. Refuses, writing nothing, any other version, a
+        file that exists, no fragment, or a changelog `check` fails on
   changelog guard BASE
         Fail if, since BASE (origin/main), a fragment was modified or
         deleted or anything under changelog/ outside unreleased/ changed,

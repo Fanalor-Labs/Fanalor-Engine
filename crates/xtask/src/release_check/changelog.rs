@@ -29,9 +29,17 @@ pub fn older(repo: &Repo, release: &Version) -> Result<Vec<Version>, String> {
 /// Every item of the changelog's part of the check.
 pub fn check(repo: &Repo, rules: &Rules, release: &Version, repository: &str) -> Vec<Finding> {
     let (mut findings, date) = notes::check(repo, rules, release);
+    // No release files to read fails the notes' items already.
+    let newest = layout::scan(repo.root())
+        .ok()
+        .and_then(|tree| tree.releases.into_iter().next())
+        .map(|found| found.version)
+        .filter(|newest| newest > release)
+        .unwrap_or_else(|| release.clone());
     findings.extend(listing::check(
         repo,
         release,
+        &newest,
         date.as_deref(),
         repository,
         &rules.tag_prefix,

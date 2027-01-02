@@ -134,32 +134,41 @@ pub fn origin<'a>(text: &'a str, newest: &Version) -> Result<Origin<'a>, Problem
         })
 }
 
-/// `text` with release `version` of `date` added after `previous`, the
-/// newest release it lists: its line first in the list, `[Unreleased]`
-/// comparing from it, and its tag's link above the previous one's. The
-/// repository's address and the tag's prefix come from the
-/// `[Unreleased]` link ([`origin`]), which must compare from `previous`.
-pub fn add(
-    text: &str,
-    version: &Version,
-    date: &str,
-    previous: &Version,
-) -> Result<String, String> {
+/// `text` with release `version` of `date` added in its place, newest
+/// first: its line and its tag's link each right above those of the
+/// release before it. A version newer than every one listed also moves
+/// `[Unreleased]` to compare from it; the next patch of an older minor
+/// leaves that link at the newest release. The repository's address and
+/// the tag's prefix come from the `[Unreleased]` link ([`origin`]), which
+/// must compare from the newest release listed.
+pub fn add(text: &str, version: &Version, date: &str) -> Result<String, String> {
     let (listed, problems) = parse(text);
     if let Some(problem) = problems.first() {
         return Err(problem.to_string());
     }
-    let first = listed
+    if listed.iter().any(|entry| &entry.version == version) {
+        return Err(format!("{INDEX} lists {version} already"));
+    }
+    let newest = listed
         .first()
-        .filter(|newest| &newest.version == previous)
-        .ok_or_else(|| format!("{INDEX} does not list {previous} first"))?;
-    let origin = origin(text, previous).map_err(|problem| problem.to_string())?;
-    let unreleased = origin.line;
+        .ok_or_else(|| format!("{INDEX} lists no release"))?;
+    let previous = listed
+        .iter()
+        .find(|entry| &entry.version < version)
+        .ok_or_else(|| format!("{INDEX} lists no release before {version}"))?;
+    let origin = origin(text, &newest.version).map_err(|problem| problem.to_string())?;
+    let (previous_link, _) = link(text, &previous.version.to_string())
+        .ok_or_else(|| format!("{INDEX} has no `[{}]: ` link", previous.version))?;
     let mut lines: Vec<String> = text.lines().map(str::to_owned).collect();
-    lines[unreleased - 1] = format!("[Unreleased]: {}", origin.compare(version));
+    if version > &newest.version {
+        lines[origin.line - 1] = format!("[Unreleased]: {}", origin.compare(version));
+    }
     let mut inserts = [
-        (unreleased, format!("[{version}]: {}", origin.tag(version))),
-        (first.line - 1, line(version, date)),
+        (
+            previous_link - 1,
+            format!("[{version}]: {}", origin.tag(version)),
+        ),
+        (previous.line - 1, line(version, date)),
     ];
     // The lower one first, so the upper one's index holds.
     inserts.sort_by_key(|insert| std::cmp::Reverse(insert.0));
@@ -238,7 +247,7 @@ mod tests {
 
     #[test]
     fn a_release_is_added_first_with_its_links() {
-        let out = add(TEXT, &v("0.5.2"), "2026-12-20", &v("0.5.1")).expect("added");
+        let out = add(TEXT, &v("0.5.2"), "2026-12-20").expect("added");
         let expected = TEXT
             .replace(
                 "- [0.5.1]",
@@ -255,16 +264,37 @@ mod tests {
     }
 
     #[test]
+    fn an_older_minor_s_patch_goes_between_and_leaves_unreleased_alone() {
+        let out = add(TEXT, &v("0.4.1"), "2026-12-20").expect("added");
+        let expected = TEXT
+            .replace(
+                "- [0.4.0]",
+                "- [0.4.1](changelog/0.x/0.4/0.4.1.md) — 2026-12-20 · [tag][0.4.1]\n- [0.4.0]",
+            )
+            .replace(
+                "[0.4.0]: ",
+                "[0.4.1]: https://example.com/engine/releases/tag/v0.4.1\n[0.4.0]: ",
+            );
+        assert_eq!(out, expected);
+        assert!(out.contains("[Unreleased]: https://example.com/engine/compare/v0.5.1...HEAD\n"));
+    }
+
+    #[test]
     fn adding_refuses_an_index_it_cannot_follow() {
         let stale = TEXT.replace("compare/v0.5.1...HEAD", "compare/v0.5.0...HEAD");
-        let error = add(&stale, &v("0.5.2"), "2026-12-20", &v("0.5.1")).expect_err("stale");
+        let error = add(&stale, &v("0.5.2"), "2026-12-20").expect_err("stale");
         assert!(
             error.contains("comparing from the newest release"),
             "{error}"
         );
-        let error = add(TEXT, &v("0.5.2"), "2026-12-20", &v("0.5.0")).expect_err("not first");
-        assert!(error.contains("does not list 0.5.0 first"), "{error}");
+        let error = add(TEXT, &v("0.5.0"), "2026-12-20").expect_err("listed");
+        assert!(error.contains("lists 0.5.0 already"), "{error}");
+        let error = add(TEXT, &v("0.3.0"), "2026-12-20").expect_err("nothing before");
+        assert!(error.contains("lists no release before 0.3.0"), "{error}");
+        let unlinked = TEXT.replace("[0.5.1]: ", "[5.1]: ");
+        let error = add(&unlinked, &v("0.5.2"), "2026-12-20").expect_err("no link");
+        assert!(error.contains("has no `[0.5.1]: ` link"), "{error}");
         let none = TEXT.replace("[Unreleased]: ", "[Later]: ");
-        assert!(add(&none, &v("0.5.2"), "2026-12-20", &v("0.5.1")).is_err());
+        assert!(add(&none, &v("0.5.2"), "2026-12-20").is_err());
     }
 }

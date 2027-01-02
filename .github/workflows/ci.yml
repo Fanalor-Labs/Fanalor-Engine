@@ -1,11 +1,17 @@
 name: CI
 
+# Pushes to main and to a supported minor's branch, support/X.Y
+# (docs/RELEASE.md, "A patch while the next minor is built"); pull requests
+# to any branch, each job comparing with that branch, its base.
 on:
   push:
-    branches: [main]
+    branches: [main, "support/**"]
   pull_request:
 
 env:
+  # The Rust CI builds and lints with, moved on purpose and in all four
+  # workflows at once (docs/decisions/d174-ci-builds-with-a-rust-moved-on-purpose.md).
+  CI_RUST: "1.101.0"
   CARGO_TERM_COLOR: always
   # Fail on warnings everywhere, not just where clippy is invoked explicitly.
   RUSTFLAGS: -D warnings
@@ -25,8 +31,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           components: rustfmt
       - run: cargo fmt --all --check
 
@@ -38,8 +45,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           components: clippy
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
@@ -64,8 +72,9 @@ jobs:
       FANALOR_DIST_PROFILE: release
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           targets: wasm32-unknown-unknown
       - uses: Swatinem/rust-cache@v2
         with:
@@ -172,7 +181,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.CI_RUST }}
       # The web job's cache: it builds xtask natively too.
       - uses: Swatinem/rust-cache@v2
         with:
@@ -188,15 +199,16 @@ jobs:
 
   # From 0.6.0 a 0.6.x patch keeps the API (stage 173b,
   # docs/decisions/173b-from-0-6-a-patch-keeps-the-api.md): every pull
-  # request to main is compared, as a patch, with its own base, and a patch
-  # release also with the newest tag of its minor; .github/scripts/semver.sh
+  # request to main or to a support/X.Y branch is compared, as a patch, with
+  # its own base, and a patch release also with the newest tag of its minor
+  # that it holds; .github/scripts/semver.sh
   # says which and why, and leaves out the sample games and any crate the
   # baseline lacks. Before the workspace's version reaches 0.6.0 nothing is
   # compared. A pull request that breaks the API on purpose (the next
   # minor's work) expects this red and says so (docs/RELEASE.md, "In CI").
   semver:
     name: API kept (cargo semver-checks)
-    if: github.event_name == 'pull_request' && github.base_ref == 'main'
+    if: github.event_name == 'pull_request' && (github.base_ref == 'main' || startsWith(github.base_ref, 'support/'))
     runs-on: ubuntu-latest
     env:
       # A baseline's code is built by this compiler, whose new warnings are
@@ -262,8 +274,9 @@ jobs:
         with:
           fetch-depth: ${{ matrix.os == 'ubuntu-latest' && '0' || '1' }}
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           components: clippy, rustfmt
 
       - uses: Swatinem/rust-cache@v2
@@ -493,8 +506,9 @@ jobs:
       CARGO_TARGET_DIR: ${{ github.workspace }}/../standalone-target
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
         with:
+          toolchain: ${{ env.CI_RUST }}
           components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
         with:
@@ -563,7 +577,9 @@ jobs:
         with:
           # The base's commit, timed beside the head on this runner.
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.CI_RUST }}
       - uses: Swatinem/rust-cache@v2
         with:
           key: physics3d-gate
@@ -679,7 +695,9 @@ jobs:
         with:
           # The base's commit, for its own copy of the suite.
           fetch-depth: 0
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ env.CI_RUST }}
       # The bench flags (crates/fanalor-bench/rustflags.txt, every function
       # on 64 bytes; decision d160) on top of the workflow's -D warnings,
       # for every later step: both sides' builds below, and rust-cache,
