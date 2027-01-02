@@ -13,6 +13,9 @@
 //! a later version ([`stale`]): the load does not rename those, and a
 //! migration cannot tell them from a game's own component.
 //!
+//! Both ways name the surface materials of more than four textures
+//! ([`textures`]), which no migration can write, and `--check` fails on one.
+//!
 //! A rewrite keeps no comment but the leading block: one inside the
 //! entities is dropped, as an editor save drops it.
 //!
@@ -75,6 +78,7 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
     let mut outdated = Vec::new();
     let mut seen = 0;
     let mut stale = Vec::new();
+    let mut refused = Vec::new();
     for folder in &folders {
         if !folder.is_dir() {
             return Err(format!("{} is not a folder", folder.display()));
@@ -82,6 +86,7 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
         let (found, files) = survey(folder, &registry)?;
         seen += found;
         outdated.extend(files);
+        refused.extend(textures::refused_in(folder)?);
         if check {
             stale.extend(stale::stale_in(folder, &registry)?);
         }
@@ -92,6 +97,10 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
             .display()
             .to_string()
     };
+    // Neither way of running it can mend these.
+    for line in &refused {
+        println!("by hand: {line}");
+    }
     if check {
         for file in &outdated {
             println!("out of date: {} ({:?})", shown(&file.path), file.kind);
@@ -104,6 +113,13 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
                 "{} component names are from an older version than their file says; \
                  rename them by hand (`cargo xtask migrate` cannot: the file is already current)",
                 stale.len()
+            ));
+        }
+        if !refused.is_empty() {
+            return Err(format!(
+                "{} materials name more textures than a surface has; put them in layers by \
+                 hand, as each line above says",
+                refused.len()
             ));
         }
         if outdated.is_empty() {
@@ -309,6 +325,7 @@ fn clip_text(text: &str) -> Result<String, String> {
 }
 
 mod stale;
+mod textures;
 
 #[cfg(test)]
 mod tests;
