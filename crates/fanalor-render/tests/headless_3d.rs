@@ -107,6 +107,7 @@ fn the_depth_target_follows_the_colour_target_size() {
                 ),
                 instances: &instances,
                 draws: &draws,
+                particles: fanalor_render::render3d::ParticleDraws3D::NONE,
                 clear: CLEAR,
                 lighting: Lighting3D::DARK,
                 time: 0.0,

@@ -113,6 +113,20 @@ impl SkyIrradiance {
         sum.max(Vec3::ZERO)
     }
 
+    /// With a light from one direction added: `toward` it (unit length),
+    /// its illuminance `color` a channel. Lambert's cosine to the band
+    /// limit: facing it 6 % over the exact `color / π`, and nowhere more
+    /// than 3 % of `color` from it.
+    pub fn with_directional(mut self, toward: Vec3, color: [f32; 3]) -> Self {
+        let basis = basis(toward);
+        for (i, sum) in self.coefficients.iter_mut().enumerate() {
+            for (s, c) in sum.iter_mut().zip(color) {
+                *s += BAND[i] * BASIS[i] * basis[i] * c;
+            }
+        }
+        self
+    }
+
     /// Itself times `factor`: an environment's energy.
     pub fn scaled(&self, factor: f32) -> Self {
         let factor = if factor.is_finite() {
@@ -228,5 +242,19 @@ mod tests {
             irradiance.at(Vec3::X) * 2.0
         );
         assert_eq!(irradiance.scaled(f32::NAN).at(Vec3::Y), Vec3::ZERO);
+    }
+
+    #[test]
+    fn a_light_from_one_direction_falls_off_by_the_cosine() {
+        let toward = Vec3::new(0.4, 0.7, -0.3).normalize();
+        let lit = SkyIrradiance::uniform([0.5; 3]).with_directional(toward, [3.0, 0.0, 0.0]);
+        for n in directions() {
+            let want = 0.5 + 3.0 * n.dot(toward).max(0.0) / std::f32::consts::PI;
+            let got = lit.at(n);
+            assert!((got.x - want).abs() < 0.03 * 3.0, "{n}: {} {want}", got.x);
+            assert!((got.y - 0.5).abs() < 1.0e-6);
+        }
+        let facing = lit.at(toward).x - 0.5;
+        assert!((facing * std::f32::consts::PI / 3.0 - 1.0).abs() < 0.07);
     }
 }

@@ -63,9 +63,10 @@ impl Renderer {
     /// asked for, and the same for the renderer's life.
     pub fn surface_layouts(&mut self) -> &SurfaceLayouts {
         let (device, queue) = (self.ctx.device(), self.ctx.queue());
+        let picture = &self.texture_layout;
         self.state3d
             .layouts
-            .get_or_insert_with(|| SurfaceLayouts::new(device, queue))
+            .get_or_insert_with(|| SurfaceLayouts::new(device, queue).with_picture(picture.clone()))
     }
 
     /// `surface` with `textures`, made for this renderer's 3D pass: what a

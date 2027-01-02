@@ -5,7 +5,9 @@
 use fanalor_assets::Meshes;
 use fanalor_ecs::Entity;
 use fanalor_jobs::JobPool;
-use fanalor_render::render3d::{Look3D, MeshDraw3D, Overlay3D, Scene3D, ShadowCasters3D, View3D};
+use fanalor_render::render3d::{
+    Look3D, MeshDraw3D, Overlay3D, ParticleDraws3D, Scene3D, ShadowCasters3D, View3D,
+};
 use fanalor_render::{Layer, RenderTarget, Renderer};
 use fanalor_scene::camera::Shot3D;
 use fanalor_scene::camera3d;
@@ -263,6 +265,7 @@ impl World3D {
             view,
             instances: &self.list.instances,
             draws: &draws,
+            particles: ParticleDraws3D::NONE,
             clear,
             time: sources.time,
             casters: ShadowCasters3D {

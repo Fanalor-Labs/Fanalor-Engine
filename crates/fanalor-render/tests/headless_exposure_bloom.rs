@@ -45,6 +45,7 @@ fn spill(gpu: &mut Gpu, light: f32, exposure: Exposure3D) -> u8 {
         view,
         instances: &instances,
         draws: &draws,
+        particles: fanalor_render::render3d::ParticleDraws3D::NONE,
         clear: wgpu::Color::BLACK,
         lighting: Lighting3D::DARK,
         time: 0.0,
