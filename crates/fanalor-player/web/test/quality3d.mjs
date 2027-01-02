@@ -63,6 +63,7 @@ try {
       site,
       url: server.url,
       name,
+      paced: true,
       pageOptions,
       check: async (page, _backend, consoleLines) => {
         const deadline = Date.now() + 60_000;
