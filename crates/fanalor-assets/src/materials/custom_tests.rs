@@ -216,7 +216,7 @@ fn a_fifth_texture_is_refused_with_how_to_write_it_and_the_standard_block_drawn(
     for says in [
         "5 textures",
         "at most 4",
-        r#"Instead of dirt, grass, rock, sand write one of them, "dirt": Layers(Color, ["t/dirt.png", "t/grass.png", "t/rock.png", "t/sand.png"])"#,
+        r#"To have 2, instead of dirt, grass, rock, sand write one of them, "dirt": Layers(Color, ["t/dirt.png", "t/grass.png", "t/rock.png", "t/sand.png"])"#,
         r#"textureSample(dirt, surface_sampler, uv, 1) for "grass""#,
         "docs/guide/13-3d.md",
     ] {
@@ -224,6 +224,25 @@ fn a_fifth_texture_is_refused_with_how_to_write_it_and_the_standard_block_drawn(
     }
     let surface = material.surface().expect("the standard block");
     assert!(surface.custom.is_none() && surface.textures.custom.is_empty());
+}
+
+/// Four colours and four of data: the layers of one would leave five.
+#[test]
+fn both_kinds_are_put_in_layers_where_one_is_not_enough() {
+    let (materials, handle) = with_textures(
+        r#""a": Color("a.png"), "b": Color("b.png"), "c": Color("c.png"), "d": Color("d.png"),
+           "e": Data("e.png"), "f": Data("f.png"), "g": Data("g.png"), "h": Data("h.png")"#,
+    );
+    let material = materials.get(handle).expect("a handle");
+    let error = material.error.as_deref().unwrap_or_default();
+    for says in [
+        "8 textures",
+        "To have 2, ",
+        r#""a": Layers(Color, ["a.png", "b.png", "c.png", "d.png"]), and instead of e, f, g, h"#,
+        r#""e": Layers(Data, ["e.png", "f.png", "g.png", "h.png"])"#,
+    ] {
+        assert!(error.contains(says), "{says}: {error}");
+    }
 }
 
 #[test]

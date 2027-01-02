@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use fanalor_render::render3d::{CustomSlot, StandardSurface, TextureSpace};
+use fanalor_render::render3d::{CustomSlot, StandardSurface, TextureSpace, CUSTOM_TEXTURES};
 use fanalor_render::texture::TextureUse;
 use serde::{Deserialize, Serialize};
 
@@ -194,35 +194,47 @@ pub fn custom_texture_paths(
 }
 
 /// What to write in the place of `textures`, more than a surface has: those
-/// that are pictures read as one thing in the layers of one. For a material
-/// of 0.6, which had room for eight.
+/// that are pictures read as one thing in the layers of one, and where that is
+/// not enough those read as the other too. For a material of 0.6, which had
+/// room for eight.
 pub(super) fn in_layers(textures: &BTreeMap<String, CustomTextureFile>) -> String {
+    const GUIDE: &str = "docs/guide/13-3d.md, \"Textures with layers\", has it before and after";
     let pictures = |space: TextureSpace| {
-        let of_space = move |(name, file): (&'_ String, &'_ CustomTextureFile)| match file {
+        let of_space = move |(name, file): (&String, &CustomTextureFile)| match file {
             CustomTextureFile::Layers(..) => None,
             _ if file.space() != space => None,
             _ => Some((name.clone(), file.paths().concat())),
         };
-        textures.iter().filter_map(of_space).collect::<Vec<_>>()
+        (space, textures.iter().filter_map(of_space).collect())
     };
-    let (color, data) = (pictures(TextureSpace::Color), pictures(TextureSpace::Data));
-    let (space, most) = if color.len() >= data.len() {
-        (TextureSpace::Color, color)
-    } else {
-        (TextureSpace::Data, data)
+    let mut groups: Vec<(TextureSpace, Vec<(String, String)>)> =
+        vec![pictures(TextureSpace::Color), pictures(TextureSpace::Data)];
+    groups.retain(|(_, pictures)| pictures.len() > 1);
+    groups.sort_by_key(|(_, pictures)| std::cmp::Reverse(pictures.len()));
+    let mut left = textures.len();
+    let mut say = Vec::new();
+    for (space, pictures) in &groups {
+        if left <= CUSTOM_TEXTURES {
+            break;
+        }
+        left -= pictures.len() - 1;
+        let names: Vec<&str> = pictures.iter().map(|(name, _)| name.as_str()).collect();
+        let paths: Vec<&str> = pictures.iter().map(|(_, path)| path.as_str()).collect();
+        say.push(format!(
+            "instead of {} write one of them, \"{}\": Layers({space:?}, {paths:?})",
+            names.join(", "),
+            names[0]
+        ));
+    }
+    let Some((_, pictures)) = groups.first() else {
+        return format!("Write several as the layers of one: {GUIDE}");
     };
-    let guide = "docs/guide/13-3d.md, \"Textures with layers\", has it before and after";
-    let Some((first, _)) = most.first().filter(|_| most.len() > 1) else {
-        return format!("Write several as the layers of one: {guide}");
-    };
-    let names: Vec<&str> = most.iter().map(|(name, _)| name.as_str()).collect();
-    let paths: Vec<&str> = most.iter().map(|(_, path)| path.as_str()).collect();
     format!(
-        "Instead of {} write one of them, \"{first}\": Layers({space:?}, {paths:?}), and read \
-         each in the shader by its number: textureSample({first}, surface_sampler, uv, 1) for \
-         \"{}\". {guide}",
-        names.join(", "),
-        names[1]
+        "To have {left}, {}; and read each in the shader by its number: textureSample({}, \
+         surface_sampler, uv, 1) for \"{}\". {GUIDE}",
+        say.join(", and "),
+        pictures[0].0,
+        pictures[1].0
     )
 }
 
