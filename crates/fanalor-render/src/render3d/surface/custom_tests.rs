@@ -292,7 +292,10 @@ fn a_texture_named_as_the_prelude_names_a_thing_is_refused_by_name() {
     ] {
         let error = compose_surface(TINTED, &layout(), &pictures(&[name]), SurfaceLighting::Lit)
             .expect_err("the engine's name");
-        assert!(error.contains(name) && error.contains("prelude"), "{error}");
+        assert!(
+            error.contains(name) && error.contains("the engine's own shader"),
+            "{error}"
+        );
     }
     // One the material's own source declares: naga says so at its line.
     let own = "fn mask() {}\n".to_owned() + TINTED;

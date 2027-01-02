@@ -231,8 +231,8 @@ fn declare(textures: &[CustomSlot<'_>]) -> Result<String, String> {
         for name in std::iter::once(*name).chain(counted.as_deref()) {
             if engine_names().contains(name) {
                 return Err(format!(
-                    "texture {name:?} is a name the engine's prelude declares; call it \
-                     something else"
+                    "texture {name:?} is a name the engine's own shader declares: call yours \
+                     something else, in the file and in its shader"
                 ));
             }
             if !names.insert(name.to_owned()) {
