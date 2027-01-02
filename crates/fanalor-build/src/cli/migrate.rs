@@ -13,9 +13,9 @@
 //! a later version ([`stale`]): the load does not rename those, and a
 //! migration cannot tell them from a game's own component.
 //!
-//! Both ways name the surface materials the engine refuses, those of more than
-//! four textures and those whose shader no longer compiles ([`materials`]),
-//! which no migration can write, and `--check` fails on one.
+//! Both ways name the materials the engine refuses, with the first thing wrong
+//! in each ([`materials`]), which no migration can write, and `--check` fails on
+//! one.
 //!
 //! A rewrite keeps no comment but the leading block: one inside the
 //! entities is dropped, as an editor save drops it.
@@ -72,9 +72,13 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
             other => folders.push(PathBuf::from(other)),
         }
     }
-    if folders.is_empty() {
+    // A folder named may be anywhere, in a workspace with no asset root too.
+    let roots = if folders.is_empty() {
         folders = asset_roots(workspace)?;
-    }
+        folders.clone()
+    } else {
+        asset_roots(workspace).unwrap_or_default()
+    };
     let registry = ComponentRegistry::with_defaults();
     let mut outdated = Vec::new();
     let mut seen = 0;
@@ -87,7 +91,8 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
         let (found, files) = survey(folder, &registry)?;
         seen += found;
         outdated.extend(files);
-        refused.extend(materials::refused_in(folder, workspace.root())?);
+        let (inside, root) = materials::with_root(folder, &roots);
+        refused.extend(materials::refused_in(&inside, &root, workspace.root()));
         if check {
             stale.extend(stale::stale_in(folder, &registry)?);
         }
@@ -118,8 +123,9 @@ pub fn run(args: impl Iterator<Item = String>, workspace: &Workspace) -> Result<
         }
         if !refused.is_empty() {
             return Err(format!(
-                "{} materials are refused by this engine and draw their standard block; \
-                 change them by hand, as each line above says",
+                "{} materials are refused by this engine and drawn plainly; change them by \
+                 hand, as each line above says, and run it again: each is named with the \
+                 first thing wrong in it",
                 refused.len()
             ));
         }
