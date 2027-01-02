@@ -159,10 +159,10 @@ pub struct ParticleEmitter3D {
     ///
     /// **Without effect where the project's ambient occlusion is off**
     /// (`default.render.ron`'s `ambient_occlusion`), as it is at the lower
-    /// qualities phones and browsers start at unless asked for: what is behind is told by the depth drawn
-    /// for it. Cut-out surfaces count as opaque; sprites, water and glass do
-    /// not. Particles lying flat on the ground are all of them that near it:
-    /// leave those at 0.
+    /// qualities phones and browsers start at unless asked for: what is behind
+    /// is told by the depth drawn for it. Cut-out surfaces count as opaque;
+    /// sprites, water and glass do not. Particles lying flat on the ground are
+    /// all of them that near it: leave those at 0.
     #[serde(skip_serializing_if = "is_zero")]
     pub soft: f32,
     /// Particles keep the world position they were born at — smoke left
