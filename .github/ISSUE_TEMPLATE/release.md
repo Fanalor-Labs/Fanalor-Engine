@@ -35,6 +35,7 @@ while the next is built is released on `support/X.Y`: read that for `main`
 
 - [ ] The dogfood pass recorded: decision, README row, index line (a release with no stages: in the PR body)
 - [ ] Version bumped in `Cargo.toml`, `cargo update --workspace` (checked; the branch name's version is the one CI checks)
+- [ ] `crates/fanalor-build/template/since.txt`: the engine new projects are made for is X.Y.Z or an earlier patch of its minor (checked)
 - [ ] README: status line names X.Y.Z, roadmap paragraph `**Version X.Y.Z …** (stages A–B)`, or `(no stages)` for a release with none, plans from the next version (checked)
 - [ ] Bug report template's example version; the guide's standalone tag; SECURITY.md's supported line on a minor (checked)
 - [ ] Changelog (checked):
@@ -60,6 +61,7 @@ while the next is built is released on `support/X.Y`: read that for `main`
 
 - [ ] `main`'s CI green on the commit, bench included (a fix that had to follow the merge, as #193 for 0.5.0, makes its merge the commit)
 - [ ] Tag `vX.Y.Z` on that commit, pushed
+- [ ] A project made on the tag (`cargo xtask new-game … --standalone …` with no `--engine-path`), 2D and 3D, builds, tests and migrates clean
 - [ ] GitHub release `Fanalor X.Y.Z` on the tag: short notes **in English**, as from 0.6.2 on (a paragraph, then **What's new**), the release's changelog file linked at the tag; a release that breaks APIs semver says it may not says so
 - [ ] Set as the latest release, unless a newer minor is out
 - [ ] Fanalor Hub attached to the release by `hub-release.yml`: the Windows `.zip` and the Linux `.tar.gz`, its run green

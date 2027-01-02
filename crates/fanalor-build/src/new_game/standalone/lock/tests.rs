@@ -160,7 +160,14 @@ fn a_lock_read_elsewhere_reseeds_a_project_pinned_to_its_tag_and_nothing_else() 
         url: env!("CARGO_PKG_REPOSITORY").to_owned(),
         tag: "v99.0.0".to_owned(),
     };
-    create(&dir, &names, Dimension::D2, &next).expect("made");
+    // Made on this release and moved on, as an upgrade moves it.
+    create(&dir, &names, Dimension::D2, &Engine::release()).expect("made");
+    let manifest = std::fs::read_to_string(dir.join("Cargo.toml")).expect("manifest");
+    std::fs::write(
+        dir.join("Cargo.toml"),
+        manifest.replace(&release_tag(), "v99.0.0"),
+    )
+    .expect("write");
     let own = "version = 4\n\n[[package]]\nname = \"my-own-crate\"\nversion = \"1.0.0\"\n";
     std::fs::write(dir.join("Cargo.lock"), own).expect("write");
     let fetched = "version = 4\n\n[[package]]\nname = \"wgpu-types\"\nversion = \"31.0.0\"\n";

@@ -170,8 +170,8 @@
             text: "or {version} -->",
             names: Release,
         ),
-        // A standalone game takes the engine at `v<the workspace's
-        // version>` (fanalor-build's template, the Hub's own tag), so the
+        // A standalone game takes the engine at its release's tag, which is
+        // `v<the workspace's version>` once the release is bumped, so the
         // guide's examples of it name each release.
         (
             section: Docs,

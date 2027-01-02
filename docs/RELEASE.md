@@ -98,6 +98,12 @@ verifies.
 - **Bump the version** *(checked)*: `[workspace.package] version` in the
   root `Cargo.toml`, then `cargo update --workspace` so every member's
   entry in `Cargo.lock` follows and no dependency moves.
+- **The engine new projects are made for** *(checked)*:
+  `crates/fanalor-build/template/since.txt` names X.Y.Z or an earlier patch
+  of its minor, or `new-game --standalone` and Fanalor Hub refuse their own
+  release. A change to the template writes there the release it ships in, so
+  on a new minor it is X.Y.0
+  ([decision 195a](decisions/195a-a-new-project-is-made-for-the-engines-that-read-it.md)).
 - **The README** *(checked)*: the status line
   (`> **Status: X.Y.Z — …**`) names the release; the roadmap has a
   paragraph `**Version X.Y.Z …** (stages A–B)` and plans from the next
@@ -188,6 +194,10 @@ verifies.
   `git push origin vX.Y.Z`. The check reads origin's tags
   (`git ls-remote --tags origin`) and fails on a version already tagged
   there; `--offline` reads the local ones instead.
+- **A new project on the tag**: in a checkout of it, `cargo xtask new-game
+  tag-trial --standalone ../tag-trial` with no `--engine-path`, and `--3d`
+  beside it; each builds, passes `cargo test --workspace` and `cargo xtask
+  migrate --check`. CI builds them by path only.
 - **The GitHub release**, by hand on the tag, set as the latest release
   (the site's buttons open `releases/latest`) unless a newer minor is
   out: titled
@@ -285,6 +295,7 @@ on `main` first and cherry-picked, and 0.7.0 would list it again.
 | `CHANGELOG.md` | both sides' lines and links, newest first; `[Unreleased]` compares from the newest of them all |
 | `changelog/unreleased/` | `main`'s fragments, less those deleted above |
 | README, the site, the guide's tag, the bug template | 0.6.7's words until 0.7.0 is released; then `main`'s, with 0.6.7's paragraph and its entry on the changelog pages added |
+| `crates/fanalor-build/template/since.txt` and `PINNED`, its digest (`standalone/made_for/tests.rs`) | `main`'s, both: each branch's are of its own template. Where the merge changes `main`'s template too, the release it ships in from `main` and the digest the test then gives |
 | `docs/superpowers/STATUS.md` | `main`'s, with what the patch found still open |
 | Code | the fix in the shape `main` has now, its test kept; where 0.7 took away what it fixed, `main`'s, the merge's message saying so |
 

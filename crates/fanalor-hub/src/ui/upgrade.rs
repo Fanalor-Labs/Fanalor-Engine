@@ -6,11 +6,11 @@ use fanalor_core::egui::{self, Ui};
 use super::forms::Dialog;
 use super::new_project::{version, versions_note};
 use super::{HubWindow, PROBLEM};
-use crate::hub::{own_tag, NOT_IN_GIT};
+use crate::hub::{released_tag, NOT_IN_GIT};
 use crate::upgrade::relock;
 
 pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
-    let offered = window.hub.versions().offered(&own_tag());
+    let offered = window.hub.versions().offered(&released_tag());
     let versions = window.hub.versions();
     let Dialog::Upgrade(form) = &mut window.dialog else {
         return;
@@ -26,7 +26,7 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
         .show(ui.ctx(), |ui| {
             ui.label(format!("At {}. Move it to:", form.from));
             version(&mut form.tag, &offered, ui);
-            again = versions_note(versions, ui);
+            again = versions_note(versions, &offered, ui);
             ui.label(lock_note(form.tag.trim()));
             if form.in_git {
                 ui.label("A project with uncommitted changes is refused, so git can undo it.");

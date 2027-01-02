@@ -12,3 +12,4 @@
 
 pub mod cli;
 pub mod new_game;
+pub mod version;

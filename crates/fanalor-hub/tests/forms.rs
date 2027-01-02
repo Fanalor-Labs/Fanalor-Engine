@@ -4,13 +4,19 @@
 
 mod ui_frames;
 
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use fanalor_core::egui;
-use fanalor_hub::ui::{Dialog, NewForm};
+use fanalor_hub::engine::EngineSource;
+use fanalor_hub::generator::{Dimension, EngineTemplate, Generator, NewProject};
+use fanalor_hub::git::Version;
+use fanalor_hub::hub::{own_tag, released_tag, Versions};
+use fanalor_hub::ui::{Dialog, HubWindow, NewForm, UpgradeForm};
 use fanalor_testkit::scratch_root;
 use ui_frames::{
-    asked, click, count, frame, has, new_form, new_form_mut, settle, window, Recorded,
+    asked, click, count, frame, has, hub_with, new_form, new_form_mut, settle, window, NoDialog,
+    Recorded,
 };
 
 #[test]
@@ -167,4 +173,106 @@ fn the_engine_checkout_is_folded_under_advanced_and_named_on_the_fold_when_on() 
         has(&texts, "Advanced (local engine on)"),
         "the fold says it: {texts:?}"
     );
+}
+
+/// The engine's template, which refuses an engine, writing nothing.
+struct Template(Recorded);
+
+impl Generator for Template {
+    fn check_name(&self, name: &str, dimension: Dimension) -> Result<(), String> {
+        self.0.check_name(name, dimension)
+    }
+
+    fn check_engine(&self, engine: &EngineSource) -> Result<(), String> {
+        EngineTemplate.check_engine(engine)
+    }
+
+    fn generate(&self, request: &NewProject) -> Result<PathBuf, String> {
+        self.0.generate(request)
+    }
+}
+
+#[test]
+fn an_engine_that_cannot_read_a_new_project_says_so_and_create_waits_for_another() {
+    let root = scratch_root();
+    let hub = hub_with(&root, Arc::new(Template(Recorded::default())));
+    let mut window = HubWindow::with_picker(hub, Arc::new(NoDialog));
+    window.open_form(Dialog::New(NewForm::new(&root, "v0.6.6")));
+    new_form_mut(&mut window).name = "Feudo".to_owned();
+    let ctx = egui::Context::default();
+    let texts = settle(&ctx, &mut window);
+    assert!(has(&texts, "v0.6.6's own tools"), "{texts:?}");
+    click(&ctx, &mut window, "Create");
+    assert_eq!(new_form(&window).error, None, "Create is disabled");
+
+    // An older checkout is read when Create is pressed, and named there.
+    let old = root.join("engine-0.6");
+    std::fs::create_dir_all(old.join("crates/fanalor-core")).expect("folder");
+    std::fs::write(old.join("crates/fanalor-core/Cargo.toml"), "[package]\n").expect("written");
+    std::fs::write(
+        old.join("Cargo.toml"),
+        "[workspace.package]\nversion = \"0.6.6\"\n",
+    )
+    .expect("written");
+    let form = new_form_mut(&mut window);
+    form.local_engine = true;
+    form.engine_path = old.display().to_string();
+    let texts = settle(&ctx, &mut window);
+    assert!(!has(&texts, "own tools"), "the tag is not used: {texts:?}");
+    click(&ctx, &mut window, "Create");
+    let error = new_form(&window).error.clone().expect("refused");
+    assert!(error.contains("is v0.6.6: it is older"), "{error}");
+    assert!(!root.join("feudo").exists());
+
+    // The patch after this Hub's release reads what it writes.
+    let mut next = Version::parse(&own_tag()).expect("a release");
+    (next.patch, next.pre) = (next.patch + 1, None);
+    let form = new_form_mut(&mut window);
+    form.local_engine = false;
+    form.tag = next.tag();
+    let texts = settle(&ctx, &mut window);
+    assert!(!has(&texts, "own tools"), "{texts:?}");
+    click(&ctx, &mut window, "Create");
+    assert!(matches!(window.dialog, Dialog::None), "{:?}", window.dialog);
+}
+
+#[test]
+fn with_no_tags_read_an_upgrade_offers_a_release_that_is_out_and_the_notes_name_what_is() {
+    let root = scratch_root();
+    let hub = hub_with(&root, Arc::new(Template(Recorded::default())));
+    let mut window = HubWindow::with_picker(hub, Arc::new(NoDialog));
+    let nowhere = root.join("no-such-engine").display().to_string();
+    window.hub.fetch_versions(Some(&nowhere));
+    let limit = std::time::Instant::now() + std::time::Duration::from_secs(30);
+    while !matches!(window.hub.versions(), Versions::Failed { .. }) {
+        assert!(std::time::Instant::now() < limit, "git said nothing");
+        window.hub.poll();
+        std::thread::sleep(std::time::Duration::from_millis(10));
+    }
+    let ctx = egui::Context::default();
+
+    // The workspace's version is the last release's until the next one's.
+    let out = released_tag();
+    window.open_form(Dialog::Upgrade(UpgradeForm {
+        project: root.join("game"),
+        name: "game".to_owned(),
+        from: "v0.6.0".to_owned(),
+        tag: "v0.6.0".to_owned(),
+        url: Some(nowhere),
+        in_git: true,
+        without_git: false,
+        error: None,
+    }));
+    let texts = settle(&ctx, &mut window);
+    let note = format!("{out} is offered; another can be typed");
+    assert!(has(&texts, &note), "{texts:?}");
+
+    // A Hub built before its release has none to make a project on.
+    window.open_form(Dialog::New(NewForm::new(&root, &own_tag())));
+    let texts = settle(&ctx, &mut window);
+    let note = match window.hub.new_engines().tags.first() {
+        Some(tag) => format!("{tag} is offered; another can be typed"),
+        None => "None is offered; one can be typed".to_owned(),
+    };
+    assert!(has(&texts, &note), "{texts:?}");
 }

@@ -40,6 +40,11 @@ impl Generator for Recorded {
 /// A Hub whose `cargo` is never run: the stand-in makes no project to
 /// build.
 pub fn hub(root: &Path, generator: Arc<Recorded>) -> Hub {
+    hub_with(root, generator)
+}
+
+/// [`hub`], over any generator.
+pub fn hub_with(root: &Path, generator: Arc<dyn Generator>) -> Hub {
     let toolchain = Ok(Toolchain {
         cargo: root.join("no-cargo"),
         rustup: None,

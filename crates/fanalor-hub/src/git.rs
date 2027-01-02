@@ -12,7 +12,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 pub use at_tag::{file_at_tag, is_tracked, FETCH_LIMIT};
-pub use tags::{parse_ls_remote, Version};
+pub use fanalor_build::version::Version;
+pub use tags::parse_ls_remote;
 
 use crate::process::{command, output_text, output_within};
 

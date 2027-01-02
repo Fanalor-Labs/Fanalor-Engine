@@ -1,18 +1,27 @@
 //! The engine versions the Hub offers: the repository's tags, read in the
-//! background with `git ls-remote`, or the Hub's own version when that
-//! fails.
+//! background with `git ls-remote`, or the release the Hub knows of when
+//! that fails.
 
 use std::path::Path;
 use std::sync::mpsc::{self, Receiver};
+
+use fanalor_build::new_game::standalone;
 
 use crate::git::{self, Version};
 
 /// The engine's repository, as this Hub was built from it.
 pub const ENGINE_REPOSITORY: &str = env!("CARGO_PKG_REPOSITORY");
 
-/// The engine version this Hub was built from: the tag a new project is
-/// pinned to unless another is chosen.
+/// The engine version this Hub is from: the tag a new project is pinned to
+/// unless another is chosen. Built on the way to a release, that release's.
 pub fn own_tag() -> String {
+    standalone::release_tag()
+}
+
+/// The newest release this Hub knows of without asking: its own, or, built
+/// on the way to it, the one before, which the workspace's version is until
+/// then. What an upgrade is offered when the tags cannot be read.
+pub fn released_tag() -> String {
     format!("v{}", env!("CARGO_PKG_VERSION"))
 }
 
@@ -95,13 +104,24 @@ impl Versions {
     }
 
     /// The tags to offer: the repository's, newest first, or — before
-    /// they are read, or when they cannot be — `own` alone.
-    pub fn offered(&self, own: &str) -> Vec<String> {
+    /// they are read, or when they cannot be — `known` alone.
+    pub fn offered(&self, known: &str) -> Vec<String> {
         match self {
             Self::Ready { versions, .. } if !versions.is_empty() => {
                 versions.iter().map(Version::tag).collect()
             }
-            _ => vec![own.to_owned()],
+            _ => vec![known.to_owned()],
+        }
+    }
+
+    /// Whether `url`'s tags are read and `tag` is one of them.
+    pub fn lists(&self, url: &str, tag: &str) -> bool {
+        match self {
+            Self::Ready {
+                url: read,
+                versions,
+            } => read == url && versions.iter().any(|version| version.tag() == tag),
+            _ => false,
         }
     }
 }
@@ -123,6 +143,10 @@ mod tests {
             versions: git::parse_ls_remote("a\trefs/tags/v0.6.1\nb\trefs/tags/v0.6.0\n"),
         };
         assert_eq!(ready.offered("v0.6.0"), ["v0.6.1", "v0.6.0"]);
+        assert!(ready.lists("https://e", "v0.6.1"));
+        assert!(!ready.lists("https://e", "v0.7.0"));
+        assert!(!ready.lists("https://another", "v0.6.1"));
+        assert!(!failed.lists("https://e", "v0.6.0"));
     }
 
     #[test]

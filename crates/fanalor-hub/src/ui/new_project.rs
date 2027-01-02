@@ -9,8 +9,8 @@ use super::browse::{folder_field, Browsing, FolderField};
 use super::forms::{Dialog, NewForm};
 use super::{HubWindow, PROBLEM};
 use crate::engine::EngineSource;
-use crate::generator::{given_title, Generator, NewProject};
-use crate::hub::{own_tag, Versions, ENGINE_REPOSITORY};
+use crate::generator::{engines, given_title, Generator, NewProject};
+use crate::hub::{release, Hub, Versions};
 
 /// What the Package field is for, under it.
 const PACKAGE_HELP: &str = "The game's crate and folder name, made from the name above. Type one to choose it yourself — for a name with no Latin letters, say: lowercase a–z, digits and single dashes. Cleared, it follows the name again.";
@@ -22,11 +22,10 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
     let Dialog::New(form) = &mut window.dialog else {
         return;
     };
-    let offered = window.hub.versions().offered(&own_tag());
+    let hub = &window.hub;
+    let engines = hub.new_engines();
     let mut open = true;
     let mut pressed = Pressed::default();
-    let versions = window.hub.versions();
-    let generator = window.hub.generator();
     let browsing = &window.browsing;
     egui::Window::new("New project")
         .open(&mut open)
@@ -34,12 +33,15 @@ pub(super) fn show(window: &mut HubWindow, ui: &mut Ui) {
         .resizable(false)
         .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
         .show(ui.ctx(), |ui| {
-            pressed = fields(form, generator, browsing, &offered, ui);
+            pressed = fields(form, hub, browsing, &engines.tags, ui);
             if !form.local_engine {
-                pressed.again = versions_note(versions, ui);
+                pressed.again = versions_note(hub.versions(), &engines.tags, ui);
+                if engines.others {
+                    ui.weak(others_note());
+                }
             }
         });
-    let request = match pressed.create.then(|| request(form, generator)) {
+    let request = match pressed.create.then(|| request(form, hub.generator())) {
         Some(Ok(request)) => Some(request),
         Some(Err(why)) => {
             form.error = Some(why);
@@ -80,14 +82,14 @@ fn form_error(dialog: &mut Dialog, error: String) {
 /// The form's fields; the buttons pressed.
 fn fields(
     form: &mut NewForm,
-    generator: &dyn Generator,
+    hub: &Hub,
     browsing: &Browsing,
     offered: &[String],
     ui: &mut Ui,
 ) -> Pressed {
     let mut pressed = Pressed::default();
     let folder = form
-        .package(generator)
+        .package(hub.generator())
         .and_then(|package| free_folder(&form.parent, &package));
     egui::Grid::new("hub-new")
         .num_columns(2)
@@ -122,6 +124,15 @@ fn fields(
                 pressed.browse = Some(field);
             }
         });
+    // A checkout's files are read by Create, not every frame.
+    let engine = if form.local_engine {
+        Ok(())
+    } else {
+        hub.check_engine(&release(&form.tag))
+    };
+    if let Err(why) = &engine {
+        ui.colored_label(PROBLEM, why);
+    }
     if let Ok(folder) = &folder {
         ui.weak(format!("Made in {}", folder.display()));
     }
@@ -129,7 +140,10 @@ fn fields(
         ui.colored_label(PROBLEM, error);
     }
     pressed.create = ui
-        .add_enabled(folder.is_ok(), egui::Button::new("Create"))
+        .add_enabled(
+            folder.is_ok() && engine.is_ok(),
+            egui::Button::new("Create"),
+        )
         .clicked();
     pressed
 }
@@ -206,9 +220,9 @@ fn advanced(form: &mut NewForm, browsing: &Browsing, ui: &mut Ui) -> Option<Fold
 }
 
 /// What is known of the engine's versions, under a version field: being
-/// read, or why they could not be, with a button to ask again; whether it
-/// was pressed.
-pub(super) fn versions_note(versions: &Versions, ui: &mut Ui) -> bool {
+/// read, or why they could not be and what is `offered` all the same, with a
+/// button to ask again; whether it was pressed.
+pub(super) fn versions_note(versions: &Versions, offered: &[String], ui: &mut Ui) -> bool {
     match versions {
         Versions::Loading { .. } => {
             ui.horizontal(|ui| {
@@ -218,9 +232,13 @@ pub(super) fn versions_note(versions: &Versions, ui: &mut Ui) -> bool {
             false
         }
         Versions::Failed { error, .. } => {
+            let known = offered.first().map_or_else(
+                || "None is offered; one can be typed".to_owned(),
+                |tag| format!("{tag} is offered; another can be typed"),
+            );
             ui.colored_label(
                 super::WARNING,
-                format!("The engine's versions could not be read: {error}. This Hub's own is offered; another can be typed."),
+                format!("The engine's versions could not be read: {error}. {known}."),
             );
             ui.button("Ask again").clicked()
         }
@@ -253,10 +271,15 @@ pub(super) fn request(form: &mut NewForm, generator: &dyn Generator) -> Result<N
         engine: if form.local_engine {
             EngineSource::Path(PathBuf::from(form.engine_path.trim()))
         } else {
-            EngineSource::Git {
-                url: ENGINE_REPOSITORY.to_owned(),
-                tag: form.tag.trim().to_owned(),
-            }
+            release(&form.tag)
         },
     })
+}
+
+/// Why some of the engine's versions are not on offer.
+fn others_note() -> String {
+    format!(
+        "New projects here are for engine {}. For another version, make the project with that version's own Hub; this one opens and upgrades it all the same.",
+        engines()
+    )
 }
