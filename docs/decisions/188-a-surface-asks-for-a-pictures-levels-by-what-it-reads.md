@@ -39,7 +39,9 @@ One picture, one handle, may be a masked leaf here and a blended one there,
 or a colour and a height map. Each use gets its own set; neither is drawn
 with the other's. The first lies in the picture's own texture, a third more
 memory; each other is a texture of its own, level 0 included, as a texture
-has one set of levels. The alternative — the first asker wins — would make
+has one set of levels: 4/3 of the picture each. WebGL2's plain copy of the
+picture (137) is there as before, and holds the first data reader's levels.
+The alternative — the first asker wins — would make
 a material's look depend on what loaded before it.
 
 `Texture::view_for(use)` is what a surface binds. Until a set is made, it is
@@ -57,6 +59,13 @@ of the two with the other's levels (docs/api-notes/wgpu.md).
 **A `Sprite3D` showing a frame of an atlas** is drawn from the sheet alone
 too: its neighbours would be averaged into it. One showing a whole picture
 has levels. Render textures stay at one level.
+
+**A sprite's sampler stops at the picture's edges**, where a material's
+repeats. Level 0 repeating put half a texel of the opposite edge in a
+border; a level as fine as the pixels puts half a pixel there at every
+distance, a character's boots as a dash over its head. It is another
+sampler in the same binding (`SurfaceLayouts::clamped`), so no pipeline and
+no limit changes.
 
 ## Made on the CPU, where the picture is decoded
 
@@ -76,18 +85,30 @@ texels to one, the outer ones in part, so nothing drifts.
   until now.
 - **A picture loaded without them** — 2D had it, or another material reads
   it as something else — is read again on a worker, as the store keeps no
-  pixels, and its levels are added under its handle, at most one picture a
-  frame (`load_for`, `update_levels`). Its own views do not change, so 2D
-  redraws nothing. A model's image is taken from the model again.
+  pixels, and its levels come under its handle, at most one picture a
+  frame (`load_for`, `update_levels`). One that had none is made again with
+  them inside, the same pixels, so its revision stays and it takes the same
+  third more; the first is freed once nothing is bound to it. A model's
+  image is taken from the model again, under the caps it was loaded with.
 - **The web** has no workers: one picture is decoded, with its levels, a
   frame, as before.
-- **A screenshot and a thumbnail** wait for what was asked
-  (`finish_levels`): what is kept must not depend on what was loaded before.
+- **A screenshot and a thumbnail** wait for what their own world reads, and
+  for no other's (`finish_levels`): what is kept must not depend on what was
+  loaded before. So each picture of a dissolve taken this way reads its
+  cutoff's set.
+- **Pixels provided with no file** (`Textures::provide`) cannot be read
+  again: `provide_for` says then and there what reads them.
 - **A reload and a new device** (d158) make the sets the texture had.
 
-A cutoff dragged in the inspector asks for a set at every step. Past four,
-those no surface has asked for lately are let go. A file that cannot be read
-again is said once and drawn without.
+**A cutoff in motion** — a dissolve, a drag in the inspector — would ask for
+another set every frame, each a whole picture read and uploaded. Where
+another colour's set can stand in, a cutoff gets its own only once it has
+held still for 30 frames; until then the nearest serves, whose coverage is
+off far away alone. Coarser steps would still have read at each step. A
+picture keeps four sets; past that, one no surface has asked for lately goes,
+and while all four are in use no cutoff gets a fifth, so a crowd dissolving
+out of step makes no more either. A file that cannot be read again is said
+once and drawn without.
 
 ## The anisotropy
 
@@ -105,8 +126,14 @@ WebGL2 has it where the driver offers 16, and otherwise draws as with 1.
   Xeon shared with other work).
 - **Coverage** of grass and leaves at cutoffs of 0.3, 0.5 and 0.8, every
   level down to 8²: within 0.7 % of the picture's; unscaled, up to 34 % off.
-- **The courtyard's first frame** changes in 110 pixels of 230 400: it has
-  hardly a picture on a surface.
+- **The courtyard's first frame** changes in some 150 pixels of 230 400
+  against 0.6.6 drawn on the same machine, nearly all on Mira's billboard:
+  it has hardly another picture on a surface. The reference it replaces was
+  older than 0.6.6: of the 327 pixels between the two, 120 are the door's
+  edges and the panel beside it, which it lacked, 147 Mira, and 60 are
+  scattered over the frame, at most 8 of 255 off, 0.6.6's as much as ours.
+- **A dissolve of 100 frames**, a new cutoff each: no read and no set beyond
+  the first, and one of each once it stops.
 - **A tiled floor turned by a tenth of a pixel** changes 0.080 of what it
   did at 512 texels a metre, and 0.199 at 128, where most of the picture is
   texels seen larger than pixels, which move as they should.
@@ -118,7 +145,10 @@ WebGL2 has it where the driver offers 16, and otherwise draws as with 1.
 - Levels for an atlas's frames: each frame would need a border of its own.
 - Roughness raised where a normal map's bumps average away (Toksvig, LEAN):
   a bumpy metal far away is a little too shiny.
-- A `Sampler` of a texture's own: every surface repeats, linear.
+- A sampler of a texture's own: every material repeats, linear, and every
+  sprite is clamped.
+- Levels for pixels given to `Textures::provide` without saying what reads
+  them: the store would have to keep them.
 - Compressed textures (BCn, ASTC), which would take a quarter of the memory.
 
 ## Pinned by
@@ -129,7 +159,8 @@ WebGL2 has it where the driver offers 16, and otherwise draws as with 1.
   pixels, each use its own view; `headless_render.rs`: a sprite bit for bit
   the same with and without levels.
 - `fanalor-assets/tests/texture_levels.rs`: who gets which levels, asked
-  late, refused, reloaded, recreated, let go, a model's.
+  late, refused, reloaded, recreated, let go, a model's; a cutoff in
+  motion, a crowd of them, a wait for one's own alone.
 - `fanalor-core/tests/surface_levels3d.rs`: the same picture whoever loaded
   the texture first, the sprite beside it unchanged, and the project's
-  anisotropy on a floor.
+  anisotropy on a floor, a sprite's foot not over its head.
