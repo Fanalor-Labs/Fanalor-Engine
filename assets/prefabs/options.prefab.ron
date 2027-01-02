@@ -4,7 +4,8 @@
 // (hidden with fewer than two string tables), a HUD size slider, a tooltip on
 // every row. The code finds each part by its name, and stamps one copy of
 // `Volume row` per bus and of `Binding row` per action; restyle anything, keep
-// the names. 524 points tall, so a phone on its side, 540 of them, has it whole.
+// the names. 524 points tall, so a phone on its side, 540 of them, has it whole;
+// the volumes and the controls scroll.
 (
     version: 4,
     entities: [
@@ -179,7 +180,8 @@
             components: {
                 "Name": "Volumes",
                 "Parent": "01a2b000-0000-7000-8000-000000000010",
-                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(0.0,0.0),offset_max:(0.0,132.0)),
+                "UiRect": (anchor_min:(0.0,0.0),anchor_max:(0.0,0.0),offset_min:(0.0,0.0),offset_max:(0.0,368.0)),
+                "UiScroll": (offset:(0.0,0.0),vertical:true,horizontal:false,step:32.0),
                 "UiStack": (direction:Column,spacing:4.0,padding:(left:0.0,top:0.0,right:0.0,bottom:0.0),justify:Start,align:Stretch),
             },
         ),

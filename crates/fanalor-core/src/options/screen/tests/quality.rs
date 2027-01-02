@@ -271,7 +271,53 @@ fn a_phone_on_its_side_has_the_whole_screen() {
         assert!(row.min.y >= above, "{part} under the one before");
         above = row.max.y;
     }
-    press(&mut h, "Controls tab");
-    let (page, list) = (rect(&h, "Controls"), rect(&h, "Bindings"));
-    assert!(within(page, list), "{list:?} of {page:?}");
+    for (tab, page, list) in [
+        ("Controls tab", "Controls", "Bindings"),
+        ("Audio tab", "Audio", "Volumes"),
+    ] {
+        press(&mut h, tab);
+        let (page, list) = (rect(&h, page), rect(&h, list));
+        assert!(within(page, list), "{list:?} of {page:?}");
+    }
+}
+
+#[test]
+fn twenty_buses_scroll_inside_their_page_and_the_focus_shows_the_last() {
+    let dir = fanalor_testkit::scratch_root();
+    let root = game_with(&[], |prefab| prefab);
+    let buses = (0..20)
+        .map(|n| format!("(name: \"bus_{n}\")"))
+        .collect::<Vec<_>>();
+    let buses = format!("(version: 1, buses: [{}])", buses.join(", "));
+    std::fs::write(root.join("default.buses.ron"), buses).expect("the buses");
+    let mut h = harness_with(App::default().with_asset_root(&*root), &dir);
+    h.session = h.session.with_screen(PHONE);
+    press(&mut h, "Audio tab");
+    let last = named(h.session.world(), "Volume: bus_19");
+    let at = |h: &Harness| {
+        let layout = UiLayout::from_world(h.session.world(), PHONE);
+        let rect = |name| {
+            layout
+                .rect(named(h.session.world(), name))
+                .expect("laid out")
+        };
+        // The list clips what is past it, so it never reaches Back.
+        assert!(rect("Volumes").max.y <= rect("Back").min.y);
+        (rect("Volumes"), layout.rect(last).expect("laid out"))
+    };
+    let (list, row) = at(&h);
+    assert!(row.min.y > list.max.y, "past the list: {row:?} of {list:?}");
+    for _ in 0..60 {
+        if h.session.ui().focused() == Some(last) {
+            break;
+        }
+        tap(&mut h.session, KeyCode::ArrowDown);
+    }
+    assert_eq!(h.session.ui().focused(), Some(last), "reached by the keys");
+    h.session.step(1, FRAME);
+    let (list, row) = at(&h);
+    assert!(
+        list.min.y <= row.min.y && row.max.y <= list.max.y + 0.01,
+        "shown: {row:?} of {list:?}"
+    );
 }

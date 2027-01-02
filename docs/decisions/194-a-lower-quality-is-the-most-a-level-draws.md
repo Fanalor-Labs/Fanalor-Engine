@@ -65,7 +65,8 @@ phone, medium in a browser, high on a computer.
   same at every level, and a row that does nothing is worse than none. It is a
   choice and not a slider, and says "Graphics: high" on itself, as the
   language's row does. **The panel is 524 points tall, where it was 620**: a
-  phone on its side has 540 and its tabs and Back were off the screen.
+  phone on its side has 540 and its tabs and Back were off the screen. Its
+  volumes scroll, as its controls did: eleven buses fit, where thirteen did.
 - **In the editor** Stop puts the level back, as it does the HUD's size, and a
   hot reload keeps it. A material's or a scene's thumbnail waits until then:
   it is kept on disk, and would be kept as the lower level draws it.
