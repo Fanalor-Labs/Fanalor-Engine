@@ -92,7 +92,7 @@ impl SurfaceLayouts {
             frame: layout("surface-frame-layout", entries::frame()),
             shadow_frame: layout("surface-shadow-frame-layout", entries::shadow_frame()),
             material: layout("surface-material-layout", entries::material(OwnSlots::Four)),
-            sampler: surface_sampler(device, DEFAULT_ANISOTROPY),
+            sampler: surface_sampler(device, DEFAULT_ANISOTROPY, wgpu::AddressMode::Repeat),
             white: Texture::white(device, queue).view().clone(),
             shadow_sampler: ShadowMap3D::sampler(device),
             no_shadow: ShadowMap3D::new(device, 1, 1).array().clone(),
@@ -107,16 +107,32 @@ impl SurfaceLayouts {
     /// draws as with 1. A material bound before is remade to take it
     /// ([`SurfaceMaterial3D::is_current`](super::SurfaceMaterial3D::is_current)).
     pub fn set_anisotropy(&mut self, device: &wgpu::Device, anisotropy: u32) {
-        self.sampler = surface_sampler(device, anisotropy);
+        self.sampler = surface_sampler(device, anisotropy, wgpu::AddressMode::Repeat);
+    }
+
+    /// The same layouts with a sampler that stops at a texture's edges
+    /// instead of repeating it: for what shows a picture once, a sprite,
+    /// whose border would otherwise blend in the opposite edge — half a
+    /// pixel of it at any distance, once the picture has smaller levels.
+    /// A material made against either binds to the same pipelines.
+    pub fn clamped(&self, device: &wgpu::Device, anisotropy: u32) -> Self {
+        Self {
+            sampler: surface_sampler(device, anisotropy, wgpu::AddressMode::ClampToEdge),
+            ..self.clone()
+        }
     }
 }
 
-fn surface_sampler(device: &wgpu::Device, anisotropy: u32) -> wgpu::Sampler {
+fn surface_sampler(
+    device: &wgpu::Device,
+    anisotropy: u32,
+    past_the_edge: wgpu::AddressMode,
+) -> wgpu::Sampler {
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("surface"),
-        address_mode_u: wgpu::AddressMode::Repeat,
-        address_mode_v: wgpu::AddressMode::Repeat,
-        address_mode_w: wgpu::AddressMode::Repeat,
+        address_mode_u: past_the_edge,
+        address_mode_v: past_the_edge,
+        address_mode_w: past_the_edge,
         mag_filter: wgpu::FilterMode::Linear,
         min_filter: wgpu::FilterMode::Linear,
         mipmap_filter: wgpu::MipmapFilterMode::Linear,

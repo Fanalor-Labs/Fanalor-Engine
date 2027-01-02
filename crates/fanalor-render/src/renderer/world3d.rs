@@ -70,6 +70,7 @@ impl Renderer {
             return;
         }
         self.state3d.anisotropy = anisotropy;
+        self.state3d.clamped = None;
         if let Some(layouts) = self.state3d.layouts.as_mut() {
             layouts.set_anisotropy(self.ctx.device(), anisotropy);
         }
@@ -92,6 +93,32 @@ impl Renderer {
             layouts.set_anisotropy(device, anisotropy);
             layouts
         })
+    }
+
+    /// [`surface_layouts`](Self::surface_layouts) with the sampler that
+    /// stops at a texture's edges ([`SurfaceLayouts::clamped`]): what
+    /// [`clamped_surface_material`](Self::clamped_surface_material) binds
+    /// against.
+    pub fn clamped_surface_layouts(&mut self) -> &SurfaceLayouts {
+        if self.state3d.clamped.is_none() {
+            let (device, anisotropy) = (self.ctx.device().clone(), self.state3d.anisotropy);
+            let clamped = self.surface_layouts().clamped(&device, anisotropy);
+            self.state3d.clamped = Some(clamped);
+        }
+        self.state3d.clamped.as_ref().expect("made just above")
+    }
+
+    /// [`surface_material`](Self::surface_material) showing its textures
+    /// once, not repeated: a sprite's.
+    pub fn clamped_surface_material(
+        &mut self,
+        surface: &StandardSurface,
+        textures: &SurfaceTextures<'_>,
+    ) -> SurfaceMaterial3D {
+        let device = self.ctx.device().clone();
+        let queue = self.ctx.queue().clone();
+        let layouts = self.clamped_surface_layouts();
+        SurfaceMaterial3D::new(&device, &queue, layouts, surface, textures, None)
     }
 
     /// `surface` with `textures`, made for this renderer's 3D pass: what a

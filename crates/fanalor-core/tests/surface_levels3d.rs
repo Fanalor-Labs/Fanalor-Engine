@@ -15,7 +15,9 @@ use fanalor_assets::BuiltinMesh;
 use fanalor_core::App;
 use fanalor_ecs::World;
 use fanalor_render::glam::{Quat, Vec2, Vec3};
-use fanalor_scene::{Camera2D, Camera3D, MeshInstance3D, SceneId, Sprite2D, Transform3D};
+use fanalor_scene::{
+    Camera2D, Camera3D, MeshInstance3D, SceneId, Sprite2D, Sprite3D, SpriteAlpha3D, Transform3D,
+};
 use fanalor_testkit::{png_bytes_with, scratch_root, Scratch};
 
 /// Black and white light in equal parts: 188 in sRGB.
@@ -145,4 +147,43 @@ fn the_project_s_anisotropy_reaches_a_leaning_surface() {
     eprintln!("contrast: none {none}, 4 {four}, 16 {most}");
     assert_eq!(usual, four, "4 where the file does not say");
     assert!(four > none * 3 / 2 && most >= four, "{none} {four} {most}");
+}
+
+/// A picture drawn once stops at its edges: what is at its foot does not
+/// come in over its head, however small it is drawn.
+#[test]
+fn a_sprite_s_foot_does_not_show_over_its_head() {
+    let root = scratch_root();
+    // Clear but for an opaque red row at the bottom, and so sideways.
+    let png = png_bytes_with(256, 256, |x, y| {
+        [255, 0, 0, if y == 255 || x == 255 { 255 } else { 0 }]
+    });
+    std::fs::write(root.join("foot.png"), png).expect("written");
+    for alpha in [SpriteAlpha3D::Blend, SpriteAlpha3D::Mask(0.05)] {
+        let mut app = App::default().with_asset_root(&*root);
+        let world = &mut app.world;
+        camera_3d(world, Camera3D::default());
+        let e = world.spawn();
+        world.insert(e, SceneId::new());
+        // 31.2 pixels a metre at the origin: 32 across, its edges off the
+        // pixels' own.
+        world.insert(e, Transform3D::from_translation(Vec3::new(0.01, 0.01, 0.0)));
+        world.insert(
+            e,
+            Sprite3D {
+                pixel_size: 32.0 / 31.18 / 256.0,
+                ..Sprite3D::new(path("foot.png")).with_alpha(alpha)
+            },
+        );
+        let Some((shot, _)) = shoot(app, "levels-foot") else {
+            return;
+        };
+        let (cx, cy) = (WIDTH / 2, HEIGHT / 2);
+        let drawn = |x, y| !near(at(&shot, x, y), SKY, 1);
+        let foot = (cx - 12..cx + 12).any(|x| (cy + 12..cy + 20).any(|y| drawn(x, y)));
+        assert!(foot, "{alpha:?}: its foot is drawn");
+        for (x, y) in (cx - 20..cx + 13).flat_map(|x| (cy - 20..cy + 13).map(move |y| (x, y))) {
+            assert!(!drawn(x, y), "{alpha:?}: {:?} at {x}, {y}", at(&shot, x, y));
+        }
+    }
 }

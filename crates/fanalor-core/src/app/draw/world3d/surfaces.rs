@@ -20,6 +20,11 @@ use fanalor_scene::Draw3D;
 /// shots; one coming back is made again.
 const SPRITE_KEPT_FOR: u64 = 600;
 
+/// How many shots apart the unused sprite surfaces are looked over, and
+/// those that would be remade anyway dropped early: each holds the texture
+/// it was made of, one reloaded since or a set of levels let go.
+const SPRITE_SWEPT_EVERY: u64 = 30;
+
 /// What the 3D draws bind as group 1, kept from frame to frame.
 #[derive(Debug, Default)]
 pub(in crate::app) struct Surfaces {
@@ -95,34 +100,33 @@ impl Surfaces {
     ) {
         self.shots += 1;
         let now = self.shots;
-        let layouts = renderer.surface_layouts().clone();
+        let layouts = renderer.clamped_surface_layouts().clone();
         for draw in lists.iter().flat_map(|draws| draws.iter()) {
             let DrawSurface3D::Sprite(sprite) = draw.material else {
                 continue;
             };
             let surface = sprite.standard();
-            let image = sprite.texture.and_then(|t| textures.try_get(t));
-            // A frame of a sheet is drawn from the sheet alone: in its
-            // smaller levels, made for a sprite showing it whole, the
-            // frames beside this one are mixed in.
-            let sheet = image.filter(|_| !sprite.is_whole()).map(Texture::one_level);
-            let images = SurfaceTextures {
-                base_color: sheet.as_ref().or(image),
-                ..SurfaceTextures::NONE
-            };
-            match self.by_sprite.get_mut(&sprite) {
-                Some((gpu, used)) if gpu.is_current(&layouts, &surface, &images, None) => {
-                    *used = now;
+            with_image(&sprite, textures, |images| {
+                match self.by_sprite.get_mut(&sprite) {
+                    Some((gpu, used)) if gpu.is_current(&layouts, &surface, images, None) => {
+                        *used = now;
+                    }
+                    _ => {
+                        let gpu = renderer.clamped_surface_material(&surface, images);
+                        self.by_sprite.insert(sprite, (gpu, now));
+                    }
                 }
-                _ => {
-                    let gpu = renderer.surface_material(&surface, &images);
-                    self.by_sprite.insert(sprite, (gpu, now));
-                }
-            }
+            });
         }
-        if now.is_multiple_of(SPRITE_KEPT_FOR) {
-            self.by_sprite
-                .retain(|_, (_, used)| now - *used < SPRITE_KEPT_FOR);
+        if now.is_multiple_of(SPRITE_SWEPT_EVERY) {
+            self.by_sprite.retain(|sprite, (gpu, used)| {
+                let (surface, unused) = (sprite.standard(), now - *used);
+                unused < SPRITE_SWEPT_EVERY
+                    || unused < SPRITE_KEPT_FOR
+                        && with_image(sprite, textures, |images| {
+                            gpu.is_current(&layouts, &surface, images, None)
+                        })
+            });
         }
     }
 
@@ -137,6 +141,23 @@ impl Surfaces {
         }
         .or(self.default.as_ref())
     }
+}
+
+/// Calls `then` with the image `sprite` shows as its surface samples it. A
+/// frame of a sheet is drawn from the sheet alone: in its smaller levels,
+/// made for a sprite showing it whole, the frames beside this one are mixed
+/// in.
+fn with_image<R>(
+    sprite: &SpriteSurface3D,
+    textures: &Textures,
+    then: impl FnOnce(&SurfaceTextures<'_>) -> R,
+) -> R {
+    let image = sprite.texture.and_then(|t| textures.try_get(t));
+    let sheet = image.filter(|_| !sprite.is_whole()).map(Texture::one_level);
+    then(&SurfaceTextures {
+        base_color: sheet.as_ref().or(image),
+        ..SurfaceTextures::NONE
+    })
 }
 
 /// The images of one surface material, as a [`SurfaceMaterial3D`] takes them.

@@ -20,6 +20,9 @@ pub(super) struct State3D {
     /// What surface pipelines and materials bind against; made with the
     /// first material.
     pub(super) layouts: Option<SurfaceLayouts>,
+    /// The same with the sampler that stops at a texture's edges; made with
+    /// the first sprite, and again after the anisotropy changes.
+    pub(super) clamped: Option<SurfaceLayouts>,
     /// Targets by use, the most recent last, each with the frame it was
     /// last drawn in.
     pub(super) targets: Vec<(Targets3D, u64)>,
@@ -48,6 +51,7 @@ impl Default for State3D {
         Self {
             pass: None,
             layouts: None,
+            clamped: None,
             targets: Vec::new(),
             frame: 0,
             samples: Hdr3D::DEFAULT_SAMPLES,
