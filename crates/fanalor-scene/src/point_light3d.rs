@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::light::{all_light_layers, is_all_light_layers};
 use crate::light3d::{is_one, is_white, one, white};
+use crate::light_shadows3d::LightShadows3D;
 
 /// Lights the 3D world from its entity's position, every way, fading by
 /// the inverse square of the distance to nothing at `range` — Godot's
@@ -36,6 +37,10 @@ pub struct PointLight3D {
         skip_serializing_if = "is_all_light_layers"
     )]
     pub layers: u32,
+    /// The shadow it casts, `None` — the default, and not written — for
+    /// none. It takes six of the sixteen tiles a view has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadows: Option<LightShadows3D>,
 }
 
 /// A point or spot light's range when nothing says otherwise: 5 m,
@@ -55,6 +60,7 @@ impl Default for PointLight3D {
             energy: one(),
             range: default_range(),
             layers: all_light_layers(),
+            shadows: None,
         }
     }
 }
@@ -87,6 +93,7 @@ mod tests {
             energy: 3.0,
             range: 8.0,
             layers: 0b10,
+            shadows: Some(LightShadows3D::default()),
         };
         let text = ron::to_string(&warm).expect("written");
         assert_eq!(ron::from_str::<PointLight3D>(&text).expect("read"), warm);

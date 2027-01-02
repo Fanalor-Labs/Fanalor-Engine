@@ -10,12 +10,14 @@
 //! Over a cap, the least important are dropped and the frame says so once
 //! with the count: never silently.
 
+mod lamps;
 mod lights;
 mod pick;
 mod preview;
 #[cfg(test)]
 mod tests;
 
+pub use lamps::{CastingLamp3D, LampChoice3D};
 pub use pick::{pick, LightReach3D, Picked3D};
 pub use preview::{Preview3D, PREVIEW_AMBIENT, PREVIEW_SUN_DIRECTION, PREVIEW_SUN_ENERGY};
 
@@ -68,6 +70,9 @@ pub struct Gathered3D {
     /// Directional lights whose `shadows` is set beyond the one casting:
     /// drawn unshadowed, each warned about once.
     pub unshadowed: Vec<Entity>,
+    /// The point and spot lights that would cast shadows: which get one is
+    /// [`fit_lamps`](Self::fit_lamps)'s to say.
+    pub casting_lamps: Vec<CastingLamp3D>,
     /// Lights whose shadow has a number it cannot be drawn with, and why:
     /// each warned about once.
     pub shadow_problems: Vec<(Entity, &'static str)>,
@@ -101,7 +106,8 @@ impl Gathered3D {
 /// light — energy 0, range 0, black — quietly. Of the directional lights
 /// kept, the first by entity whose `shadows` can be drawn casts the view's
 /// shadow (`shadow`, fitted by [`Gathered3D::fit_shadow`]); the others are
-/// listed in `unshadowed`.
+/// listed in `unshadowed`. The point and spot lights that would cast are
+/// `casting_lamps`, [`Gathered3D::fit_lamps`] choosing among them.
 pub fn gather(world: &World, camera: Entity, view: &View3D) -> Gathered3D {
     gather_for(world, Some(camera), view)
 }
@@ -145,6 +151,7 @@ pub fn gather_for(world: &World, camera: Option<Entity>, view: &View3D) -> Gathe
         background: env.background,
         shadow: lights.shadow,
         unshadowed: lights.unshadowed,
+        casting_lamps: lights.casting,
         shadow_problems: lights.shadow_problems,
     }
 }

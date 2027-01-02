@@ -14,7 +14,9 @@
 //! that matter most to it ([`lighting3d::pick`](crate::lighting3d::pick)).
 //!
 //! **Shadows**: [`DrawList3D::cast_shadows`] lists what casts into each
-//! of the view's shadow cascades, in view or not.
+//! of the view's shadow cascades, in view or not;
+//! [`DrawList3D::cast_lamps`] what casts into each tile of its point and
+//! spot lights.
 //!
 //! **Skins**: a mesh with a [`Skin3D`](crate::Skin3D) is culled by the
 //! bounds of its posed joints and drawn alone, with its joint palette
@@ -42,6 +44,7 @@ mod group;
 mod joints;
 #[cfg(test)]
 mod joints_tests;
+mod lamp_casters;
 mod lights;
 #[cfg(test)]
 mod margin_tests;
@@ -127,6 +130,14 @@ pub struct DrawList3D {
     pub caster_draws: Vec<Draw3D>,
     /// Which of `caster_draws` each cascade draws, nearest first.
     pub cascade_draws: [Range<u32>; MAX_CASCADES],
+    /// The casters' instances of the point and spot lights' tiles, a tile's
+    /// after another's ([`cast_lamps`](Self::cast_lamps)).
+    pub lamp_casters: Vec<Instance3D>,
+    /// The draws over them.
+    pub lamp_draws: Vec<Draw3D>,
+    /// Which of `lamp_draws` each tile draws, in the order of
+    /// [`LampShadows3D::tiles`](fanalor_render::render3d::LampShadows3D::tiles).
+    pub lamp_tile_draws: Vec<Range<u32>>,
     /// The joint palettes the skinned draws bend by, the view's and the
     /// casters' alike, each padded to the joints its mesh names.
     pub skins: Vec<JointPalette3D>,

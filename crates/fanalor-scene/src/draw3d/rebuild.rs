@@ -123,6 +123,7 @@ impl DrawList3D {
         self.reach.clear();
         self.draws.clear();
         self.cast_shadows(None);
+        self.clear_lamps();
         self.culled = 0;
         self.candidates.clear();
         let drawn = |world: &World| {

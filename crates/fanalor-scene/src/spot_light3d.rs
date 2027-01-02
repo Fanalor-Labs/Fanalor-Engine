@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::light::{all_light_layers, is_all_light_layers};
 use crate::light3d::{is_one, is_white, one, white};
+use crate::light_shadows3d::LightShadows3D;
 use crate::point_light3d::{default_range, is_default_range};
 
 /// Lights the 3D world from its entity's position down its −Z, in a cone:
@@ -46,6 +47,11 @@ pub struct SpotLight3D {
         skip_serializing_if = "is_all_light_layers"
     )]
     pub layers: u32,
+    /// The shadow it casts, `None` — the default, and not written — for
+    /// none. It takes one of the sixteen tiles a view has; past
+    /// 80° from its axis a wider cone lights without it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub shadows: Option<LightShadows3D>,
 }
 
 fn default_inner() -> f32 {
@@ -73,6 +79,7 @@ impl Default for SpotLight3D {
             inner_angle: default_inner(),
             outer_angle: default_outer(),
             layers: all_light_layers(),
+            shadows: None,
         }
     }
 }
