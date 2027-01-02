@@ -351,7 +351,10 @@ fn a_cutoff_that_moves_casts_as_a_session_started_there() {
         let moved = shoot(&mut session, "tiles-fade").expect("drawn");
         assert!(furthest(&last, &moved).0 > 20, "{cutoff}: less casts");
         let there = shoot(&mut start(), "tiles-fade-anew").expect("drawn");
-        assert_eq!(furthest(&moved, &there).0, 0, "{cutoff}");
+        // Each tile drawn again takes the next cell of the layer, so the two
+        // are read at other coordinates, which round otherwise on some
+        // adapters: one level on a shadow's edge. A cutoff apart is over 20.
+        assert!(furthest(&moved, &there).0 <= 1, "{cutoff}");
         last = moved;
     }
     let drawn = session.lamp_tiles_drawn();
