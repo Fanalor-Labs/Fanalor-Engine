@@ -127,6 +127,7 @@ pub fn gather_for(world: &World, camera: Option<Entity>, view: &View3D) -> Gathe
             sky: env.background.sky().map(Into::into),
             fog: env.fog.map(|fog| fog.fog()),
             shadow: None,
+            lamp_shadows: None,
         },
         directional: lights.directional_entities,
         directional_layers: lights.directional_layers,

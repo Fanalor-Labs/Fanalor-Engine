@@ -54,6 +54,8 @@ pub struct Texture {
     sampler: wgpu::Sampler,
     width: u32,
     height: u32,
+    /// Whether it shows a render target ([`of_target`](Self::of_target)).
+    drawn_into: bool,
 }
 
 impl Texture {
@@ -130,6 +132,7 @@ impl Texture {
             sampler,
             width,
             height,
+            drawn_into: false,
         })
     }
 
@@ -213,7 +216,14 @@ impl Texture {
             }),
             width: target.width(),
             height: target.height(),
+            drawn_into: true,
         }
+    }
+
+    /// Whether its pixels are a render target's, and so change without it
+    /// being made again; any other texture's are as they were uploaded.
+    pub fn is_drawn_into(&self) -> bool {
+        self.drawn_into
     }
 
     /// Width, in texels.

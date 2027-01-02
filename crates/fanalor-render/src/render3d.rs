@@ -9,7 +9,8 @@
 //! through its [`SurfaceMaterial3D`] — glTF's metallic-roughness inputs lit
 //! by Filament's BRDF under the frame's directional lights, one of them
 //! casting cascaded shadows ([`ShadowCascades3D`]), the point and spot
-//! lights of each instance's list and an ambient, fogged, a sky drawn
+//! lights of each instance's list, those chosen casting too
+//! ([`LampShadows3D`]), and an ambient, fogged, a sky drawn
 //! behind ([`Lighting3D`]). A skinned mesh is posed by its skin's joints on
 //! the GPU first ([`JointPalette3D`]).
 
@@ -63,9 +64,10 @@ pub use pick::{
 };
 pub use scene::{Look3D, MeshDraw3D, Overlay3D, Scene3D};
 pub use shadow::{
-    cascade_splits, Cascade3D, ShadowCascades3D, ShadowCasters3D, ShadowDrawn, ShadowMap3D,
-    ShadowPass3D, ShadowSettings3D, KEEP_IDLE_SHOTS, MAX_CASCADES, MIN_SHADOW_RESOLUTION,
-    SHADOW_CLEAR, SHADOW_DEPTH_COMPARE, SHADOW_FORMAT, SHADOW_SAMPLE_COMPARE,
+    cascade_splits, Cascade3D, LampCasters3D, LampShadow3D, LampShadowSettings3D, LampShadows3D,
+    LampTile3D, ShadowCascades3D, ShadowCasters3D, ShadowDrawn, ShadowMap3D, ShadowPass3D,
+    ShadowSettings3D, KEEP_IDLE_SHOTS, LAMP_GRID, LAMP_TILES, MAX_CASCADES, MIN_SHADOW_RESOLUTION,
+    POINT_TILES, SHADOW_CLEAR, SHADOW_DEPTH_COMPARE, SHADOW_FORMAT, SHADOW_SAMPLE_COMPARE,
 };
 pub use skin::{
     deform, skin_matrix, JointPalette3D, JointPalettes3D, SkinBounds3D, SkinRefused, SkinVertex3D,

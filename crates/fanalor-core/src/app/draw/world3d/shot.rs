@@ -269,6 +269,7 @@ impl World3D {
                 instances: &self.list.casters,
                 draws: &caster_draws,
                 cascades,
+                lamps: fanalor_render::render3d::LampCasters3D::NONE,
             },
             environment,
             overlay: eye.overlay,

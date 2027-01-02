@@ -22,6 +22,7 @@ mod slots;
 mod standard;
 mod uniform;
 mod vertex_offset;
+mod words;
 
 pub use bank::SurfaceBank;
 pub use compose::{

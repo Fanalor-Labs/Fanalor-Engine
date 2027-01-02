@@ -4,7 +4,8 @@
 use super::surface::WHITE;
 use super::*;
 use fanalor_render::render3d::{
-    DirectionalLight, ShadowCascades3D, ShadowCasters3D, ShadowSettings3D, MAX_CASCADES,
+    DirectionalLight, LampCasters3D, ShadowCascades3D, ShadowCasters3D, ShadowSettings3D,
+    MAX_CASCADES,
 };
 
 /// Something drawn: a mesh, its material, its instances, and whether they
@@ -122,6 +123,7 @@ pub fn shot(
             instances: &casters,
             draws: &caster_draws,
             cascades,
+            lamps: LampCasters3D::NONE,
         },
         environment: None,
         overlay: fanalor_render::render3d::Overlay3D::NONE,

@@ -24,13 +24,15 @@ struct PunctualGpu {
 
 // The frame's lights. counts.x directional, counts.y point and spot; the
 // shadowed directional light's cascades (shadow3d.wgsl); the sky's light
-// (sky_light3d.wgsl).
+// (sky_light3d.wgsl); the point and spot lights' shadow tiles
+// (lamps3d.wgsl).
 struct Lights3D {
     counts: vec4<u32>,
     directional: array<DirectionalGpu, 4>,
     punctual: array<PunctualGpu, 128>,
     shadow: ShadowGpu,
     sky: SkyLightGpu,
+    lamps: LampsGpu,
 };
 
 @group(0) @binding(1) var<uniform> lights: Lights3D;
@@ -102,10 +104,12 @@ fn light_index(list: vec3<u32>, i: u32) -> u32 {
 
 // `s` lit by the frame's lights — the directional ones whose bit the
 // instance's list sets, the shadowed one through its shadow, the point and
-// spot lights it names — and ambient, as the standard block's `unlit`
-// says: Filament's BRDF, capped at MAX_LIGHT. The loops have fixed bounds
-// and no texture in them, so they leave the uniformity of what follows
-// alone; the shadow is read before them, at an explicit level.
+// spot lights it names, each through its own — and ambient, as the standard
+// block's `unlit` says: Filament's BRDF, capped at MAX_LIGHT. The loops have
+// fixed bounds and nothing leaves them early, so they leave the uniformity
+// of what follows alone. The sun's shadow is read before them; a lamp's
+// inside, at an explicit level, which may follow a branch: only for a light
+// that has one and reaches the point.
 fn light_surface(s: Surface, in: SurfaceInput) -> vec3<f32> {
     let base = s.base_color;
     let metallic = clamp(s.metallic, 0.0, 1.0);
@@ -134,7 +138,12 @@ fn light_surface(s: Surface, in: SurfaceInput) -> vec3<f32> {
         if index < lights.counts.y {
             let light = lights.punctual[index];
             let to_light = light.position.xyz - in.world;
-            let radiance = light.color.rgb * punctual_attenuation(light, to_light);
+            let reaches = punctual_attenuation(light, to_light);
+            var seen = 1.0;
+            if lights.lamps.params.x != 0u && receives && reaches > 0.0 {
+                seen = lamp_shadow(index, light, to_light, in.normal);
+            }
+            let radiance = light.color.rgb * (reaches * seen);
             direct = direct + direct_light(n, v, unit_or(to_light, n), radiance, diffuse_color, f0, a, n_dot_v);
         }
     }

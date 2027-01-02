@@ -1,6 +1,7 @@
 //! A standard surface on the GPU: its uniform block and its textures,
 //! bound once and drawn by every instance naming it.
 
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 
 use super::compose::CUSTOM_TEXTURES;
@@ -18,6 +19,10 @@ use crate::texture::Texture;
 /// four custom ones. A material naming more than four textures binds more
 /// ([`SurfaceMaterial3D::more_views`]).
 pub const SURFACE_VIEWS: usize = 5 + CUSTOM_TEXTURES;
+
+/// What each material is told apart by: a shadow drawn of one is not
+/// another's.
+static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 /// The images a standard surface samples, each optional: an empty slot
 /// binds white, which leaves its factor as it is (a missing normal map
@@ -60,6 +65,24 @@ impl SurfaceTextures<'_> {
         custom: [None; CUSTOM_TEXTURES],
     };
 
+    /// Whether any of them — or of `more`, the custom ones past the first
+    /// four — shows a render target, whose pixels change under it.
+    fn any_drawn_into(&self, more: &[Option<CustomImage<'_>>]) -> bool {
+        let standard = [
+            self.base_color,
+            self.metallic_roughness,
+            self.normal,
+            self.occlusion,
+            self.emissive,
+        ];
+        let own = self.custom.iter().chain(more).flatten().map(|i| i.texture);
+        standard
+            .into_iter()
+            .flatten()
+            .chain(own)
+            .any(Texture::is_drawn_into)
+    }
+
     /// Every view in binding order, white for an empty slot: colour
     /// through each texture's sRGB view, data through its raw one.
     pub fn views(&self, white: &wgpu::TextureView) -> [wgpu::TextureView; SURFACE_VIEWS] {
@@ -93,6 +116,8 @@ impl SurfaceTextures<'_> {
 /// of its textures changes: [`views`](Self::views) are what it compares).
 #[derive(Debug)]
 pub struct SurfaceMaterial3D {
+    id: u64,
+    shadow_is_live: bool,
     bind_group: wgpu::BindGroup,
     alpha: AlphaClass,
     double_sided: bool,
@@ -159,6 +184,12 @@ impl SurfaceMaterial3D {
             custom.shader.say_short();
         }
         let views = textures.views(&layouts.white);
+        let shader = custom.map_or_else(SurfaceShader::standard, |c| Arc::clone(&c.shader));
+        let alpha = AlphaClass::of(surface.alpha);
+        // An opaque surface that moves nothing casts its mesh's shape,
+        // whatever its colour does.
+        let shaped = alpha == AlphaClass::Mask || shader.moves_vertices();
+        let shadow_is_live = shaped && (shader.reads_frame() || textures.any_drawn_into(more));
         let more = more_views(slots, more, &layouts.white);
         let mut entries = vec![
             wgpu::BindGroupEntry {
@@ -199,15 +230,31 @@ impl SurfaceMaterial3D {
             entries: &entries,
         });
         Self {
+            id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
+            shadow_is_live,
             bind_group,
-            alpha: AlphaClass::of(surface.alpha),
+            alpha,
             double_sided: surface.double_sided,
             views,
             more,
             surface: *surface,
-            shader: custom.map_or_else(SurfaceShader::standard, |c| Arc::clone(&c.shader)),
+            shader,
             custom: custom.cloned(),
         }
+    }
+
+    /// What tells it from every other material made this session: one made
+    /// again for an edit is another.
+    pub fn id(&self) -> u64 {
+        self.id
+    }
+
+    /// Whether what it casts may change though neither it nor its mesh
+    /// does: it is cut out, or its vertices moved, by something that reads
+    /// the time ([`SurfaceShader::reads_frame`]) or a picture a camera draws
+    /// into. Such a caster's shadow is drawn every frame.
+    pub fn shadow_is_live(&self) -> bool {
+        self.shadow_is_live
     }
 
     /// The shader it is drawn through: what, with its alpha and sides,

@@ -11,10 +11,10 @@ use common::shadows::{shadow_layer, sun};
 use common::*;
 use fanalor_render::glam::{Affine3A, Quat, UVec2, Vec2, Vec3};
 use fanalor_render::render3d::{
-    deform, IdScene3D, Instance3D, JointPalette3D, Lighting3D, Look3D, Mesh3D, MeshData3D,
-    MeshDraw3D, Overlay3D, PickPixels, PickWindow, Scene3D, ShadowCasters3D, ShadowSettings3D,
-    SkinVertex3D, StandardSurface, SurfaceLighting, SurfaceMaterial3D, SurfaceTextures, Vertex3D,
-    View3D, Winding, MAX_CASCADES, PICK_NONE, SHADOW_CLEAR,
+    deform, IdScene3D, Instance3D, JointPalette3D, LampCasters3D, Lighting3D, Look3D, Mesh3D,
+    MeshData3D, MeshDraw3D, Overlay3D, PickPixels, PickWindow, Scene3D, ShadowCasters3D,
+    ShadowSettings3D, SkinVertex3D, StandardSurface, SurfaceLighting, SurfaceMaterial3D,
+    SurfaceTextures, Vertex3D, View3D, Winding, MAX_CASCADES, PICK_NONE, SHADOW_CLEAR,
 };
 use fanalor_render::{read_rgba8, Filter, Layer, RenderTarget};
 
@@ -343,6 +343,7 @@ fn a_skinned_mesh_casts_its_shadow_posed() {
             instances: &instances,
             draws: &draws,
             cascades,
+            lamps: LampCasters3D::NONE,
         },
         environment: None,
         overlay: Overlay3D::NONE,

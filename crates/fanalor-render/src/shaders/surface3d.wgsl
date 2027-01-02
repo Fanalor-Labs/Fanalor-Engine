@@ -120,15 +120,20 @@ fn vs_main(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     return vertex_out(vertex, instance);
 }
 
-// A shadow cascade's: the frame's view is the cascade's orthographic box,
-// standard depth (0 at its face toward the light). A caster in front of
-// the box is flattened onto that face ("pancaking") rather than clipped
-// away — `unclipped_depth` needs DEPTH_CLIP_CONTROL, which WebGL2 lacks.
-// Orthographic: w is 1.
+// A light's view, standard depth (0 toward the light). A shadow cascade's
+// is an orthographic box, w 1: a caster in front of it is flattened onto its
+// near face ("pancaking") rather than clipped away — `unclipped_depth`
+// needs DEPTH_CLIP_CONTROL, which WebGL2 lacks. A lamp's tile is a
+// perspective (the eye's w 1) from the lamp itself: nothing is in front of
+// it, and what is behind is clipped.
+fn light_clip(clip: vec4<f32>) -> vec4<f32> {
+    return vec4<f32>(clip.xy, select(max(clip.z, 0.0), clip.z, frame.eye.w > 0.5), clip.w);
+}
+
 @vertex
 fn vs_shadow(vertex: VertexIn, instance: InstanceIn) -> VertexOut {
     var out = vertex_out(vertex, instance);
-    out.clip.z = max(out.clip.z, 0.0);
+    out.clip = light_clip(out.clip);
     return out;
 }
 

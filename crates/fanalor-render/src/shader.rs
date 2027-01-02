@@ -38,6 +38,8 @@ pub const SURFACE_3D: &str = concat!(
     "\n",
     include_str!("shaders/shadow3d.wgsl"),
     "\n",
+    include_str!("shaders/lamps3d.wgsl"),
+    "\n",
     include_str!("shaders/sky_light3d.wgsl"),
     "\n",
     include_str!("shaders/environment3d.wgsl")
@@ -75,6 +77,10 @@ pub const SKY_PREFILTER_3D: &str = concat!(
     "\n",
     include_str!("shaders/sky_prefilter3d.wgsl")
 );
+
+/// A tile of the lamps' shadow layer cleared to the far face. See
+/// `render3d::shadow::lamps`.
+pub const SHADOW_CLEAR_3D: &str = include_str!("shaders/shadow_clear3d.wgsl");
 
 /// Source of the shader that draws egui's tessellated triangles.
 pub const EGUI: &str = include_str!("shaders/egui.wgsl");
