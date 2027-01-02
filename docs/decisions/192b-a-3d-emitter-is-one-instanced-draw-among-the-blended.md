@@ -26,9 +26,22 @@ and the plain ones are not written, so `()` is an emitter.
   value; a `Vec3` of no length has, and it is what a shockwave's ring or a
   cone's sides need: away from the origin through where each is born. The
   spread is even over the cone's solid angle.
-- **Drag is exact, not a step's.** The velocity left and what the
-  acceleration adds to it are the exponential's own, so an emitter at 10
-  frames a second reaches the same fall as at 120.
+- **Motion is exact, not a step's.** The velocity left after drag, how far
+  it went and what the acceleration adds to both are the exponential's own
+  integrals, so a particle stops and falls at the same place at 10 frames a
+  second as at 144. Where the drag over a step is small the formulas divide
+  two vanishing numbers, and four terms of their series stand in. A
+  `speed_curve` is read halfway through the step.
+- **What the rate owes is born through the step**, each at its moment, on
+  the line between where the emitter was and is, and as old as the rest of
+  the step: an emitter at 30 m/s leaves a trail and not a clump a frame. A
+  burst is one moment, the step's end. **A teleport** is told by speed,
+  over 500 m/s (nine metres in a frame), as a ragdoll's is over its own; a
+  shorter one by `reset_interpolation`, the call a game already makes for
+  one, which keeps what is in the air. `restart` forgets everything.
+- **An emitter's seed is its entity's place and its generation** (2D's
+  too): a shot that took the last one's place in the world does not replay
+  its sparks. Generation 0 gives the seed 2D always had.
 - **Presets are in the scene crate** (`Preset3D`), not the Create menu's
   alone: a game starts an effect from one too. None names an image.
 - **With no texture a particle is a soft round dot**, `(1 − d²)²`, made in
@@ -44,6 +57,19 @@ half axes, a colour, a part of the picture and two flags; the corners come
 from the vertex's index. The CPU works out the axes, so the shader has one
 case for the four facings and a flipbook is four numbers of the instance:
 one emitter is one draw, whatever its frames.
+
+**Its picture is a surface's, not a sprite's.** It is read smoothly and
+clamped through the surfaces' sampler, whatever filter the project gives 2D,
+and shown whole it asks for its levels as `Translucent`, by the same calls
+as a `Sprite3D` (188): resolve, scene decode, screenshot. Added light wants
+those too, being colour times alpha. A flipbook's sheet keeps one level, its
+frames would mix. `ParticlePicture3D` is that bind group, kept by the frame
+and remade when the texture or the anisotropy changes.
+
+**Along the motion, what is drawn out is only what the motion adds.** The
+dot it is at rest stays turned to the eye, and the stretch lies along the
+velocity, where perspective shortens it: rain seen from above closes up to
+dots in the middle of the picture instead of vanishing.
 
 **Placed among the blended.** `DrawList3D` holds an emitter's draw apart,
 naming which of the blended draws it goes before: its place by the depth
@@ -87,9 +113,14 @@ local one is drawn with its entity, sized by its widest axis.
 ## Measured
 
 - Ten emitters of 1 000 advanced and written for a view, one core, bench
-  profile (`particles3d/*` in `cargo xtask bench`): **0.70 ms** by alpha,
-  facing the camera and sorted; **0.51 ms** added and drawn out along the
-  motion. Taken with other builds running on the machine.
+  profile (`particles3d/*` in `cargo xtask bench`): **0.42 ms** by alpha,
+  facing the camera and sorted; **0.37 ms** added and drawn out along the
+  motion. (0.70 and 0.51 before with other builds running on the machine.)
+- A particle let go at 5 m/s and falling, with a drag of 0 to 10: after a
+  second within 0.1 mm of the formula at 10, 30, 60 and 144 frames a second.
+- A particle's picture and a `Sprite3D`'s of the same file, 2D's filter
+  being `Nearest`: the same within 1/255, eight texels to a pixel and a
+  texel to eight pixels.
 - On lavapipe (`headless_particles3d`), at 1 and 4 samples a pixel: a wall
   hides the emitter behind it; between two panes one is drawn over the far
   and under the near; forty additive particles in two orders are the same
@@ -104,5 +135,8 @@ local one is drawn with its entity, sized by its widest axis.
 - Lit particles take no shadow, no point or spot light, and every
   directional light whatever its layers; no particle casts a shadow.
 - Two emitters one inside the other are drawn one whole after the other.
+- An emitter on a body that physics moves goes as its ticks do, and not as
+  the body is drawn between them where interpolation is on, as in 2D: on a
+  screen faster than the ticks its trail has gaps.
 - An emitter drawn alone — a prefab's thumbnail — shows nothing: a side
   world is never ticked.
