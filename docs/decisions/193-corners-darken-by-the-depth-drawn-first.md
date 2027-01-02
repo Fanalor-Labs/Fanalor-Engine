@@ -79,7 +79,6 @@ it into the ambient alone. Particles fade by the same depth.
 - A particle's coverage is its distance over `soft` within 0.01; the
   steepest step between two pixels where smoke meets the floor is 1.00 of
   it hard and 0.08 soft.
-
 - **Cost**, `frame/headless/occlusion3d-*`, 640 × 360 at 4 samples, two
   hundred pillars, the best of three runs on lavapipe, with no GPU at hand:
 
@@ -98,6 +97,8 @@ it into the ambient alone. Particles fade by the same depth.
   lighter. With it off the courtyard is its committed reference picture to
   the bit. On, 0.007 % of the picture is past that test's 48 levels, of the
   1 % it allows: the reference was not drawn again.
+- **The browser build** grows by 15 776 bytes (`gzip -9`), and has 258 328
+  left under its budget.
 
 ## Not yet
 
@@ -105,4 +106,5 @@ it into the ambient alone. Particles fade by the same depth.
   place of a second drawing.
 - Normal maps do not turn the occlusion; the specular light takes the same
   share as the diffuse.
-- A quality: fewer or more reads, full size.
+- A quality: fewer or more reads, full size. At half the size and sixteen
+  turns a slanted seam seen along it is faintly beaded, by a few levels.
