@@ -2,8 +2,9 @@
 //! words, and the row hidden when there is nothing to choose.
 
 use fanalor_ecs::Entity;
-use fanalor_scene::{Locale, UiDropdown, UiHidden};
+use fanalor_scene::{Locale, UiHidden};
 
+use super::rows;
 use crate::app::Tick;
 use crate::prefab_parts::Parts;
 
@@ -14,21 +15,12 @@ const PART: &str = "Language";
 /// its table is named (`es`) and as it names itself (`Español`), sorted by
 /// the first.
 ///
-/// The row is optional and never warned about: a game's copy of a prefab
-/// from before 0.6.2 has none, and a game that does not want one deletes
-/// it. A part called `Language` that is not a dropdown is the game's own
-/// (a label of its own, from before there was a row): it is left as it is,
-/// said at debug, and there is no row. With fewer than two languages there
-/// is nothing to choose, and the row is hidden.
+/// The row is optional ([`rows::optional_dropdown`]): a game's copy of a
+/// prefab from before 0.6.2 has none. With fewer than two languages there is
+/// nothing to choose, and the row is hidden.
 pub(super) fn row(tick: &mut Tick<'_>, parts: &Parts) -> (Option<Entity>, Vec<(String, String)>) {
     let languages = offered(tick.locale);
-    let row = parts.find(PART).filter(|&entity| {
-        let dropdown = tick.world.get::<UiDropdown>(entity).is_some();
-        if !dropdown {
-            log::debug!("the options prefab's {PART:?} is no dropdown: the game's, left as it is");
-        }
-        dropdown
-    });
+    let row = rows::optional_dropdown(tick.world, parts, PART);
     if let Some(row) = row.filter(|_| languages.len() < 2) {
         tick.world.insert(row, UiHidden);
     }

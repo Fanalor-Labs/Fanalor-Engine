@@ -56,6 +56,83 @@ fn a_file_with_fields_missing_reads_with_their_defaults() {
     );
 }
 
+/// 0.6's `Settings`, as it read a file: no `quality`, and nothing that
+/// refuses a field it does not know.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[serde(default)]
+struct Of06 {
+    version: u32,
+    fullscreen: Fullscreen,
+    windowed_size: Option<(u32, u32)>,
+    vsync: bool,
+    volumes: BTreeMap<String, f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    ui_scale: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    language: Option<String>,
+}
+
+impl Default for Of06 {
+    fn default() -> Self {
+        Self {
+            version: 2,
+            fullscreen: Fullscreen::Windowed,
+            windowed_size: None,
+            vsync: true,
+            volumes: BTreeMap::new(),
+            ui_scale: None,
+            language: None,
+        }
+    }
+}
+
+#[test]
+fn a_quality_chosen_is_kept_and_none_is_not_written() {
+    let scratch = fanalor_testkit::scratch_root();
+    let saves = Saves::in_dir(&scratch);
+    Settings::default().save(&saves).expect("saves");
+    let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
+    assert!(!text.contains("quality"), "{text}");
+    for quality in GraphicsQuality::ALL {
+        let settings = Settings {
+            quality: Some(quality),
+            ..Settings::default()
+        };
+        settings.save(&saves).expect("saves");
+        let kept = Settings::load(&saves).expect("reads").expect("kept");
+        assert_eq!(kept.quality, Some(quality));
+    }
+}
+
+#[test]
+fn a_file_goes_from_0_6_to_this_and_back() {
+    let scratch = fanalor_testkit::scratch_root();
+    let saves = Saves::in_dir(&scratch);
+    let old = Of06 {
+        vsync: false,
+        language: Some("es".to_owned()),
+        ..Of06::default()
+    };
+    let text = ron::ser::to_string_pretty(&old, ron::ser::PrettyConfig::default());
+    saves
+        .write_text(OPTIONS_FILE, &text.expect("writes"))
+        .expect("writes");
+    let mut settings = Settings::load(&saves).expect("reads").expect("kept");
+    assert_eq!(settings.quality, None, "the platform's");
+    assert!(!settings.vsync);
+
+    // 0.6 reads the same version 2 with a quality in it, and passes over it:
+    // its next save has the rest, and no quality.
+    settings.quality = Some(GraphicsQuality::Medium);
+    settings.save(&saves).expect("saves");
+    let text = saves.read_text(OPTIONS_FILE).expect("reads").expect("kept");
+    assert!(text.contains("version: 2"), "{text}");
+    assert!(text.contains("quality: Some(Medium)"), "{text}");
+    let back: Of06 = ron::from_str(&text).expect("0.6 reads it");
+    assert!(!back.vsync);
+    assert_eq!(back.language.as_deref(), Some("es"));
+}
+
 #[test]
 fn a_language_chosen_is_kept_and_none_is_not_written() {
     let scratch = fanalor_testkit::scratch_root();

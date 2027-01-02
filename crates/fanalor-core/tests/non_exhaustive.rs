@@ -6,8 +6,8 @@
 //! That a struct literal no longer compiles is pinned by each type's
 //! `compile_fail` doctest.
 
-use fanalor_core::options::{Settings, VERSION};
-use fanalor_core::{Fullscreen, RenderSettings, WindowConfig};
+use fanalor_core::options::{OptionsConfig, Settings, VERSION};
+use fanalor_core::{Fullscreen, GraphicsQuality, RenderSettings, WindowConfig};
 
 #[test]
 fn a_window_config_is_its_title_and_a_size() {
@@ -28,12 +28,14 @@ fn settings_are_their_defaults_changed_field_by_field() {
     settings.vsync = false;
     settings.volumes.insert("music".to_owned(), 0.4);
     settings.ui_scale = Some(1.25);
+    settings.quality = Some(GraphicsQuality::Low);
 
     assert_eq!(settings.version, VERSION);
     assert_eq!(settings.fullscreen, Fullscreen::Borderless);
     assert!(!settings.vsync);
     assert_eq!(settings.volume("music"), 0.4);
     assert_eq!(settings.ui_scale, Some(1.25));
+    assert_eq!(settings.quality, Some(GraphicsQuality::Low));
     assert_eq!(settings.windowed_size, None, "the rest kept its default");
 }
 
@@ -42,15 +44,25 @@ fn render_settings_are_their_defaults_changed_field_by_field() {
     let mut settings = RenderSettings::default();
     settings.msaa = 4;
     settings.shadow_resolution = 1024;
+    settings.quality.medium.ambient_occlusion = Some(true);
+    settings.quality.low.msaa = Some(4);
 
     assert_eq!(settings.msaa, 4);
     assert_eq!(settings.shadow_resolution, 1024);
+    assert_eq!(settings.at(GraphicsQuality::Low).msaa, 4);
     let defaults = RenderSettings::default();
     assert_eq!(settings.radiance_size, defaults.radiance_size);
     assert_eq!(
         settings.physics_interpolation,
         defaults.physics_interpolation
     );
+}
+
+#[test]
+fn an_options_config_is_its_default_changed_field_by_field() {
+    let mut config = OptionsConfig::default();
+    config.quality = Some(true);
+    assert!(config.actions.is_empty() && config.buses.is_none());
 }
 
 #[test]

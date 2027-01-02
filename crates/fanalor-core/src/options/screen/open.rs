@@ -6,8 +6,8 @@ use fanalor_scene::{PrefabInstance, PrefabPart, Text, Transform2D};
 
 use super::super::settings::Settings;
 use super::{
-    display, labels, language, rows, words, BindingRow, OptionsConfig, OptionsError, OptionsScreen,
-    VolumeRow,
+    display, labels, language, quality, rows, words, BindingRow, OptionsConfig, OptionsError,
+    OptionsScreen, VolumeRow,
 };
 use crate::app::Tick;
 use crate::prefab_parts::Parts;
@@ -47,6 +47,7 @@ impl OptionsScreen {
                     // switch): the screen records a language only when
                     // the player picks one.
                     settings.language = kept.language;
+                    settings.quality = kept.quality;
                 }
                 Ok(None) => settings.ui_scale = Settings::kept_ui_scale(tick.saves),
                 Err(e) => {
@@ -111,6 +112,7 @@ impl OptionsScreen {
         };
 
         let (language, languages) = language::row(tick, &parts);
+        let quality = quality::row(tick, &parts, config);
         let rows: Vec<(fanalor_ecs::Entity, &'static str)> = volumes
             .iter()
             .map(|v: &VolumeRow| (v.row.control, words::VOLUME_TIP))
@@ -120,6 +122,7 @@ impl OptionsScreen {
                     .map(|b: &BindingRow| (b.row.control, words::BINDING_TIP)),
             )
             .chain(language.map(|row| (row, words::LANGUAGE_TIP)))
+            .chain(quality.map(|row| (row, words::QUALITY_TIP)))
             .collect();
         let words = words::gather(tick.world, &parts, &rows);
 
@@ -128,6 +131,7 @@ impl OptionsScreen {
             display_mode: parts.get("Display mode"),
             resolution: parts.get("Resolution"),
             language,
+            quality,
             vsync: parts.get("VSync"),
             vsync_label: parts.get("VSync label"),
             hud_size: parts.get("HUD size"),

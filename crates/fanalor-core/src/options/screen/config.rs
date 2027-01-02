@@ -22,6 +22,7 @@ use crate::options::OPTIONS_PREFAB;
 ///         prefab: s.prefab,
 ///         actions: s.actions,
 ///         buses: s.buses,
+///         quality: s.quality,
 ///     }
 /// }
 /// ```
@@ -37,6 +38,12 @@ pub struct OptionsConfig {
     pub actions: Vec<(String, String)>,
     /// The buses given a volume slider, in order. `None`: every bus.
     pub buses: Option<Vec<String>>,
+    /// Whether the graphics quality row is shown. `None`, the default, shows
+    /// it once a 3D camera has been in the world in this run
+    /// ([`Graphics::draws_3d`](crate::Graphics::draws_3d)): in a 2D game no
+    /// level would change anything. `Some(true)` for a 3D game that opens
+    /// the screen over a title with no 3D of its own.
+    pub quality: Option<bool>,
 }
 
 impl Default for OptionsConfig {
@@ -45,6 +52,7 @@ impl Default for OptionsConfig {
             prefab: OPTIONS_PREFAB.to_owned(),
             actions: Vec::new(),
             buses: None,
+            quality: None,
         }
     }
 }

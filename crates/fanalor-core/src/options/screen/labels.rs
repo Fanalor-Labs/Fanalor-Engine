@@ -6,6 +6,7 @@
 use fanalor_scene::locale::fill;
 use fanalor_scene::Locale;
 
+use crate::graphics::GraphicsQuality;
 use crate::input::{ActionMap, BindingKind};
 use crate::window::Fullscreen;
 
@@ -71,6 +72,16 @@ pub(super) fn size_set_by_page(locale: &Locale) -> String {
     locale
         .text_or("options.set_by_page", "Set by the page")
         .to_owned()
+}
+
+/// `Graphics: high`: the whole row, as the dropdown has no label beside it.
+pub(super) fn quality(locale: &Locale, quality: GraphicsQuality) -> String {
+    let (key, english) = match quality {
+        GraphicsQuality::Low => ("options.quality_low", "Graphics: low"),
+        GraphicsQuality::Medium => ("options.quality_medium", "Graphics: medium"),
+        GraphicsQuality::High => ("options.quality_high", "Graphics: high"),
+    };
+    locale.text_or(key, english).to_owned()
 }
 
 pub(super) fn vsync(locale: &Locale, on: bool, can_change: bool) -> String {

@@ -36,6 +36,8 @@ const TIPS: [(&str, &str); 6] = [
 pub(super) const VOLUME_TIP: &str = "options.tip.volume";
 /// The key of every binding row's tooltip.
 pub(super) const BINDING_TIP: &str = "options.tip.binding";
+/// The key of the graphics quality row's tooltip.
+pub(super) const QUALITY_TIP: &str = "options.tip.quality";
 /// The key of the language row's tooltip.
 pub(super) const LANGUAGE_TIP: &str = "options.tip.language";
 

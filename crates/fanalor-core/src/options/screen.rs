@@ -8,6 +8,7 @@ mod hud_size;
 mod labels;
 mod language;
 mod open;
+mod quality;
 mod rows;
 mod show;
 mod words;
@@ -54,8 +55,8 @@ struct VolumeRow {
 /// [`Outcome::Closed`].
 ///
 /// Every change is carried out as it is made — the window and the HUD's
-/// size from the next frame, a volume at once, a binding from the next
-/// frame — and kept when the screen closes.
+/// size from the next frame, a volume and the graphics' quality at once, a
+/// binding from the next frame — and kept when the screen closes.
 #[derive(Debug)]
 pub struct OptionsScreen {
     root: Entity,
@@ -66,6 +67,9 @@ pub struct OptionsScreen {
     /// A dropdown of [`languages`](Self::languages), hidden when there are
     /// fewer than two.
     language: Option<Entity>,
+    /// A dropdown of [`GraphicsQuality::ALL`](crate::GraphicsQuality::ALL),
+    /// hidden where none of them would show.
+    quality: Option<Entity>,
     vsync: Option<Entity>,
     vsync_label: Option<Entity>,
     /// A slider whose value is the UI's scale.
@@ -137,6 +141,9 @@ impl OptionsScreen {
         }
         if let Some(index) = picked(tick, self.resolution) {
             self.pick_resolution(tick, index);
+        }
+        if let Some(index) = picked(tick, self.quality) {
+            self.pick_quality(tick, index);
         }
         if let Some(index) = picked(tick, self.language) {
             self.pick_language(tick, index);
