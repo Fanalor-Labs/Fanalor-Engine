@@ -453,6 +453,7 @@ its line here, in order.
 - [A lower quality is the most a level draws (stage 194)](decisions/194-a-lower-quality-is-the-most-a-level-draws.md)
 - [The courtyard uses what 0.7 added, together (stage 195)](decisions/195-the-courtyard-uses-what-0-7-added-together.md)
 - [A new project is made for the engines that read it (stage 195a)](decisions/195a-a-new-project-is-made-for-the-engines-that-read-it.md)
+- [The 0.7 stages played together (stage 196)](decisions/196-the-0-7-stages-played-together.md)
 - [Particles look things up over their life, and the GPU reads the same answers from a table](decisions/d145-particles-look-things-up-over-their-life-and-the.md)
 - [The selected emitter previews while authoring, and its curves are edited as graphs](decisions/d146-the-selected-emitter-previews-while-authoring.md)
 - [Lines, polygons and trails are triangles in the sprite batch, widened and cut on the CPU](decisions/d147-lines-polygons-and-trails-are-triangles-in-the.md)

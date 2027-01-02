@@ -115,7 +115,12 @@ a bucket behind a CDN. What the server should do:
   7 017 744, 196 234 bytes to spare; the courtyard, which uses them all and
   has the options screen now, 24 235 786 (7 257 538), where the sample as it
   was made 23 884 830 (7 174 251) of the same engine, and its `game.pak`
-  went from 700 003 to 813 588 bytes. Those are
+  went from 700 003 to 813 588 bytes. At stage 196, the whole of 0.7, the
+  courtyard is 24 248 399 (7 258 720, +3.5 % and +4.2 % since 186), the
+  platformer 23 956 463 (7 159 478, +2.3 % and +3.0 %), the arena
+  23 790 224 (7 140 938, +2.1 % and +2.9 %) and the sandbox player
+  23 342 494 (7 026 472, +2.0 % and +2.9 %), its budget's check reading
+  7 015 444, 198 534 bytes to spare. Those are
   `--release` builds; since d154
   `dist` builds with its own profile (fat LTO, one codegen unit), which
   took dodge from 22 177 288 to 18 813 343 bytes (−15.2 %) and 6 566 170
