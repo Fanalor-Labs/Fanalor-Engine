@@ -23,6 +23,7 @@ mod framed;
 pub(in crate::app) use framed::Framed3D;
 mod from_sky;
 mod inset;
+mod lamps;
 mod lights;
 mod models;
 mod outline;
@@ -74,6 +75,8 @@ pub(in crate::app) struct World3D {
     /// What has been said about the lights, once each: a light that cannot
     /// light, lights past the caps, environments past the one used.
     light_warned: HashSet<(Option<Entity>, &'static str)>,
+    /// The lights each eye gives shadow tiles to.
+    lamps: lamps::LampEyes,
     /// Whether meshes reached by more lights than one is lit by were said.
     crowded_warned: bool,
     /// Materials drawn on spheres for the editor.
@@ -118,8 +121,8 @@ impl World3D {
     }
 
     /// Reads `default.render.ron` under `root` the first time a frame has a
-    /// 3D camera, and hands the renderer its MSAA (the shadow resolution
-    /// and the sky cube's size are read by each shot); starts the frame's
+    /// 3D camera, and hands the renderer its MSAA (the shadow resolution,
+    /// the lamps' tiles and the sky cube's size are read by each shot); starts the frame's
     /// skies, read from `root`.
     pub fn prepare(&mut self, renderer: &mut Renderer, root: &Path) {
         let settings = *self
@@ -128,6 +131,7 @@ impl World3D {
         renderer.set_msaa(settings.msaa);
         renderer.set_exposure_seconds(self.frame_seconds);
         self.skies.tick(root);
+        self.lamps.begin_frame();
     }
 
     /// Reads `path` again if it is a panorama a sky was drawn from — the

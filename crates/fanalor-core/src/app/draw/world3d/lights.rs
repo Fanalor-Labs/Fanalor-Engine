@@ -2,7 +2,9 @@
 //! about what is left out of it.
 
 use fanalor_ecs::{Entity, World};
-use fanalor_render::render3d::{View3D, LIGHTS_PER_INSTANCE, MAX_DIRECTIONAL, MAX_PUNCTUAL};
+use fanalor_render::render3d::{
+    View3D, LIGHTS_PER_INSTANCE, MAX_DIRECTIONAL, MAX_PUNCTUAL, POINT_TILES,
+};
 use fanalor_scene::draw3d::Crowded3D;
 use fanalor_scene::lighting3d::{self, Gathered3D};
 
@@ -27,6 +29,15 @@ impl Seer {
             Self::EditorView | Self::Framed => None,
         }
     }
+
+    /// Whose view it is, for a warning.
+    fn name(self) -> String {
+        match self {
+            Self::Camera(c) => format!("the camera on {c:?}"),
+            Self::EditorView => "the editor's 3D view".to_owned(),
+            Self::Framed => "a world drawn alone".to_owned(),
+        }
+    }
 }
 
 impl World3D {
@@ -37,11 +48,7 @@ impl World3D {
     pub(super) fn lighting(&mut self, world: &World, seer: Seer, view: &View3D) -> Gathered3D {
         let camera = seer.camera();
         let gathered = lighting3d::gather_for(world, camera, view);
-        let seen_by = match seer {
-            Seer::Camera(c) => format!("the camera on {c:?}"),
-            Seer::EditorView => "the editor's 3D view".to_owned(),
-            Seer::Framed => "a world drawn alone".to_owned(),
-        };
+        let seen_by = seer.name();
         for &(entity, problem) in &gathered.broken {
             if self.light_warned.insert((Some(entity), problem)) {
                 log::warn!("the 3D light on {entity:?}: {problem}");
@@ -49,7 +56,7 @@ impl World3D {
         }
         for &(entity, problem) in &gathered.shadow_problems {
             if self.light_warned.insert((Some(entity), problem)) {
-                log::warn!("the DirectionalLight3D on {entity:?}: {problem}");
+                log::warn!("the 3D light on {entity:?}: {problem}");
             }
         }
         let caster = gathered
@@ -98,6 +105,26 @@ impl World3D {
             }
         }
         gathered
+    }
+
+    /// Gives the lights of `gathered` largest in `seer`'s view their shadow
+    /// tiles — `tiles` at most, in a map of `resolution`² texels — keeping
+    /// those `eye` chose last, and says once how many go without.
+    pub(super) fn fit_lamps(
+        &mut self,
+        gathered: &mut Gathered3D,
+        (eye, seer): (u64, Seer),
+        (view, resolution, tiles): (&View3D, u32, usize),
+    ) {
+        let without = self.lamps.fit(gathered, eye, (view, resolution, tiles));
+        if without > 0 && self.light_warned.insert((seer.camera(), "lamp shadows")) {
+            log::warn!(
+                "{without} point and spot lights in view more than the {tiles} shadow tiles hold \
+                 (a point light takes {POINT_TILES}, a spot light one): those smallest to {} \
+                 light without a shadow",
+                seer.name()
+            );
+        }
     }
 
     /// Says once a session, with the count, that some meshes are reached

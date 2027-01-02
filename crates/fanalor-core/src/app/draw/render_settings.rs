@@ -3,12 +3,14 @@
 
 use std::path::Path;
 
+use fanalor_render::render3d::LAMP_TILES;
+
 /// The file a project's render settings come from, relative to the asset
 /// root:
 ///
 /// ```ron
-/// (version: 1, msaa: 4, shadow_resolution: 2048, radiance_size: Some(256),
-///  light_units: Physical, physics_interpolation: true,
+/// (version: 1, msaa: 4, shadow_resolution: 2048, lamp_shadow_tiles: 16,
+///  radiance_size: Some(256), light_units: Physical, physics_interpolation: true,
 ///  ui_scaling: (shorter_side: 540, grow: false))
 /// ```
 ///
@@ -20,9 +22,9 @@ pub const DEFAULT_RENDER_SETTINGS: &str = "default.render.ron";
 
 /// The format version this build reads. `shadow_resolution` (stage 140),
 /// `radiance_size` (stage 141), `light_units` (stage 142),
-/// `physics_interpolation` (stage 150) and `ui_scaling` (d155) came with
-/// defaults, so a file written before them reads as it did: no new
-/// version.
+/// `physics_interpolation` (stage 150), `ui_scaling` (d155) and
+/// `lamp_shadow_tiles` (stage 190) came with defaults, so a file written
+/// before them reads as it did: no new version.
 const VERSION: u32 = 1;
 
 /// The shadow map sides a project may ask for: powers of two from 256 to
@@ -49,6 +51,7 @@ const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 ///     S {
 ///         msaa: s.msaa,
 ///         shadow_resolution: s.shadow_resolution,
+///         lamp_shadow_tiles: s.lamp_shadow_tiles,
 ///         radiance_size: s.radiance_size,
 ///         light_units: s.light_units,
 ///         physics_interpolation: s.physics_interpolation,
@@ -61,9 +64,14 @@ const RADIANCE_SIZES: std::ops::RangeInclusive<u32> = 32..=2048;
 pub struct RenderSettings {
     /// Samples a pixel of a 3D shot: 1 (off) or 4, the default.
     pub msaa: u32,
-    /// The side, in texels, of each layer of the shadowed sun's map: 2048,
-    /// the default (Unity URP's).
+    /// The side, in texels, of each layer of the shadow map: 2048, the
+    /// default (Unity URP's).
     pub shadow_resolution: u32,
+    /// How many tiles of the shadow map's lamp layer a view's point and
+    /// spot lights may cast through, each a quarter of `shadow_resolution`
+    /// wide: a spot light takes one, a point light six. 16, the default,
+    /// is all there are; 0 turns their shadows off.
+    pub lamp_shadow_tiles: u32,
     /// The side, in texels, of the cube a panorama sky is prefiltered into
     /// for its reflections; `None`, the default, is the renderer's — 256
     /// natively, 128 on WebGL2.
@@ -89,6 +97,7 @@ impl Default for RenderSettings {
         Self {
             msaa: fanalor_render::render3d::Hdr3D::DEFAULT_SAMPLES,
             shadow_resolution: 2048,
+            lamp_shadow_tiles: LAMP_TILES as u32,
             radiance_size: None,
             light_units: fanalor_scene::LightUnits::Simple,
             physics_interpolation: false,
@@ -105,6 +114,8 @@ struct RenderFile {
     msaa: u32,
     #[serde(default = "default_shadow_resolution")]
     shadow_resolution: u32,
+    #[serde(default = "default_lamp_shadow_tiles")]
+    lamp_shadow_tiles: u32,
     #[serde(default)]
     radiance_size: Option<u32>,
     #[serde(default)]
@@ -147,10 +158,14 @@ fn default_shadow_resolution() -> u32 {
     RenderSettings::default().shadow_resolution
 }
 
+fn default_lamp_shadow_tiles() -> u32 {
+    RenderSettings::default().lamp_shadow_tiles
+}
+
 /// The settings a render file's `text` holds, or why it holds none: it
 /// does not parse, is of another version, asks for an MSAA other than 1
-/// or 4, a shadow resolution that is no power of two from 256 to 8192, a
-/// radiance size that is no power of two from 32 to 2048, or a UI scaling
+/// or 4, a shadow resolution that is no power of two from 256 to 8192,
+/// more lamp shadow tiles than the 16 there are, a radiance size that is no power of two from 32 to 2048, or a UI scaling
 /// [`UiScaling::check`](fanalor_scene::UiScaling::check) refuses.
 /// What Project Settings checks an edit with before saving it.
 pub fn parse_render_settings(text: &str) -> Result<RenderSettings, String> {
@@ -182,6 +197,12 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
             SHADOW_RESOLUTIONS.end()
         ));
     }
+    if file.lamp_shadow_tiles as usize > LAMP_TILES {
+        return Err(format!(
+            "lamp_shadow_tiles {}: 0 (off) to {LAMP_TILES}, all there are",
+            file.lamp_shadow_tiles
+        ));
+    }
     if let Some(size) = file.radiance_size {
         if !(size.is_power_of_two() && RADIANCE_SIZES.contains(&size)) {
             return Err(format!(
@@ -197,6 +218,7 @@ fn parse_file(text: &str) -> Result<(RenderSettings, Named), String> {
     let settings = RenderSettings {
         msaa: file.msaa,
         shadow_resolution: shadows,
+        lamp_shadow_tiles: file.lamp_shadow_tiles,
         radiance_size: file.radiance_size,
         light_units: file.light_units,
         physics_interpolation: file.physics_interpolation.unwrap_or_default(),

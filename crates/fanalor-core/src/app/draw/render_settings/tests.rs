@@ -17,6 +17,14 @@ fn a_file_sets_msaa_and_a_missing_field_or_file_is_the_default() {
         })
     );
     assert_eq!(
+        parse_render_settings("(version: 1, lamp_shadow_tiles: 0)"),
+        Ok(RenderSettings {
+            lamp_shadow_tiles: 0,
+            ..RenderSettings::default()
+        })
+    );
+    assert_eq!(RenderSettings::default().lamp_shadow_tiles, 16);
+    assert_eq!(
         parse_render_settings("(version: 1, radiance_size: Some(64))"),
         Ok(RenderSettings {
             radiance_size: Some(64),
@@ -84,6 +92,10 @@ fn a_broken_file_is_refused_with_why() {
         (
             "(version: 1, shadow_resolution: 16384)",
             "shadow_resolution 16384",
+        ),
+        (
+            "(version: 1, lamp_shadow_tiles: 17)",
+            "lamp_shadow_tiles 17",
         ),
         (
             "(version: 1, radiance_size: Some(100))",
