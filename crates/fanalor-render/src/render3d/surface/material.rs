@@ -204,7 +204,7 @@ impl SurfaceMaterial3D {
         let alpha = AlphaClass::of(surface.alpha);
         // An opaque surface that moves nothing casts its mesh's shape,
         // whatever its colour does.
-        let shaped = alpha == AlphaClass::Mask || shader.moves_vertices();
+        let shaped = shapes_its_shadow(alpha, &shader);
         let shadow_is_live = shaped && (shader.reads_frame() || textures.any_drawn_into(more));
         let more = more_views(slots, surface, more, &layouts.white);
         let mut entries = vec![
@@ -272,6 +272,13 @@ impl SurfaceMaterial3D {
     /// into. Such a caster's shadow is drawn every frame.
     pub fn shadow_is_live(&self) -> bool {
         self.shadow_is_live
+    }
+
+    /// Whether what it casts depends on more of it than its sides: it is
+    /// cut out, or moves its vertices. Any other's shadow is its mesh's
+    /// shape, whatever its colour, textures or shader.
+    pub(in crate::render3d) fn shapes_its_shadow(&self) -> bool {
+        shapes_its_shadow(self.alpha, &self.shader)
     }
 
     /// The shader it is drawn through: what, with its alpha and sides,
@@ -342,6 +349,12 @@ impl SurfaceMaterial3D {
             && self.views == textures.views_for(surface, &layouts.white)
             && self.more == more_views(slots(custom), surface, more, &layouts.white)
     }
+}
+
+/// [`SurfaceMaterial3D::shapes_its_shadow`], of a surface of `alpha` drawn
+/// through `shader`.
+fn shapes_its_shadow(alpha: AlphaClass, shader: &SurfaceShader) -> bool {
+    alpha == AlphaClass::Mask || shader.moves_vertices()
 }
 
 /// The slots of a material shaded by `custom`: its shader's, the standard

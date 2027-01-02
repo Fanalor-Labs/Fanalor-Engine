@@ -195,6 +195,64 @@ fn a_cut_out_by_the_time_and_a_vertex_moved_by_it_cast_as_they_are_now() {
 }
 
 #[test]
+fn a_colour_that_pulses_draws_no_tile_unless_it_may_shape_the_shadow() {
+    let Some(mut gpu) = gpu() else {
+        eprintln!("no adapter: skipping");
+        return;
+    };
+    let sheet = Mesh3D::new(&gpu.device, &gpu.queue, "sheet", &square(0.5)).expect("a sheet");
+    let shifted = format!(
+        "{PLAIN}fn vertex_offset(in: VertexInput) -> vec3<f32> {{
+            return vec3<f32>(in.tint.r * 0.5, 0.0, 0.0);
+        }}"
+    );
+    // A tile for a frame of a surface made again with another colour and
+    // light of its own, as an animated material is, and tinted otherwise.
+    let tiles = |gpu: &mut Gpu, alpha: AlphaMode, source: &str, double_sided: bool| {
+        let custom = shading(source, &[], &[], SurfaceLighting::Lit);
+        let mut drawn = Vec::new();
+        for pulse in [0.2, 0.5, 0.8] {
+            let surface = StandardSurface {
+                base_color: [pulse, 0.5, 0.5, 1.0],
+                emissive: [pulse * 4.0, 0.0, 0.0],
+                alpha,
+                double_sided,
+                ..StandardSurface::DEFAULT
+            };
+            let material = gpu.renderer.custom_surface_material(
+                &surface,
+                &SurfaceTextures::NONE,
+                Some(&custom),
+            );
+            let mut at = canopy();
+            at.tint = [pulse, 1.0, 1.0, 1.0];
+            let caster = Caster {
+                mesh: &sheet,
+                material: &material,
+                at,
+                pose: None,
+            };
+            let (pixels, tiles) = floor(gpu, 0.0, &caster);
+            assert!(dark(&pixels, 0.5, 0.0), "it casts");
+            drawn.push(tiles);
+        }
+        drawn
+    };
+    let opaque = AlphaMode::Opaque;
+    assert_eq!(tiles(&mut gpu, opaque, PLAIN, true), [1, 0, 0]);
+    // Another shader of the same shape, too; its sides are another shape.
+    let other = format!("// Another.\n{PLAIN}");
+    assert_eq!(tiles(&mut gpu, opaque, &other, true), [0, 0, 0]);
+    assert_eq!(tiles(&mut gpu, opaque, PLAIN, false), [1, 0, 0]);
+    // What its colour may cut or move is drawn as it is now.
+    assert_eq!(
+        tiles(&mut gpu, AlphaMode::Mask(0.5), PLAIN, true),
+        [1, 1, 1]
+    );
+    assert_eq!(tiles(&mut gpu, opaque, &shifted, true), [1, 1, 1]);
+}
+
+#[test]
 fn a_cut_out_by_a_picture_a_camera_draws_into_is_live() {
     let Some(mut gpu) = gpu() else {
         eprintln!("no adapter: skipping");
