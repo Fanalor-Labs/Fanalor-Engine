@@ -219,7 +219,7 @@ missing file means every default, and a default is not written:
 (
     scale: 0.01,
     materials: {
-        "Wood": "materials/oak.material.ron",
+        "Wood": Path("materials/oak.material.ron"),
     },
     colliders: Convex,
     collision_names: false,
@@ -287,7 +287,8 @@ so a misspelt name is seen.
 
 A triangle collider is for level geometry — floors, walls — and refused
 on a moving body; a hull or a shape can move. The courtyard's level
-collides this way: its paving and garden are `-col`, its walls, tower and
+collides this way: its paving and garden are `-colonly` boxes under a
+ground drawn in squares, its walls, tower and
 flights `UBX_Walls_NN` and `UBX_Tower_NN` boxes, its basin a
 `UCX_Fountain_01` hull.
 
